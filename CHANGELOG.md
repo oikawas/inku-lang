@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: the library's "Group by description" now uses the shared core's grouping, as on Server, the Web, macOS and iPhone. Works fall in the same group when their whole description matches apart from line numbers, [notes] and spaces (before, only the first 48 characters of the first line were compared, so works differing from the second line on were grouped together). Groups and the works in them are ordered newest first, whatever the Order setting; works drawn from an image and works whose description is only notes do not appear in this view; a group of one work is still shown. Each heading is the first line (up to 48 characters) of the group's newest work and its count.
+
 - macOS: the library on Mac and iPad follows the Web's Build 1584. The Display and Group by switches show the Web's icons before their words (Thumbnails, List, Timeline, By lineage, By description; the Order switch has none, and VoiceOver does not read the icons). Thumbnail cards name the model without its provider, as in "gemini-2.5-flash-lite" for "Gemini API / gemini-2.5-flash-lite" (a vendor prefix that is part of the model ID, such as "google/", stays). The row's tooltip, the list, the preview and the iPhone list keep the provider.
 
 - macOS, iPhone: a child drawn "With a plan" from a work's "Change the description" or "Redraw with or without sketch from life" window recorded the sketch as `1` even with the sketch off, and no catalog mode. That window now records the route, sketch, composition, process words and catalog mode it used with either route (as the Server and Web do). The process words stay `0` with a plan, as before. Saved works are not rewritten.

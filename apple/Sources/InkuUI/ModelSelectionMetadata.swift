@@ -68,7 +68,8 @@ public enum ModelMetadataPresentation {
             let unit = language == "en" ? (purpose == "LLM" ? " per drawing" : " per picture") : (purpose == "LLM" ? "（描画1回）" : "（画像1枚）")
             return purpose + " " + dollars + unit
         }
-        return values.isEmpty ? "—" : values.joined(separator: " / ")
+        // No cost field reads N/A; a 0 (free or local, the author 2026-12-08) reads $0.
+        return values.isEmpty ? "N/A" : values.joined(separator: " / ")
     }
 }
 

@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- macOS・iPhone：モデルの概算コストは、値が無いと「—」でなく「N/A」と出すようにしました（段 3。Server・Web・共通 core は v2.15.522 の段 1）。無償（NVIDIA NIM）と手元で動くプロバイダー（Ollama・MLX）のモデルは、core の一覧が入れた 0 を「$0」と出します。この 0 は計測の値でないので、端末が札を決め直しても`未計測`のままで、モデルの一覧を保存しても書き込みません（core の一覧の`cost_free`の印を端末のモデルの行に持たせ、札を決める時と保存の時はその 0 を送らない）。
+
 - 文書：Swift の仕様書（`apple/SWIFT_SPEC.ja.md`・`apple/SWIFT_SPEC.md`）のライブラリの頁送りの説明を今の画面に合わせ、ボタンの名を「新しい」「古い」と書くようにしました（矢印は文字ではなくアイコンです）。Web Build 1595 の書き出し直しの記録の行は、その時の値の記録なので残しました。
 
 - macOS・iPhone：作品に描いた端末と build 番号を残すようにしました（段 3。Server・Web・CLI は v2.15.521、Android は同じ版の段 2）。DB v19 が `history` に null 可の列 `render_platform`・`render_build_number` を足します。描いた作品は端末の名（Mac は `apple-macos`、iPhone・iPad は `apple-ios`）と、その時のアプリの build（`CFBundleVersion`、文字列）を書きます。推敲・描き直し・replay・色替え・紙合わせ・地・タッチなど親の行を写して作る子も、保存の時に今の端末と build で書き直すので親の値を継ぎません。保存済みの文脈（bytes・digest）には入れません。

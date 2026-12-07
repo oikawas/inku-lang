@@ -22,6 +22,9 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     public var speedVisionSeconds: Double?
     public var costUSDLLM: Double?
     public var costUSDVision: Double?
+    /// The core's list gave this row's 0 costs (a `cost_free` provider or row, the author 2026-12-08).
+    /// Such a 0 is no measurement: it is neither sent back for labels nor stored, as the core's `normalize_models` drops it.
+    public var costFree: Bool?
     public var catalogMeasurementPresent: Bool?
 
     public init(id: String, label: String? = nil, purposes: [String] = ["llm"],
@@ -33,7 +36,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
                 labels: [String] = [],
                 speedLLMSeconds: Double? = nil, speedVisionSeconds: Double? = nil,
                 costUSDLLM: Double? = nil, costUSDVision: Double? = nil,
-                drawingQualityLLM: Int? = nil,
+                drawingQualityLLM: Int? = nil, costFree: Bool? = nil,
                 catalogMeasurementPresent: Bool? = nil) {
         self.drawingQualityLLM = drawingQualityLLM
         self.id = id; self.label = label ?? id; self.purposes = purposes
@@ -45,6 +48,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         self.labels = labels
         self.speedLLMSeconds = speedLLMSeconds; self.speedVisionSeconds = speedVisionSeconds
         self.costUSDLLM = costUSDLLM; self.costUSDVision = costUSDVision
+        self.costFree = costFree
         self.catalogMeasurementPresent = catalogMeasurementPresent
     }
 
@@ -64,13 +68,14 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         var stored = Set(labels)
         if let eol { if eol { stored.insert("eol") } else { stored.remove("eol") } }
         for (label, key) in [("legacy", "legacy"), ("not_supported", "not_supported"), ("eol", "eol")] where stored.contains(label) { record[key] = true }
+        let given = { (value: Double?) -> Double? in costFree == true && value == 0 ? nil : value }
         let measurements: [(String, Any?)] = [
             ("recommendation_level", recommendationLevel), ("recommendation_llm", recommendationLLM),
             ("recommendation_vision", recommendationVision), ("recommendation_stage1", recommendationStage1),
             ("recommendation_stage2", recommendationStage2), ("speed_class", speedClass), ("speed_label", speedLabel),
             ("comment_ja", commentJA), ("comment_en", commentEN),
             ("speed_llm_seconds", speedLLMSeconds), ("speed_vision_seconds", speedVisionSeconds),
-            ("cost_usd_llm", costUSDLLM), ("cost_usd_vision", costUSDVision), ("drawing_quality_llm", drawingQualityLLM)]
+            ("cost_usd_llm", given(costUSDLLM)), ("cost_usd_vision", given(costUSDVision)), ("drawing_quality_llm", drawingQualityLLM)]
         for (key, value) in measurements { if let value { record[key] = value } }
         if let eolDate { record["eol_date"] = eolDate }
         if let eol { record["eol"] = eol }
@@ -107,7 +112,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         case id, label, purposes, recommendationLevel, recommendationLLM, recommendationVision
         case recommendationStage1, recommendationStage2, drawingQualityLLM, speedClass, speedLabel, commentJA, commentEN
         case eol, eolDate
-        case labels, speedLLMSeconds, speedVisionSeconds, costUSDLLM, costUSDVision
+        case labels, speedLLMSeconds, speedVisionSeconds, costUSDLLM, costUSDVision, costFree
         case catalogMeasurementPresent
     }
 
@@ -133,6 +138,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         speedVisionSeconds = try values.decodeIfPresent(Double.self, forKey: .speedVisionSeconds)
         costUSDLLM = try values.decodeIfPresent(Double.self, forKey: .costUSDLLM)
         costUSDVision = try values.decodeIfPresent(Double.self, forKey: .costUSDVision)
+        costFree = try values.decodeIfPresent(Bool.self, forKey: .costFree)
         catalogMeasurementPresent = try values.decodeIfPresent(Bool.self, forKey: .catalogMeasurementPresent)
     }
 }

@@ -23,7 +23,8 @@ public enum ProviderCoreSettings {
             "speed_class":"speedClass", "speed_label":"speedLabel", "comment_ja":"commentJA", "comment_en":"commentEN",
             "eol_date":"eolDate",
             "speed_llm_seconds":"speedLLMSeconds", "speed_vision_seconds":"speedVisionSeconds",
-            "cost_usd_llm":"costUSDLLM", "cost_usd_vision":"costUSDVision", "drawing_quality_llm":"drawingQualityLLM"]
+            "cost_usd_llm":"costUSDLLM", "cost_usd_vision":"costUSDVision", "drawing_quality_llm":"drawingQualityLLM",
+            "cost_free":"costFree"]
         var mapped = row
         for (key, destination) in names { if let value = row[key] { mapped[destination] = value } }
         var labels = Set(row["labels"] as? [String] ?? [])
@@ -31,7 +32,10 @@ public enum ProviderCoreSettings {
             if row[key] as? Bool == true { labels.insert(label) }
         }
         mapped["labels"] = labels.sorted()
-        mapped["catalogMeasurementPresent"] = !SharedModelCatalog.measurementKeys.isDisjoint(with: row.keys)
+        // A 0 the list gave to a cost_free row is no measurement (core provider_catalog).
+        let given = row["cost_free"] as? Bool == true
+            ? Set(["cost_usd_llm", "cost_usd_vision"].filter { (row[$0] as? NSNumber)?.doubleValue == 0 }) : []
+        mapped["catalogMeasurementPresent"] = !SharedModelCatalog.measurementKeys.isDisjoint(with: Set(row.keys).subtracting(given))
         return try JSONDecoder().decode(ProviderModelSettings.self, from: JSONSerialization.data(withJSONObject: mapped))
     }
 

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: a model without an approximate cost shows "N/A" instead of "—" (step 3; the Server, Web and shared core in step 1, v2.15.522). A model of a free provider (NVIDIA NIM) or one on the user's machine (Ollama, MLX) shows the 0 the core's list gives as "$0". That 0 is no measurement, so the label stays Unmeasured when the app works the labels out again, and saving the model list does not store it (the model row keeps the list's `cost_free` mark, and the 0 is left out of the record sent for labels and for saving).
+
 - Docs: the Swift specification (`apple/SWIFT_SPEC.md`, `apple/SWIFT_SPEC.ja.md`) now names the Library pager buttons Newer and Older, as the screen shows them (the arrows are icons, not text). The record of the Web Build 1595 export keeps the values of that time.
 
 - macOS and iPhone: works record the device and build that drew them (step 3; the Server, Web and CLI in v2.15.521, Android in step 2 of the same version). DB v19 adds the nullable `history` columns `render_platform` and `render_build_number`. A drawn work writes the device (`apple-macos` on a Mac, `apple-ios` on an iPhone or iPad) and the app's build of the time (`CFBundleVersion`, as text). A child made by copying its parent's row (a refinement, a redraw, a replay, a colour change, a paper fit, a ground or a touch change and the like) is written over with this device and build when saved, so it never keeps its parent's. Neither goes into the saved context, whose bytes and digest are unchanged.

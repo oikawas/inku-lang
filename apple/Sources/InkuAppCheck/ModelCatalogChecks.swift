@@ -193,10 +193,34 @@ import InkuUI
           ModelMetadataPresentation.speed(measured, language: "en") == "LLM mean 12.3 s (reference)",
           ModelMetadataPresentation.speed(measured, hidden: true, language: "en") == "—",
           ModelMetadataPresentation.cost(measured, language: "en") == "LLM $0 per drawing / Vision <$0.0001 per picture",
-          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "en") == "—",
+          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "en") == "N/A",
           ModelMetadataPresentation.supports(measured, purpose: "llm"),
           !ModelMetadataPresentation.supports(measured, purpose: "vision") else {
         throw CheckFailure.message("Model metadata lost purpose availability, free cost, missing values or mean/reference units")
+    }
+    // The core's list gives a cost_free provider's models 0 after their labels (the author, 2026-12-08).
+    // Swift works the labels out again from its record and saves that record, so the given 0 must not
+    // turn the row Measured there, nor be stored.
+    guard let costCases = fixture["cost_cases"] as? [[String: Any]], !costCases.isEmpty else {
+        throw CheckFailure.message("Shared model cost cases unavailable")
+    }
+    for item in costCases {
+        guard let providerID = item["provider"] as? String, let record = item["model"] as? [String: Any],
+              let expectedLabels = item["labels"] as? [String] else {
+            throw CheckFailure.message("Shared model cost case malformed")
+        }
+        let stored = try ProviderCoreSettings.model(record)
+        let provider = ProviderSettings(id: providerID, baseURL: endpoint, models: [stored])
+        let shown = ProviderCoreSettings.catalogModels(provider, includeDisabled: true).first
+        let saved = try (shown.map { try ProviderCoreSettings.call("normalize_models", ["models": [$0.coreCatalogRecord]]) }?["models"]
+            as? [[String: Any]])?.first.map(ProviderCoreSettings.model)
+        guard let shown, let saved,
+              shown.costUSDLLM == (item["cost_usd_llm"] as? NSNumber)?.doubleValue,
+              shown.costUSDVision == (item["cost_usd_vision"] as? NSNumber)?.doubleValue,
+              shown.resolvedLabels.map(\.id) == expectedLabels,
+              saved.resolvedLabels.map(\.id) == expectedLabels else {
+            throw CheckFailure.message("Model cost disagrees: \(item["name"] as? String ?? "unnamed")")
+        }
     }
     let noRegisteredModels = ProviderSettings(id: "anthropic", kind: .anthropic, baseURL: endpoint, models: [])
     let historicalNaming = ModelNaming(providers: [noRegisteredModels])

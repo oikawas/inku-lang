@@ -99,7 +99,10 @@ export function isSignInGroup(group: Pick<ProviderGroup, 'abbreviation'>): boole
  * core marks cost_free, the 0 the core gave (or one written) is no value: the box
  * stays empty and its placeholder says Free. Saving the empty box sends nothing,
  * and a 0 on such a row is dropped by the core's normalize_models, so it never
- * turns into a measured cost. A cost the catalog does not give is N/A.
+ * turns into a measured cost. A cost the catalog does not give is N/A, even on a
+ * cost_free row: the core puts the 0 only into the cost of a use the model has
+ * (llm for cost_usd_llm, vision for cost_usd_vision), so a free model that cannot
+ * read images has no Vision value and reads N/A, not Free.
  */
 export function costFieldDisplay(
 	model: Pick<ModelOption, 'cost_free' | 'cost_usd_llm' | 'cost_usd_vision'>,
@@ -107,7 +110,7 @@ export function costFieldDisplay(
 	freeWord: string,
 ): { value: number | ''; placeholder: string } {
 	const value = model[key];
-	if (model.cost_free && (value === undefined || value === 0)) return { value: '', placeholder: freeWord };
+	if (model.cost_free && value === 0) return { value: '', placeholder: freeWord };
 	return { value: value ?? '', placeholder: 'N/A' };
 }
 

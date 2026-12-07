@@ -122,10 +122,14 @@ test('readiness is classified as the core classifies it', () => {
  }
 });
 
-test('an administrator cost box shows Free for the core-given 0, N/A for none, and a written value as it is', () => {
+test('an administrator cost box shows Free for the core-given 0, N/A for none (even on a free row), and a written value as it is', () => {
 	// The 0 the core gives a cost_free row is not a value: empty box, Free placeholder.
 	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0 }, 'cost_usd_llm', '無償'), { value: '', placeholder: '無償' });
-	assert.deepEqual(costFieldDisplay({ cost_free: true }, 'cost_usd_vision', 'Free'), { value: '', placeholder: 'Free' });
+	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_vision: 0 }, 'cost_usd_vision', 'Free'), { value: '', placeholder: 'Free' });
+	// A cost_free row has a 0 only for the uses the model has: a model that cannot read
+	// images (NVIDIA laguna-xs-2.1) has no Vision value, which reads N/A, not Free.
+	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0 }, 'cost_usd_vision', 'Free'), { value: '', placeholder: 'N/A' });
+	assert.deepEqual(costFieldDisplay({ cost_free: true }, 'cost_usd_llm', '無償'), { value: '', placeholder: 'N/A' });
 	// A nonzero cost written on a free row is kept by the core and shown.
 	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0.02 }, 'cost_usd_llm', 'Free'), { value: 0.02, placeholder: 'N/A' });
 	// Without the mark: no cost is N/A, a measured 0 stays 0.

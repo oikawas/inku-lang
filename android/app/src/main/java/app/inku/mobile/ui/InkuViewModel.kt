@@ -2798,6 +2798,10 @@ class InkuViewModel @JvmOverloads constructor(
                     ?: Sketches.modeOfWork(item.sketchState, item.sketchGrain),
                 tab = tab,
                 composeMode = ComposeMode.Write,
+                // Opening a work on the canvas closes the lineage map first, as
+                // the Web's openNodeInCanvas does (Build 1592); a selection that
+                // stays on the lineage keeps it.
+                lineageOverviewOpen = if (tab == AppTab.Compose) false else current.lineageOverviewOpen,
             )
         }
     }

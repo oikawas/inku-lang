@@ -102,6 +102,8 @@ class NavigationReviewWiringTest {
         // The map's state is the view model's, so back can see it; the chip only opens it.
         assertFalse(app.contains("overviewMode"))
         assertTrue(app.contains("onClick = viewModel::openLineageOverview"))
+        // Opening a work on the canvas closes the map (the Web's openNodeInCanvas).
+        assertTrue(body("private fun applyHistorySelection", "private fun adoptSavedHistory").contains("lineageOverviewOpen = if (tab == AppTab.Compose) false else current.lineageOverviewOpen"))
     }
 
     @Test

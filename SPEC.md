@@ -1901,6 +1901,19 @@ Gemma 4 on MLX explicitly receives the [model's recommended sampling settings](h
 - Claude 5 models and Mythos Preview get 8,192 more output tokens for thinking (drawing 2,048 → 10,240, advice 320 → 8,512). Thinking stays on. Claude 4.x is unchanged. Demo instructions also send no temperature and get the same room.
 - A response cut at the output limit (OpenAI `status: "incomplete"`, OpenAI-compatible `finish_reason: "length"`, Gemini `finishReason: "MAX_TOKENS"`, Claude `stop_reason: "max_tokens"`) is not used as a drawing answer: it is treated as an unreadable response (§12.8), and a `provider_output_limit` line records the limit, the output tokens, whether there was thinking, and whether text and a function call were present. Vision returns the response and records the same line.
 
+**How each provider is asked for the answer, and whether its shape is held (recorded 2026-12-07).** The shared core's `provider_wire` asks each provider for a drawing answer as follows. Every response schema comes from the same `ordered_schema` (each object's property order named in `propertyOrdering`); only Gemini receives it reshaped into the form it accepts. "Forces the call" means the answer function must be called. "Holds the shape" means the provider guarantees that the arguments match the schema.
+
+| Provider | How the answer comes | Forces the call | Holds the shape |
+|---|---|---|---|
+| ChatGPT (Sign in with ChatGPT) | One function inside a Responses namespace | Yes (`tool_choice: "required"`) | No (`strict: false`) |
+| OpenAI API (`api.openai.com`) | One Responses function | Yes (`tool_choice: "required"`) | No (`strict: false`) |
+| Other OpenAI-compatible (NVIDIA NIM and the like) | One Chat Completions function | Yes (a `tool_choice` naming the function) | No |
+| Ollama and MLX | Chat Completions `response_format: json_schema` | No function is used | Yes (`strict: true`; Gemma 4 on mlx-vlm looped on thought-channel markers when the function was forced, 2026-10-02) |
+| Gemini | One function in `functionDeclarations` | Yes (`toolConfig.functionCallingConfig.mode: "ANY"`) | Yes (constrained generation; the schema is reshaped into the form Gemini accepts) |
+| Anthropic | One tool through tool use | No (`tool_choice: {"type":"auto"}`; claude-opus-5-5 refused a forced tool, 2026-09-28; an answer given as text is read too) | No (no `strict` is sent) |
+
+For every provider the core checks the answer against the response schema, and an answer that does not match is a `schema_violation` asked again within the retry budget. Only Anthropic is neither forced to call nor held to the shape. Claude Sonnet 5.5 has been seen to break nested items into strings, so the automatic color catalog selection falls back to the default (I-730, under investigation).
+
 **A work's tokens (the author, 2026-10-26).** A work drawn by the Server keeps the tokens every send that drew it used. The shared core's `provider_wire` `usage` reads one send's counts from its response and returns `input_tokens`, `output_tokens` and `cached_input_tokens` (null when not reported). Input includes cache reads and writes; output includes thinking and reasoning.
 
 | Dialect | Input | Output | Cached input |

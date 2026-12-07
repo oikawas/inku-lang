@@ -1181,6 +1181,19 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 - Claude 5系とMythos Previewには、出力枠に思考の分として8,192を足す（描画は2,048→10,240、助言は320→8,512）。思考は切らない。Claude 4.xは変えない。デモの指示文もtemperatureを送らず、同じ枠を足す。
 - 出力の上限で切れた応答（OpenAIの`status: "incomplete"`、OpenAI互換の`finish_reason: "length"`、Geminiの`finishReason: "MAX_TOKENS"`、Claudeの`stop_reason: "max_tokens"`）は、描画では答えとして使わず「応答を読めない」として扱い（§12.8）、`provider_output_limit`の行に上限・出力トークン数・思考の有無・本文と関数呼び出しの有無を残す。Visionは応答を返し、同じ行を残す。
 
+**提供元ごとの答えの受け方と形の縛り（2026-12-07 記録）。** 描画の答えは、共有coreの`provider_wire`が提供元ごとに次の形で求める。応答schemaはどれも同じ`ordered_schema`（各objectの項目の順を`propertyOrdering`で名指す形）から作り、Geminiだけは受ける形に直して送る。「呼ぶことを強いる」は、答えの関数を必ず呼ばせる指定のことだ。「形を縛る」は、答えの引数がschemaに合うことを提供元が保証することだ。
+
+| 提供元 | 答えの受け方 | 呼ぶことを強いるか | 形を縛るか |
+|---|---|---|---|
+| ChatGPT（ChatGPTでサインイン） | Responses の namespace の中の関数1つ | 強いる（`tool_choice: "required"`） | 縛らない（`strict: false`） |
+| OpenAI API（`api.openai.com`） | Responses の関数1つ | 強いる（`tool_choice: "required"`） | 縛らない（`strict: false`） |
+| ほかのOpenAI互換（NVIDIA NIMなど） | Chat Completions の関数1つ | 強いる（関数を名指す`tool_choice`） | 縛らない |
+| Ollama・MLX | Chat Completions の`response_format: json_schema` | 関数を使わない | 縛る（`strict: true`。Gemma 4 は mlx-vlm で関数を強いると思考の印を繰り返したため、2026-10-02） |
+| Gemini | `functionDeclarations` の関数1つ | 強いる（`toolConfig.functionCallingConfig.mode: "ANY"`） | 縛る（制約つき生成。schemaは Gemini の受ける形に直す） |
+| Anthropic | tool use の tool 1つ | 強いない（`tool_choice: {"type":"auto"}`。claude-opus-5-5 が強いた tool を断ったため、2026-09-28。答えが本文で来た時も読む） | 縛らない（`strict`を送らない） |
+
+答えはどの提供元でもcoreが応答schemaに照らし、外れれば`schema_violation`として再試行の予算の中で問い直す。Anthropicだけは、呼ぶことも形も強いていない。そのため、Claude Sonnet 5.5 が入れ子の項目を文字列に崩して答え、色カタログの自動選択が既定に落ちる失敗が出ている（I-730、調べ中）。
+
 **作品のトークン数（2026-10-26 作者）。** Serverで描いた作品は、描いた送信の全部で使ったトークン数を持つ。1回の送信の数は共通coreの`provider_wire`の`usage`が応答から読み、`input_tokens`・`output_tokens`・`cached_input_tokens`を返す（報告が無ければnull）。入力はキャッシュから読んだ分と書いた分を含め、出力は思考・推論を含める。
 
 | 方言 | 入力 | 出力 | キャッシュの入力 |

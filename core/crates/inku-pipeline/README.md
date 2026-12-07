@@ -213,7 +213,9 @@ provider attempt, but not a delay already accounted for by the core.
 | Laws exhausted, or a laws document that compiles to no Score or to more diagnostics or omissions than the composed document | Commit the composed document as the composition printed it (`laws_fallback`) |
 | The laws stage from a saved work cannot start, is exhausted, or prints a document that fails its check | Fail with the reason (`laws_basis_stale`, `laws_without_basis`, `not_faithful`, `no_law`, `laws_refused`, `laws_compile`, `laws_unavailable` and the others of SPEC §12.6.4); never commit the base unchanged |
 | Colors answer refused by the core's rules (its schema, a law it cannot take, a color not seen when drawn) | Request the colors again with the original message and the reason, using a new logical action within the same colors `max_attempts` and `total_timeout_ms` budget |
-| Colors exhausted, no law the work can take as the main one, or a colors document that does not compile to the colors chosen or compiles to more diagnostics or omissions than the document the laws left | Commit the document the laws left (`colors_fallback`) |
+| No law the work can take as the main one (the description states every layer's color, for one) | Send no colors request; commit the document the laws left (`colors_fallback` with `failure: "nothing_to_choose"`, from 2026-12-07) |
+| A colors request that cannot be built otherwise | Commit the document the laws left (`colors_fallback` with `failure: "prompt"` and the kind of the failure in `cause`) |
+| Colors exhausted, or a colors document that does not compile to the colors chosen or compiles to more diagnostics or omissions than the document the laws left | Commit the document the laws left (`colors_fallback`) |
 | Hole completion exhausted or rejected | Keep committed DDL and require user editing |
 | Host commit failure | Fail and retain the last acknowledged document and authority |
 | Cancellation | Invalidate the outstanding action; later results are stale |

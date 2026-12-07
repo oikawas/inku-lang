@@ -79,6 +79,8 @@ interface InkuStrings {
     val compositionThings: String
     val compositionMeasure: String
     val compositionChangedLines: String
+    /** The colors' reason when the description states every layer's color (2026-12-07). */
+    val colorsNothingToChoose: String
     val code: String
     val label: String
     val modelRecommendation: String

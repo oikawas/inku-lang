@@ -46,6 +46,9 @@ import InkuHost
         XCTAssertEqual(view.round(round), "見比べ（聞き直し） · 指示 4・直す行 2 · 語り手の体の一部: 手")
         XCTAssertEqual(view.compositionState(.object(["state": .string("fallback"), "fallback": .string("refused")])), "構図と法則を決められず、構図と法則なしで書いた（答えが決まりに合わなかった）")
         XCTAssertEqual(view.counts(["ok", "off", "ok"], table: ["ok": ("合う", "fits"), "off": ("少しずれ", "a little off")]), "合う 2、少しずれ 1")
+        // 2026-12-07: colors with nothing to choose say why in words; other reasons stay as they are.
+        XCTAssertEqual(view.colorsState(.object(["state": .string("fallback"), "fallback": .string("nothing_to_choose")])), "配色を当てられず、配色の前の指示書で確定した（記述が全ての色を言うので、塗り替えない）")
+        XCTAssertEqual(view.colorsState(.object(["state": .string("fallback"), "fallback": .string("prompt")])), "配色を当てられず、配色の前の指示書で確定した（prompt）")
     }
     func testStageCopyAndAskedAgain() throws {
         let display = DisplaySettings()

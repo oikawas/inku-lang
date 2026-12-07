@@ -132,6 +132,9 @@ test('the colors chosen after the review are counted by how each line was writte
 		'配色を当てられず、配色の前の指示書で確定した（モデルの出力が上限の長さに達した）');
 	assert.ok(compositionStateNote({ state: 'fallback', fallback: 'output_limit_reached' }, false)
 		.includes("the model's output reached its length limit"));
+	// Colors with nothing to choose name why in words (2026-12-07).
+	assert.equal(compositionColorsStateNote({ state: 'fallback', fallback: 'nothing_to_choose' }, true),
+		'配色を当てられず、配色の前の指示書で確定した（記述が全ての色を言うので、塗り替えない）');
 	assert.equal(compositionColorsChanges(null).length, 0);
 });
 

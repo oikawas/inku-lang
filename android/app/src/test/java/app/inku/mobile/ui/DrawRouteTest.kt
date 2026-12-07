@@ -11,4 +11,15 @@ class DrawRouteTest {
         assertEquals(listOf("Description", "Fill the plan", "Composition and laws", "Colors", "Picture"),
             drawFlow(DrawRoute.Stages, false, false, app.inku.mobile.ui.i18n.InkuStringsEn).map { it.label })
     }
+
+    /** 2026-12-07: colors with nothing to choose say why in words; other reasons are shown as they are. */
+    @Test fun colorsWithNothingToChooseSayWhy() {
+        fun colorsRow(fallback: String) = descriptionDetails(
+            org.json.JSONObject().put("composition", org.json.JSONObject().put("colors",
+                org.json.JSONObject().put("state", "fallback").put("fallback", fallback))),
+            app.inku.mobile.ui.i18n.InkuStringsJa,
+        ).single { it.first == "配色" }.second
+        assertEquals("fallback · 記述が全ての色を言うので、塗り替えない", colorsRow("nothing_to_choose"))
+        assertEquals("fallback · prompt", colorsRow("prompt"))
+    }
 }

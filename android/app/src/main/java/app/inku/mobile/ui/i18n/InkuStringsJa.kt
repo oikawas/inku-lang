@@ -53,6 +53,7 @@ object InkuStringsJa : InkuStrings {
     override val compositionThings = "物"
     override val compositionMeasure = "最後の測り"
     override val compositionChangedLines = "変えた行"
+    override val colorsNothingToChoose = "記述が全ての色を言うので、塗り替えない"
     override val colorArrangementEditAction = "色の配置を変える"
     override val modelFailed = "描画失敗"
     override val refinementNoneToGenerate = "推敲の要素・指示書・Visionモデルを確認してください。"

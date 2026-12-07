@@ -46,7 +46,11 @@ _FALLBACK_STAGES = {
     "description_review_fallback": "read_and_draw",
     "image_review_fallback": "image",
 }
-_FALLBACK_FAILURES = _PIPELINE_FAILURES | {"prompt", "context", "compile", "refused", "failed", "undrawable"}
+# 2026-12-07: `nothing_to_choose` is the colors' reason when the description
+# states every layer's color, apart from a request that could not be made.
+_FALLBACK_FAILURES = _PIPELINE_FAILURES | {
+    "prompt", "context", "compile", "refused", "failed", "undrawable", "nothing_to_choose",
+}
 _HOLE_COMPLETION_STATUSES = {"validated", "rejected", "unresolved"}
 
 

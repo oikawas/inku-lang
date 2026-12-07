@@ -16,6 +16,8 @@ enum ChatGPTWire {
         let body: Data
         let wireLimit: Int
         let endpoint: Endpoint
+        /// The thinking settings the core names for the body (`thinking_sent`: the plan's default, I-757).
+        let thinkingSent: ExactJSON
     }
 
     /// Where a request goes and how it is sent, as the core answers it (step 4): the URL, method, headers, the
@@ -136,7 +138,8 @@ enum ChatGPTWire {
     private static func prepared(_ result: ExactJSON) throws -> Request {
         // A refused request (an image that is not a data URL, a prompt without a schema) is never sent.
         guard result["outcome"].string == "ok", let limit = int(result["wire_limit"]) else { throw HostError("pipeline_schema_violation") }
-        return Request(body: Data(try result.requiredString("body").utf8), wireLimit: limit, endpoint: try Endpoint(result))
+        return Request(body: Data(try result.requiredString("body").utf8), wireLimit: limit, endpoint: try Endpoint(result),
+                       thinkingSent: result["thinking_sent"])
     }
 
     /// The next action and whether the pipeline may retry, from the core's one failure table. A table the core

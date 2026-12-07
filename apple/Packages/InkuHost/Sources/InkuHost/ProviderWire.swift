@@ -6,6 +6,8 @@ struct PreparedProviderRequest: Sendable {
     let format: String
     let outputBudget: ExactJSON
     let countTokens: URLRequest?
+    /// The thinking settings the core wrote into the body (`thinking_sent`, I-757), for the send's record.
+    let thinkingSent: ExactJSON
 }
 
 /// The core owns wire rules; the host attaches credentials and sends its unchanged bytes.
@@ -112,7 +114,8 @@ public enum ProviderWire {
             return request
         }
         return PreparedProviderRequest(request: try request(result), format: try result.requiredString("format"),
-            outputBudget: result["output_budget"], countTokens: result["count_tokens"] == .null ? nil : try request(result["count_tokens"]))
+            outputBudget: result["output_budget"], countTokens: result["count_tokens"] == .null ? nil : try request(result["count_tokens"]),
+            thinkingSent: result["thinking_sent"])
     }
 
     public static func request(action: Data, provider: ProviderSettings, model: String, maxTokens: Int, key: String?) throws -> URLRequest {

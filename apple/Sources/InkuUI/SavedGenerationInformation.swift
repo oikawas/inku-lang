@@ -9,6 +9,8 @@ struct SavedGenerationInformation: Sendable {
     let presentation: SavedWorkPresentation?
     let context: SavedAuthoringContext?
     let metrics: [ProviderAttemptMetric]
+    /// The sends' tokens by stage as saved with the work (2026-12-07, I-761); nil for a work saved before.
+    let providerUsage: ExactJSON?
     let generation: Int?
     let edge: LineageEdge?
     let annotation: LibraryAnnotation
@@ -16,8 +18,8 @@ struct SavedGenerationInformation: Sendable {
     let prompts: [ExactJSON]?
 
     init(presentation: SavedWorkPresentation?, context: SavedAuthoringContext?, metrics: [ProviderAttemptMetric],
-         generation: Int?, edge: LineageEdge?, annotation: LibraryAnnotation) {
-        self.presentation = presentation; self.context = context; self.metrics = metrics
+         providerUsage: ExactJSON? = nil, generation: Int?, edge: LineageEdge?, annotation: LibraryAnnotation) {
+        self.presentation = presentation; self.context = context; self.metrics = metrics; self.providerUsage = providerUsage
         self.generation = generation; self.edge = edge; self.annotation = annotation
         self.prompts = presentation?.promptJSON.flatMap { try? ExactJSON(data: $0).array }
     }
@@ -107,12 +109,88 @@ struct SavedGenerationInformation: Sendable {
         return rows.isEmpty ? nil : rows.joined(separator: japanese ? "。" : "; ")
     }
 
+    /// Web's "tokens in / out" (CanvasGenerationInfo.svelte): from the saved record by the core's
+    /// `usage_totals`, as the Server's row keeps it, in Web's `groupDigits` and "-" for an unreported count.
+    /// A work saved before the record keeps the total from its sends' metrics.
     func tokenTotal(input: Bool) -> String? {
+        if let providerUsage {
+            guard let totals = try? ProviderUsageRecord.totals(providerUsage) else { return nil }
+            return Self.tokenCount(input ? totals.input : totals.output)
+        }
         let values = metrics.compactMap { input ? $0.usage?.inputTokens : $0.usage?.outputTokens }
         guard !values.isEmpty else { return nil }
         // A partial record does not become an invented aggregate.
         guard values.count == metrics.filter({ $0.sent }).count else { return nil }
         return values.reduce(UInt64(0)) { $0 &+ $1 }.formatted()
+    }
+}
+
+extension SavedGenerationInformation {
+    /// One stage's sends in Web's token detail (`ProviderStageUsage` of generation-info-tokens.ts).
+    struct TokenStageRow: Equatable {
+        let stage: String
+        let sends: Int
+        let unreportedSends: Int
+        let inputTokens: UInt64?
+        let outputTokens: UInt64?
+        let thinkingSent: [String]?
+    }
+
+    /// Web `TOKEN_STAGES`: the stages in the order a work calls them.
+    static let tokenStages = ["read_and_draw", "image", "stage1", "composition", "laws", "colors", "stage2"]
+    /// Web `TOKEN_STAGE_LABELS`: the message that names each stage's row (with ja.ts as the native fallback).
+    /// A stage without one shows its own name.
+    static let tokenStageLabels: [String: (key: String, fallback: String)] = [
+        "read_and_draw": ("provenanceTokenStageReadAndDraw", "言葉で描く"), "image": ("provenanceTokenStagePicture", "画像から書く"),
+        "stage1": ("provenanceTokenStageStage1", "型を埋める・写生・色カタログ"), "composition": ("provenanceTokenStageComposition", "構図の読み"),
+        "laws": ("provenanceTokenStageLaws", "法則"), "colors": ("provenanceTokenStageColors", "配色"),
+        "stage2": ("provenanceTokenStageStage2", "補完"),
+    ]
+
+    /// Web `tokenStageRows`: the rows of the stages that sent, known stages first in call order, then any
+    /// other by its name. Stage 1, the sketch and the catalog share one row. A work without the record has none.
+    static func tokenStageRows(_ record: ExactJSON?) -> [TokenStageRow] {
+        guard let record = record?.object else { return [] }
+        func row(_ stage: String, _ entry: ExactJSON) -> TokenStageRow {
+            func count(_ key: String) -> UInt64? { entry[key].number.flatMap(UInt64.init) }
+            return TokenStageRow(stage: stage, sends: entry["sends"].number.flatMap(Int.init) ?? 0,
+                unreportedSends: entry["unreported_sends"].number.flatMap(Int.init) ?? 0,
+                inputTokens: count("input_tokens"), outputTokens: count("output_tokens"),
+                thinkingSent: entry["thinking_sent"].array.map { $0.compactMap(\.string) })
+        }
+        let combined = ["stage1", "sketch", "catalog"].compactMap { stage in
+            record[stage].flatMap { $0.object == nil ? nil : row("stage1", $0) }
+        }
+        func sum(_ value: (TokenStageRow) -> UInt64?) -> UInt64? {
+            let values = combined.compactMap(value)
+            return values.isEmpty ? nil : values.reduce(0, +)
+        }
+        let stage1: TokenStageRow? = combined.count <= 1 ? combined.first : TokenStageRow(stage: "stage1",
+            sends: combined.reduce(0) { $0 + $1.sends }, unreportedSends: combined.reduce(0) { $0 + $1.unreportedSends },
+            inputTokens: sum(\.inputTokens), outputTokens: sum(\.outputTokens),
+            thinkingSent: combined.contains { $0.thinkingSent != nil }
+                ? combined.flatMap { $0.thinkingSent ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } } : nil)
+        var display: [String: TokenStageRow] = [:]
+        for (stage, entry) in record where !["stage1", "sketch", "catalog"].contains(stage) && entry.object != nil {
+            display[stage] = row(stage, entry)
+        }
+        display["stage1"] = stage1
+        let names = tokenStages.filter { display[$0] != nil } + display.keys.filter { !tokenStages.contains($0) }.sorted()
+        return names.compactMap { display[$0] }.filter { $0.sends > 0 }
+    }
+
+    /// Web `provenanceTokenSends(sends, unreported)`. The export holds its plural form without the unreported
+    /// part (`template`); the singular and the unreported part are ja.ts and en.ts as written.
+    static func tokenSends(_ sends: Int, unreported: Int, english: Bool, template: String?) -> String {
+        let plural = template ?? (english ? "%@ sends" : "送信 %@ 回")
+        var text = english && sends == 1 ? "\(sends) send" : String(format: plural, String(sends))
+        if unreported > 0 { text += english ? ", \(unreported) without a count" : "、うち \(unreported) 回は数の報告なし" }
+        return text
+    }
+
+    /// Web `groupDigits` (en-US grouping whatever the UI language) with "-" for a count not reported.
+    static func tokenCount(_ value: UInt64?) -> String {
+        value.map { $0.formatted(.number.grouping(.automatic).locale(Locale(identifier: "en_US"))) } ?? "-"
     }
 }
 

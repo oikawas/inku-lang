@@ -98,6 +98,7 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         XCTAssertEqual(json.metric.stage, .composition)
         XCTAssertEqual(json.metric.model, "offered")
         XCTAssertEqual(json.metric.usage, ProviderUsage(inputTokens: 0, outputTokens: 7))
+        XCTAssertEqual(json.metric.thinkingSent?.json["fields"].array != nil, true)
         XCTAssertEqual(json.metric.httpStatus, 200)
         XCTAssertEqual(json.metric.outcome, .completed)
         XCTAssertTrue(json.metric.sent)
@@ -140,7 +141,9 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         let personal = try XCTUnwrap(personalRecords.last)
         XCTAssertEqual(personalRecords.count, 2)
         XCTAssertEqual(personal.metric.stage, .composition)
-        XCTAssertEqual(personal.metric.usage, ProviderUsage(inputTokens: 11, outputTokens: 0, totalTokens: 11))
+        XCTAssertEqual(personal.metric.usage, ProviderUsage(inputTokens: 11, outputTokens: 0))
+        // The plan's send names its default, as the core answers it (I-761).
+        XCTAssertEqual(personal.metric.thinkingSent?.json, .object(["fields": .array([]), "default": .string("medium")]))
         XCTAssertEqual(personal.metric.responseModel, "offered")
         XCTAssertEqual(personal.raw?.captureComplete, true)
         XCTAssertFalse(personal.raw?.responseBody?.contains("fixture-refresh-token") ?? true)

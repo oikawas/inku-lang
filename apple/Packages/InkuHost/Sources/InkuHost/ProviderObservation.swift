@@ -41,19 +41,94 @@ public enum ProviderObservationStage: String, Codable, Sendable {
 public struct ProviderUsage: Codable, Sendable, Equatable {
     public let inputTokens: UInt64?
     public let outputTokens: UInt64?
+    /// Kept by records written before 2026-12-07 (I-761); the core's reading names no total.
     public let totalTokens: UInt64?
-    public init(inputTokens: UInt64? = nil, outputTokens: UInt64? = nil, totalTokens: UInt64? = nil) {
+    /// Cached input, as the core reads it (2026-12-07, I-761). Absent in older records.
+    public let cachedInputTokens: UInt64?
+    public init(inputTokens: UInt64? = nil, outputTokens: UInt64? = nil, totalTokens: UInt64? = nil,
+                cachedInputTokens: UInt64? = nil) {
         self.inputTokens = inputTokens; self.outputTokens = outputTokens; self.totalTokens = totalTokens
+        self.cachedInputTokens = cachedInputTokens
     }
-    static func reported(in value: ExactJSON) -> ProviderUsage? {
-        let usage = value["usageMetadata"].object != nil ? value["usageMetadata"] : value["usage"]
-        func token(_ keys: [String]) -> UInt64? {
-            keys.lazy.compactMap { usage[$0].number.flatMap(UInt64.init) }.first
+    /// One send's tokens, read by the core's `usage` in the send's `format` as the Server reads them
+    /// (2026-12-07, I-761): input counts cache reads and writes, output counts thinking. Nil when the
+    /// response reports none. Records written before keep the counts this host read itself.
+    static func reported(in value: ExactJSON, format: String) -> ProviderUsage? {
+        guard let answer = try? ProviderWire.evaluate(ExactJSON.object(["action": .string("usage"),
+                  "format": .string(format), "body": .string(value.text)]).data),
+              answer["usage"].object != nil else { return nil }
+        func count(_ key: String) -> UInt64? { answer["usage"][key].number.flatMap(UInt64.init) }
+        return ProviderUsage(inputTokens: count("input_tokens"), outputTokens: count("output_tokens"),
+                             cachedInputTokens: count("cached_input_tokens"))
+    }
+    /// The `used` member of the core's `usage_add`.
+    var used: ExactJSON {
+        func count(_ value: UInt64?) -> ExactJSON { value.map { .integer($0) } ?? .null }
+        return .object(["input_tokens": count(inputTokens), "output_tokens": count(outputTokens),
+                        "cached_input_tokens": count(cachedInputTokens)])
+    }
+}
+
+/// The thinking settings the core wrote into one send's body, as its answer named them (`thinking_sent`:
+/// `{"fields": [{"param", "value"}], "default"}`, I-757), kept as the answer gave it (2026-12-07, I-761).
+public struct ProviderThinkingSent: Codable, Sendable, Equatable {
+    public let json: ExactJSON
+    public init(_ json: ExactJSON) { self.json = json }
+    public init(from decoder: any Decoder) throws { json = try Node(from: decoder).value }
+    public func encode(to encoder: any Encoder) throws { try Node(value: json).encode(to: encoder) }
+
+    private struct Node: Codable {
+        let value: ExactJSON
+        init(value: ExactJSON) { self.value = value }
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if container.decodeNil() { value = .null }
+            else if let flag = try? container.decode(Bool.self) { value = .bool(flag) }
+            else if let number = try? container.decode(Int64.self) { value = .integer(number) }
+            else if let number = try? container.decode(Decimal.self) { value = .number("\(number)") }
+            else if let text = try? container.decode(String.self) { value = .string(text) }
+            else if let items = try? container.decode([Node].self) { value = .array(items.map(\.value)) }
+            else { value = .object(try container.decode([String: Node].self).mapValues(\.value)) }
         }
-        let result = ProviderUsage(inputTokens: token(["input_tokens", "prompt_tokens", "promptTokenCount"]),
-            outputTokens: token(["output_tokens", "completion_tokens", "candidatesTokenCount"]),
-            totalTokens: token(["total_tokens", "totalTokenCount"]))
-        return result.inputTokens == nil && result.outputTokens == nil && result.totalTokens == nil ? nil : result
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.singleValueContainer()
+            switch value {
+            case .null: try container.encodeNil()
+            case .bool(let flag): try container.encode(flag)
+            case .string(let text): try container.encode(text)
+            case .number(let lexeme):
+                if let number = Int64(lexeme) { try container.encode(number) }
+                else if let number = Decimal(string: lexeme, locale: Locale(identifier: "en_US_POSIX")) { try container.encode(number) }
+                else { throw EncodingError.invalidValue(lexeme, .init(codingPath: encoder.codingPath, debugDescription: "number")) }
+            case .array(let items): try container.encode(items.map(Node.init(value:)))
+            case .object(let fields): try container.encode(fields.mapValues(Node.init(value:)))
+            }
+        }
+    }
+}
+
+/// A work's `provider_usage` by stage, made as the Server makes it (2026-12-07, I-761): every finished send
+/// in order through the core's `usage_add`, under the stage it is timed under. A cancelled send has no
+/// answer and is not counted, as on the Server; one that reported no usage counts apart.
+public enum ProviderUsageRecord {
+    static func record(_ metrics: [ProviderAttemptMetric]) throws -> ExactJSON {
+        var usage: ExactJSON = .object([:])
+        for metric in metrics where metric.outcome == .completed || metric.outcome == .failed {
+            let answer = try SavedPerformance.core(.object(["action": .string("usage_add"), "provider_usage": usage,
+                "stage": .string(metric.stage.rawValue), "used": metric.usage?.used ?? .null,
+                "cut": .bool(metric.outputLimitCut == true), "reduced": .bool(metric.thinking == "reduced"),
+                "thinking_sent": metric.thinkingSent?.json ?? .null]))
+            guard answer["provider_usage"].object != nil else { throw HostError("saved_work_invalid_response") }
+            usage = answer["provider_usage"]
+        }
+        return usage
+    }
+
+    /// The work's total tokens in and out from its record, by the core's `usage_totals` (null when no
+    /// send reported the count, 0 when nothing was sent), as the Server's row keeps them.
+    public static func totals(_ usage: ExactJSON) throws -> (input: UInt64?, output: UInt64?) {
+        let answer = try SavedPerformance.core(.object(["action": .string("usage_totals"), "provider_usage": usage]))
+        return (answer["tokens_in"].number.flatMap(UInt64.init), answer["tokens_out"].number.flatMap(UInt64.init))
     }
 }
 
@@ -83,6 +158,9 @@ public struct ProviderAttemptMetric: Codable, Sendable, Equatable {
     public var outputLimitCut: Bool?
     /// The core's thinking mark of this send (`reduced` on a retry after a cut). Absent when none.
     public var thinking: String?
+    /// The thinking settings the core wrote into this send's body (2026-12-07, I-761). Absent before,
+    /// and for a send refused before its body was made.
+    public var thinkingSent: ProviderThinkingSent?
     public init(identity: ProviderActionIdentity, action: String, stage: ProviderObservationStage,
                 requestedModelReference: String, providerID: String? = nil, model: String? = nil,
                 responseModel: String? = nil, timeoutMS: UInt64, elapsedMS: UInt64? = nil,
@@ -177,6 +255,8 @@ final class ProviderAttemptRecorder: @unchecked Sendable {
     private var received: ProviderHTTPRead?
     private var endpoint: URL?
     private var operation: ProviderAttemptDiagnosticOperation?
+    /// The dialect the core reads this send's usage in (`openai_responses` for the ChatGPT plan).
+    private var format: String?
 
     convenience init(action: Data, reference: String, options: ProviderObservationOptions) throws {
         try self.init(effect: ExactJSON(data: action), reference: reference, options: options)
@@ -198,8 +278,10 @@ final class ProviderAttemptRecorder: @unchecked Sendable {
     }
     /// The core read this attempt's answer as cut at the output limit.
     func markOutputLimitCut() { lock.withLock { value.metric.outputLimitCut = true } }
-    func prepare(body: Data, providerID: String, model: String, secrets: [String]) {
+    func prepare(body: Data, providerID: String, model: String, secrets: [String], format: String, thinkingSent: ExactJSON) {
         lock.withLock {
+            self.format = format
+            if thinkingSent.object != nil { value.metric.thinkingSent = ProviderThinkingSent(thinkingSent) }
             self.secrets += secrets.filter { !$0.isEmpty }
             value.metric.providerID = ProviderSecretRedactor.redact(providerID, secrets: self.secrets)
             value.metric.model = ProviderSecretRedactor.redact(model, secrets: self.secrets)
@@ -230,7 +312,7 @@ final class ProviderAttemptRecorder: @unchecked Sendable {
         lock.withLock { reportLocked(response) }
     }
     private func reportLocked(_ response: ExactJSON) {
-        if let usage = ProviderUsage.reported(in: response) { value.metric.usage = usage }
+        if let format, let usage = ProviderUsage.reported(in: response, format: format) { value.metric.usage = usage }
         if let model = response["model"].string, model.utf8.count <= 4_096 {
             value.metric.responseModel = ProviderSecretRedactor.redact(model, secrets: secrets)
         }

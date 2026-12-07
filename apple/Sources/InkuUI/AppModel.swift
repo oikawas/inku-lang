@@ -1141,9 +1141,11 @@ public final class AppModel {
         var presentation: SavedWorkPresentation?
         var context: SavedAuthoringContext?
         var metrics: [ProviderAttemptMetric] = []
+        var providerUsage: ExactJSON?
         do {
             presentation = try await host.savedWorkPresentation(workID: work.id)
             metrics = try await host.savedProviderMetrics(workID: work.id)
+            providerUsage = try await host.savedProviderUsage(workID: work.id)
             context = try await host.savedAuthoringContext(workID: work.id)
         } catch let error as HostError where ["saved_performance_context_unavailable", "saved_authoring_context_unavailable"].contains(error.code) {
             // Old work can retain its own Score/SVG without a compiler/prompt journal.
@@ -1153,7 +1155,7 @@ public final class AppModel {
         let edge = try await database.edge(childNodeID: nodeID)
         let annotation = try await database.libraryAnnotation(id: work.id)
         return SavedGenerationInformation(presentation: presentation, context: context, metrics: metrics,
-            generation: generations[nodeID], edge: edge, annotation: annotation)
+            providerUsage: providerUsage, generation: generations[nodeID], edge: edge, annotation: annotation)
     }
 
     public func workActionState(for work: SavedWork) -> SavedWorkActionState? {

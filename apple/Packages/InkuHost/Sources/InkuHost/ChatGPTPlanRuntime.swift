@@ -284,8 +284,10 @@ public actor ChatGPTPlanRuntime {
             if let recorder {
                 let profile = try checkedProfile(session)
                 let prepared = try imageBody ?? Self.request(parsed: parsed, model: model, argumentLimit: argumentLimit)
+                // The plan's terminal response is read as `openai_responses` (the core's `usage`).
                 recorder.prepare(body: prepared.body, providerID: providerID, model: model,
-                    secrets: [profile.accessToken, profile.refreshToken, profile.idToken].compactMap { $0 })
+                    secrets: [profile.accessToken, profile.refreshToken, profile.idToken].compactMap { $0 },
+                    format: "openai_responses", thinkingSent: prepared.thinkingSent)
                 try await recorder.saveRequest(willSend)
                 body = prepared
             } else { body = imageBody }

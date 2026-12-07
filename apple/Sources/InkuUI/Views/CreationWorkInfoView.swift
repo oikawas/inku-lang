@@ -246,6 +246,12 @@ struct CreationWorkInfoView: View {
                     row(model.display.localized("作成日"), Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .standard), hint: "provenanceHintCreated")
                     row(model.display.localized("処理時間"), work.elapsedMS.map { $0 > 0 ? String(format: "%.1fs", Double($0) / 1000) : copy("provenanceElapsedNotRecorded", "記録なし") }, hint: "provenanceHintElapsed")
                     row("tokens in / out", (information?.tokenTotal(input: true) ?? absent) + " / " + (information?.tokenTotal(input: false) ?? absent), hint: "provenanceHintTokens")
+                    // CanvasGenerationInfo.svelte: the stages' rows follow the total only when the detail is chosen.
+                    if model.display.preferences.generationInfoTokenDetail {
+                        ForEach(SavedGenerationInformation.tokenStageRows(information?.providerUsage), id: \.stage) { stage in
+                            tokenStageRow(stage)
+                        }
+                    }
                     // Answers cut at the output limit (Web's row, 2026-11-27).
                     if let limits = information?.outputLimitText(japanese: model.display.preferences.language != "en") {
                         row(copy("provenanceLabelOutputLimit", "出力の上限"), limits, hint: "provenanceHintOutputLimit")
@@ -357,6 +363,27 @@ struct CreationWorkInfoView: View {
                 .inkuTooltip(model.display.tooltip(label, serverKey: hint))
             Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? absent).frame(maxWidth: .infinity, alignment: .leading)
         }.inkuFont(13)
+    }
+
+    /// CanvasGenerationInfo.svelte `dt.token-stage` (indented 1em, no hint) and its counts, sends and thinking level.
+    private func tokenStageRow(_ stage: SavedGenerationInformation.TokenStageRow) -> some View {
+        let count = SavedGenerationInformation.tokenCount
+        let label = SavedGenerationInformation.tokenStageLabels[stage.stage].map { copy($0.key, $0.fallback) } ?? stage.stage
+        var value = Text(count(stage.inputTokens) + " / " + count(stage.outputTokens))
+            + Text("（" + tokenSends(stage.sends, unreported: stage.unreportedSends) + "）").foregroundStyle(.secondary)
+        if let thinking = stage.thinkingSent, !thinking.isEmpty {
+            value = value + Text(" · " + copy("provenanceThinkingSent", "思考レベル") + ": ").foregroundStyle(.secondary)
+                + Text(thinking.joined(separator: ", "))
+        }
+        return (inkuLabelValueLayout(phone: phone)) {
+            Text(label).foregroundStyle(.secondary).padding(.leading, 13).inkuFixedWidth(190, alignment: .leading)
+            value.frame(maxWidth: .infinity, alignment: .leading)
+        }.inkuFont(13)
+    }
+
+    private func tokenSends(_ sends: Int, unreported: Int) -> String {
+        SavedGenerationInformation.tokenSends(sends, unreported: unreported, english: model.display.preferences.language == "en",
+            template: ServerTips.template("provenanceTokenSends", language: model.display.preferences.language, argumentCount: 1))
     }
 
     private func colorMapFields(_ work: SavedWork) -> [String: ExactJSON]? {

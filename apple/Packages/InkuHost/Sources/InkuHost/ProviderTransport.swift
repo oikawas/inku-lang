@@ -118,7 +118,8 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             tokenRequest?.timeoutInterval = request.timeoutInterval
             let boundedTokenRequest = tokenRequest
             if let recorder {
-                recorder.prepare(body: boundedRequest.httpBody ?? Data(), providerID: provider.id, model: model, secrets: key.map { [$0] } ?? [])
+                recorder.prepare(body: boundedRequest.httpBody ?? Data(), providerID: provider.id, model: model, secrets: key.map { [$0] } ?? [],
+                                 format: wire.format, thinkingSent: wire.thinkingSent)
                 // This gate precedes inference and Gemini's optional token-count HTTP call.
                 try await recorder.saveRequest(willSend)
             }

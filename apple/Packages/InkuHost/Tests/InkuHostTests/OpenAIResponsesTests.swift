@@ -124,7 +124,10 @@ final class OpenAIResponsesTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(state.events.last?.tokens, 12)
         XCTAssertEqual(state.notBefore, 0)
         let records = await sink.records
-        XCTAssertEqual(records.last?.metric.usage, ProviderUsage(inputTokens: 12, outputTokens: 7, totalTokens: 19))
+        // The core's `usage` reads Responses as the Server does (I-761): no total of its own.
+        XCTAssertEqual(records.last?.metric.usage, ProviderUsage(inputTokens: 12, outputTokens: 7))
+        // The record keeps the thinking the core wrote into the body (I-761).
+        XCTAssertEqual(records.last?.metric.thinkingSent?.json["fields"].array?.first?["param"].string, "reasoning.effort")
         let request = await http.request
         XCTAssertEqual(request?.url?.path, "/v1/responses")
     }

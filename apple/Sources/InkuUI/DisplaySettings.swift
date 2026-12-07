@@ -25,6 +25,10 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     public var captionPosition = "left"
     public var historyFields: Set<String> = ["generation", "model"]
     public var keepGenerationInfo = true
+    /// Web `generation_info_token_detail` (account `model_settings`): the generation information's tokens show
+    /// the total only, or a row for each stage too. Total only by default; here a local preference like
+    /// `keepGenerationInfo` (2026-12-07, I-761).
+    public var generationInfoTokenDetail = false
     /// Web `auto_title` (account `model_settings`): a new work drawn from a description is given a title written from it
     /// first, with one more LLM request. Off by default; here it is a local preference like `keepGenerationInfo`.
     public var autoTitle = false

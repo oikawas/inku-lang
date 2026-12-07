@@ -61,6 +61,19 @@ func runProviderObservationChecks() async throws {
           raw.allSatisfy({ $0.raw?.requestBody != nil && $0.raw?.captureComplete == true }), httpStarts == metrics.count else {
         throw CheckFailure.message("SQLite/Host recreation lost save-frozen metric/raw records or reopened a provider call")
     }
+    // Failure (I-761): the saved work kept an empty record, so its tokens and thinking levels were lost by stage.
+    let usage = try await restoredHost.savedProviderUsage(workID: work.id)
+    let sendsByStage = Dictionary(grouping: metrics, by: \.stage.rawValue).mapValues(\.count)
+    guard let usage, usage.object?.keys.sorted() == sendsByStage.keys.sorted(),
+          sendsByStage.allSatisfy({ usage[$0.key]["sends"] == .integer($0.value) && usage[$0.key]["unreported_sends"] == .integer(0) }),
+          usage["stage1"]["input_tokens"] == .integer(11), usage["stage1"]["output_tokens"] == .integer(7),
+          usage["stage1"]["thinking_sent"] == .array([.string("default:adaptive")]),
+          usage["composition"]["input_tokens"] == .integer(13), usage["composition"]["output_tokens"] == .integer(0),
+          usage["composition"]["thinking_sent"] == .null,
+          metrics.first?.thinkingSent?.json == .object(["fields": .array([]), "default": .string("adaptive")]),
+          try ProviderUsageRecord.totals(usage).input == metrics.compactMap({ $0.usage?.inputTokens }).reduce(0, +) else {
+        throw CheckFailure.message("Saved provider_usage did not count every send by stage with its thinking level: \(String(describing: usage?.text))")
+    }
     let reopenedApp = AppModel(databaseURL: databaseURL, transport: provider)
     await reopenedApp.initialize(); await reopenedApp.selectWork(work)
     guard reopenedApp.providerMetrics == metrics, await provider.httpStarts == httpStarts else {
@@ -125,7 +138,7 @@ func runProviderObservationChecks() async throws {
         guard error.code == "developer_provider_observations_not_available" else { throw error }
     }
     guard await faultProvider.calls == 1 else { throw CheckFailure.message("Developer capture refusal reached provider transport") }
-    print("Provider observations passed: real Rust Stage1/composition -> separate actual elapsed/usage including explicit zero -> SQLite -> Host/native reopen; raw isolated and save-frozen; old optional absent decode; saved Score replay/comparison no provider; pre-send CAS failure HTTP0/no retry/no restore resend; developer opt-in refusal. Offline mock and temporary DB only.")
+    print("Provider observations passed: real Rust Stage1/composition -> separate actual elapsed/usage including explicit zero -> SQLite -> Host/native reopen; provider_usage by stage with thinking levels; raw isolated and save-frozen; old optional absent decode; saved Score replay/comparison no provider; pre-send CAS failure HTTP0/no retry/no restore resend; developer opt-in refusal. Offline mock and temporary DB only.")
 }
 
 private final class ObservationExecutionCapture: @unchecked Sendable {
@@ -160,6 +173,8 @@ private actor ObservationCheckProvider: ObservedProviderTransport {
         }
         var metric = ProviderAttemptMetric(identity: try ProviderActionIdentity(action: action), action: tag, stage: stage,
             requestedModelReference: models.stage1Model, providerID: "check", model: "pinned", timeoutMS: timeout)
+        // The thinking the core names for the body (I-761), set before the request is saved as the recorder does.
+        if stage == .stage1 { metric.thinkingSent = ProviderThinkingSent(.object(["fields": .array([]), "default": .string("adaptive")])) }
         var raw: ProviderRawObservation? = observation.captureRaw ? .init(requestBody: "{\"model\":\"pinned\",\"prompt\":\"bounded mock\"}") : nil
         if let conflictDatabase, let id = execution?.id,
            let current = try await conflictDatabase.loadExecution(id: id) {

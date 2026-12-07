@@ -294,6 +294,12 @@ public actor PipelineHost {
         try metrics(in: await savedPerformanceContext(workID: workID))
     }
 
+    /// The work's `provider_usage` by stage (2026-12-07, I-761). Nil for a work saved before it was recorded.
+    public func savedProviderUsage(workID: String) async throws -> ExactJSON? {
+        let usage = try await savedPerformanceContext(workID: workID)["host"]["provider_usage"]
+        return usage.object == nil ? nil : usage
+    }
+
     public func savedWorkPresentation(workID: String) async throws -> SavedWorkPresentation {
         try SavedWorkPresentation(context: await savedPerformanceContext(workID: workID))
     }
@@ -1589,10 +1595,12 @@ private actor ExecutionDriver {
             "derivation_kind": .string(state.derivationKind)])
         // The process words only when asked for (P9): the core records "1" for read and draw, "0" otherwise.
         if state.requestedKotei == "1" { hostOptions["kotei"] = .string("on") }
+        // The sends' tokens by stage, counted as the Server counts them (2026-12-07, I-761).
+        let providerUsage = try ProviderUsageRecord.record(state.providerObservations?.map(\.metric) ?? [])
         let rowInput: ExactJSON = .object(["input_kind": .string(kind), "committed_description": .string(state.description),
             "host_options": hostOptions, "performance_options": options, "render_metadata": metadata,
             "metrics": .object(["read_and_draw": .number(String(state.readAndDrawElapsedMS ?? 0))]),
-            "provider_usage": .object([:]), "has_parent": .bool(state.parentWorkID != nil),
+            "provider_usage": providerUsage, "has_parent": .bool(state.parentWorkID != nil),
             "derivation_kind": .string(state.derivationKind), "interpretation_seed": .optional(state.interpretationSeed),
             "image_provenance": .optional(state.imageProvenance),
             "sketch_request": .object(["mode": .string(state.requestedSketch == "0" ? "off" : "on")]),
@@ -1637,6 +1645,7 @@ private actor ExecutionDriver {
         // Freeze only public metrics at this save identity. Raw stays in the private execution snapshot.
         host["provider_metrics"] = try ExactJSON(data: JSONEncoder().encode(state.providerObservations?.map(\.metric) ?? []))
         host["provider_observation_execution_id"] = .string(try executionID())
+        host["provider_usage"] = providerUsage
         if let session = state.chatGPTSession {
             host["personal_provider_context"] = .object(["provider": .string("chatgpt"),
                 "profile_id": .string(session.profileID), "generation": .string(String(session.generation))])

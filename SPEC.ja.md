@@ -1194,7 +1194,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 答えはどの提供元でもcoreが応答schemaに照らし、外れれば`schema_violation`として再試行の予算の中で問い直す。Anthropicだけは、呼ぶことも形も強いていない。そのため、Claude Sonnet 5.5 が入れ子の項目を文字列に崩して答え、色カタログの自動選択が既定に落ちる失敗が出ている（I-730、調べ中）。
 
-**作品のトークン数（2026-10-26 作者）。** Serverで描いた作品は、描いた送信の全部で使ったトークン数を持つ。1回の送信の数は共通coreの`provider_wire`の`usage`が応答から読み、`input_tokens`・`output_tokens`・`cached_input_tokens`を返す（報告が無ければnull）。入力はキャッシュから読んだ分と書いた分を含め、出力は思考・推論を含める。
+**作品のトークン数（2026-10-26 作者）。** Serverで描いた作品は、描いた送信の全部で使ったトークン数を持つ。Androidのアプリ（I-762）とmacOS・iPhoneのアプリ（I-761）で描いた作品も、2026-12-07から同じように持つ。読み方も、coreの`usage_add`で足すstageも、送信ごとの`thinking_sent`も同じだ。それより前にこれらのアプリで描いた作品は、stageごとの記録を持たない。Androidのアプリはその作品に「- / -」と出し、macOS・iPhoneのアプリは前の合計と空の記録のままにする。1回の送信の数は共通coreの`provider_wire`の`usage`が応答から読み、`input_tokens`・`output_tokens`・`cached_input_tokens`を返す（報告が無ければnull）。入力はキャッシュから読んだ分と書いた分を含め、出力は思考・推論を含める。
 
 | 方言 | 入力 | 出力 | キャッシュの入力 |
 |---|---|---|---|
@@ -1206,7 +1206,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 - 数える送信: その作品を描いたrunの送信のすべて。再試行、出力の上限で切れた応答、形の崩れた応答も、数の報告があれば数える。Geminiの送信前の`countTokens`、奥書、Visionの助言、デモの指示文は数えない。
 - 足し方: 時間と同じ記録の名（`provider_stage_record`：`stage1`・`sketch`・`catalog`・`title`・`composition`・`laws`・`colors`・`stage2`・`image`・`read_and_draw`）で、stageごとに送信の数・数の報告の無かった送信の数・入力・出力・キャッシュの入力を足す。
 - 保存: 合計を作品の`tokens_in`・`tokens_out`に、stageごとの記録を作品の保存済みの文脈の`provider_usage`に置き、作品の読み出しと描画の応答に出す。描画の応答の`tokens_in_stage2`・`tokens_out_stage2`は`stage2`、`tokens_in_stage1`・`tokens_out_stage1`はそれ以外の全部。送信の無かった作品は0、どの送信も数を報告しなかった値はnull、2026-10-26より前の作品はnull（記録なし）。2026-11-27から、stageごとに、答えが出力の上限で切れた送信の数`output_limit_cuts`と、その後にcoreが思考を浅くする印を付けた送信の数`reduced_sends`も数える。無いstageは鍵を持たない。生成情報は、切れたstageをtokensの詳細の選び方に関わらず「出力の上限」の行に出す。
-- 表示: Webの生成情報の「tokens in / out」は合計を出す。アカウントの設定`generation_info_token_detail`（設定の表示の「生成情報のトークン数」、既定は「合計だけ」）が「詳細」なら、送信のあったstageごとに入力・出力と送信の数の行も出す。
+- 表示: Webの生成情報の「tokens in / out」は合計を出す。アカウントの設定`generation_info_token_detail`（設定の表示の「生成情報のトークン数」、既定は「合計だけ」）が「詳細」なら、送信のあったstageごとに入力・出力と送信の数の行も出す。macOS・iPhoneのアプリとAndroidのアプリも同じ行を出し、選び方はそれぞれ端末の中の設定にする（2026-12-07）。
 
 **描画の全ての送信（指示書を書く送信と補完）は同じモデルを使う（作者の決定、2026-09-30）。** 要求の`stage1_model`、無ければ`stage2_model`、どちらも無ければアカウントの描画モデルを全ての送信に使う。アカウントの設定を正規化すると、`stage2_provider`と`stage2_model`を`stage1_*`の値へ揃える。Visionは描画とは別のモデル設定を持つ（§8.4、`/api/models`のLLM/Visionカタログ）。APIの`stage1_model` / `stage2_model`の鍵と過去の作品のモデル記録は保持し、新しい描画では両方の鍵に同じ実使用モデルを記録する。
 

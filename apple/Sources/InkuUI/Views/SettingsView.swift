@@ -423,6 +423,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             uiModeSettings
             historySettings
             generationInfoSettings
+            generationInfoTokenSettings
             mascotSettings
             drawingMotionSettings
             preferenceSaveError
@@ -532,6 +533,20 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 .inkuFont(13).foregroundStyle(.secondary)
             Toggle(model.display.webCopy("generationInfoFollowToggle", "履歴帯で作品を選んでも生成情報を開いたままにする"), isOn: $display.preferences.keepGenerationInfo)
                 .inkuCheckboxStyle()
+        }
+    }
+
+    /// AppearanceSettings.svelte "generation-info-tokens": the total only, or a row for each stage too.
+    private var generationInfoTokenSettings: some View {
+        @Bindable var display = model.display
+        return Section(model.display.webCopy("generationInfoTokensLabel", "生成情報のトークン数")) {
+            Text(model.display.webCopy("generationInfoTokensDescription", "生成情報の「tokens in / out」に、作品を描いた送信の合計だけを出すか、型を埋める・法則・配色などの行も出すかを選びます。"))
+                .inkuFont(13).foregroundStyle(.secondary)
+            Picker(model.display.webCopy("generationInfoTokensLabel", "生成情報のトークン数"), selection: $display.preferences.generationInfoTokenDetail) {
+                Text(model.display.webCopy("generationInfoTokensTotal", "合計だけ")).tag(false)
+                Text(model.display.webCopy("generationInfoTokensDetail", "詳細（工程ごとの行も出す）")).tag(true)
+            }.labelsHidden()
+            .inkuChoicePickerStyle()
         }
     }
 

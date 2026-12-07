@@ -1007,4 +1007,11 @@ object InkuStringsJa : InkuStrings {
     override val tooltipsShow = "ツールチップを表示"
     override val settingsRenderLimitsReset = "既定値へ戻す"
     override val tooltipRenderLimitsReset = "既定値を入力欄に戻します。変更を保存するまで適用しません。"
+    override val settingsImageHint = "画像タブで画像を選んだときに、来歴の欄へ自動で入れる内容を選びます。"
+    override val imageProvenanceLabel = "来歴"
+    override val settingsImageProvenanceDescription = "画像を選ぶと、来歴の欄に次の内容が入ります。入った文は描く前に書き換えられます。来歴の欄に自分で文を書いてあるときは、その文を残します。"
+    override val settingsImageProvenanceFileName = "来歴にファイル名を入れる"
+    override val settingsImageProvenanceExif = "来歴にExifを入れる（撮影日時・カメラ・レンズ・露出）"
+    override val settingsImageProvenanceExifNote = "撮影した位置（GPS）は入れません。来歴は作品と一緒に保存され、共有した相手にも見えます。"
+    override val imageProvenanceFileName = "ファイル名"
 }

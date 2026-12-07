@@ -447,6 +447,13 @@ data class InkuUiState(
     val pendingImageUploadConfirm: PendingImageUploadAction? = null,
     val imageTabSelection: ImageTabSelection? = null,
     val imageTabProvenance: String = "",
+    /**
+     * The author typed in the source note (Swift `imageProvenanceTyped`, Web
+     * `imageProvenanceTyped`): a chosen picture then leaves the note alone.
+     */
+    val imageTabProvenanceTyped: Boolean = false,
+    /** [SETTING_KEY_IMAGE_PROVENANCE]. */
+    val imageProvenanceOptions: ImageProvenanceOptions = ImageProvenanceOptions(),
     val imageTabCanvasAspect: String = IMAGE_CANVAS_MATCH_ID,
     val imageTabCatalogId: String = "default",
     val imageTabModelId: String = "",
@@ -608,6 +615,8 @@ enum class SettingsPane {
     Models,
     ChatGpt,
     Demo,
+    /** Swift `.image`, Web `image`: what a chosen picture writes into the source note. */
+    Image,
     Export,
     Limits,
     Saijiki,
@@ -983,7 +992,13 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     fun setImageTabProvenance(value: String) {
-        localState.value = localState.value.copy(imageTabProvenance = value)
+        localState.value = localState.value.copy(imageTabProvenance = value, imageTabProvenanceTyped = true)
+    }
+
+    /** The image settings page. A picture already chosen keeps its note, as on Swift and the Web. */
+    fun setImageProvenanceOptions(options: ImageProvenanceOptions) {
+        localState.value = localState.value.copy(imageProvenanceOptions = options)
+        persistSetting(SETTING_KEY_IMAGE_PROVENANCE, options.toJson())
     }
 
     fun setImageTabCanvasAspect(aspectId: String) {
@@ -1004,6 +1019,7 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = localState.value.copy(
             imageTabSelection = null,
             imageTabProvenance = "",
+            imageTabProvenanceTyped = false,
             imageTabLoading = false,
         )
     }
@@ -1012,6 +1028,8 @@ class InkuViewModel @JvmOverloads constructor(
         if (localState.value.isRunning) return
         val app = getApplication<Application>()
         val imageDefaults = localState.value.drawDefaults.image
+        val provenanceOptions = localState.value.imageProvenanceOptions
+        val fileNameLabel = strings().imageProvenanceFileName
         localState.value = localState.value.copy(imageTabLoading = true, message = null)
         guardedScope.launch {
             var tempFile: java.io.File? = null
@@ -1023,11 +1041,18 @@ class InkuViewModel @JvmOverloads constructor(
                     } ?: error("Cannot open image stream")
                     file
                 }
+                // Read from the bytes chosen, before the copy is deleted: the prepared JPEG carries no Exif.
+                val copied = tempFile
+                val provenance = withContext(Dispatchers.IO) {
+                    val fileName = if (provenanceOptions.includeFileName) displayNameOf(uri) else null
+                    imageProvenanceOf(copied, fileName, provenanceOptions, fileNameLabel)
+                }
                 loadPreparedImageIntoTab(
                     file = tempFile,
                     origin = CameraInputOrigin.PhotoPicker,
                     applyImageDefaults = localState.value.imageTabSelection == null,
                     imageDefaults = imageDefaults,
+                    automaticProvenance = provenance,
                 )
             } catch (error: CancellationException) {
                 throw error
@@ -1042,11 +1067,38 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
+    /** A chosen picture's name, as the picker gives it (`OpenableColumns.DISPLAY_NAME`); null when it gives none. */
+    private fun displayNameOf(uri: Uri): String? = runCatching {
+        getApplication<Application>().contentResolver
+            .query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    }.getOrNull()
+
+    /**
+     * The note a picture gives under the image settings: its name ([fileName],
+     * null for the camera's photo) and the Exif of its original bytes in [file].
+     * A picture over [ImageProvenance.MAX_EXIF_BYTES] is not read for Exif.
+     */
+    private fun imageProvenanceOf(
+        file: java.io.File,
+        fileName: String?,
+        options: ImageProvenanceOptions,
+        fileNameLabel: String,
+    ): String {
+        val facts = if (options.includeExif && ImageProvenance.readsExif(file.length())) {
+            runCatching { ImageProvenance.exifFacts(file.readBytes()) }.getOrNull()
+        } else {
+            null
+        }
+        return ImageProvenance.text(fileName, facts, options, fileNameLabel)
+    }
+
     private suspend fun loadPreparedImageIntoTab(
         file: java.io.File,
         origin: CameraInputOrigin,
         applyImageDefaults: Boolean,
         imageDefaults: DrawDefaultEntry,
+        automaticProvenance: String,
     ): PreparedImageDdlInput {
         val prepared = withContext(Dispatchers.IO) { ImageDdlInputs.prepare(file) }
         val preview = withContext(Dispatchers.IO) {
@@ -1057,6 +1109,8 @@ class InkuViewModel @JvmOverloads constructor(
         imageTabPrepared = prepared
         imageTabPreview = preview
         val current = localState.value
+        val (provenance, provenanceTyped) =
+            provenanceAfterImageChosen(current.imageTabProvenance, current.imageTabProvenanceTyped, automaticProvenance)
         val selection = ImageTabSelection(
             id = serial,
             originalWidth = prepared.originalWidth,
@@ -1068,6 +1122,8 @@ class InkuViewModel @JvmOverloads constructor(
         )
         localState.value = current.copy(
             imageTabSelection = selection,
+            imageTabProvenance = provenance,
+            imageTabProvenanceTyped = provenanceTyped,
             imageTabCanvasAspect = if (applyImageDefaults) imageDefaults.canvasAspect else current.imageTabCanvasAspect,
             imageTabCatalogId = if (applyImageDefaults) imageDefaults.catalogId else current.imageTabCatalogId,
             imageTabModelId = if (applyImageDefaults) imageDefaults.modelId else current.imageTabModelId,
@@ -1375,21 +1431,29 @@ class InkuViewModel @JvmOverloads constructor(
             return
         }
         val imageDefaults = localState.value.drawDefaults.image
+        val provenanceOptions = localState.value.imageProvenanceOptions
+        val fileNameLabel = strings().imageProvenanceFileName
         localState.value = localState.value.copy(
             tab = AppTab.Compose,
             composeMode = ComposeMode.Image,
             canvasPresentationMode = false,
             imageTabLoading = true,
             imageTabProvenance = "",
+            imageTabProvenanceTyped = false,
             message = null,
         )
         guardedScope.launch {
             try {
+                // A photo has no file name: only its Exif goes in (Swift PhoneCameraFlow.swift:107).
+                val provenance = withContext(Dispatchers.IO) {
+                    imageProvenanceOf(file, fileName = null, options = provenanceOptions, fileNameLabel = fileNameLabel)
+                }
                 loadPreparedImageIntoTab(
                     file = file,
                     origin = CameraInputOrigin.Camera,
                     applyImageDefaults = true,
                     imageDefaults = imageDefaults,
+                    automaticProvenance = provenance,
                 )
                 executeDrawFromImageTab()
             } catch (error: CancellationException) {
@@ -5025,6 +5089,8 @@ class InkuViewModel @JvmOverloads constructor(
             ?.let { JSONObject(it).optBoolean("enabled", current.displaySafeMarginsEnabled) }
             ?: if (legacyPixel9Paper) true else current.displaySafeMarginsEnabled
         val showTooltips = settings[SETTING_KEY_SHOW_TOOLTIPS]?.let(::parseShowTooltips) ?: current.showTooltips
+        val imageProvenanceOptions = settings[SETTING_KEY_IMAGE_PROVENANCE]?.let(ImageProvenanceOptions::fromJson)
+            ?: current.imageProvenanceOptions
         val pngAlpha = settings["png_alpha_white"]?.let { JSONObject(it).optBoolean("enabled", current.pngAlphaWhite) } ?: current.pngAlphaWhite
         val tokenDetail = settings[SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]
             ?.let { JSONObject(it).optBoolean("enabled", current.generationInfoTokenDetail) } ?: current.generationInfoTokenDetail
@@ -5090,6 +5156,7 @@ class InkuViewModel @JvmOverloads constructor(
             selectedCanvasAspect = if (picked) current.selectedCanvasAspect else CanvasAspects.newSelectionOrDefault(canvas),
             displaySafeMarginsEnabled = displaySafeMargins,
             showTooltips = showTooltips,
+            imageProvenanceOptions = imageProvenanceOptions,
             pngAlphaWhite = pngAlpha,
             generationInfoTokenDetail = tokenDetail,
             maxSvgMiB = maxSvgMiB,

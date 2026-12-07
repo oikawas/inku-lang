@@ -5080,6 +5080,7 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                 SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Image -> ImageSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Export -> ExportSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Limits -> LimitsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Saijiki -> app.inku.mobile.ui.settings.SaijikiAndUnreadPanel(
@@ -5177,6 +5178,9 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawDefaults) },
         )
         SettingsListItem(pane = SettingsPane.Demo, title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
+
+        // A group of its own with no heading, right after the making group (Swift SettingsView.swift:270, Web SettingsModal.svelte:310-312).
+        SettingsListItem(pane = SettingsPane.Image, title = S.imageTab, sub = S.settingsImageHint, onClick = { viewModel.setSettingsPane(SettingsPane.Image) })
 
         // Category: Connections & Models
         CompactLabel(S.settingsConnectionsAndModels)
@@ -5323,6 +5327,33 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                     onClick = { viewModel.setClipboardImageHeight(2160) },
                 )
             }
+        }
+    }
+}
+
+/**
+ * The image settings page (Swift SettingsView.swift:389-397, Web ImageSettings.svelte):
+ * what a chosen picture writes into the image tab's source note. A picture
+ * already chosen keeps its note when these change.
+ */
+@Composable
+private fun ImageSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    val options = state.imageProvenanceOptions
+    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceXs),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceL)) {
+        SettingsHeader(state.settingsPane, viewModel)
+        SettingsCard(S.imageProvenanceLabel, S.settingsImageProvenanceDescription, "") {
+            SettingCheckRow(
+                checked = options.includeFileName,
+                text = S.settingsImageProvenanceFileName,
+                onCheckedChange = { viewModel.setImageProvenanceOptions(options.copy(includeFileName = it)) },
+            )
+            SettingCheckRow(
+                checked = options.includeExif,
+                text = S.settingsImageProvenanceExif,
+                onCheckedChange = { viewModel.setImageProvenanceOptions(options.copy(includeExif = it)) },
+            )
+            Text(S.settingsImageProvenanceExifNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -6663,6 +6694,7 @@ internal fun settingsPaneIcon(pane: SettingsPane): String? = when (pane) {
     SettingsPane.Models -> "drawing-model"
     SettingsPane.ChatGpt -> "set-chatgpt"
     SettingsPane.Demo -> "set-demo"
+    SettingsPane.Image -> "tab-image"
     SettingsPane.Export -> "set-file-save"
     SettingsPane.Limits -> "set-limits"
     SettingsPane.Saijiki -> "set-unread"
@@ -6694,6 +6726,7 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Models -> S.modelSettings
     SettingsPane.ChatGpt -> S.chatGptPlan
     SettingsPane.Demo -> S.demo
+    SettingsPane.Image -> S.imageTab
     SettingsPane.Export -> S.export
     SettingsPane.Limits -> S.settingsLimitsTitle
     SettingsPane.Saijiki -> S.saijikiPaneTitle
@@ -6710,6 +6743,7 @@ private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Models -> "OpenAI / Claude / Gemini / NVIDIA"
     SettingsPane.ChatGpt -> S.chatGptConnectionSubtitle
     SettingsPane.Demo -> S.demoSubtitle
+    SettingsPane.Image -> S.settingsImageHint
     SettingsPane.Export -> "PNG / SVG templates"
     SettingsPane.Limits -> S.settingsLimitsSubtitle
     SettingsPane.Saijiki -> S.saijikiPaneSubtitle

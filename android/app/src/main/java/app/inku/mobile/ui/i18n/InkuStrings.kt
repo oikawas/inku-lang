@@ -888,6 +888,16 @@ interface InkuStrings {
     val settingsRenderLimitsReset: String
     /** Swift OperationalLimitsView.swift:66: the reset's tooltip. */
     val tooltipRenderLimitsReset: String
+    /** Web `settingsImageHint`: the image settings page's subtitle. */
+    val settingsImageHint: String
+    /** Web `imageProvenanceLabel`, `settingsImageProvenanceDescription`, `settingsImageProvenanceFileName`, `settingsImageProvenanceExif`, `settingsImageProvenanceExifNote` (ImageSettings.svelte). */
+    val imageProvenanceLabel: String
+    val settingsImageProvenanceDescription: String
+    val settingsImageProvenanceFileName: String
+    val settingsImageProvenanceExif: String
+    val settingsImageProvenanceExifNote: String
+    /** Web `imageProvenanceFileName` (Swift ImageProvenance.swift: `File name` / `ファイル名`): the label before a chosen file's name in the source note. */
+    val imageProvenanceFileName: String
 }
 
 /**

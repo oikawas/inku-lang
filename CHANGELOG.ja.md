@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Android：設定に、Swift・Web と同じ「画像」の頁を足しました（`tab-image` のアイコン。「制作」の群の直後の、見出しの無い群に置き、副題は Web の `settingsImageHint` です）。2 つの入切（既定はどちらも入）で、画像タブの来歴の欄へ自動で入れる内容を選びます。ファイル名と、Exif（撮影日時・カメラ・レンズ・露出）です。端末に `image_provenance_settings` として、Web と同じ形（`{"includeFileName", "includeExif"}`）で残します。「写真を選ぶ」「ファイルを選ぶ」で画像を選ぶと、Swift・Web と同じく来歴の欄に 2 行で入ります。1 行目は「ファイル名: X · 撮影日時」、2 行目は「カメラ · f/ · 秒 · ISO · mm」で、行の中は「 · 」でつなぎます。見出しの語は表示の言語に従います。カメラで撮った写真は、iPhone と同じく Exif の行だけです。Exif は、選んだ元のバイト列（作った JPEG ではありません）から共通の core の `image_exif_facts` で読み、`image_provenance_lines` で文にします。位置（GPS）は読みません。20 MiB を超える画像は Exif を読みません。自分で書いた来歴は、別の画像を選んでも残し、空白だけなら埋め直します。画像をクリアした時とカメラで撮った時は、来歴を作り直します。入切を変えても、選び済みの画像の来歴は変えません。来歴の欄は複数行で折り返すようにしました。core が Exif を読むのは JPEG・PNG・TIFF だけなので、HEIC・WebP の画像では Exif の行が出ません（Swift はどの形式も読みます）。また、端末の写真の選び窓では、元のファイル名や一部の Exif が取れないことがあります。
+
 - Android：制限値の頁の「保存」の隣に、Web・Swift と同じ「既定値へ戻す」を足しました（Web と同じ `btn-discard` のアイコン）。押すと SVG の上限の入力欄だけを既定（core の `svg.default_mib`。Swift の `SVGGenerationLimit.recommendedMiB` と同じ値）に戻し、確かめも保存もしません。上限が変わるのは「保存」を押した時だけです。長押しで Swift と同じ吹き出しが出て、「ツールチップ」の入切に従います。Swift の頁にある core の描画の制限値は Android に無く、今回も作りません。
 
 - Android：表示の設定に、Swift と同じ「ツールチップ」の入切を足しました（既定は入。端末に `show_tooltips` として残し、Swift の `showTooltips`・Web の `tooltips_enabled` に当たります）。切ると、指示書の見出し・系譜のチップとカード・来歴のチップのどこでも、長押しで吹き出しが出ません。入切の飾りは Web の左端の帯と同じアイコンで、今の状態を示します（`rail-tooltips-on`／`rail-tooltips-off`）。切っている間も吹き出しの枠は外さず（Material3 の `enableUserInput`）、中の部品の状態は消えません。

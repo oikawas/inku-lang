@@ -104,6 +104,9 @@ class NavigationReviewWiringTest {
         assertTrue(app.contains("onClick = viewModel::openLineageOverview"))
         // Opening a work on the canvas closes the map (the Web's openNodeInCanvas).
         assertTrue(body("private fun applyHistorySelection", "private fun adoptSavedHistory").contains("lineageOverviewOpen = if (tab == AppTab.Compose) false else current.lineageOverviewOpen"))
+        // So does re-entering the work context the work is already in, which skips that selection.
+        val reentry = body("private fun enterWorkContext", "val returnTo = authoringReturnState")
+        assertTrue(reentry.contains("presentationSequence = emptyList(), lineageOverviewOpen = false)"))
     }
 
     @Test

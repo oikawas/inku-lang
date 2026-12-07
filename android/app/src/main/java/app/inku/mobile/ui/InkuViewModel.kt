@@ -1851,7 +1851,8 @@ class InkuViewModel @JvmOverloads constructor(
     private fun enterWorkContext(item: HistoryItemEntity) {
         val current = localState.value
         if (current.workContextId == item.id) {
-            localState.value = current.copy(workActionsTarget = null, canvasPresentationMode = false, presentationHistory = null, presentationSequence = emptyList())
+            // Closes the lineage map as the slow path's applyHistorySelection(item, Compose) does.
+            localState.value = current.copy(workActionsTarget = null, canvasPresentationMode = false, presentationHistory = null, presentationSequence = emptyList(), lineageOverviewOpen = false)
             return
         }
         val returnTo = authoringReturnState

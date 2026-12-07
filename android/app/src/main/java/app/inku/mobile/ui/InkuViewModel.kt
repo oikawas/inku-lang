@@ -131,6 +131,11 @@ const val SETTING_KEY_CAPTION_POSITION = "caption_position"
 const val SETTING_KEY_DRAW_MOTION_ENABLED = "draw_motion_enabled"
 const val SETTING_KEY_CLIPBOARD_IMAGE_HEIGHT = "clipboard_image_height"
 const val SETTING_KEY_LAST_BACKUP_AT = "last_backup_at"
+/**
+ * The library's "by description" order, as Web's `inku-history-description-order`
+ * and Swift's `libraryDescriptionOrder`: `{"value": "composition" | "model" | "chronological"}`.
+ */
+const val SETTING_KEY_HISTORY_DESCRIPTION_ORDER = "history_description_order"
 val UI_TEXT_SCALE_CHOICES: List<Float> = listOf(0.9f, 1f, 1.1f, 1.2f, 1.3f)
 
 private fun normalizeUiTextScale(scale: Float): Float =
@@ -344,6 +349,7 @@ data class InkuUiState(
     val drawMotionEnabled: Boolean = true,
     val clipboardImageHeight: Int = 1080,
     val historyGroupMode: HistoryGroupMode = HistoryGroupMode.None,
+    val historyDescriptionOrder: app.inku.mobile.ui.home.DescriptionOrder = app.inku.mobile.ui.home.DescriptionOrder.Composition,
     val historyRootById: Map<String, String> = emptyMap(),
     val lastBackupAt: Long? = null,
     val quickDrawSheetOpen: Boolean = false,
@@ -1796,6 +1802,11 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
+    fun setHistoryDescriptionOrder(order: app.inku.mobile.ui.home.DescriptionOrder) {
+        localState.value = localState.value.copy(historyDescriptionOrder = order)
+        persistSetting(SETTING_KEY_HISTORY_DESCRIPTION_ORDER, app.inku.mobile.ui.home.descriptionOrderSetting(order))
+    }
+
     // Fixed once a work is saved (see DescriptionGroupFacts), so each work is read once.
     private val descriptionGroupFactsById = java.util.concurrent.ConcurrentHashMap<String, app.inku.mobile.data.db.DescriptionGroupFacts>()
 
@@ -1805,6 +1816,22 @@ class InkuViewModel @JvmOverloads constructor(
             val missing = items.map { it.id }.filterNot(descriptionGroupFactsById::containsKey)
             if (missing.isNotEmpty()) descriptionGroupFactsById.putAll(repository.descriptionGroupFacts(missing))
             app.inku.mobile.ui.home.groupLibraryItemsByDescription(items, descriptionGroupFactsById)
+        }
+
+    /**
+     * The groups with what the column layouts read of each work (its shown
+     * composition record's form, and the edge it inherits it through). The
+     * records are read again whenever the shown works change: an ancestor
+     * moved to the trash changes what its children show.
+     */
+    internal suspend fun descriptionLibrary(items: List<HistoryListItem>): app.inku.mobile.ui.home.DescriptionLibrary =
+        withContext(Dispatchers.IO) {
+            val groups = descriptionGroups(items)
+            val records = repository.compositionRecordsOf(items.map { it.id })
+            app.inku.mobile.ui.home.DescriptionLibrary(
+                groups = groups,
+                compositions = records.mapValues { (_, record) -> app.inku.mobile.ui.home.descriptionCompositionOf(record) },
+            )
         }
 
     fun recordBackupTimestamp(timestamp: Long) {
@@ -4988,6 +5015,8 @@ class InkuViewModel @JvmOverloads constructor(
         val clipboardImageHeight = settings[SETTING_KEY_CLIPBOARD_IMAGE_HEIGHT]
             ?.let { if (JSONObject(it).optInt("value", 1080) >= 2160) 2160 else 1080 }
             ?: current.clipboardImageHeight
+        val historyDescriptionOrder = app.inku.mobile.ui.home.descriptionOrderFromSetting(settings[SETTING_KEY_HISTORY_DESCRIPTION_ORDER])
+            ?: current.historyDescriptionOrder
         val lastBackupAt = settings[SETTING_KEY_LAST_BACKUP_AT]
             ?.let { JSONObject(it).optLong("value", 0L).takeIf { ts -> ts > 0L } }
             ?: current.lastBackupAt
@@ -5034,6 +5063,7 @@ class InkuViewModel @JvmOverloads constructor(
             drawMotionEnabled = drawMotionEnabled,
             clipboardImageHeight = clipboardImageHeight,
             lastBackupAt = lastBackupAt,
+            historyDescriptionOrder = historyDescriptionOrder,
             drawDefaults = drawDefaults,
             imageUploadNoticeAcknowledged = imageUploadNoticeAcknowledged,
             imageTabCanvasAspect = drawDefaults.image.canvasAspect,

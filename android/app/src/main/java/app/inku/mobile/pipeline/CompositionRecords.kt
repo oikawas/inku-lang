@@ -37,9 +37,72 @@ data class WorkCompositionRecord(
 }
 
 object CompositionRecords {
-    fun ownRecord(context: JSONObject?, derivationKind: String?): JSONObject? {
+    fun ownRecord(context: JSONObject?, derivationKind: String?): JSONObject? =
+        ownComposition(context?.optJSONObject("description_ddl")?.optJSONObject("composition"), derivationKind)
+
+    /** [ownRecord] from the saved context's `description_ddl.composition` already read out. */
+    fun ownComposition(composition: JSONObject?, derivationKind: String?): JSONObject? {
         if (app.inku.mobile.data.model.DerivationKindRegistry.copiesComposition(derivationKind)) return null
-        return context?.optJSONObject("description_ddl")?.optJSONObject("composition")
+        return composition
+    }
+
+    /**
+     * `InkuRepository.compositionRecordOf` for many works at once, from facts
+     * read in bulk: [works] are the works asked for, [histories] every work on
+     * their lineages by id (the asked ones included), [nodes] the lineage nodes
+     * by id and [edges] the edge into each node by child node id. The walk is
+     * the same: storage facts from each work up to its root, the core's `walk`
+     * deciding what is inherited, and the inherited record read from the
+     * ancestor the walk names. A work whose walk the core refuses shows no
+     * inherited record rather than failing the others. [WorkCompositionRecord.savedConfig]
+     * is not read here.
+     */
+    fun recordsOf(
+        works: Collection<app.inku.mobile.data.db.CompositionHistoryFacts>,
+        histories: Map<String, app.inku.mobile.data.db.CompositionHistoryFacts>,
+        nodes: Map<String, app.inku.mobile.data.db.LineageNodeEntity>,
+        edges: Map<String, app.inku.mobile.data.db.LineageEdgeEntity>,
+        binding: (ByteArray) -> ByteArray,
+    ): Map<String, WorkCompositionRecord> {
+        // savedContextOf reads nothing for a work in the trash.
+        fun compositionOf(historyId: String?): JSONObject? = historyId?.let(histories::get)
+            ?.takeUnless { it.trashed }?.compositionJson?.let { runCatching { JSONObject(it) }.getOrNull() }
+        return works.associate { work ->
+            val start = work.lineageNodeId
+                ?: return@associate work.id to WorkCompositionRecord(ownComposition(compositionOf(work.id), null), null, null, null)
+            val chain = JSONArray()
+            val seen = mutableSetOf<String>()
+            var own: JSONObject? = null
+            var ownKind: String? = null
+            var nodeId: String? = start
+            while (nodeId != null && seen.add(nodeId)) {
+                val node = nodes[nodeId] ?: break
+                val edge = edges[nodeId]
+                val linked = node.historyId?.let(histories::get)
+                val record = ownComposition(compositionOf(node.historyId), edge?.derivationKind)
+                if (nodeId == start) {
+                    own = record
+                    ownKind = edge?.derivationKind
+                }
+                chain.put(
+                    walkNode(
+                        nodeId = nodeId,
+                        historyId = node.historyId,
+                        at = node.at,
+                        state = node.state,
+                        readable = linked != null && !linked.trashed && node.state == "active",
+                        parentNodeId = edge?.parentNodeId,
+                        derivationKind = edge?.derivationKind,
+                        ddl = linked?.normalizedDdl,
+                        composition = record,
+                        metadata = edge?.let { runCatching { JSONObject(it.metadataJson) }.getOrNull() } ?: JSONObject(),
+                    ),
+                )
+                nodeId = edge?.parentNodeId
+            }
+            val inheritedFrom = runCatching { inheritedHistoryId(binding, start, chain) }.getOrNull()
+            work.id to WorkCompositionRecord(own, compositionOf(inheritedFrom), ownKind, null)
+        }
     }
 
     /** One node of the core's `walk`, with the fields `composition_rules.rs` `Node` reads. */

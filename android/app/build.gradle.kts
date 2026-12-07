@@ -97,6 +97,15 @@ val syncShareCardFont = tasks.register<Sync>("syncShareCardFont") {
         include("NotoSerifJP-Variable.ttf", "OFL.txt", "FONT-PROVENANCE.md")
     }
 }
+// The small figures of the composition forms and laws: Web `figures.ts`, which
+// `apple/scripts/export-web-reference.mjs` exports to the Apple package's JSON.
+// Android reads that export, copied at build time and never committed again.
+val compositionFiguresSource = rootProject.file("../apple/Sources/InkuUI/Resources/composition-figures.json")
+val compositionFigureAssets = layout.buildDirectory.dir("generated/compositionFigureAssets")
+val syncCompositionFigures = tasks.register<Sync>("syncCompositionFigures") {
+    into(compositionFigureAssets.map { it.dir("composition-figures") })
+    from(compositionFiguresSource)
+}
 // The saijiki's drawn previews are generated in core; the app and its tests read this copy.
 val saijikiPreviewsSource = rootProject.file("../core/crates/inku-app-logic/data/saijiki-previews.generated.json")
 val saijikiPreviewAssets = layout.buildDirectory.dir("generated/saijikiPreviewAssets")
@@ -108,6 +117,9 @@ tasks.withType<Test>().configureEach {
     dependsOn(syncSaijikiPreviews)
     systemProperty("inku.saijikiPreviews", saijikiPreviewsSource.absolutePath)
     inputs.file(saijikiPreviewsSource)
+    dependsOn(syncCompositionFigures)
+    systemProperty("inku.compositionFigures", compositionFigureAssets.get().dir("composition-figures").file("composition-figures.json").asFile.absolutePath)
+    inputs.file(compositionFiguresSource)
     dependsOn(syncShareCardFont)
     systemProperty("inku.shareCardFontDir", shareCardFontAssets.get().dir("sharecard-font").asFile.absolutePath)
     systemProperty("inku.shareCardFontSourceDir", shareCardFontSource.absolutePath)
@@ -239,6 +251,7 @@ android {
         assets.srcDir(ddl3dViewerAssets)
         assets.srcDir(shareCardFontAssets)
         assets.srcDir(saijikiPreviewAssets)
+        assets.srcDir(compositionFigureAssets)
         jniLibs.srcDir(rustGeneratedJniLibsDirectory)
     }
 
@@ -251,7 +264,7 @@ android {
     }
 }
 
-tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont, syncSaijikiPreviews) }
+tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont, syncSaijikiPreviews, syncCompositionFigures) }
 
 val rustNdkDirectory = androidComponents.sdkComponents.ndkDirectory
 val rustLibrary = rustTargetDirectory.map {

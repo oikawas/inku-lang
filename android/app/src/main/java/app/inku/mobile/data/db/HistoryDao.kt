@@ -42,6 +42,18 @@ interface HistoryDao {
     )
     suspend fun descriptionGroupFacts(ids: List<String>): List<DescriptionGroupFacts>
 
+    /** See [CompositionHistoryFacts]. Only [ownerId]'s link is read, as `RoomSharedPipelineStore.readHistory` does. */
+    @Query(
+        "SELECT history_items.id, history_items.lineage_node_id, history_items.trashed, history_items.normalized_ddl, " +
+            // CASE, not AND: SQLite may evaluate both sides of an AND, and json_type on malformed text is an error.
+            "(SELECT CASE WHEN json_valid(CAST(l.fork_context_bytes AS TEXT)) " +
+            "THEN CASE WHEN json_type(CAST(l.fork_context_bytes AS TEXT), '\$.description_ddl.composition') = 'object' " +
+            "THEN json_extract(CAST(l.fork_context_bytes AS TEXT), '\$.description_ddl.composition') END END " +
+            "FROM pipeline_history_links l WHERE l.history_id = history_items.id AND l.owner_id = :ownerId) AS composition_json " +
+            "FROM history_items WHERE history_items.id IN (:ids)",
+    )
+    suspend fun compositionHistoryFacts(ownerId: String, ids: List<String>): List<CompositionHistoryFacts>
+
     @Query("SELECT history_items.id, original_input, source_text, render_hash, history_payloads.render_metadata_json FROM history_items JOIN history_payloads ON history_payloads.id = history_items.id WHERE trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY created_at DESC, history_items.id ASC")
     suspend fun canvasSearchEntries(): List<CanvasSearchEntry>
 

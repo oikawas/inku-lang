@@ -144,6 +144,16 @@ interface InkuStrings {
     val libraryOrderOldest: String
     val libraryLayoutGrid: String
     val libraryLayoutList: String
+    /** Web `historyDescriptionOrder` and its three choices (`historyOrder*`). */
+    val libraryDescriptionOrder: String
+    val libraryOrderComposition: String
+    val libraryOrderModel: String
+    val libraryOrderChronological: String
+    /** Web `historyDescriptionNoRecord`, `historyDescriptionModelNoRecord`: the last column's head. */
+    val libraryDescriptionNoRecord: String
+    val libraryDescriptionModelNoRecord: String
+    /** Web `historyDescriptionChildOf`: a work showing its ancestor's composition record, by the edge's wording. */
+    fun libraryDescriptionChildOf(kind: String): String
     val libraryRefresh: String
     fun librarySelectedCount(count: Int): String
     val librarySelectAll: String

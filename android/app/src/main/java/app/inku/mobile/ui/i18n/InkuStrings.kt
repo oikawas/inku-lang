@@ -644,10 +644,23 @@ interface InkuStrings {
     val cameraShutter: String
     val cameraCapturing: String
     val bundledPluginsTitle: String
+    /** Web `ddlImportButton`: the new-instructions window's file button. */
     val ddlImportFile: String
     val ddlImportInvalid: String
     val ddlImportRequiresV2: String
-    fun ddlImportedPlugins(names: String): String
+    /** Web `ddlImportedPlugins` / Swift `DDLImportController.visibleMessage`: how many, and their names. */
+    fun ddlImportedPlugins(names: List<String>): String
+    /** Web `ddlNewButton` / Swift `newDDLHeading`: the entry to the new-instructions window. */
+    val ddlNewButton: String
+    /** Web `ddlNewDialogTitle` / `ddlNewDialogSubtitle`. */
+    val ddlNewDialogTitle: String
+    val ddlNewDialogSubtitle: String
+    /** Web `tooltipDdlNew`. */
+    val tooltipDdlNew: String
+    /** Web `ddlEditorNoArtwork`: where the edit window shows the work. */
+    val ddlEditorNoArtwork: String
+    /** Web `lineageNoDescription` (LineagePanel.svelte `workText`): a work that is there is never called deleted. */
+    val lineageNoDescription: String
     fun ddlImportMigrated(count: Int): String
     /** The words and definition references the old Saijiki lacked, read as their closest words; a zero count leaves its phrase out. */
     fun ddlImportApproximated(words: Int, references: Int): String

@@ -338,14 +338,17 @@ data class InkuUiState(
     val compositionFormTarget: HistoryItemEntity? = null,
     val workPlaceTarget: HistoryItemEntity? = null,
     val ddlEditorOpen: Boolean = false,
+    /** The 指示書から新規作成 window and its own draft; `null` while it is closed. */
+    val ddlNew: DdlNewDraft? = null,
     val cameraCaptureState: CameraCaptureState = CameraCaptureState.Idle,
     val cameraSourcePhotoPath: String? = null,
     val bundledPluginsEnabled: Boolean = true,
-    /** Definitions read with an `inku.ddl-export.v2` file, held for the next new work. */
+    /**
+     * Definitions read with an `inku.ddl-export.v2` file. Empty on the studio's
+     * own state: a file is read into the new-instructions window's draft
+     * ([DdlNewDraft]), and only the copy that window hands to the draw carries them.
+     */
     val importedPlugins: List<ImportedPluginDefinition> = emptyList(),
-    val importedPluginNames: List<String> = emptyList(),
-    /** The notice after a DDL import (or its failure), shown only in the DDL editor; [message] is shared with other screens. */
-    val ddlImportNotice: String? = null,
     val bundledPluginWordsJa: List<String> = emptyList(),
     val bundledPluginWordsEn: List<String> = emptyList(),
     val isDrawing: Boolean = false,
@@ -1547,18 +1550,22 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = localState.value.copy(ddl = value, ddlEditedAfterGeneration = true, message = null)
     }
 
-    internal suspend fun completionRangeStates(source: String): List<app.inku.mobile.pipeline.CompletionRangeState> {
+    /** The new-instructions window reads with no run and no work: what it draws is a work of its own. */
+    internal suspend fun completionRangeStates(source: String, newDraft: Boolean = false): List<app.inku.mobile.pipeline.CompletionRangeState> {
         val current = localState.value
         return withContext(Dispatchers.IO) {
-            repository.completionRangeStates(source, matchingPipelineExecutionId(current),
+            if (newDraft) repository.completionRangeStates(source, null, null)
+            else repository.completionRangeStates(source, matchingPipelineExecutionId(current),
                 current.selectedHistory?.id?.takeUnless { current.lineageDetached })
         }
     }
 
-    internal suspend fun pluginEditorAnalysis(source: String, language: String): JSONObject {
+    /** The new-instructions window reads as a new work, with the definitions read into that window. */
+    internal suspend fun pluginEditorAnalysis(source: String, language: String, newDraft: Boolean = false): JSONObject {
         val current = localState.value
         return withContext(Dispatchers.IO) {
-            repository.pluginEditorAnalysis(source, language, matchingPipelineExecutionId(current), current.selectedHistory?.id?.takeUnless { current.lineageDetached }, current.importedPlugins)
+            if (newDraft) repository.pluginEditorAnalysis(source, language, null, null, current.ddlNew?.importedPlugins.orEmpty())
+            else repository.pluginEditorAnalysis(source, language, matchingPipelineExecutionId(current), current.selectedHistory?.id?.takeUnless { current.lineageDetached }, emptyList())
         }
     }
 
@@ -1570,40 +1577,31 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     /**
-     * Reads a DDL file into the editor. An `inku.ddl-export.v2` file brings its
-     * plugin definitions for the next new work only; the work is detached from
-     * the current lineage because an import is never an edit of that work.
+     * Reads a DDL file into the new-instructions window (Swift
+     * `NewDdlAuthoringSheet`, Web `DdlEditorDialog` in `new` mode; neither edit
+     * window reads files). An `inku.ddl-export.v2` file brings its plugin
+     * definitions for the work this window draws. Only the window's draft
+     * changes: the studio's instructions, work and run stay as they were.
      */
     fun importDdlFile(text: String): Boolean {
+        if (localState.value.ddlNew == null) return false
         val parsed = runCatching { DdlExport.parse(text, if (state.value.uiLanguage.isEnglish) "en" else "ja") }.getOrElse {
             val failure = if (it.message == "ddl_export_requires_v2") strings().ddlImportRequiresV2 else strings().ddlImportInvalid
-            localState.value = localState.value.copy(message = failure, ddlImportNotice = failure)
+            localState.value = localState.value.withDdlNewImportError(failure)
             return false
         }
         val notice = listOfNotNull(
-            parsed.names.takeIf { it.isNotEmpty() }?.let { strings().ddlImportedPlugins(it.joinToString(", ")) },
+            parsed.names.takeIf { it.isNotEmpty() }?.let { strings().ddlImportedPlugins(it) },
             parsed.migratedChanges.takeIf { it > 0 }?.let { strings().ddlImportMigrated(it) },
             (parsed.approximatedWords + parsed.approximatedDefinitionReferenceCount).takeIf { it > 0 }
                 ?.let { strings().ddlImportApproximated(parsed.approximatedWords, parsed.approximatedDefinitionReferenceCount) },
         ).joinToString(" ").ifEmpty { null }
-        localState.value = localState.value.copy(
-            ddl = parsed.ddl.orEmpty(),
-            ddlEditedAfterGeneration = true,
-            lineageDetached = true,
-            pipelineView = null,
-            pendingDescriptionParent = null,
-            historyAuthority = null,
-            historyDescriptionLocked = null,
-            importedPlugins = parsed.plugins,
-            importedPluginNames = parsed.names,
-            message = notice,
-            ddlImportNotice = notice,
-        )
+        localState.value = localState.value.withDdlNewImport(parsed.ddl.orEmpty(), parsed.plugins, parsed.names, notice)
         return true
     }
 
     fun ddlImportFailed() {
-        localState.value = localState.value.copy(message = strings().ddlImportInvalid, ddlImportNotice = strings().ddlImportInvalid)
+        localState.value = localState.value.withDdlNewImportError(strings().ddlImportInvalid)
     }
 
     /** The work's SVG in [profile]; editable and compat are drawn again from its Score. */
@@ -2247,9 +2245,9 @@ class InkuViewModel @JvmOverloads constructor(
         drawRoute = source.drawRoute, descriptionComposition = source.descriptionComposition,
         lineageDetached = source.lineageDetached, cameraSourcePhotoPath = source.cameraSourcePhotoPath,
         cameraCaptureState = source.cameraCaptureState, importedPlugins = source.importedPlugins,
-        importedPluginNames = source.importedPluginNames, composeMode = source.composeMode,
+        composeMode = source.composeMode,
         tab = source.tab, renderTab = source.renderTab, descriptionEditing = source.descriptionEditing,
-        workContextId = source.workContextId, descriptionFocused = false, ddlEditorOpen = false,
+        workContextId = source.workContextId, descriptionFocused = false, ddlEditorOpen = false, ddlNew = null,
         confirmDdlOverwrite = false, canvasPresentationMode = source.canvasPresentationMode,
         presentationHistory = source.presentationHistory, presentationSequence = source.presentationSequence,
         lineageGraph = source.lineageGraph, lineageLoading = false, message = source.message,
@@ -2781,13 +2779,27 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     fun openDdlEditor() {
-        localState.value = localState.value.copy(ddlEditorOpen = true, message = null, ddlImportNotice = null)
+        localState.value = localState.value.copy(ddlEditorOpen = true, message = null)
     }
 
     fun openLineageDdlEditor(item: HistoryItemEntity) {
         applyHistorySelection(item, AppTab.Lineage)
-        localState.value = localState.value.copy(ddlEditorOpen = true, message = null, ddlImportNotice = null)
+        localState.value = localState.value.copy(ddlEditorOpen = true, message = null)
         refreshLineage()
+    }
+
+    /** 指示書を新規作成: an empty window of its own; the studio is not touched (Web `openNewDdlDialog`). */
+    fun openDdlNew() {
+        localState.value = localState.value.openDdlNew()
+    }
+
+    fun setDdlNewText(value: String) {
+        localState.value = localState.value.withDdlNewText(value)
+    }
+
+    /** キャンセル: no question, and the draft goes with the window (Swift `dismiss()`, Web `closeDdlDialog`). */
+    fun closeDdlNew() {
+        localState.value = localState.value.closeDdlNew()
     }
 
     fun closeDdlEditor(askToDiscard: Boolean = true) {
@@ -3487,21 +3499,48 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    private var pendingCanvasFitDraw: InkuUiState? = null
+    /**
+     * The drawing that waits on the aspect question, held as the state it was
+     * asked from. The new-instructions window's is the copy it handed over, so
+     * that the answer never draws the studio's own instructions instead.
+     */
+    private data class PendingCanvasFitDraw(val snapshot: InkuUiState, val newDraft: Boolean)
 
+    private var pendingCanvasFitDraw: PendingCanvasFitDraw? = null
+
+    /** The run the new-instructions window started, while it is the current one. */
+    private var ddlNewRunId: Long? = null
+
+    /** 「やめる」 and the back key: nothing is drawn, and the new-instructions window keeps its draft. */
     fun cancelCanvasFit() {
+        val pending = pendingCanvasFitDraw
         pendingCanvasFitDraw = null
-        localState.value = localState.value.copy(canvasFitQuestion = null)
+        localState.value = localState.value.copy(canvasFitQuestion = null).let {
+            if (pending?.newDraft == true) it.afterDdlNewDraw(DdlNewDrawOutcome.FitDeclined) else it
+        }
     }
 
     fun answerCanvasFit(contain: Boolean) {
         val pending = pendingCanvasFitDraw ?: return
-        cancelCanvasFit()
-        drawFromDdl(pending, if (contain) "contain" else "none")
+        pendingCanvasFitDraw = null
+        localState.value = localState.value.copy(canvasFitQuestion = null)
+        drawFromDdl(pending.snapshot, if (contain) "contain" else "none", pending.newDraft)
     }
 
-    fun drawFromDdl() {
-        val current = state.value
+    /**
+     * Draws the new-instructions window's text as a work of its own (Swift
+     * `drawNewDDL`, Web `drawNewDdl`): the ordinary DDL drawing, handed a copy
+     * of the state with no description, no parent, no run and the window's
+     * definitions ([ddlNewDrawSnapshot]). The window stays open while it draws.
+     */
+    fun drawNewDdl() {
+        val draft = localState.value.ddlNew ?: return
+        requestDdlDraw(state.value.ddlNewDrawSnapshot(draft), newDraft = true)
+    }
+
+    fun drawFromDdl() = requestDdlDraw(state.value, newDraft = false)
+
+    private fun requestDdlDraw(current: InkuUiState, newDraft: Boolean) {
         if (current.refinementBusy) {
             localState.value = localState.value.copy(message = REFINEMENT_IN_PROGRESS(strings()))
             return
@@ -3517,14 +3556,14 @@ class InkuViewModel @JvmOverloads constructor(
             ddl, parent?.normalizedDdl, parent?.let { app.inku.mobile.data.refinement.recordedCanvasAspect(it) }, current.selectedCanvasAspect, language,
         )
         if (question != null) {
-            pendingCanvasFitDraw = current
+            pendingCanvasFitDraw = PendingCanvasFitDraw(current, newDraft)
             localState.value = localState.value.copy(canvasFitQuestion = question)
             return
         }
-        drawFromDdl(current, canvasFit = null)
+        drawFromDdl(current, canvasFit = null, newDraft = newDraft)
     }
 
-    private fun drawFromDdl(current: InkuUiState, canvasFit: String?) {
+    private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean) {
         val ddl = current.ddl
         val returnToLineage = current.tab == AppTab.Lineage
         // An unsaved refinement preview must first materialize through the
@@ -3533,8 +3572,15 @@ class InkuViewModel @JvmOverloads constructor(
             canvasFit == "contain" && ddl == it.normalizedDdl && !(current.refinementOpen && current.refinementPreviewId != null)
         }
         val declared = ddlLineage(current)
-        val runId = beginDrawingRun()
-        localState.value = localState.value.copy(ddlEditorOpen = false, canvasFitQuestion = null)
+        // A description's retained parent is not this window's to drop: only a save ends it.
+        val runId = beginDrawingRun(keepDescriptionParent = newDraft)
+        ddlNewRunId = runId.takeIf { newDraft }
+        localState.value = if (newDraft) {
+            // Swift and Web keep this window open over the drawing, with its progress and its stop.
+            localState.value.copy(canvasFitQuestion = null).let { it.copy(ddlNew = it.ddlNew?.copy(drawError = null)) }
+        } else {
+            localState.value.copy(ddlEditorOpen = false, canvasFitQuestion = null)
+        }
         drawingJob = guardedScope.launch {
             // A candidate that cannot be kept leaves the declared parent: the
             // drawing is still the author's, and an uncaught failure here
@@ -3565,6 +3611,7 @@ class InkuViewModel @JvmOverloads constructor(
                 }
             }.onSuccess { item ->
                 if (!isCurrentDrawingRun(runId)) return@onSuccess
+                ddlNewRunId = null
                 promptEditedByUser = false
                 adoptSavedHistory(item, activeExecution = true, isCurrent = { isCurrentDrawingRun(runId) }) { latest ->
                     latest.copy(
@@ -3575,17 +3622,28 @@ class InkuViewModel @JvmOverloads constructor(
                         descriptionForkRequested = false,
                         lineageDetached = false,
                         importedPlugins = emptyList(),
-                        importedPluginNames = emptyList(),
                         isDrawing = false,
                         message = strings().statusComposed(item.renderHashShort),
-                    )
+                    ).let { if (newDraft) it.afterDdlNewDraw(DdlNewDrawOutcome.Saved) else it }
                 }
                 if (returnToLineage) refreshLineage()
             }.onFailure { error ->
                 if (!isCurrentDrawingRun(runId)) return@onFailure
-                if (presentPipelineInteraction(error)) return@onFailure
-                val message = if (error is CancellationException) strings().statusStopped else messageFor(error, strings(), strings().statusComposeFailed)
-                localState.value = localState.value.copy(isDrawing = false, message = message)
+                ddlNewRunId = null
+                if (presentPipelineInteraction(error)) {
+                    // The proposal or the hole is answered on the studio, which now holds this run.
+                    if (newDraft) localState.value = localState.value.afterDdlNewDraw(DdlNewDrawOutcome.HandedToStudio)
+                    return@onFailure
+                }
+                val stopped = error is CancellationException
+                val message = if (stopped) strings().statusStopped else messageFor(error, strings(), strings().statusComposeFailed)
+                localState.value = localState.value.copy(isDrawing = false, message = message).let {
+                    when {
+                        !newDraft -> it
+                        stopped -> it.afterDdlNewDraw(DdlNewDrawOutcome.Stopped)
+                        else -> it.afterDdlNewDraw(DdlNewDrawOutcome.Failed, message)
+                    }
+                }
             }
         }
     }
@@ -3887,11 +3945,15 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     fun stopDrawing() {
+        // The new-instructions window's drawing has no run on the studio: the
+        // studio's own waiting run is not the one stopped.
+        val ddlNewRun = ddlNewRunId == drawingRunSerial
+        ddlNewRunId = null
         drawingRunSerial += 1
         val oldJob = drawingJob
         oldJob?.cancel()
         drawingJob = null
-        val cancelled = localState.value.pipelineView?.takeIf { !it.terminal }?.also { view ->
+        val cancelled = localState.value.pipelineView?.takeIf { !it.terminal && !ddlNewRun }?.also { view ->
             val cancelJob = guardedScope.launch {
                 oldJob?.join()
                 runCatching { withContext(Dispatchers.IO) { repository.cancelPipeline(view.executionId) } }

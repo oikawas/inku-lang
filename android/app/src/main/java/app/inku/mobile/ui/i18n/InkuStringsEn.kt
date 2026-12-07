@@ -799,7 +799,7 @@ object InkuStringsEn : InkuStrings {
     override val cameraShutter = "Shutter"
     override val cameraCapturing = "Taking photo"
     override val bundledPluginsTitle = "Bundled plugins"
-    override val ddlImportFile = "Open"
+    override val ddlImportFile = "Load"
     override val ddlImportInvalid = "The DDL file could not be read"
     override fun ddlImportMigrated(count: Int) = "Migrated $count change${if (count == 1) "" else "s"} from the older Saijiki."
     override fun ddlImportApproximated(words: Int, references: Int): String {
@@ -810,7 +810,14 @@ object InkuStringsEn : InkuStrings {
         return if (parts.isEmpty()) "" else "Read ${parts.joinToString(" and ")} missing from the old saijiki as their closest words."
     }
     override val ddlImportRequiresV2 = "This export uses an old format. Export it again as v2."
-    override fun ddlImportedPlugins(names: String) = "Read plugin definitions with the DDL ($names). They are used by the next new work only."
+    override fun ddlImportedPlugins(names: List<String>) =
+        "Loaded ${names.size} plugin definition${if (names.size == 1) "" else "s"} (${names.joinToString(", ")}), used for this work only."
+    override val ddlNewButton = "New instructions"
+    override val ddlNewDialogTitle = "New from instructions"
+    override val ddlNewDialogSubtitle = "Write the instructions directly and perform them as a standalone work."
+    override val tooltipDdlNew = "Write the instructions directly and perform them as a standalone work, without a description."
+    override val ddlEditorNoArtwork = "The work appears after drawing"
+    override val lineageNoDescription = "Work without a description"
     override val ddlExportWithPlugins = "DDL (with plugin definitions)"
     override val ddlExportWithPluginsNote = "The DDL and the plugin definitions it uses; another setup that reads it draws the same composition"
     override val bundledPluginsSubtitle = "When disabled, new works do not use it, and sentences naming its words are not drawn, with the reason shown. Saved works redraw with their own definitions."

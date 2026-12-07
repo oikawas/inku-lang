@@ -772,7 +772,7 @@ object InkuStringsJa : InkuStrings {
     override val cameraShutter = "シャッター"
     override val cameraCapturing = "撮影中"
     override val bundledPluginsTitle = "同梱プラグイン"
-    override val ddlImportFile = "読込"
+    override val ddlImportFile = "読み込む"
     override val ddlImportInvalid = "DDLファイルを読めませんでした"
     override fun ddlImportMigrated(count: Int) = "旧い歳時記から $count 箇所を書き換えました。"
     override fun ddlImportApproximated(words: Int, references: Int): String {
@@ -783,7 +783,13 @@ object InkuStringsJa : InkuStrings {
         return if (parts.isEmpty()) "" else "旧い歳時記に無い" + parts.joinToString("と") + "は、近い語で読みました。"
     }
     override val ddlImportRequiresV2 = "この書き出しは古い形式です。v2 で書き出し直してください。"
-    override fun ddlImportedPlugins(names: String) = "DDLと一緒にプラグイン定義を読み込みました（$names）。次の新しい作品だけに使います。"
+    override fun ddlImportedPlugins(names: List<String>) = "プラグイン定義 ${names.size} 件（${names.joinToString("、")}）を読み込みました。この作品だけで使います。"
+    override val ddlNewButton = "指示書を新規作成"
+    override val ddlNewDialogTitle = "指示書から新規作成"
+    override val ddlNewDialogSubtitle = "指示書を直接書いて、独立した作品として描画します。"
+    override val tooltipDdlNew = "記述を介さず、指示書を直接書いて独立した作品として描画します"
+    override val ddlEditorNoArtwork = "描画後に作品が表示されます"
+    override val lineageNoDescription = "記述の無い作品"
     override val ddlExportWithPlugins = "DDL（プラグイン定義付き）"
     override val ddlExportWithPluginsNote = "DDLと、それが使うプラグインの定義。別の環境で読み込んでも同じ構図で描けます"
     override val bundledPluginsSubtitle = "無効にすると新しい作品で使われず、その語の文は理由を示して描かれません。保存済みの作品は自分の定義で描き直せます。"

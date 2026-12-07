@@ -558,6 +558,8 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         state.quickDrawSheetOpen -> viewModel::closeQuickDrawSheet
         state.canvasFitQuestion != null -> viewModel::cancelCanvasFit
         state.discardConfirm != null -> viewModel::cancelDiscard
+        // The new-instructions window is modal over every screen; while it draws, back does nothing.
+        state.ddlNew != null -> viewModel::closeDdlNew
         // 3D goes back to 2D before anything else is left (Web's Esc).
         state.canvas3d && (state.canvasPresentationMode || (state.tab == AppTab.Compose && state.selectedHistory != null)) -> ({ viewModel.setCanvas3d(false) })
         state.canvasPresentationMode -> viewModel::exitCanvasPresentationMode
@@ -666,6 +668,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                 if (state.ddlEditorOpen) {
                     DdlEditorDialog(state, viewModel)
                 }
+                state.ddlNew?.let { draft -> DdlEditorDialog(state, viewModel, draft) }
                 state.canvasFitQuestion?.let { CanvasFitDialog(it, viewModel) }
                 if (state.quickDrawSheetOpen) {
             QuickDrawSheet(state, viewModel)
@@ -816,14 +819,24 @@ private fun WorkSketchDialog(item: HistoryItemEntity, state: InkuUiState, viewMo
     WorkSketchBottomSheet(item = item, state = state, viewModel = viewModel)
 }
 
+/**
+ * The instructions window. With [draft] it is the 指示書から新規作成 window (Web
+ * `DdlEditorDialog` mode `new`, Swift `NewDdlAuthoringSheet`): its text, its
+ * imports and its readings are the draft's, and nothing of the studio's
+ * instructions, work, run or range preview is read or written.
+ */
 @Composable
-private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
+private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft: DdlNewDraft? = null) {
+    val newMode = draft != null
+    val initialSource = draft?.text ?: state.ddl
+    // A new work has no saved work: no saved instructions, no artwork, no language of its own.
+    val work = if (newMode) null else state.selectedHistory
     val editorState = androidx.compose.foundation.text.input.rememberTextFieldState(
-        state.ddl, initialSelection = TextRange(state.ddl.length),
+        initialSource, initialSelection = TextRange(initialSource.length),
     )
     val table = LocalCompositionRangeTable.current
     val session = remember(table) { DdlRangeEditorSession(table) }
-    val synchronization = remember { DdlEditorSynchronization(state.ddl) }
+    val synchronization = remember { DdlEditorSynchronization(initialSource) }
     var focused by remember { mutableStateOf(false) }
     var rangeStatus by remember { mutableStateOf(DdlEditorRangeStatus()) }
     val editorValue = TextFieldValue(editorState.text.toString(), editorState.selection, editorState.composition)
@@ -831,15 +844,17 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
     var pluginCalls by remember { mutableStateOf(emptyList<PluginEditorCall>()) }
     var pluginEntries by remember { mutableStateOf(emptyList<org.json.JSONObject>()) }
     val uiLanguageCode = LocalUiLanguage.current.code
-    val pluginLanguage = remember(editorValue.text, state.selectedHistory?.normalizedDdl, state.selectedHistory?.instructionLangResolved, uiLanguageCode) {
-        InstructionLanguages.ofDdl(editorValue.text, state.selectedHistory?.normalizedDdl,
-            state.selectedHistory?.instructionLangResolved, uiLanguageCode)
+    val pluginLanguage = remember(editorValue.text, work?.normalizedDdl, work?.instructionLangResolved, uiLanguageCode) {
+        InstructionLanguages.ofDdl(editorValue.text, work?.normalizedDdl,
+            work?.instructionLangResolved, uiLanguageCode)
     }
     // While typing, the last results stay until the new ones arrive (before,
     // every keystroke cleared the error lines and the `{` buttons). They are
     // cleared at once only when the work or the run they were read for changes.
-    val pluginContext = listOf(pluginLanguage, state.selectedHistory?.id, state.lineageDetached, state.bundledPluginsEnabled,
-        state.importedPlugins, state.pipelineView?.executionId, state.pipelineView?.sequence)
+    // The new window reads as a new work with its own imports; the studio's work and run are not its keys.
+    val pluginContext = if (newMode) listOf(pluginLanguage, true, state.bundledPluginsEnabled, draft?.importedPlugins)
+    else listOf(pluginLanguage, state.selectedHistory?.id, state.lineageDetached, state.bundledPluginsEnabled,
+        state.pipelineView?.executionId, state.pipelineView?.sequence)
     var pluginContextShown by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(editorValue.text, pluginContext) {
         if (pluginContextShown != pluginContext) {
@@ -850,7 +865,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         // Read inside the guard: an answer missing a field shows nothing rather
         // than ending the app from this effect.
         val parsed = runCatching {
-            val output = viewModel.pluginEditorAnalysis(editorValue.text, pluginLanguage)
+            val output = viewModel.pluginEditorAnalysis(editorValue.text, pluginLanguage, newDraft = newMode)
             if (output?.optString("schema") != "inku.plugin-calls.v1" || output.has("error")) return@runCatching null
             val calls = output.optJSONArray("calls") ?: org.json.JSONArray()
             val readCalls = (0 until calls.length()).mapNotNull { calls.optJSONObject(it) }.map {
@@ -868,7 +883,8 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         pluginEntries = parsed?.second.orEmpty()
         pluginContextShown = pluginContext
     }
-    val completionContext = listOf(state.selectedHistory?.id, state.lineageDetached,
+    val completionContext = if (newMode) listOf<Any?>(true)
+    else listOf(state.selectedHistory?.id, state.lineageDetached,
         state.pipelineView?.executionId, state.pipelineView?.sequence)
     var completionContextShown by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(editorValue.text, completionContext) {
@@ -879,7 +895,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         } else {
             kotlinx.coroutines.delay(150)
         }
-        completionStates = runCatching { viewModel.completionRangeStates(editorValue.text) }.getOrElse { error ->
+        completionStates = runCatching { viewModel.completionRangeStates(editorValue.text, newDraft = newMode) }.getOrElse { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
             emptyList()
         }
@@ -919,15 +935,17 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         if (update.names.isNotEmpty()) editorState.edit { update.applyTo(this) }
         rangeStatus = update.status
         val source = editorState.text.toString()
-        synchronization.publish(source, !viewModel.state.value.isDrawing)?.let(viewModel::setDdl)
+        synchronization.publish(source, !viewModel.state.value.isDrawing)
+            ?.let(if (newMode) viewModel::setDdlNewText else viewModel::setDdl)
     }
     LaunchedEffect(editorState, session, focused, state.isDrawing) {
         androidx.compose.runtime.snapshotFlow {
             DdlEditorSnapshot(editorState.text.toString(), editorState.selection, editorState.composition, focused, !state.isDrawing)
         }.collect { syncEditor() }
     }
-    LaunchedEffect(state.ddl, editorState.composition) {
-        synchronization.external(viewModel.state.value.ddl, editorState.composition != null)?.let { source ->
+    LaunchedEffect(if (newMode) draft?.text else state.ddl, editorState.composition) {
+        val outside = if (newMode) (viewModel.state.value.ddlNew?.text ?: return@LaunchedEffect) else viewModel.state.value.ddl
+        synchronization.external(outside, editorState.composition != null)?.let { source ->
             session.reset()
             editorState.edit {
                 val nextSelection = TextRange(selection.start.coerceAtMost(source.length), selection.end.coerceAtMost(source.length))
@@ -938,7 +956,8 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
     }
     fun closeEditor(askToDiscard: Boolean = true) {
         syncEditor(leaving = true)
-        viewModel.closeDdlEditor(askToDiscard)
+        // The new window asks nothing: キャンセル lets its draft go (Swift, Web).
+        if (newMode) viewModel.closeDdlNew() else viewModel.closeDdlEditor(askToDiscard)
     }
     val context = LocalContext.current
     val importScope = rememberCoroutineScope()
@@ -951,7 +970,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                 return@launch
             }
             if (!viewModel.importDdlFile(text)) return@launch
-            val imported = viewModel.state.value.ddl
+            val imported = viewModel.state.value.ddlNew?.text ?: return@launch
             session.reset()
             synchronization.adopt(imported)
             editorState.edit {
@@ -994,7 +1013,17 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                 modifier = Modifier.fillMaxSize().padding(Dimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             ) {
-                Row(
+                if (draft != null) {
+                    DdlNewWindowHead(state, viewModel, draft, drawEnabled = !state.ddlNewBlocked() &&
+                        DdlSource.hasBody(editorValue.text) && !rangeStatus.invalid,
+                        onImport = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                        onCancel = { closeEditor() },
+                        onDraw = {
+                            // Keep the window open until the fit question is answered and the drawing ends.
+                            syncEditor(leaving = true)
+                            viewModel.drawNewDdl()
+                        })
+                } else Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
@@ -1019,12 +1048,6 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                             IconBeside("btn-discard") { Text(S.discardEdits) }
                         }
                     }
-                    TextButton(
-                        onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-                        enabled = !state.isDrawing,
-                    ) {
-                        Text(S.ddlImportFile)
-                    }
                     TextButton(onClick = ::closeEditor) {
                         Text(S.close)
                     }
@@ -1041,12 +1064,35 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                         IconBeside("btn-replay-ddl") { Text(S.drawFromDdl) }
                     }
                 }
-                state.ddlImportNotice?.let {
-                    Text(it, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 DdlSelectedVocabularyHeader(selectedWord)
-                state.selectedHistory?.let { item ->
+                if (newMode) {
+                    // Web `DdlRangePreview` without an artwork, Swift DdlEditorDialogLayout.swift:106.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(Dimens.ddlEditorPreviewSize)
+                                .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.radiusCard))
+                                .padding(Dimens.spaceXs),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(S.ddlEditorNoArtwork, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        }
+                        Text(
+                            text = when {
+                                rangeStatus.invalid -> S.rangeInvalid
+                                rangeStatus.active != null -> S.rangeEditNote
+                                else -> S.ddlRangeCursorHint
+                            },
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (rangeStatus.invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else state.selectedHistory?.let { item ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -1128,13 +1174,69 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                     detectedWords = detectedWords,
                     selectedWord = selectedWord,
                     ddlLanguage = InstructionLanguages.ofDdl(editorValue.text,
-                        state.selectedHistory?.normalizedDdl, state.selectedHistory?.instructionLangResolved, lang.code),
+                        work?.normalizedDdl, work?.instructionLangResolved, lang.code),
                     tokenForWord = { word -> vocabularyTokens.firstOrNull { it.word == word } },
                     onToggle = { vocabularyOpen = !vocabularyOpen },
                     onQueryChange = { vocabularyQuery = it },
                     onInsert = ::insertVocabulary,
                     onSelectDetected = ::selectVocabulary,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The head of the new-instructions window: its title and subtitle, the file
+ * button with what it read, and キャンセル・描画する. While the drawing runs,
+ * the run's progress and its stop take the buttons' place (Web
+ * DdlEditorDialog.svelte:197-211, Swift DdlAuthoringEditorSheet.swift:126-133).
+ */
+@Composable
+private fun DdlNewWindowHead(
+    state: InkuUiState,
+    viewModel: InkuViewModel,
+    draft: DdlNewDraft,
+    drawEnabled: Boolean,
+    onImport: () -> Unit,
+    onCancel: () -> Unit,
+    onDraw: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+        Text(S.ddlNewDialogTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(S.ddlNewDialogSubtitle, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+        ) {
+            TextButton(onClick = onImport, enabled = !state.isRunning) { Text(S.ddlImportFile) }
+            Column(Modifier.weight(1f)) {
+                draft.importNotice?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                draft.importError?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        draft.drawError?.let {
+            Text(it, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error)
+        }
+        if (state.isDrawing) {
+            RunStatusRow(state, viewModel)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs, Alignment.End),
+            ) {
+                TextButton(onClick = onCancel) { Text(S.cancel) }
+                TextButton(onClick = onDraw, enabled = drawEnabled) {
+                    IconBeside("btn-paint") { Text(S.paint) }
+                }
             }
         }
     }
@@ -2030,6 +2132,8 @@ private fun StudioHeader(
     onBack: (() -> Unit)? = null,
     selectedWork: HistoryItemEntity? = null,
     isRunning: Boolean = false,
+    ddlNewVisible: Boolean = false,
+    ddlNewEnabled: Boolean = true,
 ) {
     var toolsOpen by remember { mutableStateOf(false) }
     val strings = S
@@ -2078,6 +2182,14 @@ private fun StudioHeader(
                             toolsOpen = false
                             viewModel.openDdlEditor()
                         })
+                        if (ddlNewVisible) {
+                            InkuTooltip(S.tooltipDdlNew) {
+                                DropdownMenuItem(text = { Text(S.ddlNewButton) }, leadingIcon = { InkuIcon("btn-ddl-new") }, onClick = {
+                                    toolsOpen = false
+                                    viewModel.openDdlNew()
+                                }, enabled = ddlNewEnabled)
+                            }
+                        }
                         DropdownMenuItem(text = { Text(S.batch) }, leadingIcon = { InkuIcon("tab-batch") }, onClick = {
                             toolsOpen = false
                             viewModel.setComposeMode(ComposeMode.Batch)
@@ -2265,6 +2377,8 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
                     onBack = if (state.workContextId != null) viewModel::closeWorkContext else viewModel::openHome,
                     selectedWork = state.selectedHistory,
                     isRunning = state.isRunning,
+                    ddlNewVisible = state.ddlNewAvailable(),
+                    ddlNewEnabled = !state.ddlNewBlocked(),
                 )
                 ChatGptDrawingStatus(state, viewModel)
                 RunStatusRow(state, viewModel)
@@ -3431,6 +3545,7 @@ private fun DrawPanel(
                             ),
                         )
                         Spacer(Modifier.weight(1f))
+                        if (state.ddlNewAvailable()) DdlNewEntry(state, viewModel)
                         DdlActionRow(state, viewModel)
                     }
                     if (state.saijikiOpen) {
@@ -5014,7 +5129,8 @@ private fun LineageNodeCard(
                             Text(S.lineageDeleted, style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    Text(item?.sourceText?.takeIf { it.isNotBlank() } ?: item?.originalInput ?: S.lineageDeleted, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(item?.sourceText?.takeIf { it.isNotBlank() } ?: item?.originalInput?.takeIf { it.isNotBlank() }
+                        ?: (if (item != null) S.lineageNoDescription else S.lineageDeleted), style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (trashed) Text(S.trashedBadge, Modifier.testTag(LINEAGE_TRASHED_TAG), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 if (hasCollapsibleChildren) {
@@ -8122,6 +8238,16 @@ internal fun kotlinx.coroutines.CoroutineScope.launchImeBringIntoViewGuard(reque
         listOf(80L, 220L, 420L, 700L, 1000L).forEach { waitMs ->
             delay(waitMs)
             requester.bringIntoView()
+        }
+    }
+}
+
+/** Swift `newDDLHeading`, Web `newDdlAction`: beside the instructions' heading, on the description tab. */
+@Composable
+private fun DdlNewEntry(state: InkuUiState, viewModel: InkuViewModel) {
+    InkuTooltip(S.tooltipDdlNew) {
+        TextButton(onClick = viewModel::openDdlNew, enabled = !state.ddlNewBlocked()) {
+            IconBeside("btn-ddl-new") { Text(S.ddlNewButton) }
         }
     }
 }

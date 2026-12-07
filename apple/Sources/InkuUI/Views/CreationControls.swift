@@ -63,7 +63,8 @@ struct CreationCanvasControls: View {
                     .disabled(browsingDisabled || !model.display.preferences.captionVisible || caption.isEmpty)
                     .inkuTooltip(model.display.tooltip("詞書きの書字方向"))
             }
-            Button { toggleStar() } label: { Text("★") }
+            // CanvasArtworkWorkspace.svelte:308: btn-star, or btn-star-filled when starred, alone in the circle.
+            Button { toggleStar() } label: { InkuIcon(name: starred ? .btnStarFilled : .btnStar) }
                 .buttonStyle(InkuFloatingCircleButtonStyle(active: starred, tint: starred ? Color(red: 0.84, green: 0.61, blue: 0.13) : nil))
                 .accessibilityLabel(model.display.localized(starred ? "スターを外す" : "スターを付ける"))
                 .accessibilityValue(model.display.localized(starred ? "オン" : "オフ"))

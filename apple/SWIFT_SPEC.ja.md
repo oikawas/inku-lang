@@ -1,5 +1,20 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 2：ステータスライン・タブ・キャンバスのボタン・プレゼン表示
+
+Web の `CanvasPanel.svelte`・`StatusLineIcon.svelte`・`CanvasArtworkWorkspace.svelte`・`CanvasPresentationOverlay.svelte`（Build 1595）に揃えた。macOS・iPad・iPhone で同じ view は同じに変わる。
+
+- ステータスライン（`CreationView` の `metaStrip`・`metaField`・`modelMetaField`）：Web と同じく、9 項目の項目名の文字をアイコンに置き換えた（キャンバス `canvas`、描画モデル〔画像の時は画像を読むモデル〕`drawing-model`、色カタログ `color-catalog`、描き方 `draw-route`、写生 `sketch`、構図・法則・配色 `composition`、筆致制限を外す `lift-stroke-limit`、サイズ `svg-size`、作成 `created`）。項目名はアイコンの読み上げの名（画像）と吹き出し（`display.tooltipValue`。吹き出しを切ると出ない）になる。行の `.accessibilityElement(children: .combine)` は残り、項目名は値の前に読まれる。アイコンは薄い色（`dim`）、16 × 文字の倍率、値との間 5（Web の `.render-meta-item` の gap）。Web の持ち上げ（値の文字の 0.09em、作成の時計だけ 0.15em）も、値の文字（12）に対して `offset` で付けた（並びは動かない。Web の `translate`）。2 つのモデルの行の「解釈」「描画」は Web も文字なので文字のまま。値の吹き出しは今のまま。
+- 外した物（作者の決め 2「Web に合わせて外す」）：世代の行（「系譜」「第N世代」と「独立作品」）。世代は系譜タブの題と吹き出し、生成情報の「世代」、ライブラリの世代番号で見られる。独立作品かどうかを言う所は、ほかに無い（生成情報の由来から読む）。工程の語は `DrawOptionPresentation.inputOrder` が Web の `INPUT_PANEL_ORDER` と同じ 7 つで前から出ておらず、`label` の `case "kotei"` は呼ばれない分岐だったので消した（見える変化は無い）。
+- 見出し「表示中作品の条件」：Web は文字を出さず `aria-label` だけなので、行の中の文字を消し、行の読み上げの名の頭に置いた（`accessibilityLabel { label in … }`）。iPhone と狭いキャンバスの開閉（`DisclosureGroup`）の見出しは開閉の手掛かりなので文字のまま残し、その中の行には名を重ねない。
+- 薄い色（`InkuColor.iconDim`）の決め：Web の `StatusLineIcon.svelte` の注記は「fg3 だけでは明るいテーマで 2.65:1、図形には 3:1 が要るので fg2 と fg3 の半々」。Swift の半々は明るい時にその 3:1 に届かないので、明るい時だけ 3:1 に届く所まで濃くした：macOS は黒の 0.378 → 0.44（白地で 2.66:1 → 3.24:1）、iOS は (60, 60, 67) の 0.45 → 0.58（(242, 242, 247) の地で 2.33:1 → 3.14:1、白地で 3.27:1）。暗い時は半々のまま（macOS 白の 0.398 で 3.75:1、iOS 0.45 で 3.89:1）。値の文字（secondary。macOS の明るい時 3.95:1）よりは静かなまま。この段で使うのはステータスラインのアイコンだけ（Web もこの範囲では `StatusLineIcon` だけが dim）。
+- タブ（`CanvasHeaderTab`）：「作品」の前に `tab-work`、系譜の前に `btn-lineage-vertical`（間 6、Web の `.rtab`）。色は選択・非選択の文字の色を継ぐ（Web もタブは dim でない）。iPhone の toolbar の segmented の Picker は標準の部品なので変えない。
+- 推敲する（Mac・iPad のキャンバスの右上、`CreationRefinementMenu`）：`btn-refine` を文字の前に（間 5、Web の `WorkActionMenu.svelte` の header）。Web の「▾」は Swift に無く、足さない。iPhone の toolbar の「推敲する」は標準の置き場なので変えない。
+- キャンバスの ★（`CreationControls`）：`btn-star`／星を付けた時は `btn-star-filled` のアイコンだけ。金の色・丸・読み上げの名と値・吹き出しは今のまま。左右送り（`navigationLeft`・`navigationRight`）の「‹」「›」を `nav-chevron-left`・`nav-chevron-right` に（38 の丸、名と吹き出しは今のまま。iPhone は出ない）。
+- プレゼン表示（`ContentView` の `presentationView`）：左右送りを文字つきの SF（`chevron.left`・`chevron.right`）から `nav-chevron-left`・`nav-chevron-right` のアイコンだけにし、「新しい作品」「古い作品」は読み上げの名に回した。★ を `btn-star`／`btn-star-filled` に（色は今の金と secondary）。‹ ›・★・詞書・終了を、Web の `.presentation-icon-btn` と同じ 34 の丸（`InkuFloatingCircleButtonStyle`）にした（詞書はアイコンが Web でも共通の形の外なので SF のまま、形だけ揃えた）。「最新」「最古」は文字のまま（Web も文字）。並びと帯の地は今のまま。Web の `.presentation-icon-btn svg`（18 × 18、線 2）は Svelte の scope で `InkuIcon` の svg に掛からないので、アイコンは 16 × 文字の倍率のまま。
+- 吹き出しの表（`TooltipParityTable.swift`）：`StatusLineIcon.svelte:38` の行を 1 つ足した（marker は `metaField` のアイコンの `named(label, tooltip: display.tooltipValue(label))`）。表は 206 行（一致 195、除外 11）で、Web の 206 か所と部品ごとに一致した（I-767）。`metaField` の値の吹き出しの marker（`CanvasPanel.svelte` の 5 行）は残る。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`、`list-web-tooltips.py --compare`（206 と 206）。
+
 ## 2026-12-07 アイコン 段 1b：閉じるボタン（Web の `btn-close`）
 
 Web が閉じるボタンに `btn-close`（16 × 文字の倍率、文字と同じ色）を置いた 24 か所のうち、Swift に当たりのある所を同じアイコンにした。macOS・iPad・iPhone で同じ view は同じに変わる。
@@ -39,7 +54,7 @@ Web のアイコンを Swift に揃える仕事の段 0。正本は Web の `web
 - Esc：× に `.keyboardShortcut(.cancelAction)` を付けた。macOS の sheet の標準の Esc と同じ閉じ（`closeLineageOverview` は値を false にするだけ）で、どちらで閉じても sheet の表示は 1 回で終わるので、`onDismiss`（`leaveNoFocus`）は 1 回だけ走る。iPad の外付けキーボードでも効く。開いたメニュー・確認の窓は Esc を先に受け、全体図は残る。
 - ヘッダーの「全体図を閉じる」ボタンを消し、その吹き出しの鍵「枝の開閉とスクロール位置を保った通常表示に戻ります。」を ja・en から消した。「全体図」ボタンとダブルクリックで開く時に閉じてから開く振る舞いは変えない。
 - 初期のフォーカスは × に置かない（sheet の `.task` の `leaveNoFocus` のまま）。
-- 吹き出しの表（`TooltipParityTable.swift`）：× の行（`LineagePanel.svelte:710`）を足し、LineagePanel の `web:` の行番号を `09b3ea29c` の行に作り直した。表は 205 行（一致 194、除外 11）。Web は 206 か所で、残る 1 か所の差は `StatusLineIcon.svelte`（別の仕事）。
+- 吹き出しの表（`TooltipParityTable.swift`）：× の行（`LineagePanel.svelte:710`）を足し、LineagePanel の `web:` の行番号を `09b3ea29c` の行に作り直した。表は 205 行（一致 194、除外 11）。Web は 206 か所で、残る 1 か所の差は `StatusLineIcon.svelte`（別の仕事）。この差は段 2 で行を足して無くなった（206 行、上の段 2 の節）。
 - Web と構造が違うまま残す所：生成情報のドロワーは全体図の sheet の下に隠れるので、Esc は全体図を先に閉じる（Web は生成情報が先）。カードの詳細・奥書・編集の窓は全体図の上に重ならない。
 
 ## 2026-12-07 色カタログの自動選択の失敗の印・帯のキャッシュの作り直し（I-730）

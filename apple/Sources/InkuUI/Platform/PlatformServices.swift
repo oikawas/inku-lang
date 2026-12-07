@@ -205,15 +205,21 @@ enum InkuColor {
     static let floating = panel.opacity(0.92)
 
     /// Web `InkuIcon` `.dim` and `StatusLineIcon`: `color-mix(in srgb, var(--fg2) 50%, var(--fg3))`, halfway between
-    /// the secondary and the tertiary label colours (Swift's fg2 and fg3), worked out again for each appearance.
-    /// macOS: black at 0.378 (light), white at 0.398 (dark). iOS: (60, 60, 67) and (235, 235, 245) at 0.45.
+    /// the secondary and the tertiary label colours (Swift's fg2 and fg3), worked out again for each appearance. The
+    /// Web mixes them, its note says, because fg3 alone is 2.65:1 in the light theme and a figure needs 3:1. Swift's
+    /// halfway falls short of that in the light appearances (macOS black at 0.378: 2.66:1 on white; iOS (60, 60, 67)
+    /// at 0.45: 2.33:1 on the grouped background), so there the colour is darkened to the least that keeps 3:1:
+    /// macOS black at 0.44 (3.24:1 on white), iOS at 0.58 (3.14:1 on (242, 242, 247), 3.27:1 on white). The dark
+    /// appearances keep the halfway (macOS white at 0.398: 3.75:1 on (30, 30, 30); iOS 0.45: 3.89:1 on black).
+    /// Measured 2026-12-07.
     #if os(macOS)
     static let iconDim = Color(nsColor: NSColor(name: nil) { appearance in
         var mixed = NSColor.secondaryLabelColor
         appearance.performAsCurrentDrawingAppearance {
             mixed = halfway(NSColor.secondaryLabelColor, NSColor.tertiaryLabelColor)
         }
-        return mixed
+        guard appearance.bestMatch(from: [.aqua, .darkAqua]) != .darkAqua else { return mixed }
+        return mixed.withAlphaComponent(max(mixed.alphaComponent, 0.44))
     })
 
     private static func halfway(_ a: NSColor, _ b: NSColor) -> NSColor {
@@ -227,7 +233,8 @@ enum InkuColor {
         var (ar, ag, ab, aa): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         var (br, bg, bb, ba): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         guard a.getRed(&ar, green: &ag, blue: &ab, alpha: &aa), b.getRed(&br, green: &bg, blue: &bb, alpha: &ba) else { return a }
-        return UIColor(red: (ar + br) / 2, green: (ag + bg) / 2, blue: (ab + bb) / 2, alpha: (aa + ba) / 2)
+        let alpha = traits.userInterfaceStyle == .dark ? (aa + ba) / 2 : max((aa + ba) / 2, 0.58)
+        return UIColor(red: (ar + br) / 2, green: (ag + bg) / 2, blue: (ab + bb) / 2, alpha: alpha)
     })
     #endif
 }

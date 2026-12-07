@@ -28,6 +28,9 @@
 // 2026-12-07 (Web Build 1592, 09b3ea29c): the lineage map's round close button in its top-right corner
 // (LineagePanel.svelte:710); the header's "close map" button it replaces had no tooltip: 205 sites. The LineagePanel
 // `web:` lines are that commit's lines.
+// 2026-12-07 (Web Build 1595, 7a3c875b4): the status line's item icon (`StatusLineIcon.svelte:38`, its `title=` is
+// the item's word, which the icon replaces): 206 sites. One row for the component; Swift's is the shared metaField's
+// icon, named and with its bubble.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -66,6 +69,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "CanvasPanel.svelte:763", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
     .init(web: "CanvasPanel.svelte:765", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
     .init(web: "CanvasPanel.svelte:767", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
+    .init(web: "StatusLineIcon.svelte:38", swift: "Views/CreationView.swift", marker: "named(label, tooltip: display.tooltipValue(label))"),
     .init(web: "CanvasPanel.svelte:822", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavLatest\""),
     .init(web: "CanvasPanel.svelte:825", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavNewer\""),
     .init(web: "CanvasPanel.svelte:961", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOldest\""),

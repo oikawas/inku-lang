@@ -147,6 +147,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -617,6 +618,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         LocalUiLanguage provides state.uiLanguage,
         LocalStrings provides stringsFor(state.uiLanguage),
         LocalUiTextScale provides state.uiTextScale,
+        LocalShowTooltips provides state.showTooltips,
         LocalInkuColors provides extendedColors,
         LocalCompositionRangeTable provides compositionRanges,
         LocalDdlRangePreview provides viewModel::previewDdlRange,
@@ -5363,6 +5365,15 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, icon = "rail-theme-dark", onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
             }
         }
+        // Swift's `ツールチップ` toggle (SettingsView.swift:656), with the icon Web's rail draws for the state.
+        SettingsCard(S.tooltipsSetting, S.tooltipsShow, if (state.showTooltips) "ON" else "OFF") {
+            SettingCheckRow(
+                checked = state.showTooltips,
+                text = S.tooltipsSetting,
+                icon = if (state.showTooltips) "rail-tooltips-on" else "rail-tooltips-off",
+                onCheckedChange = viewModel::setShowTooltips,
+            )
+        }
         val isEn = LocalUiLanguage.current.isEnglish
         SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
             val scaleIndex = UI_TEXT_SCALE_CHOICES.indexOfFirst { it == state.uiTextScale }.coerceAtLeast(0)
@@ -6693,13 +6704,20 @@ private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
 }
 
 @Composable
-private fun SettingCheckRow(checked: Boolean, text: String, onCheckedChange: (Boolean) -> Unit) {
+private fun SettingCheckRow(
+    checked: Boolean,
+    text: String,
+    /** A decorative Inku icon before [text] (Web's icon beside a setting's words). */
+    icon: String? = null,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
     ) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        icon?.let { InkuIcon(it) }
         Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
     }
 }
@@ -9382,6 +9400,27 @@ private fun svgIntrinsicWidth(svgText: String): Float? {
 }
 
 /**
+ * The tooltips setting ([SETTING_KEY_SHOW_TOOLTIPS]), provided beside the theme
+ * at the top of the screen. Every TooltipBox reads it as `enableUserInput`: off,
+ * a long press opens nothing, and the box itself stays, so what it wraps keeps
+ * its state (Swift `showTooltips`, Web `tooltipsEnabled`).
+ */
+internal val LocalShowTooltips = compositionLocalOf { true }
+
+/** A plain tooltip on a long press, opened only while the tooltips setting is on. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun InkuTooltip(text: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(text) } },
+        state = rememberTooltipState(),
+        enableUserInput = LocalShowTooltips.current,
+        content = content,
+    )
+}
+
+/**
  * The instructions' heading, named by the language they are read in, as the
  * web's `ddlLabelIn`: plain label text, not a pill that looks pressable (the
  * author's ruling), with the web's explanation on a long press.
@@ -9393,6 +9432,7 @@ private fun DdlHeading(lang: String) {
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(S.tooltipDdlLang) } },
         state = rememberTooltipState(),
+        enableUserInput = LocalShowTooltips.current,
     ) {
         CompactLabel(S.ddlLabelIn(lang), icon = "label-ddl")
     }
@@ -9405,6 +9445,7 @@ internal fun LineageEntryTooltip(text: String, content: @Composable () -> Unit) 
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(text) } },
         state = rememberTooltipState(),
+        enableUserInput = LocalShowTooltips.current,
         content = content,
     )
 }
@@ -9441,6 +9482,7 @@ internal fun ProvenanceTooltipTarget(
             }
         },
         state = state,
+        enableUserInput = LocalShowTooltips.current,
     ) {
         MiniPill(text = contentLabel, onClick = onContentClick)
     }

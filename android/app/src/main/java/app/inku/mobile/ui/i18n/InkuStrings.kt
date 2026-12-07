@@ -881,6 +881,9 @@ interface InkuStrings {
     val workConditionCatalogRetired: String
     val workConditionCatalogNoRecord: String
     fun workConditionCatalogNote(name: String, notes: List<String>): String
+    /** Swift `ツールチップ` (SettingsView.swift:656) and Web `tooltipsShow`: the setting that turns every tooltip on or off. */
+    val tooltipsSetting: String
+    val tooltipsShow: String
 }
 
 /**

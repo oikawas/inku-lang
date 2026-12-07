@@ -1003,4 +1003,6 @@ object InkuStringsJa : InkuStrings {
     override val workConditionCatalogRetired = "引退済み"
     override val workConditionCatalogNoRecord = "当時の色は記録がない"
     override fun workConditionCatalogNote(name: String, notes: List<String>) = "$name（${notes.joinToString("・")}）"
+    override val tooltipsSetting = "ツールチップ"
+    override val tooltipsShow = "ツールチップを表示"
 }

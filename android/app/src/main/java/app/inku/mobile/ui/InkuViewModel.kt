@@ -146,6 +146,20 @@ const val SETTING_KEY_REFINEMENT_ELEMENT = "refinement_element"
 const val SETTING_KEY_DISPLAY_SAFE_MARGINS = "display_safe_margins"
 
 /**
+ * Swift `showTooltips` (DisplaySettings.swift:37) and Web `tooltips_enabled`
+ * (session/state.svelte.ts:114-115): `{"enabled": bool}`, on for one who never chose.
+ * Off, no tooltip opens on a long press.
+ */
+const val SETTING_KEY_SHOW_TOOLTIPS = "show_tooltips"
+
+/** [SETTING_KEY_SHOW_TOOLTIPS] read back: anything unreadable is the default, on. */
+internal fun parseShowTooltips(json: String?): Boolean =
+    json?.let { runCatching { JSONObject(it).optBoolean("enabled", true) }.getOrNull() } ?: true
+
+/** What [SETTING_KEY_SHOW_TOOLTIPS] stores. */
+internal fun showTooltipsSetting(enabled: Boolean): String = JSONObject().put("enabled", enabled).toString()
+
+/**
  * Web's `generation_info_token_detail` (`generation-info-tokens.ts`): whether
  * the generation information shows a row for each step under the token total.
  * Off for one who never chose, as Web's default is (I-762).
@@ -305,6 +319,8 @@ data class InkuUiState(
      */
     val workNotice: String? = null,
     val displaySafeMarginsEnabled: Boolean = false,
+    /** [SETTING_KEY_SHOW_TOOLTIPS]. */
+    val showTooltips: Boolean = true,
     val pngAlphaWhite: Boolean = false,
     /** [SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]: the token rows of each step in the generation information. */
     val generationInfoTokenDetail: Boolean = false,
@@ -2437,6 +2453,11 @@ class InkuViewModel @JvmOverloads constructor(
     fun setDisplaySafeMarginsEnabled(enabled: Boolean) {
         localState.value = localState.value.copy(displaySafeMarginsEnabled = enabled)
         persistSetting(SETTING_KEY_DISPLAY_SAFE_MARGINS, JSONObject().put("enabled", enabled).toString())
+    }
+
+    fun setShowTooltips(enabled: Boolean) {
+        localState.value = localState.value.copy(showTooltips = enabled)
+        persistSetting(SETTING_KEY_SHOW_TOOLTIPS, showTooltipsSetting(enabled))
     }
 
     fun setPngAlphaWhite(enabled: Boolean) {
@@ -5003,6 +5024,7 @@ class InkuViewModel @JvmOverloads constructor(
         val displaySafeMargins = settings[SETTING_KEY_DISPLAY_SAFE_MARGINS]
             ?.let { JSONObject(it).optBoolean("enabled", current.displaySafeMarginsEnabled) }
             ?: if (legacyPixel9Paper) true else current.displaySafeMarginsEnabled
+        val showTooltips = settings[SETTING_KEY_SHOW_TOOLTIPS]?.let(::parseShowTooltips) ?: current.showTooltips
         val pngAlpha = settings["png_alpha_white"]?.let { JSONObject(it).optBoolean("enabled", current.pngAlphaWhite) } ?: current.pngAlphaWhite
         val tokenDetail = settings[SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]
             ?.let { JSONObject(it).optBoolean("enabled", current.generationInfoTokenDetail) } ?: current.generationInfoTokenDetail
@@ -5067,6 +5089,7 @@ class InkuViewModel @JvmOverloads constructor(
             selectedCatalogId = if (picked) current.selectedCatalogId else CatalogSelection.normalizedSelectionId(catalog),
             selectedCanvasAspect = if (picked) current.selectedCanvasAspect else CanvasAspects.newSelectionOrDefault(canvas),
             displaySafeMarginsEnabled = displaySafeMargins,
+            showTooltips = showTooltips,
             pngAlphaWhite = pngAlpha,
             generationInfoTokenDetail = tokenDetail,
             maxSvgMiB = maxSvgMiB,

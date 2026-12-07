@@ -99,12 +99,33 @@ internal fun modelCostRecord(model: CatalogModel, providerId: String?): JSONObje
 }
 
 /**
- * One estimated cost as shown in model details: an absent cost is N/A (Web's
- * placeholder), and 0 is the number 0 in the same USD form as any other cost.
+ * One estimated cost as shown in model details: the money a person pays, as
+ * Apple's `ModelMetadataPresentation.cost` writes it (the author, 2026-12-08).
+ * 0 is "$0", below 0.0001 "<$0.0001", otherwise "$" and C's `%.2g`. An absent,
+ * negative or non-finite cost is [notAvailable].
  */
 internal fun modelCostText(record: JSONObject, key: String, notAvailable: String): String {
     val value = if (record.has(key) && !record.isNull(key)) record.optDouble(key) else Double.NaN
-    return if (value.isFinite()) "USD ${String.format(Locale.ROOT, "%.6f", value)}" else notAvailable
+    if (!value.isFinite() || value < 0) return notAvailable
+    return when {
+        value == 0.0 -> "$0"
+        value < 0.0001 -> "<$0.0001"
+        else -> "$" + formatTwoSignificant(value)
+    }
+}
+
+/**
+ * C's `%.2g` for a positive finite [value], as Swift's `String(format:)` gives it:
+ * the exact binary value rounded half-even to two significant digits, plain when
+ * the exponent is from -4 to 1, otherwise `1.2e+02`; trailing zeros dropped.
+ */
+internal fun formatTwoSignificant(value: Double): String {
+    val rounded = java.math.BigDecimal(value).round(java.math.MathContext(2, java.math.RoundingMode.HALF_EVEN))
+    val exponent = rounded.precision() - rounded.scale() - 1
+    fun trim(text: String) = if ('.' in text) text.trimEnd('0').trimEnd('.') else text
+    if (exponent in -4..1) return trim(rounded.setScale(maxOf(0, 1 - exponent)).toPlainString())
+    val mantissa = trim(rounded.movePointLeft(exponent).setScale(1).toPlainString())
+    return mantissa + "e" + (if (exponent < 0) "-" else "+") + String.format(Locale.ROOT, "%02d", kotlin.math.abs(exponent))
 }
 
 /**

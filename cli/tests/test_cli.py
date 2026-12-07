@@ -255,7 +255,7 @@ def test_compose_result_keeps_which_plugin_expanded():
     }
 
     mapped = cli._compose_response_as_paint_result(
-        result, ddl="落葉", input_text="落葉", stage2_model="s2"
+        result, ddl="落葉", input_text="落葉"
     )
 
     assert mapped["plugin_provenance"] == [{"plugin_term": "Nature.落葉", "units": "18"}]
@@ -264,7 +264,7 @@ def test_compose_result_keeps_which_plugin_expanded():
 
 def test_compose_result_reports_no_expansion_as_an_empty_list():
     mapped = cli._compose_response_as_paint_result(
-        {"ddl": "円を置く。"}, ddl="円を置く。", input_text="円を置く。", stage2_model="s2"
+        {"ddl": "円を置く。"}, ddl="円を置く。", input_text="円を置く。"
     )
 
     # An empty list, not a missing key: a reader that counts entries must not
@@ -397,6 +397,94 @@ def test_ddl_history_uses_seeds_returned_by_compose(command, requested_seed, mon
     capsys.readouterr()
 
 
+
+def _model_naming_client(calls, compose_response):
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def request(self, method, path, *, data=None, **kwargs):
+            if (method, path) == ("GET", "/api/color-catalogs"):
+                return {"default_catalog_id": "default", "catalogs": list(CATALOG_DATA["catalogs"].values())}, None
+            if path == "/api/pipeline/batches":
+                return {"lease": "lease-1"}, None
+            if path.startswith("/api/pipeline/batches/"):
+                return {"ok": True}, None
+            calls.append((method, path, data))
+            if (method, path) == ("POST", "/api/compose"):
+                return dict(compose_response), None
+            if (method, path) == ("POST", "/api/paint"):
+                return {"svg": "<svg/>", "score": {}, "description": data["description"],
+                        "stage1_model": data["stage1_model"], "stage2_model": data["stage2_model"]}, None
+            if (method, path) == ("POST", "/api/history"):
+                return {"id": "saved"}, None
+            raise AssertionError((method, path))
+
+    return FakeClient
+
+
+@pytest.mark.parametrize("command", ["paint", "batch"])
+def test_a_ddl_input_names_no_drawing_model(command, monkeypatch, tmp_path, capsys):
+    """A DDL input records, writes, summarizes and prints no model (2026-12-07).
+
+    A DDL without holes is sent to no model, and compose still answers with
+    the one it resolved; a failed hole completion leaves the DDL as written.
+    The configured model is still what compose is sent: it completes the holes
+    and is checked before the run.
+    """
+    calls = []
+    response = {"svg": "<svg/>", "score": {}, "stage2_model": "nvidia:resolved-model"}
+    monkeypatch.setattr(cli, "ApiClient", _model_naming_client(calls, response))
+    monkeypatch.setattr(cli, "load_config", lambda: cli.CliConfig(
+        stage1_provider="nvidia", stage1_model="configured-model"))
+    out_dir = tmp_path / "out"
+    if command == "batch":
+        source = tmp_path / "input.ddl"
+        source.write_text("円を置く。\n", encoding="utf-8")
+        argv = ["batch", "--file", str(source)]
+    else:
+        argv = ["paint", "円を置く。"]
+    argv += ["--input-mode", "ddl", "--save-history", "--no-progress", "--out-dir", str(out_dir),
+             "--stage1-model", "flag-model"]
+
+    assert cli.main(argv) == 0
+    captured = capsys.readouterr()
+
+    [compose] = [data for _, path, data in calls if path == "/api/compose"]
+    assert compose["model"] == "flag-model"
+    [saved] = [data for _, path, data in calls if path == "/api/history"]
+    assert saved.get("stage1_model") is None
+    assert saved.get("stage2_model") is None
+    summary = json.loads(captured.out)
+    entries = [summary, *summary["results"]] if command == "batch" else [summary]
+    for entry in entries:
+        for key in ("stage1_provider", "stage1_model", "stage2_provider", "stage2_model"):
+            assert entry[key] is None, (key, entry[key])
+    assert "model" not in captured.err.lower()
+    assert "provider" not in captured.err.lower()
+    for written in out_dir.glob("inku-*.json"):
+        record = written.read_text(encoding="utf-8")
+        assert "flag-model" not in record and "resolved-model" not in record
+        assert json.loads(record)["stage2_model"] is None
+
+
+def test_a_description_still_names_both_models(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli, "ApiClient", _model_naming_client(calls, {}))
+    monkeypatch.setattr(cli, "load_config", lambda: cli.CliConfig(
+        stage1_provider="nvidia", stage1_model="configured-model"))
+
+    assert cli.main(["paint", "一滴の墨", "--no-progress"]) == 0
+    captured = capsys.readouterr()
+
+    [(_, _, sent)] = calls
+    assert sent["stage1_model"] == sent["stage2_model"] == "configured-model"
+    summary = json.loads(captured.out)
+    assert summary["stage1_model"] == summary["stage2_model"] == "configured-model"
+    assert summary["stage1_provider"] == summary["stage2_provider"] == "nvidia"
+    assert "Stage1 model: configured-model" in captured.err
+
+
 def test_history_payload_from_compose_result():
     parser = cli.build_parser()
     args = parser.parse_args(["paint", "白い背景に黒い線を一本引く。", "--input-mode", "ddl", "--save-history"])
@@ -465,13 +553,14 @@ def test_compose_response_as_paint_result_uses_effective_ddl():
         },
         ddl="入力DDL。",
         input_text="元入力",
-        stage2_model="requested",
     )
 
     assert result["description"] == "元入力"
     assert result["ddl"] == "展開後DDL。"
+    # compose returns the model it resolved even when it sent nothing; a DDL
+    # input names no drawing model (2026-12-07).
     assert result["stage1_model"] is None
-    assert result["stage2_model"] == "resolved"
+    assert result["stage2_model"] is None
     assert result["ddl_version"] == "3"
     assert result["ddl_engine_version"] == "9"
     assert result["elapsed_stage1_ms"] == 0
@@ -487,7 +576,7 @@ def test_compose_response_as_paint_result_carries_coerce_diagnostics():
         "coerce_warnings": ["relation dropped"],
     }
     result = cli._compose_response_as_paint_result(
-        diagnostics, ddl="DDL。", input_text="入力", stage2_model="model"
+        diagnostics, ddl="DDL。", input_text="入力"
     )
 
     for key, value in diagnostics.items():
@@ -2294,7 +2383,6 @@ def test_sketch_fields_reach_the_artifact_summary():
         {"svg": "<svg />", "score": {}, "sketch_state": "not_applicable"},
         ddl="白い背景に黒い線を一本引く。",
         input_text="線",
-        stage2_model="s2",
     )
     assert composed["sketch_text"] is None
     assert composed["sketch_grain"] is None

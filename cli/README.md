@@ -59,11 +59,16 @@ commands remain product features; do not use them in these tests or comparisons.
 inku-cli paint "緑の弧を右上に置く" --stage1-model chatgpt:gpt-6.2-sol --save-history
 ```
 
-To render from already-normalized DDL, bypass Stage 1 and send the text directly
-through Stage 2/rendering:
+To render from already-normalized DDL, bypass Stage 1 and draw the text as
+written. A DDL without holes is sent to no model. A DDL with holes asks the
+configured model (`--stage1-model` or the saved one) to complete them. A
+suggested completion stops the run for the author's approval; if completion
+fails, the DDL is drawn as written. In either case, the CLI records, writes and
+prints no model for a DDL input: the saved work, the `--out-dir` JSON and the
+summary all leave the model and provider empty.
 
 ```sh
-inku-cli paint "白い背景に黒い線を一本引く。" --input-mode ddl --stage1-model chatgpt:gpt-6.2-sol --save-history
+inku-cli paint "白い背景に黒い線を一本引く。" --input-mode ddl --save-history
 ```
 
 ## Draw from an image

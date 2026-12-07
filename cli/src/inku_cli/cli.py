@@ -2188,7 +2188,6 @@ def _compose_response_as_paint_result(
     *,
     ddl: str,
     input_text: str,
-    stage2_model: str | None,
     elapsed_total_ms: int | None = None,
 ) -> dict[str, Any]:
     elapsed = int(elapsed_total_ms if elapsed_total_ms is not None else result.get("elapsed_ms") or 0)
@@ -2198,8 +2197,12 @@ def _compose_response_as_paint_result(
         "ddl": effective_ddl,
         "score": result.get("score"),
         "svg": result.get("svg"),
+        # A DDL input names no drawing model (2026-12-07, the author). A DDL
+        # without holes is sent to no model; compose still returns the model it
+        # resolved, and a hole completion that failed leaves the safe drawing
+        # of the DDL as written. Neither is a model this work was drawn with.
         "stage1_model": None,
-        "stage2_model": result.get("stage2_model") or stage2_model,
+        "stage2_model": None,
         "render_seed": result.get("render_seed"),
         "composition_seed": result.get("composition_seed"),
         "render_build_number": result.get("render_build_number"),
@@ -2701,14 +2704,17 @@ def command_paint(args: argparse.Namespace) -> int:
     stage2_model = _resolved_stage2_model(args, config)
     catalog_data = _fetch_color_catalogs(client)
     color_catalog = _resolved_color_catalog(args, config, catalog_data)
-    _print_model_summary(
-        stage1_model,
-        stage2_model,
-        stage1_provider=stage1_provider,
-        stage2_provider=stage2_provider,
-    )
-    _print_color_catalog_summary(color_catalog, catalog_data)
     input_mode = getattr(args, "input_mode", "paint")
+    # A DDL input names no drawing model: it is not printed, saved or summarized,
+    # though compose is still sent the configured one (holes, model check).
+    if input_mode != "ddl":
+        _print_model_summary(
+            stage1_model,
+            stage2_model,
+            stage1_provider=stage1_provider,
+            stage2_provider=stage2_provider,
+        )
+    _print_color_catalog_summary(color_catalog, catalog_data)
     if input_mode == "ddl":
         # An exported DDL file carries the plugin definitions its DDL names.
         text, args.imported_plugins = _read_ddl_export(text)
@@ -2727,7 +2733,6 @@ def command_paint(args: argparse.Namespace) -> int:
             raw_result,
             ddl=text,
             input_text=input_text,
-            stage2_model=stage2_model,
         )
         if args.save_history:
             result = _save_history_for_result(
@@ -2737,7 +2742,7 @@ def command_paint(args: argparse.Namespace) -> int:
                 input_text=input_text,
                 ddl=str(result.get("ddl") or text),
                 stage1_model=None,
-                stage2_model=stage2_model,
+                stage2_model=None,
                 color_catalog=color_catalog,
             )
     else:
@@ -2760,9 +2765,9 @@ def command_paint(args: argparse.Namespace) -> int:
         "input_mode": input_mode,
         **_model_summary(
             None if input_mode == "ddl" else stage1_model,
-            stage2_model,
+            None if input_mode == "ddl" else stage2_model,
             stage1_provider=None if input_mode == "ddl" else stage1_provider,
-            stage2_provider=stage2_provider,
+            stage2_provider=None if input_mode == "ddl" else stage2_provider,
         ),
         "timeout_seconds": timeout_seconds,
         "svg_profile": args.svg_profile,
@@ -2788,9 +2793,9 @@ def command_paint(args: argparse.Namespace) -> int:
             "input_mode": input_mode,
             **_model_summary(
                 None if input_mode == "ddl" else stage1_model,
-                stage2_model,
+                None if input_mode == "ddl" else stage2_model,
                 stage1_provider=None if input_mode == "ddl" else stage1_provider,
-                stage2_provider=stage2_provider,
+                stage2_provider=None if input_mode == "ddl" else stage2_provider,
             ),
             "timeout_seconds": timeout_seconds,
             **_color_catalog_summary(color_catalog, catalog_data),
@@ -2894,14 +2899,17 @@ def _command_batch(args: argparse.Namespace) -> int:
     stage2_model = _resolved_stage2_model(args, config)
     catalog_data = _fetch_color_catalogs(client)
     color_catalog = _resolved_color_catalog(args, config, catalog_data)
-    _print_model_summary(
-        stage1_model,
-        stage2_model,
-        stage1_provider=stage1_provider,
-        stage2_provider=stage2_provider,
-    )
-    _print_color_catalog_summary(color_catalog, catalog_data)
     input_mode = getattr(args, "input_mode", "paint")
+    # A DDL input names no drawing model: it is not printed, saved or summarized,
+    # though compose is still sent the configured one (holes, model check).
+    if input_mode != "ddl":
+        _print_model_summary(
+            stage1_model,
+            stage2_model,
+            stage1_provider=stage1_provider,
+            stage2_provider=stage2_provider,
+        )
+    _print_color_catalog_summary(color_catalog, catalog_data)
     composition_count = max(1, int(getattr(args, "composition_count", 1) or 1))
     tracker = _BatchLease(client, args.batch_run_id, len(lines) * composition_count)
     args._batch_tracker = tracker
@@ -2934,7 +2942,6 @@ def _command_batch(args: argparse.Namespace) -> int:
                 raw_result,
                 ddl=line,
                 input_text=input_text,
-                stage2_model=stage2_model,
             )
             if args.save_history:
                 result = _save_history_for_result(
@@ -2944,7 +2951,7 @@ def _command_batch(args: argparse.Namespace) -> int:
                     input_text=input_text,
                     ddl=str(result.get("ddl") or line),
                     stage1_model=None,
-                    stage2_model=stage2_model,
+                    stage2_model=None,
                     color_catalog=color_catalog,
                 )
         else:
@@ -2975,9 +2982,9 @@ def _command_batch(args: argparse.Namespace) -> int:
             "input_mode": input_mode,
             **_model_summary(
                 None if input_mode == "ddl" else stage1_model,
-                stage2_model,
+                None if input_mode == "ddl" else stage2_model,
                 stage1_provider=None if input_mode == "ddl" else stage1_provider,
-                stage2_provider=stage2_provider,
+                stage2_provider=None if input_mode == "ddl" else stage2_provider,
             ),
             "timeout_seconds": timeout_seconds,
             **_color_catalog_summary(color_catalog, catalog_data),
@@ -3134,9 +3141,9 @@ def _command_batch(args: argparse.Namespace) -> int:
         "input_mode": input_mode,
         **_model_summary(
             None if input_mode == "ddl" else stage1_model,
-            stage2_model,
+            None if input_mode == "ddl" else stage2_model,
             stage1_provider=None if input_mode == "ddl" else stage1_provider,
-            stage2_provider=stage2_provider,
+            stage2_provider=None if input_mode == "ddl" else stage2_provider,
         ),
         "timeout_seconds": timeout_seconds,
         "svg_profile": args.svg_profile,

@@ -8,8 +8,6 @@
 
 ## 未リリース
 
-- Server・Web・共通 core：費用の分からないモデルは概算コストを「N/A」、無償（NVIDIA NIM）と手元で動くプロバイダー（Ollama・MLX・LiteRT-LM）のモデルは「0」と出すようにしました（2026-12-08 作者）。provider の定義に `cost_free` の印を足し（nvidia・ollama・`local-mlx`・`local-litert-lm`）、正本の行にも同じ印を書けるようにしました（今は 0 件）。core は一覧で札を決めた後に 0 を入れるので、`計測済`・`未計測`の札は変わりません。印の付いた行を保存しても 0 は書き込みません。管理者の`モデル詳細`の概算コストの欄は、値が無いと`N/A`と出ます。Gemini API の Gemma（`gemma-4-31b-it`）は費用の欄が無いまま N/A で、正本の評価コメントの「費用は未確定」を「費用は公表の値が分からないため N/A」に直しました。Android と macOS・iPhone の表示は続く段で揃えます。
-
 - 文書：Swift の仕様書（`apple/SWIFT_SPEC.ja.md`・`apple/SWIFT_SPEC.md`）のライブラリの頁送りの説明を今の画面に合わせ、ボタンの名を「新しい」「古い」と書くようにしました（矢印は文字ではなくアイコンです）。Web Build 1595 の書き出し直しの記録の行は、その時の値の記録なので残しました。
 
 - macOS・iPhone：作品に描いた端末と build 番号を残すようにしました（段 3。Server・Web・CLI は v2.15.521、Android は同じ版の段 2）。DB v19 が `history` に null 可の列 `render_platform`・`render_build_number` を足します。描いた作品は端末の名（Mac は `apple-macos`、iPhone・iPad は `apple-ios`）と、その時のアプリの build（`CFBundleVersion`、文字列）を書きます。推敲・描き直し・replay・色替え・紙合わせ・地・タッチなど親の行を写して作る子も、保存の時に今の端末と build で書き直すので親の値を継ぎません。保存済みの文脈（bytes・digest）には入れません。
@@ -1033,6 +1031,10 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.522 (2026-12-08 / Build 1598)
+
+- Server・Web・共通 core：費用の分からないモデルは概算コストを「N/A」、無償（NVIDIA NIM）と手元で動くプロバイダー（Ollama・MLX・LiteRT-LM）のモデルは「0」と出すようにしました（2026-12-08 作者）。provider の定義に `cost_free` の印を足し（nvidia・ollama・`local-mlx`・`local-litert-lm`）、正本の行にも同じ印を書けるようにしました（今は 0 件）。core は一覧で札を決めた後に 0 を入れるので、`計測済`・`未計測`の札は変わりません。印の付いた行を保存しても 0 は書き込みません。管理者の`モデル詳細`の概算コストの欄は、値が無いと`N/A`と出ます。Gemini API の Gemma（`gemma-4-31b-it`）は費用の欄が無いまま N/A で、正本の評価コメントの「費用は未確定」を「費用は公表の値が分からないため N/A」に直しました。Android と macOS・iPhone の表示は続く段で揃えます。
 
 ## v2.15.521 (2026-12-07 / Build 1597)
 

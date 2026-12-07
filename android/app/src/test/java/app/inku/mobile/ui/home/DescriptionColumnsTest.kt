@@ -4,6 +4,7 @@ import app.inku.mobile.data.db.CompositionHistoryFacts
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.data.db.LineageEdgeEntity
 import app.inku.mobile.data.db.LineageNodeEntity
+import app.inku.mobile.data.db.productFile
 import app.inku.mobile.pipeline.CompositionRecords
 import app.inku.mobile.pipeline.NativePipelineBridge
 import app.inku.mobile.pipeline.WorkCompositionRecord
@@ -161,6 +162,30 @@ class DescriptionColumnsTest {
         assertEquals(DescriptionComposition(second, null), descriptionCompositionOf(records.getValue("e")))
         assertEquals(DescriptionComposition(second, null), descriptionCompositionOf(records.getValue("s")))
         assertEquals(DescriptionComposition(null, null), descriptionCompositionOf(records.getValue("o")))
+    }
+
+    /**
+     * The "<kind> child" mark's words are Web `derivationKindLabel`: every kind
+     * a walk can pass (the core's kinds that keep the DDL) is in Web's table,
+     * and Android's `derivationLabel` gives Web's words for every kind there.
+     */
+    @Test fun theChildMarkUsesTheWebsWordsForEveryKindAWalkPasses() {
+        val source = productFile("web/src/lib/derivation.ts").readText()
+        fun table(name: String): Map<String, String> {
+            val body = Regex("const $name: Record<string, string> = \\{([^}]*)\\}").find(source)!!.groupValues[1]
+            return Regex("(\\w+): '([^']*)'").findAll(body).associate { it.groupValues[1] to it.groupValues[2] }
+        }
+        val ja = table("JA")
+        val en = table("EN")
+        assertEquals(ja.keys, en.keys)
+        ja.forEach { (kind, word) -> assertEquals(kind, word, app.inku.mobile.ui.i18n.InkuStringsJa.derivationLabel(kind)) }
+        en.forEach { (kind, word) -> assertEquals(kind, word, app.inku.mobile.ui.i18n.InkuStringsEn.derivationLabel(kind)) }
+        val answer = JSONObject(NativePipelineBridge.compositionRules("""{"action":"keeping_kinds"}""".toByteArray()).decodeToString())
+        val kinds = answer.getJSONObject("result").getJSONArray("kinds")
+        assertEquals(true, kinds.length() > 0)
+        (0 until kinds.length()).map { kinds.getString(it) }.forEach { kind -> assertEquals(kind, true, kind in ja) }
+        assertEquals("てざわりの子", app.inku.mobile.ui.i18n.InkuStringsJa.libraryDescriptionChildOf(ja.getValue("tool_change")))
+        assertEquals("Touches child", app.inku.mobile.ui.i18n.InkuStringsEn.libraryDescriptionChildOf(en.getValue("tool_change")))
     }
 
     private fun facts(id: String, nodeId: String?, composition: JSONObject?, trashed: Boolean = false) =

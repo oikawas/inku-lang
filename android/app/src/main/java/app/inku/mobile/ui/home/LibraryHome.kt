@@ -707,7 +707,12 @@ private fun LibraryPhotoGrid(
                 order == DescriptionOrder.Chronological -> {
                     val byId = group.items.associateBy { it.id }
                     val ids = DescriptionColumns.timeline(columnsLibrary.entries(group.items))
-                    gridItems(ids.mapNotNull(byId::get), key = { it.id }) { tile(it) }
+                    gridItems(ids.mapNotNull(byId::get), key = { it.id }) { item ->
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                            tile(item)
+                            DescriptionChildMark(columnsLibrary.compositions[item.id])
+                        }
+                    }
                 }
                 else -> item(key = "cols_${group.key}", span = { GridItemSpan(maxLineSpan) }) {
                     DescriptionColumnsRow(
@@ -765,18 +770,25 @@ private fun DescriptionColumnsRow(
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
             ) {
                 if (order == DescriptionOrder.Model) {
-                    val (model, provider) = column.key?.let { DescriptionColumns.modelHeadParts(modelNames[it] ?: it) }
+                    val full = column.key?.let { modelNames[it] ?: it }
+                    val (model, provider) = full?.let(DescriptionColumns::modelHeadParts)
                         ?: (strings.libraryDescriptionModelNoRecord to null)
-                    DescriptionColumnHead(model)
-                    if (provider != null) {
-                        Text(
-                            provider,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    val head: @Composable () -> Unit = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            DescriptionColumnHead(model)
+                            if (provider != null) {
+                                Text(
+                                    provider,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
+                    // Web's title (`historyModelFull`, the same display name) on a long press.
+                    if (full != null) app.inku.mobile.ui.LineageEntryTooltip(full, head) else head()
                 } else {
                     val name = column.key?.let { form ->
                         formNames[form]?.let { if (state.uiLanguage.isEnglish) it.labelEn else it.labelJa } ?: form
@@ -787,20 +799,31 @@ private fun DescriptionColumnsRow(
                     val item = byId[id] ?: return@forEach
                     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                         Box(modifier = Modifier.size(Dimens.descriptionCardSize)) { tile(item) }
-                        library.compositions[id]?.inheritedVia?.let { kind ->
-                            Text(
-                                strings.libraryDescriptionChildOf(app.inku.mobile.ui.derivationKindLabel(kind)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        DescriptionChildMark(library.compositions[id])
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * "<kind> child" under a work that shows its ancestor's composition record
+ * (Web `historyDescriptionChildOf(derivationKindLabel(...))`), in every order
+ * as on Swift. The edge's words are `derivationLabel`, which holds Web's
+ * `derivation.ts` table word for word (DescriptionColumnsTest reads it); a walk
+ * only passes the kinds that keep the DDL, all of which are in it.
+ */
+@Composable
+private fun DescriptionChildMark(composition: DescriptionComposition?) {
+    val kind = composition?.inheritedVia ?: return
+    Text(
+        S.libraryDescriptionChildOf(S.derivationLabel(kind)),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

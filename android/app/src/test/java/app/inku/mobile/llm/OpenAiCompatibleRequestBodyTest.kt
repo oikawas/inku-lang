@@ -8,6 +8,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -334,13 +335,30 @@ class OpenAiCompatibleRequestBodyTest {
         val failures = mutableListOf<Throwable>()
         val effect = SingleAttemptModelEffectProvider(observing) { _, _, _, cause -> failures += cause }
         val models = PipelineModelSelection("custom-openai:gpt-6-sol", "custom-openai:gpt-6-sol")
-        val result = JSONObject(effect.perform(action, models))
+        val records = mutableListOf<ProviderSendRecord>()
+        val usages = mutableListOf<Pair<Int?, Int?>>()
+        suspend fun send() = JSONObject(effect.performObserved(action, models, { input, output -> usages += input to output }, {},
+            onSent = { records += it }))
+        val result = send()
         assertEquals("normalized_ddl_generated", result.getString("tag"))
         assertEquals("circle", JSONObject(result.getString("response")).getString("normalized_ddl"))
-        assertEquals(12, received.single().promptTokens); assertEquals(null, received.single().completionTokens)
+        // The output count is the core's `usage` reading (I-762; it was never read before).
+        assertEquals(12, received.single().promptTokens); assertEquals(7, received.single().completionTokens)
         assertFalse(received.single().outputTruncated)
-        val rejected = JSONObject(effect.perform(action, models))
+        // The send's record: the core's thinking for this body and the answer's usage.
+        val thinking = records.single().thinkingSent!!
+        assertEquals(ProviderWireTransport.build("openai_compatible", "custom-openai", OPENAI_URL,
+            ModelRequest("custom-openai:gpt-6-sol", "draw", 0.0, 1, systemInstruction = "submit",
+                tool = ModelTool("submit_pipeline_response", "Submit the requested pipeline response.", """{"type":"object"}"""),
+                pipelineAction = "generate_normalized_ddl")).getJSONObject("thinking_sent").toString(), thinking.toString())
+        assertEquals(12, records.single().usage!!.getInt("input_tokens")); assertEquals(7, records.single().usage!!.getInt("output_tokens"))
+        assertEquals(listOf<Pair<Int?, Int?>>(12 to 7), usages)
+        val rejected = send()
         assertEquals("provider_rejected", rejected.getString("failure"))
+        // A refused send still names the thinking it carried, and reports no usage.
+        assertEquals(thinking.toString(), records.last().thinkingSent.toString())
+        assertNull(records.last().usage)
+        assertEquals(null to null, usages.last())
         val cause = failures.single() as ModelProviderHttpException
         assertEquals(400, cause.statusCode); assertEquals("unsupported_parameter", cause.refusal.getString("code"))
         assertEquals("max_output_tokens", cause.refusal.getString("param"))

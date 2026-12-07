@@ -601,6 +601,11 @@ interface InkuStrings {
     val colorCatalogAuto: String
     val colorCatalogAutoDescription: String
     val uiModeTitle: String
+    /** Web's settings `generationInfoTokens*` (I-762). */
+    val generationInfoTokensLabel: String
+    val generationInfoTokensDescription: String
+    val generationInfoTokensTotal: String
+    val generationInfoTokensDetail: String
     val displaySafeMarginsTitle: String
     val svgDisplay: String
     val demoInterval: String

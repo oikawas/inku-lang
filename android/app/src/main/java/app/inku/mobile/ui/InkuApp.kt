@@ -5335,6 +5335,18 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
             }
         }
         SettingsCard(
+            S.generationInfoTokensLabel,
+            S.generationInfoTokensDescription,
+            if (state.generationInfoTokenDetail) S.generationInfoTokensDetail else S.generationInfoTokensTotal,
+        ) {
+            WrapRow {
+                ChipButton(S.generationInfoTokensTotal, selected = !state.generationInfoTokenDetail,
+                    onClick = { viewModel.setGenerationInfoTokenDetail(false) })
+                ChipButton(S.generationInfoTokensDetail, selected = state.generationInfoTokenDetail,
+                    onClick = { viewModel.setGenerationInfoTokenDetail(true) })
+            }
+        }
+        SettingsCard(
             S.captionSettingsTitle,
             S.captionSettingsSubtitle,
             if (state.captionVisible) "ON" else "OFF",
@@ -7315,7 +7327,8 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
                     )
                 }
                 GenerationInfoTab.Details -> {
-                    GenerationInfoExtrasCard(metrics = extraMetrics)
+                    val tokenDetail by viewModel.generationInfoTokenDetail.collectAsState()
+                    GenerationInfoExtrasCard(metrics = extraMetrics, tokenDetail = tokenDetail)
                     offerConfig?.let { config ->
                         val offers = config.optJSONArray("plugin_offers") ?: org.json.JSONArray()
                         val definitions = config.optJSONArray("definitions") ?: org.json.JSONArray()

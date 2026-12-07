@@ -122,7 +122,7 @@ class GeminiModelProviderTest {
         assertFalse(projected.has("const") || projected.has("examples"))
         assertEquals("circle", JSONObject(response.text).getString("normalized_ddl"))
         assertEquals(11, response.promptTokens)
-        assertNull(response.completionTokens)
+        assertEquals(7, response.completionTokens)
     }
 
     @Test

@@ -496,6 +496,7 @@ class SharedPipelineHost(
             val actionTag = action.requiredString("tag")
             fun publishTracked() { runCatching { onRunProgress(executionId, tracker.value()) } }
             var lastKb = -1L
+            var sent: app.inku.mobile.llm.ProviderSendRecord? = null
             val resultJson = providerEffect.performObserved(actionKey, session.models.copy(executionId = executionId),
                 onUsage = { input, output ->
                     tracker.usage(actionTag, input, output)
@@ -508,7 +509,8 @@ class SharedPipelineHost(
                         tracker.received(bytes)
                         publishTracked()
                     }
-                })
+                },
+                onSent = { sent = it })
             session.mutex.withLock {
                 if (!sameAction(session.snapshot().optJSONObject("action"), action)) {
                     return@withLock false
@@ -518,7 +520,7 @@ class SharedPipelineHost(
                 val priorMetrics = session.metrics
                 try {
                     recordSentPrompt(session, action)
-                    recordProviderResult(session, action, JSONObject(resultJson))
+                    recordProviderResult(session, action, JSONObject(resultJson), sent)
                     advanceLocked(
                         session,
                         JSONObject().put("tag", "effect_result").put("result", JSONObject(resultJson)),
@@ -574,12 +576,17 @@ class SharedPipelineHost(
      * The server's per-stage model time and last failed attempt
      * (`pipeline_product.py` `perform`): a success clears the failure.
      */
-    private fun recordProviderResult(session: Session, action: JSONObject, result: JSONObject) {
+    private fun recordProviderResult(
+        session: Session,
+        action: JSONObject,
+        result: JSONObject,
+        sent: app.inku.mobile.llm.ProviderSendRecord?,
+    ) {
         val stage = app.inku.mobile.llm.SharedProviderWire.effectInfo(action.requiredString("tag")).optString("stage")
             .takeIf { it.isNotEmpty() && it != "null" } ?: return
         val elapsed = result.optString("elapsed_ms").toLongOrNull() ?: 0L
         session.metrics = session.metrics + (stage to (session.metrics[stage] ?: 0L) + elapsed)
-        recordOutputLimit(session, stage, cut = result.has("read"), reduced = action.optString("thinking") == "reduced")
+        recordProviderUsage(session, action, stage, cut = result.has("read"), sent)
         session.providerFailure = if (result.optString("tag") == "provider_failed") {
             val identity = action.requiredObject("identity")
             val failure = result.requiredString("failure")
@@ -597,21 +604,43 @@ class SharedPipelineHost(
     }
 
     /**
-     * Adds one send to its stage in the run's host context `provider_usage`
-     * (the core's `usage_add`, the keys of the server's record). Tokens are not
-     * counted here (`used` and `thinking_sent` are null).
+     * One send, answered or failed, as the server keeps it (`pipeline_product.py`
+     * `perform`, I-762): added to its stage in the run's host context
+     * `provider_usage` by the core's `usage_add`, with the tokens the answer
+     * reported and the thinking the send carried, and kept as one entry of
+     * `provider_sends`, the run's record of each send. Neither is drawn from
+     * the progress tracker, which counts the same sends for the running screen.
      */
-    private fun recordOutputLimit(session: Session, stage: String, cut: Boolean, reduced: Boolean) {
+    private fun recordProviderUsage(
+        session: Session,
+        action: JSONObject,
+        stage: String,
+        cut: Boolean,
+        sent: app.inku.mobile.llm.ProviderSendRecord?,
+    ) {
         val context = JSONObject(session.hostContextJson)
+        val used = sent?.usage
+        val thinkingSent = sent?.thinkingSent
+        val thinking = action.optString("thinking").takeIf { it.isNotEmpty() }
         val request = JSONObject().put("action", "usage_add")
             .put("provider_usage", context.optJSONObject("provider_usage") ?: JSONObject())
             .put("stage", stage)
-            .put("used", JSONObject.NULL)
+            .put("used", used ?: JSONObject.NULL)
             .put("cut", cut)
-            .put("reduced", reduced)
-            .put("thinking_sent", JSONObject.NULL)
+            .put("reduced", thinking == "reduced")
+            .put("thinking_sent", thinkingSent ?: JSONObject.NULL)
         val usage = SavedWorkCore.call(request).getJSONObject("provider_usage")
-        session.hostContextJson = context.put("provider_usage", usage).toString()
+        val send = JSONObject()
+            .put("action", action.requiredString("tag"))
+            .put("attempt", action.requiredObject("identity").optInt("attempt", 1))
+            .put("input_tokens", used?.opt("input_tokens") ?: JSONObject.NULL)
+            .put("output_tokens", used?.opt("output_tokens") ?: JSONObject.NULL)
+            .put("usage_reported", used != null)
+        thinkingSent?.let { send.put("thinking_sent", it) }
+        // A retry the core sent with reduced thinking after a cut answer.
+        thinking?.let { send.put("thinking", it) }
+        val sends = context.optJSONArray("provider_sends") ?: JSONArray()
+        session.hostContextJson = context.put("provider_usage", usage).put("provider_sends", sends.put(send)).toString()
     }
 
     /**

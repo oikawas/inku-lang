@@ -59,7 +59,30 @@ data class ModelRequest(
     val routingOperation: String? = null,
     val routingEffect: String? = null,
     val inspectionKind: String? = null,
+    /**
+     * Filled by the transport while it sends: the thinking it put on the wire
+     * and what the answer reported using. Null outside the shared pipeline.
+     */
+    val sendRecord: ProviderSendRecord? = null,
 )
+
+/**
+ * One send as its transport saw it, the server's `transport.thinking_sent` and
+ * `transport.usage` (`pipeline_provider.py`, I-757/I-762). [thinkingSent] is the
+ * core's `thinking_sent` from the request it built, so a send that failed after
+ * it was built still names it. [usage] is the core's `usage` reading of the
+ * answer (`input_tokens`, `output_tokens`, `cached_input_tokens`); null when no
+ * answer came or the answer reported none.
+ */
+class ProviderSendRecord {
+    @Volatile var thinkingSent: JSONObject? = null
+    @Volatile var usage: JSONObject? = null
+}
+
+/** The core's `usage`: what one answer body reports using, in the dialect's [format]; null when it reports none. */
+internal fun providerWireUsage(format: String, body: String): JSONObject? =
+    SharedProviderWire.call(JSONObject().put("action", "usage").put("format", format).put("body", body))
+        .optJSONObject("usage")
 
 class PipelineImages(val referencesJson: String, val dataUrls: List<String>)
 
@@ -183,10 +206,13 @@ internal fun providerWireModelResponse(
     http: ProviderHttpBody,
     elapsedMs: Long,
     host: String,
+    /** The core's `usage` of the same answer: where the output count comes from. */
+    usage: JSONObject? = null,
 ): ModelResponse = when (answer.getString("outcome")) {
     "answer" -> ModelResponse(
         text = answer.getString("text"), modelId = request.modelId,
         promptTokens = (answer.opt("input_tokens") as? Number)?.toInt(),
+        completionTokens = (usage?.opt("output_tokens") as? Number)?.toInt(),
         outputTruncated = answer.optJSONObject("cut") != null,
         elapsedMs = elapsedMs,
     )

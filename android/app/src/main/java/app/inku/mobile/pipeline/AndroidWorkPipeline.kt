@@ -803,20 +803,14 @@ class AndroidWorkPipeline(
             val from = if (key == "pipeline_derivation_kind") "derivation_kind" else key
             if (row.has(from)) metadata.put(key, row.get(from))
         }
-        // The stages whose answer was cut at the output limit, for the generation
-        // information (2026-11-27). Written after the hash, which it is not part of.
-        hostContext.optJSONObject("provider_usage")?.let { usage ->
-            val limits = JSONObject()
-            for (stage in usage.keys()) {
-                val entry = usage.optJSONObject(stage) ?: continue
-                if (!entry.has("output_limit_cuts") && !entry.has("reduced_sends")) continue
-                val kept = JSONObject()
-                if (entry.has("output_limit_cuts")) kept.put("output_limit_cuts", entry.get("output_limit_cuts"))
-                if (entry.has("reduced_sends")) kept.put("reduced_sends", entry.get("reduced_sends"))
-                limits.put(stage, kept)
-            }
-            if (limits.length() > 0) metadata.put("output_limits", limits)
-        }
+        // What the work's sends used, by stage, with the thinking each stage's
+        // sends carried and their answers cut at the output limit, and the
+        // totals of the server's `tokens_in`/`tokens_out` columns (I-762), as the
+        // core's saved row has them: the server keeps the same `provider_usage`
+        // with the work. Written after the hash, which they are not part of. A
+        // work drawn before this has none and keeps its `output_limits`.
+        metadata.put("provider_usage", row.opt("provider_usage") ?: JSONObject.NULL)
+        for (key in listOf("tokens_in", "tokens_out")) metadata.put(key, row.opt(key) ?: JSONObject.NULL)
         return PaintResult(
             originalInput = if (hasImageDdl)
                 resultOptions.optString("original_input", execution.authoringContext.description) else row.getString("input"),

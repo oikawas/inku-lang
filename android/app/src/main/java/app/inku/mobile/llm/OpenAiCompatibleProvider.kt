@@ -159,6 +159,8 @@ internal object ProviderWireTransport {
         withContext(Dispatchers.IO) {
             val started = System.currentTimeMillis()
             val built = build(kind, providerId, baseUrl, request)
+            // Named before the send, so a send that fails still says what it carried.
+            request.sendRecord?.thinkingSent = built.optJSONObject("thinking_sent")
             val url = URL(built.getString("url"))
             val connection = openConnection(url)
             val http = try { disconnectingOnCancel(connection) {
@@ -174,12 +176,16 @@ internal object ProviderWireTransport {
             } } finally {
                 connection.disconnect()
             }
+            // A cut or malformed answer still used what it reports; a refusal reports nothing
+            // (the server reads usage only past `raise_for_status`).
+            val usage = if (http.status in 200..299) providerWireUsage(built.getString("format"), http.body) else null
+            request.sendRecord?.usage = usage
             val response = SharedProviderWire.call(JSONObject()
                 .put("action", if (request.pipelineAction == null) "text_response_with_usage" else "pipeline_response")
                 .put("format", built.getString("format"))
                 .put("status", http.status)
                 .put("body", http.body))
-            providerWireModelResponse(response, request, http, System.currentTimeMillis() - started, url.host)
+            providerWireModelResponse(response, request, http, System.currentTimeMillis() - started, url.host, usage)
         }
 
     internal fun testAnswer(format: String, response: JSONObject): String {

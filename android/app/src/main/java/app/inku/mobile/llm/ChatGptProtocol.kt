@@ -14,7 +14,9 @@ internal fun chatGptPurpose(action: String?): String {
 
 
 /** What the shared core wrote for one request, where it goes, and the bounds its stream is read to. */
-internal class ChatGptRequest(val body: String, val mode: String, val answerLimit: Int, val wireLimit: Long, val send: ChatGptSend)
+internal class ChatGptRequest(val body: String, val mode: String, val answerLimit: Int, val wireLimit: Long, val send: ChatGptSend,
+    /** The core's `thinking_sent` for this body (the plan's own default, `medium`). */
+    val thinkingSent: JSONObject? = null)
 
 /** An HTTP error answer as it came: the core reads the [body] (one that is not JSON is as none) and keeps the [requestId]. */
 internal fun chatGptHttpError(response: ChatGptHttpResponse): ChatGptException =
@@ -63,7 +65,8 @@ internal fun chatGptRequest(request: ModelRequest): ChatGptRequest {
 private fun built(answer: JSONObject, mode: String, answerLimit: Int): ChatGptRequest {
     if (answer.optString("outcome") == "refused") throw IllegalArgumentException(answer.getString("detail"))
     check(answer.optString("outcome") == "ok") { "chatgpt request outcome missing" }
-    return ChatGptRequest(answer.getString("body"), mode, answerLimit, answer.getLong("wire_limit"), ChatGptSend.of(answer))
+    return ChatGptRequest(answer.getString("body"), mode, answerLimit, answer.getLong("wire_limit"), ChatGptSend.of(answer),
+        answer.optJSONObject("thinking_sent"))
 }
 
 /**
@@ -76,6 +79,9 @@ internal class ChatGptStream(private val request: ChatGptRequest, private val on
     private val wire = ByteArrayOutputStream()
     var usage: JSONObject? = null
         private set
+    /** The stream's terminal response, read whether or not its answer was; null before [finish]. */
+    var terminal: JSONObject? = null
+        private set
 
     fun feed(chunk: ByteArray) {
         if (wire.size().toLong() + chunk.size > request.wireLimit) throw chatGptTransport("too_large")
@@ -87,7 +93,8 @@ internal class ChatGptStream(private val request: ChatGptRequest, private val on
         val answer = SharedProviderWire.call(JSONObject().put("action", "sign_in_stream").put("service", CHATGPT_PROVIDER).put("mode", request.mode)
             .put("answer_limit", request.answerLimit)
             .put("wire_base64", Base64.getEncoder().encodeToString(wire.toByteArray())))
-        usage = answer.optJSONObject("terminal")?.optJSONObject("usage")
+        terminal = answer.optJSONObject("terminal")
+        usage = terminal?.optJSONObject("usage")
         when (answer.getString("outcome")) {
             "answer" -> return answer.getString("text")
             // The core names it: bytes that are not UTF-8 are refused; events and

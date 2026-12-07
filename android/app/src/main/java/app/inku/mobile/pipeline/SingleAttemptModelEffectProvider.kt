@@ -7,6 +7,7 @@ import app.inku.mobile.llm.ProviderOutputLimitException
 import app.inku.mobile.llm.ModelProviderHttpException
 import app.inku.mobile.llm.ModelRequest
 import app.inku.mobile.llm.ModelTool
+import app.inku.mobile.llm.ProviderSendRecord
 import app.inku.mobile.llm.ProviderRateLimitWaitException
 import app.inku.mobile.ui.i18n.InkuFailure
 import java.io.IOException
@@ -24,6 +25,8 @@ fun interface PipelineProviderEffect {
         models: PipelineModelSelection,
         onUsage: (Int?, Int?) -> Unit,
         onReceived: (Long?) -> Unit,
+        /** Told once the send is over, answered or failed: what it carried and reported using. */
+        onSent: (ProviderSendRecord) -> Unit = {},
     ): String = perform(actionJson, models)
 }
 
@@ -49,6 +52,7 @@ class SingleAttemptModelEffectProvider(
         models: PipelineModelSelection,
         onUsage: (Int?, Int?) -> Unit,
         onReceived: (Long?) -> Unit,
+        onSent: (ProviderSendRecord) -> Unit,
     ): String {
         val action = JSONObject(actionJson)
         val tag = action.requiredString("tag")
@@ -78,6 +82,13 @@ class SingleAttemptModelEffectProvider(
             )
         }
         require(maxTokens > 0) { "positive model token limit required" }
+        // The transport fills it as it sends (the server's `transport.usage` and
+        // `transport.thinking_sent`); every send reports it, a failed one too.
+        val record = ProviderSendRecord()
+        fun sent() {
+            runCatching { onUsage(record.usage.count("input_tokens"), record.usage.count("output_tokens")) }
+            runCatching { onSent(record) }
+        }
         val started = System.nanoTime()
         return try {
             val response = withTimeout(timeoutMs) {
@@ -102,13 +113,20 @@ class SingleAttemptModelEffectProvider(
                         thinking = action.optString("thinking").takeIf { it.isNotEmpty() },
                         routingOperation = if (tag in setOf("select_image_catalog", "write_image_ddl", "review_image_ddl")) "camera" else "pipeline",
                         routingEffect = tag,
+                        sendRecord = record,
                     ),
                 )
             }
-            runCatching { onUsage(response.promptTokens, response.completionTokens) }
+            // A provider that reports its counts only on the response (no core reading).
+            if (record.usage == null && (response.promptTokens != null || response.completionTokens != null)) {
+                record.usage = JSONObject().put("input_tokens", response.promptTokens ?: JSONObject.NULL)
+                    .put("output_tokens", response.completionTokens ?: JSONObject.NULL)
+                    .put("cached_input_tokens", JSONObject.NULL)
+            }
+            sent()
             effectResult(resultTag, identity, response.text, elapsedMs(started)).toString()
         } catch (timeout: TimeoutCancellationException) {
-            runCatching { onUsage(null, null) }
+            sent()
             // The whole deadline of a Sign in with ChatGPT request is the core's
             // transport timeout, as a read that timed out is (step 4).
             val cause: Throwable = if (modelId.startsWith("chatgpt:")) {
@@ -118,7 +136,7 @@ class SingleAttemptModelEffectProvider(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            runCatching { onUsage(null, null) }
+            sent()
             if (error is ModelProviderHttpException) {
                 Log.w(PROVIDER_LOG_TAG, providerHttpErrorLine(tag, modelId, error))
             }
@@ -163,6 +181,8 @@ class SingleAttemptModelEffectProvider(
     private fun elapsedMs(started: Long): Long =
         ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0L)
 }
+
+private fun JSONObject?.count(name: String): Int? = (this?.opt(name) as? Number)?.toInt()
 
 internal fun providerFailureEvent(error: Throwable): JSONObject {
     val event = JSONObject()

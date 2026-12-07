@@ -446,8 +446,12 @@ class ChatGptPlanBoundaryTest {
             assertEquals(listOf("personal-model"), manager.refreshModels())
             assertTrue(manager.state.value.publishedModels.isEmpty())
             manager.publishModels(ref, listOf("personal-model"))
-            val response = manager.generate(request(ref))
+            val record = ProviderSendRecord()
+            val response = manager.generate(request(ref).copy(sendRecord = record))
             assertEquals("赤い円。", JSONObject(response.text).getString("ddl")); assertEquals(12, response.completionTokens)
+            // I-762: the plan's own thinking default and the terminal response's usage, as the server records them.
+            assertEquals(JSONObject("""{"fields":[],"default":"medium"}""").toString(), record.thinkingSent.toString())
+            assertEquals(10, record.usage!!.getInt("input_tokens")); assertEquals(12, record.usage!!.getInt("output_tokens"))
             // Step 4: the core says where and how; the same URLs, headers and bounds as this client's constants before.
             // Step 5: the core's `catalog` puts the token in its headers; the bytes sent are the same.
             val models = http.sends.first { it.url.endsWith("/models") }

@@ -268,7 +268,8 @@ private fun DrawingLogDetailSheet(
                     }
                 }
 
-                GenerationInfoExtrasCard(metrics = metrics)
+                val tokenDetail by viewModel.generationInfoTokenDetail.collectAsState()
+                GenerationInfoExtrasCard(metrics = metrics, tokenDetail = tokenDetail)
 
                 HorizontalDivider(color = LocalInkuColors.current.cardHairline)
 

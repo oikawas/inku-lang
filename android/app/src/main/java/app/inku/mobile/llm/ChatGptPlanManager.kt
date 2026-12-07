@@ -413,6 +413,8 @@ class ChatGptPlanManager internal constructor(
     override suspend fun generate(request: ModelRequest): ModelResponse {
         // Validate the operation before opening any connection, including catalog retrieval.
         val built = chatGptRequest(request)
+        // As the server's `on_thinking_sent`: named once the body is built.
+        request.sendRecord?.thinkingSent = built.thinkingSent
         val ref = request.chatGptSession ?: throw ChatGptException("chatgpt_session_required")
         val started = System.nanoTime()
         val timeoutMs = request.timeoutMs ?: 60_000
@@ -454,7 +456,12 @@ class ChatGptPlanManager internal constructor(
                     val response = http.request(built.send, token, built.body, timeoutMs = timeoutMs,
                         check = ::streamCheck, onChunk = stream::feed)
                     if (response.status !in 200..299) throw chatGptHttpError(response)
-                    val text = stream.finish(); check()
+                    val text = try { stream.finish() } finally {
+                        // The terminal response carries usage whether or not its answer
+                        // was read, read as the server reads it (`openai_responses`).
+                        stream.terminal?.let { request.sendRecord?.usage = providerWireUsage("openai_responses", it.toString()) }
+                    }
+                    check()
                     ModelResponse(text, request.modelId, stream.usage?.optInt("input_tokens")?.takeIf { it > 0 },
                         stream.usage?.optInt("output_tokens")?.takeIf { it > 0 }, (System.nanoTime() - started) / 1_000_000)
                 }

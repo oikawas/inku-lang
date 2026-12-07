@@ -167,18 +167,28 @@ class ImageDdlPipelineTest {
                 return result
             }
         }
-        private val executions = mutableMapOf<String, ByteArray>()
+        val executions = mutableMapOf<String, ByteArray>()
         val pipeline = AndroidWorkPipeline(binding, object : ModelProvider {
             override val providerId = "anthropic"
             override suspend fun generate(request: ModelRequest): ModelResponse {
                 requests += request
                 promptIds += currentPromptId.orEmpty()
-                bodies += JSONObject(ProviderWireTransport.build("anthropic", "anthropic", "https://api.anthropic.com", request).getString("body"))
+                val built = ProviderWireTransport.build("anthropic", "anthropic", "https://api.anthropic.com", request)
+                bodies += JSONObject(built.getString("body"))
                 chatGptBodies += JSONObject(chatGptRequest(request.copy(modelId = "chatgpt:gpt-6-luna")).body)
+                // As the transport does: the thinking the body carried, and the core's
+                // `usage` reading of the answer, a cut one included.
+                request.sendRecord?.thinkingSent = built.optJSONObject("thinking_sent")
                 // The core's reading of an answer cut at the output limit, once per named action.
-                if (cutOnce.remove(request.pipelineAction)) throw app.inku.mobile.llm.ProviderOutputLimitException(
-                    null, JSONObject().put("schema", "inku.provider-wire.v1").put("outcome", "cut")
-                        .put("cut", JSONObject().put("stop_reason", "max_tokens")))
+                if (cutOnce.remove(request.pipelineAction)) {
+                    request.sendRecord?.usage = app.inku.mobile.llm.providerWireUsage("anthropic",
+                        """{"stop_reason":"max_tokens","usage":{"input_tokens":30,"output_tokens":4000}}""")
+                    throw app.inku.mobile.llm.ProviderOutputLimitException(
+                        null, JSONObject().put("schema", "inku.provider-wire.v1").put("outcome", "cut")
+                            .put("cut", JSONObject().put("stop_reason", "max_tokens")))
+                }
+                request.sendRecord?.usage = app.inku.mobile.llm.providerWireUsage("anthropic",
+                    """{"usage":{"input_tokens":10,"cache_read_input_tokens":2,"output_tokens":5}}""")
                 val answer = currentPromptId?.let { answers[it] } ?: answers[request.pipelineAction] ?: error("unexpected ${request.pipelineAction} $currentPromptId")
                 return ModelResponse(answer, request.modelId)
             }
@@ -227,9 +237,38 @@ class ImageDdlPipelineTest {
         // The review is another stage, so it starts without the mark.
         assertEquals(listOf(null, "reduced", null), fixture.requests.map { it.thinking })
         val drawn = fixture.pipeline.composeFromDdl(written.normalizedDdl, request.copy(executionId = written.executionId))
-        val limits = JSONObject(drawn.renderMetadataJson).getJSONObject("output_limits")
-        assertEquals(1, limits.getJSONObject("image").getInt("output_limit_cuts"))
-        assertEquals(1, limits.getJSONObject("image").getInt("reduced_sends"))
+        val metadata = JSONObject(drawn.renderMetadataJson)
+        // I-762: the work keeps the server's `provider_usage` whole, no longer `output_limits`.
+        assertFalse(metadata.has("output_limits"))
+        val stage = metadata.getJSONObject("provider_usage").getJSONObject("image")
+        assertEquals(1, stage.getInt("output_limit_cuts"))
+        assertEquals(1, stage.getInt("reduced_sends"))
+        assertEquals(3, stage.getInt("sends"))
+        assertEquals(0, stage.getInt("unreported_sends"))
+        // The cut answer's tokens count too; input holds the cache reads (the core's `usage`).
+        assertEquals(30 + 12 + 12, stage.getInt("input_tokens"))
+        assertEquals(4000 + 5 + 5, stage.getInt("output_tokens"))
+        assertEquals(4, stage.getInt("cached_input_tokens"))
+        // Claude 5's default thinking, then the reduced retry's effort, without repeats.
+        assertEquals(listOf("default:adaptive", "output_config.effort=low"),
+            stage.getJSONArray("thinking_sent").let { list -> (0 until list.length()).map(list::getString) })
+        assertEquals(54, metadata.getInt("tokens_in"))
+        assertEquals(4010, metadata.getInt("tokens_out"))
+        // The run's record of each send, as the server's `context.provider_sends`.
+        val sends = JSONObject(fixture.executions.getValue(written.executionId!!).decodeToString())
+            .getJSONObject("host_context").getJSONArray("provider_sends")
+        assertEquals(3, sends.length())
+        val cut = sends.getJSONObject(0)
+        assertEquals("write_image_ddl", cut.getString("action"))
+        assertEquals(1, cut.getInt("attempt"))
+        assertEquals(30, cut.getInt("input_tokens"))
+        assertEquals(4000, cut.getInt("output_tokens"))
+        assertTrue(cut.getBoolean("usage_reported"))
+        assertEquals(JSONObject("""{"fields":[],"default":"adaptive"}""").toString(), cut.getJSONObject("thinking_sent").toString())
+        assertFalse(cut.has("thinking"))
+        val retry = sends.getJSONObject(1)
+        assertEquals("reduced", retry.getString("thinking"))
+        assertEquals("output_config.effort", retry.getJSONObject("thinking_sent").getJSONArray("fields").getJSONObject(0).getString("param"))
     }
 
     @Test

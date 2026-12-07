@@ -97,6 +97,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -137,6 +139,13 @@ private fun normalizeUiTextScale(scale: Float): Float =
 /** 「推敲要素の選択は前回値をブラウザに記憶する」-- here, the device remembers it. */
 const val SETTING_KEY_REFINEMENT_ELEMENT = "refinement_element"
 const val SETTING_KEY_DISPLAY_SAFE_MARGINS = "display_safe_margins"
+
+/**
+ * Web's `generation_info_token_detail` (`generation-info-tokens.ts`): whether
+ * the generation information shows a row for each step under the token total.
+ * Off for one who never chose, as Web's default is (I-762).
+ */
+const val SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL = "generation_info_token_detail"
 /**
  * Wild (engine 12), one switch for every new drawing. web keeps it as
  * `inku-wild` and states it on every fresh paint (`features/wild/render.ts`).
@@ -288,6 +297,8 @@ data class InkuUiState(
     val workNotice: String? = null,
     val displaySafeMarginsEnabled: Boolean = false,
     val pngAlphaWhite: Boolean = false,
+    /** [SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]: the token rows of each step in the generation information. */
+    val generationInfoTokenDetail: Boolean = false,
     val maxSvgMiB: Int = app.inku.mobile.render.SvgOutputLimit.DEFAULT_MIB,
     val saijikiOpen: Boolean = false,
     // Whether the description is being written. The bottom bar reads it: while
@@ -690,6 +701,10 @@ class InkuViewModel @JvmOverloads constructor(
             modelDownloadState = modelState,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InkuUiState())
+
+    /** The generation information's sheets read this one choice, not the whole state. */
+    val generationInfoTokenDetail: StateFlow<Boolean> = localState.map { it.generationInfoTokenDetail }
+        .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, localState.value.generationInfoTokenDetail)
 
     val historyItems: StateFlow<List<HistoryListItem>> = history.stateIn(
         viewModelScope,
@@ -2395,6 +2410,11 @@ class InkuViewModel @JvmOverloads constructor(
     fun setPngAlphaWhite(enabled: Boolean) {
         localState.value = localState.value.copy(pngAlphaWhite = enabled)
         persistSetting("png_alpha_white", JSONObject().put("enabled", enabled).toString())
+    }
+
+    fun setGenerationInfoTokenDetail(detail: Boolean) {
+        localState.value = localState.value.copy(generationInfoTokenDetail = detail)
+        persistSetting(SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL, JSONObject().put("enabled", detail).toString())
     }
 
     fun setMaxSvgMiB(text: String) {
@@ -4936,6 +4956,8 @@ class InkuViewModel @JvmOverloads constructor(
             ?.let { JSONObject(it).optBoolean("enabled", current.displaySafeMarginsEnabled) }
             ?: if (legacyPixel9Paper) true else current.displaySafeMarginsEnabled
         val pngAlpha = settings["png_alpha_white"]?.let { JSONObject(it).optBoolean("enabled", current.pngAlphaWhite) } ?: current.pngAlphaWhite
+        val tokenDetail = settings[SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]
+            ?.let { JSONObject(it).optBoolean("enabled", current.generationInfoTokenDetail) } ?: current.generationInfoTokenDetail
         val maxSvgMiB = app.inku.mobile.render.SvgOutputLimit.storedMiB(settings[app.inku.mobile.render.SvgOutputLimit.SETTING_KEY])
         val renderWild = settings[SETTING_KEY_RENDER_WILD]?.let { JSONObject(it).optBoolean("enabled", current.renderWild) } ?: current.renderWild
         val uiMode = settings["ui_mode"]?.let { JSONObject(it).optString("value", current.uiMode) } ?: current.uiMode
@@ -4996,6 +5018,7 @@ class InkuViewModel @JvmOverloads constructor(
             selectedCanvasAspect = if (picked) current.selectedCanvasAspect else CanvasAspects.newSelectionOrDefault(canvas),
             displaySafeMarginsEnabled = displaySafeMargins,
             pngAlphaWhite = pngAlpha,
+            generationInfoTokenDetail = tokenDetail,
             maxSvgMiB = maxSvgMiB,
             renderWild = renderWild,
             bundledPluginsEnabled = bundledPluginsEnabled,

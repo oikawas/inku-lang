@@ -16,4 +16,11 @@ interface PluginSettingDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(setting: PluginSettingEntity)
+
+    /** The installed packages' switches (`package:<id>:enabled`). */
+    @Query("SELECT * FROM plugin_settings WHERE key LIKE 'package:%'")
+    suspend fun listPackageSwitches(): List<PluginSettingEntity>
+
+    @Query("DELETE FROM plugin_settings WHERE key = :key")
+    suspend fun delete(key: String)
 }

@@ -52,7 +52,7 @@ class PluginWorkFixtureTest {
             if (kind == "saved" || kind == "execution") {
                 val disabled = row.getJSONArray("disabled_packages")
                 val enabled = (0 until disabled.length()).none { disabled.getString(it) == BUNDLED_PLUGIN_PACKAGE }
-                val adapter = SharedPipelineConfigBuilder(NativePipelineBridge).workPluginContext(kind, "ja", enabled,
+                val adapter = SharedPipelineConfigBuilder(NativePipelineBridge).workPluginContext(kind, "ja", PluginInstallation.bundled(enabled),
                     contextBytes = context.toString().takeIf { kind == "saved" },
                     snapshotBytes = context.toString().takeIf { kind == "execution" },
                     manifest = base.getJSONObject("manifest"), drawKind = row.optString("draw_kind").ifEmpty { null })
@@ -67,7 +67,7 @@ class PluginWorkFixtureTest {
         for (i in 0 until cases.length()) {
             val row = cases.getJSONObject(i); val input = row.getJSONObject("input"); val definition = JSONObject(word.toString()).put("version", input.getString("version"))
             input.optJSONObject("definition_changes")?.let { changes -> changes.keys().forEach { definition.put(it, changes.get(it)) } }
-            val context = SharedPipelineConfigBuilder(NativePipelineBridge).workPluginContext("new", "en", true,
+            val context = SharedPipelineConfigBuilder(NativePipelineBridge).workPluginContext("new", "en", PluginInstallation.DEFAULT,
                 listOf(ImportedPluginDefinition(definition.toString(), input.getString("note"))))
             val expected = row.getJSONObject("expected")
             assertEquals(row.getString("id"), tree(expected.getJSONArray("diagnostics")), tree(context.getJSONArray("diagnostics")))

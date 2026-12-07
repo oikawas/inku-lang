@@ -34,7 +34,7 @@ class SharedSavedVariantsJniTest {
     @Test
     fun everyToolRowCrossesJniWithItsSavedScoreAndOwnerTypes() {
         val config = JSONObject(SharedPipelineConfigBuilder(binding).build(
-            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
         ).configJson)
         val source = "赤の円を1個置く。\n青の円を1個置く。\n緑の円を1個置く。\n黒の円を1個置く。"
         val rows = cases.getJSONArray("tools")
@@ -66,7 +66,7 @@ class SharedSavedVariantsJniTest {
     @Test
     fun toolPlanPreservesSeedsIncludingUnsignedMaximumAndEachMode() {
         val config = JSONObject(SharedPipelineConfigBuilder(binding).build(
-            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
         ).configJson)
         val score = JSONObject().put("instructions", JSONArray()
             .put(JSONObject().put("weight", "brush_thin").put("arrangement", JSONObject()

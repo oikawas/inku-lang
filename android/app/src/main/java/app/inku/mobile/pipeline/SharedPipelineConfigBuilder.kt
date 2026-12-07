@@ -28,8 +28,8 @@ data class SharedPipelineConfigRequest(
     val renderSeed: Long? = null,
     val compositionSeed: Long? = null,
     val errorPolicy: String = "omit_and_continue",
-    /** False when the author disabled the bundled `Nature.leaves` package. */
-    val bundledPluginsEnabled: Boolean = true,
+    /** The installed packages and the ids the author switched off (the bundled `Nature.leaves` included). */
+    val plugins: PluginInstallation = PluginInstallation.DEFAULT,
     /** Definitions from an imported DDL export; they win their names for this work. */
     val importedPlugins: List<ImportedPluginDefinition> = emptyList(),
     val drawingModelId: String = "",
@@ -124,7 +124,7 @@ class SharedPipelineConfigBuilder(
             ",\"macro_catalog\":{\"definition_locks\":" + it.macroLocksJson + "}}") }
         val workKind = if (parent == null) "new" else parent.pluginContextKind
         val pluginContext = try {
-            workPluginContext(workKind, request.resolvedLanguage, request.bundledPluginsEnabled,
+            workPluginContext(workKind, request.resolvedLanguage, request.plugins,
                 request.importedPlugins, contextBytes = parentBytes.takeIf { workKind == "saved" },
                 snapshotBytes = parentBytes.takeIf { workKind == "execution" }, manifest = input, drawKind = request.kind)
         } catch (error: SavedWorkException) {
@@ -267,12 +267,18 @@ class SharedPipelineConfigBuilder(
     }
 
     /** Send opaque work bytes and installation state to the shared context decision. */
-    internal fun workPluginContext(kind: String, language: String, enabled: Boolean,
+    internal fun workPluginContext(kind: String, language: String, plugins: PluginInstallation,
+        imported: List<ImportedPluginDefinition> = emptyList(), contextBytes: String? = null,
+        snapshotBytes: String? = null, manifest: JSONObject? = null, drawKind: String? = null): JSONObject =
+        SavedWorkCore.call(workPluginContextRequest(kind, language, plugins, imported, contextBytes, snapshotBytes, manifest, drawKind))
+
+    /** The `work_plugin_context` input: installed packages and switched-off ids as Swift `pluginWorkContext` sends them. */
+    internal fun workPluginContextRequest(kind: String, language: String, plugins: PluginInstallation,
         imported: List<ImportedPluginDefinition> = emptyList(), contextBytes: String? = null,
         snapshotBytes: String? = null, manifest: JSONObject? = null, drawKind: String? = null): JSONObject {
         val request = JSONObject().put("action", "work_plugin_context").put("work_kind", kind)
-            .put("language", language).put("packages", JSONArray())
-            .put("disabled_packages", if (enabled) JSONArray() else JSONArray().put(BUNDLED_PLUGIN_PACKAGE))
+            .put("language", language).put("packages", plugins.packagesJson(language))
+            .put("disabled_packages", plugins.disabledJson())
             .put("imported", JSONArray(imported.map { JSONObject().put("definition", JSONObject(it.definitionJson)).put("note", it.summary) }))
         contextBytes?.let { request.put("context_bytes", it) }
         snapshotBytes?.let { request.put("snapshot_bytes", it) }
@@ -281,21 +287,24 @@ class SharedPipelineConfigBuilder(
             .put("kind", "description").put("language", language)
             .put("catalog", JSONObject().put("id", "default").put("mode", "fixed"))
             .put("render_seed", "1").put("composition_read", true).put("route", "stages").put("reads_images", false))
-        return SavedWorkCore.call(request)
+        return request
     }
 
-    /** The package switch is Android state; definitions and names come from core. */
+    /**
+     * The bundled package's own words. Installed packages are not passed: this
+     * list is the bundled card's, whatever else is installed.
+     */
     internal fun bundledPluginWords(language: String): List<PluginWord> =
-        wordsFromContext(workPluginContext("new", language, true), language)
+        wordsFromContext(workPluginContext("new", language, PluginInstallation.DEFAULT), language)
 
     fun bundledPluginDefinitions(language: String): JSONArray =
-        workPluginContext("new", language, true).getJSONArray("definitions")
+        workPluginContext("new", language, PluginInstallation.DEFAULT).getJSONArray("definitions")
 
     internal fun wordsForDefinitions(definitions: JSONArray, language: String): List<PluginWord> {
         val imported = (0 until definitions.length()).map { definitions.getJSONObject(it) }
             .map { ImportedPluginDefinition(it.toString(), "") }
         if (imported.isEmpty()) return emptyList()
-        return wordsFromContext(workPluginContext("new", language, false, imported), language)
+        return wordsFromContext(workPluginContext("new", language, PluginInstallation.bundled(false), imported), language)
     }
 
     private fun wordsFromContext(context: JSONObject, language: String): List<PluginWord> {

@@ -214,7 +214,7 @@ class ImageDdlPipelineTest {
                 executions[executionId] = nextState.copyOf(); return true
             }
             override suspend fun load(ownerId: String, executionId: String) = executions[executionId]?.copyOf()
-        }, { parent }, bundledPluginsEnabled = { false }, imageReviewPng = { svg, _, _ ->
+        }, { parent }, plugins = { PluginInstallation.bundled(false) }, imageReviewPng = { svg, _, _ ->
             reviewSvgs += svg
             REVIEW_PNG
         })

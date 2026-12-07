@@ -343,14 +343,14 @@ data class InkuUiState(
     val cameraCaptureState: CameraCaptureState = CameraCaptureState.Idle,
     val cameraSourcePhotoPath: String? = null,
     val bundledPluginsEnabled: Boolean = true,
+    /** Counts the plugin package changes (add, delete, switch), so the editor reads its words again. */
+    val pluginPackagesRevision: Int = 0,
     /**
      * Definitions read with an `inku.ddl-export.v2` file. Empty on the studio's
      * own state: a file is read into the new-instructions window's draft
      * ([DdlNewDraft]), and only the copy that window hands to the draw carries them.
      */
     val importedPlugins: List<ImportedPluginDefinition> = emptyList(),
-    val bundledPluginWordsJa: List<String> = emptyList(),
-    val bundledPluginWordsEn: List<String> = emptyList(),
     val isDrawing: Boolean = false,
     val message: String? = null,
     val tab: AppTab = AppTab.History,
@@ -622,6 +622,8 @@ enum class SettingsPane {
     Image,
     Export,
     Limits,
+    /** Swift `.plugins`, Web `plugins`: the vocabulary plugin packages (plan 2d-3). */
+    Plugins,
     Saijiki,
     DataManagement,
     Misc,
@@ -739,6 +741,31 @@ class InkuViewModel @JvmOverloads constructor(
             modelDownloadState = modelState,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InkuUiState())
+
+    /**
+     * The plugin page's state and operations (plan 2d-2; the page is 2d-3).
+     * A check, an add, a delete or a switch refuses while a drawing runs.
+     */
+    val pluginSettings = app.inku.mobile.ui.settings.PluginSettingsController(
+        scope = guardedScope,
+        repository = repository,
+        contentResolver = application.contentResolver,
+        drawingBusy = { localState.value.isRunning },
+        // The catalogue rebuilt after a change is the next new work's: the new
+        // instructions window's draft and its imports while it is open (2c).
+        language = {
+            val current = localState.value
+            app.inku.mobile.pipeline.InstructionLanguages.resolveWithUiLang(current.ddlNew?.text ?: current.ddl,
+                app.inku.mobile.pipeline.InstructionLanguages.AUTO, current.uiLanguage.code)
+        },
+        importedPlugins = { localState.value.let { it.ddlNew?.importedPlugins ?: it.importedPlugins } },
+        onPackagesChanged = { bundled ->
+            localState.update { current ->
+                current.copy(pluginPackagesRevision = current.pluginPackagesRevision + 1,
+                    bundledPluginsEnabled = bundled ?: current.bundledPluginsEnabled)
+            }
+        },
+    )
 
     /** The generation information's sheets read this one choice, not the whole state. */
     val generationInfoTokenDetail: StateFlow<Boolean> = localState.map { it.generationInfoTokenDetail }
@@ -2603,12 +2630,6 @@ class InkuViewModel @JvmOverloads constructor(
         val normalized = if (mode == "simple") "simple" else "full"
         localState.value = localState.value.copy(uiMode = normalized, message = null)
         persistSetting("ui_mode", JSONObject().put("value", normalized).toString())
-    }
-
-    /** Enables or disables the bundled plugin package for new works. */
-    fun setBundledPluginsEnabled(enabled: Boolean) {
-        localState.value = localState.value.copy(bundledPluginsEnabled = enabled, message = null)
-        guardedScope.launch { repository.setBundledPluginPackageEnabled(enabled) }
     }
 
     /**
@@ -5126,10 +5147,6 @@ class InkuViewModel @JvmOverloads constructor(
         // `autonomous_refinement_settings` (AI refinement and 取り合わせ, removed
         // 2026-11-13) stays in the table unread.
         val bundledPluginsEnabled = repository.isBundledPluginPackageEnabled()
-        val bundledPluginWords = withContext(Dispatchers.IO) {
-            runCatching { repository.bundledPluginWords(japanese = true) to repository.bundledPluginWords(japanese = false) }
-                .getOrDefault(emptyList<String>() to emptyList())
-        }
         val modelSelection = settings["model_selection"]?.let { raw ->
             val old = JSONObject(raw)
             val migrated = app.inku.mobile.llm.migratePlanOnlySelection(old, repository.providerSettings().first(),
@@ -5224,8 +5241,6 @@ class InkuViewModel @JvmOverloads constructor(
             maxSvgMiB = maxSvgMiB,
             renderWild = renderWild,
             bundledPluginsEnabled = bundledPluginsEnabled,
-            bundledPluginWordsJa = bundledPluginWords.first,
-            bundledPluginWordsEn = bundledPluginWords.second,
             uiMode = uiMode,
             uiLanguage = uiLanguage,
             uiTextScale = uiTextScale,

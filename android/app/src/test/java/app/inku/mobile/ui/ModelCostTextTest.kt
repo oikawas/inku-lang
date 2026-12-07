@@ -13,27 +13,22 @@ class ModelCostTextTest {
         ModelCatalog.EMPTY.classify(JSONObject(record).put("id", id).put("labels", JSONArray()))
 
     @Test
-    fun aCostIsWrittenAsAppleWritesIt() {
+    fun aCostIsWrittenInDollarsDownToCents() {
         fun text(value: Any?) = modelCostText(JSONObject().put("cost_usd_llm", value ?: JSONObject.NULL), "cost_usd_llm", "N/A")
         assertEquals("$0", text(0))
-        assertEquals("$0.0042", text(0.0042))
-        assertEquals("$0.042", text(0.0418))
+        assertEquals("$0", text(0.0))
+        assertEquals("$0.01", text(0.0102))
+        assertEquals("$1.12", text(1.1205))
         assertEquals("$0.28", text(0.2783))
-        assertEquals("$1.2", text(1.234))
-        assertEquals("$12", text(12.3))
-        assertEquals("<$0.0001", text(0.00005))
+        assertEquals("$12.30", text(12.3))
+        // Half-up from the decimal form.
+        assertEquals("$0.13", text(0.125))
+        assertEquals("$0.48", text(0.475))
+        // Present but under half a cent: the author decides how it should read.
+        assertEquals("$0.00", text(0.0042))
         assertEquals("N/A", text(null))
         assertEquals("N/A", text(-1.0))
         assertEquals("N/A", modelCostText(JSONObject(), "cost_usd_llm", "N/A"))
-    }
-
-    @Test
-    fun twoSignificantDigitsFollowCsPercentG() {
-        // Each expected value is C's printf("%.2g") of the same double.
-        mapOf(0.0102 to "0.01", 0.475 to "0.47", 0.000125 to "0.00013", 0.0001 to "0.0001",
-            9.96 to "10", 99.6 to "1e+02", 123.0 to "1.2e+02", 0.5224 to "0.52").forEach { (value, expected) ->
-            assertEquals("$value", expected, formatTwoSignificant(value))
-        }
     }
 
     @Test
@@ -49,7 +44,7 @@ class ModelCostTextTest {
         // A paid provider's unpriced model stays N/A; a priced one keeps its cost.
         assertEquals("N/A", modelCostText(modelCostRecord(model("gemma-x", vision), "gemini"), "cost_usd_llm", "N/A"))
         val priced = modelCostRecord(model("priced", """{"purposes":["llm"],"cost_usd_llm":0.5}"""), "openai")
-        assertEquals("$0.5", modelCostText(priced, "cost_usd_llm", "N/A"))
+        assertEquals("$0.50", modelCostText(priced, "cost_usd_llm", "N/A"))
         // Without a provider the record is read as it is.
         assertEquals("N/A", modelCostText(modelCostRecord(model("free-model", vision), null), "cost_usd_llm", "N/A"))
     }
@@ -60,6 +55,7 @@ class ModelCostTextTest {
         fun cost(provider: String, id: String) = modelCostText(modelCostRecord(catalog.resolve(provider, id), provider), "cost_usd_llm", "N/A")
         assertEquals("$0", cost("nvidia", "mistralai/mistral-nemotron"))
         assertEquals("$0.01", cost("openai", "gpt-6-luna"))
+        assertEquals("$1.12", cost("anthropic", "claude-fable-5-2"))
         assertEquals("N/A", cost("gemini", "gemma-4-31b-it"))
     }
 

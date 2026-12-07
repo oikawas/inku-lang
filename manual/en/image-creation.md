@@ -514,7 +514,7 @@ The history strip at the bottom is for moving quickly back and forth in time. Op
 
 If the saved work selected in Work or Refine matches the Library search and filters, it starts the page at the upper left in thumbnails or the top in a list, followed by older works. `By lineage` starts with its lineage, followed by older lineages, and expands and focuses the selected work. If the search or filters exclude it, the previous page remains. Unsaved options are not saved automatically. An open preview follows the focused work; a closed preview stays closed.
 
-From that starting point, use `← newer` to browse newer works or lineages. The query, filters, bulk selection and preview remain. The button becomes unavailable when you reach the latest position. Page numbers count from the newest, so a Library opened at the selected work shows which page it is. Type a number into the page field and press Enter to go to that page.
+From that starting point, use `newer` (the button with a left-pointing arrow icon) to browse newer works or lineages. The query, filters, bulk selection and preview remain. The button becomes unavailable when you reach the latest position. Page numbers count from the newest, so a Library opened at the selected work shows which page it is. Type a number into the page field and press Enter to go to that page.
 
 The search field right of the filter buttons in the history strip filters its thumbnails. It matches the beginning, end or whole of a UUID, part of a description, or the beginning, end or whole of a render or description hash. Hashes work with or without a prefix such as `rh3:`. UUID and hash matching is case-insensitive. Search after typing or press Enter, then choose a thumbnail to open the work. When nothing matches, an empty `No matches` tile appears. While the answer is awaited the tile reads `Searching…`, and the strip keeps its height. The × button clears the query and restores ordinary history. The Library keeps its own separate query.
 
@@ -543,7 +543,7 @@ Each lineage initially shows 200 works. `Show more` adds 200 at a time.
 - `Select all` toggles selection of works on the current page; the adjacent `Clear selection` clears selections across all pages
 - Expanding and selecting a whole lineage at once
 - Syncing to the displayed work and jumping to the oldest or latest page
-- **The words for moving agree everywhere.** On the canvas, the strip and Library alike, left is newer and right is older, and `prev`, `next` and `first` are not used (`← newer` / `older →` / `Latest` / `Oldest`)
+- **The words for moving agree everywhere.** On the canvas, the strip and Library alike, left is newer and right is older, and `prev`, `next` and `first` are not used (`newer` / `older` / `Latest` / `Oldest`; the `newer` and `older` buttons carry arrow icons that show the direction)
 
 `By lineage` groups only on stored lineage nodes and edges. Deleted tombstones are not counted in ordinary history.
 

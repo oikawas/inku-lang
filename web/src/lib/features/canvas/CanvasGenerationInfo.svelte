@@ -692,7 +692,13 @@
 		transition: clip-path 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 	.generation-info.open { clip-path: inset(0 0 0 0); pointer-events: all; }
-	.generation-info.above-overview { z-index: 1302; }
+	/* Over the lineage map the drawer starts below the map's close button: the
+	   map is inset 14px and its round close button stands 12px into it, 34px
+	   tall, so the button ends 60px from the top of the window; 12px more of
+	   gap puts the drawer's top at 72px. The right panel starts at the window's
+	   top, so this top is measured from there; anywhere else the drawer keeps
+	   its 41px under the tab row. */
+	.generation-info.above-overview { z-index: 1302; top: 72px; }
 	.generation-info-head { height: 44px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
 	.generation-info-head strong { font-size: var(--ui-font-size-13); font-weight: 600; }
 	.generation-info-close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: var(--fg2); font-size: var(--ui-font-size-20); cursor: pointer; }

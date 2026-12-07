@@ -87,7 +87,13 @@ test('only lineage overview raises the drawer above the map, while selection sti
 	assert.match(panel, /aboveOverview=\{outputTab === 'lineage' && lineageBrowsingState\.overviewOpen\}/);
 	assert.match(drawer, /aboveOverview = false/);
 	assert.match(drawer, /class:above-overview=\{aboveOverview\}/);
-	assert.match(drawer, /\.generation-info\.above-overview \{ z-index: 1302; \}/);
+	assert.match(drawer, /\.generation-info\.above-overview \{ z-index: 1302; top: 72px; \}/);
+	// Over the map the drawer starts below the map's close button (inset 14px,
+	// 12px in, 34px tall: it ends at 60px); elsewhere it keeps 41px.
+	assert.match(drawer, /\.generation-info \{[^}]*top: 41px;/);
+	assert.match(lineage, /\.lineage-panel\.overview \{ position: fixed; inset: 14px;/);
+	assert.match(lineage, /\.overview-close \{ position: absolute; top: 12px;/);
+	assert.match(lineage, /\.overview-close-btn \{ width: 34px; height: 34px;/);
 	assert.match(lineage, /\.lineage-panel\.overview \{[^}]*z-index: 1300/);
 	assert.match(lineage, /class="card-main" data-selects-work=\{node\.history \? '' : undefined\}/);
 	assert.match(panel, /generationInfoSettings\.followsSelection && target instanceof Element && pressChoosesWork\(target\)/);

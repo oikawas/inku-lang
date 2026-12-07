@@ -29,7 +29,7 @@ def _model(settings: dict, provider_id: str) -> dict:
 
 
 def test_measured_cost_and_speed_survive_a_save_and_a_model_list_fetch():
-    # gemma-4-31b-it costs nothing on the free tier: 0 is a measurement, not an absence.
+    # A written 0 is a measurement, not an absence.
     model = _model(_stored("gemini", {**_MEASURED, "cost_usd_llm": 0}), "gemini")
     assert {key: model[key] for key in _MEASURED} == {**_MEASURED, "cost_usd_llm": 0.0}
     # A live fetch carries exactly MODEL_METADATA_KEYS over from the stored entry.
@@ -56,3 +56,27 @@ def test_release_hides_measured_speed_where_it_hides_the_speed_label():
     assert not {"speed_label", "speed_llm_seconds", "speed_vision_seconds"} & set(release)
     assert (release["cost_usd_llm"], release["cost_usd_vision"]) == (0.007718, 0.001309)
     assert shown(True)["speed_llm_seconds"] == 12.5
+
+
+def _shown(settings: dict, provider_id: str) -> dict:
+    catalog = model_provider_catalog(settings, include_developer=True)
+    group = next(group for group in catalog if group["id"] == provider_id)
+    return next(model for model in group["models"] if model["id"] == "measured-model")
+
+
+@pytest.mark.parametrize("provider_id", ["nvidia", "ollama"])
+def test_a_free_or_local_provider_shows_0_and_keeps_the_label(provider_id):
+    # The author, 2026-12-08: free (NVIDIA NIM) and local providers show $0.
+    shown = _shown(_stored(provider_id, {"purposes": ["llm", "vision"]}), provider_id)
+    assert (shown["cost_usd_llm"], shown["cost_usd_vision"]) == (0.0, 0.0)
+    assert shown["labels"] == ["unmeasured"]
+    # Saving the shown row stores no cost, so it stays Unmeasured.
+    saved = normalize_model_settings({"providers": {provider_id: {"models": [shown]}}})
+    assert "cost_usd_llm" not in next(m for m in saved["providers"][provider_id]["models"] if m["id"] == "measured-model")
+
+
+@pytest.mark.parametrize("provider_id", ["gemini", "ollama-cloud", "openai"])
+def test_another_provider_without_a_cost_has_none(provider_id):
+    # Shown N/A by every host.
+    shown = _shown(_stored(provider_id, {"purposes": ["llm", "vision"]}), provider_id)
+    assert "cost_usd_llm" not in shown and "cost_usd_vision" not in shown

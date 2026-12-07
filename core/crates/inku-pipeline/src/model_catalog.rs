@@ -347,8 +347,16 @@ fn problems(source: &Value, provider_order: &[String]) -> Vec<String> {
                     .into_iter()
                     .flat_map(|o| o.keys())
                     .filter(|key| {
-                        !["id", "label", "notes", "purposes", "labels", "eol_date"]
-                            .contains(&key.as_str())
+                        ![
+                            "id",
+                            "label",
+                            "notes",
+                            "purposes",
+                            "labels",
+                            "eol_date",
+                            "cost_free",
+                        ]
+                        .contains(&key.as_str())
                             && !MEASUREMENTS.contains(&key.as_str())
                     })
                     .collect();
@@ -362,6 +370,12 @@ fn problems(source: &Value, provider_order: &[String]) -> Vec<String> {
                             .collect::<Vec<_>>()
                             .join(", ")
                     ));
+                }
+                if record
+                    .get("cost_free")
+                    .is_some_and(|v| v != &Value::Bool(true))
+                {
+                    out.push(format!("{provider_id}/{id}: cost_free is not true"));
                 }
                 for label in array(record.get("labels")) {
                     if !STORED.iter().any(|(name, _)| label.as_str() == Some(*name)) {
@@ -448,14 +462,33 @@ fn provider_definitions(host: &str) -> Vec<Value> {
         provider["models"] = defaults[&id].clone();
     }
     if host == "android" {
-        definitions.insert(
-            0,
-            json!({"id":"local-litert-lm","label":"LiteRT-LM / Local",
-            "kind":"litert_lm","api_key_env":"","base_url_env":"",
-            "default_base_url":"local://litert-lm","requires_api_key":false,"models":[]}),
-        );
+        definitions.insert(0, android_local_definition());
     }
     definitions
+}
+fn android_local_definition() -> Value {
+    json!({"id":"local-litert-lm","label":"LiteRT-LM / Local",
+    "kind":"litert_lm","api_key_env":"","base_url_env":"",
+    "default_base_url":"local://litert-lm","requires_api_key":false,"cost_free":true,"models":[]})
+}
+/// A provider that costs nothing to call: free of charge (NVIDIA NIM) or
+/// running on the user's machine (Ollama, MLX, LiteRT-LM). Its models show a
+/// cost of 0, where a model of another provider without a cost shows N/A
+/// (the author, 2026-12-08). The mark comes from the provider definitions,
+/// the catalog's provider entry and the Android local definition.
+/// A catalog row marked `cost_free` is free inside a provider that is not
+/// (the author, 2026-12-08: some providers offer only some models free).
+fn model_cost_free(source: &Value, provider: &str, model: &str) -> bool {
+    array(source["providers"][provider].get("models"))
+        .iter()
+        .any(|row| row["id"] == model && truthy(&row["cost_free"]))
+}
+fn cost_free(id: &str, builtin: Option<&Value>) -> bool {
+    builtin.is_some_and(|d| truthy(&d["cost_free"]))
+        || truthy(&catalog()["providers"][id]["cost_free"])
+        || [android_local_definition()]
+            .iter()
+            .any(|d| d["id"] == id && truthy(&d["cost_free"]))
 }
 
 pub(crate) fn split_ref<'a>(reference: &'a str, providers: &Value) -> (Option<&'a str>, &'a str) {
@@ -915,6 +948,11 @@ fn normalize_models(models: &Value) -> Vec<Value> {
                         *n >= 0.0
                     }
             }) {
+                // A 0 on a row marked cost_free is the one provider_catalog
+                // gave; the mark brings it back, so it is not stored.
+                if key.starts_with("cost_") && n == 0.0 && truthy(&model["cost_free"]) {
+                    continue;
+                }
                 out.insert(key.into(), json!(n));
             }
         }
@@ -954,6 +992,7 @@ fn provider_catalog(
         }
         let hide_speed =
             !include_developer && builtin.is_some_and(|d| truthy(&d["speed_developer_only"]));
+        let free = cost_free(id, builtin);
         let mut models = Vec::new();
         for model in array(provider.get("models")) {
             let model_id = model["id"].as_str().unwrap_or("");
@@ -974,6 +1013,19 @@ fn provider_catalog(
                 // Shown by the name its provider's API takes (the author, 2026-11-18).
                 row["label"] = json!(model_id);
                 let mut shown = labelled(&row, catalog());
+                // After the labels: a cost given here is no measurement, so
+                // the row keeps its Measured or Unmeasured label.
+                if free || model_cost_free(catalog(), id, model_id) {
+                    let object = shown.as_object_mut().unwrap();
+                    // Marks the given 0 so a save of this row drops it again
+                    // (normalize_models): stored, it would turn the row Measured.
+                    object.insert("cost_free".into(), json!(true));
+                    for (key, purpose) in [("cost_usd_llm", "llm"), ("cost_usd_vision", "vision")] {
+                        if contains(Some(&purposes), purpose) && !object.contains_key(key) {
+                            object.insert(key.into(), json!(0.0));
+                        }
+                    }
+                }
                 if hide_speed {
                     for key in [
                         "speed_class",
@@ -1852,6 +1904,41 @@ mod tests {
                     Some(level)
                 );
             }
+        }
+        for row in array(cases.get("cost_cases")) {
+            let id = row["provider"].as_str().unwrap();
+            let settings = json!({"providers": {id: {"models": [row["model"]]}}});
+            let shown = provider_catalog(&settings, &json!([id]), true, true, "");
+            let model = &shown[0]["models"][0];
+            for key in ["cost_usd_llm", "cost_usd_vision"] {
+                assert_eq!(
+                    model.get(key).and_then(Value::as_f64),
+                    row[key].as_f64(),
+                    "{} {key}",
+                    row["name"]
+                );
+            }
+            assert_eq!(model["labels"], row["labels"], "{}", row["name"]);
+        }
+        for row in array(cases.get("cost_row_cases")) {
+            assert_eq!(
+                model_cost_free(
+                    &row["catalog"],
+                    row["provider"].as_str().unwrap(),
+                    row["model"].as_str().unwrap()
+                ),
+                row["cost_free"],
+                "{}",
+                row["name"]
+            );
+        }
+        for row in array(cases.get("normalize_cost_cases")) {
+            assert_eq!(
+                json!(normalize_models(&json!([row["model"]]))[0]),
+                row["stored"],
+                "{}",
+                row["name"]
+            );
         }
         for row in array(cases.get("tier_cases")) {
             assert_eq!(

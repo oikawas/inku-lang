@@ -1,6 +1,6 @@
 {
   "android_local": {
-    "definition": {"id":"local-litert-lm","label":"LiteRT-LM / Local","kind":"litert_lm","api_key_env":"","base_url_env":"","default_base_url":"local://litert-lm","requires_api_key":false,"models":[]},
+    "definition": {"id":"local-litert-lm","label":"LiteRT-LM / Local","kind":"litert_lm","api_key_env":"","base_url_env":"","default_base_url":"local://litert-lm","requires_api_key":false,"cost_free":true,"models":[]},
     "model": {"id":"gemma-4-e2b","label":"Gemma 4 E2B"},
     "reference":"local-litert-lm:gemma-4-e2b",
     "kind":"litert_lm",
@@ -100,8 +100,8 @@
           ]
         },
         {
-          "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-          "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+          "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+          "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
           "drawing_quality_llm": 1,
           "id": "gemma-4-31b-it",
           "label": "Gemma 4 31B Instruct",
@@ -118,6 +118,7 @@
     {
       "api_key_env": "NVIDIA_API_KEY",
       "base_url_env": "NVIDIA_BASE_URL",
+      "cost_free": true,
       "default_base_url": "https://integrate.api.nvidia.com/v1",
       "developer_only": true,
       "id": "nvidia",
@@ -437,6 +438,7 @@
     {
       "api_key_env": "OLLAMA_API_KEY",
       "base_url_env": "OLLAMA_BASE_URL",
+      "cost_free": true,
       "default_base_url": "http://localhost:11434/v1",
       "id": "ollama",
       "kind": "openai_compatible",
@@ -2167,7 +2169,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -2301,8 +2303,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",
@@ -3046,7 +3048,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -3180,8 +3182,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",
@@ -3951,7 +3953,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -4067,8 +4069,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",
@@ -4862,7 +4864,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -4978,8 +4980,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",
@@ -7137,8 +7139,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -7236,6 +7238,8 @@
           "memo": "",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-nemotron",
@@ -7315,6 +7319,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-70b-instruct",
@@ -7394,6 +7400,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-3b-instruct",
@@ -7473,6 +7481,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-next-80b-a3b-instruct",
@@ -7552,6 +7562,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "poolside/laguna-xs-2.1",
@@ -7631,6 +7643,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/ising-calibration-1-35b-a3b",
@@ -7710,6 +7724,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1",
@@ -7789,6 +7805,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -7869,6 +7888,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -7948,6 +7969,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.3-70b-instruct",
@@ -8027,6 +8050,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-large-3-675b-instruct-2512",
@@ -8106,6 +8131,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-397b-a17b",
@@ -8185,6 +8212,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "z-ai/glm-5.2",
@@ -8264,6 +8293,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -8344,6 +8376,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-flash",
@@ -8423,6 +8457,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-120b",
@@ -8502,6 +8538,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
@@ -8581,6 +8619,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m3",
@@ -8660,6 +8700,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -8740,6 +8783,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-pro",
@@ -8819,6 +8864,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m2.7",
@@ -8898,6 +8945,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-super-120b-a12b",
@@ -8977,6 +9026,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "bytedance/seed-oss-36b-instruct",
@@ -9056,6 +9107,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nvidia-nemotron-nano-9b-v2",
@@ -9135,6 +9188,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-8b-instruct",
@@ -9214,6 +9269,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -9294,6 +9352,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -9374,6 +9435,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -9453,6 +9516,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mixtral-8x7b-instruct-v0.1",
@@ -9532,6 +9597,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-20b",
@@ -9611,6 +9678,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.7-flash",
@@ -9690,6 +9759,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -9769,6 +9840,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -9848,6 +9921,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -9927,6 +10002,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-30b-a3b",
@@ -10006,6 +10083,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-1b-instruct",
@@ -10085,6 +10164,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -10164,6 +10245,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-4-maverick-17b-128e-instruct",
@@ -10243,6 +10326,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/ministral-14b-instruct-2512",
@@ -10322,6 +10407,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-8b-v1",
@@ -10401,6 +10488,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.5-flash",
@@ -10480,6 +10569,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "thinkingmachines/inkling",
@@ -10559,6 +10650,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-122b-a10b",
@@ -10638,6 +10731,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-coder-480b-a35b-instruct",
@@ -10731,6 +10826,8 @@
           "memo": "",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:4b-q4_K_M",
@@ -10810,6 +10907,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "ministral-3:8b-instruct-2512-q4_K_M",
@@ -10889,6 +10988,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:e4b-it-q4_K_M",
@@ -10968,6 +11069,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:31b-it-q4_K_M",
@@ -11047,6 +11150,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:12b-it-q4_K_M",
@@ -11126,6 +11231,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:27b-q4_K_M",
@@ -11205,6 +11312,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:9b-q4_K_M",
@@ -11284,6 +11393,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "granite4.1:8b-q4_K_M",
@@ -11363,6 +11474,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:2b-q4_K_M",
@@ -11442,6 +11555,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:0.8b-q8_0",
@@ -13573,8 +13688,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -13671,6 +13786,8 @@
           "label": "Ollama",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:4b-q4_K_M",
@@ -13750,6 +13867,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "ministral-3:8b-instruct-2512-q4_K_M",
@@ -13829,6 +13948,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:e4b-it-q4_K_M",
@@ -13908,6 +14029,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:31b-it-q4_K_M",
@@ -13987,6 +14110,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:12b-it-q4_K_M",
@@ -14066,6 +14191,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:27b-q4_K_M",
@@ -14145,6 +14272,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:9b-q4_K_M",
@@ -14224,6 +14353,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "granite4.1:8b-q4_K_M",
@@ -14303,6 +14434,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:2b-q4_K_M",
@@ -14382,6 +14515,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:0.8b-q8_0",
@@ -16512,8 +16647,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -16610,6 +16745,9 @@
           "label": "NVIDIA NIM",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -16690,6 +16828,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -16769,6 +16909,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -16849,6 +16992,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -16929,6 +17075,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -17009,6 +17158,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -17089,6 +17241,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -17168,6 +17322,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -17247,6 +17403,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -17326,6 +17484,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -18286,8 +18446,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -18385,6 +18545,8 @@
           "memo": "",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-nemotron",
@@ -18464,6 +18626,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-70b-instruct",
@@ -18543,6 +18707,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-3b-instruct",
@@ -18622,6 +18788,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-next-80b-a3b-instruct",
@@ -18701,6 +18869,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "poolside/laguna-xs-2.1",
@@ -18780,6 +18950,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/ising-calibration-1-35b-a3b",
@@ -18859,6 +19031,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1",
@@ -18938,6 +19112,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -19018,6 +19195,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -19097,6 +19276,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.3-70b-instruct",
@@ -19176,6 +19357,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-large-3-675b-instruct-2512",
@@ -19255,6 +19438,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-397b-a17b",
@@ -19334,6 +19519,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "z-ai/glm-5.2",
@@ -19413,6 +19600,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -19493,6 +19683,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-flash",
@@ -19572,6 +19764,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-120b",
@@ -19651,6 +19845,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
@@ -19730,6 +19926,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m3",
@@ -19809,6 +20007,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -19889,6 +20090,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-pro",
@@ -19968,6 +20171,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m2.7",
@@ -20047,6 +20252,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-super-120b-a12b",
@@ -20126,6 +20333,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "bytedance/seed-oss-36b-instruct",
@@ -20205,6 +20414,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nvidia-nemotron-nano-9b-v2",
@@ -20284,6 +20495,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-8b-instruct",
@@ -20363,6 +20576,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -20443,6 +20659,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -20523,6 +20742,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -20602,6 +20823,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mixtral-8x7b-instruct-v0.1",
@@ -20681,6 +20904,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-20b",
@@ -20760,6 +20985,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.7-flash",
@@ -20839,6 +21066,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -20918,6 +21147,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -20997,6 +21228,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -21076,6 +21309,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-30b-a3b",
@@ -21155,6 +21390,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-1b-instruct",
@@ -21234,6 +21471,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -21313,6 +21552,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-4-maverick-17b-128e-instruct",
@@ -21392,6 +21633,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/ministral-14b-instruct-2512",
@@ -21471,6 +21714,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-8b-v1",
@@ -21550,6 +21795,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.5-flash",
@@ -21629,6 +21876,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "thinkingmachines/inkling",
@@ -21708,6 +21957,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-122b-a10b",
@@ -21787,6 +22038,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-coder-480b-a35b-instruct",
@@ -21880,6 +22133,8 @@
           "memo": "",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:4b-q4_K_M",
@@ -21959,6 +22214,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "ministral-3:8b-instruct-2512-q4_K_M",
@@ -22038,6 +22295,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:e4b-it-q4_K_M",
@@ -22117,6 +22376,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:31b-it-q4_K_M",
@@ -22196,6 +22457,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:12b-it-q4_K_M",
@@ -22275,6 +22538,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:27b-q4_K_M",
@@ -22354,6 +22619,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:9b-q4_K_M",
@@ -22433,6 +22700,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "granite4.1:8b-q4_K_M",
@@ -22512,6 +22781,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:2b-q4_K_M",
@@ -22591,6 +22862,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:0.8b-q8_0",
@@ -24722,8 +24995,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -24820,6 +25093,8 @@
           "label": "Ollama",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:4b-q4_K_M",
@@ -24899,6 +25174,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "ministral-3:8b-instruct-2512-q4_K_M",
@@ -24978,6 +25255,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:e4b-it-q4_K_M",
@@ -25057,6 +25336,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:31b-it-q4_K_M",
@@ -25136,6 +25417,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:12b-it-q4_K_M",
@@ -25215,6 +25498,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:27b-q4_K_M",
@@ -25294,6 +25579,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:9b-q4_K_M",
@@ -25373,6 +25660,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "granite4.1:8b-q4_K_M",
@@ -25452,6 +25741,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:2b-q4_K_M",
@@ -25531,6 +25822,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:0.8b-q8_0",
@@ -27661,8 +27954,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -27759,6 +28052,9 @@
           "label": "NVIDIA NIM",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -27839,6 +28135,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -27918,6 +28216,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -27998,6 +28299,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -28078,6 +28382,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -28158,6 +28465,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -28238,6 +28548,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -28317,6 +28629,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -28396,6 +28710,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -28475,6 +28791,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -29301,8 +29619,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -29400,6 +29718,8 @@
           "memo": "",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-nemotron",
@@ -29479,6 +29799,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-70b-instruct",
@@ -29558,6 +29880,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-3b-instruct",
@@ -29637,6 +29961,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-next-80b-a3b-instruct",
@@ -29716,6 +30042,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "poolside/laguna-xs-2.1",
@@ -29795,6 +30123,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/ising-calibration-1-35b-a3b",
@@ -29874,6 +30204,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1",
@@ -29953,6 +30285,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -30033,6 +30368,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -30112,6 +30449,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.3-70b-instruct",
@@ -30191,6 +30530,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-large-3-675b-instruct-2512",
@@ -30270,6 +30611,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-397b-a17b",
@@ -30349,6 +30692,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "z-ai/glm-5.2",
@@ -30428,6 +30773,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -30508,6 +30856,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-flash",
@@ -30587,6 +30937,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-120b",
@@ -30666,6 +31018,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
@@ -30745,6 +31099,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m3",
@@ -30824,6 +31180,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -30904,6 +31263,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-pro",
@@ -30983,6 +31344,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m2.7",
@@ -31062,6 +31425,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-super-120b-a12b",
@@ -31141,6 +31506,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "bytedance/seed-oss-36b-instruct",
@@ -31220,6 +31587,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nvidia-nemotron-nano-9b-v2",
@@ -31299,6 +31668,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-8b-instruct",
@@ -31378,6 +31749,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -31458,6 +31832,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -31538,6 +31915,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -31617,6 +31996,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mixtral-8x7b-instruct-v0.1",
@@ -31696,6 +32077,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-20b",
@@ -31775,6 +32158,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.7-flash",
@@ -31854,6 +32239,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -31933,6 +32320,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -32012,6 +32401,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -32091,6 +32482,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-30b-a3b",
@@ -32170,6 +32563,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-1b-instruct",
@@ -32249,6 +32644,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -32328,6 +32725,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-4-maverick-17b-128e-instruct",
@@ -32407,6 +32806,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/ministral-14b-instruct-2512",
@@ -32486,6 +32887,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-8b-v1",
@@ -32565,6 +32968,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.5-flash",
@@ -32644,6 +33049,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "thinkingmachines/inkling",
@@ -32723,6 +33130,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-122b-a10b",
@@ -32802,6 +33211,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-coder-480b-a35b-instruct",
@@ -32895,6 +33306,8 @@
           "memo": "",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:4b-q4_K_M",
@@ -32974,6 +33387,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "ministral-3:8b-instruct-2512-q4_K_M",
@@ -33053,6 +33468,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:e4b-it-q4_K_M",
@@ -33132,6 +33549,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:31b-it-q4_K_M",
@@ -33211,6 +33630,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:12b-it-q4_K_M",
@@ -33290,6 +33711,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:27b-q4_K_M",
@@ -33369,6 +33792,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:9b-q4_K_M",
@@ -33448,6 +33873,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "granite4.1:8b-q4_K_M",
@@ -33527,6 +33954,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:2b-q4_K_M",
@@ -33606,6 +34035,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:0.8b-q8_0",
@@ -35696,8 +36127,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -35794,6 +36225,8 @@
           "label": "Ollama",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:4b-q4_K_M",
@@ -35873,6 +36306,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "ministral-3:8b-instruct-2512-q4_K_M",
@@ -35952,6 +36387,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:e4b-it-q4_K_M",
@@ -36031,6 +36468,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:31b-it-q4_K_M",
@@ -36110,6 +36549,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "gemma4:12b-it-q4_K_M",
@@ -36189,6 +36630,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:27b-q4_K_M",
@@ -36268,6 +36711,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:9b-q4_K_M",
@@ -36347,6 +36792,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "granite4.1:8b-q4_K_M",
@@ -36426,6 +36873,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:2b-q4_K_M",
@@ -36505,6 +36954,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen3.5:0.8b-q8_0",
@@ -38593,8 +39044,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -38691,6 +39142,9 @@
           "label": "NVIDIA NIM",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -38771,6 +39225,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -38850,6 +39306,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -38930,6 +39389,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -39010,6 +39472,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -39090,6 +39555,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -39170,6 +39638,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -39249,6 +39719,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -39328,6 +39800,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -39407,6 +39881,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -40238,8 +40714,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -40337,6 +40813,8 @@
           "memo": "",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-nemotron",
@@ -40416,6 +40894,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-70b-instruct",
@@ -40495,6 +40975,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-3b-instruct",
@@ -40574,6 +41056,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-next-80b-a3b-instruct",
@@ -40653,6 +41137,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "poolside/laguna-xs-2.1",
@@ -40732,6 +41218,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/ising-calibration-1-35b-a3b",
@@ -40811,6 +41299,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1",
@@ -40890,6 +41380,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -40970,6 +41463,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -41049,6 +41544,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.3-70b-instruct",
@@ -41128,6 +41625,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-large-3-675b-instruct-2512",
@@ -41207,6 +41706,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-397b-a17b",
@@ -41286,6 +41787,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "z-ai/glm-5.2",
@@ -41365,6 +41868,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -41445,6 +41951,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-flash",
@@ -41524,6 +42032,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-120b",
@@ -41603,6 +42113,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
@@ -41682,6 +42194,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m3",
@@ -41761,6 +42275,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -41841,6 +42358,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "deepseek-ai/deepseek-v4-pro",
@@ -41920,6 +42439,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "minimaxai/minimax-m2.7",
@@ -41999,6 +42520,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-super-120b-a12b",
@@ -42078,6 +42601,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "bytedance/seed-oss-36b-instruct",
@@ -42157,6 +42682,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nvidia-nemotron-nano-9b-v2",
@@ -42236,6 +42763,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.1-8b-instruct",
@@ -42315,6 +42844,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -42395,6 +42927,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -42475,6 +43010,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -42554,6 +43091,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mixtral-8x7b-instruct-v0.1",
@@ -42633,6 +43172,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "openai/gpt-oss-20b",
@@ -42712,6 +43253,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.7-flash",
@@ -42791,6 +43334,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -42870,6 +43415,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -42949,6 +43496,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -43028,6 +43577,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-30b-a3b",
@@ -43107,6 +43658,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-1b-instruct",
@@ -43186,6 +43739,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -43265,6 +43820,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-4-maverick-17b-128e-instruct",
@@ -43344,6 +43901,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/ministral-14b-instruct-2512",
@@ -43423,6 +43982,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-8b-v1",
@@ -43502,6 +44063,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "stepfun-ai/step-3.5-flash",
@@ -43581,6 +44144,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "thinkingmachines/inkling",
@@ -43660,6 +44225,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3.5-122b-a10b",
@@ -43739,6 +44306,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
               "enabled": true,
               "fold": null,
               "id": "qwen/qwen3-coder-480b-a35b-instruct",
@@ -45642,8 +46211,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -47550,8 +48119,8 @@
               }
             },
             {
-              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+              "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+              "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
               "drawing_quality_llm": 1,
               "enabled": true,
               "fold": null,
@@ -47648,6 +48217,9 @@
           "label": "NVIDIA NIM",
           "models": [
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-nano-12b-v2-vl",
@@ -47728,6 +48300,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-4-31b-it",
@@ -47807,6 +48381,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -47887,6 +48464,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "nvidia/llama-3.1-nemotron-nano-vl-8b-v1",
@@ -47967,6 +48547,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-medium-3.5-128b",
@@ -48047,6 +48630,9 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_llm": 0.0,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "mistralai/mistral-small-4-119b-2603",
@@ -48127,6 +48713,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e2b-it",
@@ -48206,6 +48794,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "google/gemma-3n-e4b-it",
@@ -48285,6 +48875,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-11b-vision-instruct",
@@ -48364,6 +48956,8 @@
               }
             },
             {
+              "cost_free": true,
+              "cost_usd_vision": 0.0,
               "enabled": true,
               "fold": null,
               "id": "meta/llama-3.2-90b-vision-instruct",
@@ -48784,7 +49378,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -48918,8 +49512,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",
@@ -49715,7 +50309,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -49825,8 +50419,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",
@@ -50577,7 +51171,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -50711,8 +51305,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",
@@ -51464,7 +52058,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.2.0+27da6704cc03",
+        "model_catalog_version": "4.2.0+7d231611c0e7",
         "providers": {
           "openai": {
             "active": true,
@@ -51598,8 +52192,8 @@
                 ]
               },
               {
-                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
-                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+                "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+                "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
                 "drawing_quality_llm": 1,
                 "id": "gemma-4-31b-it",
                 "label": "Gemma 4 31B Instruct",

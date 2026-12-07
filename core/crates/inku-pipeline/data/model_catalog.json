@@ -1319,8 +1319,8 @@
      ],
      "recommendation_llm": 1,
      "speed_llm_seconds": 303.8,
-     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
-     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は公表の値が分からないため N/A。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is N/A: no published price was found. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
      "drawing_quality_llm": 1
     },
     {
@@ -3061,6 +3061,7 @@
    ]
   },
   "local-mlx": {
+   "cost_free": true,
    "defaults": [],
    "models": [
     {

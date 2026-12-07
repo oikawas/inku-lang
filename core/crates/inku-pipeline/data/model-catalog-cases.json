@@ -1,6 +1,6 @@
 {
  "schema": "inku.model-catalog-cases.v1",
- "about": "How a model is labelled and filed, by the label table of core/crates/inku-pipeline/data/model_catalog.json (the author, 2026-12-05). Each case gives a model in the common format: `labels` lists its stored labels, the ones written in the catalog or by an installation (eol), which an installation corrects for its own key (eol when a refetched list no longer offers the model). The measured and unmeasured labels are worked out from the row: a row is measured when it holds at least one measured value (a recommendation, a speed, a cost, or a comment) and unmeasured when it holds none. The paid-plan-only label was dropped in catalog 4.1.0 (2026-12-05); a stored one is not shown. Expected: every label in the table's order, the fold (eol only; every other label is a badge, so the fold is eol or null to stay in the list) and whether it can be published (only eol blocks). The Server, the Web, macOS and Android check themselves against these cases.",
+ "about": "How a model is labelled and filed, by the label table of core/crates/inku-pipeline/data/model_catalog.json (the author, 2026-12-05). Each case gives a model in the common format: `labels` lists its stored labels, the ones written in the catalog or by an installation (eol), which an installation corrects for its own key (eol when a refetched list no longer offers the model). The measured and unmeasured labels are worked out from the row: a row is measured when it holds at least one measured value (a recommendation, a speed, a cost, or a comment) and unmeasured when it holds none. The paid-plan-only label was dropped in catalog 4.1.0 (2026-12-05); a stored one is not shown. Expected: every label in the table's order, the fold (eol only; every other label is a badge, so the fold is eol or null to stay in the list) and whether it can be published (only eol blocks). `cost_cases` give the cost a model list shows (the author, 2026-12-08): a model of a provider marked `cost_free` (NVIDIA NIM, local Ollama, local MLX, Android LiteRT-LM) without a written cost gets 0 after its labels are worked out, so the label does not change; any other model without a cost keeps it absent and is shown N/A (null here means absent). A catalog row may carry `cost_free` itself, for a model free inside a provider that is not (`cost_row_cases`; no row carries it today); saving a shown row drops the 0 the list gave, so the stored row keeps its label (`normalize_cost_cases`). The Server, the Web, macOS and Android check themselves against these cases.",
  "cases": [
   {"name": "measured and usable", "model": {"purposes": ["llm", "vision"], "recommendation_llm": 3}, "labels": ["measured"], "fold": null, "publishable": true},
   {"name": "never measured", "model": {"purposes": ["llm"]}, "labels": ["unmeasured"], "fold": null, "publishable": true},
@@ -26,6 +26,24 @@
   {"name":"one star", "model":{"id":"x", "label":"x", "drawing_quality_llm":1}, "level":1, "tier":1},
   {"name":"it does not order the list", "model":{"id":"x", "label":"x", "recommendation_llm":1, "drawing_quality_llm":5}, "level":5, "tier":3, "llm_level":1}
  ],
+ "cost_cases": [
+  {"name": "NVIDIA NIM: no cost written is 0, the label stays unmeasured", "provider": "nvidia", "model": {"id": "example/free-vision", "purposes": ["llm", "vision"]}, "cost_usd_llm": 0, "cost_usd_vision": 0, "labels": ["unmeasured"]},
+  {"name": "local Ollama: an LLM-only model gets the LLM cost alone", "provider": "ollama", "model": {"id": "example:local", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
+  {"name": "Mac local MLX (the catalog's provider entry): 0", "provider": "local-mlx", "model": {"id": "example-mlx", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
+  {"name": "Android LiteRT-LM: 0", "provider": "local-litert-lm", "model": {"id": "gemma-4-e2b", "purposes": ["llm"]}, "cost_usd_llm": 0, "cost_usd_vision": null, "labels": ["unmeasured"]},
+  {"name": "a written cost is kept on a free provider", "provider": "nvidia", "model": {"id": "example/written", "purposes": ["llm"], "cost_usd_llm": 0.25}, "cost_usd_llm": 0.25, "cost_usd_vision": null, "labels": ["measured"]},
+  {"name": "Gemini API without a cost stays absent (shown N/A)", "provider": "gemini", "model": {"id": "gemma-4-31b-it", "purposes": ["llm", "vision"]}, "cost_usd_llm": null, "cost_usd_vision": null, "labels": ["unmeasured"]},
+  {"name": "Ollama Cloud is not free: absent (shown N/A)", "provider": "ollama-cloud", "model": {"id": "example:cloud", "purposes": ["llm"]}, "cost_usd_llm": null, "cost_usd_vision": null, "labels": ["unmeasured"]}
+ ],
+ "cost_row_cases": [
+  {"name": "a row marked cost_free is free inside a provider that is not", "catalog": {"schema": "inku.model-catalog.v2", "labels": [], "providers": {"gemini": {"defaults": [], "models": [{"id": "free-one", "purposes": ["llm"], "cost_free": true}, {"id": "paid-one", "purposes": ["llm"]}]}}}, "provider": "gemini", "model": "free-one", "cost_free": true},
+  {"name": "an unmarked row of the same provider is not", "catalog": {"schema": "inku.model-catalog.v2", "labels": [], "providers": {"gemini": {"defaults": [], "models": [{"id": "free-one", "purposes": ["llm"], "cost_free": true}, {"id": "paid-one", "purposes": ["llm"]}]}}}, "provider": "gemini", "model": "paid-one", "cost_free": false}
+ ],
+ "normalize_cost_cases": [
+  {"name": "saving a shown row drops the 0 the list gave", "model": {"id": "m", "purposes": ["llm", "vision"], "cost_free": true, "cost_usd_llm": 0, "cost_usd_vision": 0}, "stored": {"id": "m", "label": "m", "purposes": ["llm", "vision"]}},
+  {"name": "a written cost on a free row is stored", "model": {"id": "m", "purposes": ["llm"], "cost_free": true, "cost_usd_llm": 0.25}, "stored": {"id": "m", "label": "m", "purposes": ["llm"], "cost_usd_llm": 0.25}},
+  {"name": "a 0 without the mark is stored", "model": {"id": "m", "purposes": ["llm"], "cost_usd_llm": 0}, "stored": {"id": "m", "label": "m", "purposes": ["llm"], "cost_usd_llm": 0.0}}
+ ],
  "tier_cases": [
   {"level":0, "tier":0}, {"level":0.5, "tier":0}, {"level":0.99, "tier":0}, {"level":1, "tier":1}, {"level":2, "tier":1}, {"level":2.5, "tier":1},
   {"level":3, "tier":2}, {"level":3.5, "tier":2}, {"level":4, "tier":3}, {"level":5, "tier":3}, {"level":7, "tier":3}
@@ -37,6 +55,7 @@
   {"name":"locale comparison for custom names", "models":[{"id":"dash", "label":"a-1"},{"id":"under", "label":"a_1"},{"id":"dot", "label":"a.1"},{"id":"space", "label":"a 1"},{"id":"plain", "label":"a1"},{"id":"colon", "label":"a:1"},{"id":"slash", "label":"a/1"},{"id":"upper", "label":"A"},{"id":"lower", "label":"a"}], "order":["lower","upper","space","under","dash","colon","dot","slash","plain"]}
  ],
  "problem_cases": [
+  {"name": "cost_free that is not true", "catalog": {"schema": "inku.model-catalog.v2", "labels": [{"id": "eol", "ja": "終了", "en": "end", "publishable": false}], "providers": {"example": {"defaults": [], "models": [{"id": "one", "cost_free": "yes"}, {"id": "two", "cost_free": true}]}}}, "problems": ["example/one: cost_free is not true"]},
   {"name":"wrong schema and no labels", "catalog":{"schema":"bad", "labels":[], "providers":{}}, "problems":["schema 'bad'", "stored label eol missing from the table"]},
   {"name":"bad provider entry", "catalog":{"schema":"inku.model-catalog.v2", "labels":[{"id":"eol","ja":"終了","en":"end","publishable":false}], "providers":{"example":{"defaults":["absent"],"models":[{"id":"one","unexpected":1,"labels":["wrong"],"purposes":["audio"]}]} }}, "problems":["example: default absent has no entry", "example/one: unknown keys ['unexpected']", "example/one: label wrong is not written in the catalog", "example/one: purposes"]},
   {"name":"boolean schema and provider order", "catalog":{"schema":false, "labels":[], "providers":{"z":{"defaults":["z-missing"],"models":[]},"a":{"defaults":["a-missing"],"models":[]}}}, "provider_order":["z","a"], "problems":["schema False", "stored label eol missing from the table", "z: default z-missing has no entry", "a: default a-missing has no entry"]}

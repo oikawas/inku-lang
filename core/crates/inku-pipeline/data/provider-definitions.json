@@ -34,7 +34,8 @@
     "api_key_env": "NVIDIA_API_KEY",
     "base_url_env": "NVIDIA_BASE_URL",
     "default_base_url": "https://integrate.api.nvidia.com/v1",
-    "requires_api_key": true
+    "requires_api_key": true,
+    "cost_free": true
   },
   {
     "id": "ollama",
@@ -44,6 +45,7 @@
     "base_url_env": "OLLAMA_BASE_URL",
     "default_base_url": "http://localhost:11434/v1",
     "requires_api_key": false,
+    "cost_free": true,
     "speed_developer_only": true
   },
   {

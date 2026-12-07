@@ -42,11 +42,15 @@ export type ModelOption = {
 	speed_class?: string;
 	speed_label?: string;
 	// Measured reference numbers (2026-10-13): approximate USD for one drawing and
-	// for one Vision image, and the mean seconds each took. Absent means not measured.
+	// for one Vision image, and the mean seconds each took. Absent means not measured;
+	// an absent cost is shown N/A.
 	cost_usd_llm?: number;
 	cost_usd_vision?: number;
 	speed_llm_seconds?: number;
 	speed_vision_seconds?: number;
+	// Set by the core on a model of a free or local provider, or a catalog row
+	// marked free: its absent cost is shown as 0, not N/A (2026-12-08).
+	cost_free?: boolean;
 	comment_ja?: string;
 	comment_en?: string;
 	// v1.98: A provider-retired model remains listed but cannot start a new drawing.

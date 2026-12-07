@@ -92,12 +92,16 @@ import app.inku.mobile.ui.theme.PresentationStarInk
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import app.inku.mobile.pipeline.NativePipelineBridge
+import app.inku.mobile.ui.refinement.compositionFormChoices
 import kotlinx.coroutines.CancellationException
 
 internal const val HOME_DRAW_BAR_TAG = "home_draw_bar"
 internal const val HOME_CAMERA_BUTTON_TAG = "home_camera_button"
 internal const val HOME_SETTINGS_BUTTON_TAG = "home_settings_button"
 internal const val HOME_MENU_BUTTON_TAG = "home_menu_button"
+/** The "by description" order's menu items, followed by the order's stored value. */
+internal const val DESCRIPTION_ORDER_TAG_PREFIX = "description_order_"
 
 private val S: InkuStrings
     @Composable @ReadOnlyComposable get() = LocalStrings.current
@@ -449,6 +453,35 @@ private fun LibraryTopHeader(
                             },
                         )
                     }
+                    // Web's "Order" and Swift's iPhone picker: only while grouped by description.
+                    if (state.historyGroupMode == HistoryGroupMode.ByDescription) {
+                        HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    strings.libraryDescriptionOrder,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            enabled = false,
+                            onClick = {},
+                        )
+                        listOf(
+                            DescriptionOrder.Composition to strings.libraryOrderComposition,
+                            DescriptionOrder.Model to strings.libraryOrderModel,
+                            DescriptionOrder.Chronological to strings.libraryOrderChronological,
+                        ).forEach { (order, label) ->
+                            DropdownMenuItem(
+                                text = { Text("${if (state.historyDescriptionOrder == order) "✓ " else "   "}$label") },
+                                modifier = Modifier.testTag("$DESCRIPTION_ORDER_TAG_PREFIX${order.storageValue}"),
+                                onClick = {
+                                    menuOpen = false
+                                    viewModel.setHistoryDescriptionOrder(order)
+                                },
+                            )
+                        }
+                    }
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                     DropdownMenuItem(
                         text = { Text(strings.trashView(trashedCount)) },
@@ -591,10 +624,11 @@ private fun LibraryPhotoGrid(
     onRequestSingleDelete: (String) -> Unit,
 ) {
     val describing = !state.historyTrashView && state.historyGroupMode == HistoryGroupMode.ByDescription
-    // The core groups off the main thread, again only when the shown works change.
-    val descriptionGroups by produceState<List<LibraryItemGroup>?>(null, items, describing) {
+    // The core groups off the main thread, and the composition records are
+    // read in bulk with them, again only when the shown works change.
+    val descriptionLibrary by produceState<DescriptionLibrary?>(null, items, describing) {
         value = if (!describing) null else try {
-            viewModel.descriptionGroups(items)
+            viewModel.descriptionLibrary(items)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -602,12 +636,27 @@ private fun LibraryPhotoGrid(
             null
         }
     }
-    val groups = remember(items, state.historyTrashView, state.historyGroupMode, state.historyRootById, descriptionGroups) {
+    val groups = remember(items, state.historyTrashView, state.historyGroupMode, state.historyRootById, descriptionLibrary) {
         when {
             state.historyTrashView || state.historyGroupMode == HistoryGroupMode.None -> listOf(LibraryItemGroup("all", "", items))
             // Until the core answers, or if it refused, the works show ungrouped.
-            state.historyGroupMode == HistoryGroupMode.ByDescription -> descriptionGroups ?: listOf(LibraryItemGroup("all", "", items))
+            state.historyGroupMode == HistoryGroupMode.ByDescription -> descriptionLibrary?.groups ?: listOf(LibraryItemGroup("all", "", items))
             else -> groupLibraryItems(items, state.historyGroupMode, state.historyRootById)
+        }
+    }
+    // By description, the works' order on screen, which is also the order a
+    // presentation steps through (Swift `visibleIDs`).
+    val knownForms = remember { compositionFormIds(NativePipelineBridge.compositionNames()) }
+    val columnsLibrary = descriptionLibrary?.takeIf { describing }
+    val order = state.historyDescriptionOrder
+    val viewingOrder = remember(items, columnsLibrary, order) {
+        columnsLibrary?.orderedIds(order, knownForms) ?: items.map { it.id }
+    }
+    val onTapWork: (HistoryListItem) -> Unit = { item ->
+        if (state.historySelectionMode) {
+            viewModel.toggleHistorySelection(item.id)
+        } else {
+            viewModel.openHistoryPresentation(item, viewingOrder)
         }
     }
     LazyVerticalGrid(
@@ -636,30 +685,134 @@ private fun LibraryPhotoGrid(
                     )
                 }
             }
-            gridItems(group.items, key = { it.id }) { item ->
+            val tile: @Composable (HistoryListItem) -> Unit = { item ->
                 LibraryPhotoTile(
                     item = item,
                     selectionMode = state.historySelectionMode,
-                checked = item.id in state.historySelectedIds,
-                isTrash = state.historyTrashView,
-                isRunning = state.isRunning,
-                onTap = {
-                    if (state.historySelectionMode) {
-                        viewModel.toggleHistorySelection(item.id)
-                    } else {
-                        viewModel.openHistoryPresentation(item, items.map { it.id })
-                    }
-                },
-                onToggleStar = { viewModel.toggleStar(item) },
-                onOpenLineage = { viewModel.openWorkLineage(item) },
-                onOpenActions = { viewModel.openWorkActionsById(item.id) },
-                onTrash = { onRequestSingleTrash(item.id) },
-                onRestore = { onRequestSingleRestore(item.id) },
-                onDelete = { onRequestSingleDelete(item.id) },
-            )
+                    checked = item.id in state.historySelectedIds,
+                    isTrash = state.historyTrashView,
+                    isRunning = state.isRunning,
+                    onTap = { onTapWork(item) },
+                    onToggleStar = { viewModel.toggleStar(item) },
+                    onOpenLineage = { viewModel.openWorkLineage(item) },
+                    onOpenActions = { viewModel.openWorkActionsById(item.id) },
+                    onTrash = { onRequestSingleTrash(item.id) },
+                    onRestore = { onRequestSingleRestore(item.id) },
+                    onDelete = { onRequestSingleDelete(item.id) },
+                )
+            }
+            when {
+                columnsLibrary == null -> gridItems(group.items, key = { it.id }) { tile(it) }
+                // Timeline: no columns, newest first, in the 3-column tiles.
+                order == DescriptionOrder.Chronological -> {
+                    val byId = group.items.associateBy { it.id }
+                    val ids = DescriptionColumns.timeline(columnsLibrary.entries(group.items))
+                    gridItems(ids.mapNotNull(byId::get), key = { it.id }) { tile(it) }
+                }
+                else -> item(key = "cols_${group.key}", span = { GridItemSpan(maxLineSpan) }) {
+                    DescriptionColumnsRow(
+                        items = group.items,
+                        library = columnsLibrary,
+                        order = order,
+                        knownForms = knownForms,
+                        state = state,
+                        tile = tile,
+                    )
+                }
             }
         }
     }
+}
+
+/**
+ * One description's works in columns (Swift `DescriptionLibraryGroup`, the
+ * iPhone's layout): columns of a fixed width side by side, scrolled sideways
+ * inside the group; each column a head and its works top to bottom. A work
+ * that shows its ancestor's composition record carries "<kind> child" under it.
+ */
+@Composable
+private fun DescriptionColumnsRow(
+    items: List<HistoryListItem>,
+    library: DescriptionLibrary,
+    order: DescriptionOrder,
+    knownForms: List<String>,
+    state: InkuUiState,
+    tile: @Composable (HistoryListItem) -> Unit,
+) {
+    val strings = S
+    val byId = remember(items) { items.associateBy { it.id } }
+    val entries = remember(items, library) { library.entries(items) }
+    val columns = remember(entries, order, knownForms) {
+        if (order == DescriptionOrder.Model) DescriptionColumns.byModel(entries) else DescriptionColumns.byForm(entries, knownForms)
+    }
+    val formNames = remember { compositionFormChoices(NativePipelineBridge.compositionNames()).associateBy { it.id } }
+    // The core's display name ("provider / model"), as Web's `shortModel`; the reference itself if the core has none.
+    val modelNames = remember(columns, order, state.providerSettings, state.providerModelCandidates, state.uiLanguage) {
+        if (order != DescriptionOrder.Model) emptyMap() else columns.mapNotNull { it.key }.associateWith { model ->
+            runCatching { app.inku.mobile.ui.modelLabelFor(state, model) }.getOrDefault(model)
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Dimens.spaceM),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    ) {
+        columns.forEach { column ->
+            Column(
+                modifier = Modifier.width(Dimens.descriptionColumnWidth),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+            ) {
+                if (order == DescriptionOrder.Model) {
+                    val (model, provider) = column.key?.let { DescriptionColumns.modelHeadParts(modelNames[it] ?: it) }
+                        ?: (strings.libraryDescriptionModelNoRecord to null)
+                    DescriptionColumnHead(model)
+                    if (provider != null) {
+                        Text(
+                            provider,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    val name = column.key?.let { form ->
+                        formNames[form]?.let { if (state.uiLanguage.isEnglish) it.labelEn else it.labelJa } ?: form
+                    } ?: strings.libraryDescriptionNoRecord
+                    DescriptionColumnHead(name)
+                }
+                column.ids.forEach { id ->
+                    val item = byId[id] ?: return@forEach
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                        Box(modifier = Modifier.size(Dimens.descriptionCardSize)) { tile(item) }
+                        library.compositions[id]?.inheritedVia?.let { kind ->
+                            Text(
+                                strings.libraryDescriptionChildOf(app.inku.mobile.ui.derivationKindLabel(kind)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DescriptionColumnHead(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

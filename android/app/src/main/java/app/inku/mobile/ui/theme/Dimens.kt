@@ -240,6 +240,14 @@ object Dimens {
     /** 12dp. The scroll thumb's width. */
     val scrollThumbWidth: Dp = 12.dp
 
+    // --- Library, by description ------------------------------------------
+
+    /** 160dp. A composition or model column (Web `.description-column`, Swift `DescriptionLibraryGroup`). */
+    val descriptionColumnWidth: Dp = 160.dp
+
+    /** 112dp. A work's square card in a column: Swift's 110×110, on the 4dp grid. */
+    val descriptionCardSize: Dp = 112.dp
+
     // --- Lineage, presentation, original photo ----------------------------
 
     /** 112dp. A lineage card's thumbnail. */

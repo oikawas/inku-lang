@@ -289,6 +289,36 @@ class InkuRepository(
     internal suspend fun descriptionGroupFacts(ids: Collection<String>): Map<String, app.inku.mobile.data.db.DescriptionGroupFacts> =
         ids.chunked(500).flatMap { database.historyDao().descriptionGroupFacts(it) }.associateBy { it.id }
 
+    /**
+     * [compositionRecordOf] for the library's works at once: the works, their
+     * lineages and the works on them are read level by level in chunks, never
+     * one work at a time (`CompositionRecords.recordsOf`).
+     */
+    internal suspend fun compositionRecordsOf(ids: Collection<String>): Map<String, app.inku.mobile.pipeline.WorkCompositionRecord> {
+        val historyDao = database.historyDao()
+        val lineage = database.lineageDao()
+        val histories = mutableMapOf<String, app.inku.mobile.data.db.CompositionHistoryFacts>()
+        suspend fun readHistories(wanted: Collection<String>) = wanted.filterNot(histories::containsKey).distinct().chunked(500).forEach { chunk ->
+            historyDao.compositionHistoryFacts(AndroidWorkPipeline.OWNER_ID, chunk).forEach { histories[it.id] = it }
+        }
+        readHistories(ids)
+        val nodes = mutableMapOf<String, app.inku.mobile.data.db.LineageNodeEntity>()
+        val edges = mutableMapOf<String, app.inku.mobile.data.db.LineageEdgeEntity>()
+        val visited = mutableSetOf<String>()
+        var frontier = ids.mapNotNull { histories[it]?.lineageNodeId }.filter(visited::add)
+        while (frontier.isNotEmpty()) {
+            frontier.chunked(500).forEach { chunk ->
+                lineage.getNodesByIds(chunk).forEach { nodes[it.id] = it }
+                // getEdgeByChildId takes the first row; so does putIfAbsent.
+                lineage.getEdgesByChildIds(chunk).forEach { edges.putIfAbsent(it.childNodeId, it) }
+            }
+            frontier = frontier.mapNotNull { edges[it]?.parentNodeId }.filter(visited::add)
+        }
+        readHistories(nodes.values.mapNotNull { it.historyId })
+        val works = ids.mapNotNull(histories::get)
+        return app.inku.mobile.pipeline.CompositionRecords.recordsOf(works, histories, nodes, edges, NativePipelineBridge::compositionRules)
+    }
+
     fun pipelineExecutionStore(): PipelineExecutionStore = sharedPipelineStore
 
     suspend fun pipelineViewFor(item: HistoryItemEntity): PipelineView? {

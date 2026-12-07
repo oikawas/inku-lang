@@ -486,6 +486,7 @@ private val saijikiGroupColors = mapOf(
     "wariai" to SaijikiGroupLemon,
     "aida" to SaijikiGroupPeach,
     "ookisa" to SaijikiGroupSage,
+    "kotei" to SaijikiGroupLagoon,
 )
 
 /**

@@ -57,15 +57,15 @@ class SaijikiIsGeneratedTest {
     /**
      * T1: what the screen builds, in either language, is the server's table.
      *
-     * The v4 table has 17 groups including relations and 115 displayed words.
+     * The v4 table has 18 groups including relations and 118 displayed words.
      * These move when the server's table does; the generator checks the copy.
      */
     @Test
     fun testScreenShowsV4CategoriesAndWordsInBothLanguages() {
         for (lang in UiLanguage.entries) {
             val groups = saijikiGroups(lang)
-            assertEquals("$lang: display categories", 17, groups.size)
-            assertEquals("$lang: display words", 115, groups.sumOf { it.words.size })
+            assertEquals("$lang: display categories", 18, groups.size)
+            assertEquals("$lang: display words", 118, groups.sumOf { it.words.size })
             val grounds = groups.first { it.key == "ji" }.words
             assertEquals("$lang: grounds words", 8, grounds.size)
             assertEquals(if (lang == UiLanguage.Ja) "画面比" else "aspect ratio", grounds.last())
@@ -170,7 +170,7 @@ class SaijikiIsGeneratedTest {
             assertTrue("$lang: does not recognise brushmarks", "brushmarks" in words)
             assertTrue("$lang: does not recognise 画面比", "画面比" in words)
             assertTrue("$lang: does not recognise aspect ratio", "aspect ratio" in words)
-            assertEquals("$lang: detection surfaces", 228, words.size)
+            assertEquals("$lang: detection surfaces", 234, words.size)
         }
     }
 

@@ -484,7 +484,7 @@ struct LibraryView: View {
                         }
                     }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                Button(action: onPhoneCamera) { Image(systemName: "camera.fill").frame(width: 44, height: 44) }
+                Button(action: onPhoneCamera) { InkuIcon(name: .btnCamera).frame(width: 44, height: 44) }
                     .accessibilityLabel(display.localized("カメラ"))
             }.padding(14).background(RoundedRectangle(cornerRadius: 16).fill(InkuColor.panel))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(InkuColor.border2))

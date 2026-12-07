@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- iPhone and iPad: the camera button in the library's bottom panel and the iPad image panel's "Take photo" button show the Web's camera icon (an outlined camera). The iPhone's bottom tabs and other system controls keep SF Symbols.
+
 - Android: the library's camera button shows the designer's camera icon, `btn-camera` (2026-12-07-extra-v5, made for the phone apps), instead of the "◎" character; it stays an icon-only button named "Camera". The bottom navigation bar's four marks, which were drawn by hand, are now Inku icons at the same size and in the same colours: Camera `btn-camera`, Studio `tab-describe`, Works `lib-thumbs`, Settings `rail-settings` (the bar is defined but not placed on any screen at present). Its spoken names are unchanged; the hand-drawn marks and their stroke width `navigationMarkStroke` are removed. `btn-camera` is added at the end of the Web's icon table (`inkuIconShapes.ts`, 89 shapes on the 16 grid), from which Android reads its icons; no Web screen draws it.
 
 - macOS and iPhone: the left rail's toggle, UI mode, tooltips, settings and theme buttons show the Web's icons. The theme's sun is no longer gold and takes the colour of the other icons. The iPad rail's word "inku" becomes the Web's logo icon, with "inku-lang" beside it when expanded. The Mac's rail still has no logo, and the drawing log and language buttons are unchanged.

@@ -1,3 +1,12 @@
+## 2026-12-07 アイコン 段 6：カメラ
+
+Web の表の `btn-camera` を、Inku が自分で描くカメラのボタンに当てた。
+
+- iPhone のライブラリの下の欄（`LibraryView`）：SF `camera.fill` を `btn-camera` に。44 × 44 の押せる所と名「カメラ」は今のまま。
+- iPad の画像の欄の「撮影」（`InkuCameraButton`、`CreationView` から。iOS だけ）：SF `camera` を `btn-camera` に。名「撮影」は今のまま。
+- 変えない物：iPhone の下のタブ（`PhoneShellView`、iOS の標準の部品）は SF Symbols のまま（作者の決め）。今の下のタブにカメラの項は無い。macOS の `InkuCameraButton` は何も描かない。
+- 確かめ：InkuUITests、AppCheck の既定の組。
+
 # inku Swift 実装仕様
 
 ## 2026-12-07 アイコン 段 5b：左端の操作列と iPad のロゴ

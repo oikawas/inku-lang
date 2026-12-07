@@ -15,7 +15,7 @@ struct InkuCameraButton: View {
 
     var body: some View {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
-            Button { capturing = true } label: { Image(systemName: "camera") }
+            Button { capturing = true } label: { InkuIcon(name: .btnCamera) }
                 .buttonStyle(InkuGhostButtonStyle())
                 .accessibilityLabel(title)
                 .disabled(disabled)

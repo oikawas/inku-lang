@@ -1,3 +1,12 @@
+## 2026-12-07 Icons stage 6: the camera
+
+The Web table's `btn-camera` goes on the camera buttons Inku draws itself.
+
+- The iPhone library's bottom panel (`LibraryView`): SF `camera.fill` becomes `btn-camera`. The 44 × 44 target and the name "Camera" are unchanged.
+- The iPad image panel's "Take photo" (`InkuCameraButton`, from `CreationView`; iOS only): SF `camera` becomes `btn-camera`. The name is unchanged.
+- Unchanged: the iPhone's bottom tabs (`PhoneShellView`, a system control) keep SF Symbols (the author's ruling); they have no camera item now. The macOS `InkuCameraButton` draws nothing.
+- Checks: InkuUITests and AppCheck's default set.
+
 # inku Swift Implementation Specification
 
 ## 2026-12-07 Icons stage 5b: the left rail and the iPad's logo

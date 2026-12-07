@@ -121,7 +121,11 @@ database transaction, where database constraints still apply. See the
 History lines may carry the drawing choices `draw_route`, `sketch_requested`,
 `composition_requested`, `kotei_requested` and `catalog_mode`
 (`optional_common`); the reader refuses values outside their lists. A reader
-ignores a history field its contract does not name.
+ignores a history field its contract does not name. They may also carry the
+device and build that drew the work, `render_platform` and
+`render_build_number` (text, 2026-12-07). The writer refuses a device other
+than `server`, `android`, `apple-macos` and `apple-ios`; the reader takes any
+text, so a device added later does not make an older build refuse the pack.
 
 ## Saved work context
 

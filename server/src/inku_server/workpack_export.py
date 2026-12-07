@@ -17,9 +17,10 @@ _NODE_FIELDS = ("id", "history_id", "state", "description_hash", "render_hash", 
 _EDGE_FIELDS = ("id", "parent_node_id", "child_node_id", "derivation_kind", "metadata_json", "at")
 
 # Optional history fields written only when a work has them, so a pack of
-# works without them keeps its bytes (the process words since P9, 2026-12-06).
+# works without them keeps its bytes (the process words since P9, 2026-12-06;
+# the device and build that drew the work since 2026-12-07).
 _OMITTED_WHEN_NULL = frozenset({"draw_route", "sketch_requested", "composition_requested", "kotei_requested",
-                                "catalog_mode", "title"})
+                                "catalog_mode", "title", "render_platform", "render_build_number"})
 
 
 def _encode_line(encode, request: dict) -> bytes | None:

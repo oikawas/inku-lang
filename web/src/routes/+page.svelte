@@ -2606,6 +2606,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		const payload: Record<string, unknown> = {};
 		if (work.result.stage1_model !== undefined) payload.stage1_model = work.result.stage1_model;
 		if (work.result.stage2_model !== undefined) payload.stage2_model = work.result.stage2_model;
+		if (work.result.render_platform !== undefined) payload.render_platform = work.result.render_platform;
 		if (work.result.render_build_number !== undefined) payload.render_build_number = work.result.render_build_number;
 		if (work.result.render_color_profile !== undefined) payload.render_color_profile = work.result.render_color_profile;
 		if (work.result.render_engine_id !== undefined) payload.render_engine_id = work.result.render_engine_id;

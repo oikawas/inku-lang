@@ -380,7 +380,7 @@ those entries as `English（日本語）`, while the English UI displays `name` 
 Render JSON produced by the server records the concrete render context.  Paint,
 compose, the JSON tab, and saved artifact JSON include the resolved
 `stage1_model` / `stage2_model` that were actually used, plus
-`render_build_number`, `render_color_profile`, `render_engine_id`,
+`render_platform`, `render_build_number`, `render_color_profile`, `render_engine_id`,
 `render_engine_version`, `ddl_version`, `ddl_engine_version`,
 `render_canvas_aspect`, `render_hash`,
 `render_hash_short`, `render_color_catalog_id`, `render_color_catalog_name`,
@@ -415,6 +415,18 @@ concrete color record needed for replay and audit.
 `render_hash` is the work-edition identifier; what it is derived from, and why
 the build number and the Score-side seed stay out of it, is in "Separation From
 the Render Engine" below.
+`render_platform` is the device that drew the work (`server`, `android`,
+`apple-macos` or `apple-ios`, spelled as a work pack header's `producer.host`)
+and `render_build_number` is the build number of the app on it; each device
+numbers its builds separately, so the two are always read as a pair
+(2026-12-07). A render answered by the Server and a work the Server saves record
+`server`; an imported work keeps the pack's values. Both are facts of the
+drawing: a child never takes its parent's, and neither is part of identity
+(`rh3`). The Web shows `render_platform` in the JSON tab's wrapper, outside
+`score`, and shows the build with its device in the generation info, the
+lineage details and the contact sheet. A work the Server saved before registry
+v13 gets `server` once during that migration when it has a build; a work
+without one stays empty.
 `score.canvas` remains the score-level canvas instruction, while
 `render_canvas_aspect` records the canvas aspect actually used for this rendered
 artifact.  From v2.13.14 the two may disagree: the old Stage 2 was told which paper it

@@ -392,6 +392,8 @@ def test_root_save_maps_every_history_field_and_creates_root_and_catalog(
         "catalog_mode": "auto",
         "ddl_version": 3,
         "ddl_engine_version": 20,
+        # Every work this writer saves was drawn here (2026-12-07).
+        "render_platform": "server",
         "render_build_number": 986,
         "render_color_profile": json.dumps({"profile": "warm"}, ensure_ascii=False),
         "render_engine_id": "default",

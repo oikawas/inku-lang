@@ -434,3 +434,61 @@ fn a_reader_reads_a_history_line_with_a_field_it_does_not_know() {
         "unknown field a_field_of_a_newer_build"
     );
 }
+
+/// The device and build that drew a work (2026-12-07) are optional history
+/// fields. The four device names are checked only when a pack is written; a
+/// reader takes any string, so a device added later does not make an older
+/// build refuse the pack. A work without them keeps the line it had.
+#[test]
+fn history_rows_carry_the_drawing_device_and_build() {
+    let mut row = as_json(FIXTURE.lines().nth(1).unwrap().as_bytes());
+    let object = row.as_object_mut().unwrap();
+    object.remove("kind");
+    assert!(!object.contains_key("render_platform"));
+    assert!(!object.contains_key("render_build_number"));
+    let (plain, error) = encode(json!({"kind":"history","record":row.clone()}));
+    assert!(error.is_none(), "{error:?}");
+    let plain = as_json(&plain.unwrap());
+    assert!(plain.get("render_platform").is_none());
+    assert!(plain.get("render_build_number").is_none());
+
+    for device in ["server", "android", "apple-macos", "apple-ios"] {
+        let mut drawn = row.clone();
+        drawn["render_platform"] = json!(device);
+        drawn["render_build_number"] = json!("1490");
+        let (line, error) = encode(json!({"kind":"history","record":drawn}));
+        let line = as_json(&line.unwrap_or_else(|| panic!("{:?}", error.map(|e| as_json(&e)))));
+        assert_eq!(
+            (
+                line["render_platform"].clone(),
+                line["render_build_number"].clone()
+            ),
+            (json!(device), json!("1490"))
+        );
+        let read = as_json(&read_line(&serde_json::to_vec(&line).unwrap(), 2));
+        assert_eq!(read["outcome"], "record", "{device}");
+    }
+
+    let mut unknown = row.clone();
+    unknown["render_platform"] = json!("apple-visionos");
+    let (line, error) = encode(json!({"kind":"history","record":unknown}));
+    assert!(line.is_none());
+    assert_eq!(as_json(&error.unwrap())["reason"], "value render_platform");
+    for value in ["", "apple-visionos"] {
+        let mut line = plain.clone();
+        line["render_platform"] = json!(value);
+        let read = as_json(&read_line(&serde_json::to_vec(&line).unwrap(), 2));
+        assert_eq!(read["outcome"], "record", "{value:?}");
+    }
+    let mut null = plain.clone();
+    null["render_platform"] = Value::Null;
+    null["render_build_number"] = Value::Null;
+    let read = as_json(&read_line(&serde_json::to_vec(&null).unwrap(), 2));
+    assert_eq!(read["outcome"], "record");
+    for name in ["render_platform", "render_build_number"] {
+        let mut bad = plain.clone();
+        bad[name] = json!(1490);
+        let answer = as_json(&read_line(&serde_json::to_vec(&bad).unwrap(), 2));
+        assert_eq!(answer["reason"], format!("type {name}"), "{name}");
+    }
+}

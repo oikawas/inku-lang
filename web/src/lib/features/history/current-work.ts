@@ -33,6 +33,7 @@ export function projectHistoryCurrentWork(item: HistoryItem): HistoryCurrentWork
 			svg: item.svg,
 			stage1_model: item.stage1_model,
 			stage2_model: item.stage2_model,
+			render_platform: item.render_platform,
 			render_build_number: item.render_build_number,
 			render_color_profile: item.render_color_profile,
 			render_engine_id: item.render_engine_id,

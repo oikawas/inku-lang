@@ -243,6 +243,13 @@ const HISTORY_CHOICES: [(&str, &[&str]); 2] = [
     ("draw_route", &["stages", "read_and_draw"]),
     ("catalog_mode", &["fixed", "auto", "random"]),
 ];
+/// The devices a work is drawn on, spelled as the header's `producer.host`.
+/// Checked only when writing: a reader accepts any string, so a device added
+/// later does not make an older build refuse the pack.
+const HISTORY_WRITE_CHOICES: [(&str, &[&str]); 1] = [(
+    "render_platform",
+    &["server", "android", "apple-macos", "apple-ios"],
+)];
 const REFINEMENT_OPTIONS: [(&str, &[&str]); 3] = [
     ("catalog_mode", &["fixed", "auto", "random"]),
     ("route", &["stages", "read_and_draw"]),
@@ -368,6 +375,15 @@ fn validate_record(kind: &str, row: &RawObject<'_>, writing: bool) -> Check<()> 
         // The drawing facts a host records when a work is drawn (contract optional_common).
         for (name, allowed) in HISTORY_CHOICES {
             if kind == "history"
+                && let Some(value) = read::<Option<String>>(row, name).flatten()
+                && !allowed.contains(&value.as_str())
+            {
+                return Err(invalid(format!("value {name}")));
+            }
+        }
+        for (name, allowed) in HISTORY_WRITE_CHOICES {
+            if writing
+                && kind == "history"
                 && let Some(value) = read::<Option<String>>(row, name).flatten()
                 && !allowed.contains(&value.as_str())
             {

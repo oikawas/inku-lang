@@ -163,8 +163,9 @@ def init_db() -> None:
         raise
     _HISTORY_FTS_ENABLED = outcome.fts_enabled
     if outcome.mode == "registered_upgrade":
-        _logger.info("history normalization: works=%d nodes=%d; verified snapshot=%s",
-                     outcome.normalized_works, outcome.normalized_nodes, outcome.snapshot.path if outcome.snapshot else None)
+        _logger.info("history normalization: works=%d nodes=%d render_platform=%d; verified snapshot=%s",
+                     outcome.normalized_works, outcome.normalized_nodes, outcome.render_platform_backfilled,
+                     outcome.snapshot.path if outcome.snapshot else None)
     _backfill_legacy_scores()
     _backfill_draw_route()
     _refresh_planner_statistics()

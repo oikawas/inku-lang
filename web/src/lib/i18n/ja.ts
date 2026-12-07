@@ -1754,7 +1754,7 @@ export const ja: LangPack = {
 	provenanceHintDdlSpec: 'この作品が従った DDL 仕様の版。',
 	provenanceHintTransformLayer: '指示書を Score へ変換した層の版。',
 	provenanceHintScoreVersion: 'この作品の Score が書かれた版。',
-	provenanceHintBuild: '演奏したアプリのビルド番号。',
+	provenanceHintBuild: '演奏したアプリのビルド番号と、動いた端末（server・android・apple-macos・apple-ios）。番号は端末ごとに別に数える。',
 	provenanceHintGeneration: '系譜の中の何代目か。起点が 1。',
 	provenanceHintDerivation: '親からこの作品を作った操作。',
 	provenanceHintBatchRun: 'この作品が出たまとめ描きの実行 ID。',

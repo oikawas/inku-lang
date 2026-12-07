@@ -227,7 +227,11 @@ class HistoryPostBody(BaseModel):
         default=None, description="The version of the DDL engine that read the work's instructions.",
     )
     render_build_number: str | None = Field(
-        default=None, description="The build number recorded when the work was drawn.",
+        default=None,
+        description=(
+            "The build number of the app that drew the work, read together with render_platform: each device "
+            "numbers its builds separately. Null when not recorded."
+        ),
     )
     render_color_profile: dict[str, str] | None = Field(
         default=None, description="The color profile the work was drawn with, as a map of names to values.",
@@ -407,6 +411,16 @@ class HistoryItem(HistoryPostBody):
     """A saved work as the history listing and the work endpoints return it."""
 
     id: str = Field(description="The identifier of the work, a UUID.")
+    # Read-only: a work saved here records "server"; an imported work keeps the
+    # device it was drawn on (2026-12-07). A save that sends it is not read.
+    render_platform: str | None = Field(
+        default=None,
+        description=(
+            "Read-only. The device that drew the work: server, android, apple-macos or apple-ios (a later device "
+            "may add a name). A work saved through this server records server; an imported work keeps its own. "
+            "Null when not recorded."
+        ),
+    )
     draw_options: dict = Field(default_factory=dict, description="Recorded drawing choices; unknown choices are null.")
     # Read-only: the Python Stage 1/2 recorded these until the shared core took
     # over (2026-09-14). The core's prompt digest lives in the execution record.

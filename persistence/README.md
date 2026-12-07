@@ -24,6 +24,8 @@ Swift's current physical schema is [v18](reference/swift-schema-v18.json). Versi
 
 Server registry v5 classifies `image_provenance` and `image_ddl` as Server host extensions. They do not become required common history fields or require identically named physical columns on other hosts. They follow the existing image-input policy: retain provenance, image references and DDL history, never image bytes.
 
+The device and build that drew a work are the `optional_common` history fields `render_platform` and `render_build_number` (2026-12-07; [work pack](workpack.md)). Server maps both to columns, so `render_build_number` is no longer a Server host extension. Server registry v13 `render_platform_history` adds the nullable `render_platform` column and, in that one migration only, sets it to `server` on the works whose `render_build_number` is not empty: until then an import wrote no build, so every such work was drawn by this Server. It is not repeated at a later start, because a work imported afterwards may carry a build without a device. Android and Swift add their own mappings in their own steps.
+
 The logical record names are `history`, `lineage_nodes`, and `lineage_edges`. Physical storage may use different names. For example:
 
 | Logical field | Server physical storage | Android physical storage | Swift physical storage |

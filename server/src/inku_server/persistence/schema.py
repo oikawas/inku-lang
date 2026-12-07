@@ -65,6 +65,13 @@ class HistoryRow(Base):
     catalog_mode = Column(String,     nullable=True)
     ddl_version = Column(String, nullable=True)
     ddl_engine_version = Column(String, nullable=True)
+    # The device and the app build that drew the work (2026-12-07, registry
+    # v13). The build numbers of the hosts are separate series (Server
+    # web/BUILD_NUMBER, Android BuildConfig, Apple CFBundleVersion), so the
+    # number is read together with render_platform: server, android,
+    # apple-macos or apple-ios. NULL for a work without the record; an imported
+    # work keeps the pack's values.
+    render_platform = Column(String, nullable=True)
     render_build_number = Column(String, nullable=True)
     render_color_profile = Column(Text, nullable=True)
     render_engine_id = Column(String, nullable=True)

@@ -29,6 +29,7 @@ core の各 action が使う形は従来どおり v1 で、定義の本体を含
 - `macro_catalog.definition_locks` は持たない。`document.macro_locks` と同じ集合（core が `config.definitions` から作る）。
 - 描き直しの種・wild・色の表・画面の比・色の対応は、history の列から読む（§3）。`error_policy` と資源の方針・予算は `config.compiler` にある。
 - 描いた時の道・写生・構図・色の表の選び方は、history の `draw_route`・`sketch_requested`・`composition_requested`・`catalog_mode` の列（契約の `optional_common`）。工程の語は `kotei_requested` の列（P9、2026-12-06）。保存の時に書き、子が引き継ぐ（`derivation_kind` を付けた `read`）。古い作品には埋めないので、この欄より前の作品は null のまま。
+- 描いた端末と build は、history の `render_platform`・`render_build_number` の列（契約の `optional_common`、2026-12-07）。保存済みの文脈にも `host_options` にも入れない。各ホストが行を書く所で自分の端末の名と build を書くので、子が文脈から親の値を継がず、文脈のバイトと digest も変わらない。
 - 記録と `config` は core の型として読む。読めない作品は書き直し（§5）で断る。
 
 ## 2. 作る・引き継ぐ・読む

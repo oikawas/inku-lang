@@ -83,6 +83,8 @@ export type HistoryItem = {
 	// How the catalog was asked for (fixed / auto / random). Absent on works
 	// saved before the column, which means "older than the field".
 	catalog_mode?: string | null;
+	/** The device that drew the work (2026-12-07): server, android, apple-macos or apple-ios. */
+	render_platform?: string | null;
 	render_build_number?: string | null;
 	render_color_profile?: Record<string, string> | null;
 	render_engine_id?: string | null;

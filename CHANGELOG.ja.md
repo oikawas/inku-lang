@@ -8,6 +8,13 @@
 
 ## 未リリース
 
+- 作品：描いた端末と build 番号を作品に残すようにしました（Server・Web・CLI）。新しい欄 `render_platform`（`server`・`android`・`apple-macos`・`apple-ios`。作品パックの header の `producer.host` と同じ綴り）を、今までの `render_build_number` と対で読みます。build 番号は端末ごとに別に数えるからです。Server で保存する作品は、Web・CLI・バッチのどれでも `server` と、その時の build を記録します。推敲・描き直しなどの子も、親の値を継がず自分を描いた端末と build を記録します。同一性（`rh3`）と保存済みの文脈には入れません。
+  - DB：Server の登録簿 v13 `render_platform_history` が null 可の列 `render_platform` を足し、この移行の中で 1 回だけ、`render_build_number` が空でない作品を `server` にします（それまでの取り込みは build を書かなかったので、build のある作品はどれもこの Server が描いた物です）。build の無い作品は空のまま。後の起動では繰り返しません。移行の前に確かめ済みの控えを作ります。
+  - 作品パック：history の `optional_common` の欄に `render_platform` と `render_build_number`（どちらも文字列）を足し、`render_build_number` を Server だけの欄から外しました。パックの版は上げません。書き出しは値のある作品の時だけ欄を書くので、値の無い作品のパックは変わりません。端末の名の 4 つの縛りは書き出しの時だけで、読みは文字列かだけを見ます（後で端末が増えても古いアプリがパックを断らないため）。取り込みはパックの値をそのまま保存し、取り込んだ Server の名や build で埋めません。
+  - API：描画・構成・`/api/render-score` の応答と、作品の応答（`HistoryItem`、読むだけ）に `render_platform` を足し、`render_build_number` の説明を「端末の名と対で読む build 番号」にしました。保存（`POST /api/history`）は `render_platform` を受け取っても読まず、`server` を書きます。
+  - Web：生成情報の JSON タブの包みに `render_platform` を出し、詳細タブの Build・系譜の詳細の Build・コンタクトシートの注の build は「1490 (server)」のように端末の名と並べます。CLI は応答の写しに `render_platform` を足し、集計に端末と build の組の一覧 `render_builds` を足しました。
+  - Android と macOS・iPhone は各端末の段で続けます。
+
 - iPhone・iPad：ライブラリの下の欄のカメラのボタンと、iPad の画像の欄の「撮影」のボタンを Web と同じカメラのアイコンにしました（塗りの無い線のカメラ）。iPhone の下のタブなど iOS の標準の部品は SF Symbols のままです。
 
 - Android：ライブラリのカメラのボタンを、文字の「◎」から、デザイナーが携帯の端末用に作ったカメラのアイコン `btn-camera`（2026-12-07-extra-v5）にしました。アイコンだけのボタンのままで、読み上げの名は「カメラ」です。下のナビの 4 つの印も、手描きから同じ大きさ・同じ色の Inku のアイコンにしました。カメラは `btn-camera`、制作は `tab-describe`、作品は `lib-thumbs`、設定は `rail-settings` です（このナビは定義だけで、今はどの画面にも置かれていません）。読み上げの名は今までどおりで、手描きの印とその線の太さ `navigationMarkStroke` は消しました。Android がアイコンを読む Web の表（`inkuIconShapes.ts`）の末尾に `btn-camera` を足しました（16 の格子で 89 種）。Web の画面には出ません。

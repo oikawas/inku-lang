@@ -67,6 +67,12 @@ To reconstruct the document, use history's `ddl` as `source`, history's `instruc
 
 `draw_route` (`stages`, `read_and_draw`), `sketch_requested`, `composition_requested` and `kotei_requested` (0/1), and `catalog_mode` (`fixed`, `auto`, `random`) are `optional_common` history fields that carry what was recorded when the work was drawn. Server and Swift text 0/1 is converted to integers. `workpack_read_line` refuses values outside these lists. Server writes these fields only when a work has them, so a pack of works without them keeps its bytes. A reader ignores a history field its contract does not name, so a build from before `kotei_requested` (P9, 2026-12-06) reads a pack that has it.
 
+## The device and build that drew a work
+
+`render_platform` and `render_build_number` (both text, 2026-12-07) are `optional_common` history fields: the device that drew the work and the build number of the app on it. The device is one of `server`, `android`, `apple-macos` and `apple-ios`, spelled as the header's `producer.host` (iPhone and iPad are both `apple-ios`; the Web, the CLI and batches are all `server`). Each device numbers its builds separately (Server `web/BUILD_NUMBER`, Android `BuildConfig.BUILD_NUMBER`, Apple `CFBundleVersion`), so a number is read with its device. They are facts of the drawing: a child of any kind records the device and build that drew it, never its parent's, and neither is part of `rh3`.
+
+`workpack_encode_line` refuses a device outside the four names; `workpack_read_line` checks only that the value is text, so a device added later does not make an older build refuse a pack. A work without them omits them: a host writes neither `null` nor `""` for an absent value, so a pack of works without them keeps its bytes. An importing host stores the pack's values as they are and does not fill them with its own device or build.
+
 An importing host reads the history fields first. For older packs without them (Build 1478, 1479, Mac Build 409 and similar), the core's `saved_work` `import_work` decides them from the refinement and its records ([saved work context](saved-work-context.md), §4).
 
 Shared fixtures include the [original minimal pack](fixtures/workpack-minimal.inkupack) and the [pack with refinement records](fixtures/workpack-refinement.inkupack).

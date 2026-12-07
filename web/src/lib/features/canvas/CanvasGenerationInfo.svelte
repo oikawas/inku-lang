@@ -3,6 +3,7 @@
 	import OutputTabsContent from '$lib/components/OutputTabsContent.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { colorMapEntries, colorWordLabel, type ColorMap } from '$lib/colors';
+	import { buildWithPlatform } from '$lib/renderBuild';
 	import type { ComposeFallbackState } from '$lib/composeFallback';
 	import { derivationKindLabel } from '$lib/derivation';
 	import type { HistoryMutations } from '$lib/features/history/mutations';
@@ -41,6 +42,7 @@
 		shared?: boolean;
 		description_hash?: string | null;
 		render_hash?: string | null;
+		render_platform?: string | null;
 		render_build_number?: string | null;
 		render_engine_version?: string | null;
 		ddl_version?: string | null;
@@ -212,7 +214,9 @@
 	const detailDdlVersion = $derived(statusHistoryItem?.ddl_version ?? result?.ddl_version ?? '');
 	const detailDdlEngineVersion = $derived(statusHistoryItem?.ddl_engine_version ?? result?.ddl_engine_version ?? '');
 	const detailScoreVersion = $derived(scoreVersionDisplay(statusHistoryItem ? statusHistoryItem.score : result?.score, t().historyVersionNotRecorded));
-	const detailBuild = $derived(statusHistoryItem?.render_build_number ?? result?.render_build_number ?? '');
+	// The number is read with the device that drew the work (2026-12-07).
+	const detailBuild = $derived(buildWithPlatform(statusHistoryItem?.render_platform ?? result?.render_platform,
+		statusHistoryItem?.render_build_number ?? result?.render_build_number));
 	const detailImageRecord = $derived(statusHistoryItem?.image_ddl ?? result?.image_ddl ?? null);
 	// An automatic choice that fell back says why after the catalog's name, in
 	// place of the strip's mode (the author's sample, 2026-12-07, I-730).

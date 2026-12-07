@@ -34,7 +34,7 @@ flowchart LR
     ROW -.->|"共有コア書き出し"| PACK
 ```
 
-DB の履歴行には、入力、作品名（サーバーの `title`）、可視 DDL、Score、生成 SVG、モデル・版・シード・色・時間・描画条件（`draw_route`・`sketch_requested`・`composition_requested`、サーバーでは工程の語 `kotei_requested` も）、マーク、表示状態が入る。共有パイプラインで描いた作品では、`ddl` は保存・ACK された可視 DDL、`score` は共有 lowerer が作った raw compact Score であり、`render_limits` は作品の operational budget から導いた既存 4 上限の写しである。写生は `sketch_text` / `sketch_state`（`supplemented` / `not_needed` / `fallback` / `off`）に残る。
+DB の履歴行には、入力、作品名（サーバーの `title`）、可視 DDL、Score、生成 SVG、モデル・版・シード・色・時間・描画条件（`draw_route`・`sketch_requested`・`composition_requested`、サーバーでは工程の語 `kotei_requested` も）、描いた端末とアプリの build（`render_platform`・`render_build_number`。build 番号は端末ごとに別に数えるので対で読む。サーバーで保存した作品は `server`、取り込んだ作品はパックの値のまま）、マーク、表示状態が入る。共有パイプラインで描いた作品では、`ddl` は保存・ACK された可視 DDL、`score` は共有 lowerer が作った raw compact Score であり、`render_limits` は作品の operational budget から導いた既存 4 上限の写しである。写生は `sketch_text` / `sketch_state`（`supplemented` / `not_needed` / `fallback` / `off`）に残る。
 
 画像から書いた作品は、来歴を `image_provenance`、コアの記録（画像の参照と元の画素数、宣言した比、近い紙、答えごとの段、見比べる前の DDL、描いた画の参照、除いた行）を `image_ddl` に持ち、`input` は空である。画像のバイト列と見比べの PNG はどの列にも入らない（レジストリ v5 以降）。
 
@@ -139,7 +139,7 @@ flowchart TD
 
 `db.py` は既存の import と呼び出し形状を保つファサードで、直接 SQL やマイグレーションのオーナーではない。`persistence/` の各オーナーモジュールが、設定・エンジン・スキーマ・マイグレーション・バックアップ・不変条件と、access、account、group、session、settings、history、search（`search`・`history_search_index`）、lineage（`lineage`・`ancestry`）、奥書、feedback、batch_runs、composition_rules、variation authority、作品名（`work_title`）、作品パックの履歴欄（`workpack_history_fields`）、記述固定（`description_lock`）、単一の DDL 本文への手動移行（`ddl_migration`・`ddl_source`）、凍結 v3 の復元（`legacy_restore`・`legacy_v3_*`）、歳時記・プラグイン・保存作品の移行（`saijiki_migration`・`saijiki_v4_*`・`plugin_name_migration`・`saved_work_migration`）の変更理由ごとに分かれる。取り合わせの設定（`juxtaposition`）と、AI 自動推敲の実行状態を置いた正本の外の別 SQLite（`<name>-autonomous-runs.db`）は 2026-11-13 に外した。
 
-起動時の経路は次のとおりである。新規 DB はスキーマとレジストリ v12 `kotei_history` を 1 トランザクションで作る。v4 以降の DB は通常起動で確認済みスナップショット（`migration-backups/<stem>-pre-v<n>-<ns>.db`）を作ってから順に段を上げる（v5 `image_input_provenance` で画像由来列、v6 `all_works_in_history` で履歴可視性の統一、v7 `draw_options_history` で描画条件列 `draw_route`・`sketch_requested`・`composition_requested`、v8 `work_title_history` で作品名 `title` 列、v9 `history_search_text` で版付き検索テキスト索引 `history_search`、v10 `remove_legacy_history_fts` で旧 FTS テーブルの撤去、v11 `saved_context_bodies` で中身で持つ保存文脈の本文、v12 `kotei_history` で null 可の工程の語の列 `kotei_requested`。v12 は行を書き換えない）。失敗すればロールバックし、スナップショットを残す。現行 DB（v12）は版・チェックサム、由来列と旧列の不存在、描画条件・作品名・工程の語の列、v9/v10 の検索テキスト方式（旧 FTS の不存在）を検査して通常起動し、全件照合を繰り返さない。
+起動時の経路は次のとおりである。新規 DB はスキーマとレジストリ v13 `render_platform_history` を 1 トランザクションで作る。v4 以降の DB は通常起動で確認済みスナップショット（`migration-backups/<stem>-pre-v<n>-<ns>.db`）を作ってから順に段を上げる（v5 `image_input_provenance` で画像由来列、v6 `all_works_in_history` で履歴可視性の統一、v7 `draw_options_history` で描画条件列 `draw_route`・`sketch_requested`・`composition_requested`、v8 `work_title_history` で作品名 `title` 列、v9 `history_search_text` で版付き検索テキスト索引 `history_search`、v10 `remove_legacy_history_fts` で旧 FTS テーブルの撤去、v11 `saved_context_bodies` で中身で持つ保存文脈の本文、v12 `kotei_history` で null 可の工程の語の列 `kotei_requested`（行を書き換えない）、v13 `render_platform_history` で描いた端末の null 可の列 `render_platform`（この段の中で 1 回だけ、`render_build_number` が空でない作品を `server` にし、後の起動では繰り返さない））。失敗すればロールバックし、スナップショットを残す。現行 DB（v13）は版・チェックサム、由来列と旧列の不存在、描画条件・作品名・工程の語・端末の列、v9/v10 の検索テキスト方式（旧 FTS の不存在）を検査して通常起動し、全件照合を繰り返さない。
 
 旧二本文 DB（v3 以前）は手動移行必須として通常起動を拒否する。手動移行は既知の v3 フィンガープリントとレジストリを確認し、検証済みスナップショットが writer lock 下の移行前像と一致した場合だけ一つのトランザクションで本文を選択・旧列を削除する。全永続テーブルの保護値、history rowid、主キー、本文バイト、保存 link ダイジェスト、quick / foreign-key check を照合し、レジストリ v3 の記録を保持して v4 を加える。未知・部分状態・未来版・チェックサム不一致は拒否する。受入済みの古いバックアップは原本を保持した新しいコピーで凍結 v3 アダプターを通してから統合する。詳しくは [共通保存契約](../../persistence/README.ja.md) を参照。
 
@@ -225,6 +225,8 @@ erDiagram
       string sketch_requested
       string composition_requested
       string kotei_requested
+      string render_platform
+      string render_build_number
       string description_hash
       string render_hash
       string lineage_node_id

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_current_host_definitions_satisfy_the_portable_contract():
     summary = run_checks(ROOT)
 
-    assert summary["logical_fields"] == 63
+    assert summary["logical_fields"] == 65
     assert summary["semantic_rules"] == 15
     assert summary["declared_gaps"] == 0
     assert summary["server_tables"] >= 3
@@ -67,6 +67,11 @@ def test_physical_names_are_mappings_not_portable_authority():
         "android/app/schemas/app.inku.mobile.data.db.InkuDatabase/20.json"
     )
     assert android["fields"]["kotei_requested"]["column"] == "kotei_requested"
+    # 2026-12-07: the device and build that drew a work are common; the Server
+    # maps both to columns, and the build is no longer a Server-only extension.
+    assert server["fields"]["render_platform"] == {"column": "render_platform"}
+    assert server["fields"]["render_build_number"] == {"column": "render_build_number"}
+    assert "render_build_number" not in contract["hosts"]["server"]["host_only_history_extensions"]
     assert server["fields"]["input"]["column"] == "input"
     assert android["fields"]["input"]["column"] == "original_input"
     assert android["fields"]["render_engine_id"]["json_path"] == "$.render_engine_id"

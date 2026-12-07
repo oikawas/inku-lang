@@ -46,6 +46,9 @@ from .variation_authority import (
 )
 
 
+# The device name a work drawn here records (2026-12-07), spelled as a work
+# pack header's producer.host. The Web, the CLI and batches are all "server".
+SERVER_RENDER_PLATFORM = "server"
 LINEAGE_DERIVATION_KINDS = kinds_with("saveable")
 WRITABLE_DERIVATION_KINDS = kinds_with("writable")
 
@@ -1524,6 +1527,9 @@ class HistoryWriter:
             tokens_in=item.get("tokens_in"), tokens_out=item.get("tokens_out"), catalog_id=item.get("catalog_id"),
             catalog_mode=item.get("catalog_mode"),
             ddl_version=item.get("ddl_version"), ddl_engine_version=item.get("ddl_engine_version"),
+            # Every work this writer saves is drawn here; an imported work is
+            # written by the pack import and keeps the pack's device.
+            render_platform=SERVER_RENDER_PLATFORM,
             render_build_number=item.get("render_build_number"),
             render_color_profile=json.dumps(item.get("render_color_profile"), ensure_ascii=False) if item.get("render_color_profile") is not None else None,
             render_engine_id=item.get("render_engine_id"), render_engine_version=item.get("render_engine_version"),
@@ -1803,6 +1809,8 @@ def row_to_dict(
         item["ddl_version"] = row.ddl_version
     if row.ddl_engine_version is not None:
         item["ddl_engine_version"] = row.ddl_engine_version
+    if (render_platform := getattr(row, "render_platform", None)) is not None:
+        item["render_platform"] = render_platform
     if row.render_build_number is not None:
         item["render_build_number"] = row.render_build_number
     if row.render_color_profile is not None:

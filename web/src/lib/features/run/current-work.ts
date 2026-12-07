@@ -55,6 +55,8 @@ export type PaintResult = {
 	score: PaintScore;
 	stage1_model?: string | null;
 	stage2_model?: string | null;
+	/** The device that drew the work (server, android, apple-macos, apple-ios); read with render_build_number. */
+	render_platform?: string | null;
 	render_build_number?: string | null;
 	render_color_profile?: Record<string, string> | null;
 	render_engine_id?: string | null;

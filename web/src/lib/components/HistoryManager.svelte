@@ -40,7 +40,7 @@
 		'shared' | 'has_acl_shares' | 'id' | 'input' | 'image_ddl' | 'image_provenance' | 'source_text'
 		| 'display_label' | 'batch_line_number' | 'batch_run_id' | 'lineage_generation' | 'ddl' | 'thinking' | 'score' | 'svg' | 'svg_bytes' | 'at'
 		| 'elapsed_ms' | 'stage1_model' | 'stage2_model' | 'tokens_in' | 'tokens_out' | 'catalog_id' | 'render_hash'
-		| 'render_hash_short' | 'render_build_number' | 'render_engine_id' | 'render_engine_version'
+		| 'render_hash_short' | 'render_platform' | 'render_build_number' | 'render_engine_id' | 'render_engine_version'
 		| 'render_color_catalog_id' | 'render_color_catalog_name' | 'render_color_catalog_sub'
 		| 'render_canvas_aspect_id' | 'render_canvas_aspect' | 'render_canvas_aspect_ratio' | 'variation_amplitude'
 		| 'variation_seed' | 'render_seed' | 'composition_seed' | 'interpretation_seed' | 'lineage_node_id'

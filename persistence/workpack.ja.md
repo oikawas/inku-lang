@@ -67,6 +67,12 @@ document を作り直すとき、`source` は history の `ddl`、`language` は
 
 `draw_route`（`stages`・`read_and_draw`）、`sketch_requested`・`composition_requested`・`kotei_requested`（0/1）、`catalog_mode`（`fixed`・`auto`・`random`）は history の `optional_common` の欄で、作品を描いた時の記録をそのまま運ぶ。Server と Swift の文字の 0/1 は整数に直す。`workpack_read_line` は列挙の外の値を断る。Server はこれらの欄を値のある作品の時だけ書くので、値の無い作品のパックのバイトは変わらない。読み手は契約に無い history の欄を読み飛ばすので、`kotei_requested`（P9、2026-12-06）より前の build もこの欄のあるパックを読める。
 
+## 描いた端末と build（history の欄）
+
+`render_platform` と `render_build_number`（どちらも文字列、2026-12-07）は history の `optional_common` の欄で、作品を描いた端末と、その端末のアプリの build 番号を運ぶ。端末の名は `server`・`android`・`apple-macos`・`apple-ios` の 4 つで、header の `producer.host` と同じ綴り（iPhone と iPad はどちらも `apple-ios`、Web・CLI・バッチはどれも `server`）。build 番号の体系は端末ごとに別（Server は `web/BUILD_NUMBER`、Android は `BuildConfig.BUILD_NUMBER`、Apple は `CFBundleVersion`）なので、番号は端末の名と対で読む。どちらも描いた時の事実で、子はどの派生でも自分を描いた端末と build を記録し、親の値を継がない。`rh3` の材料にも入れない。
+
+`workpack_encode_line` は 4 つの名の外の端末を断る。`workpack_read_line` は文字列かだけを見るので、後で端末の種類が増えても古い build はパックを断らない。値の無い作品は欄を省く（`null` も `""` も書かない）ので、値の無い作品のパックのバイトは変わらない。取り込むホストはパックの値をそのまま保存し、自分の端末の名や build で埋めない。
+
 取り込むホストは、history の欄を先に読む。欄の無い古いパック（Build 1478・1479、Mac Build 409 など）では、core の `saved_work` の `import_work` が refinement と記録から決める（[保存した作品の文脈](saved-work-context.ja.md) の §4）。
 
 共通 fixture は [従来の最小パック](fixtures/workpack-minimal.inkupack) と [推敲の記録を含むパック](fixtures/workpack-refinement.inkupack)。

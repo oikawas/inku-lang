@@ -47,6 +47,8 @@ HISTORY_FIELDS = (
     "sketch_requested",
     "composition_requested",
     "kotei_requested",
+    "render_platform",
+    "render_build_number",
     "catalog_mode",
     "lineage_node_id",
     "title",

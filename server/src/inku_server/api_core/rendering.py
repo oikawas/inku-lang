@@ -25,6 +25,7 @@ from ..plugins import canvas_aspect_ids, canvas_aspect_ratio_for_aspect, normali
 from ..render_engines import SVG_PROFILES, current_render_engine, new_render_seed
 from ..schema import CanvasSpec, Score, ScoreVersion
 from .. import db as _db
+from ..persistence.history import SERVER_RENDER_PLATFORM
 from .common import _build_number, _model_metadata
 from .deps import _logger
 from .state import _SAVE_QUEUE_LIMIT, _increment_save_stat, _render_capacity, _save_executor, _save_slots
@@ -330,6 +331,7 @@ def _history_render_metadata(item: dict) -> dict | None:
         "stage2_prompt_digest",
         "ddl_version",
         "ddl_engine_version",
+        "render_platform",
         "render_build_number",
         "render_color_profile",
         "render_engine_id",
@@ -443,6 +445,7 @@ def _base_render_metadata(canvas_aspect: str | None) -> dict:
     metadata = {
         "ddl_version": DDL_VERSION,
         "ddl_engine_version": DDL_ENGINE_VERSION,
+        "render_platform": SERVER_RENDER_PLATFORM,
         "render_build_number": _build_number(),
         "render_color_profile": dict(_SRGB_COLOR_PROFILE),
     }

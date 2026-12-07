@@ -270,3 +270,28 @@ def test_v4_round_trip_can_fork_with_the_native_core(harness):
         assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
     finally:
         native.close()
+
+
+def test_a_work_keeps_the_device_and_build_it_was_drawn_on(harness):
+    """2026-12-07: an imported work keeps the pack's device and build; the
+    Server does not name itself on it. A work without them exports neither."""
+    factory, _, client, _, _ = harness
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-minimal.inkupack").read_bytes().splitlines()]
+    works = [row for row in rows if row.get("kind") == "history"]
+    works[0]["render_platform"], works[0]["render_build_number"] = "android", "312"
+    works[1]["render_platform"], works[1]["render_build_number"] = "apple-macos", "88"
+    payload = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+    response = upload(client, payload)
+    assert response.status_code == 200, response.text
+    ids = response.json()["ids"]
+    with factory() as session:
+        stored = {row.input: (row.render_platform, row.render_build_number) for row in session.query(HistoryRow)}
+    assert stored == {works[0]["input"]: ("android", "312"), works[1]["input"]: ("apple-macos", "88"),
+                      works[2]["input"]: (None, None)}
+    exported = [json.loads(line) for line in export_workpack(factory, actor("owner"), ids, app_version="test",
+                                                              build=1).splitlines()]
+    pairs = {row["input"]: (row.get("render_platform"), row.get("render_build_number"))
+             for row in exported if row.get("kind") == "history"}
+    assert pairs == stored
+    blank = next(row for row in exported if row.get("kind") == "history" and row["input"] == works[2]["input"])
+    assert "render_platform" not in blank and "render_build_number" not in blank

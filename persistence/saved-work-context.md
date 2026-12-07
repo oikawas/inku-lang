@@ -29,6 +29,7 @@ The usable form for core actions remains v1 and contains complete definitions. T
 - There is no `macro_catalog.definition_locks`: it is the set of `document.macro_locks`, which the core makes from `config.definitions`.
 - Redraw seeds, wild, colour catalog, canvas ratio and colour map are read from history columns (§3). `error_policy` and the resource policy and budget are in `config.compiler`.
 - The route, sketch, composition and catalog choices of the drawing are the history columns `draw_route`, `sketch_requested`, `composition_requested` and `catalog_mode` (contract `optional_common`). The process words are the column `kotei_requested` (P9, 2026-12-06): written when a work is saved and taken by a child (`read` with `derivation_kind`), never derived for an older work, so a work saved before it stays null.
+- The device and build that drew the work are the history columns `render_platform` and `render_build_number` (contract `optional_common`, 2026-12-07). They are not in the saved context or in `host_options`: each host writes them where it writes the row, with its own device and build, so a child never takes its parent's from the context, and the context bytes and digest stay as they were.
 - Records and `config` are read as core types. A work that does not read is refused by the upgrade (§5).
 
 ## 2. Build, derive and read

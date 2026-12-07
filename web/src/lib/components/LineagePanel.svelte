@@ -3,6 +3,7 @@
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { hashDigest, hashSchemeLabel } from '$lib/hashIdentity';
+	import { buildWithPlatform } from '$lib/renderBuild';
 	import { copyText } from '$lib/clipboardText';
 	import { randomId } from '$lib/randomId';
 	import { onMount, tick, untrack } from 'svelte';
@@ -964,7 +965,7 @@ $effect(() => {
 				</dd>
 				<dt>Render engine version</dt><dd>{detailsNode.history.render_engine_version || '—'}</dd>
 				<dt>{t().provenanceLabelTransformLayer}</dt><dd>{detailsNode.history.ddl_engine_version || '—'}</dd>
-				<dt>Build</dt><dd>{detailsNode.history.render_build_number || '—'}</dd>
+				<dt>Build</dt><dd>{buildWithPlatform(detailsNode.history.render_platform, detailsNode.history.render_build_number) || '—'}</dd>
 				<dt>{t().historyModelInterpretation}</dt><dd>{detailsNode.history.stage1_model ? modelDisplayName(detailsNode.history.stage1_model) : '—'}</dd>
 				<dt>{t().historyModelCompletion}</dt><dd>{detailsNode.history.stage2_model ? modelDisplayName(detailsNode.history.stage2_model) : '—'}</dd>
 				<dt>seed</dt><dd>{detailsNode.history.render_seed ?? '—'} / {detailsNode.history.composition_seed ?? '—'} / {detailsNode.history.interpretation_seed ?? '—'}</dd>

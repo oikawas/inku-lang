@@ -1756,7 +1756,7 @@ export const en: LangPack = {
 	provenanceHintDdlSpec: 'The version of the DDL specification this work followed.',
 	provenanceHintTransformLayer: 'The version of the layer that turned the instructions into a score.',
 	provenanceHintScoreVersion: 'The version in which this work’s Score was written.',
-	provenanceHintBuild: 'The build number of the app that performed it.',
+	provenanceHintBuild: 'The build number of the app that performed it, with the device it ran on (server, android, apple-macos or apple-ios). Each device numbers its builds separately.',
 	provenanceHintGeneration: 'Which generation of the lineage this work is. The origin is 1.',
 	provenanceHintDerivation: 'The operation that made this work from its parent.',
 	provenanceHintBatchRun: 'The batch run this work came out of.',

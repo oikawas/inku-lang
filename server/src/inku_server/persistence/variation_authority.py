@@ -892,6 +892,7 @@ class VariationAuthorityStore:
             "ddl_engine_version",
             "stage1_model",
             "stage2_model",
+            "render_platform",
             "render_build_number",
             "render_engine_id",
             "render_engine_version",

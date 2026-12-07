@@ -3877,3 +3877,22 @@ def test_catalog_change_metadata_matches_the_shared_fixture():
     for case in cases:
         request = case["request"]
         assert _catalog_change_metadata(request["catalog_id_from"], request["catalog_id_to"]) == case["result"]["derivation_metadata"]
+
+
+def test_builds_are_reported_with_the_device_that_ran_them():
+    """2026-12-07: devices number their builds separately, so the summary pairs
+    each number with its device; a work before the record has no device."""
+    works = [
+        {"render_platform": "server", "render_build_number": "1490"},
+        {"render_platform": "android", "render_build_number": "312"},
+        {"render_platform": "server", "render_build_number": "1490"},
+        {"render_build_number": 402},
+        {"render_platform": "server"},
+    ]
+    assert cli._render_builds(works) == [
+        {"render_platform": None, "render_build_number": "402"},
+        {"render_platform": "android", "render_build_number": "312"},
+        {"render_platform": "server", "render_build_number": "1490"},
+    ]
+    assert cli._render_response_summary({"render_platform": "server", "render_build_number": "1490"})[
+        "render_platform"] == "server"

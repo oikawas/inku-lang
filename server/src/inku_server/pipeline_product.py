@@ -18,6 +18,7 @@ from .macro_catalog import resolve_new_work_macro_catalog
 from .pipeline_candidate import CandidateHostError, PipelineBinding, _bytes
 from .pipeline_provider import ProviderOptions, SingleAttemptProvider, provider_stage_record, resolved_drawing_model
 from .pipeline_settings import PipelineSettings, select_canvas
+from .persistence.history import SERVER_RENDER_PLATFORM
 from .persistence.variation_authority import VariationAuthorityStore
 from .provider_observation import ProviderObservationStore
 from .provider_wire import answer_budget, provider_effect, provider_effect_tags
@@ -715,7 +716,7 @@ class ProductPipelineEffects:
         result = {**facts, "description": context["committed_description"],
                   "svg": rendered["svg"], "elapsed_total_ms": sum(metrics.values()),
                   "thinking": None, "ddl_version": DDL_VERSION, "ddl_engine_version": DDL_ENGINE_VERSION,
-                  "render_build_number": _build_number(),
+                  "render_platform": SERVER_RENDER_PLATFORM, "render_build_number": _build_number(),
                   "render_color_catalog_name": catalog["name"] if catalog is not None else context.get("parent_catalog_name") or catalog_id,
                   "render_color_catalog_sub": catalog["sub"] if catalog is not None else context.get("parent_catalog_sub") or ""}
         inherited = context.get("core_inherit")
@@ -902,7 +903,8 @@ class ProductPipelineEffects:
         metadata = rendered["metadata"]
         result = {"score": score, "svg": rendered["svg"], "catalog_id": catalog_id,
                   "ddl_version": DDL_VERSION, "ddl_engine_version": DDL_ENGINE_VERSION,
-                  "render_build_number": _build_number(), "render_color_profile": dict(_SRGB_COLOR_PROFILE),
+                  "render_platform": SERVER_RENDER_PLATFORM, "render_build_number": _build_number(),
+                  "render_color_profile": dict(_SRGB_COLOR_PROFILE),
                   "render_engine_id": metadata["render_engine_id"], "render_engine_version": metadata["render_engine_version"],
                   "render_color_catalog_id": catalog_id,
                   "render_color_catalog_name": (work or {}).get("render_color_catalog_name") or (catalog or {}).get("name", catalog_id),

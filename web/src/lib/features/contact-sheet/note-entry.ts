@@ -1,4 +1,5 @@
 import type { ContactSheetNoteEntry } from "../../contactSheetNotes.ts";
+import { buildWithPlatform } from "../../renderBuild.ts";
 
 /** Only the fields the sheet and its notes read. */
 export type ContactSheetWork = {
@@ -14,6 +15,7 @@ export type ContactSheetWork = {
 	stage2_model?: string | null;
 	render_hash?: string | null;
 	render_hash_short?: string | null;
+	render_platform?: string | null;
 	render_build_number?: string | null;
 	render_engine_id?: string | null;
 	render_engine_version?: string | null;
@@ -53,7 +55,7 @@ export function noteEntryFor(
 		canvas: aspect ? (ratio ? `${aspect} (${ratio.toFixed(3)})` : aspect) : "",
 		engine: engineName
 			? work.render_build_number
-				? `${engineName} / build ${work.render_build_number}`
+				? `${engineName} / build ${buildWithPlatform(work.render_platform, work.render_build_number)}`
 				: engineName
 			: "",
 		models,

@@ -503,8 +503,27 @@ def _color_catalog_summary(catalog_id: str, catalog_data: dict[str, Any]) -> dic
         "color_map": dict(color_map),
     }
 
+def _render_builds(works: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each build that drew the works, with its device (2026-12-07).
+
+    Devices number their builds separately, so a number is reported with the
+    device that ran it: server, android, apple-macos or apple-ios (None when a
+    work predates the record).
+    """
+    pairs = {
+        (work.get("render_platform"), str(work["render_build_number"]))
+        for work in works
+        if work.get("render_build_number") is not None
+    }
+    return [
+        {"render_platform": platform, "render_build_number": build}
+        for platform, build in sorted(pairs, key=lambda pair: (pair[0] or "", pair[1]))
+    ]
+
+
 def _render_response_summary(result: dict[str, Any]) -> dict[str, Any]:
     return {
+        "render_platform": result.get("render_platform"),
         "render_build_number": result.get("render_build_number"),
         "render_seed": result.get("render_seed"),
         "render_hash": result.get("render_hash"),
@@ -1406,6 +1425,7 @@ def _history_export_summary(items: list[dict[str, Any]], paths: dict[str, Any]) 
             "tokens_out": tokens_out or None,
             "stage1_model": item.get("stage1_model"),
             "stage2_model": item.get("stage2_model"),
+            "render_platform": item.get("render_platform"),
             "render_build_number": item.get("render_build_number"),
             "render_engine_id": item.get("render_engine_id"),
             "render_engine_version": item.get("render_engine_version"),
@@ -1431,6 +1451,7 @@ def _history_export_summary(items: list[dict[str, Any]], paths: dict[str, Any]) 
             "score": item.get("score"),
             "stage1_model": item.get("stage1_model"),
             "stage2_model": item.get("stage2_model"),
+            "render_platform": item.get("render_platform"),
             "render_build_number": item.get("render_build_number"),
             "render_engine_id": item.get("render_engine_id"),
             "render_engine_version": item.get("render_engine_version"),
@@ -1458,6 +1479,7 @@ def _history_export_summary(items: list[dict[str, Any]], paths: dict[str, Any]) 
         "tokens_in": total_in or None,
         "tokens_out": total_out or None,
         "render_build_numbers": sorted({str(item.get("render_build_number")) for item in items if item.get("render_build_number") is not None}),
+        "render_builds": _render_builds(items),
         "score_primitive_counts": dict(sorted(aggregate_primitive.items())),
         "score_color_counts": dict(sorted(aggregate_color.items())),
         "score_density_counts": dict(sorted(aggregate_density.items())),
@@ -2205,6 +2227,7 @@ def _compose_response_as_paint_result(
         "stage2_model": None,
         "render_seed": result.get("render_seed"),
         "composition_seed": result.get("composition_seed"),
+        "render_platform": result.get("render_platform"),
         "render_build_number": result.get("render_build_number"),
         "render_color_profile": result.get("render_color_profile"),
         "render_engine_id": result.get("render_engine_id"),
@@ -2292,6 +2315,7 @@ def _history_payload_from_result(
         "tokens_in": (result.get("tokens_in_stage1") or 0) + (result.get("tokens_in_stage2") or 0) or None,
         "tokens_out": (result.get("tokens_out_stage1") or 0) + (result.get("tokens_out_stage2") or 0) or None,
         "catalog_id": color_catalog,
+        "render_platform": result.get("render_platform"),
         "render_build_number": result.get("render_build_number"),
         "render_color_profile": result.get("render_color_profile"),
         "render_engine_id": result.get("render_engine_id"),
@@ -3153,6 +3177,7 @@ def _command_batch(args: argparse.Namespace) -> int:
             for result in results
             if result.get("render_build_number") is not None
         }),
+        "render_builds": _render_builds(results),
         "render_color_catalog_id": results[0].get("render_color_catalog_id") if results else None,
         "render_color_catalog_name": results[0].get("render_color_catalog_name") if results else None,
         "render_color_catalog_sub": results[0].get("render_color_catalog_sub") if results else None,
@@ -3458,6 +3483,7 @@ def command_render_score(args: argparse.Namespace) -> int:
         "svg": rendered["svg"],
         "render_hash": rendered["render_hash"],
         "render_hash_short": rendered["render_hash_short"],
+        "render_platform": rendered.get("render_platform"),
         "render_build_number": rendered["render_build_number"],
         "render_engine_id": rendered["render_engine_id"],
         "render_engine_version": rendered["render_engine_version"],

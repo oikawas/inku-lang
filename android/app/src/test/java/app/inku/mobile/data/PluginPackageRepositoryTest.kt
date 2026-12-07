@@ -8,8 +8,12 @@ import app.inku.mobile.pipeline.PluginInstallation
 import app.inku.mobile.pipeline.SharedPipelineConfigBuilder
 import org.json.JSONArray
 import org.json.JSONObject
+import app.inku.mobile.pipeline.PluginExamples
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -142,6 +146,109 @@ class PluginPackageRepositoryTest {
         assertEquals(listOf("imported_plugin_differs_from_installed"), reasons(withPackage))
         val without = builder.workPluginContext("new", "en", PluginInstallation.DEFAULT, imported)
         assertEquals(listOf("imported_plugin_not_installed"), reasons(without))
+    }
+
+    // --- 2d-2: check, install, replace, delete -------------------------------------------
+
+    private val skyZip get() = productFile("docs/plugins/sky-nihonga.zip").readBytes()
+
+    /** InkuRepository.checkPluginPackage without Room: the examples see every installed package on. */
+    private fun check(repository: PluginPackageRepository, data: ByteArray, archive: Boolean, bundled: List<String> = emptyList()) = runBlocking {
+        val examples = PluginExamples.pipeline(pluginInstallation(repository.installed(), true) { true })
+        repository.check(data, archive, bundled) { started -> PluginExamples.draw(started, examples) }
+    }
+
+    private fun failsWith(code: String, block: () -> Unit) {
+        try { block(); fail("expected $code") } catch (error: PluginPackageException) { assertEquals(code, error.code) }
+    }
+
+    @Test
+    fun aZippedPackageIsCheckedInstalledReplacedAndDeleted() {
+        val repository = repository()
+        val checked = check(repository, skyZip, archive = true)
+        assertTrue(checked.problems.toString() + checked.words.map { it.optJSONArray("problems") }, checked.ok)
+        assertEquals("Sky.nihonga", checked.id)
+        assertFalse(checked.exists)
+        assertEquals(4, checked.words.size)
+        assertEquals(4, checked.previewKeys.size)
+        assertTrue(checked.previewKeys.all { Regex("^[0-9a-f]{16}$").matches(it) })
+        assertTrue(checked.preview(0)!!.isNotEmpty())
+
+        repository.install(checked, replace = false)
+        val target = File(repository.directory, "Sky.nihonga")
+        assertEquals(checked.text, File(target, "package.json").readText())
+        checked.previewKeys.forEach { key ->
+            assertTrue(key, File(target, "previews/$key.png").isFile)
+            assertTrue(key, File(target, "previews/$key@2x.png").isFile)
+        }
+        assertEquals(listOf("Sky.nihonga"), repository.installed().map { it.id })
+        assertTrue(!repository.installed().single().rejected)
+        assertEquals(emptyList<String>(), repository.directory.list()!!.filter { it.startsWith(".") })
+
+        // The same package again: it exists, and adding it without replacing is refused.
+        val again = check(repository, skyZip, archive = true)
+        assertTrue(again.exists)
+        failsWith("plugin_package_exists") { repository.install(again, replace = false) }
+
+        // A replace keeps the author's pictures whose key the new package still uses.
+        val kept = again.previewKeys.first()
+        File(target, "custom").mkdirs()
+        File(target, "custom/$kept@2x.png").writeBytes(byteArrayOf(7))
+        File(target, "custom/$kept.png").writeBytes(byteArrayOf(8))
+        File(target, "custom/0123456789abcdef@2x.png").writeBytes(byteArrayOf(9))
+        File(target, "custom/not-a-key@2x.png").writeBytes(byteArrayOf(9))
+        repository.install(again, replace = true)
+        assertEquals(setOf("$kept@2x.png", "$kept.png"), File(target, "custom").list()!!.toSet())
+        assertEquals(7, File(target, "custom/$kept@2x.png").readBytes().single().toInt())
+        val word = repository.installed().single().words.first { it.getString("preview_key") == kept }
+        assertEquals("custom", repository.installed().single().previewFile(word)!!.parentFile!!.name)
+        assertEquals(emptyList<String>(), repository.directory.list()!!.filter { it.startsWith(".") })
+
+        repository.delete("Sky.nihonga")
+        assertFalse(target.exists())
+        assertEquals(emptyList<InstalledPluginPackage>(), repository.installed())
+        failsWith("plugin_package_not_found") { repository.delete("Sky.nihonga") }
+        failsWith("invalid_package_id") { repository.delete("../Sky.nihonga") }
+    }
+
+    @Test
+    fun aRefusedCheckWritesNothingAndLeavesTheInstalledOne() {
+        val repository = repository()
+        val dir = place(repository, "Sky.nihonga", skyDocument)
+        // The package's pictures are files of its zip: as a document it does not pass.
+        val asDocument = check(repository, skyDocument.toByteArray(), archive = false)
+        assertFalse(asDocument.ok)
+        assertTrue(asDocument.exists)
+        assertTrue(asDocument.words.flatMap { w -> (0 until w.getJSONArray("problems").length()).map { w.getJSONArray("problems").getJSONObject(it).getString("code") } }
+            .contains("preview_needs_zip"))
+        failsWith("plugin_package_invalid") { repository.install(asDocument, replace = true) }
+        assertEquals(skyDocument, File(dir, "package.json").readText())
+
+        val notText = check(repository, byteArrayOf(0xff.toByte(), 0xfe.toByte(), 0x00), archive = false)
+        assertFalse(notText.ok)
+        assertEquals(listOf("not_utf8"), codes(notText.problems))
+
+        val malformed = check(repository, "{}".toByteArray(), archive = false)
+        assertFalse(malformed.ok)
+        assertTrue(codes(malformed.problems).contains("no_words"))
+
+        val badZip = check(repository, byteArrayOf(1, 2, 3), archive = true)
+        assertFalse(badZip.ok)
+        assertTrue(badZip.problems.isNotEmpty())
+        assertEquals(listOf("Sky.nihonga"), repository.load().map { it.id })
+    }
+
+    @Test
+    fun takenNamesAreTheBundledAndInstalledVisibleNames() {
+        val repository = repository()
+        place(repository, "Sky.nihonga", skyDocument)
+        val installed = repository.load()
+        val skyNames = installed.single().words.flatMap { w -> w.getJSONArray("visible_qualified_names").let { a -> (0 until a.length()).map(a::getString) } }
+        assertTrue(skyNames.isNotEmpty())
+        val taken = PluginPackageRepository.takenNames(listOf("Nature.YoungLeaves", skyNames.first()), installed)
+        assertEquals("plugin document", taken.getString("Nature.YoungLeaves"))
+        skyNames.forEach { assertEquals("Sky.nihonga", taken.getString(it)) }
+        assertEquals(1 + skyNames.toSet().size, taken.length())
     }
 
     private fun names(context: JSONObject): List<String> {

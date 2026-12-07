@@ -341,6 +341,8 @@ data class InkuUiState(
     val cameraCaptureState: CameraCaptureState = CameraCaptureState.Idle,
     val cameraSourcePhotoPath: String? = null,
     val bundledPluginsEnabled: Boolean = true,
+    /** Counts the plugin package changes (add, delete, switch), so the editor reads its words again. */
+    val pluginPackagesRevision: Int = 0,
     /** Definitions read with an `inku.ddl-export.v2` file, held for the next new work. */
     val importedPlugins: List<ImportedPluginDefinition> = emptyList(),
     val importedPluginNames: List<String> = emptyList(),
@@ -736,6 +738,29 @@ class InkuViewModel @JvmOverloads constructor(
             modelDownloadState = modelState,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), InkuUiState())
+
+    /**
+     * The plugin page's state and operations (plan 2d-2; the page is 2d-3).
+     * A check, an add, a delete or a switch refuses while a drawing runs.
+     */
+    val pluginSettings = app.inku.mobile.ui.settings.PluginSettingsController(
+        scope = guardedScope,
+        repository = repository,
+        contentResolver = application.contentResolver,
+        drawingBusy = { localState.value.isRunning },
+        language = {
+            val current = localState.value
+            app.inku.mobile.pipeline.InstructionLanguages.resolveWithUiLang(current.ddl,
+                app.inku.mobile.pipeline.InstructionLanguages.AUTO, current.uiLanguage.code)
+        },
+        importedPlugins = { localState.value.importedPlugins },
+        onPackagesChanged = { bundled ->
+            localState.update { current ->
+                current.copy(pluginPackagesRevision = current.pluginPackagesRevision + 1,
+                    bundledPluginsEnabled = bundled ?: current.bundledPluginsEnabled)
+            }
+        },
+    )
 
     /** The generation information's sheets read this one choice, not the whole state. */
     val generationInfoTokenDetail: StateFlow<Boolean> = localState.map { it.generationInfoTokenDetail }

@@ -839,7 +839,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
     // every keystroke cleared the error lines and the `{` buttons). They are
     // cleared at once only when the work or the run they were read for changes.
     val pluginContext = listOf(pluginLanguage, state.selectedHistory?.id, state.lineageDetached, state.bundledPluginsEnabled,
-        state.importedPlugins, state.pipelineView?.executionId, state.pipelineView?.sequence)
+        state.pluginPackagesRevision, state.importedPlugins, state.pipelineView?.executionId, state.pipelineView?.sequence)
     var pluginContextShown by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(editorValue.text, pluginContext) {
         if (pluginContextShown != pluginContext) {

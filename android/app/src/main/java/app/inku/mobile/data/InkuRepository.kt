@@ -782,6 +782,121 @@ class InkuRepository(
         pluginInstallation(installed, isBundledPluginPackageEnabled()) { id -> switches[id] ?: true }
     }
 
+    /** The bundled `Nature.leaves` document as core reads a stored package, and its pictures. */
+    private val bundledPluginPackage: Pair<JSONObject, JSONObject> by lazy {
+        val bundle = PluginPackageRepository.call(JSONObject().put("action", "bundled_nature"))
+        val text = bundle.opt("text") as? String
+        if (bundle.optString("outcome") != "ok" || text == null) throw PluginPackageException("bundled_plugins_invalid")
+        val parsed = PluginPackageRepository.call(JSONObject().put("action", "read_stored").put("document", text))
+        if (parsed.optString("outcome") != "ok") throw PluginPackageException("bundled_plugins_invalid")
+        parsed.getJSONObject("package") to (bundle.optJSONObject("pictures") ?: JSONObject())
+    }
+
+    /** Every visible name of the bundled words: a checked package may not take them (Swift `taken_names`). */
+    private fun bundledPluginVisibleNames(): List<String> {
+        val words = bundledPluginPackage.first.optJSONArray("words") ?: JSONArray()
+        return (0 until words.length()).flatMap { index ->
+            val names = words.getJSONObject(index).optJSONArray("visible_qualified_names") ?: JSONArray()
+            (0 until names.length()).mapNotNull { names.opt(it) as? String }
+        }
+    }
+
+    /**
+     * The settings page's rows: the bundled package, then each installed one,
+     * readable or not (Swift `PluginSettingsModel.load`).
+     */
+    suspend fun pluginPackageInfos(): List<PluginPackageInfo> = withContext(Dispatchers.IO) {
+        val switches = pluginPackageSwitches()
+        val (bundled, pictures) = bundledPluginPackage
+        val bundledWords = (bundled.optJSONArray("words") ?: JSONArray()).let { array -> (0 until array.length()).map(array::getJSONObject) }
+        val bundledRow = PluginPackageInfo(
+            id = BUNDLED_PLUGIN_PACKAGE,
+            versions = bundledWords.mapNotNull { it.optJSONObject("definition")?.opt("version") as? String }.toSortedSet().toList(),
+            sourceFiles = emptyList(),
+            words = bundledWords.mapNotNull { word ->
+                val path = word.opt("preview") as? String ?: ""
+                val highResolution = if (path.endsWith(".png")) path.dropLast(4) + "@2x.png" else path
+                val data = (pictures.opt(highResolution) as? String ?: pictures.opt(path) as? String)
+                    ?.let { runCatching { java.util.Base64.getDecoder().decode(it) }.getOrNull() }
+                PluginPackageWordInfo.of(word, previewFile = null, previewPng = data)
+            },
+            drawnNames = bundledWords.mapNotNull { it.opt("qualified_name") as? String }.toSet(),
+            installed = false,
+            enabled = isBundledPluginPackageEnabled(),
+        )
+        listOf(bundledRow) + pluginPackages.installed().map { pkg ->
+            PluginPackageInfo(
+                id = pkg.id,
+                versions = listOfNotNull(pkg.version),
+                sourceFiles = emptyList(),
+                words = pkg.words.filter { it.opt("preview_key") is String }
+                    .mapNotNull { PluginPackageWordInfo.of(it, previewFile = pkg.previewFile(it), previewPng = null) },
+                drawnNames = pkg.words.mapNotNull { it.opt("qualified_name") as? String }.toSet(),
+                installed = true,
+                rejectedProblems = pkg.problems,
+                enabled = switches[pkg.id] ?: true,
+            )
+        }
+    }
+
+    /**
+     * Core's check of a chosen file, its examples drawn by a pipeline of their
+     * own over memory stores and a refusing provider (Swift `checkPluginPackage`).
+     * The examples see every installed package on, as Swift draws them with
+     * default settings.
+     */
+    suspend fun checkPluginPackage(data: ByteArray, isArchive: Boolean): PluginPackageCheck = withContext(Dispatchers.Default) {
+        val installed = pluginPackages.installed()
+        val examples = app.inku.mobile.pipeline.PluginExamples.pipeline(pluginInstallation(installed, true) { true })
+        pluginPackages.check(data, isArchive, bundledPluginVisibleNames()) { started ->
+            app.inku.mobile.pipeline.PluginExamples.draw(started, examples)
+        }
+    }
+
+    /**
+     * Checks [data] again and writes it when it passes, then rebuilds the list
+     * and the new-work catalogue (Swift `installPluginPackage`). A package that
+     * no longer passes comes back unwritten.
+     */
+    suspend fun installPluginPackage(data: ByteArray, isArchive: Boolean, replace: Boolean, language: String,
+        imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>, stillIdle: () -> Boolean = { true }): PluginPackageCheck {
+        val checked = checkPluginPackage(data, isArchive)
+        if (!checked.ok) return checked
+        // A drawing may have started during the check (Swift checks `isBusy` again here).
+        if (!stillIdle()) throw PluginPackageException("plugin_package_busy")
+        withContext(Dispatchers.IO) { pluginPackages.install(checked, replace) }
+        reloadPluginPackages(language, imported)
+        return checked
+    }
+
+    /** Removes an installed package and its switch, then rebuilds (Swift `deletePluginPackage`). */
+    suspend fun deletePluginPackage(id: String, language: String, imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>) {
+        withContext(Dispatchers.IO) {
+            if (pluginPackages.load().none { it.id == id }) throw PluginPackageException("plugin_package_not_found")
+            pluginPackages.delete(id)
+        }
+        database.pluginSettingDao().delete(pluginPackageSettingKey(id))
+        reloadPluginPackages(language, imported)
+    }
+
+    /**
+     * Drops the kept list and reads the packages again, then builds the
+     * new-work catalogue once so a package core cannot combine is found here
+     * rather than at the next drawing (Swift `reloadPluginPackages`).
+     */
+    suspend fun reloadPluginPackages(language: String, imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>) {
+        pluginPackages.invalidate()
+        val installation = pluginInstallation()
+        withContext(Dispatchers.Default) {
+            try {
+                app.inku.mobile.pipeline.SharedPipelineConfigBuilder(app.inku.mobile.pipeline.NativePipelineBridge)
+                    .workPluginContext("new", language, installation, imported)
+            } catch (error: app.inku.mobile.pipeline.SavedWorkException) {
+                throw PluginPackageException(error.code, error)
+            }
+        }
+    }
+
     /** `package:<id>:enabled` by package id; a package without a record is on. */
     suspend fun pluginPackageSwitches(): Map<String, Boolean> = runCatching {
         database.pluginSettingDao().listPackageSwitches().associate { setting ->

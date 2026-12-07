@@ -1116,7 +1116,7 @@ class AndroidWorkPipeline(
                     inherited != null -> inherited.lawsRecordsJson
                     else -> lawsRecordsOf(savedInheritance)
                 },
-                declareCanvas = request.parentHistoryId == null && inherited == null && parentVariationId == null,
+                declareCanvas = request.declareCanvas && request.parentHistoryId == null && inherited == null && parentVariationId == null,
             ),
             instructionLangRequested = requestedLang,
             instructionLangResolved = resolvedLang,

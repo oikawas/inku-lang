@@ -92,6 +92,12 @@ data class PaintRequest(
     val canvasFit: String? = null,
     val historyInput: String? = null,
     val historySourceText: String? = null,
+    /**
+     * False never writes the paper's ratio into the DDL: a plugin package's
+     * example drawing (Swift `PluginPackageRepository.check`, `declareCanvas = false`).
+     * True declares it for a new work without a parent only.
+     */
+    val declareCanvas: Boolean = true,
 ) {
     /**
      * The one model that draws both stages (2026-09-30, the author): the Stage 1

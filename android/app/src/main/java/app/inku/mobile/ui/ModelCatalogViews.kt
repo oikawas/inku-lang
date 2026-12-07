@@ -100,14 +100,16 @@ internal fun modelCostRecord(model: CatalogModel, providerId: String?): JSONObje
 
 /**
  * One estimated cost as shown in model details: the money a person pays, down
- * to cents (the author, 2026-12-08). Exactly 0 is "$0"; any other cost is "$"
- * with two decimals, rounded half-up from its decimal form (0.0102 → "$0.01",
- * 1.1205 → "$1.12"). An absent, negative or non-finite cost is [notAvailable].
+ * to cents (the author, 2026-12-08). The 0 the core gives a row marked
+ * `cost_free` (a free or local provider) is [free]; any other cost is "$" with
+ * two decimals, rounded half-up from its decimal form (0.0102 → "$0.01",
+ * 1.1205 → "$1.12", a stored 0 → "$0.00"). An absent, negative or non-finite
+ * cost is [notAvailable].
  */
-internal fun modelCostText(record: JSONObject, key: String, notAvailable: String): String {
+internal fun modelCostText(record: JSONObject, key: String, notAvailable: String, free: String): String {
     val value = if (record.has(key) && !record.isNull(key)) record.optDouble(key) else Double.NaN
     if (!value.isFinite() || value < 0) return notAvailable
-    if (value == 0.0) return "$0"
+    if (value == 0.0 && record.optBoolean("cost_free")) return free
     return "$" + java.math.BigDecimal.valueOf(value).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()
 }
 
@@ -222,7 +224,7 @@ private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings, provi
         listOf("llm" to "LLM", "vision" to "Vision").forEach { (key, name) ->
             if (record.has("speed_${key}_seconds")) Text("${strings.modelAverageSeconds} $name: ${record.get("speed_${key}_seconds")} s", style = MaterialTheme.typography.labelSmall)
             // Web shows both cost fields for every model, N/A when one is absent.
-            Text("${strings.modelEstimatedCost} $name: ${modelCostText(costs, "cost_usd_$key", strings.modelCostNotAvailable)}", style = MaterialTheme.typography.labelSmall)
+            Text("${strings.modelEstimatedCost} $name: ${modelCostText(costs, "cost_usd_$key", strings.modelCostNotAvailable, strings.modelCostFree)}", style = MaterialTheme.typography.labelSmall)
         }
         val speed = record.optString("speed_label")
         if (speed.isNotBlank()) Text(speed, style = MaterialTheme.typography.labelSmall)

@@ -4,7 +4,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
 	import { isModelUnselectable, modelFold, modelFolds, modelFoldTitle, modelStatusLabel, modelStatusParts, modelRecommendation, modelSpeed, recommendationTierOfLevel, sortModels, type ModelFold } from '$lib/modelMeta';
-	import { isSignInGroup, providerGroupLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
+	import { costFieldDisplay, isSignInGroup, providerGroupLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 	import type { ChatGPTDraft, ChatGPTDraftEdit, ModelAdministration, ModelProviderSetting } from './model-administration.svelte';
 	import './model-administration-settings.css';
 
@@ -356,8 +356,14 @@
 		{ key: 'speed_llm_seconds', label: '平均秒数 LLM（参考値）/ LLM mean seconds (reference)' },
 		{ key: 'speed_vision_seconds', label: '平均秒数 Vision（参考値）/ Vision mean seconds (reference)' }
 	];
-	// A cost the catalog does not give is shown N/A; a free or local provider's
-	// model gets 0 from the core (the author, 2026-12-08).
+	// A cost the catalog does not give is shown N/A; the 0 the core gives a free
+	// or local provider's model is shown as the word Free (costFieldDisplay).
+	// The box stays editable: the core keeps a nonzero cost written on such a row.
+	function measuredDisplay(model: ModelOption, key: MeasuredKey): { value: number | ''; placeholder: string | undefined } {
+		const draft = modelDraft(model);
+		if (key === 'cost_usd_llm' || key === 'cost_usd_vision') return costFieldDisplay(draft, key, t().settingsModelCostFree);
+		return { value: draft[key] ?? '', placeholder: undefined };
+	}
 	function setMeasured(model: ModelOption, key: MeasuredKey, text: string): void {
 		const value = Number(text);
 		updateModelMetadata(model, { [key]: text.trim() === '' || !Number.isFinite(value) ? undefined : value });
@@ -697,7 +703,8 @@
 											<label><span>{t().settingsModelRecommendationFields[recommendationKey]}</span><select value={recommendationTierOfLevel(Number(modelDraft(model)[recommendationKey] ?? 0))} onchange={(event) => setRecommendationTier(model, recommendationKey, Number(event.currentTarget.value))}><option value={0}>N/A</option>{#each [3, 2, 1] as tier}<option value={tier}>{tierStars(tier)}</option>{/each}</select></label>
 										{/each}
 										{#each MEASURED_FIELDS as field (field.key)}
-											<label><span>{field.label}</span><input type="number" min="0" step="any" placeholder={field.key.startsWith('cost_') ? 'N/A' : undefined} value={modelDraft(model)[field.key] ?? ''} oninput={(event) => setMeasured(model, field.key, event.currentTarget.value)} /></label>
+											{@const shown = measuredDisplay(model, field.key)}
+											<label><span>{field.label}</span><input type="number" min="0" step="any" placeholder={shown.placeholder} value={shown.value} oninput={(event) => setMeasured(model, field.key, event.currentTarget.value)} /></label>
 										{/each}
 								<label class="wide"><span>速度ラベル（平均秒数が無いときに表示）/ Speed label (shown without mean seconds)</span><input value={modelDraft(model).speed_label ?? ''} oninput={(event) => updateModelMetadata(model, { speed_label: event.currentTarget.value })} /></label>
 								<label class="wide"><span>評価コメント（日本語）</span><textarea rows="2" value={modelDraft(model).comment_ja ?? ''} oninput={(event) => updateModelMetadata(model, { comment_ja: event.currentTarget.value })}></textarea></label>

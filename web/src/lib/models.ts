@@ -49,7 +49,8 @@ export type ModelOption = {
 	speed_llm_seconds?: number;
 	speed_vision_seconds?: number;
 	// Set by the core on a model of a free or local provider, or a catalog row
-	// marked free: its absent cost is shown as 0, not N/A (2026-12-08).
+	// marked free: the core fills its absent cost with 0, which is shown as the
+	// word Free, not as 0 or N/A (2026-12-08).
 	cost_free?: boolean;
 	comment_ja?: string;
 	comment_en?: string;
@@ -91,6 +92,23 @@ export function providerGroupLabel(group: Pick<ProviderGroup, 'label' | 'labels'
 /** A sign-in service's group comes before every other group (the author, 2026-11-14). */
 export function isSignInGroup(group: Pick<ProviderGroup, 'abbreviation'>): boolean {
 	return typeof group.abbreviation === 'string' && group.abbreviation !== '';
+}
+
+/**
+ * What an administrator's cost box shows (the author, 2026-12-08). On a row the
+ * core marks cost_free, the 0 the core gave (or one written) is no value: the box
+ * stays empty and its placeholder says Free. Saving the empty box sends nothing,
+ * and a 0 on such a row is dropped by the core's normalize_models, so it never
+ * turns into a measured cost. A cost the catalog does not give is N/A.
+ */
+export function costFieldDisplay(
+	model: Pick<ModelOption, 'cost_free' | 'cost_usd_llm' | 'cost_usd_vision'>,
+	key: 'cost_usd_llm' | 'cost_usd_vision',
+	freeWord: string,
+): { value: number | ''; placeholder: string } {
+	const value = model[key];
+	if (model.cost_free && (value === undefined || value === 0)) return { value: '', placeholder: freeWord };
+	return { value: value ?? '', placeholder: 'N/A' };
 }
 
 // The API supplies model-reference decisions from core.

@@ -1143,6 +1143,7 @@ export interface LangPack {
 	settingsModelAddServiceButton: string;
 	settingsModelEditServiceTitle: string;
 	settingsModelServiceId: string;
+	settingsModelCostFree: string;
 	settingsModelServiceName: string;
 	settingsModelServiceKind: string;
 	settingsModelDeleteServiceConfirm: (provider: string) => string;

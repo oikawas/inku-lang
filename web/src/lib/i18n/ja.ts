@@ -1345,6 +1345,7 @@ export const ja: LangPack = {
 	settingsModelAddServiceButton: 'サービス追加',
 	settingsModelEditServiceTitle: 'AIサービス名を編集',
 	settingsModelServiceId: 'サービスID',
+	settingsModelCostFree: '無償',
 	settingsModelServiceName: 'サービス名',
 	settingsModelServiceKind: '接続形式',
 	settingsModelDeleteServiceConfirm: (provider) => `${provider} を接続サービス一覧から削除しますか？`,

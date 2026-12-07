@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { classifyReadiness, modelReadiness, missingApiKey } from './model-readiness.ts';
-import { modelDisplayName, modelShortName, modelStripName, pickerSelection, splitModelReference, type ProviderGroup } from './models.ts';
+import { costFieldDisplay, modelDisplayName, modelShortName, modelStripName, pickerSelection, splitModelReference, type ProviderGroup } from './models.ts';
 
 const GROUPS: ProviderGroup[] = [
 	{
@@ -120,4 +120,21 @@ test('readiness is classified as the core classifies it', () => {
   assert.equal(answer.alternative, row.expected.alternative, row.name);
   assert.equal(answer.provider, row.expected.provider, row.name);
  }
+});
+
+test('an administrator cost box shows Free for the core-given 0, N/A for none, and a written value as it is', () => {
+	// The 0 the core gives a cost_free row is not a value: empty box, Free placeholder.
+	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0 }, 'cost_usd_llm', '無償'), { value: '', placeholder: '無償' });
+	assert.deepEqual(costFieldDisplay({ cost_free: true }, 'cost_usd_vision', 'Free'), { value: '', placeholder: 'Free' });
+	// A nonzero cost written on a free row is kept by the core and shown.
+	assert.deepEqual(costFieldDisplay({ cost_free: true, cost_usd_llm: 0.02 }, 'cost_usd_llm', 'Free'), { value: 0.02, placeholder: 'N/A' });
+	// Without the mark: no cost is N/A, a measured 0 stays 0.
+	assert.deepEqual(costFieldDisplay({}, 'cost_usd_llm', 'Free'), { value: '', placeholder: 'N/A' });
+	assert.deepEqual(costFieldDisplay({ cost_usd_llm: 0 }, 'cost_usd_llm', 'Free'), { value: 0, placeholder: 'N/A' });
+});
+
+test('the administrator cost boxes take their placeholder and value from costFieldDisplay', () => {
+	const source = readFileSync(new URL('./features/settings/ModelAdministrationSettings.svelte', import.meta.url), 'utf8');
+	assert.match(source, /costFieldDisplay\(draft, key, t\(\)\.settingsModelCostFree\)/);
+	assert.match(source, /placeholder=\{shown\.placeholder\} value=\{shown\.value\}/);
 });

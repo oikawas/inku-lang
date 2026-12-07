@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: in Model settings (administrator), the LLM and Vision approximate cost boxes of a free model (a row the core's list marks `cost_free`) no longer show 0; the box is empty and says "Free" (Japanese 無償). A model without a cost still shows "N/A". The box stays editable, and the core keeps a nonzero cost written on a free model. Saving the empty box sends no value, and the core's `normalize_models` drops a 0 on a marked row, so the label never turns Measured. This box is the only place the Web shows a cost; the user's screens show none.
+
 - macOS and iPhone: a model without an approximate cost shows "N/A" instead of "—" (step 3; the Server, Web and shared core in step 1, v2.15.522). A model of a free provider (NVIDIA NIM) or one on the user's machine (Ollama, MLX) shows the 0 the core's list gives as "$0". That 0 is no measurement, so the label stays Unmeasured when the app works the labels out again, and saving the model list does not store it (the model row keeps the list's `cost_free` mark, and the 0 is left out of the record sent for labels and for saving).
 
 - Docs: the Swift specification (`apple/SWIFT_SPEC.md`, `apple/SWIFT_SPEC.ja.md`) now names the Library pager buttons Newer and Older, as the screen shows them (the arrows are icons, not text). The record of the Web Build 1595 export keeps the values of that time.

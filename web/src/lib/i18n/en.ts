@@ -1347,6 +1347,7 @@ export const en: LangPack = {
 	settingsModelAddServiceButton: 'Add service',
 	settingsModelEditServiceTitle: 'Edit AI service name',
 	settingsModelServiceId: 'Service ID',
+	settingsModelCostFree: 'Free',
 	settingsModelServiceName: 'Service name',
 	settingsModelServiceKind: 'Connection type',
 	settingsModelDeleteServiceConfirm: (provider) => `Remove ${provider} from the connection services?`,

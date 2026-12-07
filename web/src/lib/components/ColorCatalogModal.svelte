@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import type { ColorCatalog } from '$lib/colors';
 	import { AUTO_CATALOG_ID } from '$lib/features/color-catalog/render';
@@ -46,7 +47,7 @@
 	<div class="catalog-modal-head">
 		<div class="catalog-modal-title">{t().colorCatalogTitle}</div>
 		<!-- Same handler as the backdrop, so the two dismissal paths agree. -->
-		<button class="catalog-close" onclick={onConfirm} aria-label={t().closeLabel}>×</button>
+		<button class="catalog-close" onclick={onConfirm} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 	</div>
 	<div class="catalog-body">
 		<div class="catalog-scroll">
@@ -125,6 +126,7 @@
 	.catalog-close {
 		width: 24px; height: 24px; border: none; background: none;
 		color: var(--fg3); font-size: var(--ui-font-size-18); cursor: pointer; line-height: 1;
+		display: inline-flex; align-items: center; justify-content: center;
 	}
 	.catalog-body { flex: 1; min-height: 0; }
 	.catalog-scroll { height: 100%; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { onDestroy, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import DdlEditor from './DdlEditor.svelte';
@@ -184,7 +185,7 @@
 				<h2 id="ddled-title">{title}</h2>
 				<p id="ddled-subtitle">{subtitle}</p>
 			</div>
-			<button class="ddled-close" type="button" disabled={drawing} onclick={requestClose} aria-label={t().closeLabel}>×</button>
+			<button class="ddled-close" type="button" disabled={drawing} onclick={requestClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 		</header>
 		<div class="ddled-body">
 			<DdlEditor bind:this={editor} bind:value {isJapanese} disabled={drawing} {pluginEntries} {ranges} {completionWork} {apiFetch} {previewForWord} {previewForPlugin} onRanges={(status) => (rangeStatus = status)} />
@@ -232,7 +233,7 @@
 	.ddled-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 	.ddled-head h2 { margin: 0; color: var(--fg); font-size: var(--ui-font-size-16); font-weight: 500; }
 	.ddled-head p { margin: 4px 0 0; color: var(--fg3); font-size: var(--ui-font-size-12); line-height: 1.5; }
-	.ddled-close { flex-shrink: 0; width: 30px; height: 30px; padding: 0; border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg2); font-size: var(--ui-font-size-20); cursor: pointer; }
+	.ddled-close { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 30px; height: 30px; padding: 0; border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg2); font-size: var(--ui-font-size-20); cursor: pointer; }
 	.ddled-close:hover:not(:disabled) { background: var(--bg2); }
 	.ddled-body { display: flex; gap: 16px; min-height: 0; flex: 1; padding: 14px 18px; }
 	.ddled-range-invalid { margin: 0; padding: 0 18px 10px; color: var(--danger); font-size: var(--ui-font-size-12); }

@@ -26,6 +26,7 @@
 	.settings-feature-root .catalog-close {
 		width: 32px; height: 32px; border: none; border-radius: var(--r); background: none;
 		color: var(--fg3); font-size: var(--ui-font-size-18); cursor: pointer; line-height: 1;
+		display: inline-flex; align-items: center; justify-content: center;
 	}
 	.settings-feature-root .settings-modal {
 		position: fixed;

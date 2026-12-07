@@ -152,9 +152,7 @@
 		{/if}
 		<Tooltip text={t().canvasPresentationClose}>
 			<button type="button" class="presentation-icon-btn" onclick={onClose} aria-label={t().canvasPresentationClose}>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M6 6l12 12M18 6 6 18" />
-				</svg>
+				<InkuIcon name="btn-close" />
 			</button>
 		</Tooltip>
 	</div>

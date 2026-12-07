@@ -1012,8 +1012,8 @@ export const en: LangPack = {
 	historyCollapse: 'Collapse history',
 	historyExpand: 'Show history',
 	historyLockedDuringDemo: 'History controls are locked during demo',
-	historyNewerPage: (n) => `← newer ${groupDigits(n)}`,
-	historyOlderPage: (n) => `older ${groupDigits(n)} →`,
+	historyNewerPage: (n) => `newer ${groupDigits(n)}`,
+	historyOlderPage: (n) => `older ${groupDigits(n)}`,
 	historyLatest: 'Latest',
 
 	unsavedRefinementPreviewLabel: 'Unsaved refinement candidate',

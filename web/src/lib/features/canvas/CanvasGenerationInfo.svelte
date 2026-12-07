@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import OutputTabsContent from '$lib/components/OutputTabsContent.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { colorMapEntries, colorWordLabel, type ColorMap } from '$lib/colors';
@@ -340,7 +341,7 @@
 >
 	<header class="generation-info-head">
 		<strong>{isJapanese ? '生成情報' : 'Provenance'}</strong>
-		<button type="button" class="generation-info-close" onclick={onClose} aria-label={t().closeLabel}>&times;</button>
+		<button type="button" class="generation-info-close" onclick={onClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 	</header>
 	<div class="generation-info-tabs" role="tablist">
 		<button type="button" role="tab" aria-selected={tab === 'details'} class:active={tab === 'details'} onclick={() => (tab = 'details')}>{isJapanese ? '詳細' : 'Details'}</button>
@@ -690,7 +691,7 @@
 	.generation-info.above-overview { z-index: 1302; }
 	.generation-info-head { height: 44px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
 	.generation-info-head strong { font-size: var(--ui-font-size-13); font-weight: 600; }
-	.generation-info-close { width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: var(--fg2); font-size: var(--ui-font-size-20); cursor: pointer; }
+	.generation-info-close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: var(--fg2); font-size: var(--ui-font-size-20); cursor: pointer; }
 	.generation-info-close:hover { background: var(--bg2); color: var(--fg); }
 	.generation-info-tabs { flex: 0 0 auto; display: flex; padding: 0 12px; border-bottom: 1px solid var(--border); }
 	.generation-info-tabs button { padding: 9px 14px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--fg2); font: inherit; font-size: var(--ui-font-size-12); cursor: pointer; }

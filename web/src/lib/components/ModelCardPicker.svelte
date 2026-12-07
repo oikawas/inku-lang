@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { missingApiKey } from '$lib/model-readiness';
@@ -85,7 +86,7 @@
 {#if open}
 	<div class="picker-backdrop" role="presentation" onclick={closePicker}></div>
 	<div class="picker-dialog" class:empty={configuredGroups.length === 0} role="dialog" aria-modal="true" aria-label={label} tabindex="-1" bind:this={pickerDialog} onkeydown={trapKeyboard}>
-		<header><h2>{label}</h2><button type="button" bind:this={closeButton} aria-label={t().closeLabel} onclick={closePicker}>×</button></header>
+		<header><h2>{label}</h2><button type="button" bind:this={closeButton} aria-label={t().closeLabel} onclick={closePicker}><InkuIcon name="btn-close" /></button></header>
 		{#if catalogLoad?.status() === 'loading'}<p role="status">{t().modelCatalogLoading}</p>{/if}
 		{#if catalogLoad?.status() === 'error'}<p role="alert">{t().modelCatalogLoadFailed} <button type="button" onclick={() => void catalogLoad.retry()}>{t().modelCatalogRetry}</button></p>{/if}
 		{#if selectionError}<p class="selection-error" role="alert">{selectionError}</p>{/if}
@@ -135,6 +136,9 @@
 	.picker-dialog header { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--border); }
 	.picker-dialog h2 { margin: 0; font-size: var(--ui-font-size-15); font-weight: 400; }
 	.picker-dialog header button { border: 0; background: none; color: var(--fg3); font-size: var(--ui-font-size-20); cursor: pointer; }
+	/* The close × is the 16px btn-close icon; a zero-width space in ::after keeps the line height the × character gave the button. */
+	.picker-dialog header button { display: inline-flex; align-items: center; justify-content: center; }
+	.picker-dialog header button::after { content: '\200b'; }
 	.selection-error { margin: 12px 15px 0; color: var(--danger); font-size: var(--ui-font-size-12); }
 	.picker-groups { display: grid; gap: 14px; padding: 15px; overflow: auto; }
 	.picker-empty { margin: 0; color: var(--fg2); font-size: var(--ui-font-size-12); line-height: 1.6; }

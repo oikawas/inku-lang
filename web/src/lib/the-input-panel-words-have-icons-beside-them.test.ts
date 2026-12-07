@@ -37,11 +37,14 @@ const NAMES = [
 	'rail-expand', 'rail-collapse', 'rail-user', 'rail-ui-mode-simple', 'rail-ui-mode-custom', 'rail-ui-mode-full',
 	'rail-tooltips-on', 'rail-tooltips-off', 'rail-settings', 'rail-theme-light', 'rail-theme-dark',
 	// the history strip's open / close button (2026-12-07-rail-v2)
-	'history-expand', 'history-collapse'
+	'history-expand', 'history-collapse',
+	// the screens' buttons and the canvas tabs (2026-12-07-extra-v4)
+	'btn-choose-image', 'btn-close', 'btn-save-child', 'nav-chevron-left', 'nav-chevron-right',
+	'btn-select-all', 'btn-delete-all', 'nav-arrow-left', 'nav-arrow-right', 'tab-work'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 78);
+	assert.equal(NAMES.length, 88);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
@@ -261,11 +264,96 @@ test('the library toolbar\'s six buttons carry their icon before the word, with 
 	const pack = read('./components/WorkPackImport.svelte');
 	assert.ok('lib-import-pack' in INKU_ICON_SHAPES);
 	assert.match(pack, /<button class="ghost-btn has-icon" type="button" disabled=\{disabled \|\| busy\} onclick=\{\(\) => input\.click\(\)\}><InkuIcon name="lib-import-pack" \/>\{t\(\)\.historyWorkPackImport\}<\/button>/);
-	assert.match(pack, /<button type="button" class="ghost-btn" disabled=\{busy\} onclick=\{[^\n]*\}>\{t\(\)\.historyWorkPackClose\}<\/button>/);
+	// its close button takes btn-close (2026-12-07-extra-v4)
+	assert.match(pack, /<button type="button" class="ghost-btn has-icon" disabled=\{busy\} onclick=\{[^\n]*\}><InkuIcon name="btn-close" \/>\{t\(\)\.historyWorkPackClose\}<\/button>/);
 });
 
 test('the history strip opens and closes by an icon, its aria-label and title kept', () => {
 	const strip = read('./components/HistoryStrip.svelte');
 	assert.match(strip, /aria-label=\{historyCollapsed \? t\(\)\.historyExpand : t\(\)\.historyCollapse\}\s*title=\{historyCollapsed \? t\(\)\.historyExpand : t\(\)\.historyCollapse\}\s*>\s*<InkuIcon name=\{historyCollapsed \? 'history-expand' : 'history-collapse'\} \/>\s*<\/button>/);
 	assert.doesNotMatch(strip, /[⌄⌃]/);
+});
+
+// extra-v4 (2026-12-07): the screens' buttons and the canvas tabs. Each word, aria-label and
+// tooltip stays; the icon is added in front of the word, or takes the place of a drawn mark.
+test('the picture, replay, library and canvas buttons carry their extra-v4 icon in front of the word', () => {
+	const places: [string, RegExp][] = [
+		['./components/InputPanel.svelte', /class="ghost-btn has-icon image-pick-button"[^\n]*><InkuIcon name="btn-choose-image" \/>\{t\(\)\.imageChooseButton\}<\/button>/],
+		['./components/ReplayComparisonModal.svelte', /class="save-child-btn has-icon"[^\n]*>\s*<InkuIcon name="btn-save-child" \/>\{saving \? t\(\)\.replayComparisonSaving : t\(\)\.replayComparisonSaveChild\}/],
+		['./components/HistoryManager.svelte', /<button class="ghost-btn has-icon" onclick=\{selectAllVisible\}><InkuIcon name="btn-select-all" \/>\{t\(\)\.historySelectAll\}<\/button>/],
+		['./components/CanvasPanel.svelte', /<button class="rtab" role="tab"[^\n]*><InkuIcon name="tab-work" \/>\{t\(\)\.tabCanvas\}<\/button>/],
+		['./components/CanvasPanel.svelte', /<button class="rtab lineage-tab" role="tab"[^\n]*><InkuIcon name="btn-lineage-vertical" \/>\{lineageTab\.label\}<\/button>/]
+	];
+	for (const [file, pattern] of places) assert.match(read(file), pattern, `${file}: ${pattern}`);
+	assert.match(read('./components/ReplayComparisonModal.svelte'), /\.save-child-btn\.has-icon \{ display: inline-flex; align-items: center; justify-content: center; gap: 5px; \}/);
+	// the tab keeps its height: the icon sits beside the word in the row the padding already gives
+	assert.match(read('./components/CanvasPanel.svelte'), /\t\.rtab \{\n\t\tdisplay: flex;\n\t\talign-items: center;\n\t\tgap: 6px;\n\t\tpadding: 9px 16px;/);
+});
+
+test('the library and lineage trash buttons draw btn-delete-all in place of their own trash drawing', () => {
+	for (const file of ['./components/HistoryManager.svelte', './components/LineagePanel.svelte']) {
+		const src = read(file);
+		const start = src.indexOf('class="ghost-btn bulk-trash"') >= 0 ? src.indexOf('class="ghost-btn bulk-trash"') : src.indexOf('class="bulk-trash"');
+		const button = src.slice(start, src.indexOf('</button>', start));
+		assert.match(button, /<InkuIcon name="btn-delete-all" \/>/, file);
+		assert.doesNotMatch(button, /<svg/, file);
+		assert.match(button, /aria-label=/, file);
+		assert.doesNotMatch(src, /\.bulk-trash svg/, file);
+	}
+});
+
+test('the canvas arrows draw the chevron icons, centred in their round button, and are named', () => {
+	const canvas = read('./components/CanvasPanel.svelte');
+	assert.match(canvas, /<button class="nav-circle" onclick=\{onGotoNext\}[^\n]*aria-label=\{t\(\)\.tooltipCanvasNavNewer\}><InkuIcon name="nav-chevron-left" \/><\/button>/);
+	assert.match(canvas, /<button class="nav-circle" onclick=\{onGotoPrev\}[^\n]*aria-label=\{t\(\)\.tooltipCanvasNavOlder\}><InkuIcon name="nav-chevron-right" \/><\/button>/);
+	assert.doesNotMatch(canvas, /nav-circle[^\n]*>[‹›]</);
+	assert.match(canvas, /\.nav-circle \{\n\t\twidth: 38px;\n\t\theight: 38px;[\s\S]*?display: flex;\n\t\talign-items: center;\n\t\tjustify-content: center;/);
+});
+
+test('the history strip page buttons draw their arrows as icons, and the words no longer carry an arrow', () => {
+	const strip = read('./components/HistoryStrip.svelte');
+	assert.match(strip, /<button class="ghost-btn has-icon history-nav-btn" onclick=\{onNewerPage\}[^\n]*><InkuIcon name="nav-arrow-left" \/>\{t\(\)\.historyNewerPage\(historyNavSpan\)\}<\/button>/);
+	assert.match(strip, /<button class="ghost-btn has-icon history-nav-btn" onclick=\{onOlderPage\}[^\n]*>\{t\(\)\.historyOlderPage\(historyNavSpan\)\}<InkuIcon name="nav-arrow-right" \/><\/button>/);
+	assert.equal(ja.historyNewerPage(21), '新しい21件');
+	assert.equal(ja.historyOlderPage(21), '古い21件');
+	assert.equal(en.historyNewerPage(21), 'newer 21');
+	assert.equal(en.historyOlderPage(21), 'older 21');
+});
+
+// Every close button of the Web draws btn-close: the worded ones in front of the word, the
+// × ones in place of the character or the drawn cross, in a button of the same size.
+test('every close button draws btn-close, and keeps its name', () => {
+	const worded: [string, string][] = [
+		['./components/ReplayComparisonModal.svelte', '<button type="button" class="ghost-btn has-icon" onclick={close} disabled={saving}><InkuIcon name="btn-close" />{t().closeLabel}</button>'],
+		['./components/ShareModal.svelte', '<button class="action-btn has-icon" type="button" onclick={onClose}><InkuIcon name="btn-close" />{t().closeLabel}</button>'],
+		['./components/HistoryManager.svelte', '<button class="ghost-btn has-icon" type="button" onclick={() => clearPreview(true)}><InkuIcon name="btn-close" />{t().closeLabel}</button>'],
+		['./components/ProfileModal.svelte', '<button class="ghost-btn has-icon" type="button" onclick={onClose}><InkuIcon name="btn-close" />{t().closeLabel}</button>'],
+		['./components/AnimationExportModal.svelte', '<button type="button" class="has-icon" onclick={close} disabled={busy}><InkuIcon name="btn-close" />{t().closeLabel}</button>'],
+		['./components/ThirdPartyNoticesDialog.svelte', '<button type="button" class="ghost-btn has-icon" bind:this={closeButton} onclick={onClose}><InkuIcon name="btn-close" />{t().appInfoClose}</button>']
+	];
+	for (const [file, markup] of worded) assert.ok(read(file).includes(markup), `${file}: ${markup}`);
+	const marks: [string, number][] = [
+		['./features/settings/ModelAdministrationSettings.svelte', 4],
+		['./components/SettingsModal.svelte', 1],
+		['./components/ColorCatalogModal.svelte', 1],
+		['./components/SaijikiDrawer.svelte', 1],
+		['../routes/+page.svelte', 1],
+		['./features/canvas/CanvasGenerationInfo.svelte', 1],
+		['./components/DdlEditorDialog.svelte', 1],
+		['./features/canvas/CanvasRefinementWorkspace.svelte', 1],
+		['./components/WorkEditDialog.svelte', 1],
+		['./components/ModelCardPicker.svelte', 1],
+		['./components/LineagePanel.svelte', 3],
+		['./features/canvas/CanvasPresentationOverlay.svelte', 1]
+	];
+	for (const [file, count] of marks) {
+		const src = read(file);
+		// a button whose whole content is the icon (arrow functions in its attributes hold a '>')
+		const buttons = src.split('<button').slice(1).map((rest) => rest.slice(0, rest.indexOf('</button>'))).filter((button) => /<InkuIcon name="btn-close" \/>\s*$/.test(button) && !/\}>\s*\S[^<]*<InkuIcon/.test(button));
+		assert.equal(buttons.length, count, file);
+		for (const button of buttons) assert.match(button, /aria-label=\{/, `${file}: ${button}`);
+		assert.doesNotMatch(src, /aria-label=\{[^}]*(?:closeLabel|appInfoClose|'閉じる')[^}]*\}[^>]*>(?:×|&times;)<\/button>/, file);
+	}
+	// the okugaki dialog's × had no name; it takes the shared one
+	assert.match(read('./components/LineagePanel.svelte'), /disabled=\{okugakiGenerating\} aria-label=\{t\(\)\.closeLabel\} onclick=\{\(\) => \(okugakiOpen = false\)\}><InkuIcon name="btn-close" \/><\/button>/);
 });

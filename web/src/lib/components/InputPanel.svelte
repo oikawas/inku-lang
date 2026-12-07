@@ -413,7 +413,7 @@
 			<input bind:this={imageInputEl} class="image-input" type="file" accept=".jpeg,.jpg,.png,.gif,.tiff,.tif,image/jpeg,image/png,image/gif,image/tiff" disabled={imageUploading || singleRunning || generationDisabled} onchange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void onSelectImage(file); event.currentTarget.value = ''; }} />
 			{#if uploadedImage}<img src={uploadedImage.thumbnail} alt={t().imageThumbnailAlt} /><span class="image-pick-name">{imageFileName}<small>{uploadedImage.original_width} × {uploadedImage.original_height}</small></span>{/if}
 			{#if imageUploading}<span role="status">{t().imageUploading}</span>{/if}
-			<button type="button" class="ghost-btn image-pick-button" class:full={!uploadedImage} disabled={imageUploading || singleRunning || generationDisabled} onclick={() => imageInputEl?.click()}>{t().imageChooseButton}</button>
+			<button type="button" class="ghost-btn has-icon image-pick-button" class:full={!uploadedImage} disabled={imageUploading || singleRunning || generationDisabled} onclick={() => imageInputEl?.click()}><InkuIcon name="btn-choose-image" />{t().imageChooseButton}</button>
 		</div>
 		{#if error && !uploadedImage}<p class="error-text">{error}</p>{/if}
 		<label class="input-heading" for="image-provenance">{t().imageProvenanceLabel}</label>

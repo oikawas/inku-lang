@@ -19,8 +19,10 @@ test('the map closes from a corner × shaped like the presentation close button'
 	assert.match(PANEL.slice(PANEL.lastIndexOf('{#if', start), start), /\{#if browsingState\.overviewOpen\}/);
 	assert.match(block, /<Tooltip placement="bottom-left" text=\{isJapanese \? '全体図を閉じる' : 'Close map'\}>/);
 	assert.match(block, /onclick=\{closeOverview\} aria-label=\{isJapanese \? '全体図を閉じる' : 'Close map'\}/);
-	assert.match(block, /<path d="M6 6l12 12M18 6 6 18" \/>/);
-	assert.match(read('./features/canvas/CanvasPresentationOverlay.svelte'), /<path d="M6 6l12 12M18 6 6 18" \/>/);
+	// both draw the shared btn-close icon (2026-12-07-extra-v4)
+	assert.match(block, /<InkuIcon name="btn-close" \/>/);
+	const overlay = read('./features/canvas/CanvasPresentationOverlay.svelte');
+	assert.match(overlay.slice(overlay.indexOf('aria-label={t().canvasPresentationClose}>'), overlay.indexOf('</button>', overlay.indexOf('aria-label={t().canvasPresentationClose}>'))), /<InkuIcon name="btn-close" \/>/);
 	assert.match(PANEL, /\.overview-close \{ position: absolute; top: 12px; right: 12px;/);
 	assert.match(PANEL, /\.overview-close-btn \{ width: 34px; height: 34px;[^}]*border-radius: 50%;/);
 	// the header keeps clear of it

@@ -79,7 +79,7 @@
 				<ul>{#each plan.titles as title}<li>{title}</li>{/each}</ul>
 			{/if}
 			<div class="workpack-actions">
-				<button type="button" class="ghost-btn" disabled={busy} onclick={() => { plan = null; selected = null; error = ''; }}>{t().historyWorkPackClose}</button>
+				<button type="button" class="ghost-btn has-icon" disabled={busy} onclick={() => { plan = null; selected = null; error = ''; }}><InkuIcon name="btn-close" />{t().historyWorkPackClose}</button>
 				<button type="button" disabled={disabled || busy || plan.works === 0} onclick={accept}>{t().historyWorkPackAccept}</button>
 			</div>
 		</section>

@@ -1053,7 +1053,7 @@
 	<div class="history-tools">
 		<div class="history-tool-group">
 			<Tooltip placement="bottom-right" text={t().tooltipHistorySelectAll}>
-				<button class="ghost-btn" onclick={selectAllVisible}>{t().historySelectAll}</button>
+				<button class="ghost-btn has-icon" onclick={selectAllVisible}><InkuIcon name="btn-select-all" />{t().historySelectAll}</button>
 			</Tooltip>
 			<Tooltip placement="bottom-right" text={t().tooltipHistoryClearSelection}>
 				<button class="ghost-btn" onclick={onClearSelection} disabled={selectedHistoryIds.length === 0}>{t().historyClearSelection}</button>
@@ -1103,7 +1103,7 @@
 					disabled={selectedHistoryIds.length === 0}
 					aria-label={t().historyMoveToTrash}
 				>
-					<svg viewBox="2 2 20 20" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 15h10l1-15"></path><path d="M10 10v7"></path><path d="M14 10v7"></path></svg>
+					<InkuIcon name="btn-delete-all" />
 					{#if selectedHistoryIds.length > 0}<span>{selectedHistoryIds.length}</span>{/if}
 				</button>
 				</Tooltip>
@@ -1157,7 +1157,7 @@
 	<div class="history-content" class:has-preview={!!previewItem || previewLoading}>
 	{#if previewItem || previewLoading}
 		<aside class="history-preview" aria-label={t().historyPreviewTitle}>
-			<div class="history-preview-head"><strong>{t().historyPreviewTitle}</strong><button class="ghost-btn" type="button" onclick={() => clearPreview(true)}>{t().closeLabel}</button></div>
+			<div class="history-preview-head"><strong>{t().historyPreviewTitle}</strong><button class="ghost-btn has-icon" type="button" onclick={() => clearPreview(true)}><InkuIcon name="btn-close" />{t().closeLabel}</button></div>
 			{#if previewLoading}<p>{t().historyPreviewLoading}</p>{/if}
 			{#if previewError}<p>{t().historyPreviewUnavailable}</p>{/if}
 			{#if previewItem && !previewLoading && !previewError}
@@ -2196,7 +2196,6 @@
 	/* --action-* is the theme-aware primary pair; var(--fg) with a hardcoded
 	   white label collapses to white-on-white in the dark theme. */
 	.bulk-trash { min-width: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-	.bulk-trash svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 	.bulk-trash:disabled { opacity: .4; cursor: default; }
 	.icon-trash-btn {
 		box-sizing: border-box;

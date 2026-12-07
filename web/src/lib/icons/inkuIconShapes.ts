@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1 and 2026-12-07-rail-v2; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2 and 2026-12-07-extra-v4; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -82,6 +82,16 @@ export const INKU_ICON_SHAPES = {
 	"rail-theme-dark": "<path d=\"M12.7 9.3A4.8 4.8 0 0 1 6.7 3.3a4.8 4.8 0 1 0 6 6Z\" />",
 	"history-expand": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M2.5 10.5h11\" /><path d=\"M6.3 7.6L8 5.8l1.7 1.8\" />",
 	"history-collapse": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M2.5 9.2h11\" /><path d=\"M6.3 5.5L8 7.2l1.7-1.7\" />",
+	"btn-choose-image": "<path d=\"M12.5 8.5V4a1.2 1.2 0 0 0-1.2-1.2H3.7A1.2 1.2 0 0 0 2.5 4v7.6a1.2 1.2 0 0 0 1.2 1.2h4.8\" /><path d=\"M2.8 10.6l2.6-2.6 2 2 1.2-1.2\" /><circle cx=\"5.2\" cy=\"5.6\" r=\"0.85\" fill=\"currentColor\" stroke=\"none\" /><path d=\"M11.7 9.6v3.6M9.9 11.4h3.6\" />",
+	"btn-close": "<path d=\"M4 4l8 8M12 4l-8 8\" />",
+	"btn-save-child": "<path d=\"M3.5 3h7.2L13 5.3V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 .5-1Z\" /><path d=\"M5.5 3v2.8h4.2V3\" /><path d=\"M6.2 9.4h3.6M8 7.6v3.6\" />",
+	"nav-chevron-left": "<path d=\"M10.2 3.2L5.4 8l4.8 4.8\" stroke-width=\"1.8\" />",
+	"nav-chevron-right": "<path d=\"M5.8 3.2L10.6 8l-4.8 4.8\" stroke-width=\"1.8\" />",
+	"btn-select-all": "<rect x=\"2.8\" y=\"4.8\" width=\"8.2\" height=\"8.2\" rx=\"1.2\" /><path d=\"M5.2 9l1.3 1.3 2.5-2.6\" /><path d=\"M5.5 4.8V3.8a1 1 0 0 1 1-1h5.7a1 1 0 0 1 1 1v5.7a1 1 0 0 1-1 1h-1.2\" opacity=\"0.6\" />",
+	"btn-delete-all": "<path d=\"M3 4.8h10M6 4.8V3.6a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.2\" /><path d=\"M4.3 4.8l.6 7.5a1 1 0 0 0 1 .9h4.2a1 1 0 0 0 1-.9l.6-7.5\" /><path d=\"M6.8 7.4v3.4M9.2 7.4v3.4\" />",
+	"nav-arrow-left": "<path d=\"M12.5 8h-9M7.2 4.3L3.5 8l3.7 3.7\" />",
+	"nav-arrow-right": "<path d=\"M3.5 8h9M8.8 4.3L12.5 8l-3.7 3.7\" />",
+	"tab-work": "<rect x=\"2.5\" y=\"2.8\" width=\"11\" height=\"10.4\" rx=\"1.4\" /><rect x=\"4.8\" y=\"5\" width=\"6.4\" height=\"6\" rx=\"0.6\" opacity=\"0.65\" />",
 } as const;
 
 export type InkuIconName = keyof typeof INKU_ICON_SHAPES;

@@ -1010,8 +1010,8 @@ export const ja: LangPack = {
 	historyCollapse: '履歴エリアを仕舞う',
 	historyExpand: '履歴エリアを表示',
 	historyLockedDuringDemo: 'デモ実行中は履歴操作をロックしています',
-	historyNewerPage: (n) => `← 新しい${groupDigits(n)}件`,
-	historyOlderPage: (n) => `古い${groupDigits(n)}件 →`,
+	historyNewerPage: (n) => `新しい${groupDigits(n)}件`,
+	historyOlderPage: (n) => `古い${groupDigits(n)}件`,
 	historyLatest: '最新',
 
 	unsavedRefinementPreviewLabel: '未保存の推敲候補',

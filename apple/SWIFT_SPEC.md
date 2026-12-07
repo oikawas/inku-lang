@@ -1,5 +1,16 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 2b: stars and filters
+
+Brought in line with the stars and filters of the Web's `HistoryStrip.svelte`, `HistoryManager.svelte` and `LineagePanel.svelte` (Build 1595).
+
+- History strip title (`HistoryStripView`): `btn-history` before "History (N) ▸" (5 apart). The joined texts moved inside an `HStack`; "▸" stays a character, as on the Web.
+- Filter buttons (the history strip and the library): the two `filterButton`s became one part, `LibraryFilterButton` (`LibraryPresentation.swift`). The "✓" shown while a filter was on is gone, and the Web's icon stands before the word (5 apart): Starred only has `btn-star` (`btn-star-filled` while on), For revision only has `btn-refine` (the same shape on or off, as on the Web). On is still shown by the button's active face and VoiceOver's "selected". Tooltips and the minimum size (76 × 28 on the strip) are unchanged. The iPhone library's "For revision only" in its "…" menu (a `Toggle`) is a standard part and is unchanged. The Web's share filter has no Swift counterpart and is not added.
+- Stars: the history strip thumbnail's ★ (the 18 plate), the lineage card's ★ (the 22 circle) and the library card's and row's star button (`LibraryWorkMarks`, SF `star` and `star.fill`) became `btn-star` or `btn-star-filled`. The read-only stars in the library's date line and at the iPhone tile's foot (SF `star.fill`) became `btn-star-filled`. Colours (yellow, orange, accent, secondary), plates and circles, VoiceOver names and tooltips are unchanged.
+- Unchanged: the revision marks (`flag.fill`, `pencil.circle`; the Web's "⚑" is a character), the work menus' star items (SF; menus are stage 4b), and the star button of the iPhone's work viewer (`PhoneWorkViewer`; the Web has no such screen).
+- The tooltip table does not move: the Web's count is the same and every marker string remains.
+- Checks: InkuUITests, AppCheck's default set and `--tooltips-leftovers-only`.
+
 ## 2026-12-07 Icons stage 2: the status line, the tabs, the canvas buttons and the presentation view
 
 Brought in line with the Web's `CanvasPanel.svelte`, `StatusLineIcon.svelte`, `CanvasArtworkWorkspace.svelte` and `CanvasPresentationOverlay.svelte` (Build 1595). A view shared by macOS, iPad and iPhone changes alike.

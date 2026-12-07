@@ -1,5 +1,16 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 2b：星と絞り込み
+
+Web の `HistoryStrip.svelte`・`HistoryManager.svelte`・`LineagePanel.svelte`（Build 1595）の星と絞り込みに揃えた。
+
+- 履歴帯の題（`HistoryStripView`）：「履歴 (N) ▸」の前に `btn-history`（間 5）。文字の連結は `HStack` の中に移した。「▸」は Web も文字のまま。
+- 絞り込みのボタン（履歴帯とライブラリ）：2 つの `filterButton` を 1 つの部品 `LibraryFilterButton`（`LibraryPresentation.swift`）にまとめ、オンの時に出していた「✓」を外して、文字の前に Web のアイコンを置いた（間 5）。スターのみは `btn-star`（オンの時は `btn-star-filled`）、推敲マークのみは `btn-refine`（オン・オフで形は変えない。Web も同じ）。オンは今までどおりボタンの面（active）と読み上げの「選択」で示す。吹き出しと最小の大きさ（履歴帯 76 × 28）は今のまま。iPhone のライブラリの「…」メニューの「推敲マークのみ」（`Toggle`）は標準の部品なので変えない。Web の共有の絞り込みは Swift に無く、足さない。
+- 星：履歴帯のサムネイルの ★（18 の板）、系譜のカードの ★（22 の丸）、ライブラリのカード・行の星のボタン（`LibraryWorkMarks`。SF の `star`・`star.fill`）を `btn-star`／`btn-star-filled` にした。ライブラリの日付の行と iPhone のタイルの左下の見るだけの星（SF の `star.fill`）は `btn-star-filled` に。色（黄・橙・accent・secondary）、板と丸、読み上げの名、吹き出しは今のまま。
+- 変えない物：推敲の印（`flag.fill`・`pencil.circle`。Web は文字の「⚑」）、作品のメニューの星の項目（SF。メニューは段 4b）、iPhone の作品の見る画面（`PhoneWorkViewer`）の星のボタン（Web に当たる画面が無い）。
+- 吹き出しの表は動かない（Web の数は同じで、印の文字列も残る）。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 2：ステータスライン・タブ・キャンバスのボタン・プレゼン表示
 
 Web の `CanvasPanel.svelte`・`StatusLineIcon.svelte`・`CanvasArtworkWorkspace.svelte`・`CanvasPresentationOverlay.svelte`（Build 1595）に揃えた。macOS・iPad・iPhone で同じ view は同じに変わる。

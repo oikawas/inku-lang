@@ -680,9 +680,11 @@ struct LibraryView: View {
                 .inkuTooltip(display.tooltip("すべてのページで作品の選択を解除します", serverKey: "tooltipHistoryClearSelection"), placement: .bottom)
             HStack(spacing: 4) {
                 Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
-                filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), isOn: $library.starredOnly,
+                filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
+                             isOn: $library.starredOnly,
                              tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), isOn: $library.revisionOnly,
+                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
+                             isOn: $library.revisionOnly,
                              tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
             }
             .padding(.leading, 10)
@@ -708,16 +710,9 @@ struct LibraryView: View {
         }
     }
 
-    private func filterButton(_ title: String, isOn: Binding<Bool>, tooltip: String) -> some View {
-        Button { isOn.wrappedValue.toggle() } label: {
-            HStack(spacing: 2) {
-                Text("✓").fontWeight(.bold).opacity(isOn.wrappedValue ? 1 : 0)
-                Text(title)
-            }
-        }
-        .buttonStyle(LibraryGhostButtonStyle(active: isOn.wrappedValue))
-        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-        .inkuTooltip(tooltip, placement: .bottom)
+    private func filterButton(_ title: String, icon: InkuIconName, isOn: Binding<Bool>, tooltip: String) -> some View {
+        LibraryFilterButton(title: title, icon: icon, isOn: isOn)
+            .inkuTooltip(tooltip, placement: .bottom)
     }
 
     @ViewBuilder private var selectionActions: some View {
@@ -2436,7 +2431,8 @@ private struct PhoneLibraryRow: View, Equatable {
         return layout {
             Text(date)
             HStack(spacing: 6) {
-                if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
+                // The Web's btn-star-filled (HistoryManager.svelte:1489) in place of the SF star; the revision mark stays.
+                if work.starred { InkuIcon(name: .btnStarFilled).foregroundStyle(Color.yellow) }
                 if forRevision { Image(systemName: "pencil.circle.fill") }
             }
         }
@@ -2472,7 +2468,7 @@ private struct PhoneLibraryTile: View, Equatable {
                 .clipped()
                 .overlay(alignment: .bottomLeading) {
                     HStack(spacing: 3) {
-                        if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
+                        if work.starred { InkuIcon(name: .btnStarFilled).foregroundStyle(Color.yellow) }
                         if forRevision { Image(systemName: "pencil.circle.fill") }
                     }
                     .inkuFont(11).foregroundStyle(.white).shadow(radius: 1.5).padding(4)

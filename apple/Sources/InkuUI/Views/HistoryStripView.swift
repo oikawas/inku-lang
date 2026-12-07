@@ -91,10 +91,14 @@ import SwiftUI
 
     private var headLeft: some View {
         HStack(spacing: 6) {
+            // HistoryStrip.svelte:235: btn-history before the words, 5 apart; "▸" stays a character as on the Web.
             Button { openLibrary() } label: {
-                Text(display.webCopy("historyTitle", fallback: "履歴"))
-                    + Text(" (\(library.total))").fontWeight(.regular).foregroundStyle(.tertiary)
-                    + Text(" ▸")
+                HStack(spacing: 5) {
+                    InkuIcon(name: .btnHistory)
+                    Text(display.webCopy("historyTitle", fallback: "履歴"))
+                        + Text(" (\(library.total))").fontWeight(.regular).foregroundStyle(.tertiary)
+                        + Text(" ▸")
+                }
             }
             .buttonStyle(HistoryTitleButtonStyle())
             .disabled(locked)
@@ -133,26 +137,19 @@ import SwiftUI
     private var filters: some View {
         HStack(spacing: 4) {
             Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
-            filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"),
+            filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
                          isOn: Binding(get: { library.starredOnly }, set: { library.starredOnly = $0 }),
                          tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"),
+            filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
                          isOn: Binding(get: { library.revisionOnly }, set: { library.revisionOnly = $0 }),
                          tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
         }
         .disabled(locked)
     }
 
-    private func filterButton(_ title: String, isOn: Binding<Bool>, tooltip: String) -> some View {
-        Button { isOn.wrappedValue.toggle() } label: {
-            HStack(spacing: 2) {
-                Text("✓").fontWeight(.bold).opacity(isOn.wrappedValue ? 1 : 0)
-                Text(title)
-            }
-        }
-        .buttonStyle(LibraryGhostButtonStyle(active: isOn.wrappedValue, minWidth: 76, minHeight: 28))
-        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-        .inkuTooltip(tooltip)
+    private func filterButton(_ title: String, icon: InkuIconName, isOn: Binding<Bool>, tooltip: String) -> some View {
+        LibraryFilterButton(title: title, icon: icon, isOn: isOn, minWidth: 76, minHeight: 28)
+            .inkuTooltip(tooltip)
     }
 
     private var pageNavigation: some View {
@@ -358,7 +355,8 @@ import SwiftUI
         Button {
             Task { await model.library.toggleStar(work); await library.refresh() }
         } label: {
-            Text("★").inkuFont(13, fixedSizeOutsidePhone: 13 * display.preferences.textScale)
+            // HistoryStrip.svelte:340: btn-star, or btn-star-filled when starred, on the 18pt plate.
+            InkuIcon(name: work.starred ? .btnStarFilled : .btnStar)
                 .foregroundStyle(work.starred ? Color.yellow : Color.secondary)
                 .frame(width: 18, height: 18)
                 .background(.background.opacity(0.85), in: Circle())

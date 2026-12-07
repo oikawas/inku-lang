@@ -204,8 +204,9 @@ struct LibraryWorkMarks: View {
     var body: some View {
         HStack(spacing: spacing) {
             if showStar {
+                // HistoryManager.svelte:1357・1426・1489: btn-star, or btn-star-filled when starred.
                 Button { Task { await library.toggleStar(work) } } label: {
-                    Image(systemName: work.starred ? "star.fill" : "star")
+                    InkuIcon(name: work.starred ? .btnStarFilled : .btnStar)
                         .foregroundStyle(work.starred ? (phone ? Color.yellow : Color.accentColor) : Color.secondary)
                 }
                 .accessibilityLabel(model.display.localized(work.starred ? "スターを外す" : "スターを付ける"))
@@ -366,6 +367,23 @@ enum LibraryChrome {
 }
 
 /// Web `.ghost-btn` at `--btn-sm-*`: 12px, padding 4×10, radius 4, 1px border; `active` is `.ghost-active`.
+/// Web `.history-filter-btn` (HistoryStrip.svelte:245・251, HistoryManager.svelte:1069・1077): the filter's icon before
+/// its word, 5 apart, in place of the "✓" that marked an active filter. The star filter's icon fills while it is on;
+/// the revision filter's stays the same (as on the Web), and the ghost's active face says it is on.
+struct LibraryFilterButton: View {
+    let title: String
+    let icon: InkuIconName
+    @Binding var isOn: Bool
+    var minWidth: CGFloat? = nil
+    var minHeight: CGFloat? = nil
+
+    var body: some View {
+        Button { isOn.toggle() } label: { HStack(spacing: 5) { InkuIcon(name: icon); Text(title) } }
+            .buttonStyle(LibraryGhostButtonStyle(active: isOn, minWidth: minWidth, minHeight: minHeight))
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 struct LibraryGhostButtonStyle: ButtonStyle {
     var active = false
     var minWidth: CGFloat? = nil

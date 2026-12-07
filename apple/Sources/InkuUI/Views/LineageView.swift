@@ -665,8 +665,9 @@ private struct LineageNodeCard: View, Equatable {
                         .accessibilityLabel(label)
                         .disabled(state.mutating || state.browsingLocked)
                     }
+                    // LineagePanel.svelte:862: btn-star, or btn-star-filled when starred, in the 22pt circle.
                     Button { Task { await library.toggleStar(work) } } label: {
-                        Text("★").inkuFont(19).frame(width: 22, height: 22)
+                        InkuIcon(name: work.starred ? .btnStarFilled : .btnStar).frame(width: 22, height: 22)
                             .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
                             .inkuPhoneTarget()
                     }

@@ -61,15 +61,25 @@ public enum ModelMetadataPresentation {
         return entry.speedLabel.flatMap { $0.isEmpty ? nil : $0 } ?? "—"
     }
 
+    /// The money a person pays per use, to the cent (the author, 2026-12-08), as Android's
+    /// `modelCostText`: both purposes always show, one without a cost reads N/A; the 0 the core's
+    /// list gave a cost_free row reads Free with no unit; any other cost is "$" with two decimals,
+    /// rounded half-up from its decimal form (0.0102 → $0.01, 1.1205 → $1.12, a stored 0 → $0.00).
     public static func cost(_ entry: ProviderModelSettings, language: String) -> String {
-        let values = [("LLM", entry.costUSDLLM), ("Vision", entry.costUSDVision)].compactMap { purpose, value -> String? in
-            guard let value, value.isFinite, value >= 0 else { return nil }
-            let dollars = value == 0 ? "$0" : value < 0.0001 ? "<$0.0001" : "$" + String(format: "%.2g", value)
+        [("LLM", entry.costUSDLLM), ("Vision", entry.costUSDVision)].map { purpose, value -> String in
+            guard let value, value.isFinite, value >= 0 else { return purpose + " N/A" }
+            if entry.costFree == true && value == 0 { return purpose + " " + (language == "en" ? "Free" : "無償") }
             let unit = language == "en" ? (purpose == "LLM" ? " per drawing" : " per picture") : (purpose == "LLM" ? "（描画1回）" : "（画像1枚）")
-            return purpose + " " + dollars + unit
-        }
-        // No cost field reads N/A; a 0 (free or local, the author 2026-12-08) reads $0.
-        return values.isEmpty ? "N/A" : values.joined(separator: " / ")
+            return purpose + " " + cents(value) + unit
+        }.joined(separator: " / ")
+    }
+
+    /// "." whatever the user's locale; half-up from the shortest decimal form, as Java's BigDecimal.valueOf.
+    static func cents(_ value: Double) -> String {
+        var exact = Decimal(string: "\(value)", locale: Locale(identifier: "en_US_POSIX")) ?? Decimal(value)
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &exact, 2, .plain)
+        return "$" + String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), NSDecimalNumber(decimal: rounded).doubleValue)
     }
 }
 

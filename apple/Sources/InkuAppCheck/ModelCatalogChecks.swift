@@ -192,11 +192,24 @@ import InkuUI
     guard ModelMetadataPresentation.speed(measured, language: "ja") == "LLM 平均 12.3秒（参考値）",
           ModelMetadataPresentation.speed(measured, language: "en") == "LLM mean 12.3 s (reference)",
           ModelMetadataPresentation.speed(measured, hidden: true, language: "en") == "—",
-          ModelMetadataPresentation.cost(measured, language: "en") == "LLM $0 per drawing / Vision <$0.0001 per picture",
-          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "en") == "N/A",
+          ModelMetadataPresentation.cost(measured, language: "en") == "LLM $0.00 per drawing / Vision $0.00 per picture",
+          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "en") == "LLM N/A / Vision N/A",
+          ModelMetadataPresentation.cost(.init(id: "unknown"), language: "ja") == "LLM N/A / Vision N/A",
+          ModelMetadataPresentation.cost(.init(id: "cents", costUSDLLM: 0.0102, costUSDVision: 1.1205), language: "en")
+            == "LLM $0.01 per drawing / Vision $1.12 per picture",
+          ModelMetadataPresentation.cost(.init(id: "cents", costUSDLLM: 0.0102, costUSDVision: 1.1205), language: "ja")
+            == "LLM $0.01（描画1回） / Vision $1.12（画像1枚）",
+          ModelMetadataPresentation.cost(.init(id: "half-up", costUSDLLM: 1.125, costUSDVision: 0.005), language: "en")
+            == "LLM $1.13 per drawing / Vision $0.01 per picture",
+          ModelMetadataPresentation.cost(.init(id: "subcent", costUSDLLM: 0.004, costUSDVision: 0), language: "ja")
+            == "LLM $0.00（描画1回） / Vision $0.00（画像1枚）",
+          ModelMetadataPresentation.cost(.init(id: "free", costUSDLLM: 0, costUSDVision: 0, costFree: true), language: "en") == "LLM Free / Vision Free",
+          // A free provider's model without a purpose has no cost there (NVIDIA laguna-xs-2.1 reads no pictures).
+          ModelMetadataPresentation.cost(.init(id: "laguna-xs-2.1", costUSDLLM: 0, costFree: true), language: "ja") == "LLM 無償 / Vision N/A",
+          ModelMetadataPresentation.cost(.init(id: "laguna-xs-2.1", costUSDLLM: 0, costFree: true), language: "en") == "LLM Free / Vision N/A",
           ModelMetadataPresentation.supports(measured, purpose: "llm"),
           !ModelMetadataPresentation.supports(measured, purpose: "vision") else {
-        throw CheckFailure.message("Model metadata lost purpose availability, free cost, missing values or mean/reference units")
+        throw CheckFailure.message("Model metadata lost purpose availability, free or cent costs, missing values or mean/reference units")
     }
     // The core's list gives a cost_free provider's models 0 after their labels (the author, 2026-12-08).
     // Swift works the labels out again from its record and saves that record, so the given 0 must not
@@ -220,6 +233,10 @@ import InkuUI
               shown.resolvedLabels.map(\.id) == expectedLabels,
               saved.resolvedLabels.map(\.id) == expectedLabels else {
             throw CheckFailure.message("Model cost disagrees: \(item["name"] as? String ?? "unnamed")")
+        }
+        // An LLM-only model of a free provider, through the core's list: no Vision cost there (the author, 2026-12-08).
+        if providerID == "ollama", ModelMetadataPresentation.cost(shown, language: "en") != "LLM Free / Vision N/A" {
+            throw CheckFailure.message("A free provider's LLM-only model shows \(ModelMetadataPresentation.cost(shown, language: "en"))")
         }
     }
     let noRegisteredModels = ProviderSettings(id: "anthropic", kind: .anthropic, baseURL: endpoint, models: [])

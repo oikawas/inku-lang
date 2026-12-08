@@ -2,13 +2,14 @@
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
+	import { exportSettings } from '$lib/features/export/settings.svelte';
 	import AnimationExportFields from '$lib/features/export/AnimationExportFields.svelte';
 	import type { ExportTemplate } from '$lib/exportTemplates';
 	import type { AnimationExportSettings } from '$lib/animationExport';
 	import type { CardExportSettings } from '$lib/cardExport';
 	import './export-settings.css';
 
-	type ExportSection = 'destination' | 'png' | 'animation' | 'card';
+	type ExportSection = 'destination' | 'png' | 'animation' | 'card' | 'watermark';
 	type TemplateDraft = Pick<ExportTemplate, 'name' | 'description' | 'y_px'>;
 
 	type Props = {
@@ -92,6 +93,7 @@
 				<button type="button" aria-pressed={activeSection === 'png'} class:active={activeSection === 'png'} onclick={() => (activeSection = 'png')}>{t().settingsExportNavPng}</button>
 				<button type="button" aria-pressed={activeSection === 'animation'} class:active={activeSection === 'animation'} onclick={() => (activeSection = 'animation')}>{t().settingsExportNavAnimation}</button>
 				<button type="button" aria-pressed={activeSection === 'card'} class:active={activeSection === 'card'} onclick={() => (activeSection = 'card')}>{t().settingsExportNavCard}</button>
+				<button type="button" aria-pressed={activeSection === 'watermark'} class:active={activeSection === 'watermark'} onclick={() => (activeSection = 'watermark')}>{t().settingsExportNavWatermark}</button>
 			</nav>
 
 			{#if activeSection === 'destination'}
@@ -212,6 +214,79 @@
 					<label class="setting-toggle">
 						<input type="checkbox" checked={cardExportSettings.seal} onchange={(event) => (cardExportSettings = { ...cardExportSettings, seal: event.currentTarget.checked })} />
 						<span>{t().settingsCardSeal}</span>
+					</label>
+				</div>
+			</div>
+			{/if}
+			{#if activeSection === 'watermark'}
+			<div class="popover-group export-pane">
+				<div class="popover-group-label">{t().settingsWatermarkTitle}</div>
+				<div class="db-test-result">{t().settingsWatermarkDescription}</div>
+				<div class="export-scope-note">{t().settingsExportDefaultScope}</div>
+				<div class="animation-settings-grid">
+					<label class="setting-toggle">
+						<input
+							type="checkbox"
+							checked={exportSettings.watermark.enabled}
+							onchange={(e) => (exportSettings.watermark = { ...exportSettings.watermark, enabled: e.currentTarget.checked })}
+						/>
+						<span>{t().settingsWatermarkEnabled}</span>
+					</label>
+					<label class="setting-toggle">
+						<input
+							type="checkbox"
+							disabled={!exportSettings.watermark.enabled}
+							checked={exportSettings.watermark.include_render_hash}
+							onchange={(e) => (exportSettings.watermark = { ...exportSettings.watermark, include_render_hash: e.currentTarget.checked })}
+						/>
+						<span>{t().settingsWatermarkIncludeRenderHash}</span>
+					</label>
+					<label class="setting-toggle">
+						<input
+							type="checkbox"
+							disabled={!exportSettings.watermark.enabled}
+							checked={exportSettings.watermark.include_work_id}
+							onchange={(e) => (exportSettings.watermark = { ...exportSettings.watermark, include_work_id: e.currentTarget.checked })}
+						/>
+						<span>{t().settingsWatermarkIncludeWorkId}</span>
+					</label>
+					<label class="setting-toggle">
+						<input
+							type="checkbox"
+							disabled={!exportSettings.watermark.enabled}
+							checked={exportSettings.watermark.include_created_at}
+							onchange={(e) => (exportSettings.watermark = { ...exportSettings.watermark, include_created_at: e.currentTarget.checked })}
+						/>
+						<span>{t().settingsWatermarkIncludeCreatedAt}</span>
+					</label>
+					<label class="setting-toggle">
+						<input
+							type="checkbox"
+							disabled={!exportSettings.watermark.enabled}
+							checked={exportSettings.watermark.include_export_kind}
+							onchange={(e) => (exportSettings.watermark = { ...exportSettings.watermark, include_export_kind: e.currentTarget.checked })}
+						/>
+						<span>{t().settingsWatermarkIncludeExportKind}</span>
+					</label>
+					<label class="setting-toggle">
+						<input
+							type="checkbox"
+							disabled={!exportSettings.watermark.enabled}
+							checked={exportSettings.watermark.visible}
+							onchange={(e) => (exportSettings.watermark = { ...exportSettings.watermark, visible: e.currentTarget.checked })}
+						/>
+						<span>{t().settingsWatermarkVisible}</span>
+					</label>
+					<label>
+						<span>{t().settingsWatermarkAuthorLabel}</span>
+						<input
+							type="text"
+							maxlength="120"
+							disabled={!exportSettings.watermark.enabled}
+							value={exportSettings.watermark.author}
+							placeholder={t().settingsWatermarkAuthorPlaceholder}
+							oninput={(e) => (exportSettings.watermark = { ...exportSettings.watermark, author: e.currentTarget.value })}
+						/>
 					</label>
 				</div>
 			</div>

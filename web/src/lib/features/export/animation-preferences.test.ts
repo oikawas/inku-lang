@@ -21,6 +21,7 @@ test('animation defaults and last-used settings follow the signed-in user', asyn
 			.replace("'$lib/animationExport'", JSON.stringify(new URL('../../animationExport.ts', import.meta.url).href))
 			.replace("'$lib/cardExport'", stub('export const DEFAULT_CARD_EXPORT_SETTINGS = {}; export const parseCardExportSettings = () => ({});'))
 			.replace("'$lib/clipboardExport'", stub('export const DEFAULT_CLIPBOARD_EXPORT_SETTINGS = {}; export const parseClipboardExportSettings = () => ({});'))
+			.replace("'$lib/watermarkExport'", stub('export const DEFAULT_WATERMARK_SETTINGS = {}; export const parseWatermarkSettings = () => ({});'))
 			.replace("'$lib/features/persisted-settings'", stub('export const registerPersistedSetting = () => {};'));
 		const javascript = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } }).outputText;
 		const compiled = compileModule(javascript, { filename: 'export-settings.svelte.js', generate: 'client' }).js.code

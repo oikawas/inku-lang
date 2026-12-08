@@ -3,15 +3,25 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import base64
 from copy import deepcopy
 import hashlib
 import json
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from ...animation_export import build_animation, build_layer_animation
-from ...card_export import build_card
+from ...card_export import FONT_PATH, build_card
+from ...watermark import (
+    apply_png_watermark,
+    apply_svg_watermark,
+    context_from_history_row,
+    normalize_watermark_settings,
+    read_watermark,
+    stamp_png_capture_date,
+    user_watermark_settings,
+)
 from ...workpack_export import MAX_PACK, export_workpack_view
 from ...workpack_import import import_workpack, plan_workpack, read_workpack
 from ...limits import limits_as_dict
@@ -199,6 +209,42 @@ class CardExportBody(BaseModel):
         le=4096,
         description="Height of the card's bitmap in pixels, from 256 to 4096. Omit to keep the card's own size (1080 wide, as tall as the work's shape needs).",
     )
+    watermark: dict[str, Any] | None = Field(
+        default=None,
+        description="Optional watermark settings override; omits to use the signed-in user's watermark settings.",
+    )
+
+
+class PngExportBody(BaseModel):
+    id: str | None = Field(default=None, description="Id of a saved work to export.")
+    svg: str | None = Field(default=None, description="Raw SVG document when exporting an unsaved work.")
+    height: int = Field(default=1080, ge=16, le=16384, description="Target PNG height in pixels.")
+    transparent: bool = Field(default=False, description="When false, composites onto a white ground.")
+    utc_offset_minutes: int = Field(default=0, ge=-1439, le=1439, description="Caller UTC offset in minutes for EXIF capture date.")
+    export_kind: str = Field(default="png", max_length=40, description="Export kind label (e.g. png, clipboard).")
+    watermark: dict[str, Any] | None = Field(default=None, description="Optional watermark settings override.")
+
+
+class SvgExportBody(BaseModel):
+    id: str | None = Field(default=None, description="Id of a saved work to export.")
+    svg: str | None = Field(default=None, description="Raw SVG document when exporting an unsaved work.")
+    profile: str = Field(default="display", description="SVG output profile: display / editable / compat / live.")
+    description: str | None = Field(default=None, description="Optional description text to embed in <desc> for display profile.")
+    watermark: dict[str, Any] | None = Field(default=None, description="Optional watermark settings override.")
+
+
+class WatermarkPngBody(BaseModel):
+    png_base64: str = Field(description="Base64-encoded PNG bytes to stamp with core's electronic watermark.")
+    id: str | None = Field(default=None, description="Optional saved work id for watermark context.")
+    render_hash: str | None = Field(default=None, description="Optional render hash when no saved work id is given.")
+    created_at_ms: int | None = Field(default=None, description="Optional creation timestamp in epoch milliseconds.")
+    export_kind: str = Field(default="png", max_length=40, description="Export kind label (e.g. png, contact_sheet).")
+    watermark: dict[str, Any] | None = Field(default=None, description="Optional watermark settings override.")
+
+
+class WatermarkReadBody(BaseModel):
+    svg: str | None = Field(default=None, description="SVG text to inspect for an inku watermark.")
+    png_base64: str | None = Field(default=None, description="Base64-encoded PNG bytes to inspect for an inku watermark.")
 
 
 class HistoryMarks(BaseModel):
@@ -552,6 +598,16 @@ def api_history_export_card(
                 seal=body.seal,
                 pixel_height=body.height,
             )
+            wm_settings = (
+                normalize_watermark_settings(body.watermark)
+                if body.watermark is not None
+                else user_watermark_settings(actor)
+            )
+            payload, _, _ = apply_png_watermark(
+                payload,
+                settings=wm_settings,
+                context=context_from_history_row(item, export_kind="card"),
+            )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -564,6 +620,218 @@ def api_history_export_card(
             "Cache-Control": "no-store",
         },
     )
+
+
+def _with_white_svg_background(svg: str) -> str:
+    match = re.search(r"<svg\b[^>]*>", svg, flags=re.IGNORECASE)
+    if not match:
+        return svg
+    insert_at = match.end()
+    rect = '<rect x="-100%" y="-100%" width="300%" height="300%" fill="#ffffff"/>'
+    return svg[:insert_at] + rect + svg[insert_at:]
+
+
+def _inject_svg_desc(svg: str, description: str) -> str:
+    cleaned = description.strip()
+    if not cleaned:
+        return svg
+    escaped = cleaned.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    if re.search(r"<desc\b[^>]*>[\s\S]*?</desc>", svg, flags=re.IGNORECASE):
+        return re.sub(r"<desc\b[^>]*>[\s\S]*?</desc>", f"<desc>{escaped}</desc>", svg, count=1, flags=re.IGNORECASE)
+    match = re.search(r"<svg\b[^>]*>", svg, flags=re.IGNORECASE)
+    if not match:
+        return svg
+    insert_at = match.end()
+    return svg[:insert_at] + f"<desc>{escaped}</desc>" + svg[insert_at:]
+
+
+@router.post("/api/history/export-svg", summary="Export a work as SVG with core watermark")
+def api_history_export_svg(
+    body: SvgExportBody,
+    actor: dict = Depends(_current_user),
+) -> Response:
+    """Export a saved or unsaved work's SVG with core's electronic watermark applied."""
+    svg_profile = _validated_svg_profile(body.profile)
+    item: dict | None = None
+    if body.id:
+        items = _db.get_items(actor["id"], [body.id])
+        if not items:
+            raise HTTPException(status_code=404, detail="history item not found")
+        item = items[0]
+        if body.svg:
+            svg = body.svg
+        elif svg_profile == "display":
+            svg = str(item.get("svg") or "")
+        else:
+            score = item.get("score") or {}
+            if score.get("version") in _COMPACT_SCORE_VERSIONS:
+                from ...pipeline_runtime import get_service
+
+                svg = get_service().replay_for(
+                    actor["id"],
+                    {
+                        "score": score,
+                        "svg_profile": svg_profile,
+                        "catalog_id": item.get("catalog_id") or item.get("render_color_catalog_id"),
+                        "render_seed": item.get("render_seed"),
+                        "composition_seed": item.get("composition_seed"),
+                        "wild": bool(item.get("render_wild")),
+                    },
+                    item,
+                )["svg"]
+            else:
+                svg, _, _, _ = _render_score_svg(
+                    score,
+                    owner=actor["id"],
+                    catalog_id=item.get("catalog_id") or item.get("render_color_catalog_id"),
+                    svg_profile=svg_profile,
+                    render_seed=item.get("render_seed"),
+                    composition_seed=item.get("composition_seed"),
+                    wild=bool(item.get("render_wild")),
+                    work=item,
+                )
+    elif body.svg:
+        svg = body.svg
+    else:
+        raise HTTPException(status_code=400, detail="either id or svg is required")
+
+    if not svg:
+        raise HTTPException(status_code=409, detail="this work has no SVG")
+    if svg_profile == "display" and body.description:
+        svg = _inject_svg_desc(svg, body.description)
+
+    wm_settings = (
+        normalize_watermark_settings(body.watermark)
+        if body.watermark is not None
+        else user_watermark_settings(actor)
+    )
+    svg, _, _ = apply_svg_watermark(
+        svg,
+        settings=wm_settings,
+        context=context_from_history_row(item, export_kind="svg"),
+        allow_visible=True,
+    )
+    return Response(
+        content=svg,
+        media_type="image/svg+xml; charset=utf-8",
+        headers={
+            "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/api/history/export-png", summary="Export a work as PNG with core watermark")
+def api_history_export_png(
+    body: PngExportBody,
+    actor: dict = Depends(_current_user),
+) -> Response:
+    """Rasterize a saved or unsaved work to PNG via core resvg, capture-date stamp, and watermark."""
+    from inku_analysis.rasterizer import svg_to_png
+
+    item: dict | None = None
+    if body.id:
+        items = _db.get_items(actor["id"], [body.id])
+        if not items:
+            raise HTTPException(status_code=404, detail="history item not found")
+        item = items[0]
+        svg = str(item.get("svg") or "")
+    elif body.svg:
+        svg = body.svg
+    else:
+        raise HTTPException(status_code=400, detail="either id or svg is required")
+
+    if not svg:
+        raise HTTPException(status_code=409, detail="this work has no SVG")
+
+    wm_settings = (
+        normalize_watermark_settings(body.watermark)
+        if body.watermark is not None
+        else user_watermark_settings(actor)
+    )
+    wm_context = context_from_history_row(item, export_kind=body.export_kind)
+    render_svg = svg if body.transparent else _with_white_svg_background(svg)
+    if wm_settings.get("enabled") and wm_settings.get("visible"):
+        render_svg, _, _ = apply_svg_watermark(
+            render_svg,
+            settings=wm_settings,
+            context=wm_context,
+            allow_visible=True,
+        )
+    try:
+        with _render_capacity(actor["id"]):
+            png_bytes = svg_to_png(render_svg, height=body.height, font_files=[str(FONT_PATH)])
+            epoch_ms = (
+                int(item["at"])
+                if item is not None and isinstance(item.get("at"), (int, float))
+                else int(datetime.now(timezone.utc).timestamp() * 1000)
+            )
+            png_bytes = stamp_png_capture_date(
+                png_bytes,
+                epoch_ms=epoch_ms,
+                utc_offset_minutes=body.utc_offset_minutes,
+            )
+            png_bytes, _, _ = apply_png_watermark(
+                png_bytes,
+                settings=wm_settings,
+                context=wm_context,
+            )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/api/history/watermark-png", summary="Apply core watermark to PNG bytes")
+def api_history_watermark_png(
+    body: WatermarkPngBody,
+    actor: dict = Depends(_current_user),
+) -> Response:
+    """Apply core's electronic watermark chunks to PNG bytes (e.g. contact sheets)."""
+    try:
+        raw = base64.b64decode(body.png_base64, validate=True)
+    except Exception as error:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="invalid png_base64") from error
+
+    item: dict | None = None
+    if body.id:
+        items = _db.get_items(actor["id"], [body.id])
+        if items:
+            item = items[0]
+    ctx = context_from_history_row(item, export_kind=body.export_kind)
+    if body.render_hash and "render_hash" not in ctx:
+        ctx["render_hash"] = body.render_hash
+    if body.created_at_ms is not None and "created_at_ms" not in ctx:
+        ctx["created_at_ms"] = body.created_at_ms
+
+    wm_settings = (
+        normalize_watermark_settings(body.watermark)
+        if body.watermark is not None
+        else user_watermark_settings(actor)
+    )
+    stamped, _, _ = apply_png_watermark(raw, settings=wm_settings, context=ctx)
+    return Response(content=stamped, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/history/watermark-read", summary="Read and verify an inku watermark")
+def api_history_watermark_read(
+    body: WatermarkReadBody,
+    actor: dict = Depends(_current_user),
+) -> dict:
+    """Read and verify an electronic watermark from SVG text or base64 PNG bytes via core."""
+    del actor
+    if body.svg is not None:
+        return read_watermark(svg=body.svg)
+    if body.png_base64 is not None:
+        try:
+            raw = base64.b64decode(body.png_base64, validate=True)
+        except Exception as error:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail="invalid png_base64") from error
+        return read_watermark(png=raw)
+    raise HTTPException(status_code=400, detail="either svg or png_base64 is required")
 
 
 # A year, and immutable: a saved work's SVG never changes, so neither does the
@@ -825,6 +1093,7 @@ def api_composition_theses(body: CompositionThesesBody, actor: dict = Depends(_c
 def api_history_svg(
     item_id: Annotated[str, Path(description="Id of the work.")],
     profile: str = Query(default="display", description="SVG output profile: display / editable / compat / live"),
+    watermark: bool = Query(default=False, description="When true, applies core's electronic watermark for export."),
     actor: dict = Depends(_current_user),
     request: Request = None,
 ) -> Response:
@@ -836,13 +1105,13 @@ def api_history_svg(
     The display profile answers 304 when If-None-Match carries the work's current ETag.
     """
     svg_profile = _validated_svg_profile(profile)
-    if svg_profile == "display" and request is not None and request.headers.get("if-none-match"):
+    if svg_profile == "display" and not watermark and request is not None and request.headers.get("if-none-match"):
         render_hash = _db.readable_history_render_hash(actor["id"], item_id)
         if render_hash:
             etag = _artwork_etag(render_hash, "display")
             if request.headers["if-none-match"] == etag:
                 return Response(status_code=304, headers={"ETag": etag, "Cache-Control": _THUMB_CACHE_CONTROL})
-    if svg_profile == "display":
+    if svg_profile == "display" and not watermark:
         # The saved SVG and its validator are all the display profile returns.
         item = _db.readable_history_fields(actor["id"], item_id, ("svg", "render_hash"))
         if not item:
@@ -903,8 +1172,17 @@ def api_history_svg(
             raise HTTPException(status_code=422, detail=str(e)) from e
         except Exception as e:  # noqa: BLE001
             raise _unexpected_http_error("history svg render", 500) from e
+    if watermark:
+        svg, _, _ = apply_svg_watermark(
+            svg,
+            settings=user_watermark_settings(actor),
+            context=context_from_history_row(item, export_kind="svg"),
+            allow_visible=True,
+        )
     headers = {"Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"}
-    if svg_profile == "display" and item.get("render_hash"):
+    if watermark:
+        headers["Cache-Control"] = "no-store"
+    elif svg_profile == "display" and item.get("render_hash"):
         headers.update({"ETag": _artwork_etag(item["render_hash"], "display"), "Cache-Control": _THUMB_CACHE_CONTROL})
     return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers=headers)
 

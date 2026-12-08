@@ -94,7 +94,7 @@
 	import { imageProvenanceSettings } from '$lib/features/image-provenance/settings.svelte';
 	import { downloadCard, fetchCardPng } from '$lib/cardExport';
 	import { browserClipboardEnvironment, ClipboardCopyRefused, clipboardUnavailableReason, writePngToClipboard } from '$lib/clipboardExport';
-	import { rasterizeSvgToPng } from '$lib/features/export/download';
+	import { fetchWatermarkedPng } from '$lib/watermarkExport';
 	import { createModelInspection } from '$lib/features/model-inspection/state.svelte';
 	import { resultLogSettings } from '$lib/features/result-log/settings.svelte';
 	import { batchFailureReportStore } from '$lib/features/batch/failure-report.svelte';
@@ -2354,9 +2354,17 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			if (!id) throw new ClipboardCopyRefused(t().clipboardNeedsSavedWork);
 			png = fetchCardPng(apiFetch, id, exportSettings.card, height);
 		} else {
+			const id = work.displayedHistoryItem?.id ?? work.result?.history_id ?? null;
 			const svg = work.result?.svg;
-			if (!svg) throw new Error(t().clipboardCopyFailed);
-			png = rasterizeSvgToPng(svg, height, getCanvasAspectOption(effectiveCanvasAspectId()), false);
+			if (!id && !svg) throw new Error(t().clipboardCopyFailed);
+			png = fetchWatermarkedPng(apiFetch, {
+				id,
+				svg: id ? null : svg,
+				height,
+				transparent: false,
+				export_kind: 'clipboard',
+				watermark: exportSettings.watermark
+			});
 		}
 		await writePngToClipboard(png);
 	}

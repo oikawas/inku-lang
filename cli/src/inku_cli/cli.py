@@ -43,6 +43,12 @@ from inku_analysis.rasterizer import (
     rasterizer_info,
     svg_to_png,
 )
+from .watermark import (
+    apply_png_watermark,
+    apply_svg_watermark,
+    read_watermark,
+    watermark_settings_from_args,
+)
 
 SESSION_COOKIE_NAME = "inku_session"
 
@@ -3745,7 +3751,11 @@ def command_export_card(args: argparse.Namespace) -> int:
     client = _configured_client(args, config)
     items = _fetch_all_history(client)
     item = _resolve_history_hash(items, args.hash)
-    payload = {"id": item["id"], "seal": not args.no_seal}
+    payload = {
+        "id": item["id"],
+        "seal": not args.no_seal,
+        "watermark": watermark_settings_from_args(args),
+    }
     raw, _ = client.request_raw(
         "POST", "/api/history/export-card", data=payload, headers={"Accept": "image/png"}
     )
@@ -3875,7 +3885,20 @@ def command_history_png(args: argparse.Namespace) -> int:
     svg = str(item.get("svg") or "")
     if not svg.strip():
         raise CliError(f"work {item.get('id')} has no saved SVG")
-    png = _rasterize_png(svg, **_svg_long_edge_size(svg, args.size))
+    wm_settings = watermark_settings_from_args(args)
+    wm_context = {
+        "render_hash": item.get("render_hash"),
+        "work_id": item.get("id"),
+        "created_at_ms": item.get("at"),
+        "export_kind": "png",
+    }
+    render_svg = svg
+    if wm_settings.get("enabled") and wm_settings.get("visible"):
+        render_svg, _, _ = apply_svg_watermark(
+            render_svg, settings=wm_settings, context=wm_context, allow_visible=True
+        )
+    png = _rasterize_png(render_svg, **_svg_long_edge_size(svg, args.size))
+    png, _, _ = apply_png_watermark(png, settings=wm_settings, context=wm_context)
     out = Path(args.out)
     # A trailing separator means a directory even when it does not exist yet,
     # as for export-card.
@@ -3894,6 +3917,20 @@ def command_history_png(args: argparse.Namespace) -> int:
             "png_rasterizer": rasterizer_info(),
         }
     )
+    return 0
+
+
+def command_watermark_inspect(args: argparse.Namespace) -> int:
+    """Read and verify an inku electronic watermark from an SVG or PNG file."""
+    path = Path(args.path)
+    if not path.is_file():
+        raise CliError(f"file not found: {path}")
+    raw = path.read_bytes()
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        info = read_watermark(png=raw)
+    else:
+        info = read_watermark(svg=raw.decode("utf-8", errors="replace"))
+    _print_json({"path": str(path), **info})
     return 0
 
 
@@ -4774,6 +4811,38 @@ def command_version(args: argparse.Namespace) -> int:
     })
     return 0
 
+def _add_watermark_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--no-watermark",
+        action="store_true",
+        help="omit the core electronic watermark metadata on export",
+    )
+    parser.add_argument(
+        "--watermark-visible",
+        action="store_true",
+        help="also draw a subtle corner signature on the exported picture",
+    )
+    parser.add_argument(
+        "--watermark-author",
+        help="optional author name to include in the watermark",
+    )
+    parser.add_argument(
+        "--watermark-include-work-id",
+        action="store_true",
+        help="include the instance work UUID in the watermark payload (off by default)",
+    )
+    parser.add_argument(
+        "--watermark-include-created-at",
+        action="store_true",
+        help="include the saved UTC timestamp in the watermark payload (off by default)",
+    )
+    parser.add_argument(
+        "--watermark-include-export-kind",
+        action="store_true",
+        help="include the export kind label in the watermark payload (off by default)",
+    )
+
+
 def _add_common_server_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--base-url", default=None, help=f"inku API base URL (default: {DEFAULT_BASE_URL})")
     parser.add_argument(
@@ -5239,6 +5308,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=1024,
         help="pixels on the longer side, at least 64 (default: 1024)",
     )
+    _add_watermark_args(history_png)
     history_png.set_defaults(func=command_history_png)
 
     # No _add_common_server_args here: `history` itself already carries them,
@@ -5293,7 +5363,15 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="leave the small `inku` mark off the sheet; it is printed by default",
     )
+    _add_watermark_args(export_card)
     export_card.set_defaults(func=command_export_card)
+
+    watermark_inspect = subparsers.add_parser(
+        "watermark-inspect",
+        help="read and verify the inku electronic watermark embedded in an SVG or PNG file",
+    )
+    watermark_inspect.add_argument("path", help="path to an SVG or PNG file")
+    watermark_inspect.set_defaults(func=command_watermark_inspect)
 
     api_command = subparsers.add_parser(
         "api",

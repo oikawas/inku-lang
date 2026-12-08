@@ -1,5 +1,5 @@
-import { getCanvasAspectOption, type CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
-import { withPngCaptureDate } from '$lib/pngMetadata';
+import { type CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
+import { DEFAULT_WATERMARK_SETTINGS, fetchWatermarkedPng, fetchWatermarkedSvg } from '$lib/watermarkExport';
 import { exportSettings } from './settings.svelte';
 import { downloadFolderSettings } from './download-folder.svelte';
 import { saveBlob, type SaveOutcome } from './save-target';
@@ -90,7 +90,18 @@ export function createExportActions(deps: ExportDeps) {
 			if (!r.ok) throw await deps.apiError(r);
 			svg = await r.text();
 		}
-		const outcome = await triggerDownload(new Blob([svg], { type: 'image/svg+xml' }), deps.exportFilename(profile === 'display' ? 'svg' : `${profile}.svg`));
+		if (exportSettings.watermark?.enabled) {
+			svg = await fetchWatermarkedSvg(deps.apiFetch, {
+				id: displayedHistoryItem?.id ?? null,
+				svg,
+				profile: 'display',
+				watermark: exportSettings.watermark
+			});
+		}
+		const outcome = await triggerDownload(
+			new Blob([svg], { type: 'image/svg+xml' }),
+			deps.exportFilename(profile === 'display' ? 'svg' : `${profile}.svg`)
+		);
 		deps.onSaved?.(outcome);
 		return outcome;
 	}
@@ -98,15 +109,15 @@ export function createExportActions(deps: ExportDeps) {
 	async function downloadPNG(size: number) {
 		const result = deps.result();
 		if (!result) return;
-		const aspect = getCanvasAspectOption(deps.effectiveCanvasAspectId());
-		const png = await rasterizeSvgToPng(result.svg, size, aspect, exportSettings.pngAlphaWhite);
-		// Stamp the artwork's own generation time, not the download time. Read
-		// through the getters after the rasterisation, which is asynchronous.
-		const generatedAt = deps.displayedHistoryItem()?.at ?? deps.result()?.history_at ?? Date.now();
-		const stamped = await withPngCaptureDate(png, new Date(generatedAt));
-		// Saved before the report, not inside its argument list: an optional call
-		// skips its arguments when there is no reporter, and the saved-work menu
-		// passes none, so the file never left the page.
+		const displayedHistoryItem = deps.displayedHistoryItem();
+		const stamped = await fetchWatermarkedPng(deps.apiFetch, {
+			id: displayedHistoryItem?.id ?? null,
+			svg: displayedHistoryItem?.id ? null : result.svg,
+			height: size,
+			transparent: exportSettings.pngAlphaWhite,
+			export_kind: 'png',
+			watermark: exportSettings.watermark ?? DEFAULT_WATERMARK_SETTINGS
+		});
 		const outcome = await triggerDownload(stamped, deps.exportFilename('png', size));
 		deps.onSaved?.(outcome);
 		return outcome;

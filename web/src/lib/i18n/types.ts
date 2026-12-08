@@ -1306,6 +1306,17 @@ export interface LangPack {
 	settingsNavUsers: string;
 	settingsNavUnreadWords: string;
 	settingsCardSeal: string;
+	settingsExportNavWatermark: string;
+	settingsWatermarkTitle: string;
+	settingsWatermarkDescription: string;
+	settingsWatermarkEnabled: string;
+	settingsWatermarkIncludeRenderHash: string;
+	settingsWatermarkIncludeWorkId: string;
+	settingsWatermarkIncludeCreatedAt: string;
+	settingsWatermarkIncludeExportKind: string;
+	settingsWatermarkAuthorLabel: string;
+	settingsWatermarkAuthorPlaceholder: string;
+	settingsWatermarkVisible: string;
 	settingsMascotIncu: string;
 	settingsMascotYuragi: string;
 	settingsPngAlpha: string;

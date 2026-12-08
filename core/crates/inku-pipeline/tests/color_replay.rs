@@ -19,6 +19,7 @@ use inku_pipeline::colors::{
     ColorsContext, ColorsInput, LawsHandoff, PrintedPlan, build_colors_prompt, paint_colors,
 };
 use inku_pipeline::core_boundary::{ResolvedPaletteColorDto, ResolvedPaletteDto};
+use inku_pipeline::laws::ScoreLimits;
 use inku_pipeline::prompts::PromptLimits;
 use inku_score::{Color, Score, ScoreErrorPolicy};
 use serde_json::{Value, json};
@@ -31,6 +32,13 @@ const LIMITS: PromptLimits = PromptLimits {
     max_catalog_serialized_bytes: 32768,
     max_source_bytes: 8192,
     max_response_bytes: 16384,
+};
+
+/// The prototype's limits of the Score the stage leaves, which its recorded
+/// answers were checked against (a run takes its host's, `ScoreLimits::of`).
+const PROTOTYPE_LIMITS: ScoreLimits = ScoreLimits {
+    max_instructions: 60,
+    max_marks: 380,
 };
 
 fn count(item: &Value, key: &str) -> usize {
@@ -125,6 +133,7 @@ fn paints_the_recorded_answers_again() {
             error_policy: ScoreErrorPolicy::OmitAndContinue,
             description,
             plugins: &[],
+            limits: PROTOTYPE_LIMITS,
         });
         let row = match context {
             None => json!({"id": item["id"], "state": "no_context"}),

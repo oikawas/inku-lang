@@ -26,8 +26,9 @@ use inku_ddl::{
 };
 use inku_pipeline::core_boundary::{CompilerOptions, compile_committed};
 use inku_pipeline::laws::{
-    Chosen, ComposedPlan, LAWS_PROMPT_ID, LawsContext, Refusal, apply_laws_without_count_rule,
-    build_laws_prompt, choose_laws, laws_response_schema, off_canvas,
+    Chosen, ComposedPlan, LAWS_PROMPT_ID, LawsContext, Refusal, ScoreLimits,
+    apply_laws_without_count_rule, build_laws_prompt, choose_laws, laws_response_schema,
+    off_canvas,
 };
 use inku_pipeline::prompts::{LlmStage, PromptLimits, work_plan_plugins};
 use serde::Deserialize;
@@ -176,6 +177,7 @@ fn context(
         &case.composed,
         compiler.host.palette(),
         compiler.host.canvas_format_id(),
+        ScoreLimits::of(&compiler),
     )
     .unwrap_or_else(|| panic!("{}: the Score has no layer per sentence", case.id));
     (context, work_plan_plugins(definitions), compiler)
@@ -729,7 +731,7 @@ fn the_tool_refuses_arrangements_it_cannot_lay() {
     assert_eq!(refusal.code, "too_many_instructions", "{refusal:?}");
     assert_eq!(
         refusal.ja,
-        "指示が 71 になり上限 60 を超える。数や回数を小さくするか法則を減らす"
+        "指示が 71 になり上限 64 を超える。数や回数を小さくするか法則を減らす"
     );
 }
 
@@ -972,4 +974,110 @@ fn a_pattern_keeps_the_texture_words_only_with_the_texture() {
             "{id}: {printed}"
         );
     }
+}
+
+/// The laws' limits are the run's, the ones the read-and-draw requests tell the
+/// model: the lesser of the host's hard policy and budget for templates
+/// (`max_instructions`) and marks (the author's decision of 2026-12-08; before,
+/// the constants 60 and 380). The request states them, and the check refuses
+/// with them: seventy-one instructions pass a host of 80 and are refused, with
+/// its number, by a host of 50.
+#[test]
+fn the_laws_take_their_limits_from_the_run() {
+    let fixture = fixture();
+    let definitions = definitions();
+    let answer = json!({
+        "main_law": "B10",
+        "description_counts": [],
+        "laws": {
+            "B10": {"targets": [{"layer": 1, "change": "spacing", "ratio": "0.618", "toward": "right"}]},
+            "B21": {"targets": [{"layer": 1, "hand": "still"}]},
+        },
+        "reason": "（理由）",
+    })
+    .to_string();
+    let mut many = fixture
+        .cases
+        .iter()
+        .find(|case| case.id == "ja-05")
+        .expect("ja-05")
+        .clone();
+    many.source = many.source.replace("点を24個散らす", "点を70個散らす");
+    many.composed.plan.layers[1].count = 70;
+    let with_budget = |templates: u64, marks: u64, hard: bool| {
+        let mut case = many.clone();
+        let mut maxima = vec!["/operational_resource_budget/maximum"];
+        if hard {
+            maxima.push("/hard_resource_policy/budget/maximum");
+        }
+        for maximum in maxima {
+            let maximum = case.compiler.pointer_mut(maximum).expect("a budget");
+            maximum["object_templates"] = json!(templates);
+            maximum["primitive_marks"] = json!(marks);
+        }
+        case
+    };
+    let (shipped, _, compiler) = context(&many, None, &definitions);
+    assert_eq!(
+        ScoreLimits::of(&compiler),
+        ScoreLimits {
+            max_instructions: 64,
+            max_marks: 400
+        }
+    );
+    assert_eq!(shipped.limits(), ScoreLimits::of(&compiler));
+
+    // A lower budget under the hard policy: the request says it, the check
+    // refuses with it.
+    let low = with_budget(50, 390, false);
+    let (narrow, _, compiler) = context(&low, None, &definitions);
+    assert_eq!(
+        ScoreLimits::of(&compiler),
+        ScoreLimits {
+            max_instructions: 50,
+            max_marks: 390
+        }
+    );
+    for (lang, rule) in [
+        ("ja", "6. 1作品の痕は 390、指示は 50 までです。"),
+        (
+            "en",
+            "6. A work holds 390 marks and 50 instructions at most.",
+        ),
+    ] {
+        let prompt = build_laws_prompt(&fixture.placeholder[lang], &narrow, language(lang), LIMITS)
+            .expect("a request");
+        assert!(prompt.system.contains(rule), "{lang}: {}", prompt.system);
+        assert!(!prompt.system.contains("380"), "{lang}");
+    }
+    let refusal =
+        choose(&answer, &narrow, &low.composed).expect_err("seventy-one instructions are refused");
+    assert_eq!(refusal.code, "too_many_instructions", "{refusal:?}");
+    assert_eq!(
+        refusal.ja,
+        "指示が 71 になり上限 50 を超える。数や回数を小さくするか法則を減らす"
+    );
+    assert_eq!(
+        refusal.en,
+        "the laws leave 71 instructions, over the limit of 50; take smaller counts or fewer laws"
+    );
+
+    // A higher budget and hard policy: the same answer passes.
+    let high = with_budget(80, 500, true);
+    let (wide, _, compiler) = context(&high, None, &definitions);
+    assert_eq!(
+        ScoreLimits::of(&compiler),
+        ScoreLimits {
+            max_instructions: 80,
+            max_marks: 500
+        }
+    );
+    let prompt = build_laws_prompt(&fixture.placeholder["ja"], &wide, language("ja"), LIMITS)
+        .expect("a request");
+    assert!(
+        prompt
+            .system
+            .contains("6. 1作品の痕は 500、指示は 80 までです。")
+    );
+    choose(&answer, &wide, &high.composed).expect("seventy-one instructions pass 80");
 }

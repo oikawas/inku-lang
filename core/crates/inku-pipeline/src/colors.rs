@@ -36,8 +36,8 @@ use serde_json::{Map, Value, json};
 use crate::appearance::{Drawing, Look, Painter, Seeds, Shares, lab_of};
 use crate::core_boundary::ResolvedPaletteDto;
 use crate::laws::{
-    self, COLORS, Chosen, ComposedPlan, LawsPrint, Refusal, Units, conform, count_of, layer_number,
-    refusal,
+    self, COLORS, Chosen, ComposedPlan, LawsPrint, Refusal, ScoreLimits, Units, conform, count_of,
+    layer_number, refusal,
 };
 use crate::prompts::{LlmPrompt, LlmStage, PromptError, PromptLimits};
 
@@ -108,9 +108,6 @@ const C9_CAP: f64 = 0.92;
 const C9_NEUTRAL: f64 = 0.25;
 /// B18: the scale is kept between 1/φ² and φ².
 const PHI_SQUARED: f64 = 2.618_033_988_749_895;
-/// The limits a Score the stage leaves keeps (the laws stage's).
-const MAX_INSTRUCTIONS: usize = 60;
-const MAX_MARKS: u64 = 380;
 /// The tool tries every combination of the colors of the layers it decides up
 /// to this many, and decides them one by one past it.
 const SEARCH_LIMIT: usize = 20_000;
@@ -915,6 +912,8 @@ pub struct ColorsContext {
     /// The ground the work had, when this is the work on the ground an answer
     /// chose (2026-10-21).
     ground_from: Option<Color>,
+    /// What the Score the stage leaves may hold (the laws stage's, the host's).
+    limits: ScoreLimits,
 }
 
 /// How a Score is drawn, and how each layer is drawn in each of the nine
@@ -997,6 +996,7 @@ struct ColorsKey {
     error_policy: inku_score::ScoreErrorPolicy,
     description: String,
     plugins: Vec<WorkPlanPlugin>,
+    limits: ScoreLimits,
 }
 
 impl ColorsKey {
@@ -1011,11 +1011,13 @@ impl ColorsKey {
             error_policy: input.error_policy,
             description: input.description.to_owned(),
             plugins: input.plugins.to_vec(),
+            limits: input.limits,
         }
     }
 
     fn is(&self, input: &ColorsInput<'_>) -> bool {
         self.seeds == input.seeds
+            && self.limits == input.limits
             && self.error_policy == input.error_policy
             && self.canvas_format_id == input.canvas_format_id
             && self.description == input.description
@@ -1048,6 +1050,9 @@ pub struct ColorsInput<'a> {
     pub error_policy: inku_score::ScoreErrorPolicy,
     pub description: &'a str,
     pub plugins: &'a [WorkPlanPlugin],
+    /// What the Score the stage leaves may hold: the run's, as the laws stage
+    /// takes them (`ScoreLimits::of`).
+    pub limits: ScoreLimits,
 }
 
 impl ColorsContext {
@@ -1295,6 +1300,7 @@ impl ColorsContext {
             hue_layers: BTreeMap::new(),
             d2_alone: BTreeMap::new(),
             ground_from: None,
+            limits: input.limits,
         };
         context.already = context.find_already();
         (context.feasible, context.hue_layers) = context.find_feasible();
@@ -1339,6 +1345,7 @@ impl ColorsContext {
             hue_layers: BTreeMap::new(),
             d2_alone: self.d2_alone.clone(),
             ground_from: None,
+            limits: self.limits,
         };
         let layers: Vec<usize> = context.layers().collect();
         context.pairs = touching(&layers, &context.colorable, &context.now);
@@ -4517,16 +4524,17 @@ impl<'a> Painting<'a> {
             .iter()
             .map(|layer| marks(self, *layer) * layers_under)
             .sum();
-        if total + added > MAX_MARKS {
+        let max_marks = self.context.limits.max_marks;
+        if total + added > max_marks {
             targets.truncate(1);
             self.note("c7_first_only", targets.first().copied(), None);
             let first = targets.first().map_or(0, |layer| marks(self, *layer));
-            if total + first * layers_under > MAX_MARKS {
+            if total + first * layers_under > max_marks {
                 return Err(refusal(
                     "too_many_marks",
-                    format!("C7: 重ねると痕の上限 {MAX_MARKS} を超える。数の少ない層を選ぶ"),
+                    format!("C7: 重ねると痕の上限 {max_marks} を超える。数の少ない層を選ぶ"),
                     format!(
-                        "C7: the layered copies pass the limit of {MAX_MARKS} marks; choose a layer of fewer marks"
+                        "C7: the layered copies pass the limit of {max_marks} marks; choose a layer of fewer marks"
                     ),
                 ));
             }
@@ -5644,15 +5652,19 @@ impl<'a> Painting<'a> {
     }
 
     fn check_limits(&self) -> Result<(), Refusal> {
+        let ScoreLimits {
+            max_instructions,
+            max_marks,
+        } = self.context.limits;
         let instructions = self.out.score.instructions.len();
-        if instructions > MAX_INSTRUCTIONS {
+        if instructions > max_instructions {
             return Err(refusal(
                 "too_many_instructions",
                 format!(
-                    "指示が {instructions} になり上限 {MAX_INSTRUCTIONS} を超える。重ねる層を減らす"
+                    "指示が {instructions} になり上限 {max_instructions} を超える。重ねる層を減らす"
                 ),
                 format!(
-                    "the colors leave {instructions} instructions, over the limit of {MAX_INSTRUCTIONS}; layer fewer layers"
+                    "the colors leave {instructions} instructions, over the limit of {max_instructions}; layer fewer layers"
                 ),
             ));
         }
@@ -5663,12 +5675,12 @@ impl<'a> Painting<'a> {
             .iter()
             .map(|instruction| u64::from(count_of(instruction)))
             .sum();
-        if marks > MAX_MARKS {
+        if marks > max_marks {
             return Err(refusal(
                 "too_many_marks",
-                format!("痕が {marks} になり上限 {MAX_MARKS} を超える。重ねる層を減らす"),
+                format!("痕が {marks} になり上限 {max_marks} を超える。重ねる層を減らす"),
                 format!(
-                    "the colors leave {marks} marks, over the limit of {MAX_MARKS}; layer fewer layers"
+                    "the colors leave {marks} marks, over the limit of {max_marks}; layer fewer layers"
                 ),
             ));
         }

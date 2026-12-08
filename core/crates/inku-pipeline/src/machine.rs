@@ -2625,6 +2625,7 @@ impl PipelineSnapshot {
             self.config.compiler.host.palette(),
             self.config.compiler.host.canvas_format_id(),
             &crate::prompts::work_plan_plugins(self.config.definitions.iter()),
+            laws::ScoreLimits::of(&self.config.compiler),
         )?;
         Some((context, shortfalls(&compiled)))
     }
@@ -2985,6 +2986,7 @@ impl PipelineSnapshot {
             error_policy: self.config.compiler.error_policy,
             description,
             plugins: &plugins,
+            limits: laws::ScoreLimits::of(&self.config.compiler),
         })
     }
 

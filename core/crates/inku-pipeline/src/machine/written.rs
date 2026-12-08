@@ -367,6 +367,7 @@ impl PipelineSnapshot {
         let ground = CardGround {
             palette: self.config.compiler.host.palette(),
             canvas_format_id: self.config.compiler.host.canvas_format_id(),
+            limits: crate::laws::ScoreLimits::of(&self.config.compiler),
         };
         let compile = |source: &str| {
             ensure_compiled(source);

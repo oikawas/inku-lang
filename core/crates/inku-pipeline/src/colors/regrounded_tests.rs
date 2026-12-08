@@ -13,8 +13,12 @@ use super::{ColorsContext, ColorsInput, LawsHandoff, PrintedPlan, painted};
 fn hex(text: &str) -> String {
     // The aspect tool's `process` field (Score 0.25.0) is absent from every
     // instruction here; drop its Debug text so the digests stay the ones taken
-    // before the field existed.
-    let text = text.replace(", process: None", "");
+    // before the field existed. The same for the context's limits (2026-12-08),
+    // which none of these answers reaches.
+    let text = text.replace(", process: None", "").replace(
+        ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",
+        "",
+    );
     Sha256::digest(text.as_bytes())
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -22,6 +26,11 @@ fn hex(text: &str) -> String {
 }
 
 fn context() -> ColorsContext {
+    let config = crate::focused_flow::config();
+    context_with(crate::laws::ScoreLimits::of(&config.compiler))
+}
+
+fn context_with(limits: crate::laws::ScoreLimits) -> ColorsContext {
     let config = crate::focused_flow::config();
     let fixture: serde_json::Value =
         serde_json::from_str(include_str!("../../tests/data/laws-port-v1.json")).unwrap();
@@ -57,6 +66,7 @@ fn context() -> ColorsContext {
         error_policy: config.compiler.error_policy,
         description: "a quiet scene",
         plugins: &[],
+        limits,
     })
     .expect("a colors context")
 }
@@ -116,3 +126,76 @@ const EXPECTED: [&str; 17] = [
     "f8cb0c8efc09eb58118a0f856c248a45ae05dc0df4dfd1ea77b037421933d9d3",
     "4122e05bc495614290c224f0b6aa7d09f613d5d068def53fde963b03351d89d0",
 ];
+
+/// The stage checks the Score it leaves against the run's limits, the ones the
+/// read-and-draw requests tell the model (the host's `max_instructions` and
+/// marks; the author's decision of 2026-12-08, before the constants 60 and
+/// 380): an answer the run's limits take is refused, with the run's numbers,
+/// when they hold fewer.
+#[test]
+fn the_colors_check_the_runs_limits() {
+    let config = crate::focused_flow::config();
+    let run = crate::laws::ScoreLimits::of(&config.compiler);
+    assert_eq!(
+        run,
+        crate::laws::ScoreLimits {
+            max_instructions: 64,
+            max_marks: 400
+        }
+    );
+    let wide = context();
+    assert_eq!(wide.limits, run);
+    let ((_, hue), layers) = wide
+        .hue_layers
+        .iter()
+        .find(|((law, _), layers)| *law == "D5" && !layers.is_empty())
+        .expect("a hue D5 can take");
+    let answer = json!({
+        "main_law": "D5",
+        "laws": {"D5": {"hue": hue, "layer": layers[0]}},
+        "reason": "a hue",
+    });
+    let (_, out, _) = painted(&answer, &wide).expect("the run's limits take the answer");
+    let instructions = out.score.instructions.len();
+    let marks: u64 = out
+        .score
+        .instructions
+        .iter()
+        .map(|instruction| u64::from(crate::laws::count_of(instruction)))
+        .sum();
+    // Built with fewer instructions, the context's own trials already keep
+    // D5 from the request: none of its values leaves the Score within them.
+    let built = context_with(crate::laws::ScoreLimits {
+        max_instructions: instructions - 1,
+        max_marks: run.max_marks,
+    });
+    assert!(
+        built
+            .hue_layers
+            .iter()
+            .all(|((law, _), layers)| *law != "D5" || layers.is_empty())
+    );
+    // The answer sent all the same is refused by the check, with the numbers.
+    let mut fewer_instructions = wide.clone();
+    fewer_instructions.limits.max_instructions = instructions - 1;
+    let refusal = painted(&answer, &fewer_instructions).expect_err("one instruction too many");
+    assert_eq!(refusal.code, "too_many_instructions", "{refusal:?}");
+    assert_eq!(
+        refusal.ja,
+        format!(
+            "指示が {instructions} になり上限 {} を超える。重ねる層を減らす",
+            instructions - 1
+        )
+    );
+    let mut fewer_marks = wide.clone();
+    fewer_marks.limits.max_marks = marks - 1;
+    let refusal = painted(&answer, &fewer_marks).expect_err("one mark too many");
+    assert_eq!(refusal.code, "too_many_marks", "{refusal:?}");
+    assert_eq!(
+        refusal.en,
+        format!(
+            "the colors leave {marks} marks, over the limit of {}; layer fewer layers",
+            marks - 1
+        )
+    );
+}

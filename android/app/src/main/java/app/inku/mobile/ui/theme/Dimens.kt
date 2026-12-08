@@ -217,6 +217,14 @@ object Dimens {
     /** 8dp. The dot before a studio header title. */
     val studioHeaderDot: Dp = 8.dp
 
+    // --- Library header -------------------------------------------------
+
+    /** 144dp. The widest the model filter button gets beside the star segment. */
+    val libraryModelFilterMaxWidth: Dp = 144.dp
+
+    /** 360dp. The model filter's menu scrolls beyond this height. */
+    val libraryModelFilterMenuMaxHeight: Dp = 360.dp
+
     // --- Works grid and its scroll handle ---------------------------------
 
     /** 152dp. The narrowest works-grid column; keeps two columns on a Pixel 9. */

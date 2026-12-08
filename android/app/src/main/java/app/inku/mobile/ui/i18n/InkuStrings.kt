@@ -158,6 +158,15 @@ interface InkuStrings {
     /** Web `historyDescriptionNoRecord`, `historyDescriptionModelNoRecord`: the last column's head. */
     val libraryDescriptionNoRecord: String
     val libraryDescriptionModelNoRecord: String
+    /**
+     * Web `historyModelFilterLabel`, `historyModelFilterAll`,
+     * `historyModelFilterChoice` and `tooltipHistoryModelFilter`: the library's
+     * model filter (2026-12-08). "No record" is [libraryDescriptionModelNoRecord].
+     */
+    val libraryModelFilterLabel: String
+    val libraryModelFilterAll: String
+    fun libraryModelFilterChoice(model: String, count: String): String
+    val tooltipLibraryModelFilter: String
     /** Web `historyDescriptionChildOf`: a work showing its ancestor's composition record, by the edge's wording. */
     fun libraryDescriptionChildOf(kind: String): String
     val libraryRefresh: String

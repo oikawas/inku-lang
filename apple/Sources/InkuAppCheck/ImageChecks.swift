@@ -23,7 +23,8 @@ func runImageChecks(realOpus: Bool = false) async throws {
     let reference = providerID + ":" + modelID
     settings.providers = [ProviderSettings(id: providerID, kind: .anthropic,
         baseURL: URL(string: realOpus ? "https://api.anthropic.com" : "https://example.invalid")!, requiresAPIKey: realOpus,
-        models: [ProviderModelSettings(id: modelID, purposes: ["vision"])])]
+        // The fixture model also draws the DDL child below (llm), now that the default model is chatgpt (8be980267).
+        models: [ProviderModelSettings(id: modelID, purposes: realOpus ? ["vision"] : ["llm", "vision"])])]
     settings.models.stage1Model = reference; settings.models.stage2Model = reference
     try await app.updateHostSettings(settings)
     app.activeDrawTab = "image"
@@ -75,6 +76,8 @@ func runImageChecks(realOpus: Bool = false) async throws {
           !app.imageProvenance.contains("139.1234") else { throw CheckFailure.message("image Exif provenance") }
     if realOpus { await app.generate() }
     else {
+        // Core 8be980267 made the default catalog "auto"; the fixture does not answer the catalog selection send.
+        app.catalogMode = "fixed"
         let tabs = AutomationModel()
         tabs.selectInputTab("image", app: app)
         await transport.blockFirstRequest()
@@ -119,6 +122,8 @@ func runImageChecks(realOpus: Bool = false) async throws {
         let imageRecord = try ExactJSON(data: record)
         guard let before = imageRecord["before_review"].string, before == ddl else { throw CheckFailure.message("pre-review same-DDL fixture") }
         app.canvasFitChoiceHandler = { _ in .contain }
+        // Core 8be980267 made the default model chatgpt:gpt-6.2-sol, which the fixture does not route.
+        try await app.selectSharedDrawingModel(reference)
         guard await app.drawEditedDDL(work: work, source: before, paperID: "square", forceEdit: true),
               let child = app.selectedWork, child.id != work.id, let node = child.lineageNodeID else {
             throw CheckFailure.message("pre-review DDL child: \(app.errorText ?? app.status)")

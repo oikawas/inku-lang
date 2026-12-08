@@ -2,6 +2,7 @@
 	import { tick, untrack } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
+	import { panelFoldSettings } from '$lib/features/canvas/panel-folds-settings.svelte';
 	import HistoryThumbnail from '$lib/components/HistoryThumbnail.svelte';
 	import LibraryPageInput from '$lib/components/LibraryPageInput.svelte';
 	import CanvasWorkSearch from '$lib/features/canvas/CanvasWorkSearch.svelte';
@@ -129,7 +130,8 @@
 		onSearch
 	}: Props = $props();
 
-	let historyCollapsed = $state(false);
+	// Kept in this browser (2026-12-08): see features/canvas/panel-folds.ts.
+	const historyCollapsed = $derived(panelFoldSettings.historyCollapsed);
 	// Kept on screen while it finds nothing, so the search and the filters that
 	// emptied it are still there to be changed.
 	const noCandidates = $derived(filtered && historyTotal === 0 && !searchBusy && !searchFailed);
@@ -296,7 +298,7 @@
 				{/if}
 				<button
 					class="ghost-btn history-collapse-btn"
-					onclick={() => (historyCollapsed = !historyCollapsed)}
+					onclick={panelFoldSettings.toggleHistory}
 					aria-label={historyCollapsed ? t().historyExpand : t().historyCollapse}
 					title={historyCollapsed ? t().historyExpand : t().historyCollapse}
 				>

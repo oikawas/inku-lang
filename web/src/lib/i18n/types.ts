@@ -439,6 +439,8 @@ export interface LangPack {
 	workTitleTooLong: string;
 	workTitleOneLine: string;
 	workTitleFailed: string;
+	workHeaderCollapse: string;
+	workHeaderExpand: string;
 	autoTitleLabel: string;
 	autoTitleHint: string;
 	runStageTitle: string;

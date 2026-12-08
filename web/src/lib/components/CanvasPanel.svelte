@@ -44,6 +44,7 @@
 	import type { makeSavedWorkExportActions } from '$lib/features/export/saved-work-actions';
 	import type { CanvasStatusHistoryItem as HistoryItem } from '$lib/features/canvas/view-types';
 	import { lineageTabText } from '$lib/features/canvas/lineage-tab-label';
+	import { panelFoldSettings } from '$lib/features/canvas/panel-folds-settings.svelte';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import { requestRefinementClose } from '$lib/features/canvas/refinement-session.svelte';
 	import type {
@@ -806,8 +807,22 @@
 				</div>
 			</div>
 		{/if}
+		<!-- Opens and closes the title and thesis lines below, on the Work tab
+		     only, with the history strip's icons and size (2026-12-08). It stands
+		     past the conditions, at the row's right end, and stays there when they
+		     drop to a row of their own. -->
+		{#if outputTab === 'canvas'}
+			<button
+				class="ghost-btn work-header-toggle"
+				onclick={panelFoldSettings.toggleWorkHeader}
+				aria-label={panelFoldSettings.workHeaderCollapsed ? t().workHeaderExpand : t().workHeaderCollapse}
+				title={panelFoldSettings.workHeaderCollapsed ? t().workHeaderExpand : t().workHeaderCollapse}
+			>
+				<InkuIcon name={panelFoldSettings.workHeaderCollapsed ? 'history-expand' : 'history-collapse'} />
+			</button>
+		{/if}
 	</div>
-	{#if outputTab === 'canvas'}
+	{#if outputTab === 'canvas' && !panelFoldSettings.workHeaderCollapsed}
 		<!-- The title (2026-11-28), written and edited here, over the thesis. -->
 		<WorkTitleLine
 			workId={currentHistoryId}
@@ -1175,6 +1190,21 @@
 		color: var(--fg3);
 		cursor: default;
 	}
+	/* The history strip's open / close button's size, at the row's right end
+	   whether or not the conditions are shown. */
+	.work-header-toggle {
+		align-self: center;
+		width: 28px;
+		min-width: 28px;
+		height: 24px;
+		margin-left: auto;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+	}
+	.render-meta-strip + .work-header-toggle { margin-left: 8px; }
 	.render-meta-fields {
 		display: flex;
 		flex-wrap: wrap;
@@ -1240,7 +1270,12 @@
 			padding: 5px 0 6px;
 			border-left: none;
 			border-top: 1px solid var(--border);
+			order: 2;
 		}
+		/* The conditions drop below; the button stays on the tabs' row, at its
+		   right end. */
+		.work-header-toggle,
+		.render-meta-strip + .work-header-toggle { order: 1; margin-left: auto; }
 	}
 	.canvas-area {
 		flex: 1;

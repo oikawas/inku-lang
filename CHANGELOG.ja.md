@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Web：作品タブの作品名と命題の 2 行を、条件の帯の右端（作成日時の右）のボタン 1 つで仕舞えるようにしました（2026-12-08 作者）。ボタンは履歴帯の開閉と同じアイコン・同じ大きさ（28×24）で、文言は「作品名と命題を仕舞う」「作品名と命題を表示」（英語 `Collapse the title and thesis`・`Show the title and thesis`）です。仕舞うとキャンバスがその分広がります。狭い幅で条件が次の行へ落ちても、ボタンはタブの行の右端に残ります。開閉はブラウザに覚え（localStorage の `inku-work-header-collapsed`）、読み込み直しても別の作品を開いても保ちます。履歴帯の開閉も同じく覚えるようにしました（`inku-history-strip-collapsed`。前は読み込み直すと開いていました）。macOS・iPad・iPhone は後の段で揃えます。
+
 - Server：リリースの前の検査に、Ubuntu が今 apt で出している SQLite の版と固定の版（`server/runtime/sqlite.json` の `ubuntu_package_version`）を照らす道具 `server/scripts/check_sqlite_package_candidate.py` を足しました。API イメージの基と同じ `ubuntu:22.04` で amd64・arm64 ごとに `apt-cache policy libsqlite3-0 libsqlite3-dev` を読み、固定の版が無ければ今の candidate を示して「sqlite.json の版をそれに上げる（本体の版 3.37.2 が同じか確かめる）」と出して止まります。candidate の本体の版が 3.37.2 と違う時は、版の文字を上げるだけでは済まないことも出します。固定の決まりは変えず、Ubuntu が古い修正版を消した時に、イメージを作る途中でなく作る前に分かるようにするものです。`--package-version` で別の版を、`--platform` で片方の arch だけを照らせます。公開 CI の `release` の API の行も、build の前にその arch でこの検査を回します。
 
 - macOS・iPhone：モデルの概算コストは、Android と同じく LLM と Vision の両方を必ず出し、値の無い用途は「—」や省くのでなく「N/A」と出すようにしました（段 3。Server・Web・共通 core は v2.15.522 の段 1）。無償のプロバイダーでも、画像を読めないモデル（NVIDIA の laguna-xs-2.1 など）の Vision は「N/A」です。無償（NVIDIA NIM）と手元で動くプロバイダー（Ollama・MLX）のモデルは、core の一覧が入れた 0 を「$0」でなく「無償」（英語 Free、単位の「（描画1回）」などは付けない）と出します。この 0 は計測の値でないので、端末が札を決め直しても`未計測`のままで、モデルの一覧を保存しても書き込みません（core の一覧の`cost_free`の印を端末のモデルの行に持たせ、札を決める時と保存の時はその 0 を送らない）。値のある費用は利用者が払う額として、セントまでの小数 2 桁のドル（10 進の形から四捨五入。例 0.0102 は「$0.01」、1.1205 は「$1.12」、1 セント未満は「$0.00」）で出し、今までの「<$0.0001」や有効数字 2 桁の書き方をやめました。小数点は言語の設定によらず「.」です。

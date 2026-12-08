@@ -694,12 +694,6 @@ struct HoleMessage<'a> {
     selected_holes: Vec<HoleDescriptor<'a>>,
 }
 
-#[derive(Serialize)]
-struct CatalogSelectionMessage<'a> {
-    description: &'a str,
-    candidates: Value,
-}
-
 /// A sent message object read back with its fields in the order they were
 /// sent (I-733 PIPE-P1). The core's `serde_json` keeps no key order, so a
 /// message read into a `Value` and written again has its fields sorted by
@@ -757,68 +751,6 @@ fn with_message_field(message: &str, name: &str, value: &Value) -> Result<String
     serde_json::to_string(&fields).map_err(|_| PromptError::Serialization)
 }
 
-/// Build the bounded `select_description_catalog` request.
-pub fn build_catalog_selection_prompt(
-    description: &str,
-    language: ResolvedInstructionLanguage,
-    candidates: &[DescriptionCatalogEntry],
-    limits: PromptLimits,
-) -> Result<LlmPrompt, PromptError> {
-    require_nonempty("description", description)?;
-    require_within("description", description.len(), limits.max_source_bytes)?;
-    validate_catalog_candidates(candidates, limits)?;
-
-    let mut sorted = candidates.to_vec();
-    sorted.sort_by(|left, right| left.catalog_id.cmp(&right.catalog_id));
-    let catalog_bytes = serde_json::to_vec(&sorted).map_err(|_| PromptError::Serialization)?;
-    require_within(
-        "catalog_serialized_bytes",
-        catalog_bytes.len(),
-        limits.max_catalog_serialized_bytes,
-    )?;
-    let catalog_digest = digest_bytes(CATALOG_DIGEST_DOMAIN, &catalog_bytes);
-    let ids = sorted
-        .iter()
-        .map(|candidate| candidate.catalog_id.clone())
-        .collect::<Vec<_>>();
-    // The description goes first, as the author wrote it (I-733 PIPE-P1); each
-    // candidate keeps the field order it has always been sent with.
-    let message = serde_json::to_string(&CatalogSelectionMessage {
-        description,
-        candidates: serde_json::to_value(&sorted).map_err(|_| PromptError::Serialization)?,
-    })
-    .map_err(|_| PromptError::Serialization)?;
-    let system = match language {
-        ResolvedInstructionLanguage::Ja => "作者の記述を読み、提示された有限の候補から最も合う色カタログを一つ選ぶ。候補にないIDを作らない。理由、思考過程、説明を返さず、指定されたJSONだけを返す。",
-        ResolvedInstructionLanguage::En => "Read the author's description and select exactly one best-fitting color catalog from the finite candidates. Never invent an ID. Return only the specified JSON, without reasons, hidden reasoning, or explanation.",
-    }
-    .to_owned();
-    finish_prompt(LlmPrompt {
-        schema_id: LLM_PROMPT_SCHEMA_ID.to_owned(),
-        prompt_id: CATALOG_SELECTION_PROMPT_ID.to_owned(),
-        stage: LlmStage::SelectDescriptionCatalog,
-        action_name: LlmStage::SelectDescriptionCatalog.action_name().to_owned(),
-        instruction_language: language,
-        system,
-        message,
-        response_schema: json!({
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["catalog_id"],
-            "properties": {
-                "catalog_id": { "type": "string", "enum": ids }
-            }
-        }),
-        prompt_digest: String::new(),
-        saijiki_asset_id: None,
-        saijiki_asset_digest: None,
-        macro_catalog_digest: Some(catalog_digest),
-        base_source_digest: None,
-        base_compiler_lock_digest: None,
-        images: Vec::new(),
-    })
-}
-
 /// Build the optional `generate_sketch` request. It runs only when the
 /// author asks to draw with a sketch.
 pub fn build_sketch_prompt(
@@ -857,39 +789,6 @@ pub fn build_sketch_prompt(
         base_compiler_lock_digest: None,
         images: Vec::new(),
     })
-}
-
-/// Build the typed `generate_normalized_ddl` request.
-#[cfg(test)]
-pub fn build_stage1_prompt(
-    description: &str,
-    language: ResolvedInstructionLanguage,
-    context: &Stage1Context,
-    macros: &[MacroPromptEntry<'_>],
-    limits: PromptLimits,
-) -> Result<LlmPrompt, PromptError> {
-    build_stage1_prompt_with_sketch(description, None, language, context, macros, limits)
-}
-
-/// Build the typed `generate_normalized_ddl` request with an optional sketch
-/// that supplements place and light. The sketch never replaces the description.
-pub fn build_stage1_prompt_with_sketch(
-    description: &str,
-    sketch: Option<&str>,
-    language: ResolvedInstructionLanguage,
-    context: &Stage1Context,
-    macros: &[MacroPromptEntry<'_>],
-    limits: PromptLimits,
-) -> Result<LlmPrompt, PromptError> {
-    build_stage1_prompt_for_run(
-        description,
-        sketch,
-        language,
-        context,
-        macros,
-        limits,
-        false,
-    )
 }
 
 /// Build the Stage 1 request of a run. A run that composes its plan asks for a
@@ -1511,39 +1410,6 @@ pub(crate) fn ddl_writing_guide(
     ))
 }
 
-/// Project the stable Stage 1 grammar and accepted vocabulary without a response envelope.
-///
-/// This is intentionally not a provider prompt: it has no description, resolved host context,
-/// macro signatures, response schema, digest, or normalizer JSON response contract. Hosts may
-/// use it only where they need the shared grammar before a visible input exists.
-pub fn stage1_system_projection(
-    language: ResolvedInstructionLanguage,
-) -> Result<String, PromptError> {
-    let saijiki =
-        saijiki_derived_projection(language).map_err(|_| PromptError::SaijikiProjection)?;
-    let (camera_subject, ddl_intent, output_scope, grammar, context) = match language {
-        ResolvedInstructionLanguage::Ja => (
-            "",
-            STAGE1_DDL_INTENT_JA,
-            STAGE1_OUTPUT_SCOPE_JA,
-            stage1_grammar(ResolvedInstructionLanguage::Ja),
-            STAGE1_CONTEXT_JA,
-        ),
-        ResolvedInstructionLanguage::En => (
-            "You ",
-            STAGE1_DDL_INTENT_EN,
-            STAGE1_OUTPUT_SCOPE_EN,
-            stage1_grammar(ResolvedInstructionLanguage::En),
-            STAGE1_CONTEXT_EN,
-        ),
-    };
-    Ok(format!(
-        "{camera_subject}{ddl_intent}\n\n{output_scope}\n\n{grammar}\n\n{context}\n\n{}\n\n# accepted_saijiki_vocabulary\n{}",
-        stage1_vocabulary_roles(language),
-        saijiki.prompt_block
-    ))
-}
-
 /// Build a request that can propose edits only for the supplied selected holes.
 pub fn build_hole_completion_prompt(
     compilation: &TypedDdlCompilation,
@@ -1919,44 +1785,6 @@ pub(crate) fn parse_bounded<T: DeserializeOwned>(
     serde_json::from_slice(bytes).map_err(|_| PromptError::InvalidJson)
 }
 
-fn validate_catalog_candidates(
-    candidates: &[DescriptionCatalogEntry],
-    limits: PromptLimits,
-) -> Result<(), PromptError> {
-    if candidates.is_empty() {
-        return Err(PromptError::EmptyField {
-            field: "catalog_candidates",
-        });
-    }
-    require_within(
-        "catalog_entries",
-        candidates.len(),
-        limits.max_catalog_entries,
-    )?;
-    let mut ids = BTreeSet::new();
-    for candidate in candidates {
-        require_nonblank("catalog_id", &candidate.catalog_id)?;
-        require_nonempty("catalog_label", &candidate.label)?;
-        require_nonempty("catalog_description", &candidate.description)?;
-        require_within(
-            "catalog_label",
-            candidate.label.len(),
-            limits.max_summary_bytes,
-        )?;
-        require_within(
-            "catalog_description",
-            candidate.description.len(),
-            limits.max_summary_bytes,
-        )?;
-        if !ids.insert(candidate.catalog_id.as_str()) {
-            return Err(PromptError::DuplicateCatalogId {
-                catalog_id: candidate.catalog_id.clone(),
-            });
-        }
-    }
-    Ok(())
-}
-
 fn validate_canvas_context(context: &Stage1Context) -> Result<(), PromptError> {
     if context.canvas_format_registry_id != CANVAS_FORMAT_REGISTRY_ID {
         return Err(PromptError::CanvasRegistryIdentityMismatch);
@@ -2273,8 +2101,6 @@ fn stage1_ordered_placement_grammar_en() -> String {
     )
 }
 
-const STAGE1_DDL_INTENT_JA: &str =
-    "決定的 compiler が再読できる、可視で編集可能な normalized DDL を作る。";
 const STAGE1_OUTPUT_SCOPE_JA: &str = "Score、renderer命令、観測文、思考過程、説明、非表示metadataを出力しない。normalized DDL はそれ単独で意味を完結させ、後段のLLM補完を前提にholeや曖昧な代用語を残さない。";
 const STAGE1_GRAMMAR_JA_PREFIX: &str = r#"accepted_saijiki_vocabulary の有限語彙と、compilerが読む通常の数値・句読点・文法だけを使う。
 
@@ -2288,8 +2114,6 @@ const STAGE1_GRAMMAR_JA_SUFFIX: &str = r#"日本語の「つ」は1つから9つ
 const STAGE1_CONTEXT_JA: &str =
     "canvas format、catalog ID、catalog modeは解決済みhost contextであり、勝手に既定へ置換しない。";
 
-const STAGE1_DDL_INTENT_EN: &str =
-    "produce visible, editable normalized DDL that the deterministic compiler can parse again.";
 const STAGE1_OUTPUT_SCOPE_EN: &str = "Do not output a Score, renderer instructions, observation text, chain of thought, explanation, or hidden metadata. The normalized DDL must be meaning-complete by itself; do not leave holes or vague placeholders for a later LLM.";
 const STAGE1_GRAMMAR_EN_PREFIX: &str = r#"Use the finite accepted_saijiki_vocabulary plus ordinary numeric literals, punctuation, and grammar accepted by the compiler.
 
@@ -2579,12 +2403,14 @@ mod tests {
             identity: &definition.identity(),
             localized_summary: "若葉を上半分へ置く。",
         }];
-        let ja = build_stage1_prompt(
+        let ja = build_stage1_prompt_for_run(
             "若葉",
+            None,
             ResolvedInstructionLanguage::Ja,
             &context,
             &entry,
             LIMITS,
+            false,
         )
         .unwrap();
         assert!(ja.system.contains(crate::plugin_offer::PLUGIN_RULE_JA));
@@ -2593,20 +2419,24 @@ mod tests {
             ja.response_schema["properties"]["plugins"]["items"]["properties"]["name"]["enum"],
             serde_json::json!(["｛若葉｝"])
         );
-        let en = build_stage1_prompt(
+        let en = build_stage1_prompt_for_run(
             "young leaves",
+            None,
             ResolvedInstructionLanguage::En,
             &context,
             &entry,
             LIMITS,
+            false,
         )
         .unwrap();
-        let empty = build_stage1_prompt(
+        let empty = build_stage1_prompt_for_run(
             "young leaves",
+            None,
             ResolvedInstructionLanguage::En,
             &context,
             &[],
             LIMITS,
+            false,
         )
         .unwrap();
         let size = |prompt: &LlmPrompt| {
@@ -2662,8 +2492,9 @@ mod tests {
             canvas_format_registry_id: CANVAS_FORMAT_REGISTRY_ID.to_owned(),
             canvas_format_registry_digest: canvas_format_registry_digest().unwrap(),
         };
-        let with_plugin = build_stage1_prompt(
+        let with_plugin = build_stage1_prompt_for_run(
             "若葉と赤い円",
+            None,
             ResolvedInstructionLanguage::Ja,
             &context,
             &[MacroPromptEntry {
@@ -2672,6 +2503,7 @@ mod tests {
                 localized_summary: "若葉を上半分へ散らす。",
             }],
             LIMITS,
+            false,
         )
         .unwrap();
         assert!(
@@ -2689,12 +2521,14 @@ mod tests {
             serde_json::json!(["｛若葉｝"])
         );
         // Without installed plugins the prompt and schema keep the plugin-free edition.
-        let without = build_stage1_prompt(
+        let without = build_stage1_prompt_for_run(
             "若葉と赤い円",
+            None,
             ResolvedInstructionLanguage::Ja,
             &context,
             &[],
             LIMITS,
+            false,
         )
         .unwrap();
         assert!(!without.system.contains("# plugins"));
@@ -2702,8 +2536,9 @@ mod tests {
             without.response_schema,
             inku_ddl::work_plan::work_plan_response_schema()
         );
-        let no_match = build_stage1_prompt(
+        let no_match = build_stage1_prompt_for_run(
             "赤い円",
+            None,
             ResolvedInstructionLanguage::Ja,
             &context,
             &[MacroPromptEntry {
@@ -2712,14 +2547,17 @@ mod tests {
                 localized_summary: "若葉を上半分へ散らす。",
             }],
             LIMITS,
+            false,
         )
         .unwrap();
-        let no_catalog = build_stage1_prompt(
+        let no_catalog = build_stage1_prompt_for_run(
             "赤い円",
+            None,
             ResolvedInstructionLanguage::Ja,
             &context,
             &[],
             LIMITS,
+            false,
         )
         .unwrap();
         assert_eq!(
@@ -2829,8 +2667,9 @@ mod tests {
             canvas_format_registry_id: CANVAS_FORMAT_REGISTRY_ID.to_owned(),
             canvas_format_registry_digest: canvas_format_registry_digest().unwrap(),
         };
-        let stage1 = build_stage1_prompt(
+        let stage1 = build_stage1_prompt_for_run(
             "Fill the right half with twelve small red squares.",
+            None,
             ResolvedInstructionLanguage::En,
             &context,
             &[MacroPromptEntry {
@@ -2839,6 +2678,7 @@ mod tests {
                 localized_summary: "A bounded mark macro.",
             }],
             LIMITS,
+            false,
         )
         .unwrap();
         assert_eq!(stage1.action_name, "generate_normalized_ddl");
@@ -3134,13 +2974,9 @@ mod tests {
             let guide = saijiki_tool_guidance(language).unwrap();
             assert!(!guide.is_empty());
             assert_eq!(system.matches(&guide).count(), 1);
-            for other_stage in [
-                stage1_system_projection(language).unwrap(),
-                hole_system_grammar(language),
-            ] {
-                assert!(!other_stage.contains("# tool_marks"));
-                assert!(!other_stage.contains(&guide));
-            }
+            let hole_stage = hole_system_grammar(language);
+            assert!(!hole_stage.contains("# tool_marks"));
+            assert!(!hole_stage.contains(&guide));
             // The work plan carries composition principles only: no subject
             // examples, quantity bands, or visible-DDL grammar for the model.
             for subject in ["足音", "footsteps", "雨", " rain "] {
@@ -3152,7 +2988,7 @@ mod tests {
     }
 
     #[test]
-    fn stage1_system_projection_shares_grammar_without_normalizer_json_contract() {
+    fn stage1_system_starts_with_the_work_plan_and_ends_with_its_schema() {
         let context = Stage1Context {
             catalog_id: "default".to_owned(),
             catalog_mode: ResolvedCatalogMode::Default,
@@ -3160,16 +2996,16 @@ mod tests {
             canvas_format_registry_id: CANVAS_FORMAT_REGISTRY_ID.to_owned(),
             canvas_format_registry_digest: canvas_format_registry_digest().unwrap(),
         };
-        let prompt = build_stage1_prompt(
+        let prompt = build_stage1_prompt_for_run(
             "One blue circle.",
+            None,
             ResolvedInstructionLanguage::En,
             &context,
             &[],
             LIMITS,
+            false,
         )
         .unwrap();
-        let ja_projection = stage1_system_projection(ResolvedInstructionLanguage::Ja).unwrap();
-        let en_projection = stage1_system_projection(ResolvedInstructionLanguage::En).unwrap();
         assert!(prompt.system.starts_with(
             &stage1_work_plan_system_for(ResolvedInstructionLanguage::En, false).unwrap()
         ));
@@ -3178,14 +3014,18 @@ mod tests {
             serde_json::from_str::<Value>(schema_text).unwrap(),
             prompt.response_schema
         );
-        assert!(ja_projection.contains("fill、scatter、tile、background は別の意味"));
-        assert!(en_projection.contains("Fill, scatter, tile, and background"));
-        for projection in [&ja_projection, &en_projection] {
-            assert!(projection.contains("accepted_saijiki_vocabulary"));
-            assert!(!projection.contains("normalized_ddl"));
-            assert!(!projection.contains("JSON"));
-            assert!(!projection.contains("足音"));
-            assert!(!projection.contains("footsteps"));
+        // The shared grammar the image stages send keeps its meanings and
+        // carries no response contract of its own.
+        let ja_guide = ddl_writing_guide(ResolvedInstructionLanguage::Ja).unwrap();
+        let en_guide = ddl_writing_guide(ResolvedInstructionLanguage::En).unwrap();
+        assert!(ja_guide.contains("fill、scatter、tile、background は別の意味"));
+        assert!(en_guide.contains("Fill, scatter, tile, and background"));
+        for guide in [&ja_guide, &en_guide] {
+            assert!(guide.contains("accepted_saijiki_vocabulary"));
+            assert!(!guide.contains("normalized_ddl"));
+            assert!(!guide.contains("JSON"));
+            assert!(!guide.contains("足音"));
+            assert!(!guide.contains("footsteps"));
         }
     }
 
@@ -3242,12 +3082,14 @@ mod tests {
             canvas_format_registry_id: CANVAS_FORMAT_REGISTRY_ID.to_owned(),
             canvas_format_registry_digest: canvas_format_registry_digest().unwrap(),
         };
-        let stage1 = build_stage1_prompt(
+        let stage1 = build_stage1_prompt_for_run(
             "赤い円を中心に置く。",
+            None,
             ResolvedInstructionLanguage::Ja,
             &context,
             &[],
             LIMITS,
+            false,
         )
         .unwrap();
         let sent = field_names(&stage1.message);
@@ -3275,18 +3117,5 @@ mod tests {
             serde_json::from_str::<Value>(&replaced).unwrap()["compiler_feedback"],
             json!({})
         );
-
-        let catalog = build_catalog_selection_prompt(
-            "夕暮れの海",
-            ResolvedInstructionLanguage::Ja,
-            &[DescriptionCatalogEntry {
-                catalog_id: "sumi".to_owned(),
-                label: "墨".to_owned(),
-                description: "墨の濃淡".to_owned(),
-            }],
-            LIMITS,
-        )
-        .unwrap();
-        assert_eq!(field_names(&catalog.message), ["description", "candidates"]);
     }
 }

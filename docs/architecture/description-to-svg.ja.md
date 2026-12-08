@@ -145,7 +145,7 @@ flowchart TD
 
 ## 色カタログの自動選択
 
-`catalog_mode=auto` の記述起点だけ、記述オーサリングの前に色カタログ選択 effect が走る（`catalog_reading.rs`、`inku.description-catalog-selection-prompt.v1`）。2段階の読み（記述からの色調・質感の読み取りと、候補カタログ ID の選択）を行い、コアが候補にある ID かを検査する。スキーマ違反や転送失敗は予算内で再試行し、予算が尽きるか拒否されたら `default` を選び `auto_fallback_default` を記録して、描画を続ける。
+`catalog_mode=auto` の記述起点だけ、記述オーサリングの前に色カタログ選択 effect が走る（`catalog_reading.rs`、`inku.description-color-reading-prompt.v1`、`inku.description-catalog-choice-prompt.v1`）。2段階の読み（記述からの色調・質感の読み取りと、候補カタログ ID の選択）を行い、コアが候補にある ID かを検査する。スキーマ違反や転送失敗は予算内で再試行し、予算が尽きるか拒否されたら `default` を選び `auto_fallback_default` を記録して、描画を続ける。
 
 ## 写生
 

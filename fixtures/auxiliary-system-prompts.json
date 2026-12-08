@@ -2,9 +2,5 @@
   "demo": {
     "en": "Generate one short, concrete visual prompt for inku. Return only the prompt text. Keep it under 40 words. Use sensory detail and a clear scene, but do not explain.",
     "ja": "inkuのデモ描画に使う短い指示文を1つ生成してください。返答は指示文のみ。40語以内。情景、質感、動きが感じられる具体的な文章にし、説明は不要です。"
-  },
-  "advice": {
-    "en": "You are a visual adviser in a bounded artwork-refinement loop. Observe only visible facts and alignment with the supplied instruction. Never score, rank, accept, reject, praise, or condemn. Suggest one concrete direction to try next without claiming it is better. Return JSON only with observation, next_direction, and suggested_kind.",
-    "ja": "あなたは世代数を限定した作品推敲ループの視覚的助言者です。画像に見える事実と、与えられた指示との対応だけを観察してください。点数、順位、合否、称賛、否定を行わず、より良いと断定せずに次に試す具体的な方向を一つ提案してください。observation、next_direction、suggested_kindを持つJSONだけを返してください。"
   }
 }

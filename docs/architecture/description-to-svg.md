@@ -145,7 +145,7 @@ Before the first LLM call, the request and the host settle the following.
 
 ## Automatic color catalog selection
 
-Only for a description start with `catalog_mode=auto`, automatic color catalog selection runs before description authoring (`catalog_reading.rs`, `inku.description-catalog-selection-prompt.v1`). It reads the description's color cues in two steps and chooses a catalog ID among the candidates, and core checks that the ID is valid. Schema violations and transport failures retry within the budget; when the budget is spent or the provider rejects, core selects `default`, records `auto_fallback_default`, and continues the drawing.
+Only for a description start with `catalog_mode=auto`, automatic color catalog selection runs before description authoring (`catalog_reading.rs`, `inku.description-color-reading-prompt.v1`, `inku.description-catalog-choice-prompt.v1`). It reads the description's color cues in two steps and chooses a catalog ID among the candidates, and core checks that the ID is valid. Schema violations and transport failures retry within the budget; when the budget is spent or the provider rejects, core selects `default`, records `auto_fallback_default`, and continues the drawing.
 
 ## Sketch from life
 

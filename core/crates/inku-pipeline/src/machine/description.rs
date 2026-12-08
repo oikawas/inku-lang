@@ -1786,12 +1786,38 @@ mod tests {
             .iter()
             .map(|c| c.prompt.clone())
             .collect::<Vec<_>>();
-        let prompt = crate::prompts::build_catalog_selection_prompt(
-            POEM,
-            legacy.config.language,
-            &entries,
-            legacy.config.prompt_limits,
-        )
+        // A run saved while it waited on the retired one-step catalog request
+        // (`CATALOG_SELECTION_PROMPT_ID`) is still answered by its id.
+        let ids = entries
+            .iter()
+            .map(|entry| entry.catalog_id.clone())
+            .collect::<Vec<_>>();
+        let prompt = crate::prompts::finish_prompt(crate::prompts::LlmPrompt {
+            schema_id: crate::prompts::LLM_PROMPT_SCHEMA_ID.to_owned(),
+            prompt_id: crate::prompts::CATALOG_SELECTION_PROMPT_ID.to_owned(),
+            stage: LlmStage::SelectDescriptionCatalog,
+            action_name: LlmStage::SelectDescriptionCatalog.action_name().to_owned(),
+            instruction_language: legacy.config.language,
+            system: "色カタログを一つ選ぶ。".to_owned(),
+            message: serde_json::to_string(&json!({
+                "description": POEM,
+                "candidates": entries,
+            }))
+            .unwrap(),
+            response_schema: json!({
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["catalog_id"],
+                "properties": { "catalog_id": { "type": "string", "enum": ids } }
+            }),
+            prompt_digest: String::new(),
+            saijiki_asset_id: None,
+            saijiki_asset_digest: None,
+            macro_catalog_digest: None,
+            base_source_digest: None,
+            base_compiler_lock_digest: None,
+            images: Vec::new(),
+        })
         .unwrap();
         let mut events = Vec::new();
         legacy

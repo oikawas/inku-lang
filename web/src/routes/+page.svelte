@@ -3316,6 +3316,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSetForRevisionOnly={setHistoryForRevisionOnly}
 			{historyForShareOnly}
 			onSetForShareOnly={setHistoryForShareOnly}
+			historyModelFilter={history.modelFilter}
+			onSetModelFilter={(value) => history.setModelFilter(value)}
+			{apiFetch}
 			{historyIndexLabel}
 			{historyModelStage1Short}
 			{historyModelStage1Full}
@@ -3652,6 +3655,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			historyManagerStarredOnly={historyManager.starredOnly}
 			historyManagerForRevisionOnly={historyManager.forRevisionOnly}
 			historyManagerForShareOnly={historyManager.forShareOnly}
+			historyManagerModelFilter={historyManager.modelFilter}
 			onClose={() => (historyManager.open = false)}
 			onSetView={historyManager.setView}
 			onSetPage={historyManager.setPage}
@@ -3663,6 +3667,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSetStarredOnly={historyManager.setStarredOnly}
 			onSetForRevisionOnly={historyManager.setForRevisionOnly}
 			onSetForShareOnly={historyManager.setForShareOnly}
+			onSetModelFilter={historyManager.setModelFilter}
 			onToggleForRevision={toggleHistoryForRevision}
 			onSelectAll={selectAllManagedHistory}
 			onClearSelection={historyManager.clearSelection}

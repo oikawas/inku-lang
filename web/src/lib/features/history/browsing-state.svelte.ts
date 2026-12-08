@@ -1,5 +1,6 @@
 import type { ApiFetch } from '../../transport/api-fetch.ts';
 import { fetchAnchorWithFilterReset } from './lineage-actions.ts';
+import { appendModelFilter, type LibraryModelFilter } from '../library/model-filter.ts';
 import {
 	HistoryManagerState,
 	type HistoryItem
@@ -67,6 +68,8 @@ export class HistoryBrowsingState {
 	starredOnly = $state(false);
 	forRevisionOnly = $state(false);
 	forShareOnly = $state(false);
+	/** The model filter (2026-12-08); null shows every model. The strip's own, like its marks. */
+	modelFilter = $state<LibraryModelFilter | null>(null);
 	search = $state('');
 	searchFailed = $state(false);
 	private appliedSearch = $state('');
@@ -91,7 +94,7 @@ export class HistoryBrowsingState {
 	}
 
 	get filtered(): boolean {
-		return !!this.appliedSearch || this.starredOnly || this.forRevisionOnly || this.forShareOnly;
+		return !!this.appliedSearch || this.starredOnly || this.forRevisionOnly || this.forShareOnly || !!this.modelFilter;
 	}
 
 	get page(): number {
@@ -140,6 +143,7 @@ export class HistoryBrowsingState {
 		this.starredOnly = false;
 		this.forRevisionOnly = false;
 		this.forShareOnly = false;
+		this.modelFilter = null;
 		this.search = '';
 		this.appliedSearch = '';
 		this.searchFailed = false;
@@ -223,6 +227,7 @@ export class HistoryBrowsingState {
 			if (this.starredOnly) params.set('starred', 'true');
 			if (this.forRevisionOnly) params.set('for_revision', 'true');
 			if (this.forShareOnly) params.set('for_share', 'true');
+			appendModelFilter(params, this.modelFilter);
 			if (this.appliedSearch) {
 				params.set('q', this.appliedSearch);
 				params.set('canvas_search', 'true');
@@ -308,6 +313,7 @@ export class HistoryBrowsingState {
 				this.starredOnly = false;
 				this.forRevisionOnly = false;
 				this.forShareOnly = false;
+				this.modelFilter = null;
 				if (clearedStarred) this.deps.onStarredFilterCleared();
 				else this.deps.onOtherFilterCleared();
 			}
@@ -365,6 +371,13 @@ export class HistoryBrowsingState {
 		void this.fetchOffset(0);
 	}
 
+	setModelFilter(value: LibraryModelFilter | null): void {
+		this.modelFilter = value;
+		this.offset = 0;
+		this.cursor = -1;
+		void this.fetchOffset(0);
+	}
+
 	clearStarredFilter(): void {
 		this.starredOnly = false;
 	}
@@ -381,6 +394,7 @@ export class HistoryBrowsingState {
 		this.starredOnly = false;
 		this.forRevisionOnly = false;
 		this.forShareOnly = false;
+		this.modelFilter = null;
 		this.search = '';
 		this.appliedSearch = '';
 		this.searchFailed = false;
@@ -460,6 +474,7 @@ export class HistoryBrowsingState {
 			starredOnly: this.starredOnly,
 			forRevisionOnly: this.forRevisionOnly,
 			forShareOnly: this.forShareOnly,
+			modelFiltered: !!this.modelFilter,
 			offset: this.offset,
 			loading: this.deps.drawing(),
 			visible: this.deps.visible(),

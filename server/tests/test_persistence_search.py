@@ -13,6 +13,7 @@ from inku_server import db
 from inku_server.persistence import history
 from inku_server.persistence import search
 from inku_server.persistence import history_search_index
+from inku_server.persistence.model_filter import ModelFilter
 from inku_server.persistence.schema import HistoryRow
 
 
@@ -59,6 +60,7 @@ def _expected_list_items(
     canvas_search: bool = False,
     actor: dict | None = None,
     batch_run_id: str | None = None,
+    model_filter: ModelFilter | None = None,
 ) -> tuple[list[dict], int]:
     raise NotImplementedError
 

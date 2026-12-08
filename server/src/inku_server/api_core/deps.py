@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import logging
 import secrets
-from fastapi import Cookie, Depends, Header, HTTPException
+from fastapi import Cookie, Depends, Header, HTTPException, Query
 from .. import db as _db
+from ..persistence.model_filter import ModelFilter
 
 
 # Pinned to the pre-split module name on purpose: every router group and api.py
@@ -70,3 +71,32 @@ def _admin_user(actor: dict = Depends(_current_user)) -> dict:
     if not _db.has_permission_group(actor, "admins"):
         raise HTTPException(status_code=403, detail="administrator permission is required")
     return actor
+
+
+# The library's model filter. Up to this many values: the Web sends the values
+# that share one display name, which are a handful at most.
+_MODEL_FILTER_MAX_VALUES = 50
+_MODEL_FILTER_MAX_LENGTH = 200
+
+
+def _model_filter(
+    model: list[str] | None = Query(
+        default=None,
+        description=(
+            "A model to list the works of; repeat the parameter for several. A work is listed when the model "
+            "of its instruction step or of its drawing step, without surrounding spaces, is one of them. "
+            "At most 50 values of up to 200 characters each."
+        ),
+    ),
+    model_unrecorded: bool = Query(
+        default=False,
+        description=(
+            "When true, list the works that recorded no model for either step. Sent with model, a work that "
+            "meets either is listed."
+        ),
+    ),
+) -> ModelFilter | None:
+    values = model or []
+    if len(values) > _MODEL_FILTER_MAX_VALUES or any(len(value) > _MODEL_FILTER_MAX_LENGTH for value in values):
+        raise HTTPException(status_code=422, detail="model filter too long")
+    return ModelFilter.of(values, model_unrecorded)

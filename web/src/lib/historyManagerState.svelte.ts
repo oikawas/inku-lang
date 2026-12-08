@@ -3,6 +3,7 @@ import type { DescriptionDdlRecord } from '$lib/draw-route';
 import type { ProviderUsage } from '$lib/features/canvas/generation-info-tokens';
 import { trimBatchWhitespace } from './features/batch/batch-lines.ts';
 import { descriptionOrderOf, type DescriptionOrder } from './features/library/description-columns.ts';
+import { appendModelFilter, modelFilterKey, type LibraryModelFilter } from './features/library/model-filter.ts';
 
 export const HISTORY_MANAGER_DEFAULT_PAGE_SIZE = 24;
 
@@ -157,6 +158,8 @@ type Request = {
 	starredOnly: boolean;
 	forRevisionOnly: boolean;
 	forShareOnly: boolean;
+	/** The model filter asked for, by its key ('' for every model). */
+	modelKey: string;
 };
 
 type FetchOptions = {
@@ -166,6 +169,7 @@ type FetchOptions = {
 	starredOnly?: boolean;
 	forRevisionOnly?: boolean;
 	forShareOnly?: boolean;
+	modelFilter?: LibraryModelFilter | null;
 	pageSize?: number;
 	silent?: boolean;
 };
@@ -189,6 +193,8 @@ export class HistoryManagerState {
 	starredOnly = $state(false);
 	forRevisionOnly = $state(false);
 	forShareOnly = $state(false);
+	/** The model filter (2026-12-08); null lists every model. Not kept, like the marks. */
+	modelFilter = $state<LibraryModelFilter | null>(null);
 	activeItems = $state<HistoryItem[]>([]);
 	activeTotal = $state(0);
 	trashItems = $state<HistoryItem[]>([]);
@@ -278,6 +284,7 @@ export class HistoryManagerState {
 		this.starredOnly = false;
 		this.forRevisionOnly = false;
 		this.forShareOnly = false;
+		this.modelFilter = null;
 		this.activeItems = [];
 		this.activeTotal = 0;
 		this.trashItems = [];
@@ -325,6 +332,7 @@ export class HistoryManagerState {
 				starredOnly: this.starredOnly,
 				forRevisionOnly: this.forRevisionOnly,
 				forShareOnly: this.forShareOnly,
+				modelFilter: this.modelFilter,
 			});
 			return;
 		}
@@ -336,13 +344,14 @@ export class HistoryManagerState {
 		this.search = '';
 		this.selectedIds = [];
 		this.appliedSearch = '';
-		const stripSeedKey = this.cacheKey('active', 0, '', false, false, false, activeTotal);
+		const stripSeedKey = this.cacheKey('active', 0, '', false, false, false, activeTotal, '');
 		const hasFreshUnfilteredSeed =
 			this.stripSeedKey === stripSeedKey &&
 			this.preloadKey === stripSeedKey &&
 			!this.starredOnly &&
 			!this.forRevisionOnly &&
-			!this.forShareOnly;
+			!this.forShareOnly &&
+			!this.modelFilter;
 		const preloaded = this.preloadMatches(
 			'active',
 			0,
@@ -377,6 +386,7 @@ export class HistoryManagerState {
 		if (this.starredOnly) params.set('starred', 'true');
 		if (this.forRevisionOnly) params.set('for_revision', 'true');
 		if (this.forShareOnly) params.set('for_share', 'true');
+		appendModelFilter(params, this.modelFilter);
 		try {
 			// A one-item anchor page gives the exact filtered position, rather than
 			// the beginning of an ordinary page containing that work.
@@ -410,6 +420,8 @@ export class HistoryManagerState {
 		const starredOnly = options.starredOnly ?? this.starredOnly;
 		const forRevisionOnly = options.forRevisionOnly ?? this.forRevisionOnly;
 		const forShareOnly = options.forShareOnly ?? this.forShareOnly;
+		const modelFilter = options.modelFilter !== undefined ? options.modelFilter : this.modelFilter;
+		const modelKey = modelFilterKey(modelFilter);
 		const pageSize = options.pageSize ?? this.pageSize;
 		const silent = options.silent ?? false;
 		// Two callers can decide at the same moment that the manager needs its
@@ -419,7 +431,7 @@ export class HistoryManagerState {
 		// out. Answers still arrive; only the duplicate question is dropped.
 		//
 		const offset = this.startOffset + page * pageSize;
-		const request: Request = { id: ++this.requestId, view, page, pageSize, offset, search, starredOnly, forRevisionOnly, forShareOnly };
+		const request: Request = { id: ++this.requestId, view, page, pageSize, offset, search, starredOnly, forRevisionOnly, forShareOnly, modelKey };
 		const existing = this.requestInFlight(request, pageSize);
 		if (existing) {
 			existing.id = request.id;
@@ -428,7 +440,8 @@ export class HistoryManagerState {
 		}
 		const isCurrent = () => this.displayMode === 'chronological' && request.id === this.requestId && offset === this.startOffset + this.page * this.pageSize
 			&& view === this.view && search === trimBatchWhitespace(this.search) && starredOnly === this.starredOnly
-			&& forRevisionOnly === this.forRevisionOnly && forShareOnly === this.forShareOnly;
+			&& forRevisionOnly === this.forRevisionOnly && forShareOnly === this.forShareOnly
+			&& modelKey === modelFilterKey(this.modelFilter);
 		this.inFlight.push(request);
 		this.pendingRequests += 1;
 		if (!silent) this.loading = true;
@@ -449,6 +462,8 @@ export class HistoryManagerState {
 			if (forRevisionOnly) params.set('for_revision', 'true');
 			// The third mark is independent of the other two in the same way.
 			if (forShareOnly) params.set('for_share', 'true');
+			// The model filter narrows with the marks: all of them at once.
+			appendModelFilter(params, modelFilter);
 			const r = await this.apiFetch(`/api/history?${params.toString()}`);
 			if (!isCurrent()) return;
 			if (!r.ok) {
@@ -467,7 +482,7 @@ export class HistoryManagerState {
 			}
 			// Written where the works are taken in, so the list identity and its
 			// starting offset always move together.
-			this.preloadKey = this.cacheKey(view, offset, search, starredOnly, forRevisionOnly, forShareOnly, data.total);
+			this.preloadKey = this.cacheKey(view, offset, search, starredOnly, forRevisionOnly, forShareOnly, data.total, modelKey);
 			if (data.items.length === 0 && data.total > 0 && offset > 0) {
 				const fallbackPage = Math.max(0, page - 1);
 				if (page === 0) this.resetStart();
@@ -478,8 +493,9 @@ export class HistoryManagerState {
 					this.starredOnly === starredOnly
 					&& this.forRevisionOnly === forRevisionOnly
 					&& this.forShareOnly === forShareOnly
+					&& modelFilterKey(this.modelFilter) === modelKey
 				) {
-					await this.fetch({ view, page: fallbackPage, search, starredOnly, forRevisionOnly, forShareOnly });
+					await this.fetch({ view, page: fallbackPage, search, starredOnly, forRevisionOnly, forShareOnly, modelFilter });
 				}
 			}
 		} catch {
@@ -500,6 +516,7 @@ export class HistoryManagerState {
 			starredOnly: this.starredOnly,
 			forRevisionOnly: this.forRevisionOnly,
 			forShareOnly: this.forShareOnly,
+			modelFilter: this.modelFilter,
 		});
 	};
 
@@ -535,7 +552,7 @@ export class HistoryManagerState {
 		}
 		this.activeTotal = activeTotal;
 		this.trashTotal = trashTotal;
-		const seedKey = this.cacheKey('active', 0, '', false, false, false, activeTotal);
+		const seedKey = this.cacheKey('active', 0, '', false, false, false, activeTotal, '');
 		const keepsWarmPage =
 			this.preloadKey === seedKey &&
 			stripItems.every((item, index) => item.id === this.activeItems[index]?.id);
@@ -580,6 +597,15 @@ export class HistoryManagerState {
 		void this.fetch({ page: 0, forShareOnly: value });
 	};
 
+	setModelFilter = (value: LibraryModelFilter | null) => {
+		this.resetStart();
+		this.awaitingInitialPageSize = false;
+		this.modelFilter = value;
+		this.page = 0;
+		this.resetSelection('filter');
+		void this.fetch({ page: 0, modelFilter: value });
+	};
+
 	setPage = (page: number) => {
 		const nextPage = Math.max(0, Math.min(page, this.totalPages - 1));
 		// Newer can continue before the selected work's retained starting point.
@@ -604,6 +630,7 @@ export class HistoryManagerState {
 		this.view = 'active';
 		this.search = this.appliedSearch = '';
 		this.starredOnly = this.forRevisionOnly = this.forShareOnly = false;
+		this.modelFilter = null;
 		this.awaitingInitialPageSize = false;
 		this.resetSelection('filter');
 		this.resetStart();
@@ -767,12 +794,13 @@ export class HistoryManagerState {
 			sent.starredOnly === request.starredOnly &&
 			sent.forRevisionOnly === request.forRevisionOnly &&
 			sent.forShareOnly === request.forShareOnly &&
+			sent.modelKey === request.modelKey &&
 			sent.pageSize >= atLeast
 		);
 	}
 
-	private cacheKey(view: HistoryManagerView, offset: number, search: string, starredOnly: boolean, forRevisionOnly: boolean, forShareOnly: boolean, total: number): string {
-		return [view, offset, search, starredOnly ? 1 : 0, forRevisionOnly ? 1 : 0, forShareOnly ? 1 : 0, total].join('|');
+	private cacheKey(view: HistoryManagerView, offset: number, search: string, starredOnly: boolean, forRevisionOnly: boolean, forShareOnly: boolean, total: number, modelKey: string): string {
+		return [view, offset, search, starredOnly ? 1 : 0, forRevisionOnly ? 1 : 0, forShareOnly ? 1 : 0, total, modelKey].join('|');
 	}
 
 	/**
@@ -781,12 +809,12 @@ export class HistoryManagerState {
 	 * Public because it is what decides whether opening the manager costs a
 	 * fetch, which is a fact about this class rather than an internal detail.
 	 */
-	preloadMatches(view: HistoryManagerView, page: number, pageSize: number, search: string, starredOnly: boolean, forRevisionOnly: boolean, forShareOnly: boolean, total: number): boolean {
+	preloadMatches(view: HistoryManagerView, page: number, pageSize: number, search: string, starredOnly: boolean, forRevisionOnly: boolean, forShareOnly: boolean, total: number, modelKey: string = modelFilterKey(this.modelFilter)): boolean {
 		const held = view === 'trash' ? this.trashItems : this.activeItems;
 		const offset = this.startOffset + page * pageSize;
 		const expectedItems = Math.max(0, Math.min(pageSize, total - offset));
 		return (
-			this.preloadKey === this.cacheKey(view, offset, search, starredOnly, forRevisionOnly, forShareOnly, total) &&
+			this.preloadKey === this.cacheKey(view, offset, search, starredOnly, forRevisionOnly, forShareOnly, total, modelKey) &&
 			held.length >= expectedItems
 		);
 	}

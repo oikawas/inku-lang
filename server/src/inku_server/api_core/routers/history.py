@@ -25,7 +25,8 @@ from ...persistence.description_lock import DESCRIPTION_READING_KINDS
 from ...persistence.history import WRITABLE_DERIVATION_KINDS
 from ...persistence.schema import LineageNodeRow
 from ...persistence.variation_authority import LAWS_RECORD_KEYS
-from ..deps import _current_user
+from ..deps import _current_user, _model_filter
+from ...persistence.model_filter import ModelFilter
 from ..state import _render_capacity
 from ..thumbnails import submit_thumbnail_build
 from ..rendering import _submit_history_artifact_rebuild
@@ -311,6 +312,7 @@ def api_history_get(
         description="Send each work's whole SVG. Clients that draw from thumbnails send false.",
     ),
     batch_run_id: str | None = Query(default=None, max_length=100, description="When set, list only the caller's works from this batch run."),
+    model_filter: Annotated[ModelFilter | None, Depends(_model_filter)] = None,
     actor: dict = Depends(_current_user),
 ) -> HistoryListResponse:
     """Return one page of the works the caller may read: their own, those shared with them, and those opened to their user group.
@@ -330,6 +332,7 @@ def api_history_get(
             actor=actor,
             **({"query_text": q} if q else {}),
             **({"batch_run_id": batch_run_id} if batch_run_id is not None else {}),
+            **({"model_filter": model_filter} if model_filter is not None else {}),
         )
         if position is not None:
             offset = (position // limit) * limit
@@ -346,6 +349,7 @@ def api_history_get(
         actor=actor,
         **({"canvas_search": True} if canvas_search else {}),
         **({"batch_run_id": batch_run_id} if batch_run_id is not None else {}),
+        **({"model_filter": model_filter} if model_filter is not None else {}),
     )
     # When the picture is present, count it here. When it is withheld,
     # persistence already measured its UTF-8 byte length in SQLite without
@@ -361,6 +365,33 @@ def api_history_get(
         # 163 KB without them, measured on the production database.
         items = [{**item, "svg": ""} for item in items]
     return HistoryListResponse(items=items, total=total, offset=offset, limit=limit)
+
+
+class HistoryModelCount(BaseModel):
+    model: str = Field(description="A model as the works recorded it, without surrounding spaces.")
+    count: int = Field(description="Number of works whose instruction step or drawing step used this model.")
+
+
+class HistoryModelsResponse(BaseModel):
+    models: list[HistoryModelCount] = Field(
+        description="Every model the caller's readable live works used, most works first; equal counts in the order of the model text."
+    )
+    unrecorded_count: int = Field(description="Number of those works that recorded no model for either step.")
+
+
+@router.get("/api/history/models", response_model=HistoryModelsResponse, summary="List the models the works used")
+def api_history_models(actor: dict = Depends(_current_user)) -> HistoryModelsResponse:
+    """Return each model the works the caller may read used, with how many works used it, for the listing's model filter.
+
+    The works are those of the live listing, without the trash; the star, revision
+    and share marks do not narrow them. A work whose two steps used two models
+    counts once under each.
+    """
+    counts, unrecorded = _db.history_model_counts(actor["id"], actor=actor)
+    return HistoryModelsResponse(
+        models=[HistoryModelCount(model=model, count=count) for model, count in counts],
+        unrecorded_count=unrecorded,
+    )
 
 
 @router.get("/api/history/state", response_model=HistoryStateResponse, summary="Get the history listing state")

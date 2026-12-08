@@ -74,57 +74,55 @@ export async function fetchWatermarkedSvg(
 		watermark: WatermarkSettings;
 	}
 ): Promise<string> {
+	// Never upload a saved work's full SVG in JSON (may exceed the 16 MiB body cap);
+	// send only its id so the Server reads it from the database.
+	const payload = body.id
+		? {
+				id: body.id,
+				profile: body.profile ?? 'display',
+				...(body.description ? { description: body.description } : {}),
+				watermark: normalizeWatermarkSettings(body.watermark)
+			}
+		: {
+				svg: body.svg ?? '',
+				profile: body.profile ?? 'display',
+				...(body.description ? { description: body.description } : {}),
+				watermark: normalizeWatermarkSettings(body.watermark)
+			};
 	const response = await apiFetch('/api/history/export-svg', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			...(body.id ? { id: body.id } : {}),
-			...(body.svg ? { svg: body.svg } : {}),
-			profile: body.profile ?? 'display',
-			...(body.description ? { description: body.description } : {}),
-			watermark: normalizeWatermarkSettings(body.watermark)
-		})
+		body: JSON.stringify(payload)
 	});
 	if (!response.ok) throw await responseError(response);
 	return response.text();
 }
 
-export async function fetchWatermarkedPng(
-	apiFetch: ApiFetch,
-	body: {
-		id?: string | null;
-		svg?: string | null;
-		height: number;
-		transparent: boolean;
-		utc_offset_minutes?: number;
-		export_kind?: string;
-		watermark: WatermarkSettings;
-	}
-): Promise<Blob> {
-	const response = await apiFetch('/api/history/export-png', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			...(body.id ? { id: body.id } : { svg: body.svg ?? '' }),
-			height: Math.max(16, Math.min(16384, Math.round(body.height))),
-			transparent: body.transparent,
-			utc_offset_minutes: body.utc_offset_minutes ?? -new Date().getTimezoneOffset(),
-			export_kind: body.export_kind ?? 'png',
-			watermark: normalizeWatermarkSettings(body.watermark)
-		})
-	});
-	if (!response.ok) throw await responseError(response);
-	const blob = await response.blob();
-	return blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+function base64ToBytes(b64: string): Uint8Array {
+	const binary = atob(b64);
+	const out = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+	return out;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-	let binary = '';
-	const chunk = 0x8000;
-	for (let i = 0; i < bytes.length; i += chunk) {
-		binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-	}
-	return btoa(binary);
+/**
+ * Splice raw PNG chunks produced by core immediately after IHDR without touching
+ * pixel data or round-tripping large PNGs over HTTP.
+ */
+export async function splicePngChunksAfterIhdr(png: Blob, chunks: Uint8Array): Promise<Blob> {
+	if (chunks.length === 0) return png;
+	const source = new Uint8Array(await png.arrayBuffer());
+	if (source.length < 8 + 25 || PNG_SIGNATURE.some((byte, i) => source[i] !== byte)) return png;
+	const ihdrLength = new DataView(source.buffer, source.byteOffset).getUint32(8);
+	const insertAt = 8 + 12 + ihdrLength;
+	if (insertAt > source.length) return png;
+	const out = new Uint8Array(source.length + chunks.length);
+	out.set(source.subarray(0, insertAt), 0);
+	out.set(chunks, insertAt);
+	out.set(source.subarray(insertAt), insertAt + chunks.length);
+	return new Blob([out], { type: 'image/png' });
 }
 
 export async function stampPngWithWatermark(
@@ -132,24 +130,27 @@ export async function stampPngWithWatermark(
 	png: Blob,
 	opts: {
 		id?: string | null;
+		render_hash?: string | null;
+		created_at_ms?: number | null;
 		export_kind?: string;
 		watermark: WatermarkSettings;
 	}
 ): Promise<Blob> {
 	const settings = normalizeWatermarkSettings(opts.watermark);
 	if (!settings.enabled) return png;
-	const bytes = new Uint8Array(await png.arrayBuffer());
-	const response = await apiFetch('/api/history/watermark-png', {
+	const response = await apiFetch('/api/history/watermark-chunks', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({
-			png_base64: bytesToBase64(bytes),
 			...(opts.id ? { id: opts.id } : {}),
+			...(opts.render_hash ? { render_hash: opts.render_hash } : {}),
+			...(opts.created_at_ms != null ? { created_at_ms: opts.created_at_ms } : {}),
 			export_kind: opts.export_kind ?? 'png',
 			watermark: settings
 		})
 	});
 	if (!response.ok) throw await responseError(response);
-	const blob = await response.blob();
-	return blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+	const data = (await response.json()) as { applied?: boolean; chunks_base64?: string };
+	if (!data?.applied || !data.chunks_base64) return png;
+	return splicePngChunksAfterIhdr(png, base64ToBytes(data.chunks_base64));
 }

@@ -640,7 +640,18 @@ def _read_text_argument(text: str | None, file_path: str | None) -> str:
         return text.strip()
     raise CliError("text is required")
 
-def _rasterize_png(svg: str, **kwargs: int) -> bytes:
+def _bundled_watermark_font_files() -> list[str]:
+    candidates = [
+        Path(__file__).resolve().parents[3] / "server" / "src" / "inku_server" / "fonts" / "NotoSerifJP-Variable.ttf",
+        Path(__file__).resolve().parent / "fonts" / "NotoSerifJP-Variable.ttf",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return [str(path)]
+    return []
+
+
+def _rasterize_png(svg: str, **kwargs: Any) -> bytes:
     """Rasterize through resvg, the only supported backend.
 
     There used to be a fallback here, and a warning to say it had been taken. Both
@@ -3893,11 +3904,15 @@ def command_history_png(args: argparse.Namespace) -> int:
         "export_kind": "png",
     }
     render_svg = svg
+    raster_kwargs: dict[str, Any] = _svg_long_edge_size(svg, args.size)
     if wm_settings.get("enabled") and wm_settings.get("visible"):
         render_svg, _, _ = apply_svg_watermark(
             render_svg, settings=wm_settings, context=wm_context, allow_visible=True
         )
-    png = _rasterize_png(render_svg, **_svg_long_edge_size(svg, args.size))
+        font_files = _bundled_watermark_font_files()
+        if font_files:
+            raster_kwargs["font_files"] = font_files
+    png = _rasterize_png(render_svg, **raster_kwargs)
     png, _, _ = apply_png_watermark(png, settings=wm_settings, context=wm_context)
     out = Path(args.out)
     # A trailing separator means a directory even when it does not exist yet,

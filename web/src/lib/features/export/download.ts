@@ -1,5 +1,6 @@
-import { type CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
-import { DEFAULT_WATERMARK_SETTINGS, fetchWatermarkedPng, fetchWatermarkedSvg } from '$lib/watermarkExport';
+import { getCanvasAspectOption, type CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
+import { withPngCaptureDate } from '$lib/pngMetadata';
+import { fetchWatermarkedSvg, stampPngWithWatermark } from '$lib/watermarkExport';
 import { exportSettings } from './settings.svelte';
 import { downloadFolderSettings } from './download-folder.svelte';
 import { saveBlob, type SaveOutcome } from './save-target';
@@ -93,8 +94,9 @@ export function createExportActions(deps: ExportDeps) {
 		if (exportSettings.watermark?.enabled) {
 			svg = await fetchWatermarkedSvg(deps.apiFetch, {
 				id: displayedHistoryItem?.id ?? null,
-				svg,
-				profile: 'display',
+				svg: displayedHistoryItem?.id ? null : svg,
+				profile,
+				description: profile === 'display' ? deps.input() : null,
 				watermark: exportSettings.watermark
 			});
 		}
@@ -110,14 +112,30 @@ export function createExportActions(deps: ExportDeps) {
 		const result = deps.result();
 		if (!result) return;
 		const displayedHistoryItem = deps.displayedHistoryItem();
-		const stamped = await fetchWatermarkedPng(deps.apiFetch, {
-			id: displayedHistoryItem?.id ?? null,
-			svg: displayedHistoryItem?.id ? null : result.svg,
-			height: size,
-			transparent: exportSettings.pngAlphaWhite,
-			export_kind: 'png',
-			watermark: exportSettings.watermark ?? DEFAULT_WATERMARK_SETTINGS
-		});
+		const wm = exportSettings.watermark;
+		let sourceSvg = result.svg;
+		if (wm?.enabled && wm.visible) {
+			sourceSvg = await fetchWatermarkedSvg(deps.apiFetch, {
+				id: displayedHistoryItem?.id ?? null,
+				svg: displayedHistoryItem?.id ? null : result.svg,
+				profile: 'display',
+				watermark: wm
+			});
+		}
+		const aspect = getCanvasAspectOption(deps.effectiveCanvasAspectId());
+		const png = await rasterizeSvgToPng(sourceSvg, size, aspect, exportSettings.pngAlphaWhite);
+		// Stamp the artwork's own generation time, not the download time. Read
+		// through the getters after the rasterisation, which is asynchronous.
+		const generatedAt = deps.displayedHistoryItem()?.at ?? deps.result()?.history_at ?? Date.now();
+		const dated = await withPngCaptureDate(png, new Date(generatedAt));
+		const stamped = wm?.enabled
+			? await stampPngWithWatermark(deps.apiFetch, dated, {
+					id: displayedHistoryItem?.id ?? null,
+					created_at_ms: generatedAt,
+					export_kind: 'png',
+					watermark: wm
+				})
+			: dated;
 		const outcome = await triggerDownload(stamped, deps.exportFilename('png', size));
 		deps.onSaved?.(outcome);
 		return outcome;

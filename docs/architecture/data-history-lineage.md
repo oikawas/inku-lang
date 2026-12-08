@@ -194,7 +194,7 @@ flowchart LR
 | Replay / render-score (below 0.10) | Saved Score after structural compatibility, explicit seeds, and so on | Current engine (the established checked performance) |
 | PNG | Raster derivative of SVG | Rasterizer, not a Render Engine version |
 
-`GET /api/history/{item_id}/svg?profile=display` returns the saved SVG; only other profiles call `_render_score_svg`. No past-engine registry or selection API was found.
+`GET /api/history/{item_id}/svg?profile=display` returns the saved SVG verbatim (with `ETag` and `Cache-Control: immutable`); passing `watermark=true` applies core's export-time electronic watermark with `Cache-Control: no-store` without modifying the stored SVG. Only other profiles call `_render_score_svg`. No past-engine registry or selection API was found.
 
 Android and Apple (macOS, iPad, and iPhone) follow the same rule: they do not rerender Room- or GRDB-saved canonical SVG. On-screen display uses `inku-display` (Skia, with resvg outside the support table), and thumbnails and PNG export derive pixels through `inku-svg-raster`. Neither the display nor the raster API owns work identity or Render Engine versioning.
 

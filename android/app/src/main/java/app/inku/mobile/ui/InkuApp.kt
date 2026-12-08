@@ -275,6 +275,8 @@ import app.inku.mobile.ui.export.PngExportSize
 import app.inku.mobile.ui.export.WatermarkContext
 import app.inku.mobile.ui.export.WatermarkCore
 import app.inku.mobile.ui.export.WatermarkSettings
+import app.inku.mobile.ui.export.ensureShareCardFont
+import app.inku.mobile.ui.export.toPngBytes
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.messageFor
@@ -8352,16 +8354,26 @@ internal fun buildHistoryPngPayload(
     } else {
         item.displaySvg
     }
-    val bitmap = RustArtworkRasterizer().rasterize(sourceSvg, targetHeight = size.height)
-    val png = try {
-        ByteArrayOutputStream().use { out ->
-            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
-                throw IllegalStateException()
+    val png = if (watermarkSettings.enabled && watermarkSettings.visible) {
+        val font = ensureShareCardFont(context)
+        val raw = RustArtworkRasterizer().rasterizeRawWithFonts(
+            sourceSvg,
+            fontPaths = listOf(font.absolutePath),
+            targetHeight = size.height,
+        )
+        raw.toPngBytes()
+    } else {
+        val bitmap = RustArtworkRasterizer().rasterize(sourceSvg, targetHeight = size.height)
+        try {
+            ByteArrayOutputStream().use { out ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    throw IllegalStateException()
+                }
+                out.toByteArray()
             }
-            out.toByteArray()
+        } finally {
+            bitmap.recycle()
         }
-    } finally {
-        bitmap.recycle()
     }
     // The work's own creation time in the device's zone, as web stamps its
     // generation time (`download.ts`), not the time it was shared.

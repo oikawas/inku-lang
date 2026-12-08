@@ -216,13 +216,19 @@ public enum ExportService {
                     let stampedSVG = try WatermarkCore.applySVG(rawSVG, options: options.watermark, work: source.work, exportKind: "svg", allowVisible: true)
                     data = Data(stampedSVG.utf8)
                 case .png:
-                    let rasterSVG: String
+                    let image: CGImage
                     if options.watermark.enabled && options.watermark.visible {
-                        rasterSVG = try WatermarkCore.applySVG(source.work.svg, options: options.watermark, work: source.work, exportKind: "png", allowVisible: true)
+                        let rasterSVG = try WatermarkCore.applySVG(source.work.svg, options: options.watermark, work: source.work, exportKind: "png", allowVisible: true)
+                        if let font = AnimationEncoder.fontURL {
+                            let fonts = try InkuCore.prepareRasterFonts([font.path])
+                            let scene = try fonts.prepareSVG(rasterSVG)
+                            image = try ExportRaster.image(scene: scene, height: options.pixelHeight, white: options.pngAlphaWhite)
+                        } else {
+                            image = try ExportRaster.image(svg: rasterSVG, height: options.pixelHeight, white: options.pngAlphaWhite)
+                        }
                     } else {
-                        rasterSVG = source.work.svg
+                        image = try ExportRaster.image(svg: source.work.svg, height: options.pixelHeight, white: options.pngAlphaWhite)
                     }
-                    let image = try ExportRaster.image(svg: rasterSVG, height: options.pixelHeight, white: options.pngAlphaWhite)
                     // The work's own generation time, not the export time, as Web's downloadPNG stamps it.
                     let dated = try stampPNG(png(image), date: Date(timeIntervalSince1970: Double(source.work.at) / 1000))
                     data = try WatermarkCore.applyPNG(dated, options: options.watermark, work: source.work, exportKind: "png")

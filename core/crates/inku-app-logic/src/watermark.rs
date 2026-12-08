@@ -5,11 +5,9 @@
 //! remain byte-for-byte unchanged.
 
 use std::collections::BTreeMap;
-use std::io::Read;
 use std::sync::LazyLock;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use flate2::read::ZlibDecoder;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -21,15 +19,15 @@ pub const WATERMARK_GENERATOR: &str = "inku";
 pub const PNG_ITXT_KEYWORD: &str = "inku:watermark";
 pub const SVG_METADATA_ID: &str = "inku_watermark";
 pub const SVG_VISIBLE_GROUP_ID: &str = "inku_watermark_visible";
+pub const MAX_AUTHOR_CHARS: usize = 120;
 
-static SVG_ROOT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^\s*(?:<\?xml[^>]*\?>\s*)?<svg\b([^>]*)>").unwrap());
+static SVG_ROOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)<svg\b([^>]*)>").unwrap());
 static SVG_VIEWBOX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?i)\bviewBox\s*=\s*"([^"]*)""#).unwrap());
+    LazyLock::new(|| Regex::new(r#"(?i)(?:^|\s)viewBox\s*=\s*"([^"]*)""#).unwrap());
 static SVG_WIDTH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?i)\bwidth\s*=\s*"([\d.]+)"#).unwrap());
+    LazyLock::new(|| Regex::new(r#"(?i)(?:^|\s)width\s*=\s*"([\d.]+)"#).unwrap());
 static SVG_HEIGHT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?i)\bheight\s*=\s*"([\d.]+)"#).unwrap());
+    LazyLock::new(|| Regex::new(r#"(?i)(?:^|\s)height\s*=\s*"([\d.]+)"#).unwrap());
 static SVG_WATERMARK_METADATA: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)<metadata\s+id="inku_watermark"\s*>(.*?)</metadata>"#).unwrap()
 });
@@ -130,6 +128,30 @@ fn format_utc_iso8601(epoch_ms: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
+fn is_valid_xml_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{0009}' | '\u{000A}' | '\u{000D}' | '\u{0020}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}'
+    )
+}
+
+fn sanitize_author(value: &str) -> Option<String> {
+    let cleaned: String = value
+        .chars()
+        .filter(|&c| is_valid_xml_char(c))
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(MAX_AUTHOR_CHARS)
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_owned())
+    }
+}
+
 fn non_empty_trimmed(value: Option<&str>) -> Option<String> {
     value
         .map(str::trim)
@@ -177,7 +199,7 @@ pub fn build_payload(settings: &WatermarkSettings, context: &WatermarkContext) -
     {
         fields.insert("export_kind".into(), json!(kind));
     }
-    if let Some(author) = non_empty_trimmed(Some(settings.author.as_str())) {
+    if let Some(author) = sanitize_author(&settings.author) {
         fields.insert("author".into(), json!(author));
     }
 
@@ -268,8 +290,8 @@ fn visible_mark_markup(svg: &str, settings: &WatermarkSettings) -> String {
     let x = min_x + width - pad;
     let y = min_y + height - pad;
     let stroke_width = (font_size * 0.14).clamp(1.0, 4.0);
-    let label = non_empty_trimmed(Some(settings.author.as_str()))
-        .unwrap_or_else(|| WATERMARK_GENERATOR.to_string());
+    let label =
+        sanitize_author(&settings.author).unwrap_or_else(|| WATERMARK_GENERATOR.to_string());
     format!(
         "<g id=\"{SVG_VISIBLE_GROUP_ID}\" opacity=\"0.55\" pointer-events=\"none\"><text x=\"{x:.2}\" y=\"{y:.2}\" font-family=\"Noto Serif JP, serif\" font-size=\"{font_size:.2}\" text-anchor=\"end\" fill=\"#2f2b25\" stroke=\"#fbfaf7\" stroke-width=\"{stroke_width:.2}\" stroke-opacity=\"0.75\" paint-order=\"stroke\" letter-spacing=\"1.2\">{}</text></g>",
         escape_xml(&label)
@@ -327,6 +349,27 @@ fn build_itxt_chunk(keyword: &str, text: &str) -> Vec<u8> {
 fn build_software_text_chunk() -> Vec<u8> {
     let data = format!("Software\0{WATERMARK_GENERATOR}");
     png_chunk(b"tEXt", data.as_bytes())
+}
+
+/// Build raw PNG watermark chunks (`iTXt` `inku:watermark` + `tEXt` `Software`) ready to be
+/// spliced immediately after `IHDR` by hosts that assemble PNGs locally without round-tripping
+/// full pixel buffers.
+#[must_use]
+pub fn build_png_chunks(
+    settings: &WatermarkSettings,
+    context: &WatermarkContext,
+    include_software: bool,
+) -> (Vec<u8>, bool, Option<Value>) {
+    if !settings.enabled {
+        return (Vec::new(), false, None);
+    }
+    let (payload, serialized) = build_payload(settings, context);
+    let itxt = build_itxt_chunk(PNG_ITXT_KEYWORD, &serialized);
+    let mut out = itxt;
+    if include_software {
+        out.extend_from_slice(&build_software_text_chunk());
+    }
+    (out, true, Some(payload))
 }
 
 fn chunk_keyword(data: &[u8]) -> Option<&str> {
@@ -458,13 +501,10 @@ fn parse_itxt_text(data: &[u8]) -> Option<String> {
     let trans_end = rest.iter().position(|&b| b == 0)?;
     let text_bytes = &rest[trans_end + 1..];
 
+    // Reject compressed iTXt (compression_flag != 0): inku always writes uncompressed
+    // UTF-8 metadata, so refusing compressed payloads eliminates decompression bombs.
     if compression_flag == 0 {
         String::from_utf8(text_bytes.to_vec()).ok()
-    } else if compression_flag == 1 {
-        let mut decoder = ZlibDecoder::new(text_bytes);
-        let mut out = String::new();
-        decoder.read_to_string(&mut out).ok()?;
-        Some(out)
     } else {
         None
     }
@@ -588,6 +628,22 @@ pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Result<Value
                 "outcome": "ok",
                 "applied": applied,
                 "png_base64": STANDARD.encode(out),
+                "payload": payload,
+            }))
+        }
+        "watermark_png_chunks" => {
+            let settings = parse_settings(request)?;
+            let context = parse_context(request)?;
+            let include_software = request
+                .get("include_software")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let (chunks, applied, payload) =
+                build_png_chunks(&settings, &context, include_software);
+            Ok(json!({
+                "outcome": "ok",
+                "applied": applied,
+                "chunks_base64": STANDARD.encode(chunks),
                 "payload": payload,
             }))
         }
@@ -857,5 +913,59 @@ mod tests {
         );
         assert_eq!(digest_before, digest_after);
         assert_eq!(render_hash_before, render_hash_after);
+    }
+
+    #[test]
+    fn rejects_compressed_itxt_and_sanitizes_author_and_svg_rect() {
+        // Compressed iTXt (compression_flag = 1) is rejected instead of decompressed.
+        let mut bad_itxt_data = Vec::new();
+        bad_itxt_data.extend_from_slice(PNG_ITXT_KEYWORD.as_bytes());
+        bad_itxt_data.extend_from_slice(&[0, 1, 0, 0, 0]); // flag=1
+        bad_itxt_data.extend_from_slice(b"not-decompressed");
+        let raw_png = minimal_png();
+        let ihdr_end = 8 + 12 + u32::from_be_bytes(raw_png[8..12].try_into().unwrap()) as usize;
+        let mut with_compressed = Vec::new();
+        with_compressed.extend_from_slice(&raw_png[..ihdr_end]);
+        with_compressed.extend_from_slice(&png_chunk(b"iTXt", &bad_itxt_data));
+        with_compressed.extend_from_slice(&raw_png[ihdr_end..]);
+        let read = read_png(&with_compressed);
+        assert!(!read.found);
+
+        // XML-illegal control characters are stripped and author is capped at 120 chars.
+        let long_dirty = format!(
+            "A\u{0001}\u{0008}\u{000B}\u{001F}\u{FFFE}{}",
+            "b".repeat(200)
+        );
+        let settings = WatermarkSettings {
+            author: long_dirty,
+            visible: true,
+            ..WatermarkSettings::default()
+        };
+        let doctype_svg = "<?xml version=\"1.0\"?><!-- comment --><!DOCTYPE svg><svg stroke-width=\"5\" width=\"400\" height=\"300\"><rect/></svg>";
+        let (stamped, applied, payload) =
+            apply_svg(doctype_svg, &settings, &WatermarkContext::default(), true);
+        assert!(applied);
+        let author = payload.unwrap()["author"].as_str().unwrap().to_owned();
+        assert_eq!(author.chars().count(), MAX_AUTHOR_CHARS);
+        assert!(!author.chars().any(|c| !is_valid_xml_char(c)));
+        // Viewbox rect must read width=400, height=300 (not stroke-width=5 or 1000x1000 fallback)
+        assert_eq!(svg_viewbox_rect(doctype_svg), (0.0, 0.0, 400.0, 300.0));
+        assert!(stamped.contains("id=\"inku_watermark_visible\""));
+
+        // build_png_chunks produces valid chunks that splice cleanly after IHDR
+        let (chunks, chunks_applied, chunks_payload) = build_png_chunks(
+            &WatermarkSettings::default(),
+            &WatermarkContext::default(),
+            true,
+        );
+        assert!(chunks_applied);
+        let mut spliced = Vec::new();
+        spliced.extend_from_slice(&raw_png[..ihdr_end]);
+        spliced.extend_from_slice(&chunks);
+        spliced.extend_from_slice(&raw_png[ihdr_end..]);
+        let spliced_read = read_png(&spliced);
+        assert!(spliced_read.found);
+        assert!(spliced_read.valid);
+        assert_eq!(spliced_read.payload, chunks_payload);
     }
 }

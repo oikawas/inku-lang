@@ -16,11 +16,11 @@ from ...card_export import FONT_PATH, build_card
 from ...watermark import (
     apply_png_watermark,
     apply_svg_watermark,
+    build_png_watermark_chunks,
     context_from_history_row,
     normalize_watermark_settings,
     read_watermark,
     stamp_png_capture_date,
-    user_watermark_settings,
 )
 from ...workpack_export import MAX_PACK, export_workpack_view
 from ...workpack_import import import_workpack, plan_workpack, read_workpack
@@ -218,7 +218,7 @@ class CardExportBody(BaseModel):
 class PngExportBody(BaseModel):
     id: str | None = Field(default=None, description="Id of a saved work to export.")
     svg: str | None = Field(default=None, description="Raw SVG document when exporting an unsaved work.")
-    height: int = Field(default=1080, ge=16, le=16384, description="Target PNG height in pixels.")
+    height: int = Field(default=1080, ge=64, le=12000, description="Target PNG height in pixels (64 to 12000).")
     transparent: bool = Field(default=False, description="When false, composites onto a white ground.")
     utc_offset_minutes: int = Field(default=0, ge=-1439, le=1439, description="Caller UTC offset in minutes for EXIF capture date.")
     export_kind: str = Field(default="png", max_length=40, description="Export kind label (e.g. png, clipboard).")
@@ -233,12 +233,12 @@ class SvgExportBody(BaseModel):
     watermark: dict[str, Any] | None = Field(default=None, description="Optional watermark settings override.")
 
 
-class WatermarkPngBody(BaseModel):
-    png_base64: str = Field(description="Base64-encoded PNG bytes to stamp with core's electronic watermark.")
+class WatermarkChunksBody(BaseModel):
     id: str | None = Field(default=None, description="Optional saved work id for watermark context.")
     render_hash: str | None = Field(default=None, description="Optional render hash when no saved work id is given.")
     created_at_ms: int | None = Field(default=None, description="Optional creation timestamp in epoch milliseconds.")
-    export_kind: str = Field(default="png", max_length=40, description="Export kind label (e.g. png, contact_sheet).")
+    export_kind: str = Field(default="png", max_length=40, description="Export kind label (e.g. png, clipboard, contact_sheet).")
+    include_software: bool = Field(default=True, description="Whether to include the tEXt Software=inku chunk.")
     watermark: dict[str, Any] | None = Field(default=None, description="Optional watermark settings override.")
 
 
@@ -598,11 +598,7 @@ def api_history_export_card(
                 seal=body.seal,
                 pixel_height=body.height,
             )
-            wm_settings = (
-                normalize_watermark_settings(body.watermark)
-                if body.watermark is not None
-                else user_watermark_settings(actor)
-            )
+            wm_settings = normalize_watermark_settings(body.watermark)
             payload, _, _ = apply_png_watermark(
                 payload,
                 settings=wm_settings,
@@ -680,16 +676,23 @@ def api_history_export_svg(
                     item,
                 )["svg"]
             else:
-                svg, _, _, _ = _render_score_svg(
-                    score,
-                    owner=actor["id"],
-                    catalog_id=item.get("catalog_id") or item.get("render_color_catalog_id"),
-                    svg_profile=svg_profile,
-                    render_seed=item.get("render_seed"),
-                    composition_seed=item.get("composition_seed"),
-                    wild=bool(item.get("render_wild")),
-                    work=item,
-                )
+                try:
+                    svg, _, _, _ = _render_score_svg(
+                        score,
+                        owner=actor["id"],
+                        catalog_id=item.get("catalog_id") or item.get("render_color_catalog_id"),
+                        svg_profile=svg_profile,
+                        render_seed=item.get("render_seed"),
+                        composition_seed=item.get("composition_seed"),
+                        wild=bool(item.get("render_wild")),
+                        work=item,
+                    )
+                except HTTPException:
+                    raise
+                except ValueError as e:
+                    raise HTTPException(status_code=422, detail=str(e)) from e
+                except Exception as e:  # noqa: BLE001
+                    raise _unexpected_http_error("history svg export render", 500) from e
     elif body.svg:
         svg = body.svg
     else:
@@ -700,11 +703,7 @@ def api_history_export_svg(
     if svg_profile == "display" and body.description:
         svg = _inject_svg_desc(svg, body.description)
 
-    wm_settings = (
-        normalize_watermark_settings(body.watermark)
-        if body.watermark is not None
-        else user_watermark_settings(actor)
-    )
+    wm_settings = normalize_watermark_settings(body.watermark)
     svg, _, _ = apply_svg_watermark(
         svg,
         settings=wm_settings,
@@ -744,11 +743,7 @@ def api_history_export_png(
     if not svg:
         raise HTTPException(status_code=409, detail="this work has no SVG")
 
-    wm_settings = (
-        normalize_watermark_settings(body.watermark)
-        if body.watermark is not None
-        else user_watermark_settings(actor)
-    )
+    wm_settings = normalize_watermark_settings(body.watermark)
     wm_context = context_from_history_row(item, export_kind=body.export_kind)
     render_svg = svg if body.transparent else _with_white_svg_background(svg)
     if wm_settings.get("enabled") and wm_settings.get("visible"):
@@ -785,17 +780,12 @@ def api_history_export_png(
     )
 
 
-@router.post("/api/history/watermark-png", summary="Apply core watermark to PNG bytes")
-def api_history_watermark_png(
-    body: WatermarkPngBody,
+@router.post("/api/history/watermark-chunks", summary="Build core PNG watermark chunks")
+def api_history_watermark_chunks(
+    body: WatermarkChunksBody,
     actor: dict = Depends(_current_user),
-) -> Response:
-    """Apply core's electronic watermark chunks to PNG bytes (e.g. contact sheets)."""
-    try:
-        raw = base64.b64decode(body.png_base64, validate=True)
-    except Exception as error:  # noqa: BLE001
-        raise HTTPException(status_code=400, detail="invalid png_base64") from error
-
+) -> dict:
+    """Build raw PNG watermark chunks (`iTXt` + optional `tEXt Software`) via core."""
     item: dict | None = None
     if body.id:
         items = _db.get_items(actor["id"], [body.id])
@@ -807,13 +797,17 @@ def api_history_watermark_png(
     if body.created_at_ms is not None and "created_at_ms" not in ctx:
         ctx["created_at_ms"] = body.created_at_ms
 
-    wm_settings = (
-        normalize_watermark_settings(body.watermark)
-        if body.watermark is not None
-        else user_watermark_settings(actor)
+    wm_settings = normalize_watermark_settings(body.watermark)
+    chunks, applied, payload = build_png_watermark_chunks(
+        settings=wm_settings,
+        context=ctx,
+        include_software=body.include_software,
     )
-    stamped, _, _ = apply_png_watermark(raw, settings=wm_settings, context=ctx)
-    return Response(content=stamped, media_type="image/png", headers={"Cache-Control": "no-store"})
+    return {
+        "applied": applied,
+        "chunks_base64": base64.b64encode(chunks).decode("ascii"),
+        "payload": payload,
+    }
 
 
 @router.post("/api/history/watermark-read", summary="Read and verify an inku watermark")
@@ -1093,7 +1087,7 @@ def api_composition_theses(body: CompositionThesesBody, actor: dict = Depends(_c
 def api_history_svg(
     item_id: Annotated[str, Path(description="Id of the work.")],
     profile: str = Query(default="display", description="SVG output profile: display / editable / compat / live"),
-    watermark: bool = Query(default=False, description="When true, applies core's electronic watermark for export."),
+    watermark: Annotated[bool, Query(description="When true, applies core's electronic watermark for export.")] = False,
     actor: dict = Depends(_current_user),
     request: Request = None,
 ) -> Response:
@@ -1175,7 +1169,7 @@ def api_history_svg(
     if watermark:
         svg, _, _ = apply_svg_watermark(
             svg,
-            settings=user_watermark_settings(actor),
+            settings=normalize_watermark_settings(None),
             context=context_from_history_row(item, export_kind="svg"),
             allow_visible=True,
         )

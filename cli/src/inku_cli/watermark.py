@@ -7,6 +7,17 @@ import json
 from typing import Any
 
 
+WATERMARK_DEFAULTS: dict[str, Any] = {
+    "enabled": True,
+    "include_render_hash": True,
+    "include_work_id": False,
+    "include_created_at": False,
+    "include_export_kind": False,
+    "author": "",
+    "visible": False,
+}
+
+
 def _saved_work(request: dict[str, Any]) -> dict[str, Any]:
     from inku_render import pipeline_saved_work
 
@@ -22,7 +33,8 @@ def watermark_defaults() -> dict[str, Any]:
 
 
 def watermark_settings_from_args(args: Any) -> dict[str, Any]:
-    defaults = watermark_defaults()
+    """Build watermark settings without requiring the native wheel (e.g. for server-side export-card)."""
+    defaults = dict(WATERMARK_DEFAULTS)
     if getattr(args, "no_watermark", False):
         defaults["enabled"] = False
     if getattr(args, "watermark_include_work_id", False):

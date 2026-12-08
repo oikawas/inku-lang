@@ -266,9 +266,11 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "card_svg" => crate::share_card::answer(&request).map_err(invalid),
         "edit_decision" => crate::edit_decision::answer(&request).map_err(invalid),
         "png_stamp_capture_date" => crate::png_provenance::answer(&request).map_err(invalid),
-        "watermark_defaults" | "watermark_svg" | "watermark_png" | "watermark_read" => {
-            crate::watermark::answer(action, &request).map_err(invalid)
-        }
+        "watermark_defaults"
+        | "watermark_svg"
+        | "watermark_png"
+        | "watermark_png_chunks"
+        | "watermark_read" => crate::watermark::answer(action, &request).map_err(invalid),
         "image_exif_facts" => crate::image_provenance::facts_answer(&request).map_err(invalid),
         "image_provenance_lines" => {
             crate::image_provenance::lines_answer(&request).map_err(invalid)

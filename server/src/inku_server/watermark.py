@@ -32,15 +32,6 @@ def normalize_watermark_settings(raw: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
-def user_watermark_settings(actor: dict[str, Any] | None) -> dict[str, Any]:
-    """Read a user's persisted watermark preferences from model_settings."""
-    if not isinstance(actor, dict):
-        return watermark_defaults()
-    model_settings = actor.get("model_settings")
-    raw = model_settings.get("watermark") if isinstance(model_settings, dict) else None
-    return normalize_watermark_settings(raw if isinstance(raw, dict) else None)
-
-
 def context_from_history_row(row: dict[str, Any] | None, *, export_kind: str) -> dict[str, Any]:
     """Extract watermark context fields from a saved history item."""
     if not isinstance(row, dict):
@@ -96,6 +87,26 @@ def apply_png_watermark(
     if answer.get("outcome") != "ok":
         raise ValueError(f"watermark_png core refused: {answer!r}")
     return base64.b64decode(answer["png_base64"]), bool(answer["applied"]), answer.get("payload")
+
+
+def build_png_watermark_chunks(
+    *,
+    settings: dict[str, Any] | None = None,
+    context: dict[str, Any] | None = None,
+    include_software: bool = True,
+) -> tuple[bytes, bool, dict[str, Any] | None]:
+    """Build raw PNG watermark chunks (`iTXt` + optional `tEXt Software`) via core."""
+    answer = saved_work(
+        {
+            "action": "watermark_png_chunks",
+            "settings": normalize_watermark_settings(settings),
+            "context": context or {},
+            "include_software": bool(include_software),
+        }
+    )
+    if answer.get("outcome") != "ok":
+        raise ValueError(f"watermark_png_chunks core refused: {answer!r}")
+    return base64.b64decode(answer["chunks_base64"]), bool(answer["applied"]), answer.get("payload")
 
 
 def stamp_png_capture_date(png: bytes, *, epoch_ms: int, utc_offset_minutes: int = 0) -> bytes:

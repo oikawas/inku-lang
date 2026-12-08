@@ -7,7 +7,6 @@ import base64
 from fastapi.testclient import TestClient
 
 from inku_server import api as api_module
-from inku_server import db as db_module
 from inku_server.watermark import read_watermark, watermark_defaults
 
 SAMPLE_SVG = (
@@ -143,17 +142,22 @@ def test_export_svg_png_card_and_read_roundtrip() -> None:
     assert card_off.status_code == 200
     assert read_watermark(png=card_off.content)["found"] is False
 
-    # POST /api/history/watermark-png stamps arbitrary PNG (e.g. contact sheet)
-    stamped_sheet = client.post(
-        "/api/history/watermark-png",
+    # POST /api/history/watermark-chunks returns raw PNG chunks that splice after IHDR
+    chunks_resp = client.post(
+        "/api/history/watermark-chunks",
         json={
-            "png_base64": base64.b64encode(card_off.content).decode("ascii"),
             "export_kind": "contact_sheet",
             "watermark": {"enabled": True, "include_export_kind": True},
         },
     )
-    assert stamped_sheet.status_code == 200
-    sheet_info = read_watermark(png=stamped_sheet.content)
+    assert chunks_resp.status_code == 200
+    chunks_body = chunks_resp.json()
+    assert chunks_body["applied"] is True
+    chunks = base64.b64decode(chunks_body["chunks_base64"])
+    ihdr_len = int.from_bytes(card_off.content[8:12], "big")
+    insert_at = 8 + 12 + ihdr_len
+    spliced_sheet = card_off.content[:insert_at] + chunks + card_off.content[insert_at:]
+    sheet_info = read_watermark(png=spliced_sheet)
     assert sheet_info["found"] is True
     assert sheet_info["valid"] is True
     assert sheet_info["payload"]["export_kind"] == "contact_sheet"

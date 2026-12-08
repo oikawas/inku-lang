@@ -1,3 +1,15 @@
+## 2026-12-08 作品名と命題の行の開閉と、開閉の記憶（Web v2.15.532 / Build 1608）
+
+Web の `CanvasPanel.svelte` の `.work-header-toggle`（1c8aed426）に揃えた。計画は internal の swift-task の work-header-toggle-20261208。
+
+- ボタン 1 つで、作品タブの作品名の行（`WorkTitleLine`）と命題の行（`CompositionThesisLine`）を一緒に仕舞う・出す。アイコンは履歴帯の開閉と同じ（開いている時 `history-collapse`、仕舞っている時 `history-expand`）、押す面も同じ 28 × 24（`LibraryGhostButtonStyle`、横の余白 0）。読み上げの名と吹き出しは Web の `workHeaderCollapse`「作品名と命題を仕舞う」／`workHeaderExpand`「作品名と命題を表示」。
+- macOS・iPad：タブの行（`CreationView` の `tabsRow`）の 1 段目の最後。広い時は条件の帯の右（間 8）、狭い時・コンパクトの時は条件が下の段へ落ちてもタブの行の右端に残る。ボタンは作品タブの時だけ出し、作品が無くても出す（Web と同じ）。仕舞うと 2 行の分だけキャンバスが広がる。系譜タブの命題の行は開閉に関わらず今のまま出す（Web は系譜タブに 2 行が無い。系譜タブで消すのは範囲の外）。
+- iPhone：「表示中作品の条件」の折り畳みを自前の行（見出し・開閉の矢印・右端のボタン）にし、ボタンはその行の右端（作者 12-08）。条件の行は作品がある時だけなので、ボタンも作品がある時だけ。キャンバスは高さの 40 % のまま（作者 12-08）で、仕舞った分は下の入力の欄が広がる。
+- 覚える：`DisplayPreferences` の `workHeaderCollapsed`（Web `inku-work-header-collapsed`）と `historyStripCollapsed`（Web `inku-history-strip-collapsed`）を `interface.json` に書く。無い・`nil` は開く。端末ごとに 1 つで、作品ごとではない。再起動しても別の作品を開いても保つ。履歴帯（`HistoryStripView`、macOS・iPad だけ）の開閉は部品の中の `@State` だったのをこの値に替えた（前は起動し直すと開いていた）。
+- 文言：`ui-reference.json` を `export-web-reference.mjs` で Web Build 1608（product 575c5e968）から書き出し直した（前は Build 1604）。増えた鍵は `workHeaderCollapse`・`workHeaderExpand` と、その間に Web に入った絞り込みを外した知らせの語（`historyClearedFilter*` の 5 鍵と書式 `historyFiltersClearedNotice`。Swift はまだ使わない）。`historyStarredFilterClearedNotice`・`historyForRevisionFilterClearedNotice` は Web から消えた（Swift は使っていない）。
+- 吹き出しの表（`TooltipParityTable`）：`CanvasPanel.svelte:819` の行を足した（ライブラリのモデルの絞り込みの 2 行と合わせ 209 箇所、等しい 198、除く 11）。CanvasPanel の `web:` の行、HistoryStrip の `text.full`（366→368）、モデルの絞り込みの 2 行（HistoryManager 1099→1101、HistoryStrip 273→275）は product 575c5e968 の行に直した。
+- 確かめ：`PanelFoldPreferenceTests`（古い `interface.json` は 2 つとも開く、2 つの値が別々に次の起動で戻る）、AppCheck `--tooltips-leftovers-only`、docs-gate、macOS の Release build と iOS の Debug build。
+
 ## 2026-12-08 ライブラリのモデルの絞り込み（I-773、Web v2.15.527 / Build 1603）
 
 Web の `LibraryModelFilterSelect.svelte`・`features/library/model-filter.ts` と Server の `persistence/model_filter.py` に揃え、ライブラリと履歴帯にモデルの絞り込みを足した。決まりは internal の swift の計画（library-model-filter-20261208）。

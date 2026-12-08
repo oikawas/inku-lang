@@ -97,6 +97,11 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     public var comparisonModels: [String]?
     /// Web `inku-result-log-open`: the result log under the input starts closed.
     public var resultLogOpen: Bool?
+    /// Web `inku-work-header-collapsed`: the Work tab's title and thesis lines, folded together by one button.
+    /// Open by default; one choice for every work, kept on this device.
+    public var workHeaderCollapsed: Bool?
+    /// Web `inku-history-strip-collapsed`: the history strip folded to its head (macOS and iPad). Open by default.
+    public var historyStripCollapsed: Bool?
     public init() {}
 
     /// Web `normalizeHistoryStripFields`: the declared order, whichever order the boxes were ticked, at most three.

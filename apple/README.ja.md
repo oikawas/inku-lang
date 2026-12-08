@@ -263,7 +263,7 @@ UI差分の限定確認は`--library-browsing-only`、`--lineage-presentation-on
 | `--lineage-presentation-only` | 系譜の経路、地図からの戻り、書き出しの範囲、切り離し | なし |
 | `--provider-progress-only`、`--model-guidance-only`、`--composition-progress-only` | 進みの表示とモデルの向き不向き | なし |
 | `--display-only <SVG path>`、`--canvas-detail-only`、`--thumbnails-only <SVG path>`、`--ddl3d-only` | 表示（Skia）、拡大した窓、サムネイル、3Dビューアの写し | なし |
-| `--tooltips-leftovers-only` | Webとの吹き出しの対応と、残りのUI項目 | なし。表はWebの206か所を覆う（一致195、除外11）。除外のうち1か所は、編集できない作品の作品名で、単一利用者アプリに無い状態である |
+| `--tooltips-leftovers-only` | Webとの吹き出しの対応と、残りのUI項目 | なし。表はWebの209か所を覆う（一致198、除外11）。除外のうち1か所は、編集できない作品の作品名で、単一利用者アプリに無い状態である |
 | `--fanout-demo-parity-only` | デモの間隔の境界と、次の4案の配置 | なし。step 5dの前から失敗：「Layout fixture did not prepare four」 |
 | `--image-opus-only` | 本物の画像の1回の実行 | あり（本物のprovider、費用がかかりうる） |
 

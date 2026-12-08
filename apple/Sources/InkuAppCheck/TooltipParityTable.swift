@@ -34,6 +34,9 @@
 // 2026-12-08 (Web Build 1603, 77439c965): the model filter's menu in the library (HistoryManager.svelte:1099) and in
 // the history strip (HistoryStrip.svelte:273), each a `Tooltip` round `LibraryModelFilterSelect`: 208 sites. Only
 // these two rows carry that commit's lines.
+// 2026-12-08 (Web Build 1608, 1c8aed426): the Work tab's button that folds the title and thesis lines
+// (`CanvasPanel.svelte:819`, `.work-header-toggle`): 209 sites. The CanvasPanel `web:` lines, HistoryStrip's
+// `text.full` line and the two model filter rows are product 575c5e968's lines.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -65,19 +68,20 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "BatchRunSummary.svelte:24", swift: "Views/BatchRunSummaryView.swift", marker: "inkuTooltip(display.tooltipValue(sentence))"),
     .init(web: "BatchRunSummary.svelte:33", swift: "Views/BatchRunSummaryView.swift", marker: "inkuTooltip(display.tooltipValue(sentence))"),
     .init(web: "BatchRunSummary.svelte:37", swift: "Views/BatchRunSummaryView.swift", marker: "inkuTooltip(display.tooltipValue(sentence))"),
-    .init(web: "CanvasPanel.svelte:728", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasTabCanvas\""),
-    .init(web: "CanvasPanel.svelte:731", swift: "Views/CreationView.swift", marker: "display.tooltip(lineageTab.tooltip)"),
-    .init(web: "CanvasPanel.svelte:749", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
-    .init(web: "CanvasPanel.svelte:761", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
-    .init(web: "CanvasPanel.svelte:763", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
-    .init(web: "CanvasPanel.svelte:765", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
-    .init(web: "CanvasPanel.svelte:767", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
+    .init(web: "CanvasPanel.svelte:761", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasTabCanvas\""),
+    .init(web: "CanvasPanel.svelte:764", swift: "Views/CreationView.swift", marker: "display.tooltip(lineageTab.tooltip)"),
+    .init(web: "CanvasPanel.svelte:775", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
+    .init(web: "CanvasPanel.svelte:787", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
+    .init(web: "CanvasPanel.svelte:789", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
+    .init(web: "CanvasPanel.svelte:791", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
+    .init(web: "CanvasPanel.svelte:793", swift: "Views/CreationView.swift", marker: "inkuTooltip(display.tooltipValue(tooltip ?? value))"),
     .init(web: "StatusLineIcon.svelte:38", swift: "Views/CreationView.swift", marker: "named(label, tooltip: display.tooltipValue(label))"),
-    .init(web: "CanvasPanel.svelte:822", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavLatest\""),
-    .init(web: "CanvasPanel.svelte:825", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavNewer\""),
-    .init(web: "CanvasPanel.svelte:961", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOldest\""),
-    .init(web: "CanvasPanel.svelte:1000", swift: "Views/CreationControls.swift", marker: "display.tooltip(\"選択中作品の生成情報を表示\")"),
-    .init(web: "CanvasPanel.svelte:964", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOlder\""),
+    .init(web: "CanvasPanel.svelte:819", swift: "Views/CreationView.swift", marker: "tooltipValue(display.webCopy(workHeaderCollapsed ? \"workHeaderExpand\" : \"workHeaderCollapse\""),
+    .init(web: "CanvasPanel.svelte:874", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavLatest\""),
+    .init(web: "CanvasPanel.svelte:877", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavNewer\""),
+    .init(web: "CanvasPanel.svelte:1034", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOldest\""),
+    .init(web: "CanvasPanel.svelte:1021", swift: "Views/CreationControls.swift", marker: "display.tooltip(\"選択中作品の生成情報を表示\")"),
+    .init(web: "CanvasPanel.svelte:1037", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOlder\""),
     .init(web: "DdlEditor.svelte:128", swift: "Views/DdlEditorPane.swift", marker: "serverKey: \"tooltipDdlLang\""),
     .init(web: "DdlViewer.svelte:74", swift: "Views/CreationControls.swift", marker: "serverKey: \"tooltipDdlLang\""),
     .init(web: "DdlViewer.svelte:82", swift: "Views/CreationControls.swift", marker: "serverKey: \"tooltipDdlEdit\""),
@@ -115,7 +119,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "HistoryManager.svelte:1071", excluded: "単一利用者モードのWebは共有のみの絞り込みを出さない（daf6469d1）"),
     .init(web: "HistoryManager.svelte:1081", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryTrashView\""),
     .init(web: "HistoryManager.svelte:1089", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryMoveToTrash\""),
-    .init(web: "HistoryManager.svelte:1099", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryModelFilter\""),
+    .init(web: "HistoryManager.svelte:1101", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryModelFilter\""),
     .init(web: "HistoryManager.svelte:1102", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryRestoreSelected\""),
     .init(web: "HistoryManager.svelte:1105", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryPermanentDelete\""),
     .init(web: "HistoryManager.svelte:1130", swift: "Views/LibraryView.swift", marker: "webCopy(\"historySearchHint\""),
@@ -153,11 +157,11 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "HistoryManager.svelte:1516", swift: "Views/LibraryView.swift", marker: "serverKey: \"historyTrashItemTitle\""),
     .init(web: "HistoryManager.svelte:1526", swift: "Views/LibraryView.swift", marker: "serverKey: \"historyRestoreTitle\""),
     .init(web: "HistoryManager.svelte:1527", swift: "Views/LibraryView.swift", marker: "serverKey: \"historyPermanentDeleteTitle\""),
-    .init(web: "HistoryStrip.svelte:273", swift: "Views/HistoryStripView.swift", marker: "serverKey: \"tooltipHistoryModelFilter\""),
+    .init(web: "HistoryStrip.svelte:275", swift: "Views/HistoryStripView.swift", marker: "serverKey: \"tooltipHistoryModelFilter\""),
     .init(web: "HistoryStrip.svelte:303", swift: "Views/HistoryStripView.swift", marker: "collapsed ? \"historyExpand\" : \"historyCollapse\""),
     .init(web: "HistoryStrip.svelte:350", swift: "Views/HistoryStripView.swift", marker: "tooltipValue(mark)"),
     .init(web: "HistoryStrip.svelte:356", swift: "Views/HistoryStripView.swift", marker: "work.starred ? \"starOn\" : \"starOff\""),
-    .init(web: "HistoryStrip.svelte:366", swift: "Views/HistoryStripView.swift", marker: "tooltipValue(line.full)"),
+    .init(web: "HistoryStrip.svelte:368", swift: "Views/HistoryStripView.swift", marker: "tooltipValue(line.full)"),
     .init(web: "HistoryThumbnail.svelte:78", swift: "Views/ArtworkCanvas.swift", marker: "tooltipValue(label)"),
     .init(web: "InputPanel.svelte:263", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipInputTabSingle\""),
     .init(web: "InputPanel.svelte:296", swift: "Views/DrawingConditionRows.swift", marker: "tooltipValue(value)"),

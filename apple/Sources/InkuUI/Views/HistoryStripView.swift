@@ -15,7 +15,6 @@ import SwiftUI
     var windowWidth: CGFloat? = nil
     /// The library's work menu on a long press (iPad). The strip has no menu without it, as on the Web and the Mac.
     var workMenu: HistoryStripWorkMenu? = nil
-    @State private var collapsed = false
     @State private var deletion: LibraryDeletion?
     @State private var measuredWindowWidth: CGFloat = 0
     @State private var providers: [ProviderSettings] = []
@@ -28,6 +27,8 @@ import SwiftUI
     private var display: DisplaySettings { model.display }
     private var selectionID: String? { displayedWorkID ?? model.selectedWorkID }
     private var locked: Bool { model.isBrowsingLocked }
+    /// Web `panelFoldSettings.historyCollapsed` (`inku-history-strip-collapsed`): kept in interface.json, open by default.
+    private var collapsed: Bool { display.preferences.historyStripCollapsed ?? false }
     private var placeholder: HistoryStripPlaceholder? { history.placeholder(heldWorks: heldWorks) }
     /// Web `fieldsKey`, with the text size, which sets the height of the field lines here.
     private var fieldsKey: String {
@@ -127,7 +128,7 @@ import SwiftUI
         HStack(spacing: 8) {
             if !collapsed { pageNavigation }
             // Web Build 1593 `.history-collapse-btn`: the icon alone in a 28 x 24 face with no side padding.
-            Button { collapsed.toggle() } label: { InkuIcon(name: collapsed ? .historyExpand : .historyCollapse) }
+            Button { display.preferences.historyStripCollapsed = !collapsed } label: { InkuIcon(name: collapsed ? .historyExpand : .historyCollapse) }
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 28, minHeight: 24, horizontalPadding: 0))
                 .accessibilityLabel(display.webCopy(collapsed ? "historyExpand" : "historyCollapse", fallback: collapsed ? "履歴エリアを表示" : "履歴エリアを仕舞う"))
                 .inkuTooltip(display.tooltipValue(display.webCopy(collapsed ? "historyExpand" : "historyCollapse", fallback: collapsed ? "履歴エリアを表示" : "履歴エリアを仕舞う")))

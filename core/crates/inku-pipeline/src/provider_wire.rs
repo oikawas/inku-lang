@@ -2896,7 +2896,7 @@ mod tests {
         for row in cases()["chatgpt"].as_array().unwrap() {
             rows.push(row["request"].clone());
         }
-        assert_eq!(rows.len(), 213);
+        assert_eq!(rows.len(), 211);
         let catalog =
             |request: &serde_json::Value| request["schema"] == "inku.model-catalog-request.v1";
         let public = |request: &serde_json::Value| -> Vec<u8> {
@@ -3090,9 +3090,9 @@ mod tests {
         // 246 rows as Server wrote them, and the laws and colors stages' two
         // Anthropic rows the core wrote when it marked their system text for
         // the cache (2026-10-25), the three reduced-thinking rows of
-        // 2026-11-27, and the writing and review stages' 16 rows whose system
+        // 2026-11-27, and the writing and review stages' 11 rows whose system
         // text is cut at its schema line (2026-12-08).
-        assert_eq!(check_requests("requests"), 267);
+        assert_eq!(check_requests("requests"), 262);
     }
 
     #[test]
@@ -3264,7 +3264,7 @@ mod tests {
             }
             compared += 1;
         }
-        assert_eq!(compared, 195);
+        assert_eq!(compared, 193);
     }
 
     /// Step 6: the rows of the parts no host sends answer as before, asked

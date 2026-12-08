@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -64,6 +65,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,6 +106,10 @@ internal const val HOME_DRAW_BAR_TAG = "home_draw_bar"
 internal const val HOME_CAMERA_BUTTON_TAG = "home_camera_button"
 internal const val HOME_SETTINGS_BUTTON_TAG = "home_settings_button"
 internal const val HOME_MENU_BUTTON_TAG = "home_menu_button"
+internal const val LIBRARY_MODEL_FILTER_BUTTON_TAG = "library_model_filter_button"
+internal const val LIBRARY_MODEL_FILTER_MENU_TAG = "library_model_filter_menu"
+internal const val LIBRARY_MODEL_FILTER_ALL_TAG = "library_model_filter_all"
+internal const val LIBRARY_MODEL_FILTER_CHOICE_TAG_PREFIX = "library_model_filter_choice_"
 /** The "by description" order's menu items, followed by the order's stored value. */
 internal const val DESCRIPTION_ORDER_TAG_PREFIX = "description_order_"
 
@@ -144,11 +150,13 @@ internal fun filterAndSortLibraryItems(
     starredOnly: Boolean,
     sortOrder: HistorySortOrder,
     revisionOnly: Boolean = false,
+    modelFilter: LibraryModelFilter? = null,
 ): List<HistoryListItem> {
     val plan = app.inku.mobile.data.db.LibrarySearchPlan.forQuery(searchQuery)
     val filtered = history.filter { item ->
         (!starredOnly || item.starred) &&
             (!revisionOnly || item.forRevision) &&
+            matchesLibraryModelFilter(item, modelFilter) &&
             plan.matches(item)
     }
     return when (sortOrder) {
@@ -169,7 +177,7 @@ internal fun LibraryHomeScreen(
     onExportSelectedWorkPack: (Set<String>) -> Unit = {},
     onExportSelectedContactSheet: (Set<String>) -> Unit = {},
 ) {
-    val activeItems = remember(history, trashed, state.historyTrashView, state.historySearchQuery, state.historyStarredOnly, state.historyRevisionOnly, state.historySortOrder) {
+    val activeItems = remember(history, trashed, state.historyTrashView, state.historySearchQuery, state.historyStarredOnly, state.historyRevisionOnly, state.historyModelFilter, state.historySortOrder) {
         if (state.historyTrashView) {
             when (state.historySortOrder) {
                 HistorySortOrder.NewestFirst -> trashed
@@ -182,8 +190,31 @@ internal fun LibraryHomeScreen(
                 starredOnly = state.historyStarredOnly,
                 sortOrder = state.historySortOrder,
                 revisionOnly = state.historyRevisionOnly,
+                modelFilter = state.historyModelFilter,
             )
         }
+    }
+    // The model filter's choices count every work outside the trash, whatever
+    // the other filters (Web `GET /api/history/models`). The core's display
+    // name is asked once per distinct value, as the description columns do.
+    val modelValues = remember(history) {
+        history.flatMap { listOf(libraryModelValue(it.stage1Model), libraryModelValue(it.stage2Model)) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+    val modelLabels = remember(modelValues, state.providerSettings, state.providerModelCandidates, state.uiLanguage) {
+        modelValues.associateWith { model ->
+            runCatching { app.inku.mobile.ui.modelLabelFor(state, model) }.getOrDefault(model)
+        }
+    }
+    val unrecordedModelLabel = S.libraryDescriptionModelNoRecord
+    val modelChoices = remember(history, modelLabels, state.historyModelFilter, unrecordedModelLabel) {
+        libraryModelFilterChoices(
+            works = history,
+            displayName = { model -> modelLabels[model] ?: model },
+            unrecordedLabel = unrecordedModelLabel,
+            selected = state.historyModelFilter,
+        )
     }
     val listState = rememberLazyListState()
     var searchRevealed by remember { mutableStateOf(state.historySearchQuery.isNotBlank()) }
@@ -242,6 +273,7 @@ internal fun LibraryHomeScreen(
             sourceCount = history.size,
             filteredCount = activeItems.size,
             trashedCount = trashed.size,
+            modelChoices = modelChoices,
             viewModel = viewModel,
             onImportWorkPack = onImportWorkPack,
             workPackBusy = workPackBusy,
@@ -327,6 +359,7 @@ private fun LibraryTopHeader(
     sourceCount: Int,
     filteredCount: Int,
     trashedCount: Int,
+    modelChoices: List<LibraryModelFilterChoice>,
     viewModel: InkuViewModel,
     onImportWorkPack: () -> Unit,
     workPackBusy: Boolean,
@@ -369,6 +402,11 @@ private fun LibraryTopHeader(
                 starredOnly = state.historyStarredOnly,
                 onSelect = viewModel::setHistoryStarredOnly,
                 modifier = Modifier.weight(1f),
+            )
+            LibraryModelFilterMenu(
+                selected = state.historyModelFilter,
+                choices = modelChoices,
+                onSelect = viewModel::setHistoryModelFilter,
             )
             Box {
                 TextButton(
@@ -576,6 +614,100 @@ private fun LibraryAllStarSegment(
                 onClick = { onSelect(true) },
                 modifier = Modifier.weight(1f),
             )
+        }
+    }
+}
+
+/**
+ * The model filter (Web `LibraryModelFilterSelect`): a button naming the
+ * current choice, opening every model with its count, then "no record".
+ * Filled like a selected segment while a model is chosen.
+ */
+@Composable
+private fun LibraryModelFilterMenu(
+    selected: LibraryModelFilter?,
+    choices: List<LibraryModelFilterChoice>,
+    onSelect: (LibraryModelFilter?) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val strings = S
+    val selectedKey = selected?.key
+    fun choiceText(choice: LibraryModelFilterChoice): String =
+        if (choice.count > 0) {
+            strings.libraryModelFilterChoice(choice.filter.label, app.inku.mobile.ui.info.groupDigits(choice.count.toLong()))
+        } else {
+            choice.filter.label
+        }
+    val current = selectedKey?.let { key -> choices.firstOrNull { it.filter.key == key } }
+    val buttonText = current?.let(::choiceText) ?: strings.libraryModelFilterAll
+    val active = selectedKey != null
+    val color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    Box {
+        app.inku.mobile.ui.InkuTooltip(strings.tooltipLibraryModelFilter) {
+            Surface(
+                onClick = { open = true },
+                modifier = Modifier
+                    .heightIn(min = Dimens.controlSizeSmall)
+                    .widthIn(max = Dimens.libraryModelFilterMaxWidth)
+                    .testTag(LIBRARY_MODEL_FILTER_BUTTON_TAG)
+                    .semantics {
+                        contentDescription = strings.libraryModelFilterLabel
+                        stateDescription = buttonText
+                    },
+                shape = RoundedCornerShape(100),
+                color = if (active) MaterialTheme.colorScheme.primary else LocalInkuColors.current.chipSurface,
+                border = if (active) null else BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = Dimens.spaceM),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                ) {
+                    Text(
+                        buttonText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text("▾", style = MaterialTheme.typography.labelMedium, color = color)
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            // A long list scrolls inside the menu.
+            modifier = Modifier
+                .heightIn(max = Dimens.libraryModelFilterMenuMaxHeight)
+                .testTag(LIBRARY_MODEL_FILTER_MENU_TAG),
+        ) {
+            DropdownMenuItem(
+                text = { Text("${if (selectedKey == null) "✓ " else "   "}${strings.libraryModelFilterAll}") },
+                onClick = {
+                    open = false
+                    onSelect(null)
+                },
+                modifier = Modifier.testTag(LIBRARY_MODEL_FILTER_ALL_TAG),
+            )
+            choices.forEachIndexed { index, choice ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            "${if (choice.filter.key == selectedKey) "✓ " else "   "}${choiceText(choice)}",
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(choice.filter)
+                    },
+                    modifier = Modifier.testTag("$LIBRARY_MODEL_FILTER_CHOICE_TAG_PREFIX$index"),
+                )
+            }
         }
     }
 }

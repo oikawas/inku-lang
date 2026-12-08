@@ -306,6 +306,12 @@ data class InkuUiState(
     val historySearchQuery: String = "",
     val historyStarredOnly: Boolean = false,
     val historyRevisionOnly: Boolean = false,
+    /**
+     * The library's model filter (Web `historyModelFilter`, 2026-12-08): null
+     * lists every model. Not kept between visits, like the star and revision
+     * filters, and, like them, kept but not applied while the trash is shown.
+     */
+    val historyModelFilter: app.inku.mobile.ui.home.LibraryModelFilter? = null,
     val canvasSearchOpen: Boolean = false,
     val canvasSearchQuery: String = "",
     val canvasSearchBusy: Boolean = false,
@@ -1856,6 +1862,11 @@ class InkuViewModel @JvmOverloads constructor(
 
     fun setHistoryRevisionOnly(value: Boolean) {
         localState.value = localState.value.copy(historyRevisionOnly = value)
+    }
+
+    /** The library's model filter; null, or an empty one, lists every model. */
+    fun setHistoryModelFilter(value: app.inku.mobile.ui.home.LibraryModelFilter?) {
+        localState.value = localState.value.copy(historyModelFilter = value?.takeIf { it.key != null })
     }
 
     fun observeWorkAnnotation(historyId: String): kotlinx.coroutines.flow.Flow<app.inku.mobile.data.db.WorkAnnotationEntity?> =

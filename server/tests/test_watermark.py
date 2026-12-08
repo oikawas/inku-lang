@@ -49,19 +49,22 @@ def test_watermark_defaults_are_privacy_safe() -> None:
     assert defaults["visible"] is False
 
 
-def test_export_svg_png_card_and_read_roundtrip() -> None:
+def test_export_svg_card_chunks_and_read_roundtrip() -> None:
     client, work_id, canonical_svg = _setup_client()
 
-    # Default GET /svg without watermark=true keeps canonical SVG byte-identical
+    # GET /svg keeps canonical SVG byte-identical with no watermark
     raw_resp = client.get(f"/api/history/{work_id}/svg")
     assert raw_resp.status_code == 200
     assert raw_resp.text == canonical_svg
     assert read_watermark(svg=raw_resp.text)["found"] is False
 
-    # GET /svg?watermark=true applies default watermark (render_hash only, no work_id)
-    wm_svg_resp = client.get(f"/api/history/{work_id}/svg?watermark=true")
-    assert wm_svg_resp.status_code == 200
-    info = read_watermark(svg=wm_svg_resp.text)
+    # POST /api/history/export-svg with defaults excludes instance-identifying fields
+    default_svg = client.post(
+        "/api/history/export-svg",
+        json={"id": work_id, "profile": "display"},
+    )
+    assert default_svg.status_code == 200
+    info = read_watermark(svg=default_svg.text)
     assert info["found"] is True
     assert info["valid"] is True
     assert info["payload"]["render_hash"].startswith("rh3:")
@@ -71,7 +74,7 @@ def test_export_svg_png_card_and_read_roundtrip() -> None:
     assert "author" not in info["payload"]
     assert info["visible"] is False
 
-    # POST /api/history/export-svg with opt-in fields and visible mark
+    # POST /api/history/export-svg with opt-in fields, visible mark, and regex-special description (\1, \d)
     custom_wm = {
         "enabled": True,
         "include_render_hash": True,
@@ -81,6 +84,14 @@ def test_export_svg_png_card_and_read_roundtrip() -> None:
         "author": "Oikawa",
         "visible": True,
     }
+    svg_with_desc = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><desc>old</desc><rect/></svg>'
+    desc_export = client.post(
+        "/api/history/export-svg",
+        json={"svg": svg_with_desc, "profile": "display", "description": r"backref \1 and \d", "watermark": custom_wm},
+    )
+    assert desc_export.status_code == 200
+    assert r"<desc>backref \1 and \d</desc>" in desc_export.text
+
     svg_export = client.post(
         "/api/history/export-svg",
         json={"id": work_id, "profile": "display", "watermark": custom_wm},
@@ -99,34 +110,6 @@ def test_export_svg_png_card_and_read_roundtrip() -> None:
     assert body["payload"]["author"] == "Oikawa"
     assert body["payload"]["export_kind"] == "svg"
     assert "created_at" in body["payload"]
-
-    # POST /api/history/export-png for saved work
-    png_export = client.post(
-        "/api/history/export-png",
-        json={"id": work_id, "height": 128, "transparent": False, "watermark": custom_wm},
-    )
-    assert png_export.status_code == 200
-    assert png_export.content[:8] == b"\x89PNG\r\n\x1a\n"
-    png_read = client.post(
-        "/api/history/watermark-read",
-        json={"png_base64": base64.b64encode(png_export.content).decode("ascii")},
-    )
-    assert png_read.status_code == 200
-    png_info = png_read.json()
-    assert png_info["found"] is True
-    assert png_info["valid"] is True
-    assert png_info["payload"]["work_id"] == work_id
-    assert png_info["payload"]["author"] == "Oikawa"
-
-    # POST /api/history/export-png for unsaved work (raw SVG, e.g. clipboard copy)
-    unsaved_png = client.post(
-        "/api/history/export-png",
-        json={"svg": SAMPLE_SVG, "height": 128, "transparent": False},
-    )
-    assert unsaved_png.status_code == 200
-    unsaved_info = read_watermark(png=unsaved_png.content)
-    assert unsaved_info["found"] is True
-    assert unsaved_info["valid"] is True
 
     # POST /api/history/export-card carries watermark by default, and respects enabled=False
     card_on = client.post("/api/history/export-card", json={"id": work_id})
@@ -161,3 +144,35 @@ def test_export_svg_png_card_and_read_roundtrip() -> None:
     assert sheet_info["found"] is True
     assert sheet_info["valid"] is True
     assert sheet_info["payload"]["export_kind"] == "contact_sheet"
+
+    # Bounds on WatermarkChunksBody return 422 instead of 500
+    bad_ts = client.post(
+        "/api/history/watermark-chunks",
+        json={"created_at_ms": 10**25},
+    )
+    assert bad_ts.status_code == 422
+    bad_hash = client.post(
+        "/api/history/watermark-chunks",
+        json={"render_hash": "x" * 200},
+    )
+    assert bad_hash.status_code == 422
+
+    # Reject providing both id and svg on export-svg, and unknown id on watermark-chunks
+    both_id_svg = client.post(
+        "/api/history/export-svg",
+        json={"id": work_id, "svg": SAMPLE_SVG},
+    )
+    assert both_id_svg.status_code == 400
+    missing_id_chunks = client.post(
+        "/api/history/watermark-chunks",
+        json={"id": "00000000-0000-0000-0000-000000000000"},
+    )
+    assert missing_id_chunks.status_code == 404
+
+    # Lone UTF-16 surrogates return 400 rather than 500
+    surrogate_resp = client.post(
+        "/api/history/watermark-chunks",
+        content=b'{"watermark":{"author":"\\ud800"}}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert surrogate_resp.status_code == 400

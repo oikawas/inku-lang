@@ -20,21 +20,27 @@ data class WatermarkSettings(
         .put("include_work_id", includeWorkId)
         .put("include_created_at", includeCreatedAt)
         .put("include_export_kind", includeExportKind)
-        .put("author", author.trim().take(120))
+        .put("author", truncateCodePoints(author.trim(), 120))
         .put("visible", visible)
 
     companion object {
+        internal fun truncateCodePoints(text: String, maxCodePoints: Int): String {
+            if (text.codePointCount(0, text.length) <= maxCodePoints) return text
+            return text.substring(0, text.offsetByCodePoints(0, maxCodePoints))
+        }
+
         fun fromJson(raw: String?): WatermarkSettings {
             if (raw.isNullOrBlank()) return WatermarkSettings()
             return runCatching {
                 val obj = JSONObject(raw)
+                val author = if (obj.isNull("author")) "" else truncateCodePoints(obj.optString("author", ""), 120)
                 WatermarkSettings(
                     enabled = obj.optBoolean("enabled", true),
                     includeRenderHash = obj.optBoolean("include_render_hash", true),
                     includeWorkId = obj.optBoolean("include_work_id", false),
                     includeCreatedAt = obj.optBoolean("include_created_at", false),
                     includeExportKind = obj.optBoolean("include_export_kind", false),
-                    author = obj.optString("author", "").take(120),
+                    author = author,
                     visible = obj.optBoolean("visible", false),
                 )
             }.getOrDefault(WatermarkSettings())

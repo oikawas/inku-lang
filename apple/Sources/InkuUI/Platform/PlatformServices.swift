@@ -66,9 +66,10 @@ enum InkuPasteboard {
     /// `data` is the PNG the clipboard export made.
     static func copy(image data: Data) throws {
         #if os(macOS)
-        guard let image = NSImage(data: data) else { throw HostError("clipboard_image_unavailable") }
+        guard NSImage(data: data) != nil else { throw HostError("clipboard_image_unavailable") }
         NSPasteboard.general.clearContents()
-        guard NSPasteboard.general.writeObjects([image]) else { throw HostError("clipboard_write_failed") }
+        // Write raw PNG bytes directly so ancillary watermark (iTXt/tEXt) and EXIF chunks survive clipboard copy.
+        guard NSPasteboard.general.setData(data, forType: .png) else { throw HostError("clipboard_write_failed") }
         #elseif os(iOS)
         guard UIImage(data: data) != nil else { throw HostError("clipboard_image_unavailable") }
         UIPasteboard.general.setData(data, forPasteboardType: "public.png")

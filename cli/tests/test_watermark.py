@@ -8,6 +8,7 @@ from pathlib import Path
 from inku_analysis.rasterizer import svg_to_png
 from inku_cli.cli import command_watermark_inspect
 from inku_cli.watermark import (
+    WATERMARK_DEFAULTS,
     apply_png_watermark,
     apply_svg_watermark,
     read_watermark,
@@ -19,6 +20,10 @@ SAMPLE_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">'
     '<rect width="120" height="120" fill="#fbfaf7"/></svg>'
 )
+
+
+def test_cli_watermark_defaults_match_core() -> None:
+    assert WATERMARK_DEFAULTS == watermark_defaults()
 
 
 def test_cli_watermark_svg_and_png_roundtrip(tmp_path: Path, capsys) -> None:

@@ -296,7 +296,6 @@ app.add_middleware(
         "/api/auth/login",
         "/api/auth/logout",
         "/api/history/export-svg",
-        "/api/history/export-png",
         "/api/history/watermark-chunks",
         "/api/history/watermark-read",
     }),

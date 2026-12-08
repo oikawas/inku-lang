@@ -153,10 +153,14 @@ fn sanitize_author(value: &str) -> Option<String> {
 }
 
 fn non_empty_trimmed(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned)
+    let raw = value?;
+    let cleaned: String = raw.chars().filter(|&c| is_valid_xml_char(c)).collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_owned())
+    }
 }
 
 fn compute_payload_digest(fields: &BTreeMap<String, Value>) -> String {
@@ -261,7 +265,11 @@ fn svg_viewbox_rect(svg: &str) -> (f64, f64, f64, f64) {
             .filter(|s| !s.is_empty())
             .filter_map(|p| p.parse::<f64>().ok())
             .collect();
-        if parts.len() == 4 && parts[2] > 0.0 && parts[3] > 0.0 {
+        if parts.len() == 4
+            && parts.iter().all(|v| v.is_finite())
+            && parts[2] > 0.0
+            && parts[3] > 0.0
+        {
             return (parts[0], parts[1], parts[2], parts[3]);
         }
     }
@@ -274,6 +282,8 @@ fn svg_viewbox_rect(svg: &str) -> (f64, f64, f64, f64) {
         .and_then(|m| m.get(1))
         .and_then(|m| m.as_str().parse::<f64>().ok());
     if let (Some(w), Some(h)) = (width, height)
+        && w.is_finite()
+        && h.is_finite()
         && w > 0.0
         && h > 0.0
     {
@@ -428,7 +438,11 @@ pub fn apply_png(
         }
     }
 
-    if chunks.is_empty() || chunks[0].0 != b"IHDR" {
+    if chunks.is_empty()
+        || chunks[0].0 != b"IHDR"
+        || chunks[0].1.len() != 13
+        || chunks.last().is_none_or(|c| c.0 != b"IEND")
+    {
         return (png.to_vec(), false, None);
     }
 
@@ -485,28 +499,42 @@ pub fn read_svg(svg: &str) -> WatermarkReadResult {
     }
 }
 
-fn parse_itxt_text(data: &[u8]) -> Option<String> {
-    let kw_end = data.iter().position(|&b| b == 0)?;
+enum ParsedItxt {
+    NotWatermark,
+    InvalidPayload,
+    Text(String),
+}
+
+fn parse_itxt_text(data: &[u8]) -> ParsedItxt {
+    let Some(kw_end) = data.iter().position(|&b| b == 0) else {
+        return ParsedItxt::NotWatermark;
+    };
     if &data[..kw_end] != PNG_ITXT_KEYWORD.as_bytes() {
-        return None;
+        return ParsedItxt::NotWatermark;
     }
     if kw_end + 3 >= data.len() {
-        return None;
+        return ParsedItxt::InvalidPayload;
     }
     let compression_flag = data[kw_end + 1];
     let _compression_method = data[kw_end + 2];
     let rest = &data[kw_end + 3..];
-    let lang_end = rest.iter().position(|&b| b == 0)?;
+    let Some(lang_end) = rest.iter().position(|&b| b == 0) else {
+        return ParsedItxt::InvalidPayload;
+    };
     let rest = &rest[lang_end + 1..];
-    let trans_end = rest.iter().position(|&b| b == 0)?;
+    let Some(trans_end) = rest.iter().position(|&b| b == 0) else {
+        return ParsedItxt::InvalidPayload;
+    };
     let text_bytes = &rest[trans_end + 1..];
 
     // Reject compressed iTXt (compression_flag != 0): inku always writes uncompressed
     // UTF-8 metadata, so refusing compressed payloads eliminates decompression bombs.
-    if compression_flag == 0 {
-        String::from_utf8(text_bytes.to_vec()).ok()
-    } else {
-        None
+    if compression_flag != 0 {
+        return ParsedItxt::NotWatermark;
+    }
+    match String::from_utf8(text_bytes.to_vec()) {
+        Ok(text) => ParsedItxt::Text(text),
+        Err(_) => ParsedItxt::InvalidPayload,
     }
 }
 
@@ -539,28 +567,40 @@ pub fn read_png(png: &[u8]) -> WatermarkReadResult {
         let data = &png[cursor + 8..cursor + 8 + len];
         cursor = end;
 
-        if kind == b"iTXt"
-            && let Some(text) = parse_itxt_text(data)
-        {
-            return match serde_json::from_str::<Value>(&text) {
-                Ok(value) => {
-                    let valid = verify_payload(&value);
-                    WatermarkReadResult {
+        if kind == b"iTXt" {
+            match parse_itxt_text(data) {
+                ParsedItxt::NotWatermark => {}
+                ParsedItxt::InvalidPayload => {
+                    return WatermarkReadResult {
                         found: true,
                         format: Some("png".into()),
-                        valid,
-                        payload: Some(value),
+                        valid: false,
+                        payload: None,
                         visible: false,
-                    }
+                    };
                 }
-                Err(_) => WatermarkReadResult {
-                    found: true,
-                    format: Some("png".into()),
-                    valid: false,
-                    payload: None,
-                    visible: false,
-                },
-            };
+                ParsedItxt::Text(text) => {
+                    return match serde_json::from_str::<Value>(&text) {
+                        Ok(value) => {
+                            let valid = verify_payload(&value);
+                            WatermarkReadResult {
+                                found: true,
+                                format: Some("png".into()),
+                                valid,
+                                payload: Some(value),
+                                visible: false,
+                            }
+                        }
+                        Err(_) => WatermarkReadResult {
+                            found: true,
+                            format: Some("png".into()),
+                            valid: false,
+                            payload: None,
+                            visible: false,
+                        },
+                    };
+                }
+            }
         }
         if kind == b"IEND" {
             break;

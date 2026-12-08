@@ -14,7 +14,11 @@ def saved_work_bytes(request: bytes) -> bytes:
 
 
 def saved_work(request: dict) -> dict:
-    return json.loads(saved_work_bytes(json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8")))
+    try:
+        encoded = json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise ValueError("request contains invalid UTF-8 / lone surrogates") from error
+    return json.loads(saved_work_bytes(encoded))
 
 
 def shipping_rule(request: dict) -> dict:

@@ -23,6 +23,12 @@ export const DEFAULT_WATERMARK_SETTINGS: WatermarkSettings = {
 	visible: false
 };
 
+function sanitizeAuthor(value: string): string {
+	// Strip lone UTF-16 surrogates and truncate by Unicode code points (never bisecting surrogate pairs).
+	const cleaned = value.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+	return Array.from(cleaned.trim()).slice(0, 120).join('');
+}
+
 export function normalizeWatermarkSettings(value: unknown): WatermarkSettings {
 	const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	return {
@@ -43,7 +49,7 @@ export function normalizeWatermarkSettings(value: unknown): WatermarkSettings {
 			typeof raw.include_export_kind === 'boolean'
 				? raw.include_export_kind
 				: DEFAULT_WATERMARK_SETTINGS.include_export_kind,
-		author: typeof raw.author === 'string' ? raw.author.slice(0, 120) : DEFAULT_WATERMARK_SETTINGS.author,
+		author: typeof raw.author === 'string' ? sanitizeAuthor(raw.author) : DEFAULT_WATERMARK_SETTINGS.author,
 		visible: typeof raw.visible === 'boolean' ? raw.visible : DEFAULT_WATERMARK_SETTINGS.visible
 	};
 }
@@ -107,21 +113,68 @@ function base64ToBytes(b64: string): Uint8Array {
 	return out;
 }
 
+const IHDR_TYPE = [0x49, 0x48, 0x44, 0x52]; // "IHDR"
+
+function asciiSlice(bytes: Uint8Array, start: number, end: number): string {
+	let out = '';
+	for (let i = start; i < end; i += 1) out += String.fromCharCode(bytes[i]);
+	return out;
+}
+
+function chunkKeyword(bytes: Uint8Array, dataStart: number, dataEnd: number): string | null {
+	let nul = -1;
+	for (let i = dataStart; i < dataEnd; i += 1) {
+		if (bytes[i] === 0) {
+			nul = i;
+			break;
+		}
+	}
+	return nul < 0 ? null : asciiSlice(bytes, dataStart, nul);
+}
+
 /**
  * Splice raw PNG chunks produced by core immediately after IHDR without touching
- * pixel data or round-tripping large PNGs over HTTP.
+ * pixel data or round-tripping large PNGs over HTTP. Validates IHDR and strips
+ * any prior `iTXt` `inku:watermark` chunk for idempotency.
  */
 export async function splicePngChunksAfterIhdr(png: Blob, chunks: Uint8Array): Promise<Blob> {
 	if (chunks.length === 0) return png;
 	const source = new Uint8Array(await png.arrayBuffer());
 	if (source.length < 8 + 25 || PNG_SIGNATURE.some((byte, i) => source[i] !== byte)) return png;
-	const ihdrLength = new DataView(source.buffer, source.byteOffset).getUint32(8);
+	const view = new DataView(source.buffer, source.byteOffset, source.byteLength);
+	const ihdrLength = view.getUint32(8);
+	if (ihdrLength !== 13 || IHDR_TYPE.some((byte, i) => source[12 + i] !== byte)) return png;
 	const insertAt = 8 + 12 + ihdrLength;
 	if (insertAt > source.length) return png;
-	const out = new Uint8Array(source.length + chunks.length);
+
+	// Strip any prior inku:watermark iTXt chunk for idempotency.
+	const keptTail: Uint8Array[] = [];
+	let tailLen = 0;
+	let cursor = insertAt;
+	while (cursor + 12 <= source.length) {
+		const len = view.getUint32(cursor);
+		const end = cursor + 12 + len;
+		if (end > source.length) return png;
+		const type = asciiSlice(source, cursor + 4, cursor + 8);
+		const isOldWatermark =
+			type === 'iTXt' && chunkKeyword(source, cursor + 8, cursor + 8 + len) === 'inku:watermark';
+		if (!isOldWatermark) {
+			const slice = source.subarray(cursor, end);
+			keptTail.push(slice);
+			tailLen += slice.length;
+		}
+		cursor = end;
+		if (type === 'IEND') break;
+	}
+
+	const out = new Uint8Array(insertAt + chunks.length + tailLen);
 	out.set(source.subarray(0, insertAt), 0);
 	out.set(chunks, insertAt);
-	out.set(source.subarray(insertAt), insertAt + chunks.length);
+	let offset = insertAt + chunks.length;
+	for (const part of keptTail) {
+		out.set(part, offset);
+		offset += part.length;
+	}
 	return new Blob([out], { type: 'image/png' });
 }
 

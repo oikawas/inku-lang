@@ -59,16 +59,22 @@ internal fun NativeRasterOutput.toPngBytes(): ByteArray {
  * Write the bundled Noto Serif JP to `filesDir/fonts` on first use and return its path.
  * Blocking file work: callers run it off the main thread (the card runs on Dispatchers.IO).
  */
-internal fun ensureShareCardFont(context: Context): File {
+private val shareCardFontLock = Any()
+
+internal fun ensureShareCardFont(context: Context): File = synchronized(shareCardFontLock) {
     val target = File(File(context.filesDir, "fonts").apply { mkdirs() }, SHARE_CARD_FONT_FILE)
     val assetPath = "$SHARE_CARD_FONT_ASSET_DIR/$SHARE_CARD_FONT_FILE"
     val assetLength = context.assets.openFd(assetPath).use { it.length }
-    if (target.isFile && target.length() == assetLength) return target
-    val partial = File(target.parentFile, "$SHARE_CARD_FONT_FILE.part")
-    context.assets.open(assetPath).use { input -> partial.outputStream().use { input.copyTo(it) } }
-    check(partial.length() == assetLength) { "share card font copy is short" }
-    check(partial.renameTo(target)) { "share card font could not be moved into place" }
-    return target
+    if (target.isFile && target.length() == assetLength) return@synchronized target
+    val partial = File.createTempFile("$SHARE_CARD_FONT_FILE.", ".part", target.parentFile)
+    try {
+        context.assets.open(assetPath).use { input -> partial.outputStream().use { input.copyTo(it) } }
+        check(partial.length() == assetLength) { "share card font copy is short" }
+        check(partial.renameTo(target)) { "share card font could not be moved into place" }
+    } finally {
+        if (partial.exists()) partial.delete()
+    }
+    target
 }
 
 internal fun shareCardHeadnote(item: HistoryItemEntity): String = shareCardHeadnote(item.sourceText, item.originalInput)

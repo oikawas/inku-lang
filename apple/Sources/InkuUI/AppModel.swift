@@ -2519,8 +2519,9 @@ public final class AppModel {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
+            let displaySVG = try ExportSource(work: work).svg(profile: "display")
             let svg = try WatermarkCore.applySVG(
-                work.svg,
+                displaySVG,
                 options: display.preferences.exportDefaults.options.watermark,
                 work: work,
                 exportKind: "svg",

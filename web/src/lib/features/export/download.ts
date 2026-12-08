@@ -21,6 +21,7 @@ export type ExportDeps = {
 		svg: string;
 		score: unknown;
 		history_at?: number | null;
+		render_hash?: string | null;
 	} | null;
 	/** The description that produced it, embedded as <desc> in the display profile. */
 	input: () => string;
@@ -87,9 +88,11 @@ export function createExportActions(deps: ExportDeps) {
 			// Only a saved work is exported, so a profile that redraws asks the
 			// server for the work's own record.
 			if (!displayedHistoryItem?.id) throw new Error('only a saved work is exported');
-			const r = await deps.apiFetch(`/api/history/${displayedHistoryItem.id}/svg?profile=${profile}`);
-			if (!r.ok) throw await deps.apiError(r);
-			svg = await r.text();
+			if (!exportSettings.watermark?.enabled) {
+				const r = await deps.apiFetch(`/api/history/${displayedHistoryItem.id}/svg?profile=${profile}`);
+				if (!r.ok) throw await deps.apiError(r);
+				svg = await r.text();
+			}
 		}
 		if (exportSettings.watermark?.enabled) {
 			svg = await fetchWatermarkedSvg(deps.apiFetch, {
@@ -131,6 +134,7 @@ export function createExportActions(deps: ExportDeps) {
 		const stamped = wm?.enabled
 			? await stampPngWithWatermark(deps.apiFetch, dated, {
 					id: displayedHistoryItem?.id ?? null,
+					render_hash: displayedHistoryItem?.id ? null : (result.render_hash ?? null),
 					created_at_ms: generatedAt,
 					export_kind: 'png',
 					watermark: wm

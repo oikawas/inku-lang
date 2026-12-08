@@ -3905,15 +3905,25 @@ def command_history_png(args: argparse.Namespace) -> int:
     }
     render_svg = svg
     raster_kwargs: dict[str, Any] = _svg_long_edge_size(svg, args.size)
-    if wm_settings.get("enabled") and wm_settings.get("visible"):
-        render_svg, _, _ = apply_svg_watermark(
-            render_svg, settings=wm_settings, context=wm_context, allow_visible=True
-        )
-        font_files = _bundled_watermark_font_files()
-        if font_files:
-            raster_kwargs["font_files"] = font_files
-    png = _rasterize_png(render_svg, **raster_kwargs)
-    png, _, _ = apply_png_watermark(png, settings=wm_settings, context=wm_context)
+    try:
+        if wm_settings.get("enabled") and wm_settings.get("visible"):
+            render_svg, _, _ = apply_svg_watermark(
+                render_svg, settings=wm_settings, context=wm_context, allow_visible=True
+            )
+            font_files = _bundled_watermark_font_files()
+            if font_files:
+                raster_kwargs["font_files"] = font_files
+            else:
+                print(
+                    "warning: bundled NotoSerifJP-Variable.ttf not found; visible watermark text may not render",
+                    file=sys.stderr,
+                )
+        png = _rasterize_png(render_svg, **raster_kwargs)
+        png, _, _ = apply_png_watermark(png, settings=wm_settings, context=wm_context)
+    except (ModuleNotFoundError, RasterizerUnavailable) as exc:
+        raise CliError("PNG watermarking requires the inku_render core wheel") from exc
+    except ValueError as exc:
+        raise CliError(f"watermark failed: {exc}") from exc
     out = Path(args.out)
     # A trailing separator means a directory even when it does not exist yet,
     # as for export-card.
@@ -3940,11 +3950,19 @@ def command_watermark_inspect(args: argparse.Namespace) -> int:
     path = Path(args.path)
     if not path.is_file():
         raise CliError(f"file not found: {path}")
+    max_bytes = 64 * 1024 * 1024
+    if path.stat().st_size > max_bytes:
+        raise CliError(f"file exceeds {max_bytes} byte limit: {path}")
     raw = path.read_bytes()
-    if raw[:8] == b"\x89PNG\r\n\x1a\n":
-        info = read_watermark(png=raw)
-    else:
-        info = read_watermark(svg=raw.decode("utf-8", errors="replace"))
+    try:
+        if raw[:8] == b"\x89PNG\r\n\x1a\n":
+            info = read_watermark(png=raw)
+        else:
+            info = read_watermark(svg=raw.decode("utf-8", errors="replace"))
+    except ModuleNotFoundError as exc:
+        raise CliError("watermark-inspect requires the inku_render core wheel") from exc
+    except ValueError as exc:
+        raise CliError(f"watermark-inspect failed: {exc}") from exc
     _print_json({"path": str(path), **info})
     return 0
 

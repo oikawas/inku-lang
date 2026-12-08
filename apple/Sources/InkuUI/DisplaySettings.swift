@@ -167,7 +167,10 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
         var options = exportDefaults.options
         options.format = clipboardFormat == "card" ? .shareCard : .png
         options.pixelHeight = height
-        if options.format == .png { options.pngAlphaWhite = true }
+        if options.format == .png {
+            options.pngAlphaWhite = true
+            options.exportKindOverride = "clipboard"
+        }
         return options
     }
 }

@@ -109,22 +109,6 @@ def build_png_watermark_chunks(
     return base64.b64decode(answer["chunks_base64"]), bool(answer["applied"]), answer.get("payload")
 
 
-def stamp_png_capture_date(png: bytes, *, epoch_ms: int, utc_offset_minutes: int = 0) -> bytes:
-    """Stamp EXIF + tEXt capture date onto PNG bytes via core."""
-    clamped_offset = max(-23 * 60 - 59, min(23 * 60 + 59, int(utc_offset_minutes)))
-    answer = saved_work(
-        {
-            "action": "png_stamp_capture_date",
-            "png_base64": base64.b64encode(png).decode("ascii"),
-            "epoch_ms": int(epoch_ms),
-            "utc_offset_minutes": clamped_offset,
-        }
-    )
-    if answer.get("outcome") != "ok":
-        raise ValueError(f"png_stamp_capture_date core refused: {answer!r}")
-    return base64.b64decode(answer["png_base64"])
-
-
 def read_watermark(*, svg: str | None = None, png: bytes | None = None) -> dict[str, Any]:
     """Read and verify a watermark from SVG text or PNG bytes via core."""
     req: dict[str, Any] = {"action": "watermark_read"}

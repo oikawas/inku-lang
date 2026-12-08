@@ -2373,6 +2373,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				return wm?.enabled
 					? stampPngWithWatermark(apiFetch, raw, {
 							id,
+							render_hash: id ? null : (work.result?.render_hash ?? null),
+							created_at_ms: id ? null : (work.result?.history_at ?? null),
 							export_kind: 'clipboard',
 							watermark: wm
 						})

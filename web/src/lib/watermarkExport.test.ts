@@ -67,10 +67,12 @@ describe('watermarkExport', () => {
 		assert.equal('svg' in requests[0].body, false);
 		assert.equal(requests[0].body.id, 'work-1');
 
-		// Minimal fake PNG header + 13-byte IHDR + 12-byte IEND
+		// Minimal valid PNG header + 13-byte IHDR + 12-byte IEND
 		const ihdr = new Uint8Array(8 + 12 + 13 + 12);
 		ihdr.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
 		new DataView(ihdr.buffer).setUint32(8, 13);
+		ihdr.set([0x49, 0x48, 0x44, 0x52], 12); // "IHDR"
+		ihdr.set([0x49, 0x45, 0x4e, 0x44], 8 + 12 + 13 + 4); // "IEND"
 		const pngBlob = new Blob([ihdr], { type: 'image/png' });
 
 		const stamped = await stampPngWithWatermark(apiFetch, pngBlob, {

@@ -75,6 +75,8 @@ public struct ExportOptions: Codable, Sendable, Equatable {
     public var title = "inku"
     public var subtitle = ""
     public var watermark = WatermarkOptions()
+    /// Transient override (not persisted) so clipboard PNG copies stamp `export_kind: "clipboard"`.
+    public var exportKindOverride: String? = nil
     public init() {}
 
     enum CodingKeys: String, CodingKey {
@@ -216,9 +218,10 @@ public enum ExportService {
                     let stampedSVG = try WatermarkCore.applySVG(rawSVG, options: options.watermark, work: source.work, exportKind: "svg", allowVisible: true)
                     data = Data(stampedSVG.utf8)
                 case .png:
+                    let exportKind = options.exportKindOverride ?? "png"
                     let image: CGImage
                     if options.watermark.enabled && options.watermark.visible {
-                        let rasterSVG = try WatermarkCore.applySVG(source.work.svg, options: options.watermark, work: source.work, exportKind: "png", allowVisible: true)
+                        let rasterSVG = try WatermarkCore.applySVG(source.work.svg, options: options.watermark, work: source.work, exportKind: exportKind, allowVisible: true)
                         if let font = AnimationEncoder.fontURL {
                             let fonts = try InkuCore.prepareRasterFonts([font.path])
                             let scene = try fonts.prepareSVG(rasterSVG)
@@ -231,7 +234,7 @@ public enum ExportService {
                     }
                     // The work's own generation time, not the export time, as Web's downloadPNG stamps it.
                     let dated = try stampPNG(png(image), date: Date(timeIntervalSince1970: Double(source.work.at) / 1000))
-                    data = try WatermarkCore.applyPNG(dated, options: options.watermark, work: source.work, exportKind: "png")
+                    data = try WatermarkCore.applyPNG(dated, options: options.watermark, work: source.work, exportKind: exportKind)
                 case .ddl: data = try ddl(source)
                 case .shareCard:
                     let rawCard = try png(cardImage(source: source, options: options))

@@ -196,14 +196,19 @@ impl PipelineSnapshot {
 
     /// The rejected DDL a request asked again numbered for an answer of the
     /// lines to change (the line keeping of 2026-12-08), when the request in
-    /// flight is one: its answer is applied to that DDL. A request asked
-    /// again before, or for the whole DDL, has none.
+    /// flight is one: its answer is applied to that DDL, the texts of its
+    /// numbered lines joined by line breaks. A request asked again before,
+    /// or for the whole DDL, has none.
     fn edits_base(&self) -> Option<String> {
         let message = self.action.as_ref()?.payload["prompt"]["message"].as_str()?;
         let message: serde_json::Value = serde_json::from_str(message).ok()?;
-        let feedback = message.get("compiler_feedback")?;
-        feedback.get("rejected_lines")?;
-        feedback["rejected_ddl"].as_str().map(str::to_owned)
+        let lines = message.get("compiler_feedback")?.get("rejected_lines")?;
+        lines
+            .as_array()?
+            .iter()
+            .map(|line| line["text"].as_str())
+            .collect::<Option<Vec<_>>>()
+            .map(|texts| texts.join("\n"))
     }
 
     /// A composed run's committed source with a title before each thing's

@@ -1303,17 +1303,15 @@ mod tests {
         let state = answer_text(&state, &reading().to_string()).snapshot;
         let state = write(&state, &format!("{GOOD}\n{UNREAD}\n{UNREAD}")).snapshot;
         let feedback = &message(&state)["compiler_feedback"];
-        assert_eq!(
-            feedback["rejected_ddl"],
-            declared(&format!("{GOOD}\n{UNREAD}\n{UNREAD}"))
-        );
-        let mut lines = GOOD.lines().collect::<Vec<_>>();
-        lines.extend([UNREAD, UNREAD]);
-        let numbered = lines
-            .iter()
+        // The rejected DDL is sent once, as every line numbered.
+        assert!(feedback.get("rejected_ddl").is_none());
+        let rejected = declared(&format!("{GOOD}\n{UNREAD}\n{UNREAD}"));
+        let numbered = rejected
+            .split('\n')
             .enumerate()
-            .map(|(index, text)| json!({"line_no": index + 1, "text": text}))
+            .map(|(index, text)| json!({"line_no": index, "text": text}))
             .collect::<Vec<_>>();
+        assert_eq!(numbered.len(), 5);
         assert_eq!(feedback["rejected_lines"], json!(numbered));
         // Two lines of the same words are one problem with both numbers.
         assert_eq!(feedback["problems"].as_array().unwrap().len(), 1);

@@ -36,6 +36,7 @@ mod settings_rules;
 mod share_card;
 pub mod shipping_defaults;
 mod standalone;
+pub mod watermark;
 mod zip_reader;
 
 pub use saved_work::{SAVED_WORK_CONTEXT_SCHEMA, saved_work, saved_work_bytes};

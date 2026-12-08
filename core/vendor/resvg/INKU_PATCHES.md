@@ -97,8 +97,10 @@ emits raw-pixel SHA-256 digests; image comparisons run on Linux. Android's
 at preview resolution through the safe instrumentation runner.
 
 The Server and the CLI draw their PNGs with this crate through the Python
-wheel (`inku_render.svg_to_png`) and record `inku_render.raster_identity_json()`
-beside them: this crate's version and `inku.N`, N being the count of local
+wheel (`inku_render.svg_to_png`). The CLI records
+`inku_render.raster_identity_json()` beside its PNGs; the Server writes it
+only to its startup log, and its saved PNGs and thumbnails carry no record of
+the rasterizer. The identity is this crate's version and `inku.N`, N being the count of local
 patches above (`0.50.0+inku.1`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

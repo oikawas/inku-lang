@@ -644,6 +644,16 @@ pub struct ImageDdlCheck {
     /// Not part of the answer.
     #[serde(skip)]
     pub(crate) unread: Vec<Vec<String>>,
+    /// For each problem, in the order of `problems`, the places of the lines
+    /// of the checked source it was found on (the line after the `n`th line
+    /// break is `n`, the ratio declaration being 0), each once and in order:
+    /// the lines a span named, or a line that stops the work alone. Empty for
+    /// a finding about the whole work. Two lines of the same words are one
+    /// problem with both places, and a line of the same words that was drawn
+    /// is not among them (the line keeping of 2026-12-08). Not part of the
+    /// answer.
+    #[serde(skip)]
+    pub(crate) lines: Vec<Vec<usize>>,
 }
 
 impl ImageDdlCheck {
@@ -652,6 +662,13 @@ impl ImageDdlCheck {
     #[must_use]
     pub fn unread(&self) -> &[Vec<String>] {
         &self.unread
+    }
+
+    /// The places of each problem's lines in the checked source, in the
+    /// order of `problems` (empty for a finding about the whole work).
+    #[must_use]
+    pub fn lines(&self) -> &[Vec<usize>] {
+        &self.lines
     }
 }
 
@@ -784,12 +801,14 @@ pub(crate) fn check_image_document_with_compilation(
     }
     let mut problems: Vec<ImageDdlProblem> = Vec::new();
     let mut problem_unread: Vec<Vec<SourceSpan>> = Vec::new();
-    let mut add = |problem: ImageDdlProblem, words: &[SourceSpan]| {
+    let mut problem_lines: Vec<Vec<usize>> = Vec::new();
+    let mut add = |problem: ImageDdlProblem, words: &[SourceSpan], line: Option<usize>| {
         let index = match problems.iter().position(|known| known == &problem) {
             Some(index) => index,
             None => {
                 problems.push(problem);
                 problem_unread.push(Vec::new());
+                problem_lines.push(Vec::new());
                 problems.len() - 1
             }
         };
@@ -798,13 +817,18 @@ pub(crate) fn check_image_document_with_compilation(
                 problem_unread[index].push(*word);
             }
         }
+        if let Some(line) = line
+            && !problem_lines[index].contains(&line)
+        {
+            problem_lines[index].push(line);
+        }
     };
     let mut stopping = None;
     if let Some(reason) = unspanned_stop {
         // A stop names no sentence (2026-10-24 probe: one sentence with a
         // surface word as its head stopped a whole work), so the lines that
         // stop a compile alone are named instead.
-        let lines = stopping_lines(document, definitions, compiler)?;
+        let lines = numbered_stopping_lines(document, definitions, compiler)?;
         if lines.is_empty() {
             add(
                 ImageDdlProblem {
@@ -812,18 +836,25 @@ pub(crate) fn check_image_document_with_compilation(
                     kind: reason,
                 },
                 &[],
+                None,
             );
         }
-        for (line, kind) in &lines {
+        for (place, line, kind) in &lines {
             add(
                 ImageDdlProblem {
                     line: line.clone(),
                     kind: kind.clone(),
                 },
                 &[],
+                Some(*place),
             );
         }
-        stopping = Some(lines);
+        stopping = Some(
+            lines
+                .into_iter()
+                .map(|(_, line, kind)| (line, kind))
+                .collect(),
+        );
     }
     for (span, kind, words) in found {
         add(
@@ -832,10 +863,14 @@ pub(crate) fn check_image_document_with_compilation(
                 kind,
             },
             &words,
+            span.map(|span| line_place(source, span)),
         );
     }
     for words in &mut problem_unread {
         words.sort_by_key(|word| (word.start_byte, word.end_byte));
+    }
+    for places in &mut problem_lines {
+        places.sort_unstable();
     }
     // A word unread in two places of a line is named once.
     let compiled = compilation.document.source();
@@ -864,6 +899,7 @@ pub(crate) fn check_image_document_with_compilation(
         drawable: instructions > 0 || ground,
         stopping,
         unread,
+        lines: problem_lines,
     })
 }
 
@@ -933,10 +969,24 @@ fn stopping_lines(
     definitions: &[MacroDefinition],
     compiler: &CompilerOptions,
 ) -> Result<Vec<(String, String)>, ImageDdlError> {
-    let mut lines = document.source().lines();
-    let declaration = lines.next().unwrap_or_default();
+    Ok(numbered_stopping_lines(document, definitions, compiler)?
+        .into_iter()
+        .map(|(_, line, kind)| (line, kind))
+        .collect())
+}
+
+/// [`stopping_lines`] with each line's place in the source (the declaration
+/// being 0), as [`ImageDdlCheck::lines`] counts it.
+fn numbered_stopping_lines(
+    document: &NormalizedDdlDocument,
+    definitions: &[MacroDefinition],
+    compiler: &CompilerOptions,
+) -> Result<Vec<(usize, String, String)>, ImageDdlError> {
+    // `lines` ends each line at a line break, as `line_place` counts them.
+    let mut lines = document.source().lines().enumerate();
+    let declaration = lines.next().map_or("", |(_, line)| line);
     let mut stopping = Vec::new();
-    for line in lines.filter(|line| !line.trim().is_empty()) {
+    for (place, line) in lines.filter(|(_, line)| !line.trim().is_empty()) {
         let alone = NormalizedDdlDocument::new(
             format!("{declaration}\n{line}"),
             document.language(),
@@ -951,7 +1001,7 @@ fn stopping_lines(
                 inku_ddl::CompilerExecutionDisposition::Stopped
             )
         }) {
-            stopping.push((line.trim().to_owned(), stop.reason.clone()));
+            stopping.push((place, line.trim().to_owned(), stop.reason.clone()));
         }
     }
     Ok(stopping)
@@ -976,6 +1026,16 @@ fn variant_name(debug: &str) -> String {
         .next()
         .unwrap_or_default()
         .to_owned()
+}
+
+/// The place of the line of the source that holds the start of `span`: the
+/// number of line breaks before it.
+fn line_place(source: &str, span: SourceSpan) -> usize {
+    let start = span.start_byte.min(source.len());
+    source.as_bytes()[..start]
+        .iter()
+        .filter(|byte| **byte == b'\n')
+        .count()
 }
 
 /// The whole line of the source that holds the start of `span`.
@@ -1023,7 +1083,7 @@ pub(crate) fn with_feedback(
     let language = prompt.instruction_language;
     let feedback = json!({
         "rejected_ddl": rejected_ddl,
-        "problems": feedback_problems(problems, unread, language, hint),
+        "problems": feedback_problems(problems, unread, &[], language, hint),
     });
     require_within(
         "compiler_feedback",
@@ -1042,11 +1102,13 @@ pub(crate) fn with_feedback(
 }
 
 /// The items of `compiler_feedback.problems`: each line, its kind and hint,
-/// and the words the compiler could not read on it (`unread`) when it has
-/// any.
+/// the words the compiler could not read on it (`unread`) when it has any,
+/// and the numbers of its lines (`line_no`, given only to a request that
+/// takes its answer as the lines to change) when it has any.
 pub(crate) fn feedback_problems(
     problems: &[ImageDdlProblem],
     unread: &[Vec<String>],
+    line_numbers: &[Vec<usize>],
     language: ResolvedInstructionLanguage,
     hint: fn(&str, ResolvedInstructionLanguage) -> &'static str,
 ) -> Vec<Value> {
@@ -1061,6 +1123,12 @@ pub(crate) fn feedback_problems(
             });
             if let Some(words) = unread.get(index).filter(|words| !words.is_empty()) {
                 item["unread"] = json!(words);
+            }
+            if let Some(numbers) = line_numbers
+                .get(index)
+                .filter(|numbers| !numbers.is_empty())
+            {
+                item["line_no"] = json!(numbers);
             }
             item
         })
@@ -1432,6 +1500,37 @@ pub(crate) mod tests {
             .unwrap_or_else(|| panic!("{:?}", check.problems));
         assert_eq!(check.unread().len(), check.problems.len());
         assert_eq!(check.unread()[index], ["から", "まで"]);
+        // The line keeping (2026-12-08): the problem's line is the second
+        // after the ratio declaration.
+        assert_eq!(check.lines().len(), check.problems.len());
+        assert_eq!(check.lines()[index], [2]);
+    }
+
+    /// The line keeping (2026-12-08): each problem has the places of its
+    /// lines, a line that stops the work alone among them, counted from the
+    /// ratio declaration as 0 with blank lines counted.
+    #[test]
+    fn each_problem_has_the_places_of_its_lines() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let unread = "画面の横0.5、縦0.5の位置に、中くらいの赤い円を置く。";
+        let good = "画面の横0.3、縦0.7の位置に、直径0.1の黄の塗りの円を1個置く。";
+        let source = image_ddl_source(&format!("{unread}\n\n{good}\n{unread}"), w003(), ja);
+        let check = check_image_ddl(&source, ja, &a4_compiler()).unwrap();
+        let index = check
+            .problems
+            .iter()
+            .position(|problem| problem.line == unread)
+            .unwrap_or_else(|| panic!("{:?}", check.problems));
+        assert_eq!(check.lines()[index], [1, 4]);
+        let headless = "画面の横0.0〜0.3、縦0.0〜1.0の範囲に、直径0.05の黒の薄い粒を30個散らす。";
+        let source = image_ddl_source(&format!("{good}\n\n{headless}"), w003(), ja);
+        let check = check_image_ddl(&source, ja, &a4_compiler()).unwrap();
+        let index = check
+            .problems
+            .iter()
+            .position(|problem| problem.line == headless)
+            .unwrap_or_else(|| panic!("{:?}", check.problems));
+        assert_eq!(check.lines()[index], [3]);
     }
 
     #[test]

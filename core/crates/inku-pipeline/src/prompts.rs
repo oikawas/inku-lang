@@ -521,6 +521,17 @@ pub enum PromptError {
     InvalidImage {
         field: &'static str,
     },
+    /// An answer of the lines to change names a line the request did not
+    /// number (the line keeping of 2026-12-08).
+    UnknownLine {
+        line_no: u64,
+    },
+    /// An answer of the lines to change names one line twice.
+    DuplicateLine {
+        line_no: u64,
+    },
+    /// An answer holds both the whole DDL and the lines to change.
+    MixedAnswer,
 }
 
 impl PromptError {
@@ -546,6 +557,9 @@ impl PromptError {
             Self::InvalidHoleRange { .. } => "invalid_hole_range",
             Self::HoleRangeDigestMismatch { .. } => "hole_range_digest_mismatch",
             Self::InvalidImage { .. } => "invalid_prompt_image",
+            Self::UnknownLine { .. } => "unknown_line",
+            Self::DuplicateLine { .. } => "duplicate_line",
+            Self::MixedAnswer => "mixed_answer",
         }
     }
 
@@ -573,6 +587,9 @@ impl PromptError {
             Self::InvalidHoleRange { .. } => "invalid_hole_range",
             Self::HoleRangeDigestMismatch { .. } => "hole_range_digest_mismatch",
             Self::InvalidImage { .. } => "invalid_image",
+            Self::UnknownLine { .. } => "unknown_line",
+            Self::DuplicateLine { .. } => "duplicate_line",
+            Self::MixedAnswer => "mixed_answer",
         }
     }
 }
@@ -627,6 +644,9 @@ impl fmt::Display for PromptError {
                 write!(formatter, "hole range digest mismatch: {hole_id}")
             }
             Self::InvalidImage { field } => write!(formatter, "invalid prompt image: {field}"),
+            Self::UnknownLine { line_no } => write!(formatter, "unknown line: {line_no}"),
+            Self::DuplicateLine { line_no } => write!(formatter, "duplicate line: {line_no}"),
+            Self::MixedAnswer => formatter.write_str("answer holds both the DDL and its edits"),
         }
     }
 }
@@ -1911,10 +1931,10 @@ fn hole_response_schema(count: usize, max_replacement_bytes: usize) -> Value {
     })
 }
 
-pub(crate) fn finish_prompt(mut prompt: LlmPrompt) -> Result<LlmPrompt, PromptError> {
-    let schema_text =
-        serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;
-    let response_instruction = match prompt.instruction_language {
+/// The text [`finish_prompt`] adds to a system text for its response schema:
+/// the answer rule and the schema itself.
+pub(crate) fn schema_section(language: ResolvedInstructionLanguage, schema_text: &str) -> String {
+    let response_instruction = match language {
         ResolvedInstructionLanguage::Ja => {
             "次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。各値の型を守り、文字列を配列やオブジェクトに変えない。コードブロックや説明文を付けない。"
         }
@@ -1922,6 +1942,12 @@ pub(crate) fn finish_prompt(mut prompt: LlmPrompt) -> Result<LlmPrompt, PromptEr
             "Return exactly one JSON object matching the following JSON Schema. Preserve each value's type; do not replace a string with an array or object. Do not add Markdown fences or explanations."
         }
     };
+    format!("\n\n{response_instruction}\n# response_schema\n{schema_text}")
+}
+
+pub(crate) fn finish_prompt(mut prompt: LlmPrompt) -> Result<LlmPrompt, PromptError> {
+    let schema_text =
+        serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;
     // v3 transports supply response_schema through their structured-output contract.
     // Preserve old stage prompt bytes and persisted request editions. The prompts
     // written for that contract (hole completion, the composition reading, the laws,
@@ -1941,9 +1967,9 @@ pub(crate) fn finish_prompt(mut prompt: LlmPrompt) -> Result<LlmPrompt, PromptEr
         && !crate::colors::PREVIOUS_COLORS_PROMPT_IDS.contains(&id)
         && id != crate::work_title::WORK_TITLE_PROMPT_ID
     {
-        prompt.system.push_str(&format!(
-            "\n\n{response_instruction}\n# response_schema\n{schema_text}"
-        ));
+        prompt
+            .system
+            .push_str(&schema_section(prompt.instruction_language, &schema_text));
     }
     Ok(hash_prompt(prompt, &schema_text))
 }

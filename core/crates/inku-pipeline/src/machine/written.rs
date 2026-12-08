@@ -19,8 +19,9 @@ use crate::core_boundary::{
     SerializableClipPolicy, compile_committed, render_delivery, render_delivery_with_svg_limit,
 };
 use crate::description_ddl::{
-    DrawnFigure, parse_composed_description_ddl_response, parse_description_ddl_response,
-    with_composed_description_ddl_feedback, with_description_ddl_feedback,
+    DrawnFigure, parse_composed_description_ddl_response, parse_description_ddl_edits_response,
+    parse_description_ddl_response, with_composed_description_ddl_feedback,
+    with_description_ddl_feedback,
 };
 use crate::description_laws::{
     CardGround, ThingDocument, ThingProblem, ThingSentence, build_cards_with_locks, measure,
@@ -175,14 +176,34 @@ impl PipelineSnapshot {
                     })
                 })
                 .transpose()?,
-            Written::Description => parse_description_ddl_response(response, limits)
-                .ok()
-                .map(|(ddl, figures)| {
-                    self.description_ddl_source(&ddl)
-                        .map(|source| (source, figures))
-                })
-                .transpose()?,
+            Written::Description => match self.edits_base() {
+                Some(rejected) => parse_description_ddl_edits_response(
+                    response,
+                    &rejected,
+                    self.config.language,
+                    limits,
+                ),
+                None => parse_description_ddl_response(response, limits),
+            }
+            .ok()
+            .map(|(ddl, figures)| {
+                self.description_ddl_source(&ddl)
+                    .map(|source| (source, figures))
+            })
+            .transpose()?,
         })
+    }
+
+    /// The rejected DDL a request asked again numbered for an answer of the
+    /// lines to change (the line keeping of 2026-12-08), when the request in
+    /// flight is one: its answer is applied to that DDL. A request asked
+    /// again before, or for the whole DDL, has none.
+    fn edits_base(&self) -> Option<String> {
+        let message = self.action.as_ref()?.payload["prompt"]["message"].as_str()?;
+        let message: serde_json::Value = serde_json::from_str(message).ok()?;
+        let feedback = message.get("compiler_feedback")?;
+        feedback.get("rejected_lines")?;
+        feedback["rejected_ddl"].as_str().map(str::to_owned)
     }
 
     /// A composed run's committed source with a title before each thing's
@@ -575,6 +596,7 @@ impl PipelineSnapshot {
                         &candidate.source,
                         &check.problems,
                         check.unread(),
+                        check.lines(),
                         read,
                         limits,
                     )

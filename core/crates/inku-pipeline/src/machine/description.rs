@@ -1285,6 +1285,91 @@ mod tests {
         assert!(done.action.is_none());
     }
 
+    /// The line keeping (2026-12-08): a Japanese run asked again numbers the
+    /// lines of the rejected DDL and each problem's lines, and reads an
+    /// answer of the lines to change applied to that DDL. Its commit and its
+    /// round are those of the same DDL answered whole; an answer that names a
+    /// line the request did not number is sent again within the budget.
+    #[test]
+    fn an_answer_of_the_lines_to_change_is_applied_to_the_rejected_ddl() {
+        // Room for the request asked again and one more of it.
+        let mut pipeline_config = read_config(false);
+        pipeline_config.image_retry = Some(RetryPolicy {
+            max_attempts: 3,
+            total_timeout_ms: DecimalU64::new(10_000),
+            ..pipeline_config.stage1_retry
+        });
+        let state = start_with(pipeline_config, authoring(SketchRequest::On, false)).snapshot;
+        let state = answer_text(&state, &reading().to_string()).snapshot;
+        let state = write(&state, &format!("{GOOD}\n{UNREAD}\n{UNREAD}")).snapshot;
+        let feedback = &message(&state)["compiler_feedback"];
+        assert_eq!(
+            feedback["rejected_ddl"],
+            declared(&format!("{GOOD}\n{UNREAD}\n{UNREAD}"))
+        );
+        let mut lines = GOOD.lines().collect::<Vec<_>>();
+        lines.extend([UNREAD, UNREAD]);
+        let numbered = lines
+            .iter()
+            .enumerate()
+            .map(|(index, text)| json!({"line_no": index + 1, "text": text}))
+            .collect::<Vec<_>>();
+        assert_eq!(feedback["rejected_lines"], json!(numbered));
+        // Two lines of the same words are one problem with both numbers.
+        assert_eq!(feedback["problems"].as_array().unwrap().len(), 1);
+        assert_eq!(feedback["problems"][0]["line_no"], json!([3, 4]));
+        assert_eq!(
+            prompt(&state)["response_schema"]["required"],
+            json!(["edits", "delete", "add", "figures"])
+        );
+        let system = prompt(&state)["system"].as_str().unwrap();
+        assert_eq!(system.matches("# response_schema").count(), 1);
+        assert!(
+            !system.contains(r#""required":["ddl","figures"]"#),
+            "{system}"
+        );
+        assert!(system.contains("# この回の答え"), "{system}");
+
+        let fixed = "画面の横0.5、縦0.5の位置に、直径0.2の赤の塗りの円を1個置く。";
+        let figures = json!([{"who": "addressee", "what": "妹"}]);
+        let whole = write(&state, &format!("{GOOD}\n{fixed}\n{ADDED}")).snapshot;
+        let edited = answer_text(
+            &state,
+            &json!({"edits": [{"line_no": 3, "text": fixed}], "delete": [4], "add": [ADDED], "figures": figures})
+                .to_string(),
+        )
+        .snapshot;
+        assert_eq!(
+            committed_source(&edited),
+            declared(&format!("{GOOD}\n{fixed}\n{ADDED}"))
+        );
+        assert_eq!(committed_source(&edited), committed_source(&whole));
+        assert_eq!(
+            edited.description_ddl.as_ref().unwrap().rounds,
+            whole.description_ddl.as_ref().unwrap().rounds
+        );
+        assert_eq!(
+            rounds(&edited),
+            [
+                (LlmStage::WriteDescriptionDdl, false, 1),
+                (LlmStage::WriteDescriptionDdl, true, 0)
+            ]
+        );
+
+        let refused = answer_text(
+            &state,
+            &json!({"edits": [{"line_no": 9, "text": fixed}], "delete": [], "add": [], "figures": []})
+                .to_string(),
+        );
+        assert_eq!(
+            event(&refused, "retry_scheduled").unwrap()["failure"],
+            "schema_violation"
+        );
+        let again = refused.snapshot;
+        assert_eq!(again.action.as_ref().unwrap().identity.attempt, 3);
+        assert_eq!(message(&again), message(&state));
+    }
+
     /// 2026-12-06: the kotei gate of the config reaches the writing request.
     #[test]
     fn the_kotei_gate_of_the_config_reaches_the_writing_request() {

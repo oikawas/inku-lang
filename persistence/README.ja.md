@@ -14,7 +14,7 @@
 
 Server registry v5の`image_provenance`と`image_ddl`はServerのhost拡張として列を分類する。共通historyの必須項目へは加えず、他hostへ同名の物理列を要求しない。来歴と画像参照・DDL経過を保存し、画像bytesは保存しないという既存の画像入力仕様に従う。
 
-作品を描いた端末と build は、history の `optional_common` の欄 `render_platform`・`render_build_number`（2026-12-07、[作品パック](workpack.ja.md)）。Server は両方を列に対応づけるので、`render_build_number` は Server の host 拡張から外れた。Server registry v13 `render_platform_history` は null 可の列 `render_platform` を足し、その 1 回の移行の中だけで、`render_build_number` が空でない作品を `server` にする（それまでの取り込みは build を書かなかったので、build のある作品はどれもこの Server が描いた）。後の起動では繰り返さない。v13 の後に取り込んだ作品は、端末の名なしで build を持ちうるからである。Android と Swift の対応づけは各段で足す。
+作品を描いた端末と build は、history の `optional_common` の欄 `render_platform`・`render_build_number`（2026-12-07、[作品パック](workpack.ja.md)）。Server は両方を列に対応づけるので、`render_build_number` は Server の host 拡張から外れた。Server registry v13 `render_platform_history` は null 可の列 `render_platform` を足し、その 1 回の移行の中だけで、`render_build_number` が空でない作品を `server` にする（それまでの取り込みは build を書かなかったので、build のある作品はどれもこの Server が描いた）。後の起動では繰り返さない。v13 の後に取り込んだ作品は、端末の名なしで build を持ちうるからである。Server registry v14 `history_model_indexes`（2026-12-08）は、ライブラリのモデルの絞り込みのために、モデルの 2 つの欄それぞれの式 `coalesce(trim(<欄>, ' \t\r\n'), '')` と `trashed` の索引 `ix_history_stage1_model_value`・`ix_history_stage2_model_value` を足し、行も列も変えない。論理契約の外の Server の物理の事柄である。Android と Swift の対応づけは各段で足す。
 
 論理recordは`history`、`lineage_nodes`、`lineage_edges`。Serverの`history`に対しAndroidは`history_items`、`at`に対し`created_at`、`input`に対し`original_input`、`ddl`に対し`normalized_ddl`、`score`に対し`score_json`、`svg`に対し`display_svg`を使う。物理名の一致でなく、意味・NULL区別・encoding・制約が一致することを要求する。
 

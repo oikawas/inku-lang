@@ -77,7 +77,8 @@ EXPECTED_TABLE_NAMES = {
 # Registry v8 adds the work title (2026-11-28).
 # Registry v12 adds the process words (P9, 2026-12-06).
 # Registry v13 adds the device that drew a work (2026-12-07).
-SINGLE_DDL_SCHEMA_SHA256 = "19c4b55f3ef62e87fa32819a8f14f937913a51b78f316a9af1a167495ebd306d"
+# Registry v14 adds the two indexes the library's model filter reads (2026-12-08).
+SINGLE_DDL_SCHEMA_SHA256 = "1cd04a50d8b5e122b243a699f20121b191d7bfef3331306045b347032ad76a84"
 
 
 def _compiled_schema_payload(base, *, excluded_tables: set[str] | None = None) -> bytes:

@@ -16,21 +16,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, literal, or_, select, union
+from sqlalchemy import and_, func, literal, literal_column, or_, select, union
 
 from . import access
-from .schema import HistoryRow
+from .schema import MODEL_BLANK, HistoryRow, model_value_sql
 
-# SQLite's trim() takes away spaces only unless told which characters to take.
-_BLANK = " \t\r\n"
-
-
-def _trimmed(column):
-    return func.trim(column, _BLANK)
+# Written inline, not bound: SQLite matches an expression index only when the
+# query spells the same expression, literals included (schema.model_value_sql).
+_BLANK_SQL = literal_column(f"'{MODEL_BLANK}'")
+_EMPTY_SQL = literal_column("''")
 
 
-def _blank(column):
-    return func.coalesce(_trimmed(column), "") == ""
+def _value(column):
+    """The work's model value: the column without surrounding blank space, '' when none."""
+    return func.coalesce(func.trim(column, _BLANK_SQL), _EMPTY_SQL)
 
 
 @dataclass(frozen=True)
@@ -42,26 +41,37 @@ class ModelFilter:
     def of(cls, models=None, unrecorded: bool = False) -> "ModelFilter | None":
         """The filter asked for, or None when nothing narrows the listing."""
         values = tuple(dict.fromkeys(
-            value.strip(_BLANK) for value in (models or ()) if value and value.strip(_BLANK)
+            value.strip(MODEL_BLANK) for value in (models or ()) if value and value.strip(MODEL_BLANK)
         ))
         if not values and not unrecorded:
             return None
         return cls(values, bool(unrecorded))
 
-    def clause(self):
+    def _tests(self, first, second):
         tests = []
         if self.models:
-            tests.append(or_(
-                _trimmed(HistoryRow.stage1_model).in_(self.models),
-                _trimmed(HistoryRow.stage2_model).in_(self.models),
-            ))
+            tests.append(or_(_value(first).in_(self.models), _value(second).in_(self.models)))
         if self.unrecorded:
-            tests.append(and_(_blank(HistoryRow.stage1_model), _blank(HistoryRow.stage2_model)))
+            tests.append(and_(_value(first) == _EMPTY_SQL, _value(second) == _EMPTY_SQL))
         return or_(*tests) if len(tests) > 1 else tests[0]
+
+    def clause(self):
+        # The works are chosen in a subquery of their own and met by rowid, as
+        # the visibility test meets its owners (access._readable_by). Written
+        # straight into a listing joined to lineage_nodes, SQLite 3.37.2 took
+        # the two indexes in turn and then spent 50 ms on 1,519 joins; chosen
+        # apart, the same groups took 1.6 ms.
+        rows = HistoryRow.__table__.alias("model_p")
+        return literal_column("history.rowid").in_(
+            select(literal_column("model_p.rowid")).select_from(rows).where(
+                self._tests(rows.c.stage1_model, rows.c.stage2_model)
+            )
+        )
 
     def sql(self, alias: str) -> tuple[str, dict]:
         """The same test as a SQL fragment, for the raw full-text listing."""
         params: dict = {}
+        first, second = model_value_sql("model_p.stage1_model"), model_value_sql("model_p.stage2_model")
         tests = []
         if self.models:
             names = []
@@ -69,17 +79,10 @@ class ModelFilter:
                 params[f"model_filter_{index}"] = value
                 names.append(f":model_filter_{index}")
             listed = ", ".join(names)
-            tests.append(
-                f"(trim({alias}.stage1_model, :model_filter_blank) IN ({listed}) "
-                f"OR trim({alias}.stage2_model, :model_filter_blank) IN ({listed}))"
-            )
+            tests.append(f"({first} IN ({listed}) OR {second} IN ({listed}))")
         if self.unrecorded:
-            tests.append(
-                f"(coalesce(trim({alias}.stage1_model, :model_filter_blank), '') = '' "
-                f"AND coalesce(trim({alias}.stage2_model, :model_filter_blank), '') = '')"
-            )
-        params["model_filter_blank"] = _BLANK
-        return "(" + " OR ".join(tests) + ")", params
+            tests.append(f"({first} = '' AND {second} = '')")
+        return f"{alias}.rowid IN (SELECT model_p.rowid FROM history AS model_p WHERE " + " OR ".join(tests) + ")", params
 
 
 def apply_model_filter(query, model_filter: ModelFilter | None):
@@ -108,8 +111,9 @@ class HistoryModelCounter:
         )
         with self.session_factory() as session:
             used = union(*(
-                select(HistoryRow.id.label("history_id"), _trimmed(column).label("model"))
-                .where(visible, func.coalesce(_trimmed(column), "") != "")
+                select(HistoryRow.id.label("history_id"), _value(column).label("model"))
+                # `> ''`, not `!= ''`: a range the index on the expression can take.
+                .where(visible, _value(column) > _EMPTY_SQL)
                 for column in (HistoryRow.stage1_model, HistoryRow.stage2_model)
             )).subquery()
             counts = [
@@ -122,7 +126,7 @@ class HistoryModelCounter:
             ]
             unrecorded = session.execute(
                 select(func.count(HistoryRow.id)).where(
-                    visible, _blank(HistoryRow.stage1_model), _blank(HistoryRow.stage2_model),
+                    visible, _value(HistoryRow.stage1_model) == _EMPTY_SQL, _value(HistoryRow.stage2_model) == _EMPTY_SQL,
                 )
             ).scalar() or 0
         return counts, int(unrecorded)

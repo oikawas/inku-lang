@@ -41,6 +41,7 @@ CREATE TABLE history (
     svg TEXT NOT NULL DEFAULT '',
     stage1_model TEXT,
     stage2_model TEXT,
+    trashed INTEGER NOT NULL DEFAULT 0,
     catalog_id TEXT,
     render_hash TEXT,
     render_canvas_aspect TEXT,
@@ -83,6 +84,27 @@ def _create_history_schema(connection, *, current=False, v7=False, v8=False, v12
     if current:
         for name in migrations.RENDER_PLATFORM_HISTORY_COLUMNS:
             connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
+        for ddl in migrations.MODEL_INDEX_SQL:
+            connection.exec_driver_sql(ddl)
+
+
+_MODEL_INDEX_KEYS = {
+    "ix_history_stage1_model_value": [(-2, None), "trashed"],
+    "ix_history_stage2_model_value": [(-2, None), "trashed"],
+}
+
+
+def _model_index_keys(connection) -> dict:
+    keys = {}
+    for name in _MODEL_INDEX_KEYS:
+        rows = [row for row in connection.execute(f'PRAGMA index_xinfo("{name}")') if row[5]]
+        keys[name] = [(rows[0][1], rows[0][2]), rows[1][2]] if len(rows) == 2 else rows
+    return keys
+
+
+def _drop_model_indexes(connection) -> None:
+    for name in _MODEL_INDEX_KEYS:
+        connection.exec_driver_sql(f'DROP INDEX "{name}"')
 
 
 def _no_op(_connection) -> None:
@@ -133,7 +155,7 @@ def test_v8_startup_preserves_existing_schema_with_or_without_listing_indexes(tm
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         ).all()
         registry = connection.exec_driver_sql("SELECT * FROM schema_migrations").all()
-    assert _registry_row(engine)[0] == 13
+    assert _registry_row(engine)[0] == 14
     assert start().mode == "current"
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
@@ -164,7 +186,7 @@ def test_a_v7_database_gains_the_work_title_and_keeps_its_works(tmp_path):
     assert run().mode == "current"
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT input, title FROM history WHERE id='kept'").fetchone() == ("灯台", None)
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8, 9, 10, 11, 12, 13]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8, 9, 10, 11, 12, 13, 14]
     engine.dispose()
 
 
@@ -180,7 +202,8 @@ def test_a_v11_database_gains_the_process_words_and_keeps_its_works(tmp_path):
 
     assert run(Base.metadata.create_all).mode == "fresh"
     with engine.begin() as connection:
-        # A v11 database: the same tables without the v12 and v13 columns and registry rows.
+        # A v11 database: the same tables without the v12 and v13 columns, the v14 indexes and registry rows.
+        _drop_model_indexes(connection)
         connection.exec_driver_sql("ALTER TABLE history DROP COLUMN kotei_requested")
         connection.exec_driver_sql("ALTER TABLE history DROP COLUMN render_platform")
         # A fresh v11 database recorded its own version alone.
@@ -199,7 +222,7 @@ def test_a_v11_database_gains_the_process_words_and_keeps_its_works(tmp_path):
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT input, composition_requested, kotei_requested FROM history WHERE id='kept'"
                                ).fetchone() == ("灯台", "1", None)
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-3:] == [11, 12, 13]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-4:] == [11, 12, 13, 14]
         column = {row[1]: row for row in current.execute("PRAGMA table_info(history)")}["kotei_requested"]
         assert (column[2], column[3], column[4]) == ("VARCHAR", 0, None)
     engine.dispose()
@@ -218,7 +241,8 @@ def test_a_v12_database_gains_the_render_platform_and_fills_only_works_with_a_bu
 
     assert run(Base.metadata.create_all).mode == "fresh"
     with engine.begin() as connection:
-        # A v12 database: the same tables without the v13 column and registry row.
+        # A v12 database: the same tables without the v13 column, the v14 indexes and registry rows.
+        _drop_model_indexes(connection)
         connection.exec_driver_sql("ALTER TABLE history DROP COLUMN render_platform")
         connection.execute(text("UPDATE schema_migrations SET version = :version, name = :name, checksum = :checksum"),
                            {"version": migrations._V12_VERSION, "name": migrations._V12_NAME,
@@ -239,7 +263,7 @@ def test_a_v12_database_gains_the_render_platform_and_fills_only_works_with_a_bu
         assert rows == {"drawn": "server", "drawn-older": "server", "imported": None, "blank": None}
         assert current.execute("SELECT render_build_number, kotei_requested FROM history WHERE id='drawn'"
                                ).fetchone() == ("1490", "0")
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-2:] == [12, 13]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-3:] == [12, 13, 14]
         column = {row[1]: row for row in current.execute("PRAGMA table_info(history)")}["render_platform"]
         assert (column[2], column[3], column[4]) == ("VARCHAR", 0, None)
         # A work imported after v13 with a build and no device stays without one.
@@ -249,6 +273,58 @@ def test_a_v12_database_gains_the_render_platform_and_fills_only_works_with_a_bu
     assert run().mode == "current"
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT render_platform FROM history WHERE id='later'").fetchone() == (None,)
+    engine.dispose()
+
+
+def test_a_v13_database_gains_the_model_index_and_keeps_its_works(tmp_path):
+    """2026-12-08: registry v14 adds the two indexes the library's model filter reads.
+    No row and no column changes; a v13 device is not named again."""
+    from inku_server.persistence.schema import Base
+
+    path = tmp_path / "v13.db"
+    engine = _engine(path)
+
+    def run(create_schema=_no_op):
+        return ensure_current_schema(engine=engine, database_path=path, create_schema=create_schema, seed_fresh=_no_op)
+
+    assert run(Base.metadata.create_all).mode == "fresh"
+    with sqlite3.connect(path) as fresh:
+        # A new database holds the index from the schema itself.
+        assert _model_index_keys(fresh) == _MODEL_INDEX_KEYS
+    with engine.begin() as connection:
+        # A v13 database: the same tables without the v14 indexes and registry row.
+        _drop_model_indexes(connection)
+        connection.execute(text("UPDATE schema_migrations SET version = :version, name = :name, checksum = :checksum"),
+                           {"version": migrations._V13_VERSION, "name": migrations._V13_NAME,
+                            "checksum": migrations._V13_CHECKSUM})
+        connection.exec_driver_sql("INSERT INTO history(id, user_id, at, input, score, svg, elapsed_ms, starred, trashed, "
+                                   "for_revision, for_share, history_visibility, render_build_number, render_platform, "
+                                   "stage1_model, stage2_model) VALUES ('kept', NULL, 1, '灯台', '{}', '<svg/>', 0, 0, 0, "
+                                   "0, 0, 'normal', '77', NULL, 'gpt-a', 'claude-b')")
+    with engine.connect() as connection:
+        assert migrations._verify_registry(connection) == "v13"
+    outcome = run()
+    assert outcome.mode == "registered_upgrade"
+    assert outcome.render_platform_backfilled == 0
+    assert outcome.snapshot is not None and outcome.snapshot.path.exists()
+    assert "pre-v14" in outcome.snapshot.path.name
+    assert run().mode == "current"
+    with sqlite3.connect(path) as current:
+        assert current.execute("SELECT render_platform, stage1_model, stage2_model FROM history WHERE id='kept'"
+                               ).fetchone() == (None, "gpt-a", "claude-b")
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-2:] == [13, 14]
+        assert _model_index_keys(current) == _MODEL_INDEX_KEYS
+        # The filter's own statement reads through them, by the same expression.
+        plan = " ".join(row[3] for row in current.execute(
+            "EXPLAIN QUERY PLAN SELECT count(*) FROM history WHERE trashed = 0 AND ("
+            + migrations.model_value_sql("stage1_model") + " IN ('gpt-a') OR "
+            + migrations.model_value_sql("stage2_model") + " IN ('gpt-a'))"))
+        assert "ix_history_stage1_model_value" in plan and "ix_history_stage2_model_value" in plan
+    # A start does not make the indexes: a current registry without them is refused.
+    with engine.begin() as connection:
+        _drop_model_indexes(connection)
+    with pytest.raises(migrations.MigrationStateError, match="model index"):
+        run()
     engine.dispose()
 
 

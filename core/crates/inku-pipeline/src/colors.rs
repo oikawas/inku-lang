@@ -845,7 +845,6 @@ struct ColorLayer {
     chroma: i64,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     unseen: Vec<&'static str>,
-    neighbors: Vec<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     fixed: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -958,6 +957,34 @@ pub(crate) fn paint_object_template(score: &mut Score, position: usize, from: Co
             }
         }
     }
+}
+
+/// D3's pairs as the message shows them (2026-12-08, BII): a group a strong
+/// layer, its neighbours after it (`21-20,22,23`), the groups joined by
+/// `between`. The pairs are sorted (`touching`), so each strong layer's
+/// neighbours are next to each other; the set of pairs is the check's.
+fn grouped_pairs(pairs: &[(usize, usize)], between: &str) -> String {
+    let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    for (strong, near) in pairs {
+        match groups.last_mut() {
+            Some((last, nears)) if last == strong => nears.push(*near),
+            _ => groups.push((*strong, vec![*near])),
+        }
+    }
+    groups
+        .iter()
+        .map(|(strong, nears)| {
+            format!(
+                "{strong}-{}",
+                nears
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(between)
 }
 
 /// The pairs of touching layers D3 may take: a layer and a neighbour the
@@ -2187,7 +2214,24 @@ const LAYER_NOTE: [&str; 2] = [
     "## The table of the Score's layers\nThe message shows the Score's layers as a table: the first line names the columns, and each line after it is one layer. Columns are separated by |, and the values inside one column by commas (- is none). box is the rectangle x0,y0,x1,y1 the layer's marks cover (the canvas is 0 to 1); mark_size is the width,height of one mark. arranged is how the layer is arranged: place puts it at one spot (with a count of 2 or more, a bundle at that spot), row_horizontal, row_vertical and row_diagonal are rows, grid is a grid, scatter scatters, fill is a shape filled inside another shape, and plugin is a scene word (its color cannot change).",
 ];
 
+/// The columns of the system's example table. The message's table has no
+/// `neighbors` since 2026-12-08 (BII): D3's pairs list every touching pair the
+/// work offers, and no other law reads the column.
 const LAYER_COLUMNS: &str = "layer | shape | tool | count | color | filled | arranged | box | mark_size | handling | area | contrast | chroma | unseen | neighbors | fixed | stated";
+
+/// The columns of the message's table of the layers the stage may recolor.
+const MESSAGE_LAYER_COLUMNS: &str = "layer | shape | tool | count | color | filled | arranged | box | mark_size | handling | area | contrast | chroma | unseen | fixed | stated";
+
+/// The layers whose color cannot change (a stated color, a scene word, an
+/// object word without a color) in their own table since 2026-12-08 (BII),
+/// with the columns the laws still read of them: D3's strong layer (color,
+/// chroma), B19 and D7 (contrast), B17 (area), and why (rules 3 and 4).
+const FIXED_LAYER_HEAD: [&str; 2] = [
+    "## 色を替えられない層（記述の色・情景の語）",
+    "## The layers whose color cannot change (stated colors, scene words)",
+];
+
+const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
 
 const FACTS_NOTE: [&str; 2] = [
     "handling は濃さ（さばき: dense 濃い・temperate 程よい・faint 薄い）。area は層の痕が画面に占める割合（%）。contrast は今の色で描いた層の痕と地の明るさの差（0〜1）、chroma はその鮮やかさ。unseen は、その層をその色で描くと地から見えない色。neighbors は痕が接する層。fixed は前の段が色を決めた層（B15 空気遠近・C2 文様。決まり4）。stated は記述が色を言った層。",
@@ -2690,14 +2734,20 @@ impl ColorsContext {
         }
     }
 
-    /// The Score's layers as the request's table: the columns, then a row a
-    /// layer (2026-10-25: a table instead of a JSON object a row).
+    /// The Score's layers as the request's tables: the layers the stage may
+    /// recolor, then (when there are any) the layers whose color cannot
+    /// change, each table its columns and then a row a layer (2026-10-25: a
+    /// table instead of a JSON object a row; 2026-12-08 (BII): without the
+    /// `neighbors` column, the fixed layers in their own shorter table).
     fn layer_lines(&self, language: ResolvedInstructionLanguage) -> Vec<String> {
-        let mut rows = vec![LAYER_COLUMNS.to_owned()];
-        rows.extend(self.summaries.iter().map(|summary| {
+        let at = laws::language_index(language);
+        let mut rows = vec![MESSAGE_LAYER_COLUMNS.to_owned()];
+        let mut fixed_rows = Vec::new();
+        for summary in &self.summaries {
             let layer = summary.layer;
             let look = self.now.looks.get(&layer);
-            let unseen = if self.colorable.contains(&layer) {
+            let colorable = self.colorable.contains(&layer);
+            let unseen = if colorable {
                 COLORS
                     .iter()
                     .filter(|color| self.seen(layer, **color) < VISIBLE)
@@ -2713,12 +2763,6 @@ impl ColorsContext {
                 contrast: laws::round3(look.map_or(0.0, |look| look.contrast)),
                 chroma: laws::round_int(look.map_or(0.0, |look| look.chroma)),
                 unseen,
-                neighbors: self
-                    .now
-                    .neighbors
-                    .get(&layer)
-                    .map(|near| near.iter().copied().collect())
-                    .unwrap_or_default(),
                 fixed: self.fixed.get(&layer).cloned(),
                 stated: self.stated.get(&layer).cloned(),
             };
@@ -2731,12 +2775,32 @@ impl ColorsContext {
                     ResolvedInstructionLanguage::En => en.clone(),
                 },
             );
-            laws::table_row(&[
+            let color = if object.is_some() { "" } else { summary.color };
+            if !colorable {
+                // Not colorable: a stated color, a scene word or an object
+                // word without a color (`ColorsContext::build`).
+                let reason = if line.stated.is_some() {
+                    "stated"
+                } else {
+                    "plugin"
+                };
+                fixed_rows.push(laws::table_row(&[
+                    json!(summary.layer),
+                    json!(shape),
+                    json!(color),
+                    json!(line.area),
+                    json!(line.contrast),
+                    json!(line.chroma),
+                    json!(reason),
+                ]));
+                continue;
+            }
+            rows.push(laws::table_row(&[
                 json!(summary.layer),
                 json!(shape),
                 json!(summary.tool),
                 json!(summary.count),
-                json!(if object.is_some() { "" } else { summary.color }),
+                json!(color),
                 json!(summary.filled),
                 json!(summary.arranged),
                 json!(summary.covered),
@@ -2746,11 +2810,16 @@ impl ColorsContext {
                 json!(line.contrast),
                 json!(line.chroma),
                 json!(line.unseen),
-                json!(line.neighbors),
                 json!(line.fixed),
                 json!(line.stated),
-            ])
-        }));
+            ]));
+        }
+        if !fixed_rows.is_empty() {
+            rows.push(String::new());
+            rows.push(FIXED_LAYER_HEAD[at].to_owned());
+            rows.push(FIXED_LAYER_COLUMNS.to_owned());
+            rows.extend(fixed_rows);
+        }
         rows
     }
 
@@ -2941,7 +3010,25 @@ impl ColorsContext {
                         vivid.join(between)
                     )
                 }
-                "D3" => format!("pair: {}", optional(&choices.pairs)),
+                // The pairs grouped by the strong layer (2026-12-08, BII): the
+                // same pairs as the check's, one strong layer and its
+                // neighbours a group; the answer still names one pair.
+                "D3" => {
+                    let first = self
+                        .pairs
+                        .first()
+                        .map_or_else(String::new, |(a, b)| format!("{a}-{b}"));
+                    let grouped = grouped_pairs(&self.pairs, between);
+                    if ja {
+                        format!(
+                            "pair（強い色の層-隣の層。下は強い色の層ごとに隣の層をまとめた。答えの pair は \"{first}\" のように 1 組で書く）: {grouped}"
+                        )
+                    } else {
+                        format!(
+                            "pair (strong layer-neighbour; below, each strong layer with its neighbours; write the answer's pair as one pair, such as \"{first}\"): {grouped}"
+                        )
+                    }
+                }
                 "D4" => {
                     let layers = self.seen_in(&self.colorable, 1);
                     if layers.len() < 2 {
@@ -6097,3 +6184,29 @@ pub fn reprinted_record(
 
 #[cfg(test)]
 mod regrounded_tests;
+
+#[cfg(test)]
+mod message_tests {
+    use super::grouped_pairs;
+
+    /// D3's pairs are grouped by the strong layer and keep every pair
+    /// (2026-12-08, BII).
+    #[test]
+    fn d3_pairs_are_grouped_by_the_strong_layer() {
+        let pairs = [(3, 1), (3, 4), (3, 7), (5, 3), (8, 2), (8, 9)];
+        let grouped = grouped_pairs(&pairs, "／");
+        assert_eq!(grouped, "3-1,4,7／5-3／8-2,9");
+        let back: Vec<(usize, usize)> = grouped
+            .split('／')
+            .flat_map(|group| {
+                let (strong, nears) = group.split_once('-').unwrap();
+                let strong: usize = strong.parse().unwrap();
+                nears
+                    .split(',')
+                    .map(move |near| (strong, near.parse().unwrap()))
+            })
+            .collect();
+        assert_eq!(back, pairs);
+        assert_eq!(grouped_pairs(&[(0, 1)], "; "), "0-1");
+    }
+}

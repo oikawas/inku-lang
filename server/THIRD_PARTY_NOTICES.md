@@ -8,7 +8,7 @@ The shared core embeds the America/Los_Angeles zone from the public-domain
 IANA Time Zone Database, 2026e rearguard; its provenance is recorded in
 `core/crates/inku-pipeline/data/tzdata-NOTICE.txt`.
 
-The API image also preserves Ubuntu's SQLite `3.37.2-2ubuntu0.8` binary under
+The API image also preserves Ubuntu's SQLite `3.37.2-2ubuntu0.10` binary under
 `/opt/inku-sqlite/lib/`, independently of the base distribution's SQLite.
 Its complete packaged copyright notice is
 `/opt/inku-sqlite/licenses/Ubuntu-libsqlite3-copyright.txt`.

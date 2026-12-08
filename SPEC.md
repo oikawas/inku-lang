@@ -4915,7 +4915,7 @@ cache tables are host extensions, not parity gaps. The mapping does not change
 the meaning of stored SVG, Score, hashes, or NULL values.
 
 Release API images pin SQLite to engine 3.37.2 and Ubuntu
-security revision `3.37.2-2ubuntu0.8`, specified in
+security revision `3.37.2-2ubuntu0.10`, specified in
 [`server/runtime/sqlite.json`](server/runtime/sqlite.json). The Debian-based
 Python platform remains; the Ubuntu library lives separately under
 `/opt/inku-sqlite`. Only the unchanged `_sqlite3` module from checksum-verified

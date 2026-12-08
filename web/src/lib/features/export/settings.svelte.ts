@@ -16,6 +16,11 @@ import {
 	parseClipboardExportSettings,
 	type ClipboardExportSettings
 } from '$lib/clipboardExport';
+import {
+	DEFAULT_WATERMARK_SETTINGS,
+	parseWatermarkSettings,
+	type WatermarkSettings
+} from '$lib/watermarkExport';
 import { registerPersistedSetting } from '$lib/features/persisted-settings';
 
 // Export settings that survive a reload.  They are written back as a group by a
@@ -25,6 +30,7 @@ const PNG_ALPHA_KEY = 'inku-png-alpha-white';
 const ANIMATION_EXPORT_SETTINGS_KEY = 'inku-animation-export-settings';
 const CARD_EXPORT_SETTINGS_KEY = 'inku-card-export-settings';
 const CLIPBOARD_EXPORT_SETTINGS_KEY = 'inku-clipboard-export-settings';
+const WATERMARK_EXPORT_SETTINGS_KEY = 'inku-watermark-export-settings';
 
 class ExportSettings {
 	pngAlphaWhite = $state(false);
@@ -33,6 +39,7 @@ class ExportSettings {
 	private animationOwner: string | null = null;
 	card = $state<CardExportSettings>({ ...DEFAULT_CARD_EXPORT_SETTINGS });
 	clipboard = $state<ClipboardExportSettings>({ ...DEFAULT_CLIPBOARD_EXPORT_SETTINGS });
+	watermark = $state<WatermarkSettings>({ ...DEFAULT_WATERMARK_SETTINGS });
 	private loaded = $state(false);
 
 	get selectedAnimation(): AnimationExportSettings {
@@ -64,6 +71,7 @@ class ExportSettings {
 		this.animation = parseAnimationExportSettings(localStorage.getItem(ANIMATION_EXPORT_SETTINGS_KEY));
 		this.card = parseCardExportSettings(localStorage.getItem(CARD_EXPORT_SETTINGS_KEY));
 		this.clipboard = parseClipboardExportSettings(localStorage.getItem(CLIPBOARD_EXPORT_SETTINGS_KEY));
+		this.watermark = parseWatermarkSettings(localStorage.getItem(WATERMARK_EXPORT_SETTINGS_KEY));
 	};
 
 	// Called once the whole load block has run, so a failure part-way through it
@@ -80,12 +88,14 @@ class ExportSettings {
 		void this.animation;
 		void this.card;
 		void this.clipboard;
+		void this.watermark;
 		if (!this.loaded) return;
 		try {
 			localStorage.setItem(PNG_ALPHA_KEY, this.pngAlphaWhite ? '1' : '0');
 			localStorage.setItem(ANIMATION_EXPORT_SETTINGS_KEY, JSON.stringify(this.animation));
 			localStorage.setItem(CARD_EXPORT_SETTINGS_KEY, JSON.stringify(this.card));
 			localStorage.setItem(CLIPBOARD_EXPORT_SETTINGS_KEY, JSON.stringify(this.clipboard));
+			localStorage.setItem(WATERMARK_EXPORT_SETTINGS_KEY, JSON.stringify(this.watermark));
 		} catch {
 			/* private mode / quota: the settings still apply to this session */
 		}

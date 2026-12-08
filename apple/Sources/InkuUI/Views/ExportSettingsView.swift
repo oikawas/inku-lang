@@ -67,7 +67,8 @@ struct ExportSettingsView: View {
         return Group {
             Section {
                 InkuSegmentedButtons(options: [("destination", model.display.webCopy("settingsExportNavDestination", "保存先")), ("png", model.display.webCopy("settingsExportNavPng", "PNG")),
-                                               ("animation", model.display.webCopy("settingsExportNavAnimation", "アニメーション")), ("card", model.display.webCopy("settingsExportNavCard", "共有カード"))],
+                                               ("animation", model.display.webCopy("settingsExportNavAnimation", "アニメーション")), ("card", model.display.webCopy("settingsExportNavCard", "共有カード")),
+                                               ("watermark", model.display.label("電子透かし", "Watermark"))],
                                      selection: $page)
             }
             if page == "destination" {
@@ -161,6 +162,23 @@ struct ExportSettingsView: View {
             if page == "card" {
             Section(model.display.webCopy("settingsCardExportTitle", "カード書き出し")) {
                 Toggle(model.display.webCopy("settingsCardSeal", "「inku」の刻印を入れる"), isOn: $configuration.options.cardSeal)
+            }
+            }
+            if page == "watermark" {
+            Section(model.display.label("電子透かし", "Electronic watermark")) {
+                Text(model.display.label(
+                    "書き出す SVG・PNG に共通 core で見えない来歴メタデータを埋め込みます。インスタンスやホストを特定し得る項目は既定でオフです。",
+                    "Embeds invisible provenance metadata into exported SVG and PNG files via the shared core. Instance-identifying fields are off by default."
+                )).inkuFont(12).foregroundStyle(.secondary)
+                Toggle(model.display.label("電子透かしを付ける", "Embed electronic watermark"), isOn: $configuration.options.watermark.enabled)
+                if configuration.options.watermark.enabled {
+                    Toggle(model.display.label("描画ハッシュ（render_hash）を含める", "Include work digest hash"), isOn: $configuration.options.watermark.includeRenderHash)
+                    Toggle(model.display.label("作品 ID（インスタンス UUID）を含める", "Include work ID (instance UUID)"), isOn: $configuration.options.watermark.includeWorkId)
+                    Toggle(model.display.label("制作日時（UTC）を含める", "Include saved date and time (UTC)"), isOn: $configuration.options.watermark.includeCreatedAt)
+                    Toggle(model.display.label("書き出し種別（svg / png / card）を含める", "Include export kind (svg / png / card)"), isOn: $configuration.options.watermark.includeExportKind)
+                    Toggle(model.display.label("書き出し画像の右下に控えめな署名を表示する", "Show subtle corner signature on exported pictures"), isOn: $configuration.options.watermark.visible)
+                    TextField(model.display.label("作者名（任意）", "Author name (optional)"), text: $configuration.options.watermark.author)
+                }
             }
             }
             if let templateError { Text(model.display.message(templateError)).foregroundStyle(.red).textSelection(.enabled) }

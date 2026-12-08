@@ -132,7 +132,9 @@ PUBLIC = {  # every entry needs a reason
 #   +1 for GET /api/auth/me/settings-defaults, the shared settings defaults.
 #   +1 for GET /api/history/models, the models the works used, for the
 #   library's model filter (2026-12-08).
-EXPECTED_ROUTE_COUNT = 162
+#   +3 for POST /api/history/export-svg, /watermark-chunks, and
+#   /watermark-read, the core-backed electronic watermark routes (2026-12-08).
+EXPECTED_ROUTE_COUNT = 165
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

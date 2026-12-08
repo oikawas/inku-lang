@@ -263,13 +263,13 @@ no value at all, which is not the same as carrying the defaults.
 
 ```
 usage: inku-cli [-h]
-                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,api,plugin,reference,version,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
                 ...
 
 Control an inku API server from the command line
 
 positional arguments:
-  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,api,plugin,reference,version,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
     logout              log out and clear the stored session
     me                  show the current logged-in user
@@ -301,6 +301,8 @@ positional arguments:
     history-export      export history items by hash for benchmark review
     export-card         write one work as a shareable card: the picture in its
                         own shape, with the headnote and seal under it
+    watermark-inspect   read and verify the inku electronic watermark embedded
+                        in an SVG or PNG file
     api                 call any public inku HTTP API endpoint with the stored
                         session
     plugin              inspect and validate DDL plugin packages
@@ -1204,17 +1206,38 @@ options:
 ### `inku-cli history png`
 
 ```
-usage: inku-cli history png [-h] --out OUT [--size SIZE] item_id
+usage: inku-cli history png [-h] --out OUT [--size SIZE] [--no-watermark]
+                            [--watermark-visible]
+                            [--watermark-author WATERMARK_AUTHOR]
+                            [--watermark-include-work-id]
+                            [--watermark-include-created-at]
+                            [--watermark-include-export-kind]
+                            item_id
 
 positional arguments:
-  item_id            the work's UUID, or its first characters (the first 8 are
-                     shown in the web history); an ambiguous prefix is refused
+  item_id               the work's UUID, or its first characters (the first 8
+                        are shown in the web history); an ambiguous prefix is
+                        refused
 
 options:
-  -h, --help         show this help message and exit
-  --out OUT, -o OUT  destination PNG path, or a directory to write <UUID>.png
-                     inside
-  --size SIZE        pixels on the longer side, at least 64 (default: 1024)
+  -h, --help            show this help message and exit
+  --out OUT, -o OUT     destination PNG path, or a directory to write
+                        <UUID>.png inside
+  --size SIZE           pixels on the longer side, at least 64 (default: 1024)
+  --no-watermark        omit the core electronic watermark metadata on export
+  --watermark-visible   also draw a subtle corner signature on the exported
+                        picture
+  --watermark-author WATERMARK_AUTHOR
+                        optional author name to include in the watermark
+  --watermark-include-work-id
+                        include the instance work UUID in the watermark
+                        payload (off by default)
+  --watermark-include-created-at
+                        include the saved UTC timestamp in the watermark
+                        payload (off by default)
+  --watermark-include-export-kind
+                        include the export kind label in the watermark payload
+                        (off by default)
 
 ```
 
@@ -1283,7 +1306,11 @@ options:
 ```
 usage: inku-cli export-card [-h] [--base-url BASE_URL]
                             [--timeout-seconds TIMEOUT_SECONDS] --out OUT
-                            [--no-seal]
+                            [--no-seal] [--no-watermark] [--watermark-visible]
+                            [--watermark-author WATERMARK_AUTHOR]
+                            [--watermark-include-work-id]
+                            [--watermark-include-created-at]
+                            [--watermark-include-export-kind]
                             hash
 
 positional arguments:
@@ -1300,6 +1327,33 @@ options:
                         inside
   --no-seal             leave the small `inku` mark off the sheet; it is
                         printed by default
+  --no-watermark        omit the core electronic watermark metadata on export
+  --watermark-visible   also draw a subtle corner signature on the exported
+                        picture
+  --watermark-author WATERMARK_AUTHOR
+                        optional author name to include in the watermark
+  --watermark-include-work-id
+                        include the instance work UUID in the watermark
+                        payload (off by default)
+  --watermark-include-created-at
+                        include the saved UTC timestamp in the watermark
+                        payload (off by default)
+  --watermark-include-export-kind
+                        include the export kind label in the watermark payload
+                        (off by default)
+
+```
+
+### `inku-cli watermark-inspect`
+
+```
+usage: inku-cli watermark-inspect [-h] path
+
+positional arguments:
+  path        path to an SVG or PNG file
+
+options:
+  -h, --help  show this help message and exit
 
 ```
 

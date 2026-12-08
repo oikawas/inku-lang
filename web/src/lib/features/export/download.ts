@@ -1,5 +1,6 @@
 import { getCanvasAspectOption, type CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
 import { withPngCaptureDate } from '$lib/pngMetadata';
+import { fetchWatermarkedSvg, stampPngWithWatermark } from '$lib/watermarkExport';
 import { exportSettings } from './settings.svelte';
 import { downloadFolderSettings } from './download-folder.svelte';
 import { saveBlob, type SaveOutcome } from './save-target';
@@ -20,6 +21,7 @@ export type ExportDeps = {
 		svg: string;
 		score: unknown;
 		history_at?: number | null;
+		render_hash?: string | null;
 	} | null;
 	/** The description that produced it, embedded as <desc> in the display profile. */
 	input: () => string;
@@ -86,11 +88,25 @@ export function createExportActions(deps: ExportDeps) {
 			// Only a saved work is exported, so a profile that redraws asks the
 			// server for the work's own record.
 			if (!displayedHistoryItem?.id) throw new Error('only a saved work is exported');
-			const r = await deps.apiFetch(`/api/history/${displayedHistoryItem.id}/svg?profile=${profile}`);
-			if (!r.ok) throw await deps.apiError(r);
-			svg = await r.text();
+			if (!exportSettings.watermark?.enabled) {
+				const r = await deps.apiFetch(`/api/history/${displayedHistoryItem.id}/svg?profile=${profile}`);
+				if (!r.ok) throw await deps.apiError(r);
+				svg = await r.text();
+			}
 		}
-		const outcome = await triggerDownload(new Blob([svg], { type: 'image/svg+xml' }), deps.exportFilename(profile === 'display' ? 'svg' : `${profile}.svg`));
+		if (exportSettings.watermark?.enabled) {
+			svg = await fetchWatermarkedSvg(deps.apiFetch, {
+				id: displayedHistoryItem?.id ?? null,
+				svg: displayedHistoryItem?.id ? null : svg,
+				profile,
+				description: profile === 'display' ? deps.input() : null,
+				watermark: exportSettings.watermark
+			});
+		}
+		const outcome = await triggerDownload(
+			new Blob([svg], { type: 'image/svg+xml' }),
+			deps.exportFilename(profile === 'display' ? 'svg' : `${profile}.svg`)
+		);
 		deps.onSaved?.(outcome);
 		return outcome;
 	}
@@ -98,15 +114,32 @@ export function createExportActions(deps: ExportDeps) {
 	async function downloadPNG(size: number) {
 		const result = deps.result();
 		if (!result) return;
+		const displayedHistoryItem = deps.displayedHistoryItem();
+		const wm = exportSettings.watermark;
+		let sourceSvg = result.svg;
+		if (wm?.enabled && wm.visible) {
+			sourceSvg = await fetchWatermarkedSvg(deps.apiFetch, {
+				id: displayedHistoryItem?.id ?? null,
+				svg: displayedHistoryItem?.id ? null : result.svg,
+				profile: 'display',
+				watermark: wm
+			});
+		}
 		const aspect = getCanvasAspectOption(deps.effectiveCanvasAspectId());
-		const png = await rasterizeSvgToPng(result.svg, size, aspect, exportSettings.pngAlphaWhite);
+		const png = await rasterizeSvgToPng(sourceSvg, size, aspect, exportSettings.pngAlphaWhite);
 		// Stamp the artwork's own generation time, not the download time. Read
 		// through the getters after the rasterisation, which is asynchronous.
 		const generatedAt = deps.displayedHistoryItem()?.at ?? deps.result()?.history_at ?? Date.now();
-		const stamped = await withPngCaptureDate(png, new Date(generatedAt));
-		// Saved before the report, not inside its argument list: an optional call
-		// skips its arguments when there is no reporter, and the saved-work menu
-		// passes none, so the file never left the page.
+		const dated = await withPngCaptureDate(png, new Date(generatedAt));
+		const stamped = wm?.enabled
+			? await stampPngWithWatermark(deps.apiFetch, dated, {
+					id: displayedHistoryItem?.id ?? null,
+					render_hash: displayedHistoryItem?.id ? null : (result.render_hash ?? null),
+					created_at_ms: generatedAt,
+					export_kind: 'png',
+					watermark: wm
+				})
+			: dated;
 		const outcome = await triggerDownload(stamped, deps.exportFilename('png', size));
 		deps.onSaved?.(outcome);
 		return outcome;

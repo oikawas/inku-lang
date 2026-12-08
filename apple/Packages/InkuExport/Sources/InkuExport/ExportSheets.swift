@@ -14,7 +14,9 @@ enum ExportSheets {
             let name = "inku-\(ai ? "ai" : "review")-sheet-\(page + 1).png"
             try autoreleasepool {
                 let image = try contact(sources: Array(sources[start..<end]), options: options, startIndex: start)
-                try receive(ExportArtifact(name: name, data: try ExportService.png(image)))
+                let rawPNG = try ExportService.png(image)
+                let stampedPNG = try WatermarkCore.applyPNG(rawPNG, options: options.watermark, work: nil, exportKind: "contact_sheet")
+                try receive(ExportArtifact(name: name, data: stampedPNG))
             }
             sheetReferences.append((name, start + 1, end))
         }

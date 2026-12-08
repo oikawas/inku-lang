@@ -2518,7 +2518,18 @@ public final class AppModel {
         guard let work = selectedWork else { return }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do { try Data(work.svg.utf8).write(to: url, options: .atomic); status = "SVGを書き出しました" }
+        do {
+            let displaySVG = try ExportSource(work: work).svg(profile: "display")
+            let svg = try WatermarkCore.applySVG(
+                displaySVG,
+                options: display.preferences.exportDefaults.options.watermark,
+                work: work,
+                exportKind: "svg",
+                allowVisible: true
+            )
+            try Data(svg.utf8).write(to: url, options: .atomic)
+            status = "SVGを書き出しました"
+        }
         catch { report(error) }
     }
 

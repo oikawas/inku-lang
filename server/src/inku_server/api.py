@@ -291,7 +291,14 @@ app.add_middleware(CrossSiteWriteGuardMiddleware, origin_allowed=_cors_origin_al
 app.add_middleware(
     DbWriteLockMiddleware,
     is_locked=lambda: _db.database_write_block_reason() is not None,
-    exempt_paths=frozenset({"/api/settings/db-write-lock", "/api/auth/login", "/api/auth/logout"}),
+    exempt_paths=frozenset({
+        "/api/settings/db-write-lock",
+        "/api/auth/login",
+        "/api/auth/logout",
+        "/api/history/export-svg",
+        "/api/history/watermark-chunks",
+        "/api/history/watermark-read",
+    }),
 )
 
 

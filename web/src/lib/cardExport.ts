@@ -1,4 +1,5 @@
 import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
+import { exportSettings } from '$lib/features/export/settings.svelte';
 import { saveBlob, type SaveOutcome } from '$lib/features/export/save-target';
 import { cardExportRequestBody, type CardExportSettings } from '$lib/cardExportRequest';
 
@@ -28,7 +29,10 @@ async function requestCard(
 	const response = await apiFetch('/api/history/export-card', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(cardExportRequestBody(id, settings, height))
+		body: JSON.stringify({
+			...cardExportRequestBody(id, settings, height),
+			...(exportSettings.watermark ? { watermark: exportSettings.watermark } : {})
+		})
 	});
 	if (!response.ok) {
 		const payload = await response.json().catch(() => null) as { detail?: unknown } | null;

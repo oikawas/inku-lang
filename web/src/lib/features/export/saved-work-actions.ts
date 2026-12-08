@@ -8,6 +8,7 @@ import { downloadFolderSettings } from '$lib/features/export/download-folder.sve
 import { saveBlob, type SaveOutcome } from '$lib/features/export/save-target';
 import { ExportSaveError } from '$lib/features/export/save-result';
 import type { SavedWorkExportSnapshot } from '$lib/features/export/saved-work';
+import { stampPngWithWatermark } from '$lib/watermarkExport';
 import { exportSettings } from '$lib/features/export/settings.svelte';
 import type { LineageGraph } from '$lib/features/history/types';
 import type { HistoryItem } from '$lib/historyManagerState.svelte';
@@ -188,7 +189,16 @@ export function makeSavedWorkExportActions(deps: SavedWorkExportActionsDeps) {
 					catalogName: deps.catalogName,
 					formatDate: deps.formatDate,
 					previewText: deps.previewText,
-					save: async (blob, filename) => { outcomes.push(await saveBlob(blob, filename, { enabled: downloadFolderSettings.enabled })); },
+					save: async (blob, filename) => {
+						const out =
+							filename.endsWith('.png') && exportSettings.watermark?.enabled
+								? await stampPngWithWatermark(deps.apiFetch, blob, {
+										export_kind: 'contact_sheet',
+										watermark: exportSettings.watermark,
+									})
+								: blob;
+						outcomes.push(await saveBlob(out, filename, { enabled: downloadFolderSettings.enabled }));
+					},
 					labels: {
 						title: t().historyContactSheetTitle,
 						subtitle: (count, at, page, pages) => t().historyContactSheetSubtitle(count, at, page, pages),

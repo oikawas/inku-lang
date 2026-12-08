@@ -107,6 +107,43 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(batched[child.id]?.own, own.own)
     }
 
+    /// A `replay` copied its record only when it keeps its parent's DDL (the core's `Reads::ByDdl`); a redraw from
+    /// unchanged words read them again and shows its own, as the Server does.
+    func testReplayRecordIsCopiedOnlyWithTheParentsDDL() async throws {
+        let db = try database(), host = PipelineHost(database: db)
+        let parentRecord: ExactJSON = .object(["answer": .object(["form": .string("grid")])])
+        let childRecord: ExactJSON = .object(["answer": .object(["form": .string("bands")])])
+        _ = try await saved(db, id: "parent", nodeID: "p", composition: parentRecord, ddl: "雪 が 降る")
+        let score = try await saved(db, id: "score", nodeID: "s", parent: "p", kind: "replay", composition: parentRecord,
+                                    ddl: "  雪\n が\u{3000}降る ")
+        let read = try await saved(db, id: "read", nodeID: "r", parent: "p", kind: "replay", composition: childRecord, ddl: "雨")
+        let edit = try await saved(db, id: "edit", nodeID: "e", parent: "p", kind: "description_edit", composition: childRecord, ddl: "雨")
+        let copied = try await host.compositionRecord(work: score)
+        XCTAssertNil(copied.own)
+        XCTAssertEqual(copied.inherited?["via"], .array([.string("replay")]))
+        for work in [read, edit] {
+            let own = try await host.compositionRecord(work: work)
+            XCTAssertEqual(own.own?["answer"]["form"].string, "bands")
+            XCTAssertNil(own.inherited)
+        }
+        let batched = try await host.compositionRecords(works: [score, read, edit])
+        XCTAssertNil(batched[score.id]?.own)
+        XCTAssertEqual(batched[score.id]?.inherited, copied.inherited)
+        XCTAssertEqual(batched[read.id]?.own?["answer"]["form"].string, "bands")
+        XCTAssertEqual(batched[edit.id]?.own?["answer"]["form"].string, "bands")
+    }
+
+    /// A description draw takes no image record from its parent (the Server's `start`), whatever its kind.
+    func testDescriptionDrawTakesNoInheritedImage() throws {
+        let inherit: ExactJSON = .object(["image_ddl": .object(["schema": .string("x")]), "image_provenance": .string("photo")])
+        let description = PipelineHost.inheritedImage(inherit, authoring: .description("雪", autoCatalog: false))
+        XCTAssertNil(description.ddl)
+        XCTAssertNil(description.provenance)
+        let direct = PipelineHost.inheritedImage(inherit, authoring: .directDDL("x"))
+        XCTAssertEqual(direct.ddl, inherit["image_ddl"].data)
+        XCTAssertEqual(direct.provenance, "photo")
+    }
+
     func testCandidateStoredBeforeV14CanBeSavedAfterMigration() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-old-candidate-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }

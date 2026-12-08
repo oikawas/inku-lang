@@ -29,6 +29,36 @@ pub fn release_defaults() -> &'static Value {
         .get_or_init(|| serde_json::from_str(RELEASE_DEFAULTS).expect("embedded release defaults"))
 }
 
+const LEGACY_DRAW_DEFAULTS: &str = include_str!("../data/legacy-draw-defaults.json");
+
+/// The per-tab defaults of v2.15.454, the base for a user who saved any
+/// setting. Author 12-08: existing users stay as they were; a new release
+/// default applies only to new users.
+#[must_use]
+pub fn legacy_draw_defaults() -> Value {
+    static PARSED: OnceLock<Value> = OnceLock::new();
+    PARSED.get_or_init(|| {
+        serde_json::from_str(LEGACY_DRAW_DEFAULTS).expect("embedded legacy defaults")
+    })["tabs"]
+        .clone()
+}
+
+/// A user with no saved settings at all: the only user the release's
+/// defaults apply to.
+fn new_user(user: &Value) -> bool {
+    user.is_null() || user.as_object().is_some_and(serde_json::Map::is_empty)
+}
+
+/// The base defaults for `user`: the release's for a new user, otherwise
+/// the fixed legacy ones.
+fn base_draw_defaults(user: &Value) -> Value {
+    if new_user(user) {
+        release_draw_defaults()
+    } else {
+        legacy_draw_defaults()
+    }
+}
+
 /// The release's per-tab defaults, before any user's own choices.
 #[must_use]
 pub fn release_draw_defaults() -> Value {
@@ -120,7 +150,8 @@ pub fn options_of_work(record: &Value) -> Value {
 /// image tab's vision model.
 #[must_use]
 pub fn release_legacy_settings() -> Value {
-    let tabs = release_draw_defaults();
+    // Author 12-08: existing users stay as they were, so the fill comes from the fixed legacy defaults.
+    let tabs = legacy_draw_defaults();
     let providers = draw_option_providers(&Value::Null, &Value::Null);
     let split = |reference: &str| {
         let (provider, model) = split_ref(reference, &providers);
@@ -172,7 +203,7 @@ fn chosen_model(user: &Value, image: bool, providers: &Value) -> Option<String> 
 /// (see `draw_option_providers`); `Value::Null` when it has none to add.
 #[must_use]
 pub fn default_draw_defaults(user: &Value, host_providers: &Value) -> Value {
-    let mut tabs = release_draw_defaults();
+    let mut tabs = base_draw_defaults(user);
     let providers = draw_option_providers(user, host_providers);
     let stage1 = chosen_model(user, false, &providers);
     let vision = chosen_model(user, true, &providers);
@@ -250,9 +281,9 @@ pub fn normalize_draw_defaults(
                 .as_array()
                 .is_none_or(|ids| ids.iter().any(|v| v.as_str() == Some(id)))
     };
-    let release = release_draw_defaults();
+    let release = base_draw_defaults(user);
     for &tab in TABS {
-        // A legacy catalog the server no longer has falls back to the release's.
+        // A legacy catalog the server no longer has falls back to the base's.
         if !result[tab]["catalog"]["id"].as_str().is_some_and(known) {
             result[tab]["catalog"] = release[tab]["catalog"].clone();
         }
@@ -619,6 +650,51 @@ mod tests {
         );
     }
 
+    /// Author 12-08: a release default that moves to another provider does not
+    /// move an existing user. A legacy model without its provider is still
+    /// qualified with nvidia.
+    #[test]
+    fn a_legacy_model_without_a_provider_stays_on_nvidia() {
+        assert!(
+            release_draw_defaults()["describe"]["models"]["stage1"]
+                .as_str()
+                .is_some_and(|m| !m.starts_with("nvidia:"))
+        );
+        let normalized = call(json!({"action":"normalize_user",
+            "settings":{"stage1_model":"first","vision_model":"vision"},"color_ids":["default"]}));
+        let d = &normalized["settings"]["draw_defaults"];
+        assert_eq!(
+            d["describe"]["models"],
+            json!({"stage1":"nvidia:first","stage2":"nvidia:first"})
+        );
+        assert_eq!(d["image"]["models"], json!({"vision":"nvidia:vision"}));
+    }
+
+    /// A legacy user who saved one unrelated setting keeps the v2.15.454
+    /// defaults: nvidia models and the fixed default catalog.
+    #[test]
+    fn a_legacy_user_with_one_saved_setting_keeps_the_old_defaults() {
+        let normalized = call(json!({"action":"normalize_user",
+            "settings":{"composition_open":true},"color_ids":["default"]}));
+        let d = &normalized["settings"]["draw_defaults"];
+        assert_eq!(*d, legacy_draw_defaults());
+        assert_eq!(
+            d["describe"]["models"]["stage1"],
+            "nvidia:google/gemma-4-31b-it"
+        );
+        assert_eq!(
+            d["image"]["models"]["vision"],
+            "nvidia:meta/llama-3.2-90b-vision-instruct"
+        );
+        for &tab in TABS {
+            assert_eq!(
+                d[tab]["catalog"],
+                json!({"id":"default","mode":"fixed"}),
+                "{tab}"
+            );
+        }
+    }
+
     #[test]
     fn a_new_user_gets_the_release_and_a_saved_choice_is_kept() {
         let ids = json!(["default", "ink"]);
@@ -630,7 +706,7 @@ mod tests {
         // Older builds stored the filled values on any save; those are not choices.
         let legacy = release_legacy_settings();
         let filled = call(json!({"action":"normalize_user","settings":legacy,"color_ids":ids}));
-        assert_eq!(filled["settings"]["draw_defaults"], release_draw_defaults());
+        assert_eq!(filled["settings"]["draw_defaults"], legacy_draw_defaults());
         let chose = call(
             json!({"action":"normalize_user","settings":{"stage1_provider":"openai","stage1_model":"chosen","color_catalog_id":"ink"},"color_ids":ids}),
         );
@@ -644,7 +720,7 @@ mod tests {
             if image_tab(tab) {
                 assert_eq!(
                     d[tab]["models"],
-                    release_draw_defaults()[tab]["models"],
+                    legacy_draw_defaults()[tab]["models"],
                     "{tab}"
                 );
             } else {
@@ -656,17 +732,14 @@ mod tests {
             }
             assert_eq!(
                 d[tab]["sketch"],
-                release_draw_defaults()[tab]["sketch"],
+                legacy_draw_defaults()[tab]["sketch"],
                 "{tab}"
             );
         }
         let retired = call(
             json!({"action":"normalize_user","settings":{"color_catalog_id":"retired"},"color_ids":ids}),
         );
-        assert_eq!(
-            retired["settings"]["draw_defaults"],
-            release_draw_defaults()
-        );
+        assert_eq!(retired["settings"]["draw_defaults"], legacy_draw_defaults());
     }
 
     #[test]

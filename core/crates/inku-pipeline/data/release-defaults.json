@@ -8,9 +8,9 @@
       "composition": "on",
       "kotei": "off",
       "wild": "off",
-      "catalog": {"id": "default", "mode": "fixed"},
+      "catalog": {"id": "default", "mode": "auto"},
       "canvas_aspect": "square",
-      "models": {"stage1": "nvidia:google/gemma-4-31b-it", "stage2": "nvidia:google/gemma-4-31b-it"}
+      "models": {"stage1": "chatgpt:gpt-6.2-sol", "stage2": "chatgpt:gpt-6.2-sol"}
     },
     "image": {
       "route": "read_and_draw",
@@ -18,9 +18,9 @@
       "composition": "off",
       "kotei": "off",
       "wild": "off",
-      "catalog": {"id": "default", "mode": "fixed"},
+      "catalog": {"id": "default", "mode": "auto"},
       "canvas_aspect": "image",
-      "models": {"vision": "nvidia:meta/llama-3.2-90b-vision-instruct"}
+      "models": {"vision": "chatgpt:gpt-6.2-sol"}
     },
     "batch_text": {
       "route": "read_and_draw",
@@ -28,9 +28,9 @@
       "composition": "on",
       "kotei": "off",
       "wild": "off",
-      "catalog": {"id": "default", "mode": "fixed"},
+      "catalog": {"id": "default", "mode": "auto"},
       "canvas_aspect": "square",
-      "models": {"stage1": "nvidia:google/gemma-4-31b-it", "stage2": "nvidia:google/gemma-4-31b-it"}
+      "models": {"stage1": "chatgpt:gpt-6.2-sol", "stage2": "chatgpt:gpt-6.2-sol"}
     },
     "batch_image": {
       "route": "read_and_draw",
@@ -38,9 +38,9 @@
       "composition": "off",
       "kotei": "off",
       "wild": "off",
-      "catalog": {"id": "default", "mode": "fixed"},
+      "catalog": {"id": "default", "mode": "auto"},
       "canvas_aspect": "image",
-      "models": {"vision": "nvidia:meta/llama-3.2-90b-vision-instruct"}
+      "models": {"vision": "chatgpt:gpt-6.2-sol"}
     }
   }
 }

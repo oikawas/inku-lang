@@ -1385,10 +1385,10 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
         // like the catalog's `{id: {"models": [{"id"}]}}`, so a drawing
         // default on a provider only the host knows is kept.
         Some("default_draw_defaults") => {
-            json!({"draw_defaults":crate::draw_options::default_draw_defaults(&user_defaults(), &request["providers"])})
+            json!({"draw_defaults":crate::draw_options::default_draw_defaults(&Value::Null, &request["providers"])})
         }
         Some("normalize_draw_defaults") => {
-            json!({"draw_defaults":crate::draw_options::normalize_draw_defaults(&request["draw_defaults"], &user_defaults(), &request["color_ids"], &request["providers"])})
+            json!({"draw_defaults":crate::draw_options::normalize_draw_defaults(&request["draw_defaults"], &Value::Null, &request["color_ids"], &request["providers"])})
         }
         Some("normalize_user") => {
             json!({"settings":normalize_user(&request["settings"], &request["color_ids"], request["default_color"].as_str().unwrap_or("default"), &request["providers"])})

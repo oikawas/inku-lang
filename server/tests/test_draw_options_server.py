@@ -45,7 +45,8 @@ def test_old_canvas_is_ignored_dropped_and_defaults_stay_unsaved_until_saved(use
     # The old canvas is not carried over; the model the user chose is.
     assert current["describe"]["canvas_aspect"] == release["describe"]["canvas_aspect"]
     assert current["describe"]["models"]["stage1"] == current["batch_text"]["models"]["stage1"] == "openai:gpt-test"
-    assert current["image"]["models"] == release["image"]["models"]
+    # An existing user keeps the v2.15.454 vision model, whatever the release ships (author 12-08).
+    assert current["image"]["models"] == {"vision": "nvidia:meta/llama-3.2-90b-vision-instruct"}
     other_patch = client.patch("/api/auth/me/settings", headers=headers,
                                json={"model_settings": {"ui_text_size": 2}})
     assert other_patch.status_code == 200

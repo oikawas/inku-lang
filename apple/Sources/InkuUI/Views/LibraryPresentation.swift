@@ -358,6 +358,76 @@ public enum LibraryGridPaging {
     }
 }
 
+/// The thumbnail grid's page size (Web `calculatePageSize` with its `pageSizeCeiling`, HistoryManager.svelte:828-921).
+/// A new viewport starts again from 100; within one viewport the size only shrinks, so different cards cannot make
+/// two sizes alternate. The grid appearing again (from the list, the lineage or description view, or a new opening)
+/// also starts from 100, as the Web makes its effect again. A card's height counts only while the columns are as wide
+/// as when it was measured: the thumbnail keeps 82:58, so a card measured in the narrower grid beside the preview is
+/// taller than it is at full width (I-768: 9 columns read in 12 cut 72 to 60), where the Web reads the cards on the
+/// page as they are now.
+public struct LibraryGridPageFit: Sendable {
+    /// `.history-thumb-grid-wrap` padding: 10 at each side, 8 above and 6 below.
+    public static let horizontalPadding = 20.0
+    public static let verticalPadding = 14.0
+    /// A height measured within this of the present column width still counts (the grid lays cells on whole pixels).
+    public static let widthTolerance = 2.0
+
+    private struct Measured: Sendable, Equatable {
+        var width: Double
+        var height: Double
+    }
+
+    public private(set) var viewport = CGSize.zero
+    public private(set) var ceiling = LibraryGridPaging.maximumPageSize
+    private var cards: [String: Measured] = [:]
+
+    public init() {}
+
+    /// The width of one column in this viewport (Web `repeat(auto-fill, minmax(142px, 1fr))`, gap 8).
+    public static func columnWidth(viewportWidth: Double) -> Double {
+        let width = viewportWidth - horizontalPadding
+        let columns = Double(LibraryGridPaging.columns(width: width))
+        return (width - LibraryGridPaging.gap * (columns - 1)) / columns
+    }
+
+    /// The grid appears again: the ceiling starts again from 100 in the viewport it has.
+    public mutating func restart() {
+        ceiling = LibraryGridPaging.maximumPageSize
+    }
+
+    /// The viewport, to the half point; another one starts again from 100.
+    public mutating func measure(viewport size: CGSize) {
+        let rounded = CGSize(width: (size.width * 2).rounded() / 2, height: (size.height * 2).rounded() / 2)
+        guard rounded != viewport else { return }
+        viewport = rounded
+        ceiling = LibraryGridPaging.maximumPageSize
+    }
+
+    /// A card's size as laid out; false when it brings nothing new.
+    public mutating func record(_ size: CGSize, for id: String) -> Bool {
+        let width = Double(size.width), height = Double(size.height)
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else { return false }
+        let measured = Measured(width: width, height: height)
+        guard cards[id] != measured else { return false }
+        cards[id] = measured
+        return true
+    }
+
+    /// The page size for these works in the present viewport, never above the ceiling; nil without a viewport.
+    public mutating func pageSize(workIDs: [String]) -> Int? {
+        guard viewport.width > 0, viewport.height > 0 else { return nil }
+        let column = Self.columnWidth(viewportWidth: viewport.width)
+        let heights = workIDs.map { id -> Double in
+            guard let card = cards[id], abs(card.width - column) <= Self.widthTolerance else { return 0 }
+            return card.height
+        }
+        let fitted = LibraryGridPaging.pageSize(width: viewport.width - Self.horizontalPadding,
+                                                height: viewport.height - Self.verticalPadding, cardHeights: heights)
+        ceiling = min(ceiling, fitted)
+        return ceiling
+    }
+}
+
 /// Web palette roles used by the library overlay and the history strip.
 enum LibraryChrome {
     static let border = Color.secondary.opacity(0.28)

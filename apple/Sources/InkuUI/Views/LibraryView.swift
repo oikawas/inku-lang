@@ -1008,7 +1008,8 @@ struct LibraryView: View {
             .scrollIndicators(.hidden)
             .inkuFocusSection()
             .background { focusFollower(scroll: nil) }
-            .onAppear { reportPageSize(viewport: geometry.size) }
+            // Web: the grid's effect is made again when it appears, with its ceiling at 100 (I-768).
+            .onAppear { measurements.fit.restart(); reportPageSize(viewport: geometry.size) }
             .onChange(of: geometry.size) { _, size in reportPageSize(viewport: size) }
         }
     }
@@ -1017,36 +1018,28 @@ struct LibraryView: View {
         LibraryFocusFollower(library: library, preview: preview, focus: $focusedWorkID, scroll: scroll)
     }
 
-    /// Web `calculatePageSize` and its ResizeObserver (HistoryManager.svelte:644-700): a new viewport starts again
-    /// from 100; within one viewport the size only shrinks, so different cards cannot make two sizes alternate.
+    /// Web `calculatePageSize` and its ResizeObserver (HistoryManager.svelte:828-921), by `LibraryGridPageFit`.
     /// Every new size keeps the first work, as Web `setPageSize` does: a new viewport (the window, or the preview
     /// column opening and closing) and taller cards on the shown page alike.
     private func reportPageSize(viewport size: CGSize) {
-        let viewport = CGSize(width: (size.width * 2).rounded() / 2, height: (size.height * 2).rounded() / 2)
-        if viewport != measurements.viewport {
-            measurements.viewport = viewport
-            measurements.ceiling = LibraryGridPaging.maximumPageSize
-        }
-        guard !library.isGrouped, library.layout != .list, viewport.width > 0, viewport.height > 0 else { return }
-        let heights = library.works.map { Double(measurements.cardHeights[$0.id] ?? 0) }
-        let fitted = LibraryGridPaging.pageSize(width: size.width - 20, height: size.height - 14, cardHeights: heights)
-        measurements.ceiling = min(measurements.ceiling, fitted)
-        library.resizePageKeepingFirstWork(to: measurements.ceiling)
+        measurements.fit.measure(viewport: size)
+        guard !library.isGrouped, library.layout != .list,
+              let size = measurements.fit.pageSize(workIDs: library.workIDs) else { return }
+        library.resizePageKeepingFirstWork(to: size)
     }
 
-    private func recordCardHeight(_ height: CGFloat, for id: String) {
-        guard height.isFinite, height > 0, measurements.cardHeights[id] != height else { return }
-        measurements.cardHeights[id] = height
-        reportPageSize(viewport: measurements.viewport)
+    private func recordCardSize(_ size: CGSize, for id: String) {
+        guard measurements.fit.record(size, for: id) else { return }
+        reportPageSize(viewport: measurements.fit.viewport)
     }
 
     /// Lineage groups page by eight (Web); leaving them hands the size back to the measured grid.
     private func applyGroupedPageSize() {
         if library.isGrouped {
             if library.pageSize != Self.lineageGroupPageSize { library.pageSize = Self.lineageGroupPageSize }
-        } else if measurements.viewport != .zero {
-            measurements.ceiling = LibraryGridPaging.maximumPageSize
-            reportPageSize(viewport: measurements.viewport)
+        } else if measurements.fit.viewport != .zero {
+            measurements.fit.restart()
+            reportPageSize(viewport: measurements.fit.viewport)
         }
     }
 
@@ -1073,7 +1066,7 @@ struct LibraryView: View {
                                              selected: library.selectedIDs.contains(work.id), copied: library.copiedHash == work.id),
             focus: $focusedWorkID,
             actions: LibraryGridCardActions(open: openWork, openThumbnail: openThumbnail, openLineage: openLineage, move: moveGridFocus,
-                                            recordHeight: recordCardHeight, menu: menuActions))
+                                            recordSize: recordCardSize, menu: menuActions))
             .equatable()
     }
 
@@ -1702,9 +1695,7 @@ struct LibraryView: View {
 
 @MainActor
 private final class LibraryGridMeasurements {
-    var viewport: CGSize = .zero
-    var ceiling = LibraryGridPaging.maximumPageSize
-    var cardHeights: [String: CGFloat] = [:]
+    var fit = LibraryGridPageFit()
 }
 
 /// Web `modelLines` of each card resolves both references against every connection and the bundled catalog; a
@@ -2097,7 +2088,7 @@ private struct LibraryGridCardActions {
     let openThumbnail: (SavedWork) -> Void
     let openLineage: (SavedWork) -> Void
     let move: (Int, LibraryGridPaging.Direction, Int) -> KeyPress.Result
-    let recordHeight: (CGFloat, String) -> Void
+    let recordSize: (CGSize, String) -> Void
     let menu: LibraryWorkMenuActions
 }
 
@@ -2206,9 +2197,10 @@ private struct LibraryGridCard: View, Equatable {
         .background {
             GeometryReader { proxy in
                 Color.clear
-                    .onAppear { actions.recordHeight(proxy.size.height, work.id) }
-                    .onChange(of: work.id) { _, _ in actions.recordHeight(proxy.size.height, work.id) }
-                    .onChange(of: proxy.size.height) { _, height in actions.recordHeight(height, work.id) }
+                    // The width goes with the height: a height measured in other columns does not count (I-768).
+                    .onAppear { actions.recordSize(proxy.size, work.id) }
+                    .onChange(of: work.id) { _, _ in actions.recordSize(proxy.size, work.id) }
+                    .onChange(of: proxy.size) { _, size in actions.recordSize(size, work.id) }
             }
         }
         .contextMenu { LibraryWorkMenu(model: model, work: work, writingDisabled: writingDisabled, actions: actions.menu) }

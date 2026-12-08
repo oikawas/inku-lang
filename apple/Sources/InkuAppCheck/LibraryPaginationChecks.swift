@@ -4,8 +4,69 @@ import InkuHost
 import InkuPersistence
 import InkuUI
 
+/// I-768: the grid's page size in the screen-check window (1831×1178, Build 1584). The first page's rows measured
+/// 183, 182 and 174 at 12 columns; the work searched for alone measured 183 there and 190 in the 9 columns beside the
+/// preview. Before, the 190 was read in 12 columns when the preview closed, cut the size to 60, and nothing raised it.
+func runLibraryPageFitChecks() throws {
+    let full = CGSize(width: 1831, height: 1178), beside = CGSize(width: 1470, height: 1178)
+    let wide = LibraryGridPageFit.columnWidth(viewportWidth: full.width)
+    let narrow = LibraryGridPageFit.columnWidth(viewportWidth: beside.width)
+    guard LibraryGridPaging.columns(width: full.width - 20) == 12, LibraryGridPaging.columns(width: beside.width - 20) == 9,
+          abs(wide - 143.58) < 0.01, abs(narrow - 154) < 0.01,
+          LibraryGridPaging.pageSize(width: full.width - 20, height: full.height - 14, cardHeights: [190]) == 60,
+          LibraryGridPaging.pageSize(width: full.width - 20, height: full.height - 14, cardHeights: [183]) == 72 else {
+        throw CheckFailure.message("I-768 page fit: the screen-check dimensions no longer give 12/9 columns and 60/72")
+    }
+    let pageIDs = (0..<72).map { "work-\($0)" }
+    let heights = Array(repeating: 183.0, count: 12) + Array(repeating: 182.0, count: 12) + Array(repeating: 174.0, count: 48)
+    var fit = LibraryGridPageFit()
+    fit.measure(viewport: full)
+    for (id, height) in zip(pageIDs, heights) { _ = fit.record(CGSize(width: wide, height: height), for: id) }
+    guard fit.pageSize(workIDs: pageIDs) == 72 else { throw CheckFailure.message("I-768 page fit: the opening page is not 72") }
+    // The ID search leaves one work; its card at full width still fits six rows.
+    let one = ["work-0"]
+    guard fit.pageSize(workIDs: one) == 72 else { throw CheckFailure.message("I-768 page fit: the one work at full width is not 72") }
+    // The preview opens: a new viewport starts from 100, and the card measured at 9 columns gives five rows of nine.
+    fit.measure(viewport: beside)
+    _ = fit.pageSize(workIDs: one)
+    _ = fit.record(CGSize(width: narrow, height: 190), for: "work-0")
+    guard fit.pageSize(workIDs: one) == 45 else { throw CheckFailure.message("I-768 page fit: the narrow grid is not 45") }
+    // The preview closes before the card measures again: the 190 of 9 columns does not count in 12.
+    fit.measure(viewport: full)
+    guard fit.ceiling == LibraryGridPaging.maximumPageSize, fit.pageSize(workIDs: one) == 72 else {
+        throw CheckFailure.message("I-768 page fit: a height measured in other columns cut the page after the preview closed")
+    }
+    _ = fit.record(CGSize(width: wide, height: 183), for: "work-0")
+    guard fit.pageSize(workIDs: one) == 72 else { throw CheckFailure.message("I-768 page fit: the closed preview did not keep 72") }
+    // Clearing the search: the whole list in the same grid stays at 72.
+    guard fit.pageSize(workIDs: pageIDs) == 72 else { throw CheckFailure.message("I-768 page fit: the cleared search is not 72") }
+    // The card measuring first, in the grid still beside the preview, counts once the viewport follows.
+    var early = LibraryGridPageFit()
+    early.measure(viewport: beside)
+    _ = early.record(CGSize(width: wide, height: 183), for: "work-0")
+    _ = early.pageSize(workIDs: one)
+    early.measure(viewport: full)
+    guard early.pageSize(workIDs: one) == 72 else { throw CheckFailure.message("I-768 page fit: a card measured before the viewport was lost") }
+    // Within one listing and width the size only shrinks: a card 250 high cuts six rows to five, and its return leaves it there.
+    _ = fit.record(CGSize(width: wide, height: 250), for: "work-0")
+    guard fit.pageSize(workIDs: pageIDs) == 60 else { throw CheckFailure.message("I-768 page fit: a taller first row did not shrink to 60") }
+    _ = fit.record(CGSize(width: wide, height: 183), for: "work-0")
+    guard fit.pageSize(workIDs: pageIDs) == 60 else { throw CheckFailure.message("I-768 page fit: the size grew again within one viewport") }
+    // List → thumbnails: the grid appears again and starts from 100 (Web effect).
+    fit.restart()
+    guard fit.ceiling == LibraryGridPaging.maximumPageSize, fit.pageSize(workIDs: pageIDs) == 72 else {
+        throw CheckFailure.message("I-768 page fit: the grid appearing again did not start from 100")
+    }
+    var empty = LibraryGridPageFit()
+    guard empty.pageSize(workIDs: pageIDs) == nil, !empty.record(CGSize(width: 0, height: 10), for: "x"),
+          empty.record(CGSize(width: wide, height: 10), for: "x"), !empty.record(CGSize(width: wide, height: 10), for: "x") else {
+        throw CheckFailure.message("I-768 page fit: an empty viewport or a repeated size was taken")
+    }
+}
+
 @MainActor
 func runLibraryPaginationChecks() async throws {
+    try runLibraryPageFitChecks()
     // Failure: omitting list SVG loses size, serves an empty/wrong drawing on cache miss,
     // or hands an incomplete record to a work action. Paging also reloaded an unrelated tree.
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-library-page-\(UUID().uuidString)")

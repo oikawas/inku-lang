@@ -16,7 +16,8 @@ import InkuPersistence
                                        models: [ProviderModelSettings(id: "model", purposes: ["llm"])])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         try? await app.selectSharedDrawingModel("fixture:model")
-        app.selectDrawRoute("stages"); app.sketchMode = "off"
+        // Core 8be980267 made the default catalog "auto"; the fixture does not answer the catalog selection send.
+        app.selectDrawRoute("stages"); app.sketchMode = "off"; app.catalogMode = "fixed"
         app.inputMode = "description"; app.descriptionText = "a red circle"; app.seedText = "0"
 
         // P3: without an intervening selection the saved result is displayed.
@@ -25,7 +26,7 @@ import InkuPersistence
         XCTAssertFalse(app.currentSVG.isEmpty)
         app.newWork()
         try? await app.selectSharedDrawingModel("fixture:model")
-        app.selectDrawRoute("stages"); app.sketchMode = "off"
+        app.selectDrawRoute("stages"); app.sketchMode = "off"; app.catalogMode = "fixed"
         app.descriptionText = "a blue square"
         await provider.blockNext()
         let drawing = Task { await app.generate() }

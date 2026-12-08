@@ -324,8 +324,10 @@ pub fn plan_of_with_definitions(
     })
 }
 
-/// The color request with the thing each layer draws after its message, as
-/// the prototype sent it: one thing may be drawn in several layers.
+/// The color request with the thing each layer draws after its message: one
+/// thing may be drawn in several layers. Each thing is one line with its
+/// layers, in the order of its first layer (2026-12-08, BII; before, a line a
+/// layer repeated the thing's words for each of its layers).
 pub fn with_layer_things(
     mut prompt: LlmPrompt,
     things: &[LayerThing],
@@ -334,19 +336,31 @@ pub fn with_layer_things(
     let language = prompt.instruction_language;
     prompt.message.push_str(match language {
         ResolvedInstructionLanguage::Ja => {
-            "\n\n## 層の物（読んで描くの構図と法則）\n層の表の番号の層が、どの物を描くか。一つの物が何層にも分かれることがある。\n"
+            "\n\n## 層の物（読んで描くの構図と法則）\n物ごとに、それを描く層（層の表の番号）を並べる。一つの物が何層にも分かれることがある。\n"
         }
         ResolvedInstructionLanguage::En => {
-            "\n\n## The things of the layers (read and draw's composition and laws)\nWhich thing each layer of the layer table draws. One thing may be drawn in several layers.\n"
+            "\n\n## The things of the layers (read and draw's composition and laws)\nEach thing with the layers of the layer table that draw it. One thing may be drawn in several layers.\n"
         }
     });
+    let mut grouped: Vec<(&LayerThing, Vec<usize>)> = Vec::new();
     for (layer, item) in things.iter().enumerate() {
+        match grouped.iter_mut().find(|(thing, _)| *thing == item) {
+            Some((_, layers)) => layers.push(layer),
+            None => grouped.push((item, vec![layer])),
+        }
+    }
+    for (item, layers) in grouped {
+        let layers = layers
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
         prompt.message.push_str(&match language {
             ResolvedInstructionLanguage::Ja => {
-                format!("- layer {layer}: 物 {}（{}）\n", item.thing, item.what)
+                format!("- 物 {}（{}）: layer {layers}\n", item.thing, item.what)
             }
             ResolvedInstructionLanguage::En => {
-                format!("- layer {layer}: thing {} ({})\n", item.thing, item.what)
+                format!("- thing {} ({}): layer {layers}\n", item.thing, item.what)
             }
         });
     }

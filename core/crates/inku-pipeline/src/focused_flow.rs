@@ -3699,6 +3699,28 @@ fn the_colors_come_after_the_laws_with_what_the_laws_decided() {
         message.lines().any(|line| line.contains(" | B15 | ")),
         "{message}"
     );
+    // 2026-12-08 (BII): no neighbors column; the stated circle is in the table
+    // of the layers whose color cannot change; D3's pairs are grouped.
+    assert!(!message.contains("neighbors"), "{message}");
+    assert!(
+        message.contains(
+            "## The layers whose color cannot change (stated colors, scene words)\nlayer | shape | color | area | contrast | chroma | reason\n"
+        ),
+        "{message}"
+    );
+    assert!(
+        message
+            .lines()
+            .any(|line| line.starts_with("1 | ") && line.ends_with(" | stated")),
+        "{message}"
+    );
+    assert!(
+        message
+            .lines()
+            .filter(|line| line.starts_with("- D3: pair"))
+            .all(|line| line.starts_with("- D3: pair (strong layer-neighbour; below, each strong layer with its neighbours; write the answer's pair as one pair, such as \"")),
+        "{message}"
+    );
 }
 
 /// B20 with the stated red circle (layer 1) recolored blue.

@@ -82,9 +82,9 @@ final class ChatGPTWireFixtureChecks: XCTestCase {
             default: XCTFail(name + ": unknown action")
             }
         }
-        XCTAssertEqual(counts, ["sign_in_request": 9, "sign_in_vision_request": 9, "sign_in_stream": 59, "sign_in_error": 11,
+        XCTAssertEqual(counts, ["sign_in_request": 15, "sign_in_vision_request": 9, "sign_in_stream": 59, "sign_in_error": 11,
                                 "sign_in_failure": 75, "sign_in_transport": 3])
-        print("Shared ChatGPT rows checked: \(counts.values.reduce(0, +)) (requests=9, vision=9, streams=59, errors=11, failures=75, transport=3) through core and the Swift receivers; HTTP=0")
+        print("Shared ChatGPT rows checked: \(counts.values.reduce(0, +)) (requests=15, vision=9, streams=59, errors=11, failures=75, transport=3) through core and the Swift receivers; HTTP=0")
     }
 
     /// Step 6: the host's own guard on where anything is sent (kept by the author's choice) names the same places as

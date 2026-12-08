@@ -89,6 +89,8 @@ import InkuPersistence
         let (app, root) = try await configuredDrawingApp(transport: PhoneDrawFixture())
         defer { try? FileManager.default.removeItem(at: root) }
         try? await app.selectSharedDrawingModel("fixture:model"); app.selectDrawRoute("stages"); app.sketchMode = "off"
+        // Core 8be980267 made the default catalog "auto"; the fixture does not answer the catalog selection send.
+        app.catalogMode = "fixed"
         app.descriptionText = "a red circle"; await app.generate()
         let original = try XCTUnwrap(app.selectedWorkID)
         app.descriptionText = "draft"; app.ddlText = "other draft"; app.activeDrawTab = "image"
@@ -145,6 +147,8 @@ import InkuPersistence
         var defaults = app.drawDefaults
         defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"
         defaults["describe"]?.route = "stages"; defaults["describe"]?.sketch = "on"
+        // Core 8be980267 made the default catalog "auto"; the fixture does not answer the catalog selection send.
+        defaults["describe"]?.catalog.mode = "fixed"
         try app.saveDrawDefaults(defaults)
         app.phoneDrawText = "a crane in a marsh"
         let drawing = Task { await app.drawPhoneDescription() }
@@ -254,6 +258,8 @@ import InkuPersistence
         var defaults = app.drawDefaults
         defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"
         defaults["describe"]?.route = "stages"; defaults["describe"]?.sketch = "off"; defaults["describe"]?.wild = "on"
+        // Core 8be980267 made the default catalog "auto"; the fixture does not answer the catalog selection send.
+        defaults["describe"]?.catalog.mode = "fixed"
         try app.saveDrawDefaults(defaults)
         return (app, root)
     }

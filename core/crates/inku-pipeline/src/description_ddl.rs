@@ -1862,6 +1862,15 @@ mod tests {
     /// gate off, for each of composition off/on, reading or none, and both
     /// languages.
     fn stage_digests(kotei: bool) -> Vec<(String, String)> {
+        stage_prompts(kotei)
+            .into_iter()
+            .map(|(name, prompt)| (name, prompt.prompt_digest))
+            .collect()
+    }
+
+    /// Every request the writer's three stages make, named as
+    /// [`stage_digests`] names them.
+    fn stage_prompts(kotei: bool) -> Vec<(String, LlmPrompt)> {
         let palette = palette();
         let reading = sample();
         let image = crate::prompts::PromptImage {
@@ -1952,7 +1961,7 @@ mod tests {
                 )
                 .unwrap();
                 for (stage, prompt) in [("write", write), ("review", review), ("again", again)] {
-                    out.push((format!("plain/{name}/{stage}"), prompt.prompt_digest));
+                    out.push((format!("plain/{name}/{stage}"), prompt));
                 }
                 let write =
                     build_composed_description_ddl_prompt(&context, &composed, language, limits())
@@ -1978,7 +1987,7 @@ mod tests {
                 )
                 .unwrap();
                 for (stage, prompt) in [("write", write), ("review", review), ("again", again)] {
-                    out.push((format!("composed/{name}/{stage}"), prompt.prompt_digest));
+                    out.push((format!("composed/{name}/{stage}"), prompt));
                 }
             }
         }
@@ -2101,6 +2110,131 @@ mod tests {
         for ((name, digest), (main_name, main_digest)) in now.iter().zip(MAIN_DIGESTS) {
             assert_eq!(name, main_name);
             assert_eq!(digest, main_digest, "{name}");
+        }
+    }
+
+    /// The cache's cut (prompt optimisation BI, 2026-12-08): each writing,
+    /// review and image request holds its schema section once, the schema's
+    /// JSON on the one line after `# response_schema`; the provider wire cuts
+    /// the system text at the end of that line. A work's writing request, its
+    /// review and the requests asked again share that front, whatever the
+    /// language, reading and kotei setting, except a plain Japanese writing
+    /// request asked again, which carries the schema of the lines to change.
+    /// A plugin offer comes after the front.
+    #[test]
+    fn every_writing_request_shares_its_front_up_to_the_schema_line() {
+        fn front(name: &str, prompt: &LlmPrompt) -> String {
+            const HEAD: &str = "\n# response_schema\n";
+            assert_eq!(prompt.system.matches(HEAD).count(), 1, "{name}");
+            let (before, after) = prompt.system.split_once(HEAD).unwrap();
+            let line = after.split('\n').next().unwrap();
+            assert_eq!(
+                line,
+                serde_json::to_string(&prompt.response_schema).unwrap(),
+                "{name}: the schema is one line"
+            );
+            let end = crate::provider_wire::cached_front_end(&prompt.system, &prompt.action_name)
+                .unwrap_or_else(|| panic!("{name}: no front"));
+            assert_eq!(end, before.len() + HEAD.len() + line.len(), "{name}");
+            prompt.system[..end].to_owned()
+        }
+        for kotei in [false, true] {
+            let prompts = stage_prompts(kotei);
+            let fronts: BTreeMap<&str, String> = prompts
+                .iter()
+                .map(|(name, prompt)| (name.as_str(), front(name, prompt)))
+                .collect();
+            for (name, prompt) in &prompts {
+                let Some(variant) = name.strip_suffix("/write") else {
+                    continue;
+                };
+                assert_eq!(fronts[name.as_str()], prompt.system, "{name}: first send");
+                let review = format!("{variant}/review");
+                assert_eq!(fronts[name.as_str()], fronts[review.as_str()], "{review}");
+                let again = format!("{variant}/again");
+                if variant.starts_with("plain/Ja/") {
+                    assert_ne!(fronts[name.as_str()], fronts[again.as_str()], "{again}");
+                } else {
+                    assert_eq!(fronts[name.as_str()], fronts[again.as_str()], "{again}");
+                }
+            }
+        }
+        let asset: Value = serde_json::from_str(include_str!(
+            "../../inku-ddl/tests/fixtures/nature-leaves-2.1-v1.json"
+        ))
+        .unwrap();
+        let definition =
+            inku_ddl::MacroDefinition::from_json(&asset["entries"][0]["definition"].to_string())
+                .unwrap();
+        let palette = palette();
+        let image = crate::prompts::PromptImage {
+            media_type: "image/jpeg".into(),
+            width: 883,
+            height: 1277,
+            sha256: "a".repeat(64),
+            byte_len: 120_000,
+        };
+        for (language, description, summary) in [
+            (ResolvedInstructionLanguage::Ja, "若葉", "若葉を描く。"),
+            (
+                ResolvedInstructionLanguage::En,
+                "young leaves",
+                "Young leaves.",
+            ),
+        ] {
+            let context = DescriptionDdlContext {
+                description,
+                reading: None,
+                canvas: CanvasRatio::reduced(3, 4).unwrap(),
+                palette: &palette,
+                limits: ImageDdlLimits::of(&a4_compiler()),
+                kotei: false,
+            };
+            let catalog = [crate::prompts::MacroPromptEntry {
+                definition: &definition,
+                identity: &definition.identity(),
+                localized_summary: summary,
+            }];
+            let write = build_description_ddl_prompt(&context, language, limits()).unwrap();
+            let review =
+                build_description_ddl_review_prompt(&context, &image, "若葉", language, limits())
+                    .unwrap();
+            for prompt in [write.clone(), review] {
+                let (offered, _) = crate::plugin_offer::with_plugin_offer(
+                    prompt,
+                    description,
+                    None,
+                    &catalog,
+                    limits(),
+                )
+                .unwrap();
+                assert!(
+                    offered
+                        .system
+                        .ends_with(crate::plugin_offer::rule(language))
+                );
+                assert_eq!(front("plugin", &offered), write.system);
+            }
+            let image_context = crate::image_ddl::ImageDdlContext {
+                image: &image,
+                canvas: crate::image_ddl::ImageCanvas::of((883, 1277), (883, 1277)).unwrap(),
+                palette: &palette,
+                limits: ImageDdlLimits::of(&a4_compiler()),
+            };
+            let write =
+                crate::image_ddl::build_image_ddl_prompt(&image_context, language, limits())
+                    .unwrap();
+            let review = crate::image_ddl::build_image_ddl_review_prompt(
+                &image_context,
+                &image,
+                "若葉",
+                language,
+                limits(),
+            )
+            .unwrap();
+            for prompt in [write, review] {
+                assert_eq!(front("image", &prompt), prompt.system);
+            }
         }
     }
 

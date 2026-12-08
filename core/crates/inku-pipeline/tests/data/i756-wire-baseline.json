@@ -158,5 +158,179 @@
       }
     },
     "body": "{\"model\":\"gpt-6.2-sol\",\"store\":false,\"stream\":true,\"instructions\":\"system\",\"input\":[{\"role\":\"user\",\"content\":\"message\"}],\"tools\":[{\"type\":\"namespace\",\"name\":\"inku\",\"description\":\"Return data for the inku drawing pipeline.\",\"tools\":[{\"type\":\"function\",\"name\":\"submit_pipeline_response\",\"description\":\"Return the requested drawing data.\",\"parameters\":{\"properties\":{\"items\":{\"items\":{\"minimum\":0,\"type\":\"integer\"},\"maxItems\":4,\"minItems\":1,\"type\":\"array\"},\"maximum\":{\"maximum\":64,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"maximum\",\"items\"],\"type\":\"object\"},\"strict\":false}]}],\"tool_choice\":\"required\",\"parallel_tool_calls\":false,\"prompt_cache_key\":\"inku-7010aae92bfe3f9e\"}"
+  },
+  {
+    "request": {
+      "action": "pipeline_request",
+      "connection": {
+        "api_profile": "anthropic",
+        "base_url": "https://api.anthropic.com",
+        "id": "anthropic",
+        "kind": "anthropic"
+      },
+      "max_tokens": 16384,
+      "model": "claude-opus-5-5",
+      "prompt": {
+        "action_name": "write_description_ddl",
+        "message": "{\"description\":\"紫のにほへる妹を憎くあらば\"}",
+        "response_schema": {
+          "properties": {
+            "sentences": {
+              "items": {
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "thing": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "thing",
+                  "text"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "sentences"
+          ],
+          "type": "object"
+        },
+        "system": "あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\n\n# 構図\n25. message の composition の物を、番号の順に一つずつ描く。\n\n# 答え\nddl には DDL の本文だけを入れる。\n\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\n# response_schema\n{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"}"
+      }
+    },
+    "body": "{\"model\":\"claude-opus-5-5\",\"max_tokens\":24576,\"system\":[{\"type\":\"text\",\"text\":\"あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\\n\\n# 構図\\n25. message の composition の物を、番号の順に一つずつ描く。\\n\\n# 答え\\nddl には DDL の本文だけを入れる。\\n\\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\\n# response_schema\\n{\\\"properties\\\":{\\\"sentences\\\":{\\\"items\\\":{\\\"properties\\\":{\\\"text\\\":{\\\"type\\\":\\\"string\\\"},\\\"thing\\\":{\\\"minimum\\\":0,\\\"type\\\":\\\"integer\\\"}},\\\"required\\\":[\\\"thing\\\",\\\"text\\\"],\\\"type\\\":\\\"object\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"sentences\\\"],\\\"type\\\":\\\"object\\\"}\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":\"{\\\"description\\\":\\\"紫のにほへる妹を憎くあらば\\\"}\"}],\"tools\":[{\"name\":\"submit_pipeline_response\",\"description\":\"Submit the requested pipeline response.\",\"input_schema\":{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"}}],\"tool_choice\":{\"type\":\"auto\"}}"
+  },
+  {
+    "request": {
+      "action": "pipeline_request",
+      "connection": {
+        "api_profile": "anthropic",
+        "base_url": "https://api.anthropic.com",
+        "id": "anthropic",
+        "kind": "anthropic"
+      },
+      "max_tokens": 16384,
+      "model": "claude-opus-5-5",
+      "prompt": {
+        "action_name": "review_description_ddl",
+        "message": "{\"description\":\"紫のにほへる妹を憎くあらば\"}",
+        "response_schema": {
+          "properties": {
+            "sentences": {
+              "items": {
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "thing": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "thing",
+                  "text"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "sentences"
+          ],
+          "type": "object"
+        },
+        "system": "あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\n\n# 構図\n25. message の composition の物を、番号の順に一つずつ描く。\n\n# 答え\nddl には DDL の本文だけを入れる。\n\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\n# response_schema\n{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"}\n\n# 見比べて直す\n添えた画像は、本文の current_ddl を描いた画である。\n\n# 構図を見比べる\n物ごとに、構図の役のとおり描けたかを見る。"
+      }
+    },
+    "body": "{\"model\":\"claude-opus-5-5\",\"max_tokens\":24576,\"system\":[{\"type\":\"text\",\"text\":\"あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\\n\\n# 構図\\n25. message の composition の物を、番号の順に一つずつ描く。\\n\\n# 答え\\nddl には DDL の本文だけを入れる。\\n\\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\\n# response_schema\\n{\\\"properties\\\":{\\\"sentences\\\":{\\\"items\\\":{\\\"properties\\\":{\\\"text\\\":{\\\"type\\\":\\\"string\\\"},\\\"thing\\\":{\\\"minimum\\\":0,\\\"type\\\":\\\"integer\\\"}},\\\"required\\\":[\\\"thing\\\",\\\"text\\\"],\\\"type\\\":\\\"object\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"sentences\\\"],\\\"type\\\":\\\"object\\\"}\",\"cache_control\":{\"type\":\"ephemeral\"}},{\"type\":\"text\",\"text\":\"\\n\\n# 見比べて直す\\n添えた画像は、本文の current_ddl を描いた画である。\\n\\n# 構図を見比べる\\n物ごとに、構図の役のとおり描けたかを見る。\"}],\"messages\":[{\"role\":\"user\",\"content\":\"{\\\"description\\\":\\\"紫のにほへる妹を憎くあらば\\\"}\"}],\"tools\":[{\"name\":\"submit_pipeline_response\",\"description\":\"Submit the requested pipeline response.\",\"input_schema\":{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"}}],\"tool_choice\":{\"type\":\"auto\"}}"
+  },
+  {
+    "request": {
+      "action": "sign_in_request",
+      "service": "chatgpt",
+      "model": "gpt-6.1-terra",
+      "prompt": {
+        "action_name": "write_description_ddl",
+        "message": "{\"description\":\"紫のにほへる妹を憎くあらば\"}",
+        "response_schema": {
+          "properties": {
+            "sentences": {
+              "items": {
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "thing": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "thing",
+                  "text"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "sentences"
+          ],
+          "type": "object"
+        },
+        "system": "あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\n\n# 構図\n25. message の composition の物を、番号の順に一つずつ描く。\n\n# 答え\nddl には DDL の本文だけを入れる。\n\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\n# response_schema\n{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"}"
+      },
+      "answer_limit": 8192
+    },
+    "body": "{\"model\":\"gpt-6.1-terra\",\"store\":false,\"stream\":true,\"instructions\":\"あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\\n\\n# 構図\\n25. message の composition の物を、番号の順に一つずつ描く。\\n\\n# 答え\\nddl には DDL の本文だけを入れる。\\n\\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\\n# response_schema\\n{\\\"properties\\\":{\\\"sentences\\\":{\\\"items\\\":{\\\"properties\\\":{\\\"text\\\":{\\\"type\\\":\\\"string\\\"},\\\"thing\\\":{\\\"minimum\\\":0,\\\"type\\\":\\\"integer\\\"}},\\\"required\\\":[\\\"thing\\\",\\\"text\\\"],\\\"type\\\":\\\"object\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"sentences\\\"],\\\"type\\\":\\\"object\\\"}\",\"input\":[{\"role\":\"user\",\"content\":\"{\\\"description\\\":\\\"紫のにほへる妹を憎くあらば\\\"}\"}],\"tools\":[{\"type\":\"namespace\",\"name\":\"inku\",\"description\":\"Return data for the inku drawing pipeline.\",\"tools\":[{\"type\":\"function\",\"name\":\"submit_pipeline_response\",\"description\":\"Return the requested drawing data.\",\"parameters\":{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"},\"strict\":false}]}],\"tool_choice\":\"required\",\"parallel_tool_calls\":false,\"prompt_cache_key\":\"inku-1d2d990961121a14\"}"
+  },
+  {
+    "request": {
+      "action": "sign_in_request",
+      "service": "chatgpt",
+      "model": "gpt-6.1-terra",
+      "prompt": {
+        "action_name": "review_description_ddl",
+        "message": "{\"description\":\"紫のにほへる妹を憎くあらば\"}",
+        "response_schema": {
+          "properties": {
+            "sentences": {
+              "items": {
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "thing": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "thing",
+                  "text"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "sentences"
+          ],
+          "type": "object"
+        },
+        "system": "あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\n\n# 構図\n25. message の composition の物を、番号の順に一つずつ描く。\n\n# 答え\nddl には DDL の本文だけを入れる。\n\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\n# response_schema\n{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"}\n\n# 見比べて直す\n添えた画像は、本文の current_ddl を描いた画である。\n\n# 構図を見比べる\n物ごとに、構図の役のとおり描けたかを見る。"
+      },
+      "answer_limit": 8192
+    },
+    "body": "{\"model\":\"gpt-6.1-terra\",\"store\":false,\"stream\":true,\"instructions\":\"あなたは inku の描き手である。作者の記述と、記述から浮かび上がるものを読んだ読み（reading）を受け取り、画を inku の DDL で描く。\\n\\n# 構図\\n25. message の composition の物を、番号の順に一つずつ描く。\\n\\n# 答え\\nddl には DDL の本文だけを入れる。\\n\\n次のJSON Schemaに従うJSONオブジェクトを一つだけ返す。\\n# response_schema\\n{\\\"properties\\\":{\\\"sentences\\\":{\\\"items\\\":{\\\"properties\\\":{\\\"text\\\":{\\\"type\\\":\\\"string\\\"},\\\"thing\\\":{\\\"minimum\\\":0,\\\"type\\\":\\\"integer\\\"}},\\\"required\\\":[\\\"thing\\\",\\\"text\\\"],\\\"type\\\":\\\"object\\\"},\\\"type\\\":\\\"array\\\"}},\\\"required\\\":[\\\"sentences\\\"],\\\"type\\\":\\\"object\\\"}\\n\\n# 見比べて直す\\n添えた画像は、本文の current_ddl を描いた画である。\\n\\n# 構図を見比べる\\n物ごとに、構図の役のとおり描けたかを見る。\",\"input\":[{\"role\":\"user\",\"content\":\"{\\\"description\\\":\\\"紫のにほへる妹を憎くあらば\\\"}\"}],\"tools\":[{\"type\":\"namespace\",\"name\":\"inku\",\"description\":\"Return data for the inku drawing pipeline.\",\"tools\":[{\"type\":\"function\",\"name\":\"submit_pipeline_response\",\"description\":\"Return the requested drawing data.\",\"parameters\":{\"properties\":{\"sentences\":{\"items\":{\"properties\":{\"text\":{\"type\":\"string\"},\"thing\":{\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"thing\",\"text\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"sentences\"],\"type\":\"object\"},\"strict\":false}]}],\"tool_choice\":\"required\",\"parallel_tool_calls\":false,\"prompt_cache_key\":\"inku-1d2d990961121a14\"}"
   }
 ]

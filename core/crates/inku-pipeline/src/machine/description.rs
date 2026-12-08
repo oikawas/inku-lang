@@ -3448,12 +3448,79 @@ mod tests {
         let message = prompt["message"].as_str().unwrap();
         assert!(
             message.ends_with(
-                "\n\n## 層の物（読んで描くの構図と法則）\n層の表の番号の層が、どの物を描くか。一つの物が何層にも分かれることがある。\n- layer 0: 物 1（女の姿）\n- layer 1: 物 2（紫の影）\n"
+                "\n\n## 層の物（読んで描くの構図と法則）\n物ごとに、それを描く層（層の表の番号）を並べる。一つの物が何層にも分かれることがある。\n- 物 1（女の姿）: layer 0\n- 物 2（紫の影）: layer 1\n"
             ),
             "{message}"
         );
         // The description's purple is the woman's, which the colors keep.
         assert!(message.contains("- layer 0: 「紫」（purple）"), "{message}");
+        // The layer whose color the description states is in the table of the
+        // layers whose color cannot change, and no table has neighbors
+        // (2026-12-08, BII).
+        assert!(!message.contains("neighbors"), "{message}");
+        assert!(
+            message.contains(
+                "## 色を替えられない層（記述の色・情景の語）\nlayer | shape | color | area | contrast | chroma | reason\n0 | "
+            ),
+            "{message}"
+        );
+        let fixed = message
+            .split("## 色を替えられない層（記述の色・情景の語）\n")
+            .nth(1)
+            .unwrap();
+        assert!(
+            fixed.lines().nth(1).unwrap().ends_with(" | stated"),
+            "{message}"
+        );
+    }
+
+    /// The things of the layers are one line a thing, with its layers in order
+    /// (2026-12-08, BII).
+    #[test]
+    fn the_things_of_the_layers_are_one_line_a_thing() {
+        let prompt = crate::prompts::LlmPrompt {
+            schema_id: crate::prompts::LLM_PROMPT_SCHEMA_ID.to_owned(),
+            prompt_id: "inku.colors-prompt.v2".to_owned(),
+            stage: crate::prompts::LlmStage::ChooseColors,
+            action_name: crate::prompts::LlmStage::ChooseColors
+                .action_name()
+                .to_owned(),
+            instruction_language: ResolvedInstructionLanguage::En,
+            system: "system".to_owned(),
+            message: "message".to_owned(),
+            response_schema: json!({"type": "object"}),
+            prompt_digest: String::new(),
+            saijiki_asset_id: None,
+            saijiki_asset_digest: None,
+            macro_catalog_digest: None,
+            base_source_digest: None,
+            base_compiler_lock_digest: None,
+            images: Vec::new(),
+        };
+        let thing = |thing: u64, what: &str| crate::description_colors::LayerThing {
+            thing,
+            what: what.to_owned(),
+        };
+        let things = [
+            thing(0, ""),
+            thing(2, "moon"),
+            thing(1, "pine"),
+            thing(2, "moon"),
+            thing(2, "moon"),
+        ];
+        let prompt = crate::description_colors::with_layer_things(
+            prompt,
+            &things,
+            colored_config().prompt_limits,
+        )
+        .unwrap();
+        assert!(
+            prompt.message.ends_with(
+                "message\n\n## The things of the layers (read and draw's composition and laws)\nEach thing with the layers of the layer table that draw it. One thing may be drawn in several layers.\n- thing 0 (): layer 0\n- thing 2 (moon): layer 1,3,4\n- thing 1 (pine): layer 2\n"
+            ),
+            "{}",
+            prompt.message
+        );
     }
 
     #[test]
@@ -3668,7 +3735,7 @@ mod tests {
         // The layers are the sentences drawn: the shade is layer 1.
         let message = prompt(&state)["message"].as_str().unwrap();
         assert!(
-            message.ends_with("- layer 0: 物 1（女の姿）\n- layer 1: 物 2（紫の影）\n"),
+            message.ends_with("- 物 1（女の姿）: layer 0\n- 物 2（紫の影）: layer 1\n"),
             "{message}"
         );
         let answer = json!({"main_law": "D5", "laws": {"D5": {"hue": "blue", "layer": 1}},

@@ -8,7 +8,9 @@
 
 ## 未リリース
 
-- 共通 core・Server・Web・CLI・Android・macOS／iPhone：書き出す作品（SVG・PNG・共有カード・クリップボード・コンタクトシート）に電子透かしを付ける機能を追加しました。透かし部品は `core/crates/inku-app-logic`（`saved_work` アクション `watermark_defaults` / `watermark_svg` / `watermark_png` / `watermark_read`）に置き、描画エンジン（`inku-render`）の出力・Score digest・`render_hash` は 1 バイトも変えずに書き出し段の後処理として付与します。既定では見えないメタデータ（SVG `<metadata id="inku_watermark">`、PNG `iTXt` `inku:watermark`＋`tEXt` `Software`）のみをオンにし、インスタンスやホストを特定し得る項目（作品 ID・制作日時・書き出し種別・作者名）および右下角の見える署名は既定オフで設定から個別に選べます。Web の SVG・PNG・クリップボード・コンタクトシート書き出しはすべて Server 経由で共通 core を呼ぶ形に統一し、CLI には書き出しフラグと検証コマンド `watermark-inspect`、Android と macOS／iPhone には書き出し設定 UI と共通 core 連携を追加しました。
+- 共通 core・Server・Web・CLI・Android・macOS／iPhone：書き出す作品（SVG・PNG・共有カード・クリップボード・コンタクトシート）に電子透かしを付ける機能を追加しました。透かし部品は `core/crates/inku-app-logic`（`saved_work` アクション `watermark_defaults` / `watermark_svg` / `watermark_png` / `watermark_png_chunks` / `watermark_read`）に置き、描画エンジン（`inku-render`）の出力・Score digest・`render_hash` は 1 バイトも変えずに書き出し段の後処理として付与します。既定では見えないメタデータ（SVG `<metadata id="inku_watermark">`、PNG `iTXt` `inku:watermark`＋`tEXt` `Software`）のみをオンにし、インスタンスやホストを特定し得る項目（作品 ID・制作日時・書き出し種別・作者名）および右下角の見える署名は既定オフで設定から個別に選べます。Web は透かしオフ時は従来のブラウザ描画のみを使い、オン時も PNG はブラウザ描画の画素を変えずに Server 経由の共通 core チャンクを差し込みます。CLI には `history png`・`export-card` の透かしフラグと検証コマンド `watermark-inspect`、Android と macOS／iPhone には書き出し設定 UI と共通 core 連携を追加しました。
+
+- macOS・iPad・iPhone：作品を表示したまま制作の欄の記述から描いた子の派生の種類を Web に揃え、記述を変えずに描くと「再描画」、変えて描くと「記述編集」にしました（I-736。前は記述を変えなくても「記述編集」でした）。記述の比べは前後の空白だけを落とし、表示中の作品の記述と比べます。記述を固めた作品からの描き直しは今までどおり「記述編集」です。合わせて、記述から読み直した「再描画」の子が自分の構図の記録を持つようにしました。写しとして親の構図を出すのは、保存した指示書の再描画のように指示書が親と同じ時だけです（Server と同じ形）。記述からの描画は、親が画像から描いた作品でも親の画像の記録を受け継ぎません（Server と同じ）。DDL の欄・画像の欄の描画は変わりません。保存済みの作品は書き換えません。
 
 - macOS・iPad：ライブラリのページ番号の欄で、今の頁の番号で始まる数（頁 1 の 11・12、頁 2 の 21 など）を打てなかったのを直しました（I-769。頁 1 で 1、1 と打って Return しても頁 1 のまま、1、2 と打つと頁 2 へ移っていました）。欄を押した後に全選択が外れた時の補正（I-735、番号を消して打った字だけを残す）が、2 つ目の字にも効いていました。番号と同じ字を打つと欄の字が変わらないため、2 つ目の字が全選択の外れた後の最初の字と区別できなかったためです。補正は欄にフォーカスが来てから最初のキーだけに効かせ、キーを打った後は全選択を掛け直しません。iPad の画面のキーボードのように、キーの見えない入力には補正を効かせません。
 

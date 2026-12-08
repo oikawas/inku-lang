@@ -4,10 +4,30 @@ import InkuPersistence
 
 /// A Score replay carries a copied authoring record; it is not this child's own execution.
 public enum CompositionRecords {
-    public static func ownRecord(descriptionDDL: Data?, derivationKind: String?) throws -> ExactJSON? {
-        guard !CoreDerivations.copiesComposition(derivationKind), let descriptionDDL else { return nil }
+    /// `ddl` and `parentDDL` are the work's and its lineage parent's DDL. A `replay` copied its record only when it
+    /// keeps its parent's DDL (the core's `Reads::ByDdl`, `composition_rules.rs` `walk`): a redraw from unchanged
+    /// words (Web `derivation.ts` `submitDerivationKind`) reads them again, and its record is its own, as the Server
+    /// shows every work's own `description_ddl.composition` (`history.py` `_attach_inherited_compositions`).
+    public static func ownRecord(descriptionDDL: Data?, derivationKind: String?, ddl: String?, parentDDL: String?) throws -> ExactJSON? {
+        if CoreDerivations.copiesComposition(derivationKind), derivationKind != "replay" || keepsDDL(ddl, of: parentDDL) {
+            return nil
+        }
+        guard let descriptionDDL else { return nil }
         let composition = try ExactJSON(data: descriptionDDL)["composition"]
         return composition.object == nil ? nil : composition
+    }
+
+    /// The core's replay test in `walk`: both DDLs split at Python whitespace (`identity.rs` `is_python_space`) and
+    /// joined with one space, and the child's not empty.
+    static func keepsDDL(_ ddl: String?, of parentDDL: String?) -> Bool {
+        func folded(_ text: String?) -> String? {
+            guard let text else { return nil }
+            let words = text.unicodeScalars.split { $0.properties.isWhitespace || (0x1C...0x1F).contains($0.value) }
+            let joined = words.map { String(String.UnicodeScalarView($0)) }.joined(separator: " ")
+            return joined.isEmpty ? nil : joined
+        }
+        guard let child = folded(ddl) else { return false }
+        return child == folded(parentDDL)
     }
 }
 
@@ -29,7 +49,7 @@ extension PipelineHost {
         for work in works {
           do {
             guard let start = work.lineageNodeID else {
-                let own = try CompositionRecords.ownRecord(descriptionDDL: batch.unlinked[work.id], derivationKind: nil)
+                let own = try CompositionRecords.ownRecord(descriptionDDL: batch.unlinked[work.id], derivationKind: nil, ddl: nil, parentDDL: nil)
                 result[work.id] = CompositionRecordSnapshot(own: own, inherited: nil, places: [], derivationKind: nil, metadata: .object([:]))
                 continue
             }
@@ -37,7 +57,8 @@ extension PipelineHost {
             var own: ExactJSON?, ownKind: String?, ownMetadata: ExactJSON = .object([:])
             while let current = id, seen.insert(current).inserted, let row = stored[current] {
                 let edge = row.edge
-                let record = try CompositionRecords.ownRecord(descriptionDDL: row.descriptionDDL, derivationKind: edge?.derivationKind)
+                let record = try CompositionRecords.ownRecord(descriptionDDL: row.descriptionDDL, derivationKind: edge?.derivationKind,
+                    ddl: row.ddl, parentDDL: edge.flatMap { stored[$0.parentNodeID]?.ddl })
                 let metadata = edge.flatMap { try? ExactJSON(data: Data($0.metadataJSON.utf8)) } ?? .object([:])
                 if current == start { own = record; ownKind = edge?.derivationKind; ownMetadata = metadata }
                 nodes.append(.object(["node_id": .string(current), "history_id": row.node.historyID.map(ExactJSON.string) ?? .null,
@@ -71,7 +92,7 @@ extension PipelineHost {
     private func compositionRecordFallback(work: SavedWork) async throws -> CompositionRecordSnapshot {
         guard let start = work.lineageNodeID else {
             let context = try? await savedAuthoringContext(workID: work.id)
-            return try CompositionRecordSnapshot(own: CompositionRecords.ownRecord(descriptionDDL: context?.descriptionDDL, derivationKind: nil), inherited: nil, places: [], derivationKind: nil, metadata: .object([:]))
+            return try CompositionRecordSnapshot(own: CompositionRecords.ownRecord(descriptionDDL: context?.descriptionDDL, derivationKind: nil, ddl: nil, parentDDL: nil), inherited: nil, places: [], derivationKind: nil, metadata: .object([:]))
         }
         var nodes: [ExactJSON] = []
         var nodeID: String? = start
@@ -85,7 +106,12 @@ extension PipelineHost {
             if let historyID = node.historyID { linked = try await database.work(id: historyID) } else { linked = nil }
             let context: SavedAuthoringContext?
             if let historyID = node.historyID { context = try? await savedAuthoringContext(workID: historyID) } else { context = nil }
-            let record = try CompositionRecords.ownRecord(descriptionDDL: context?.descriptionDDL, derivationKind: edge?.derivationKind)
+            let parentDDL: String?
+            if let edge, edge.derivationKind == "replay", let historyID = try await database.node(id: edge.parentNodeID)?.historyID {
+                parentDDL = try await database.work(id: historyID)?.ddl
+            } else { parentDDL = nil }
+            let record = try CompositionRecords.ownRecord(descriptionDDL: context?.descriptionDDL, derivationKind: edge?.derivationKind,
+                                                          ddl: linked?.ddl, parentDDL: parentDDL)
             if id == start { own = record; ownKind = edge?.derivationKind }
             let metadata = edge.flatMap { try? ExactJSON(data: Data($0.metadataJSON.utf8)) } ?? .object([:])
             if id == start { ownMetadata = metadata }

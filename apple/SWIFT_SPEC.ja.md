@@ -1,3 +1,13 @@
+## 2026-12-08 制作の欄から描いた作品の派生の種類（I-736）
+
+Web の `derivation.ts` の `submitDerivationKind` と、その呼び元 `features/work/state.svelte.ts` の `submit` に揃えた。計画は internal の swift-task の i736-derivation-kind-20261208。
+
+- 判定：制作の欄の記述から描く時（`generate(parentWorkID:fork:)`）の派生の種類は `DescriptionDrawDerivation.kind` で決める。親が無ければ `new`、記述を固めた作品からの描き直し（fork）は `description_edit`、記述が表示中の作品の `source_text`（無ければ `input`）と違えば `description_edit`、同じなら `replay`（「再描画」）。前は親があれば常に `description_edit` だった。比べは前後の空白だけを落とす（`DescriptionLabels.descriptionWhitespace`。Web の `trimBatchWhitespace` と同じ字の集合）。Apple にはキャンバスの縦横比の変更を派生として運ぶ道が無く、写生の粒度もこの欄から送らないので、`canvas_aspect_change`・`sketch_grain_change` の段は無い。DDL の欄・画像の欄は変えない。親の決め方（表示中の作品）も変えない。
+- 自分の構図の記録：`CompositionRecords.ownRecord` は、`replay` の子の記録を、DDL が親と同じ時（保存した Score の再描画。文脈ごと写す）だけ写しとして捨てる。DDL が違えば自分の記録とする（core の `Reads::ByDdl`、`walk` と同じ比べ。空白で切って 1 つの空白でつなぐ）。Server は種類によらず自分の `description_ddl.composition` を出すので、その形に揃う。一覧・予備の道・描いている途中の候補の全てで親の DDL を渡す。
+- 画像の記録：記述の描画は、親の `image_ddl`・`image_provenance` を受け継がない（Server の `start` が記述でない描画にだけ写すのと同じ。`PipelineHost.inheritedImage`）。core は `replay` の子にこの 2 つを渡すため、前の `description_edit` と同じ記録にするのに要る。DDL の欄の描画の受け継ぎは変えない。
+- 保存済みの作品は書き換えない。DDL が親と違う既存の `replay` の子は、次に開いた時から自分の構図が出る。
+- 確かめ：`DescriptionDrawDerivationTests`（Web の表の全ての段と前後の空白）、`CompositionUpdateTests` の `testReplayRecordIsCopiedOnlyWithTheParentsDDL`・`testDescriptionDrawTakesNoInheritedImage`、docs-gate、macOS と iOS の Debug build。
+
 ## 2026-12-08 作品名と命題の行の開閉と、開閉の記憶（Web v2.15.532 / Build 1608）
 
 Web の `CanvasPanel.svelte` の `.work-header-toggle`（1c8aed426）に揃えた。計画は internal の swift-task の work-header-toggle-20261208。
@@ -227,7 +237,7 @@ Web・Server の P9a（Build 1585）に揃え、言葉で描くの書き手に�
 - 設定「描くときのデフォルト」の「記述」と「記述のバッチ」に「工程の語」（`drawDefaultsKotei`）を置く。Mac・iPad はオフ／オンの選択、iPhone はスイッチで、並びは構図・法則・配色の次。画像と画像フォルダには出さない（`DrawDefaultsSettingsView.optionKeys`）。既定はオフ。入力の欄と表示中作品の条件の帯（`DrawOptionPresentation.inputOrder`）には出さない。
 - 送り方：親の無い新しい作品は、そのタブの今の選択（既定。作品を開いても core の `options_for_recorded` が既定のままにする）を送る。記述の描き直し・推敲（構図と法則・モデルの比べ）・開いた作品から描く子は、親の `kotei_requested` を引き継ぐ（`1` ならオン、ほかはオフ）。バッチは始めた時のタブの値、iPhone の記述は記述の既定を使う。`Bootstrap.request` は、オンの時だけ manifest に `kotei: true` を入れる（オフは今までと同じ設定）。デモはオフのまま送る。
 - 記録：host は core の保存行に `host_options.kotei`（オンの時だけ `on`）を渡し、core の `saved_row` が効いた値を `kotei_requested` に書く（言葉で描くでオンの時だけ `1`、ほかの記述の作品は `0`、画像と DDL の直書きは無し）。`SavedRowFacts` は名前で読む。
-- 記録の道：記述は、親の無い新しい作品も、開いた作品から入力欄の「描く」で描く子（`requestForCurrentInput` の親あり、`description_edit`）も、`recordsDrawOptions` を付けて、実際に使った描き方・写生・構図・工程の語・カタログの選び方を記録する（Server が子の実行でも `host_options` を記録するのと同じ）。前は親ありで付けず、子は言葉で描いても `draw_route` が `stages`・構図が `1`・工程の語が `0` になり、孫で工程の語が切れた。自動の題は今までどおり親の無い作品だけ。保存済みの作品は書き換えない。
+- 記録の道：記述は、親の無い新しい作品も、開いた作品から入力欄の「描く」で描く子（`requestForCurrentInput` の親あり、`description_edit`。2026-12-08 から記述が同じなら `replay`）も、`recordsDrawOptions` を付けて、実際に使った描き方・写生・構図・工程の語・カタログの選び方を記録する（Server が子の実行でも `host_options` を記録するのと同じ）。前は親ありで付けず、子は言葉で描いても `draw_route` が `stages`・構図が `1`・工程の語が `0` になり、孫で工程の語が切れた。自動の題は今までどおり親の無い作品だけ。保存済みの作品は書き換えない。
 - 作品の編集の窓（`makeSavedWorkEditRequest`、「記述を変える」・「写生なし／ありで描き直す」）も、型で描く・言葉で描くのどちらでも `recordsDrawOptions` を付ける。前は言葉で描くの時だけ付け、型で描くの子は写生をオフにしても `sketch_requested` が `1`、`catalog_mode` が無しになった。工程の語は、型で描くでは core の `saved_row` が `0` にする。保存済みの作品は書き換えない。
 - DB v18（`migration-v18.sql`）は null 可の TEXT 列 `history.kotei_requested` を足す（v8 の描き方の列と同じ形）。既存の行は NULL のままで、後から埋めない（`SavedContextUpgrade` は変えない）。identifier は `swift-v18-kotei-requested`。新しい build が開いた DB を古い build は開けない。契約の `hosts.swift` は版 18・`swift-schema-v18.json`・`text_boolean_1_0` の対応を持つ。
 - 作品パック：値の無い作品は `kotei_requested` を書かない（Server と同じ）ので、既存の作品のパックのバイトは変わらない。取り込みは値をそのまま入れる。
@@ -361,7 +371,7 @@ binding／protocolの版は同梱Rust coreのversion report、描画層の版は
 - 名と図：画の型・法則・配色の法則・役・種類・置き場の名は、coreの名の表から引く（表に無い時は記号のまま）。画の型と法則の図 26 は、Web の `figures.ts` を `export-web-reference.mjs` で `composition-figures.json` に写し、前景の色で描く。
 - 左の欄：題は「表示中作品の写生・構図・指示書」。写生と指示書の間に「構図と法則」の節。畳むと命題（2 行まで）と画の型・主の法則、開くと命題・画の型・主の法則・法則・配色・理由・物の一覧。畳みの状態は表示の設定に保存する。直す入口（構図と法則を変える・配置を変える）は記録のある作品だけ。
 - 命題の行：作品の画の上の条件の帯の下に 1 行（iPhone は条件の畳みの外）。記録の無い作品では出さない。
-- 自分の記録と親の構図：保存した Score の描き直し（再描画・道具・地・色カタログ・配色・はめ込み）の子は、親の記録を写して持つが、それを自分の記録とせず、coreの `walk` で「親の構図」として出す（「この作品は『〈種類の名〉』の子です。」の文と印）。保存の道は変えていない。
+- 自分の記録と親の構図：保存した Score の描き直し（再描画・道具・地・色カタログ・配色・はめ込み）の子は、親の記録を写して持つが、それを自分の記録とせず（再描画は DDL が親と同じ時だけ。2026-12-08 の I-736）、coreの `walk` で「親の構図」として出す（「この作品は『〈種類の名〉』の子です。」の文と印）。保存の道は変えていない。
 - 生成情報・進み・系譜：法則は「名（記号）」。作者が名指した型・主の法則・命題に印、命題には「（作者が書いた）」「（AI が出した）」。系譜の `composition_form_change` の名は「構図と法則」で、「何から何へ」（画の型・主の法則・命題・配置）を出す。
 - 候補のカード：構図の記録を持つ候補は、画の型・主の法則の札と命題を出し、押すと対象と候補を左右に並べる。
 - 物のつなぎ：節を開いた時だけcoreの `work_boxes` を呼び、物の行・画の枠・指示書のまとまり・詞書きの語をつなぐ（Mac は載せる、iPhone は押す）。紙にはめ込んだ作品では画の枠を出さない。

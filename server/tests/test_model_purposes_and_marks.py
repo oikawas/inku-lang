@@ -12,7 +12,6 @@ from inku_server.model_settings import (
     MODEL_METADATA_KEYS,
     model_provider_catalog,
     normalize_model_settings,
-    update_model_settings,
 )
 
 

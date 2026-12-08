@@ -91,7 +91,9 @@ def test_the_plain_listing_and_its_position_take_the_model_filter():
     user, headers, token, group_id = _user("model-filter-list")
     try:
         works = _works(user["id"])
-        newest_first = lambda *names: [works[name]["id"] for name in sorted(names, key=lambda n: -works[n]["at"])]
+
+        def newest_first(*names):
+            return [works[name]["id"] for name in sorted(names, key=lambda n: -works[n]["at"])]
 
         assert _ids(client.get("/api/history", params={"model": "claude-b"}, headers=headers)) == newest_first("split", "drawn")
         # Either step: the bare ref matches the split work's padded instruction step.

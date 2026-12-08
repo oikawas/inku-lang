@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-import json
 from typing import Any
 
 DDL_EXPORT_SCHEMA = "inku.ddl-export.v2"

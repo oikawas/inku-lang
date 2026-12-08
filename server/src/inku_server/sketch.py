@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .saved_work import shipping_rule
 
 SKETCH_GRAINS = ("fine", "coarse")
 DEFAULT_SKETCH_GRAIN = "fine"
-from .saved_work import shipping_rule
 
 SKETCH_STATES = tuple(shipping_rule({"action": "sketch_states"})["states"])
 

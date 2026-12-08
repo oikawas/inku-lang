@@ -108,6 +108,9 @@ def test_saijiki_prose_categories_track_enum_sizes() -> None:
         "わりあい",
         "ふとさ",
         "おおきさ",
+        # DDL 32 (2026-12-06, fdd5d2986): the process words (削り跡・塗り残し・
+        # 重ね描き), written to the Score's `process` field.
+        "こうてい",
     }
 
 

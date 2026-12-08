@@ -328,6 +328,81 @@ def test_a_v13_database_gains_the_model_index_and_keeps_its_works(tmp_path):
     engine.dispose()
 
 
+_OLDER_REGISTRIES = {
+    "single_ddl": (migrations.SINGLE_DDL_VERSION, migrations.SINGLE_DDL_NAME, migrations.SINGLE_DDL_CHECKSUM),
+    "image": (migrations.IMAGE_VERSION, migrations.IMAGE_NAME, migrations.IMAGE_CHECKSUM),
+    "v6": (migrations._V6_VERSION, migrations._V6_NAME, migrations._V6_CHECKSUM),
+    "v7": (migrations._V7_VERSION, migrations._V7_NAME, migrations._V7_CHECKSUM),
+    "v8": (migrations._V8_VERSION, migrations._V8_NAME, migrations._V8_CHECKSUM),
+    "v9": (migrations._V9_VERSION, migrations._V9_NAME, migrations._V9_CHECKSUM),
+    "v10": (migrations._V10_VERSION, migrations._V10_NAME, migrations._V10_CHECKSUM),
+    "v11": (migrations._V11_VERSION, migrations._V11_NAME, migrations._V11_CHECKSUM),
+    "v12": (migrations._V12_VERSION, migrations._V12_NAME, migrations._V12_CHECKSUM),
+    "v13": (migrations._V13_VERSION, migrations._V13_NAME, migrations._V13_CHECKSUM),
+}
+
+
+@pytest.mark.parametrize("state", list(_OLDER_REGISTRIES))
+def test_every_registered_v4_to_v13_database_reaches_v14_with_the_model_indexes(tmp_path, state):
+    """2026-12-08: the v14 indexes read `trashed`, a pre-registry column, so
+    they are made after every registry step and from each older registry."""
+    from inku_server.persistence.schema import Base
+
+    path = tmp_path / f"{state}.db"
+    engine = _engine(path)
+
+    def run(create_schema=_no_op):
+        return ensure_current_schema(engine=engine, database_path=path, create_schema=create_schema, seed_fresh=_no_op)
+
+    assert run(Base.metadata.create_all).mode == "fresh"
+    order = list(_OLDER_REGISTRIES)
+
+    def older_than(name):
+        return order.index(state) < order.index(name)
+
+    with engine.begin() as connection:
+        # Take away, newest first, what each registry step after `state` adds.
+        _drop_model_indexes(connection)
+        dropped = []
+        if older_than("v13"):
+            dropped += migrations.RENDER_PLATFORM_HISTORY_COLUMNS
+        if older_than("v12"):
+            dropped += migrations.KOTEI_HISTORY_COLUMNS
+        if older_than("v11"):
+            connection.exec_driver_sql("DROP TABLE saved_context_body_refs")
+            connection.exec_driver_sql("DROP TABLE saved_context_bodies")
+        if older_than("v9"):
+            connection.exec_driver_sql("DROP TRIGGER history_search_invalidate_update")
+            connection.exec_driver_sql("DROP TRIGGER history_search_invalidate_delete")
+            connection.exec_driver_sql("DROP TABLE history_search")
+        if older_than("v8"):
+            dropped += migrations.TITLE_HISTORY_COLUMNS
+        if older_than("v7"):
+            dropped += migrations.DRAW_OPTIONS_HISTORY_COLUMNS
+        if older_than("image"):
+            dropped += migrations.IMAGE_HISTORY_COLUMNS
+        for name in dropped:
+            connection.exec_driver_sql(f"ALTER TABLE history DROP COLUMN {name}")
+        version, name, checksum = _OLDER_REGISTRIES[state]
+        connection.execute(text("UPDATE schema_migrations SET version = :version, name = :name, checksum = :checksum"),
+                           {"version": version, "name": name, "checksum": checksum})
+        connection.exec_driver_sql("INSERT INTO history(id, user_id, at, input, score, svg, elapsed_ms, starred, trashed, "
+                                   "for_revision, for_share, history_visibility, stage1_model, stage2_model) "
+                                   "VALUES ('kept', NULL, 1, '灯台', '{}', '<svg/>', 0, 0, 1, 0, 0, 'normal', "
+                                   "'gpt-a', 'claude-b')")
+    with engine.connect() as connection:
+        assert migrations._verify_registry(connection) == state
+    outcome = run()
+    assert outcome.mode == "registered_upgrade" and "pre-v14" in outcome.snapshot.path.name
+    assert run().mode == "current"
+    with sqlite3.connect(path) as current:
+        assert current.execute("SELECT input, trashed, stage1_model, stage2_model FROM history WHERE id='kept'"
+                               ).fetchone() == ("灯台", 1, "gpt-a", "claude-b")
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-1] == 14
+        assert _model_index_keys(current) == _MODEL_INDEX_KEYS
+    engine.dispose()
+
+
 def test_v8_to_v10_removes_fts_and_reconciles_or_rolls_back(tmp_path, monkeypatch):
     from inku_server.persistence import history_search_index
 

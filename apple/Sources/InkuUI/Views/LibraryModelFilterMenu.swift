@@ -15,19 +15,42 @@ struct LibraryModelFilterMenu: View {
     var minHeight: CGFloat? = 28
 
     var body: some View {
-        Menu { LibraryModelFilterPicker(library: library, display: display, displayName: displayName).pickerStyle(.inline) } label: {
+        surfacedMenu
+        .accessibilityLabel(display.webCopy("historyModelFilterLabel", fallback: "モデル"))
+        .accessibilityValue(title)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .onHover { inside in if inside { Task { await library.loadModelCounts() } } }
+        .task { await library.loadModelCounts() }
+    }
+
+    private var active: Bool { library.modelFilter != nil }
+
+    /// The face of the mark buttons beside it (`LibraryGhostSurface`), filled while a filter is on. macOS draws a
+    /// borderless Menu's label as the title of an AppKit pop-up button and drops the label's modifiers (the frame,
+    /// fill and colour), so there the surface wraps the whole Menu and the title takes its colour from the tint. iOS
+    /// draws the label as given, so the surface stays on it and the whole face opens the menu.
+    @ViewBuilder
+    private var surfacedMenu: some View {
+        let picker = LibraryModelFilterPicker(library: library, display: display, displayName: displayName).pickerStyle(.inline)
+        #if os(macOS)
+        Menu { picker } label: { Text(title).lineLimit(1).truncationMode(.tail) }
+            .inkuBorderlessMenu()
+            // Web `max-width: 15rem`.
+            .frame(maxWidth: 240)
+            .fixedSize(horizontal: false, vertical: true)
+            .tint(active ? Color.white : Color.primary)
+            .modifier(LibraryGhostSurface(active: active, minHeight: minHeight))
+            .fixedSize()
+        #else
+        Menu { picker } label: {
             Text(title)
                 .lineLimit(1).truncationMode(.tail)
                 // Web `max-width: 15rem`.
                 .frame(maxWidth: 240)
-                .modifier(LibraryGhostSurface(active: library.modelFilter != nil, minHeight: minHeight))
+                .modifier(LibraryGhostSurface(active: active, minHeight: minHeight))
         }
         .inkuBorderlessMenu(includingIOS: true).fixedSize()
-        .accessibilityLabel(display.webCopy("historyModelFilterLabel", fallback: "モデル"))
-        .accessibilityValue(title)
-        .accessibilityAddTraits(library.modelFilter != nil ? .isSelected : [])
-        .onHover { inside in if inside { Task { await library.loadModelCounts() } } }
-        .task { await library.loadModelCounts() }
+        #endif
     }
 
     private var title: String {
@@ -55,7 +78,9 @@ struct LibraryModelFilterPicker: View {
         .onAppear { Task { await library.loadModelCounts() } }
     }
 
-    /// Web: `historyModelFilterChoice(label, groupDigits(count))`, the label alone for an entry with no count.
+    /// Web: `historyModelFilterChoice(label, groupDigits(count))`, the label alone for an entry with no count. The
+    /// Japanese brackets are the full-width （） as on the Web; the Mac's system font draws them about as narrow as
+    /// " (" and ")" (I-773 check, 12-08), while the Web's Japanese font draws them wide.
     static func text(_ choice: LibraryModelFilterChoice, display: DisplaySettings) -> String {
         guard choice.count > 0 else { return choice.label }
         let count = choice.count.formatted(.number.grouping(.automatic).locale(Locale(identifier: "en_US")))

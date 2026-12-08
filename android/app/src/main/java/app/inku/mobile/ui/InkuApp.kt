@@ -272,6 +272,9 @@ import app.inku.mobile.pipeline.ProviderAttempt
 import app.inku.mobile.pipeline.HoleCompletionResult
 import app.inku.mobile.ui.export.PngCaptureDate
 import app.inku.mobile.ui.export.PngExportSize
+import app.inku.mobile.ui.export.WatermarkContext
+import app.inku.mobile.ui.export.WatermarkCore
+import app.inku.mobile.ui.export.WatermarkSettings
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.messageFor
@@ -3285,7 +3288,7 @@ private fun CanvasHeroCard(
                 canvasMessage = strings.exportPreparing("SVG")
                 scope.launch {
                     canvasMessage = runCatching {
-                        shareHistorySvg(context, it, profile, viewModel.exportSvg(it, profile))
+                        shareHistorySvg(context, it, profile, viewModel.exportSvg(it, profile), state.watermarkSettings)
                         strings.exportDone("SVG", it.renderHashShort)
                     }.getOrElse { error -> messageFor(error, strings, strings.exportFailed("SVG")) }
                 }
@@ -3296,7 +3299,7 @@ private fun CanvasHeroCard(
                 canvasMessage = strings.exportPreparing("PNG")
                 scope.launch {
                     canvasMessage = runCatching {
-                        shareHistoryPng(context, it, heightPx)
+                        shareHistoryPng(context, it, heightPx, state.watermarkSettings)
                         strings.exportDone("PNG", it.renderHashShort)
                     }.getOrElse { error -> messageFor(error, strings, strings.exportFailed("PNG")) }
                     pngExporting = false
@@ -3308,7 +3311,7 @@ private fun CanvasHeroCard(
                 canvasMessage = strings.exportPreparing("PNG")
                 scope.launch {
                     canvasMessage = runCatching {
-                        app.inku.mobile.ui.export.shareWorkCardPng(context, it)
+                        app.inku.mobile.ui.export.shareWorkCardPng(context, it, state.watermarkSettings)
                         strings.exportDone("PNG", it.renderHashShort)
                     }.getOrElse { error -> messageFor(error, strings, strings.exportFailed("PNG")) }
                     pngExporting = false
@@ -3989,7 +3992,7 @@ private fun HistoryScreen(
                     try {
                         val items = viewModel.loadHistoryEntities(ids)
                         if (items.isNotEmpty()) {
-                            app.inku.mobile.ui.export.shareContactSheetPng(context, items)
+                            app.inku.mobile.ui.export.shareContactSheetPng(context, items, state.watermarkSettings)
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -5441,6 +5444,56 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                     ExportTemplateRow(template, viewModel)
                 }
                 SecondarySmallButton(text = S.templateAdd, onClick = viewModel::addExportTemplate)
+            }
+        }
+        SettingsCard(
+            title = if (isEn) "Electronic watermark" else "電子透かし",
+            sub = if (isEn) {
+                "Embeds invisible metadata via core. Instance-identifying fields default to off."
+            } else {
+                "書き出し画像に共通 core で見えない来歴メタデータを埋め込みます。インスタンス特定項目は既定オフです。"
+            },
+            status = if (state.watermarkSettings.enabled) (if (isEn) "ON" else "有効") else (if (isEn) "OFF" else "無効"),
+        ) {
+            val wm = state.watermarkSettings
+            SettingCheckRow(
+                checked = wm.enabled,
+                text = if (isEn) "Embed electronic watermark" else "電子透かしを付ける",
+                onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(enabled = it)) },
+            )
+            if (wm.enabled) {
+                SettingCheckRow(
+                    checked = wm.includeRenderHash,
+                    text = if (isEn) "Include work digest hash" else "描画ハッシュ（render_hash）を含める",
+                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeRenderHash = it)) },
+                )
+                SettingCheckRow(
+                    checked = wm.includeWorkId,
+                    text = if (isEn) "Include work ID (instance UUID)" else "作品 ID（インスタンス UUID）を含める",
+                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeWorkId = it)) },
+                )
+                SettingCheckRow(
+                    checked = wm.includeCreatedAt,
+                    text = if (isEn) "Include saved date and time (UTC)" else "制作日時（UTC）を含める",
+                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeCreatedAt = it)) },
+                )
+                SettingCheckRow(
+                    checked = wm.includeExportKind,
+                    text = if (isEn) "Include export kind" else "書き出し種別を含める",
+                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeExportKind = it)) },
+                )
+                SettingCheckRow(
+                    checked = wm.visible,
+                    text = if (isEn) "Show subtle corner signature" else "右下に控えめな署名を表示する",
+                    onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(visible = it)) },
+                )
+                OutlinedTextField(
+                    value = wm.author,
+                    onValueChange = { viewModel.setWatermarkSettings(wm.copy(author = it.take(120))) },
+                    label = { Text(if (isEn) "Author name (optional)" else "作者名（任意）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         SettingsCard(
@@ -8235,31 +8288,71 @@ internal suspend fun shareHistoryDdl(context: Context, item: HistoryItemEntity, 
     launchShareIntent(context, payload)
 }
 
-internal suspend fun shareHistorySvg(context: Context, item: HistoryItemEntity, profile: String, svg: String) {
-    val payload = withContext(Dispatchers.IO) { buildHistorySvgPayload(context, item, profile, svg) }
+internal suspend fun shareHistorySvg(
+    context: Context,
+    item: HistoryItemEntity,
+    profile: String,
+    svg: String,
+    watermarkSettings: WatermarkSettings = WatermarkSettings(),
+) {
+    val payload = withContext(Dispatchers.IO) { buildHistorySvgPayload(context, item, profile, svg, watermarkSettings) }
     launchShareIntent(context, payload)
 }
 
-internal suspend fun shareHistoryPng(context: Context, item: HistoryItemEntity, targetHeight: Int) {
-    val payload = withContext(Dispatchers.IO) { buildHistoryPngPayload(context, item, targetHeight) }
+internal suspend fun shareHistoryPng(
+    context: Context,
+    item: HistoryItemEntity,
+    targetHeight: Int,
+    watermarkSettings: WatermarkSettings = WatermarkSettings(),
+) {
+    val payload = withContext(Dispatchers.IO) { buildHistoryPngPayload(context, item, targetHeight, watermarkSettings) }
     launchShareIntent(context, payload)
 }
 
-private fun buildHistorySvgPayload(context: Context, item: HistoryItemEntity, profile: String, svg: String): SharePayload {
+private fun buildHistorySvgPayload(
+    context: Context,
+    item: HistoryItemEntity,
+    profile: String,
+    svg: String,
+    watermarkSettings: WatermarkSettings = WatermarkSettings(),
+): SharePayload {
     val normalizedProfile = profile.takeIf { it in setOf("display", "editable", "compat", "live") } ?: "display"
+    val watermarkedSvg = WatermarkCore.applySvg(
+        svg,
+        settings = watermarkSettings,
+        context = WatermarkContext.fromItem(item, "svg"),
+        allowVisible = true,
+    )
     val exportDir = exportCacheDir(context)
     val ext = if (normalizedProfile == "display") "svg" else "$normalizedProfile.svg"
     val file = File(exportDir, "inku-${item.renderHashShort}.$ext")
-    file.writeText(svg, Charsets.UTF_8)
+    file.writeText(watermarkedSvg, Charsets.UTF_8)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     return SharePayload(uri, "image/svg+xml", "inku ${item.renderHashShort}", file.name, "Export inku SVG")
 }
 
-internal fun buildHistoryPngPayload(context: Context, item: HistoryItemEntity, targetHeight: Int): SharePayload {
+internal fun buildHistoryPngPayload(
+    context: Context,
+    item: HistoryItemEntity,
+    targetHeight: Int,
+    watermarkSettings: WatermarkSettings = WatermarkSettings(),
+    exportKind: String = "png",
+): SharePayload {
     // Refused before drawing: a height out of range, or a paper too wide for
     // the raster crate, says so instead of coming out at another size.
     val size = PngExportSize.of(targetHeight, CanvasAspects.ratioFor(item.canvasAspect))
-    val bitmap = RustArtworkRasterizer().rasterize(item.displaySvg, targetHeight = size.height)
+    val wmContext = WatermarkContext.fromItem(item, exportKind)
+    val sourceSvg = if (watermarkSettings.enabled && watermarkSettings.visible) {
+        WatermarkCore.applySvg(
+            item.displaySvg,
+            settings = watermarkSettings,
+            context = wmContext,
+            allowVisible = true,
+        )
+    } else {
+        item.displaySvg
+    }
+    val bitmap = RustArtworkRasterizer().rasterize(sourceSvg, targetHeight = size.height)
     val png = try {
         ByteArrayOutputStream().use { out ->
             if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
@@ -8272,7 +8365,8 @@ internal fun buildHistoryPngPayload(context: Context, item: HistoryItemEntity, t
     }
     // The work's own creation time in the device's zone, as web stamps its
     // generation time (`download.ts`), not the time it was shared.
-    val stamped = PngCaptureDate.stamp(png, item.createdAt, ZoneId.systemDefault())
+    val dated = PngCaptureDate.stamp(png, item.createdAt, ZoneId.systemDefault())
+    val stamped = WatermarkCore.applyPng(dated, settings = watermarkSettings, context = wmContext)
     val exportDir = exportCacheDir(context)
     val file = File(exportDir, "inku-${item.renderHashShort}-${size.height}.png")
     try {

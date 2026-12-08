@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.SystemClock
+import app.inku.mobile.ui.export.WatermarkSettings
 import app.inku.mobile.ui.settings.DrawDefaultEntry
 import app.inku.mobile.ui.settings.DrawDefaultPurpose
 import app.inku.mobile.ui.settings.DrawDefaultsState
@@ -328,6 +329,7 @@ data class InkuUiState(
     /** [SETTING_KEY_SHOW_TOOLTIPS]. */
     val showTooltips: Boolean = true,
     val pngAlphaWhite: Boolean = false,
+    val watermarkSettings: WatermarkSettings = WatermarkSettings(),
     /** [SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]: the token rows of each step in the generation information. */
     val generationInfoTokenDetail: Boolean = false,
     val maxSvgMiB: Int = app.inku.mobile.render.SvgOutputLimit.DEFAULT_MIB,
@@ -2563,6 +2565,11 @@ class InkuViewModel @JvmOverloads constructor(
     fun setPngAlphaWhite(enabled: Boolean) {
         localState.value = localState.value.copy(pngAlphaWhite = enabled)
         persistSetting("png_alpha_white", JSONObject().put("enabled", enabled).toString())
+    }
+
+    fun setWatermarkSettings(settings: WatermarkSettings) {
+        localState.value = localState.value.copy(watermarkSettings = settings)
+        persistSetting("watermark_settings", settings.toJson().toString())
     }
 
     fun setGenerationInfoTokenDetail(detail: Boolean) {
@@ -5182,6 +5189,7 @@ class InkuViewModel @JvmOverloads constructor(
         val imageProvenanceOptions = settings[SETTING_KEY_IMAGE_PROVENANCE]?.let(ImageProvenanceOptions::fromJson)
             ?: current.imageProvenanceOptions
         val pngAlpha = settings["png_alpha_white"]?.let { JSONObject(it).optBoolean("enabled", current.pngAlphaWhite) } ?: current.pngAlphaWhite
+        val watermark = WatermarkSettings.fromJson(settings["watermark_settings"])
         val tokenDetail = settings[SETTING_KEY_GENERATION_INFO_TOKEN_DETAIL]
             ?.let { JSONObject(it).optBoolean("enabled", current.generationInfoTokenDetail) } ?: current.generationInfoTokenDetail
         val maxSvgMiB = app.inku.mobile.render.SvgOutputLimit.storedMiB(settings[app.inku.mobile.render.SvgOutputLimit.SETTING_KEY])
@@ -5248,6 +5256,7 @@ class InkuViewModel @JvmOverloads constructor(
             showTooltips = showTooltips,
             imageProvenanceOptions = imageProvenanceOptions,
             pngAlphaWhite = pngAlpha,
+            watermarkSettings = watermark,
             generationInfoTokenDetail = tokenDetail,
             maxSvgMiB = maxSvgMiB,
             renderWild = renderWild,

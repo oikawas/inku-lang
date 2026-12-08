@@ -266,7 +266,15 @@ internal fun WorkViewerScreen(
     fun copyImageToClipboard(target: HistoryItemEntity) {
         scope.launch {
             runCatching {
-                val payload = withContext(Dispatchers.IO) { buildHistoryPngPayload(context, target, state.clipboardImageHeight) }
+                val payload = withContext(Dispatchers.IO) {
+                    buildHistoryPngPayload(
+                        context,
+                        target,
+                        state.clipboardImageHeight,
+                        state.watermarkSettings,
+                        exportKind = "clipboard",
+                    )
+                }
                 val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     ?: error("Clipboard unavailable")
                 manager.setPrimaryClip(ClipData.newUri(context.contentResolver, payload.clipLabel, payload.uri))
@@ -283,7 +291,15 @@ internal fun WorkViewerScreen(
         scope.launch {
             sharingBusy = true
             try {
-                val payload = withContext(Dispatchers.IO) { buildHistoryPngPayload(context, target, QUICK_SHARE_HEIGHT_PX) }
+                val payload = withContext(Dispatchers.IO) {
+                    buildHistoryPngPayload(
+                        context,
+                        target,
+                        QUICK_SHARE_HEIGHT_PX,
+                        state.watermarkSettings,
+                        exportKind = "png",
+                    )
+                }
                 launchShareIntent(context, payload)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -360,7 +376,7 @@ internal fun WorkViewerScreen(
                 scope.launch {
                     runCatching {
                         val svg = viewModel.exportSvg(item, profile)
-                        shareHistorySvg(context, item, profile, svg)
+                        shareHistorySvg(context, item, profile, svg, state.watermarkSettings)
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         viewerMessage = messageFor(error, strings, strings.exportFailed("SVG"))
@@ -371,7 +387,7 @@ internal fun WorkViewerScreen(
                 exportOpen = false
                 scope.launch {
                     runCatching {
-                        shareHistoryPng(context, item, height)
+                        shareHistoryPng(context, item, height, state.watermarkSettings)
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         viewerMessage = messageFor(error, strings, strings.exportFailed("PNG"))
@@ -382,7 +398,7 @@ internal fun WorkViewerScreen(
                 exportOpen = false
                 scope.launch {
                     runCatching {
-                        app.inku.mobile.ui.export.shareWorkCardPng(context, item)
+                        app.inku.mobile.ui.export.shareWorkCardPng(context, item, state.watermarkSettings)
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         viewerMessage = messageFor(error, strings, strings.exportFailed("PNG"))

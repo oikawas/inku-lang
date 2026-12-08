@@ -10,6 +10,7 @@ import android.graphics.Rect
 import androidx.core.content.FileProvider
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.render.RustArtworkRasterizer
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.min
@@ -39,20 +40,33 @@ internal fun computeContactSheetLayout(itemCount: Int, cellPx: Int = 360, margin
     return ContactSheetLayout(columns, rows, cellPx, marginPx, widthPx, heightPx)
 }
 
-internal suspend fun shareWorkCardPng(context: Context, item: HistoryItemEntity) {
+internal suspend fun shareWorkCardPng(
+    context: Context,
+    item: HistoryItemEntity,
+    watermarkSettings: WatermarkSettings = WatermarkSettings(),
+) {
     // Everything here runs on Dispatchers.IO: the font is written out to filesDir
     // and the card is drawn off the main thread.
     val file = withContext(Dispatchers.IO) {
         val card = composeShareCardSvg(item.displaySvg, shareCardHeadnote(item), seal = true)
         val font = ensureShareCardFont(context)
-        val png = rasterizeShareCard(card, listOf(font.absolutePath)).toPngBytes()
+        val rawPng = rasterizeShareCard(card, listOf(font.absolutePath)).toPngBytes()
+        val png = WatermarkCore.applyPng(
+            rawPng,
+            settings = watermarkSettings,
+            context = WatermarkContext.fromItem(item, "card"),
+        )
         val outDir = File(context.cacheDir, "exports").apply { mkdirs() }
         File(outDir, "inku-card-${item.renderHashShort.ifBlank { item.id.take(8) }}.png").also { it.writeBytes(png) }
     }
     sharePngFile(context, file, "inku share card")
 }
 
-internal suspend fun shareContactSheetPng(context: Context, items: List<HistoryItemEntity>) {
+internal suspend fun shareContactSheetPng(
+    context: Context,
+    items: List<HistoryItemEntity>,
+    watermarkSettings: WatermarkSettings = WatermarkSettings(),
+) {
     val capped = items.take(24)
     if (capped.isEmpty()) return
     val file = withContext(Dispatchers.IO) {
@@ -90,8 +104,17 @@ internal suspend fun shareContactSheetPng(context: Context, items: List<HistoryI
 
         val outDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val outFile = File(outDir, "inku-contact-sheet-${capped.size}.png")
-        outFile.outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val rawBytes = ByteArrayOutputStream().use { out ->
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        }
         sheet.recycle()
+        val stamped = WatermarkCore.applyPng(
+            rawBytes,
+            settings = watermarkSettings,
+            context = WatermarkContext(exportKind = "contact_sheet"),
+        )
+        outFile.writeBytes(stamped)
         outFile
     }
     sharePngFile(context, file, "inku contact sheet")

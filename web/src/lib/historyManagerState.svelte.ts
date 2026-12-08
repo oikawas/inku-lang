@@ -3,7 +3,15 @@ import type { DescriptionDdlRecord } from '$lib/draw-route';
 import type { ProviderUsage } from '$lib/features/canvas/generation-info-tokens';
 import { trimBatchWhitespace } from './features/batch/batch-lines.ts';
 import { descriptionOrderOf, type DescriptionOrder } from './features/library/description-columns.ts';
-import { appendModelFilter, modelFilterKey, type LibraryModelFilter } from './features/library/model-filter.ts';
+import type { LibraryModelFilter } from './features/library/model-filter.ts';
+import {
+	appendHistoryFilters,
+	historyFiltered,
+	historyFiltersKey,
+	historyFiltersOf,
+	NO_HISTORY_FILTERS,
+	type HistoryFilters
+} from './features/library/history-filters.ts';
 
 export const HISTORY_MANAGER_DEFAULT_PAGE_SIZE = 24;
 
@@ -155,11 +163,8 @@ type Request = {
 	 */
 	offset: number;
 	search: string;
-	starredOnly: boolean;
-	forRevisionOnly: boolean;
-	forShareOnly: boolean;
-	/** The model filter asked for, by its key ('' for every model). */
-	modelKey: string;
+	/** The filters asked for, by their key (historyFiltersKey). */
+	filtersKey: string;
 };
 
 type FetchOptions = {
@@ -270,6 +275,11 @@ export class HistoryManagerState {
 		return held.slice(0, this.pageSize);
 	}
 
+	/** The library's own four filters, as one value. */
+	get filters(): HistoryFilters {
+		return historyFiltersOf(this);
+	}
+
 	clear() {
 		this.open = false;
 		this.view = 'active';
@@ -329,10 +339,7 @@ export class HistoryManagerState {
 				view: this.view,
 				page: this.page,
 				search: trimBatchWhitespace(this.search),
-				starredOnly: this.starredOnly,
-				forRevisionOnly: this.forRevisionOnly,
-				forShareOnly: this.forShareOnly,
-				modelFilter: this.modelFilter,
+				...this.filters,
 			});
 			return;
 		}
@@ -344,22 +351,17 @@ export class HistoryManagerState {
 		this.search = '';
 		this.selectedIds = [];
 		this.appliedSearch = '';
-		const stripSeedKey = this.cacheKey('active', 0, '', false, false, false, activeTotal, '');
+		const stripSeedKey = this.cacheKey('active', 0, '', NO_HISTORY_FILTERS, activeTotal);
 		const hasFreshUnfilteredSeed =
 			this.stripSeedKey === stripSeedKey &&
 			this.preloadKey === stripSeedKey &&
-			!this.starredOnly &&
-			!this.forRevisionOnly &&
-			!this.forShareOnly &&
-			!this.modelFilter;
+			!historyFiltered(this);
 		const preloaded = this.preloadMatches(
 			'active',
 			0,
 			this.pageSize,
 			'',
-			this.starredOnly,
-			this.forRevisionOnly,
-			this.forShareOnly,
+			this.filters,
 			activeTotal
 		);
 		if (!preloaded && !hasFreshUnfilteredSeed) {
@@ -383,10 +385,7 @@ export class HistoryManagerState {
 		this.positioning = true;
 		this.loading = true;
 		const params = new URLSearchParams({ anchor_id: anchorId, offset: String(this.offset), limit: '1', q: trimBatchWhitespace(this.search), include_svg: 'false' });
-		if (this.starredOnly) params.set('starred', 'true');
-		if (this.forRevisionOnly) params.set('for_revision', 'true');
-		if (this.forShareOnly) params.set('for_share', 'true');
-		appendModelFilter(params, this.modelFilter);
+		appendHistoryFilters(params, this.filters);
 		try {
 			// A one-item anchor page gives the exact filtered position, rather than
 			// the beginning of an ordinary page containing that work.
@@ -417,11 +416,13 @@ export class HistoryManagerState {
 		const view = options.view ?? this.view;
 		const page = options.page ?? this.page;
 		const search = trimBatchWhitespace(options.search ?? this.search);
-		const starredOnly = options.starredOnly ?? this.starredOnly;
-		const forRevisionOnly = options.forRevisionOnly ?? this.forRevisionOnly;
-		const forShareOnly = options.forShareOnly ?? this.forShareOnly;
-		const modelFilter = options.modelFilter !== undefined ? options.modelFilter : this.modelFilter;
-		const modelKey = modelFilterKey(modelFilter);
+		const filters: HistoryFilters = {
+			starredOnly: options.starredOnly ?? this.starredOnly,
+			forRevisionOnly: options.forRevisionOnly ?? this.forRevisionOnly,
+			forShareOnly: options.forShareOnly ?? this.forShareOnly,
+			modelFilter: options.modelFilter !== undefined ? options.modelFilter : this.modelFilter,
+		};
+		const filtersKey = historyFiltersKey(filters);
 		const pageSize = options.pageSize ?? this.pageSize;
 		const silent = options.silent ?? false;
 		// Two callers can decide at the same moment that the manager needs its
@@ -431,7 +432,7 @@ export class HistoryManagerState {
 		// out. Answers still arrive; only the duplicate question is dropped.
 		//
 		const offset = this.startOffset + page * pageSize;
-		const request: Request = { id: ++this.requestId, view, page, pageSize, offset, search, starredOnly, forRevisionOnly, forShareOnly, modelKey };
+		const request: Request = { id: ++this.requestId, view, page, pageSize, offset, search, filtersKey };
 		const existing = this.requestInFlight(request, pageSize);
 		if (existing) {
 			existing.id = request.id;
@@ -439,9 +440,8 @@ export class HistoryManagerState {
 			return;
 		}
 		const isCurrent = () => this.displayMode === 'chronological' && request.id === this.requestId && offset === this.startOffset + this.page * this.pageSize
-			&& view === this.view && search === trimBatchWhitespace(this.search) && starredOnly === this.starredOnly
-			&& forRevisionOnly === this.forRevisionOnly && forShareOnly === this.forShareOnly
-			&& modelKey === modelFilterKey(this.modelFilter);
+			&& view === this.view && search === trimBatchWhitespace(this.search)
+			&& filtersKey === historyFiltersKey(this);
 		this.inFlight.push(request);
 		this.pendingRequests += 1;
 		if (!silent) this.loading = true;
@@ -457,13 +457,8 @@ export class HistoryManagerState {
 				include_svg: 'false',
 			});
 			if (trashed) params.set('trashed', 'true');
-			if (starredOnly) params.set('starred', 'true');
-			// The two marks are independent, so asking for both means both.
-			if (forRevisionOnly) params.set('for_revision', 'true');
-			// The third mark is independent of the other two in the same way.
-			if (forShareOnly) params.set('for_share', 'true');
-			// The model filter narrows with the marks: all of them at once.
-			appendModelFilter(params, modelFilter);
+			// The marks and the model narrow together: all of them at once.
+			appendHistoryFilters(params, filters);
 			const r = await this.apiFetch(`/api/history?${params.toString()}`);
 			if (!isCurrent()) return;
 			if (!r.ok) {
@@ -482,7 +477,7 @@ export class HistoryManagerState {
 			}
 			// Written where the works are taken in, so the list identity and its
 			// starting offset always move together.
-			this.preloadKey = this.cacheKey(view, offset, search, starredOnly, forRevisionOnly, forShareOnly, data.total, modelKey);
+			this.preloadKey = this.cacheKey(view, offset, search, filters, data.total);
 			if (data.items.length === 0 && data.total > 0 && offset > 0) {
 				const fallbackPage = Math.max(0, page - 1);
 				if (page === 0) this.resetStart();
@@ -490,12 +485,9 @@ export class HistoryManagerState {
 				if (
 					this.view === view &&
 					trimBatchWhitespace(this.search) === search &&
-					this.starredOnly === starredOnly
-					&& this.forRevisionOnly === forRevisionOnly
-					&& this.forShareOnly === forShareOnly
-					&& modelFilterKey(this.modelFilter) === modelKey
+					historyFiltersKey(this) === filtersKey
 				) {
-					await this.fetch({ view, page: fallbackPage, search, starredOnly, forRevisionOnly, forShareOnly, modelFilter });
+					await this.fetch({ view, page: fallbackPage, search, ...filters });
 				}
 			}
 		} catch {
@@ -513,10 +505,7 @@ export class HistoryManagerState {
 			view: this.view,
 			page: this.page,
 			search: trimBatchWhitespace(this.search),
-			starredOnly: this.starredOnly,
-			forRevisionOnly: this.forRevisionOnly,
-			forShareOnly: this.forShareOnly,
-			modelFilter: this.modelFilter,
+			...this.filters,
 		});
 	};
 
@@ -552,7 +541,7 @@ export class HistoryManagerState {
 		}
 		this.activeTotal = activeTotal;
 		this.trashTotal = trashTotal;
-		const seedKey = this.cacheKey('active', 0, '', false, false, false, activeTotal, '');
+		const seedKey = this.cacheKey('active', 0, '', NO_HISTORY_FILTERS, activeTotal);
 		const keepsWarmPage =
 			this.preloadKey === seedKey &&
 			stripItems.every((item, index) => item.id === this.activeItems[index]?.id);
@@ -672,9 +661,7 @@ export class HistoryManagerState {
 			this.page,
 			nextPageSize,
 			trimBatchWhitespace(this.search),
-			this.starredOnly,
-			this.forRevisionOnly,
-			this.forShareOnly,
+			this.filters,
 			this.total
 		)) void this.fetch({ page: this.page });
 	};
@@ -695,7 +682,7 @@ export class HistoryManagerState {
 		this.appliedSearch = next;
 		this.page = 0;
 		this.resetSelection('query');
-		if (this.preloadMatches(this.view, 0, this.pageSize, next, this.starredOnly, this.forRevisionOnly, this.forShareOnly, this.total)) return;
+		if (this.preloadMatches(this.view, 0, this.pageSize, next, this.filters, this.total)) return;
 		void this.fetch({ page: 0, search });
 	};
 
@@ -791,16 +778,14 @@ export class HistoryManagerState {
 			sent.view === request.view &&
 			sent.offset === request.offset &&
 			sent.search === request.search &&
-			sent.starredOnly === request.starredOnly &&
-			sent.forRevisionOnly === request.forRevisionOnly &&
-			sent.forShareOnly === request.forShareOnly &&
-			sent.modelKey === request.modelKey &&
+			sent.filtersKey === request.filtersKey &&
 			sent.pageSize >= atLeast
 		);
 	}
 
-	private cacheKey(view: HistoryManagerView, offset: number, search: string, starredOnly: boolean, forRevisionOnly: boolean, forShareOnly: boolean, total: number, modelKey: string): string {
-		return [view, offset, search, starredOnly ? 1 : 0, forRevisionOnly ? 1 : 0, forShareOnly ? 1 : 0, total, modelKey].join('|');
+	/** The identity of a page in hand. With no filter it is the strip's seed key. */
+	private cacheKey(view: HistoryManagerView, offset: number, search: string, filters: HistoryFilters, total: number): string {
+		return [view, offset, search, historyFiltersKey(filters), total].join('|');
 	}
 
 	/**
@@ -809,12 +794,12 @@ export class HistoryManagerState {
 	 * Public because it is what decides whether opening the manager costs a
 	 * fetch, which is a fact about this class rather than an internal detail.
 	 */
-	preloadMatches(view: HistoryManagerView, page: number, pageSize: number, search: string, starredOnly: boolean, forRevisionOnly: boolean, forShareOnly: boolean, total: number, modelKey: string = modelFilterKey(this.modelFilter)): boolean {
+	preloadMatches(view: HistoryManagerView, page: number, pageSize: number, search: string, filters: HistoryFilters, total: number): boolean {
 		const held = view === 'trash' ? this.trashItems : this.activeItems;
 		const offset = this.startOffset + page * pageSize;
 		const expectedItems = Math.max(0, Math.min(pageSize, total - offset));
 		return (
-			this.preloadKey === this.cacheKey(view, offset, search, starredOnly, forRevisionOnly, forShareOnly, total, modelKey) &&
+			this.preloadKey === this.cacheKey(view, offset, search, filters, total) &&
 			held.length >= expectedItems
 		);
 	}

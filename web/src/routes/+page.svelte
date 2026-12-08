@@ -115,9 +115,11 @@
 	import {
 		HISTORY_EXTERNAL_REFRESH_MS,
 		HistoryBrowsingState,
+		type HistoryClearedFilter,
 		type HistoryStarProjection
 	} from '$lib/features/history/browsing-state.svelte';
 	import { HistoryMutationError, HistoryMutations, type HistoryBulkMutationPath } from '$lib/features/history/mutations';
+	import type { LibraryModelFilter } from '$lib/features/library/model-filter';
 	import { saveHistoryItem, type SaveHistoryOptions } from '$lib/features/history/save';
 	import { replayHistoryItem as replaySavedHistoryItem, saveReplayComparison, type ReplaySource } from '$lib/features/history/replay';
 	import { projectHistoryCurrentWork } from '$lib/features/history/current-work';
@@ -1336,8 +1338,7 @@
 		currentHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? null,
 		currentItem: () => work.displayedHistoryItem,
 		managerPageSize: estimatedHistoryManagerPageSize,
-		onStarredFilterCleared: showHistoryStarredFilterClearedNotice,
-		onOtherFilterCleared: showHistoryForRevisionFilterClearedNotice
+		onFiltersCleared: showHistoryFiltersClearedNotice
 	});
 	const historyManager = history.manager;
 	let libraryMounted = $state(false);
@@ -1386,6 +1387,7 @@
 	const historyStarredOnly = $derived(history.starredOnly);
 	const historyForRevisionOnly = $derived(history.forRevisionOnly);
 	const historyForShareOnly = $derived(history.forShareOnly);
+	const historyModelFilter = $derived(history.modelFilter);
 	const historyStripFiltered = $derived(history.filtered);
 	const trashTotal = $derived(history.trashTotal);
 	let confirmAction = $state<{ message: string; run: () => void; destructive?: boolean; runLabel?: string; secondaryLabel?: string; secondaryRun?: () => void; hideCancel?: boolean; cancelRun?: () => void; focusOnOpen?: boolean } | null>(null);
@@ -1691,10 +1693,7 @@ async function showNewLineageChild(historyId: string | null | undefined, nodeId:
 		fetchOffset: (offset, options) => history.fetchOffset(offset, options),
 		filtered: () => historyStripFiltered,
 		clearFilters: () => {
-			const clearedStarred = history.starredOnly;
-			history.clearFilters();
-			if (clearedStarred) showHistoryStarredFilterClearedNotice();
-			else showHistoryForRevisionFilterClearedNotice();
+			showHistoryFiltersClearedNotice(history.clearFilters());
 		},
 		items: () => historyItems,
 		displayCurrentItem: (item) => {
@@ -2272,12 +2271,20 @@ $effect(() => {
 		}, 5000);
 	}
 
-	function showHistoryStarredFilterClearedNotice(): void {
-		showHistoryFilterClearedNotice(t().historyStarredFilterClearedNotice);
+	function historyClearedFilterLabel(filter: HistoryClearedFilter): string {
+		switch (filter) {
+			case 'starred': return t().historyClearedFilterStarred;
+			case 'forRevision': return t().historyClearedFilterForRevision;
+			case 'forShare': return t().historyClearedFilterForShare;
+			case 'model': return t().historyClearedFilterModel;
+			case 'search': return t().historyClearedFilterSearch;
+		}
 	}
 
-	function showHistoryForRevisionFilterClearedNotice(): void {
-		showHistoryFilterClearedNotice(t().historyForRevisionFilterClearedNotice);
+	/** Name every filter that was cleared, the model included; nothing cleared says nothing. */
+	function showHistoryFiltersClearedNotice(cleared: HistoryClearedFilter[]): void {
+		if (cleared.length === 0) return;
+		showHistoryFilterClearedNotice(t().historyFiltersClearedNotice(cleared.map(historyClearedFilterLabel)));
 	}
 
 	function currentLineageParentId(): string | null {
@@ -2574,6 +2581,10 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 
 	function setHistoryForShareOnly(value: boolean) {
 		history.setForShareOnly(value);
+	}
+
+	function setHistoryModelFilter(value: LibraryModelFilter | null) {
+		history.setModelFilter(value);
 	}
 
 	$effect(() => {
@@ -3316,8 +3327,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSetForRevisionOnly={setHistoryForRevisionOnly}
 			{historyForShareOnly}
 			onSetForShareOnly={setHistoryForShareOnly}
-			historyModelFilter={history.modelFilter}
-			onSetModelFilter={(value) => history.setModelFilter(value)}
+			{historyModelFilter}
+			onSetModelFilter={setHistoryModelFilter}
 			{apiFetch}
 			{historyIndexLabel}
 			{historyModelStage1Short}

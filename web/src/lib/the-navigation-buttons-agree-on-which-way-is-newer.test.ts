@@ -592,22 +592,31 @@ test('T-26  the demo lock reaches the canvas, and every nav button on it', () =>
 });
 
 // ── T-27 ────────────────────────────────────────────────────────────────────
-test('T-27  clearing the starred filter for the user is said out loud', () => {
+test('T-27  clearing the strip filters for the user is said out loud, naming them', () => {
 	const body = bodyOf(BROWSING, 'async syncToItem(');
-	const clearedAt = body.indexOf('this.starredOnly = false;');
-	assert.ok(clearedAt > 0, 'the rescue no longer clears the filter');
+	const clearedAt = body.indexOf('this.clearFourFilters();');
+	assert.ok(clearedAt > 0, 'the rescue no longer clears the filters');
 	// The same block, not merely the same function: a notice further down would
 	// fire on routes that never cleared anything.
-	const blockEnd = body.indexOf('\n\t\t}', clearedAt);
+	const blockEnd = body.indexOf('\n\t\t\t}', clearedAt);
 	assert.ok(blockEnd > clearedAt);
 	const block = body.slice(clearedAt, blockEnd);
-	assert.match(block, /this\.deps\.onStarredFilterCleared\(\)/);
-
-	for (const [name, pack] of [['ja.ts', JA], ['en.ts', EN], ['types.ts', TYPES]] as const) {
-		assert.match(pack, /\bhistoryStarredFilterClearedNotice\b/, `${name} has no string for it`);
+	assert.match(block, /this\.deps\.onFiltersCleared\(cleared\)/);
+	// The four go together, the model with the marks (2026-12-08).
+	const clear = bodyOf(BROWSING, 'private clearFourFilters(');
+	for (const field of ['starredOnly = false', 'forRevisionOnly = false', 'forShareOnly = false', 'modelFilter = null']) {
+		assert.ok(clear.includes(`this.${field};`), `the rescue leaves ${field.split(' ')[0]} on`);
 	}
-	assert.ok(i18nValue(JA, 'historyStarredFilterClearedNotice'));
-	assert.ok(i18nValue(EN, 'historyStarredFilterClearedNotice'));
+
+	const names = ['historyClearedFilterStarred', 'historyClearedFilterForRevision', 'historyClearedFilterForShare', 'historyClearedFilterModel', 'historyClearedFilterSearch'];
+	for (const [name, pack] of [['ja.ts', JA], ['en.ts', EN], ['types.ts', TYPES]] as const) {
+		assert.match(pack, /\bhistoryFiltersClearedNotice\b/, `${name} has no sentence for it`);
+		for (const key of names) assert.match(pack, new RegExp(`\\b${key}\\b`), `${name} has no name ${key}`);
+	}
+	for (const key of names) {
+		assert.ok(i18nValue(JA, key), `ja.ts: ${key}`);
+		assert.ok(i18nValue(EN, key), `en.ts: ${key}`);
+	}
 });
 
 // ── T-28 ────────────────────────────────────────────────────────────────────

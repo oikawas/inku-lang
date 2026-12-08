@@ -874,8 +874,13 @@ export interface LangPack {
 
 	// Settings / catalog
 	unsavedRefinementPreviewLabel: string;
-	historyStarredFilterClearedNotice: string;
-	historyForRevisionFilterClearedNotice: string;
+	/** A strip filter was cleared to show the selected work; the names are the historyClearedFilter* strings. */
+	historyFiltersClearedNotice: (filters: string[]) => string;
+	historyClearedFilterStarred: string;
+	historyClearedFilterForRevision: string;
+	historyClearedFilterForShare: string;
+	historyClearedFilterModel: string;
+	historyClearedFilterSearch: string;
 	lineageIntermediateSaveFailed: string;
 
 	settingsTitle: string;

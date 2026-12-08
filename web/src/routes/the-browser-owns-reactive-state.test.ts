@@ -52,6 +52,7 @@ test('the browser owns every module-scoped reactive setting', () => {
 		'features/batch/settings.svelte.ts',
 		'features/canvas/caption-settings.svelte.ts',
 		'features/canvas/generation-info-settings.svelte.ts',
+		'features/canvas/panel-folds-settings.svelte.ts',
 		'features/canvas/score-json-settings.svelte.ts',
 		'features/color-catalog/settings.svelte.ts',
 		'features/describe-panel/settings.svelte.ts',

@@ -586,6 +586,8 @@ export const en: LangPack = {
 	workTitleTooLong: 'A title is up to 100 characters',
 	workTitleOneLine: 'A title is one line',
 	workTitleFailed: 'The title could not be saved',
+	workHeaderCollapse: 'Collapse the title and thesis',
+	workHeaderExpand: 'Show the title and thesis',
 	autoTitleLabel: 'Title new works automatically',
 	autoTitleHint: 'Before a new work is drawn from a description, it is given a title written from the description (one LLM request). A work made by refining takes its parent’s title.',
 	runStageTitle: 'Title',

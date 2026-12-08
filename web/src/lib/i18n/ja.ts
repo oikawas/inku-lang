@@ -584,6 +584,8 @@ export const ja: LangPack = {
 	workTitleTooLong: '作品名は100字までです',
 	workTitleOneLine: '作品名は1行で書きます',
 	workTitleFailed: '作品名を保存できませんでした',
+	workHeaderCollapse: '作品名と命題を仕舞う',
+	workHeaderExpand: '作品名と命題を表示',
 	autoTitleLabel: '作品名を自動で付ける',
 	autoTitleHint: '記述から新しく描く作品に、描く前に記述から作品名を付けます（LLMを1回呼びます）。推敲で作った作品は親の作品名を引き継ぎます。',
 	runStageTitle: '作品名',

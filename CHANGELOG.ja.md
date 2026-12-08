@@ -8,8 +8,6 @@
 
 ## 未リリース
 
-- 共有 core から、どこからも送られていない LLM への依頼と文を消しました（利用者に見える変化はありません。送る依頼の本文は変わりません）。消した物：1 段で色カタログを選ぶ依頼を組む `build_catalog_selection_prompt`（今の色カタログの自動選択は `catalog_reading.rs` の 2 段で、旧い依頼の id `CATALOG_SELECTION_PROMPT_ID` で待っている保存済みの実行の答えを読む受け口は残す）、試験だけが呼んでいた `build_stage1_prompt`・`build_stage1_prompt_with_sketch`（試験は今の入口 `build_stage1_prompt_for_run` に当て直した）、v2.15.429 で UniFFI の export だけを消した `stage1_system_projection` の関数と、それだけが使う `STAGE1_DDL_INTENT_JA`・`STAGE1_DDL_INTENT_EN`、読み手の無い `fixtures/auxiliary-system-prompts.json` の `advice`。`docs/architecture/evidence-inventory` と `description-to-svg` の名前も今の物に直しました。
-
 - Server：リリースの前の検査に、Ubuntu が今 apt で出している SQLite の版と固定の版（`server/runtime/sqlite.json` の `ubuntu_package_version`）を照らす道具 `server/scripts/check_sqlite_package_candidate.py` を足しました。API イメージの基と同じ `ubuntu:22.04` で amd64・arm64 ごとに `apt-cache policy libsqlite3-0 libsqlite3-dev` を読み、固定の版が無ければ今の candidate を示して「sqlite.json の版をそれに上げる（本体の版 3.37.2 が同じか確かめる）」と出して止まります。candidate の本体の版が 3.37.2 と違う時は、版の文字を上げるだけでは済まないことも出します。固定の決まりは変えず、Ubuntu が古い修正版を消した時に、イメージを作る途中でなく作る前に分かるようにするものです。`--package-version` で別の版を、`--platform` で片方の arch だけを照らせます。公開 CI の `release` の API の行も、build の前にその arch でこの検査を回します。
 
 - macOS・iPhone：モデルの概算コストは、Android と同じく LLM と Vision の両方を必ず出し、値の無い用途は「—」や省くのでなく「N/A」と出すようにしました（段 3。Server・Web・共通 core は v2.15.522 の段 1）。無償のプロバイダーでも、画像を読めないモデル（NVIDIA の laguna-xs-2.1 など）の Vision は「N/A」です。無償（NVIDIA NIM）と手元で動くプロバイダー（Ollama・MLX）のモデルは、core の一覧が入れた 0 を「$0」でなく「無償」（英語 Free、単位の「（描画1回）」などは付けない）と出します。この 0 は計測の値でないので、端末が札を決め直しても`未計測`のままで、モデルの一覧を保存しても書き込みません（core の一覧の`cost_free`の印を端末のモデルの行に持たせ、札を決める時と保存の時はその 0 を送らない）。値のある費用は利用者が払う額として、セントまでの小数 2 桁のドル（10 進の形から四捨五入。例 0.0102 は「$0.01」、1.1205 は「$1.12」、1 セント未満は「$0.00」）で出し、今までの「<$0.0001」や有効数字 2 桁の書き方をやめました。小数点は言語の設定によらず「.」です。
@@ -1039,6 +1037,12 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.532 (2026-12-08 / Build 1608)
+
+- 共有 core から、どこからも送られていない LLM への依頼と文を消しました（利用者に見える変化はありません。送る依頼の本文は変わりません）。消した物：1 段で色カタログを選ぶ依頼を組む `build_catalog_selection_prompt`（今の色カタログの自動選択は `catalog_reading.rs` の 2 段で、旧い依頼の id `CATALOG_SELECTION_PROMPT_ID` で待っている保存済みの実行の答えを読む受け口は残す）、試験だけが呼んでいた `build_stage1_prompt`・`build_stage1_prompt_with_sketch`（試験は今の入口 `build_stage1_prompt_for_run` に当て直した）、v2.15.429 で UniFFI の export だけを消した `stage1_system_projection` の関数と、それだけが使う `STAGE1_DDL_INTENT_JA`・`STAGE1_DDL_INTENT_EN`、読み手の無い `fixtures/auxiliary-system-prompts.json` の `advice`。`docs/architecture/evidence-inventory` と `description-to-svg` の名前も今の物に直しました。
+
+- Web：作品タブの作品名と命題の 2 行を、条件の帯の右端（作成日時の右）のボタン 1 つで仕舞えるようにしました（2026-12-08 作者）。ボタンは履歴帯の開閉と同じアイコン・同じ大きさ（28×24）で、文言は「作品名と命題を仕舞う」「作品名と命題を表示」（英語 `Collapse the title and thesis`・`Show the title and thesis`）です。仕舞うとキャンバスがその分広がります。狭い幅で条件が次の行へ落ちても、ボタンはタブの行の右端に残ります。開閉はブラウザに覚え（localStorage の `inku-work-header-collapsed`）、読み込み直しても別の作品を開いても保ちます。履歴帯の開閉も同じく覚えるようにしました（`inku-history-strip-collapsed`。前は読み込み直すと開いていました）。macOS・iPad・iPhone は後の段で揃えます。
 
 ## v2.15.531 (2026-12-08 / Build 1607)
 

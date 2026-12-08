@@ -1855,11 +1855,16 @@ struct LibraryPageField: View {
 }
 
 /// Decides what a typed character does to the page number field. When the select-all that follows a press has been
-/// undone by AppKit placing the caret again, the character lands next to the number (typing 2 after 1 gives 21); the
-/// reader meant to replace it, as Web `select()` does, so only the added character is kept.
+/// undone by AppKit placing the caret again (Build 81), the character lands next to the number (typing 2 after 1 gives
+/// 21); the reader meant to replace it, as Web `select()` does, so only the added character is kept. Web has no such
+/// step, as its `select()` holds. Only the first key since the field took the focus is undone this way: a character
+/// equal to the selected number replaces it without changing the text, so on page 1 the second 1 of 11 would look the
+/// same as a first 1 typed after a lost selection (I-769). `keys` counts the keys pressed since the focus came, this
+/// one included; a change no key was seen for (the iPad's on-screen keyboard) is kept as it is.
 enum LibraryPageTyping {
-    static func resolved(shown: String, old: String, new: String) -> String {
-        guard !shown.isEmpty, old == shown, new.count == old.count + 1, let range = new.range(of: shown) else { return new }
+    static func resolved(shown: String, old: String, new: String, keys: Int) -> String {
+        guard keys == 1, !shown.isEmpty, old == shown, new.count == old.count + 1,
+              let range = new.range(of: shown) else { return new }
         var kept = new
         kept.removeSubrange(range)
         return kept
@@ -1878,6 +1883,8 @@ private struct LibraryPageNumberInput: View {
     /// The number this field last wrote itself; typing makes the text differ (Web `editing`).
     @State private var shown = ""
     @State private var selection: TextSelection?
+    /// The keys pressed since the field took the focus or wrote its number (`LibraryPageTyping`).
+    @State private var keys = 0
     @FocusState private var focused: Bool
 
     private var editing: Bool { text != shown }
@@ -1896,11 +1903,12 @@ private struct LibraryPageNumberInput: View {
             // Web `shown`: the page shown, except while the reader is in the field.
             .onChange(of: current) { _, page in if !focused { show(page) } }
             .onChange(of: text) { old, new in
-                let kept = LibraryPageTyping.resolved(shown: shown, old: old, new: new)
+                let kept = LibraryPageTyping.resolved(shown: shown, old: old, new: new, keys: keys)
                 if kept != new { text = kept }
             }
             .onChange(of: focused) { _, now in
                 if now {
+                    keys = 0
                     selectAll()
                 } else if editing {
                     // Web `onblur={commit}`: leaving the field goes to the typed page.
@@ -1919,18 +1927,28 @@ private struct LibraryPageNumberInput: View {
                 finish()
                 return .handled
             }
+            // Counts the key before the field edits by it (`.handled` would stop the edit), and passes it on.
+            .onKeyPress { _ in
+                keys += 1
+                return .ignored
+            }
     }
 
     private func show(_ page: Int) {
+        keys = 0
         shown = String(page)
         text = shown
     }
 
     /// Web `begin`, by a click as by Tab. The click that focused the field places the caret after the focus arrives
     /// (Build 81: typing 0.5 s after the click added to the number), so the number is selected again once the click
-    /// has ended, as the AppKit field did on the next turn of the run loop. Nothing is selected over typed text.
+    /// has ended, as the AppKit field did on the next turn of the run loop. Nothing is selected over typed text, nor
+    /// after a key: a 1 typed over the selected 1 leaves the text as it was, and selecting it again would let the next
+    /// 1 replace it too.
     private func selectAll() {
-        let select = { if focused && !editing { selection = TextSelection(range: text.startIndex..<text.endIndex) } }
+        let select = {
+            if focused && !editing && keys == 0 { selection = TextSelection(range: text.startIndex..<text.endIndex) }
+        }
         select()
         Task { @MainActor in
             await Task.yield()

@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { historyListLimit } from './historyListLimit.ts';
+import { NO_HISTORY_FILTERS } from './features/library/history-filters.ts';
 // The rune shim, the fake manager and the stand-in for $derived live in the
 // harness so that contract 2's gates next door drive the same ones.
 import {
@@ -96,7 +97,7 @@ test('a short fresh strip replaces a stale page but is not claimed to be a full 
 	manager.seedFromStrip(works(STRIP_SIZE), TOTAL, 6, MANAGER_PAGE_SIZE);
 	refreshDerived(manager);
 	assert.equal(
-		manager.preloadMatches('active', 0, manager.pageSize, '', false, false, false, TOTAL),
+		manager.preloadMatches('active', 0, manager.pageSize, '', NO_HISTORY_FILTERS, TOTAL),
 		false
 	);
 
@@ -111,7 +112,7 @@ test('a short fresh strip replaces a stale page but is not claimed to be a full 
 	refreshDerived(stale.manager);
 	assert.equal(stale.manager.items.length, STRIP_SIZE);
 	assert.equal(
-		stale.manager.preloadMatches('active', 0, MANAGER_PAGE_SIZE, '', false, false, false, TOTAL + 1),
+		stale.manager.preloadMatches('active', 0, MANAGER_PAGE_SIZE, '', NO_HISTORY_FILTERS, TOTAL + 1),
 		false
 	);
 });
@@ -122,7 +123,7 @@ test('opening with a complete fresh strip page makes no request', () => {
 	refreshDerived(manager);
 
 	assert.equal(
-		manager.preloadMatches('active', 0, STRIP_SIZE, '', false, false, false, TOTAL),
+		manager.preloadMatches('active', 0, STRIP_SIZE, '', NO_HISTORY_FILTERS, TOTAL),
 		true
 	);
 	manager.openWith(works(STRIP_SIZE), TOTAL, 6);
@@ -376,7 +377,7 @@ test('opening it again with the page already in hand fetches nothing', async () 
 	refreshDerived(manager);
 	assert.equal(calls.length, 1);
 	assert.equal(
-		manager.preloadMatches('active', 0, MANAGER_PAGE_SIZE, '', false, false, false, TOTAL),
+		manager.preloadMatches('active', 0, MANAGER_PAGE_SIZE, '', NO_HISTORY_FILTERS, TOTAL),
 		true
 	);
 

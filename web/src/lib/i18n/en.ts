@@ -1024,8 +1024,14 @@ export const en: LangPack = {
 	historyLatest: 'Latest',
 
 	unsavedRefinementPreviewLabel: 'Unsaved refinement candidate',
-	historyStarredFilterClearedNotice: 'The starred filter was cleared to show the selected work',
-	historyForRevisionFilterClearedNotice: 'The revision marks filter was cleared to show the selected work',
+	historyFiltersClearedNotice: (filters) => filters.length > 1
+		? `The ${filters.slice(0, -1).join(', ')} and ${filters[filters.length - 1]} filters were cleared to show the selected work`
+		: `The ${filters[0] ?? ''} filter was cleared to show the selected work`,
+	historyClearedFilterStarred: 'starred',
+	historyClearedFilterForRevision: 'revision marks',
+	historyClearedFilterForShare: 'shared',
+	historyClearedFilterModel: 'model',
+	historyClearedFilterSearch: 'search',
 	lineageIntermediateSaveFailed: 'Drawing was not started because the refinement candidate could not be saved to history.',
 
 	settingsTitle: 'Settings',

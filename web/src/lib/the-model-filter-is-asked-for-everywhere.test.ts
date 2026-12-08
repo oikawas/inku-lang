@@ -1,21 +1,16 @@
 // Run with: npm run test:unit  (node:test, no test dependency)
 //
-// The library's model filter (2026-12-08). Every place that asks for a
-// filtered listing carries the share mark; each of them has to carry the model
-// filter too, or a view disagrees with the menu the reader just set. Counted
-// against the share mark, as the share filter itself is counted against the
-// revision mark (the-bundle-is-asked-for-everywhere-it-is-shown.test.ts).
+// The library's model filter (2026-12-08): its choices, its wire form, and the
+// two boxes carrying it. That every place asking for a filtered listing carries
+// it, with the marks, is held by the-filters-are-put-on-the-request-in-one-place.test.ts.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
 import { HistoryManagerState, refreshDerived, works } from './history-manager-harness.ts';
 import { appendModelFilter, modelFilterChoices, modelFilterKey } from './features/library/model-filter.ts';
+import { NO_HISTORY_FILTERS } from './features/library/history-filters.ts';
 
 const { HistoryBrowsingState } = await import('./features/history/browsing-state.svelte.ts');
 
-const here = path.dirname(new URL(import.meta.url).pathname);
-const read = (relative: string) => fs.readFileSync(path.join(here, relative), 'utf8');
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const json = (value: unknown) => new Response(JSON.stringify(value));
 const paramsOf = (requestPath: string) => new URL(requestPath, 'https://inku.invalid').searchParams;
@@ -56,26 +51,6 @@ test('a filter goes on the wire as repeated model values and model_unrecorded', 
 	assert.equal(modelFilterKey({ label: 'x', models: ['b', 'a'], unrecorded: false }), modelFilterKey({ label: 'y', models: ['a', 'b'], unrecorded: false }));
 });
 
-test('every listing request that carries the share mark carries the model filter', () => {
-	const sources = [
-		{ name: 'historyManagerState.svelte.ts', source: read('./historyManagerState.svelte.ts') },
-		{ name: 'components/HistoryManager.svelte', source: read('./components/HistoryManager.svelte') },
-		{ name: 'features/history/browsing-state.svelte.ts', source: read('./features/history/browsing-state.svelte.ts') },
-	];
-	for (const { name, source } of sources) {
-		const share = source.match(/params\.set\('for_share',/g)?.length ?? 0;
-		const model = source.match(/appendModelFilter\(params, /g)?.length ?? 0;
-		assert.ok(share > 0, name);
-		assert.equal(model, share, name);
-	}
-	const manager = read('./components/HistoryManager.svelte');
-	// The groups ask again when the filter changes: it is in the query key and
-	// read by the effect, as the marks are.
-	assert.match(manager, /const queryKey = JSON\.stringify\(\[[^\]]*modelKey\]\);/);
-	assert.match(manager, /historyManagerForShareOnly; modelKey; lineageGroupPage;/);
-	assert.match(manager, /function arrowQuery\(\): string \{\n\t\treturn JSON\.stringify\(\[[^\]]*modelFilterKey\(historyManagerModelFilter\)\]\);/);
-});
-
 test('the library asks again with the filter, and the cached page without it is not reused', async () => {
 	const calls: URLSearchParams[] = [];
 	const manager = new HistoryManagerState(async (requestPath) => {
@@ -94,8 +69,8 @@ test('the library asks again with the filter, and the cached page without it is 
 	assert.equal(manager.activeTotal, 2);
 	refreshDerived(manager);
 	// The page in hand belongs to this filter; the unfiltered one no longer answers.
-	assert.equal(manager.preloadMatches('active', 0, 5, '', false, false, false, 2), true);
-	assert.equal(manager.preloadMatches('active', 0, 5, '', false, false, false, 2, ''), false);
+	assert.equal(manager.preloadMatches('active', 0, 5, '', manager.filters, 2), true);
+	assert.equal(manager.preloadMatches('active', 0, 5, '', NO_HISTORY_FILTERS, 2), false);
 	manager.openWith([], 2, 0, 'anchor');
 	await settle();
 	const anchored = calls.find((params) => params.has('anchor_id'));
@@ -123,8 +98,7 @@ test('the strip carries its own filter, counts as filtered, and does not seed th
 		currentItem: () => null,
 		managerPageSize: () => 5,
 		now: () => 10_000,
-		onStarredFilterCleared: () => {},
-		onOtherFilterCleared: () => {},
+		onFiltersCleared: () => {},
 	});
 	state.setModelFilter({ label: 'Claude B', models: ['claude-b'], unrecorded: false });
 	await settle();

@@ -1,6 +1,14 @@
 import type { ApiFetch } from '../../transport/api-fetch.ts';
 import { fetchAnchorWithFilterReset } from './lineage-actions.ts';
-import { appendModelFilter, type LibraryModelFilter } from '../library/model-filter.ts';
+import type { LibraryModelFilter } from '../library/model-filter.ts';
+import {
+	activeHistoryFilters,
+	appendHistoryFilters,
+	historyFiltered,
+	historyFiltersOf,
+	type HistoryFilterName,
+	type HistoryFilters
+} from '../library/history-filters.ts';
 import {
 	HistoryManagerState,
 	type HistoryItem
@@ -38,10 +46,13 @@ export type HistoryBrowsingDependencies = {
 	currentHistoryId: () => string | null;
 	currentItem: () => HistoryItem | null;
 	managerPageSize: () => number;
-	onStarredFilterCleared: () => void;
-	onOtherFilterCleared: () => void;
+	/** Some filters were cleared to show a work; the names say which, in request order. */
+	onFiltersCleared: (cleared: HistoryClearedFilter[]) => void;
 	now?: () => number;
 };
+
+/** A strip filter that can be cleared for the user: one of the four, or the canvas search. */
+export type HistoryClearedFilter = HistoryFilterName | 'search';
 
 export type FetchHistoryOptions = {
 	preserveSelection?: boolean;
@@ -93,8 +104,13 @@ export class HistoryBrowsingState {
 		});
 	}
 
+	/** The strip's own four filters, as one value. */
+	get filters(): HistoryFilters {
+		return historyFiltersOf(this);
+	}
+
 	get filtered(): boolean {
-		return !!this.appliedSearch || this.starredOnly || this.forRevisionOnly || this.forShareOnly || !!this.modelFilter;
+		return !!this.appliedSearch || historyFiltered(this);
 	}
 
 	get page(): number {
@@ -224,10 +240,7 @@ export class HistoryBrowsingState {
 				// The strip draws thumbnails; consumers fetch one full SVG when needed.
 				include_svg: 'false'
 			});
-			if (this.starredOnly) params.set('starred', 'true');
-			if (this.forRevisionOnly) params.set('for_revision', 'true');
-			if (this.forShareOnly) params.set('for_share', 'true');
-			appendModelFilter(params, this.modelFilter);
+			appendHistoryFilters(params, this.filters);
 			if (this.appliedSearch) {
 				params.set('q', this.appliedSearch);
 				params.set('canvas_search', 'true');
@@ -309,13 +322,9 @@ export class HistoryBrowsingState {
 			isCurrent: () => requestId === this.selectionRequest && !signal?.aborted,
 			signal,
 			clearFilters: () => {
-				const clearedStarred = this.starredOnly;
-				this.starredOnly = false;
-				this.forRevisionOnly = false;
-				this.forShareOnly = false;
-				this.modelFilter = null;
-				if (clearedStarred) this.deps.onStarredFilterCleared();
-				else this.deps.onOtherFilterCleared();
+				// The canvas search returned above, so only the four can be on here.
+				const cleared = this.clearFourFilters();
+				if (cleared.length > 0) this.deps.onFiltersCleared(cleared);
 			}
 		});
 		if (requestId !== this.selectionRequest || signal?.aborted) return;
@@ -390,14 +399,24 @@ export class HistoryBrowsingState {
 		this.forShareOnly = false;
 	}
 
-	clearFilters(): void {
+	/** Clear the four filters, not the search; answer the ones that were on. */
+	private clearFourFilters(): HistoryFilterName[] {
+		const cleared = activeHistoryFilters(this);
 		this.starredOnly = false;
 		this.forRevisionOnly = false;
 		this.forShareOnly = false;
 		this.modelFilter = null;
+		return cleared;
+	}
+
+	/** Clear the four filters and the canvas search; answer the ones that were on. */
+	clearFilters(): HistoryClearedFilter[] {
+		const cleared: HistoryClearedFilter[] = this.clearFourFilters();
+		if (this.appliedSearch) cleared.push('search');
 		this.search = '';
 		this.appliedSearch = '';
 		this.searchFailed = false;
+		return cleared;
 	}
 
 	async move(button: HistoryNavButton): Promise<HistoryItem | null> {

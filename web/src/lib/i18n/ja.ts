@@ -1022,8 +1022,12 @@ export const ja: LangPack = {
 	historyLatest: '最新',
 
 	unsavedRefinementPreviewLabel: '未保存の推敲候補',
-	historyStarredFilterClearedNotice: '星付きの絞り込みを解除しました（選んだ作品を表示するため）',
-	historyForRevisionFilterClearedNotice: '推敲マークの絞り込みを解除しました（選んだ作品を表示するため）',
+	historyFiltersClearedNotice: (filters) => `${filters.join('・')}の絞り込みを解除しました（選んだ作品を表示するため）`,
+	historyClearedFilterStarred: '星付き',
+	historyClearedFilterForRevision: '推敲マーク',
+	historyClearedFilterForShare: '共有',
+	historyClearedFilterModel: 'モデル',
+	historyClearedFilterSearch: '検索',
 	lineageIntermediateSaveFailed: '推敲候補を履歴へ保存できなかったため、描画を開始しませんでした。',
 
 	settingsTitle: '設定',

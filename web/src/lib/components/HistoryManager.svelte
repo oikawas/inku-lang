@@ -22,7 +22,8 @@
 	import { formatByteSize, groupDigits } from '$lib/formatNumber';
 	import { modelShortName } from '$lib/models';
 	import LibraryModelFilterSelect from '$lib/components/LibraryModelFilterSelect.svelte';
-	import { appendModelFilter, modelFilterKey, type LibraryModelFilter } from '$lib/features/library/model-filter';
+	import type { LibraryModelFilter } from '$lib/features/library/model-filter';
+	import { appendHistoryFilters, historyFiltersKey, type HistoryFilters } from '$lib/features/library/history-filters';
 	import { formatHistoryMinute, historyListDescription } from '$lib/historyManagerPresentation';
 	import { historyGridPageSize } from '$lib/historyManagerSizing';
 	import { getCanvasAspectOption } from '$lib/plugins/system/canvas-aspect';
@@ -438,6 +439,13 @@
 	);
 	const byDescription = $derived(historyDisplayMode === 'description');
 	// The groups' route: the lineage groups, or the description groups (step 1e).
+	/** The library's four filters, as the requests and keys below take them. */
+	const historyManagerFilters = $derived<HistoryFilters>({
+		starredOnly: historyManagerStarredOnly,
+		forRevisionOnly: historyManagerForRevisionOnly,
+		forShareOnly: historyManagerForShareOnly,
+		modelFilter: historyManagerModelFilter,
+	});
 	const groupsRoute = $derived(byDescription ? '/api/history/description-groups' : '/api/history/lineage-groups');
 	// The description of the displayed work is whichever group holds it once loaded.
 	function isCurrentGroup(group: LineageHistoryGroup): boolean {
@@ -493,10 +501,7 @@
 		if (anchor) params.set('anchor_id', anchor.id);
 		if (anchor?.id ?? lineageIncludeId) params.set('include_id', (anchor?.id ?? lineageIncludeId)!);
 		if (historyManagerView === 'trash') params.set('trashed', 'true');
-		if (historyManagerStarredOnly) params.set('starred', 'true');
-		if (historyManagerForRevisionOnly) params.set('for_revision', 'true');
-		if (historyManagerForShareOnly) params.set('for_share', 'true');
-		appendModelFilter(params, historyManagerModelFilter);
+		appendHistoryFilters(params, historyManagerFilters);
 		// The thumbnail tab lays a lineage's works out side by side, so a lineage
 		// holding one work has nothing to lay out. The server drops them, because
 		// dropping them here would leave short pages and a total that disagrees.
@@ -574,10 +579,7 @@
 		// run to hundreds of megabytes. A preview reads its one SVG when opened.
 		const params = new URLSearchParams({ limit: '10000', q: groupSearch, include_svg: 'false' });
 		if (historyManagerView === 'trash') params.set('trashed', 'true');
-		if (historyManagerStarredOnly) params.set('starred', 'true');
-		if (historyManagerForRevisionOnly) params.set('for_revision', 'true');
-		if (historyManagerForShareOnly) params.set('for_share', 'true');
-		appendModelFilter(params, historyManagerModelFilter);
+		appendHistoryFilters(params, historyManagerFilters);
 		try {
 			const response = await apiFetch(groupsRoute + '/' + encodeURIComponent(rootNodeId) + '/items?' + params.toString(), { cache: 'no-store', signal: controller.signal });
 			if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -735,7 +737,7 @@
 	}
 
 	function arrowQuery(): string {
-		return JSON.stringify([historySearch, historyManagerView, historyManagerStarredOnly, historyManagerForRevisionOnly, historyManagerForShareOnly, modelFilterKey(historyManagerModelFilter)]);
+		return JSON.stringify([historySearch, historyManagerView, historyFiltersKey(historyManagerFilters)]);
 	}
 
 	function focusAndPreview(item: HistoryItem): void {
@@ -860,8 +862,8 @@
 			});
 			return;
 		}
-		const modelKey = modelFilterKey(historyManagerModelFilter);
-		const queryKey = JSON.stringify([historyDisplayMode, historyManagerView, groupSearch, historyManagerStarredOnly, historyManagerForRevisionOnly, historyManagerForShareOnly, modelKey]);
+		const filtersKey = historyFiltersKey(historyManagerFilters);
+		const queryKey = JSON.stringify([historyDisplayMode, historyManagerView, groupSearch, filtersKey]);
 		if (lineageQueryKey && lineageQueryKey !== queryKey) {
 			lineageStartOffset = 0;
 			lineageIncludeId = null;
@@ -870,7 +872,7 @@
 		lineageQueryKey = queryKey;
 		// historyManagerTab is a dependency because the thumbnail tab asks the
 		// server for a different set (min_items=2) than the list tab does.
-		historyManagerView; groupSearch; historyManagerStarredOnly; historyManagerForRevisionOnly; historyManagerForShareOnly; modelKey; lineageGroupPage; managedHistoryTotal; trashTotal; historyManagerTab; focusRequest;
+		historyManagerView; groupSearch; filtersKey; lineageGroupPage; managedHistoryTotal; trashTotal; historyManagerTab; focusRequest;
 		void untrack(fetchLineageGroups);
 	});
 

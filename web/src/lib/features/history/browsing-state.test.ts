@@ -66,7 +66,8 @@ function makeState(apiFetch: (path: string, init?: RequestInit) => Promise<Respo
 		currentItem: null as HistoryItem | null,
 		now: 10_000,
 		starredNotices: 0,
-		otherNotices: 0
+		otherNotices: 0,
+		cleared: [] as string[][]
 	};
 	const state = new HistoryBrowsingState({
 		apiFetch,
@@ -78,8 +79,12 @@ function makeState(apiFetch: (path: string, init?: RequestInit) => Promise<Respo
 		currentItem: () => controls.currentItem,
 		managerPageSize: () => 5,
 		now: () => controls.now,
-		onStarredFilterCleared: () => { controls.starredNotices += 1; },
-		onOtherFilterCleared: () => { controls.otherNotices += 1; }
+		// One notice per clearing; it names every filter that was on.
+		onFiltersCleared: (cleared) => {
+			controls.cleared.push(cleared);
+			if (cleared.includes('starred')) controls.starredNotices += 1;
+			else controls.otherNotices += 1;
+		}
 	});
 	void state.resize(3);
 	return { state, controls };
@@ -230,6 +235,7 @@ test('T-276/T-278: anchored selection clears strip filters and seeds the one man
 	state.starredOnly = true;
 	state.forRevisionOnly = true;
 	state.forShareOnly = true;
+	state.modelFilter = { label: 'GPT A', models: ['gpt-a'], unrecorded: false };
 	controls.currentItem = work('anchor');
 
 	await state.syncToItem(controls.currentItem);
@@ -238,8 +244,10 @@ test('T-276/T-278: anchored selection clears strip filters and seeds the one man
 	assert.equal(state.starredOnly, false);
 	assert.equal(state.forRevisionOnly, false);
 	assert.equal(state.forShareOnly, false);
+	assert.equal(state.modelFilter, null);
 	assert.equal(controls.starredNotices, 1);
 	assert.equal(controls.otherNotices, 0);
+	assert.deepEqual(controls.cleared, [['starred', 'forRevision', 'forShare', 'model']]);
 	assert.match(calls.at(-1) ?? '', /anchor_id=anchor/);
 
 	await state.fetchOffset(0);

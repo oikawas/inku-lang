@@ -8,7 +8,7 @@
 
 ## 未リリース
 
-- 共通 core・Server・Web・CLI：書き出す作品（SVG・PNG・共有カード・クリップボード・コンタクトシート）に電子透かしを付ける機能を追加しました。透かし部品は `core/crates/inku-app-logic`（`saved_work` アクション `watermark_defaults` / `watermark_svg` / `watermark_png` / `watermark_read`）に置き、描画エンジン（`inku-render`）の出力・Score digest・`render_hash` は 1 バイトも変えずに書き出し段の後処理として付与します。既定では見えないメタデータ（SVG `<metadata id="inku_watermark">`、PNG `iTXt` `inku:watermark`＋`tEXt` `Software`）のみをオンにし、インスタンスやホストを特定し得る項目（作品 ID・制作日時・書き出し種別・作者名）および右下角の見える署名は既定オフで設定から個別に選べます。Web の SVG・PNG・クリップボード・コンタクトシート書き出しもすべて Server 経由で共通 core を呼ぶ形に統一し、CLI には書き出しフラグと検証コマンド `watermark-inspect` を追加しました。
+- 共通 core・Server・Web・CLI・Android・macOS／iPhone：書き出す作品（SVG・PNG・共有カード・クリップボード・コンタクトシート）に電子透かしを付ける機能を追加しました。透かし部品は `core/crates/inku-app-logic`（`saved_work` アクション `watermark_defaults` / `watermark_svg` / `watermark_png` / `watermark_read`）に置き、描画エンジン（`inku-render`）の出力・Score digest・`render_hash` は 1 バイトも変えずに書き出し段の後処理として付与します。既定では見えないメタデータ（SVG `<metadata id="inku_watermark">`、PNG `iTXt` `inku:watermark`＋`tEXt` `Software`）のみをオンにし、インスタンスやホストを特定し得る項目（作品 ID・制作日時・書き出し種別・作者名）および右下角の見える署名は既定オフで設定から個別に選べます。Web の SVG・PNG・クリップボード・コンタクトシート書き出しはすべて Server 経由で共通 core を呼ぶ形に統一し、CLI には書き出しフラグと検証コマンド `watermark-inspect`、Android と macOS／iPhone には書き出し設定 UI と共通 core 連携を追加しました。
 
 - macOS・iPad：ライブラリのページ番号の欄で、今の頁の番号で始まる数（頁 1 の 11・12、頁 2 の 21 など）を打てなかったのを直しました（I-769。頁 1 で 1、1 と打って Return しても頁 1 のまま、1、2 と打つと頁 2 へ移っていました）。欄を押した後に全選択が外れた時の補正（I-735、番号を消して打った字だけを残す）が、2 つ目の字にも効いていました。番号と同じ字を打つと欄の字が変わらないため、2 つ目の字が全選択の外れた後の最初の字と区別できなかったためです。補正は欄にフォーカスが来てから最初のキーだけに効かせ、キーを打った後は全選択を掛け直しません。iPad の画面のキーボードのように、キーの見えない入力には補正を効かせません。
 

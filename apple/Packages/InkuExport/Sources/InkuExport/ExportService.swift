@@ -74,11 +74,12 @@ public struct ExportOptions: Codable, Sendable, Equatable {
     public var layerReplay = "restart"
     public var title = "inku"
     public var subtitle = ""
+    public var watermark = WatermarkOptions()
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case format, svgProfile, pixelHeight, pngAlphaWhite, cardSeal, transition, holdSeconds
-        case showDDL, layerIntervalSeconds, layerReplay, title, subtitle
+        case showDDL, layerIntervalSeconds, layerReplay, title, subtitle, watermark
     }
     public init(from decoder: Decoder) throws {
         self.init()
@@ -95,6 +96,7 @@ public struct ExportOptions: Codable, Sendable, Equatable {
         layerReplay = try values.decodeIfPresent(String.self, forKey: .layerReplay) ?? layerReplay
         title = try values.decodeIfPresent(String.self, forKey: .title) ?? title
         subtitle = try values.decodeIfPresent(String.self, forKey: .subtitle) ?? subtitle
+        watermark = try values.decodeIfPresent(WatermarkOptions.self, forKey: .watermark) ?? watermark
         self = normalized()
     }
 
@@ -106,6 +108,7 @@ public struct ExportOptions: Codable, Sendable, Equatable {
         if !["restart", "reverse", "once"].contains(value.layerReplay) { value.layerReplay = "restart" }
         value.holdSeconds = value.holdSeconds.isFinite ? min(30, max(0.1, value.holdSeconds)) : 1.5
         value.layerIntervalSeconds = value.layerIntervalSeconds.isFinite ? min(30, max(0.1, value.layerIntervalSeconds)) : 0.3
+        value.watermark = value.watermark.normalized()
         return value
     }
 }
@@ -208,13 +211,25 @@ public enum ExportService {
                 let prefix = "inku-" + safeName(source.work.id)
                 let data: Data
                 switch options.format {
-                case .svg: data = Data(try source.svg(profile: options.svgProfile).utf8)
+                case .svg:
+                    let rawSVG = try source.svg(profile: options.svgProfile)
+                    let stampedSVG = try WatermarkCore.applySVG(rawSVG, options: options.watermark, work: source.work, exportKind: "svg", allowVisible: true)
+                    data = Data(stampedSVG.utf8)
                 case .png:
-                    let image = try ExportRaster.image(svg: source.work.svg, height: options.pixelHeight, white: options.pngAlphaWhite)
+                    let rasterSVG: String
+                    if options.watermark.enabled && options.watermark.visible {
+                        rasterSVG = try WatermarkCore.applySVG(source.work.svg, options: options.watermark, work: source.work, exportKind: "png", allowVisible: true)
+                    } else {
+                        rasterSVG = source.work.svg
+                    }
+                    let image = try ExportRaster.image(svg: rasterSVG, height: options.pixelHeight, white: options.pngAlphaWhite)
                     // The work's own generation time, not the export time, as Web's downloadPNG stamps it.
-                    data = try stampPNG(png(image), date: Date(timeIntervalSince1970: Double(source.work.at) / 1000))
+                    let dated = try stampPNG(png(image), date: Date(timeIntervalSince1970: Double(source.work.at) / 1000))
+                    data = try WatermarkCore.applyPNG(dated, options: options.watermark, work: source.work, exportKind: "png")
                 case .ddl: data = try ddl(source)
-                case .shareCard: data = try png(cardImage(source: source, options: options))
+                case .shareCard:
+                    let rawCard = try png(cardImage(source: source, options: options))
+                    data = try WatermarkCore.applyPNG(rawCard, options: options.watermark, work: source.work, exportKind: "card")
                 default: throw ExportFailure("この形式を単独の作品として書き出せません。")
                 }
                 try receive(ExportArtifact(name: prefix + "." + options.format.fileExtension, data: data))

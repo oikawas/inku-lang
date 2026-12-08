@@ -55,12 +55,16 @@ public struct LibraryQuery: Sendable, Equatable {
     public var forRevision: Bool
     public var order: LibraryOrder
     public var canvasSearch: Bool
+    /// The model filter (I-773); nil lists every model. It applies on every listing path, the canvas search's too.
+    public var modelFilter: LibraryModelFilter?
 
     public init(text: String = "", trashed: Bool = false, starred: Bool = false,
-                forRevision: Bool = false, order: LibraryOrder = .newest, canvasSearch: Bool = false) {
+                forRevision: Bool = false, order: LibraryOrder = .newest, canvasSearch: Bool = false,
+                modelFilter: LibraryModelFilter? = nil) {
         self.text = text; self.trashed = trashed; self.starred = starred
         self.forRevision = forRevision; self.order = order
         self.canvasSearch = canvasSearch
+        self.modelFilter = modelFilter
     }
 }
 

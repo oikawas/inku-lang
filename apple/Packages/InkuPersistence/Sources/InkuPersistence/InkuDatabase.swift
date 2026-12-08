@@ -460,6 +460,28 @@ public actor InkuDatabase {
         }
     }
 
+    /// The model filter's counts (Server `HistoryModelCounter.model_counts`): the works outside the trash, whatever the
+    /// other filters. Each value a work recorded in either step counts that work once, most works first, equal counts by
+    /// value; "no record" counts the works whose two steps are both null or blank. The value is the filter's own SQL.
+    public func libraryModelCounts() throws -> LibraryModelCounts {
+        try queue.read { db in
+            let visible = "h.history_visibility = 'normal' AND h.trashed = 0"
+            let first = LibraryModelFilter.valueSQL("h.stage1_model"), second = LibraryModelFilter.valueSQL("h.stage2_model")
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT model, count(*) AS works FROM (
+                    SELECT h.id, \(first) AS model FROM history h WHERE \(visible) AND \(first) > ''
+                    UNION
+                    SELECT h.id, \(second) AS model FROM history h WHERE \(visible) AND \(second) > ''
+                ) GROUP BY model ORDER BY works DESC, model ASC
+                """)
+            let unrecorded = try Int.fetchOne(db, sql: """
+                SELECT count(*) FROM history h WHERE \(visible) AND \(first) = '' AND \(second) = ''
+                """) ?? 0
+            return LibraryModelCounts(models: rows.map { LibraryModelCount(model: $0["model"], count: $0["works"]) },
+                                      unrecorded: unrecorded)
+        }
+    }
+
     /// Zero-based position under the exact library predicate and ordering.
     public func libraryIndex(id: String, query: LibraryQuery = LibraryQuery()) throws -> Int? {
         try queue.read { db in
@@ -920,6 +942,10 @@ public actor InkuDatabase {
         var arguments: StatementArguments = [query.trashed]
         if query.starred { clauses.append("h.starred = 1") }
         if query.forRevision { clauses.append("coalesce(a.for_revision, 0) = 1") }
+        if let model = query.modelFilter?.clause() {
+            // Before the canvas branch returns, so the history strip's search is narrowed too.
+            clauses.append(model.sql); arguments += StatementArguments(model.arguments)
+        }
         if query.canvasSearch {
             // Canvas navigation retains its original ID/hash lookup contract.
             let search = query.text.trimmingCharacters(in: .whitespacesAndNewlines)

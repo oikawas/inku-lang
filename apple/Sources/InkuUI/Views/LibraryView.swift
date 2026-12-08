@@ -112,7 +112,7 @@ struct LibraryView: View {
     private var writingDisabled: Bool { model.isBusy || writingLocked }
     private var hasFilters: Bool {
         !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || library.starredOnly || library.revisionOnly
+            || library.starredOnly || library.revisionOnly || library.modelFilter != nil
     }
     private var visibleIDs: [String] {
         if phoneLayout && library.grouping == .description {
@@ -428,6 +428,8 @@ struct LibraryView: View {
                     Section(countText) {
                         Button(display.localized("選択")) { phoneSelecting = true }
                         Toggle(isOn: $library.revisionOnly) { InkuMenuIcon.label(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), .btnRefine) }
+                        // I-773: the model filter, a picker of its own in this menu (the author, 12-08).
+                        LibraryModelFilterPicker(library: library, display: display, displayName: naming.displayName).pickerStyle(.menu)
                     }
                     Picker(display.localized("順序"), selection: $library.order) {
                         Text(display.localized("新しい順")).tag(LibraryOrder.newest)
@@ -686,6 +688,8 @@ struct LibraryView: View {
                 filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
                              isOn: $library.revisionOnly,
                              tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
+                LibraryModelFilterMenu(library: library, display: display, displayName: naming.displayName)
+                    .inkuTooltip(display.tooltip("選んだモデルを使った作品だけを表示します。", serverKey: "tooltipHistoryModelFilter"), placement: .bottom, wide: true)
             }
             .padding(.leading, 10)
             .overlay(alignment: .leading) { Rectangle().fill(LibraryChrome.border).frame(width: 1) }
@@ -1214,7 +1218,7 @@ struct LibraryView: View {
         } actions: {
             if hasFilters {
                 Button(display.localized("検索条件を解除")) {
-                    library.query = ""; library.starredOnly = false; library.revisionOnly = false
+                    library.query = ""; library.starredOnly = false; library.revisionOnly = false; library.modelFilter = nil
                 }
             } else if !library.isTrash && !phoneLayout {
                 Button(display.localized("制作へ")) {

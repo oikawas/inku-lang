@@ -103,6 +103,14 @@ public final class LibraryModel {
     public var canvasSearch = false
     public var starredOnly = false { didSet { if starredOnly != oldValue { changedFilter() } } }
     public var revisionOnly = false { didSet { if revisionOnly != oldValue { changedFilter() } } }
+    /// The model filter (I-773, Web `modelFilter`): the chosen menu entry, nil for every model. Not kept between
+    /// launches. Only its values change the listing; the label lets the menu name it while the counts lack it.
+    public var modelFilter: LibraryModelFilterChoice? {
+        didSet { if modelFilter?.filter != oldValue?.filter { changedFilter() } }
+    }
+    /// The counts behind the model filter's choices (Web `GET /api/history/models`), read again when the library's
+    /// version has moved since the last count.
+    public private(set) var modelCounts: LibraryModelCounts?
     public var isTrash = false { didSet { if isTrash != oldValue { changedFilter() } } }
     public var order: LibraryOrder = .newest { didSet { if order != oldValue { changedFilter() } } }
     public var layout: LibraryLayout = .grid {
@@ -235,6 +243,8 @@ public final class LibraryModel {
     /// The lineage of `focusRequest`, once a grouped read found it (Web `focusRequest.rootId`).
     @ObservationIgnored private var focusLineageRootID: String?
     @ObservationIgnored private var timelinePlace: LibraryTimelinePlace?
+    /// The library version `modelCounts` was read at.
+    @ObservationIgnored private var modelCountsVersion: (generation: Int, dataVersion: Int)?
     @ObservationIgnored private var pendingLineageRefresh = false
     @ObservationIgnored private var refreshToken = UUID()
     @ObservationIgnored private var selectedAnnotationToken = UUID()
@@ -254,6 +264,7 @@ public final class LibraryModel {
         cancelScheduledRefresh()
         descriptionCache = nil
         self.database = database
+        modelCountsVersion = nil
         if lineageReader == nil { lineageReader = DatabaseLineageReader(database: database) }
         await refresh()
     }
@@ -276,6 +287,7 @@ public final class LibraryModel {
         groupAnchorVisit = -1
         lineageIncludeID = nil
         timelinePlace = nil
+        modelCountsVersion = nil
         works.removeAll()
         pageGenerations = nil
         annotations.removeAll()
@@ -315,7 +327,20 @@ public final class LibraryModel {
     public var isGrouped: Bool { grouping != .timeline }
     public var filter: LibraryQuery {
         LibraryQuery(text: query, trashed: isTrash, starred: starredOnly,
-                     forRevision: revisionOnly, order: order, canvasSearch: canvasSearch)
+                     forRevision: revisionOnly, order: order, canvasSearch: canvasSearch, modelFilter: modelFilter?.filter)
+    }
+
+    /// Read the model filter's counts again when a work was saved, changed or removed since they were read (the Web asks
+    /// each time its menu is about to open). A failed read keeps the counts the menu has; the listing is unaffected.
+    public func loadModelCounts() async {
+        guard let database else { return }
+        do {
+            let version = try await database.libraryVersion()
+            if let counted = modelCountsVersion, counted == version, modelCounts != nil { return }
+            let counts = try await database.libraryModelCounts()
+            modelCountsVersion = version
+            if modelCounts != counts { modelCounts = counts }
+        } catch {}
     }
 
     /// Web: a new search, mark filter or trash view starts the timeline and the lineage list again at their first
@@ -541,6 +566,7 @@ public final class LibraryModel {
         if errorText != nil { errorText = nil }
         do {
             let count = try await database.trashCount()
+            await loadModelCounts()
             if grouping == .description {
                 let host = PipelineHost(database: database)
                 let anchor = focusRequest.flatMap { $0.visit == groupAnchorVisit ? nil : $0 }

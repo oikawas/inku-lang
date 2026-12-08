@@ -38,7 +38,7 @@ public final class HistoryModel {
 
     /// Web `filtered`: a search or a mark narrows the strip, so none found is an answer, not an empty history.
     public var filtered: Bool {
-        library.starredOnly || library.revisionOnly || !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        library.starredOnly || library.revisionOnly || library.modelFilter != nil || !library.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The strip's empty tile now. `heldWorks` is whether the strip has held works since it appeared (Web `heldWorks`).

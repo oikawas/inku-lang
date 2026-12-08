@@ -1,3 +1,18 @@
+## 2026-12-08 ライブラリのモデルの絞り込み（I-773、Web v2.15.527 / Build 1603）
+
+Web の `LibraryModelFilterSelect.svelte`・`features/library/model-filter.ts` と Server の `persistence/model_filter.py` に揃え、ライブラリと履歴帯にモデルの絞り込みを足した。決まりは internal の swift の計画（library-model-filter-20261208）。
+
+- 一致：作品の `stage1_model` か `stage2_model` の前後の ` \t\r\n` を除いた値が、選んだ値のどれかと同じ。「モデルの記録なし」は両方が null か空。値と記録なしは OR、スター・推敲・検索とは AND。比べは SQL の `coalesce(trim(列, ' ' || char(9) || char(13) || char(10)), '')`（`LibraryModelFilter.valueSQL`）で、集計と絞り込みに同じ式を使う。Swift の側の空白も同じ 4 字（`LibraryModelFilter.blank`）。
+- 問い合わせ：`LibraryQuery.modelFilter`（`LibraryModelFilter`：`models`・`unrecorded`。値は空白を除き、空と重複を落とし、コードユニット順に並べる）。`InkuDatabase.libraryFilter` の推敲の隣、canvas の分岐の前に足すので、時系列・系譜のグループと中身・記述ごと・位置合わせ・通常の検索・canvas の検索（履歴帯）の全てに効く。
+- 集計：`InkuDatabase.libraryModelCounts()`（Server の `HistoryModelCounter.model_counts` の数え方）。ごみ箱を除く作品で、列ごとに値を出して UNION（1 作品が同じ値を両方に持てば 1 回、2 つの値を持てば両方に 1）。件数はほかの絞り込みに左右されない。記録なしは両方が空の作品の数。
+- 候補：`LibraryModelFilterChoice.choices`（Web の `modelFilterChoices`）。同じ表示名（`ModelNaming.displayName`＝core の `resolve_display`。空なら値そのもの）に解ける値を 1 つにまとめ、件数の多い順、同数は表示名の UTF-16 のコードユニット順、記録なしは 1 件以上ある時だけ最後。まとめた候補で 1 作品を 2 回数える偏りは Web と同じに残す。選んだ候補が一覧に無い時は件数 0 で末尾に足す（`shown`）。
+- 状態：`LibraryModel.modelFilter`（選んだ候補。値が変わると `changedFilter()`）。保存しない。ライブラリ（`AppModel.library`）と履歴帯（`HistoryModel.library`）はそれぞれの `LibraryModel` が持つ（スター・推敲と同じ）。候補の件数 `modelCounts` は、ライブラリの版（`libraryVersion`）が前の読みから動いた時に、一覧を読むたび・メニューが出た時・ポインタが乗った時に読み直す。
+- 部品：`LibraryModelFilterMenu`（`Views/LibraryModelFilterMenu.swift`）。Web の `<select>` に当たり、閉じた面は選んだ項の文（件数つき）を出し、絞り込み中は隣の絞り込みボタンと同じ選択の面（`LibraryGhostSurface(active:)`）。中は `Picker`（先頭「すべてのモデル」、候補は `historyModelFilterChoice`、件数は en-US の桁区切り）。読み上げの名は `historyModelFilterLabel`。吹き出しは `tooltipHistoryModelFilter`。
+  - macOS・iPad のライブラリ：推敲マークのみの後（`LibraryView`）。履歴帯：同じ位置（`HistoryStripView`）。iPhone：右上の「…」の `Menu` の中、推敲マークのみの後に `LibraryModelFilterPicker`（`.menu` の Picker。作者の答え）。
+  - 絞り込みが掛かっているかの判定（ライブラリの空の表示・「検索条件を解除」、履歴帯の `filtered`）にモデルの絞り込みも入れた。
+- 文言：Web の `historyModelFilterLabel`・`historyModelFilterAll`・`historyModelFilterChoice`・`tooltipHistoryModelFilter` を `apple/scripts/export-web-reference.mjs` で `ui-reference.json` に書き出した（Web product 3364bca1e。同じ書き出しで `settingsModelCostFree` も入った）。記録なしは既存の `historyDescriptionModelNoRecord`。吹き出しの表（`TooltipParityTable`）に HistoryManager.svelte:1099 と HistoryStrip.svelte:273 の 2 行を足し、208 か所になった。
+- 確かめ：`LibraryModelFilterTests`（空白・重複、集計、畳みと並び、記録なし、コードユニット順、選んだ候補の件数 0、スター・検索・ごみ箱との AND、canvas の検索、位置合わせ、系譜）、AppCheck の `--tooltips-leftovers-only`。
+
 ## 2026-12-07 描いた端末と build 番号・DB v19（段 3）
 
 Server の段 1（v2.15.521 / Build 1597）・Android の段 2 に揃え、作品に描いた端末と build 番号を残す。正本の決まりは internal の Server の計画（draw-platform-build-20261207）。

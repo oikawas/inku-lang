@@ -31,6 +31,9 @@
 // 2026-12-07 (Web Build 1595, 7a3c875b4): the status line's item icon (`StatusLineIcon.svelte:38`, its `title=` is
 // the item's word, which the icon replaces): 206 sites. One row for the component; Swift's is the shared metaField's
 // icon, named and with its bubble.
+// 2026-12-08 (Web Build 1603, 77439c965): the model filter's menu in the library (HistoryManager.svelte:1099) and in
+// the history strip (HistoryStrip.svelte:273), each a `Tooltip` round `LibraryModelFilterSelect`: 208 sites. Only
+// these two rows carry that commit's lines.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -112,6 +115,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "HistoryManager.svelte:1071", excluded: "単一利用者モードのWebは共有のみの絞り込みを出さない（daf6469d1）"),
     .init(web: "HistoryManager.svelte:1081", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryTrashView\""),
     .init(web: "HistoryManager.svelte:1089", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryMoveToTrash\""),
+    .init(web: "HistoryManager.svelte:1099", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryModelFilter\""),
     .init(web: "HistoryManager.svelte:1102", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryRestoreSelected\""),
     .init(web: "HistoryManager.svelte:1105", swift: "Views/LibraryView.swift", marker: "serverKey: \"tooltipHistoryPermanentDelete\""),
     .init(web: "HistoryManager.svelte:1130", swift: "Views/LibraryView.swift", marker: "webCopy(\"historySearchHint\""),
@@ -149,6 +153,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "HistoryManager.svelte:1516", swift: "Views/LibraryView.swift", marker: "serverKey: \"historyTrashItemTitle\""),
     .init(web: "HistoryManager.svelte:1526", swift: "Views/LibraryView.swift", marker: "serverKey: \"historyRestoreTitle\""),
     .init(web: "HistoryManager.svelte:1527", swift: "Views/LibraryView.swift", marker: "serverKey: \"historyPermanentDeleteTitle\""),
+    .init(web: "HistoryStrip.svelte:273", swift: "Views/HistoryStripView.swift", marker: "serverKey: \"tooltipHistoryModelFilter\""),
     .init(web: "HistoryStrip.svelte:303", swift: "Views/HistoryStripView.swift", marker: "collapsed ? \"historyExpand\" : \"historyCollapse\""),
     .init(web: "HistoryStrip.svelte:350", swift: "Views/HistoryStripView.swift", marker: "tooltipValue(mark)"),
     .init(web: "HistoryStrip.svelte:356", swift: "Views/HistoryStripView.swift", marker: "work.starred ? \"starOn\" : \"starOff\""),

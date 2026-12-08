@@ -134,6 +134,10 @@ import SwiftUI
         }
     }
 
+    private var modelNaming: ModelNaming {
+        ModelNaming(providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language)
+    }
+
     private var filters: some View {
         HStack(spacing: 4) {
             Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
@@ -143,6 +147,8 @@ import SwiftUI
             filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
                          isOn: Binding(get: { library.revisionOnly }, set: { library.revisionOnly = $0 }),
                          tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
+            LibraryModelFilterMenu(library: library, display: display, displayName: modelNaming.displayName)
+                .inkuTooltip(display.tooltip("選んだモデルを使った作品だけを表示します。", serverKey: "tooltipHistoryModelFilter"), placement: .bottom, wide: true)
         }
         .disabled(locked)
     }

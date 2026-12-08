@@ -1036,6 +1036,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.529 (2026-12-08 / Build 1605)
+
+- Server: the release checks pass again. Two unused imports go and one import moves to the top of its module (no change in behaviour). Tests: the v6 upgrade test's hand-made `history` table gains the `trashed` column every real database has, so the v14 model indexes (v2.15.527) can be built; a new test raises every registered v4 to v13 database to v14 with its works kept; the saijiki category test expects the process words' category (DDL 32).
+
 ## v2.15.528 (2026-12-08 / Build 1604)
 
 - Drawing defaults: a new user (one who has not saved drawing settings yet) now starts with ChatGPT Sol 6.2 (`chatgpt:gpt-6.2-sol`) on the describe, picture and both batch tabs, and the color catalog chosen from the description (`core/crates/inku-pipeline/data/release-defaults.json`). A user who has saved any setting is unchanged and keeps the previous defaults (NVIDIA gemma-4-31b-it and llama-3.2-90b-vision-instruct, the default color catalog fixed).

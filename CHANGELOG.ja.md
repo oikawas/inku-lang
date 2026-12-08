@@ -1051,6 +1051,10 @@ Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 to
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
 
+## v2.15.537 (2026-12-08 / Build 1613)
+
+- 共通 core：書く回と見比べ（読んで描くの `write_description_ddl`・`review_description_ddl`、画像の `write_image_ddl`・`review_image_ddl`）の system を、送り手の cache が読めるように送ります（頼む文の最適化 BI）。system は、最初の `# response_schema` の次の行（1 行の応答 schema）の終わりで切ります。Anthropic へは、その前置きを `cache_control`（5 分）の印を付けた 1 つ目の text block に、残り（見比べの節・聞き直しの節・プラグインの語の決まり）があれば印の無い 2 つ目の block にして送ります。これまでこの 4 段には印が無く、見比べは書く回の system を毎回そのまま送り直していました。ChatGPT でサインインの `prompt_cache_key` は、同じ前置きと応答 schema の digest にし、同じ作品の書く回・見比べ・聞き直しが同じ鍵を持ちます（プラグインの語の無い最初の書く回の鍵は前と同じです）。2 つの block をつなぐと元の system と一字同じで、送る schema・message、保存の形、`prompt_digest` は変わりません。Gemini（gemma）への送り方は変えません。共通の wire の試験データ（`server/tests/data/provider-wire-cases.json`・`core/crates/inku-pipeline/tests/data/i756-wire-baseline.json`）に、書く回・見比べの要求の形の短い見本（読みあり・なしの頭、1 行の schema の節、その後ろの見比べ・聞き直し・プラグインの語の節、構図なし、画像の 2 段、en）を足し、Server・Android・macOS の試験が同じ行を読みます。本物の system が同じに切れる事は、core の試験が全ての組で確かめます。
+
 ## v2.15.536 (2026-12-08 / Build 1612)
 
 - 共通の core・Server・Web・Android・macOS・iPhone：配色の段（`choose_colors`）の頼む文の本文（message）を短くしました。楽譜の層の表から接する層の欄（`neighbors`）を外しました（接する組は D3 の組が全て示し、ほかの法則は欄を読みません）。色を替えられない層（記述が色を言った層・情景の語・色の欄の無い物の語）は、見出し「## 色を替えられない層（記述の色・情景の語）」と欄の名の行を持つ別の表にし、番号・形・色・面積・差・彩度・理由（`stated` か `plugin`）だけを示します。D3 の組は、強い色の層ごとに隣の層をまとめて示し（例 `21-20,22,23／23-21,22`）、答えには今までどおり 1 組（`"21-20"`）で書くよう添えます。組の集まりは確かめと同じで、一つも変わりません。記述から描く道の「## 層の物」は、層ごとの行を物ごとの 1 行（`- 物 2（…）: layer 33,34`）にしました。5173 の配色の記録 444 件を記録の入力から組み直して測ると、本文の字数は中央値 5,334 → 4,650、p90 17,564 → 11,242、最大 42,000 → 21,792、20,000 字を超える件数は 27 → 1 になりました（LLM は使っていません）。system・答えの形・確かめ（`colors_response_schema`）・送る schema は変わらず、配色の段の `prompt_digest` は変わります。描いた画、描画エンジン・DDL・DDL エンジンの版、保存の形は変わりません。

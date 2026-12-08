@@ -80,8 +80,8 @@ final class ProviderWireMigrationChecks: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(counts, ["requests": 251, "text_requests": 81, "responses": 97])
-        print("Shared provider wire rows checked: requests=251, text=81, responses=97, body/auth/budget/countTokens; synthetic KEY only, HTTP=0")
+        XCTAssertEqual(counts, ["requests": 262, "text_requests": 81, "responses": 97])
+        print("Shared provider wire rows checked: requests=262, text=81, responses=97, body/auth/budget/countTokens; synthetic KEY only, HTTP=0")
     }
 
     func testCaptureSwiftWireInventory() throws {

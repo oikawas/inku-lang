@@ -297,6 +297,10 @@ fn malformed(kind: &str) -> Vec<(String, Value)> {
 /// the schema, which every request of one stage and language shares (the laws
 /// and colors requests since v2). In the efficiency send of 2026-10-25 the
 /// plan then read most of those requests' shared part from its cache.
+/// A writing or review stage's digest is of its system text's shared front
+/// only ([`super::cached_front_end`]; prompt optimisation BI, 2026-12-08), so
+/// a work's writing, its review and the requests asked again go to the same
+/// cache. A first writing request without plugins keeps the key it had.
 fn cache_key(system: &str, schema: &Value) -> String {
     let digest = Sha256::new()
         .chain_update(system.as_bytes())
@@ -328,6 +332,9 @@ pub(super) fn pipeline_request<T: AsRef<str>>(
         .ok_or_else(|| Refusal::invalid("prompt.response_schema is required"))?;
     let message = field("message")?;
     let system = field("system")?;
+    let front = as_str(get(prompt, "action_name"))
+        .and_then(|action_name| super::cached_front_end(system, action_name))
+        .map_or(system, |end| &system[..end]);
     let content = if images.is_empty() {
         string(message)
     } else {
@@ -372,7 +379,7 @@ pub(super) fn pipeline_request<T: AsRef<str>>(
         ),
         ("tool_choice", string("required")),
         ("parallel_tool_calls", Value::Bool(false)),
-        ("prompt_cache_key", string(&cache_key(system, schema))),
+        ("prompt_cache_key", string(&cache_key(front, schema))),
     ]);
     Ok(request_answer(&body, &Limits::for_answer(answer_limit)))
 }

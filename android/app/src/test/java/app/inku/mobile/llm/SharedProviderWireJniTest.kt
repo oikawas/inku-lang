@@ -106,7 +106,7 @@ class SharedProviderWireJniTest {
     }
 
     @Test
-    fun allPipelineRequestsMatchServerWireBytes() = requests("requests", 251)
+    fun allPipelineRequestsMatchServerWireBytes() = requests("requests", 267)
 
     @Test
     fun allTextRequestsMatchServerWireBytes() = requests("text_requests", 81)
@@ -169,7 +169,7 @@ class SharedProviderWireJniTest {
     @Test
     fun allChatGptRowsMatchServer() {
         val rows = requireNotNull(cases["chatgpt"])
-        assertEquals(187, rows.size)
+        assertEquals(195, rows.size)
         val actions = mutableMapOf<String, Int>()
         for ((index, item) in rows.withIndex()) {
             val row = item.row
@@ -187,7 +187,7 @@ class SharedProviderWireJniTest {
             }
         }
         // Step 6: a host sends the general names; the parts' rows (`catalog`, `models_request`) are the core's own.
-        assertEquals(mapOf("sign_in_request" to 9, "sign_in_vision_request" to 9, "sign_in_stream" to 59,
+        assertEquals(mapOf("sign_in_request" to 17, "sign_in_vision_request" to 9, "sign_in_stream" to 59,
             "sign_in_error" to 11, "sign_in_failure" to 75, "sign_in_transport" to 3), actions)
     }
 

@@ -559,17 +559,62 @@ fn anthropic_tool(model: &str, action_name: &str, schema: &Value) -> Value {
 /// new entry each time.
 const CACHED_ACTIONS: [&str; 3] = ["choose_laws", "choose_colors", "compose_description"];
 
+/// The writing and review stages (prompt optimisation BI, 2026-12-08): the
+/// review's system text is the writing's, its schema line included, with the
+/// review's section after it, and a request asked again, or one offering
+/// plugins, adds its section after that line too. The part up to the end of
+/// that line is the same for every request of one work and, with the same
+/// reading, kotei and thesis settings, for every work.
+const PREFIX_CACHED_ACTIONS: [&str; 4] = [
+    "write_description_ddl",
+    "review_description_ddl",
+    "write_image_ddl",
+    "review_image_ddl",
+];
+
+/// The line the schema section of a system text starts with
+/// (`prompts::schema_section`); the schema's JSON follows on one line.
+const SCHEMA_HEAD: &str = "\n# response_schema\n";
+
+/// Where the shared front of a writing or review stage's system text ends: at
+/// the end of the line after the first `\n# response_schema\n` (the schema's
+/// JSON, which `serde_json` writes on one line), or at the end of the text
+/// when that line is the last. `None` for another stage, and for a text
+/// without that head, which is sent as before.
+pub(crate) fn cached_front_end(system: &str, action_name: &str) -> Option<usize> {
+    if !PREFIX_CACHED_ACTIONS.contains(&action_name) {
+        return None;
+    }
+    let start = system.find(SCHEMA_HEAD)? + SCHEMA_HEAD.len();
+    Some(
+        system[start..]
+            .find('\n')
+            .map_or(system.len(), |line| start + line),
+    )
+}
+
 /// Anthropic's system: the text, as one block the cache keeps for the stages
-/// that send the same system text and schema to every work.
+/// that send the same system text and schema to every work. A writing or
+/// review stage's text is cut at the end of its shared front
+/// ([`cached_front_end`]): the front is a block the cache keeps, and the rest,
+/// when there is any, a second block without the mark. The blocks joined are
+/// the text, character for character.
 fn anthropic_system(system: &str, action_name: &str) -> Value {
+    let block = |text: &str, marked: bool| {
+        object(vec![("type", string("text")), ("text", string(text))]).then_member(
+            marked.then(|| ("cache_control", object(vec![("type", string("ephemeral"))]))),
+        )
+    };
     if CACHED_ACTIONS.contains(&action_name) {
-        Value::Array(vec![object(vec![
-            ("type", string("text")),
-            ("text", string(system)),
-            ("cache_control", object(vec![("type", string("ephemeral"))])),
-        ])])
-    } else {
-        string(system)
+        return Value::Array(vec![block(system, true)]);
+    }
+    match cached_front_end(system, action_name) {
+        Some(end) if end < system.len() => Value::Array(vec![
+            block(&system[..end], true),
+            block(&system[end..], false),
+        ]),
+        Some(_) => Value::Array(vec![block(system, true)]),
+        None => string(system),
     }
 }
 
@@ -2851,7 +2896,7 @@ mod tests {
         for row in cases()["chatgpt"].as_array().unwrap() {
             rows.push(row["request"].clone());
         }
-        assert_eq!(rows.len(), 205);
+        assert_eq!(rows.len(), 213);
         let catalog =
             |request: &serde_json::Value| request["schema"] == "inku.model-catalog-request.v1";
         let public = |request: &serde_json::Value| -> Vec<u8> {
@@ -3044,9 +3089,10 @@ mod tests {
     fn every_shared_pipeline_request_is_written_as_server_wrote_it() {
         // 246 rows as Server wrote them, and the laws and colors stages' two
         // Anthropic rows the core wrote when it marked their system text for
-        // the cache (2026-10-25), and the three reduced-thinking rows of
-        // 2026-11-27.
-        assert_eq!(check_requests("requests"), 251);
+        // the cache (2026-10-25), the three reduced-thinking rows of
+        // 2026-11-27, and the writing and review stages' 16 rows whose system
+        // text is cut at its schema line (2026-12-08).
+        assert_eq!(check_requests("requests"), 267);
     }
 
     #[test]
@@ -3218,7 +3264,7 @@ mod tests {
             }
             compared += 1;
         }
-        assert_eq!(compared, 187);
+        assert_eq!(compared, 195);
     }
 
     /// Step 6: the rows of the parts no host sends answer as before, asked
@@ -3560,7 +3606,8 @@ mod tests {
 
     /// A read-and-draw composition's system text and schema are the same for
     /// every work, so Anthropic is asked to keep them, as the laws' and the
-    /// colors' are; the writing request's are not marked (2026-10-26).
+    /// colors' are (2026-10-26). A writing request's text without a schema
+    /// section is sent as before (the cut of 2026-12-08 needs that section).
     #[test]
     fn the_composition_of_a_description_is_kept_in_anthropics_cache() {
         let system = |action_name: &str| {
@@ -3607,6 +3654,72 @@ mod tests {
         assert!(
             shared.starts_with("inku-") && shared.len() == 21,
             "{shared}"
+        );
+    }
+
+    /// Prompt optimisation BI (2026-12-08): a writing or review stage's system
+    /// text is cut at the end of the line after `# response_schema`. Anthropic
+    /// keeps the front in its cache and gets the rest as a second block; the
+    /// blocks joined are the text. The ChatGPT key is the front's, so the
+    /// writing, its review and the requests asked again share it, and a first
+    /// writing request keeps the key it had.
+    #[test]
+    fn a_writing_requests_front_is_cut_at_its_schema_line() {
+        let front = "rules\n\nReturn JSON.\n# response_schema\n{\"type\":\"object\"}";
+        let review = format!("{front}\n\n# Compare and correct\nlook");
+        let again = format!("{front}\n\nfeedback\n# response_schema\nnot the schema");
+        let request = |kind: &str, system: &str, action_name: &str| {
+            let prompt = serde_json::json!({"system": system, "message": "m", "action_name": action_name,
+                "response_schema": {"type": "object"}});
+            ask(&if kind == "chatgpt" {
+                serde_json::json!({"action": "sign_in_request", "service": "chatgpt", "model": "m",
+                    "answer_limit": 65536, "prompt": prompt})
+            } else {
+                serde_json::json!({"action": "pipeline_request",
+                    "connection": {"id": "x", "kind": "anthropic", "base_url": "https://api.anthropic.com"},
+                    "model": "m", "prompt": prompt, "max_tokens": 64})
+            })
+        };
+        let mark = serde_json::json!({"type": "ephemeral"});
+        for action_name in PREFIX_CACHED_ACTIONS {
+            let system =
+                |text: &str| sent_body(&request("anthropic", text, action_name))["system"].clone();
+            assert_eq!(
+                system(front),
+                serde_json::json!([{"type": "text", "text": front, "cache_control": mark}])
+            );
+            for text in [review.as_str(), again.as_str()] {
+                let blocks = system(text);
+                assert_eq!(
+                    blocks,
+                    serde_json::json!([{"type": "text", "text": front, "cache_control": mark},
+                                       {"type": "text", "text": &text[front.len()..]}]),
+                    "{action_name}"
+                );
+            }
+            let key = |text: &str| {
+                sent_body(&request("chatgpt", text, action_name))["prompt_cache_key"].clone()
+            };
+            assert_eq!(key(&review), key(front), "{action_name}");
+            assert_eq!(key(&again), key(front), "{action_name}");
+            // The front of a first writing request is its whole text: the key
+            // it had before the cut.
+            assert_eq!(
+                key(front),
+                sent_body(&request("chatgpt", front, "generate_sketch"))["prompt_cache_key"]
+            );
+        }
+        // Another stage, and a text without the schema's head, are sent whole.
+        for (text, action_name) in [
+            (review.as_str(), "read_description"),
+            ("rules", "write_description_ddl"),
+        ] {
+            let body = sent_body(&request("anthropic", text, action_name));
+            assert_eq!(body["system"], serde_json::json!(text), "{action_name}");
+        }
+        assert_ne!(
+            sent_body(&request("chatgpt", &review, "read_description"))["prompt_cache_key"],
+            sent_body(&request("chatgpt", front, "read_description"))["prompt_cache_key"]
         );
     }
 

@@ -47,8 +47,9 @@ def _built(row: dict) -> dict:
 
 # 246 requests as Server wrote them, and the laws and color stages' two Anthropic
 # rows the core wrote when it marked their system text for the cache (2026-10-25),
-# and the three reduced-thinking rows (2026-11-27).
-@pytest.mark.parametrize(("section", "rows"), [("requests", 251), ("text_requests", 81)])
+# the three reduced-thinking rows (2026-11-27), and the writing and review
+# stages' 16 rows whose system text is cut at its schema line (2026-12-08).
+@pytest.mark.parametrize(("section", "rows"), [("requests", 267), ("text_requests", 81)])
 def test_every_shared_request_is_written_as_server_wrote_it(section, rows):
     compared = 0
     for row in CASES[section]:
@@ -108,7 +109,7 @@ def test_the_pipeline_transport_sends_the_bytes_server_sent(monkeypatch):
         headers = {name: value for name, value in sent[0].headers.items() if name not in _CLIENT_HEADERS}
         assert headers == row["expect"]["headers"], row["why"]
         compared += 1
-    assert compared == 225
+    assert compared == 241
 
 
 def test_every_shared_response_is_read_as_server_read_it():
@@ -209,5 +210,5 @@ def test_every_shared_chatgpt_row_goes_through_servers_transport_as_it_did():
             # their rows are the core's (sign-in-part-cases.json).
             raise AssertionError(f"a row the Server does not send: {row['request']['action']}")
         compared[action] += 1
-    assert dict(compared) == {"request": 9, "vision_request": 9, "stream": 59,
+    assert dict(compared) == {"request": 17, "vision_request": 9, "stream": 59,
                               "error": 11, "failure": 75, "transport": 3}

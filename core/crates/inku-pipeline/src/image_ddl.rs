@@ -635,7 +635,29 @@ pub struct ImageDdlCheck {
     /// again. Not part of the answer.
     #[serde(skip)]
     pub(crate) stopping: Option<Vec<(String, String)>>,
+    /// For each problem, in the order of `problems`, the words the compiler
+    /// could not read on its line (an `unresolved_clause` hole's or an
+    /// `upstream_unknown` diagnostic's, as `hole_completion::unread_words`
+    /// finds them, in source order and each word once; the prompt
+    /// optimisation S2, 2026-12-08). The problems
+    /// themselves, and so their count in a round's record, do not change.
+    /// Not part of the answer.
+    #[serde(skip)]
+    pub(crate) unread: Vec<Vec<String>>,
 }
+
+impl ImageDdlCheck {
+    /// The words the compiler could not read on each problem's line, in the
+    /// order of `problems` (empty for a problem without any).
+    #[must_use]
+    pub fn unread(&self) -> &[Vec<String>] {
+        &self.unread
+    }
+}
+
+/// The kinds of finding whose line is given the words the compiler could
+/// not read inside it.
+const UNREAD_KINDS: [&str; 2] = ["unresolved_clause", "upstream_unknown"];
 
 /// Failures of the image functions that compile or draw a candidate.
 #[derive(Debug)]
@@ -687,16 +709,29 @@ pub(crate) fn check_image_document_with_compilation(
     result: &inku_ddl::CompilerResourceExecutionResult,
 ) -> Result<ImageDdlCheck, ImageDdlError> {
     let source = document.source();
-    let mut found: Vec<(Option<SourceSpan>, String)> = Vec::new();
+    // Each finding with where the words the compiler could not read inside
+    // it stand (the prompt optimisation S2, 2026-12-08).
+    let mut found: Vec<(Option<SourceSpan>, String, Vec<SourceSpan>)> = Vec::new();
     let compilation = result.compilation();
+    let unread_in = |kind: &str, span: SourceSpan| {
+        if UNREAD_KINDS.contains(&kind) {
+            crate::hole_completion::unread_spans(compilation, span)
+        } else {
+            Vec::new()
+        }
+    };
     for hole in &compilation.holes {
-        found.push((Some(hole.span), hole.kind.clone()));
+        found.push((
+            Some(hole.span),
+            hole.kind.clone(),
+            unread_in(&hole.kind, hole.allowed_span),
+        ));
     }
     for conflict in &compilation.conflicts {
-        found.push((conflict.span, conflict.kind.clone()));
+        found.push((conflict.span, conflict.kind.clone(), Vec::new()));
     }
     for blocking in &compilation.blocking_diagnostics {
-        found.push((blocking.span, blocking.kind.clone()));
+        found.push((blocking.span, blocking.kind.clone(), Vec::new()));
     }
     let mut unspanned_stop = None;
     for diagnostic in result.upstream_diagnostics() {
@@ -708,7 +743,11 @@ pub(crate) fn check_image_document_with_compilation(
         {
             unspanned_stop = Some(diagnostic.reason.clone());
         } else {
-            found.push((diagnostic.span, diagnostic.reason.clone()));
+            let words = diagnostic
+                .span
+                .map(|span| unread_in(&diagnostic.reason, span))
+                .unwrap_or_default();
+            found.push((diagnostic.span, diagnostic.reason.clone(), words));
         }
     }
     for diagnostic in result.downstream_diagnostics() {
@@ -721,6 +760,7 @@ pub(crate) fn check_image_document_with_compilation(
         found.push((
             owner_span(&diagnostic.owner),
             variant_name(&format!("{:?}", diagnostic.reason)),
+            Vec::new(),
         ));
     }
     let instruction_span = |index: usize| {
@@ -737,15 +777,26 @@ pub(crate) fn check_image_document_with_compilation(
             } => instruction_span(source_instruction_index),
             _ => None,
         };
-        found.push((span, "resource_limit".to_owned()));
+        found.push((span, "resource_limit".to_owned(), Vec::new()));
     }
     if result.failure().is_some() {
-        found.push((None, "resource_limit".to_owned()));
+        found.push((None, "resource_limit".to_owned(), Vec::new()));
     }
     let mut problems: Vec<ImageDdlProblem> = Vec::new();
-    let mut add = |problem: ImageDdlProblem| {
-        if !problems.contains(&problem) {
-            problems.push(problem);
+    let mut problem_unread: Vec<Vec<SourceSpan>> = Vec::new();
+    let mut add = |problem: ImageDdlProblem, words: &[SourceSpan]| {
+        let index = match problems.iter().position(|known| known == &problem) {
+            Some(index) => index,
+            None => {
+                problems.push(problem);
+                problem_unread.push(Vec::new());
+                problems.len() - 1
+            }
+        };
+        for word in words {
+            if !problem_unread[index].contains(word) {
+                problem_unread[index].push(*word);
+            }
         }
     };
     let mut stopping = None;
@@ -755,25 +806,53 @@ pub(crate) fn check_image_document_with_compilation(
         // stop a compile alone are named instead.
         let lines = stopping_lines(document, definitions, compiler)?;
         if lines.is_empty() {
-            add(ImageDdlProblem {
-                line: String::new(),
-                kind: reason,
-            });
+            add(
+                ImageDdlProblem {
+                    line: String::new(),
+                    kind: reason,
+                },
+                &[],
+            );
         }
         for (line, kind) in &lines {
-            add(ImageDdlProblem {
-                line: line.clone(),
-                kind: kind.clone(),
-            });
+            add(
+                ImageDdlProblem {
+                    line: line.clone(),
+                    kind: kind.clone(),
+                },
+                &[],
+            );
         }
         stopping = Some(lines);
     }
-    for (span, kind) in found {
-        add(ImageDdlProblem {
-            line: span.map_or_else(String::new, |span| line_at(source, span)),
-            kind,
-        });
+    for (span, kind, words) in found {
+        add(
+            ImageDdlProblem {
+                line: span.map_or_else(String::new, |span| line_at(source, span)),
+                kind,
+            },
+            &words,
+        );
     }
+    for words in &mut problem_unread {
+        words.sort_by_key(|word| (word.start_byte, word.end_byte));
+    }
+    // A word unread in two places of a line is named once.
+    let compiled = compilation.document.source();
+    let unread = problem_unread
+        .iter()
+        .map(|words| {
+            let mut named: Vec<String> = Vec::new();
+            for word in words {
+                if let Some(text) = compiled.get(word.start_byte..word.end_byte)
+                    && !named.iter().any(|known| known == text)
+                {
+                    named.push(text.to_owned());
+                }
+            }
+            named
+        })
+        .collect();
     let score = result.score();
     let instructions = score.map_or(0, |score| score.instructions.len());
     let ground = score.is_some_and(
@@ -784,6 +863,7 @@ pub(crate) fn check_image_document_with_compilation(
         instructions,
         drawable: instructions > 0 || ground,
         stopping,
+        unread,
     })
 }
 
@@ -920,16 +1000,19 @@ pub fn with_image_ddl_feedback(
         ResolvedInstructionLanguage::Ja => FEEDBACK_JA,
         ResolvedInstructionLanguage::En => FEEDBACK_EN,
     };
-    with_feedback(prompt, rejected_ddl, problems, limits, feedback, hint)
+    with_feedback(prompt, rejected_ddl, problems, &[], limits, feedback, hint)
 }
 
 /// [`with_image_ddl_feedback`] with the section the system text gains and the
 /// hint each kind of finding is given, for the requests that write from a
-/// description too.
+/// description too. `unread` gives, in the order of `problems`, the words to
+/// name on each line ([`ImageDdlCheck::unread`]); a problem without any, or
+/// past its end, has no `unread` field.
 pub(crate) fn with_feedback(
     mut prompt: LlmPrompt,
     rejected_ddl: &str,
     problems: &[ImageDdlProblem],
+    unread: &[Vec<String>],
     limits: PromptLimits,
     section: &str,
     hint: fn(&str, ResolvedInstructionLanguage) -> &'static str,
@@ -940,11 +1023,7 @@ pub(crate) fn with_feedback(
     let language = prompt.instruction_language;
     let feedback = json!({
         "rejected_ddl": rejected_ddl,
-        "problems": problems.iter().map(|problem| json!({
-            "line": problem.line,
-            "kind": problem.kind,
-            "hint": hint(&problem.kind, language),
-        })).collect::<Vec<_>>(),
+        "problems": feedback_problems(problems, unread, language, hint),
     });
     require_within(
         "compiler_feedback",
@@ -960,6 +1039,32 @@ pub(crate) fn with_feedback(
     let schema_text =
         serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;
     Ok(hash_prompt(prompt, &schema_text))
+}
+
+/// The items of `compiler_feedback.problems`: each line, its kind and hint,
+/// and the words the compiler could not read on it (`unread`) when it has
+/// any.
+pub(crate) fn feedback_problems(
+    problems: &[ImageDdlProblem],
+    unread: &[Vec<String>],
+    language: ResolvedInstructionLanguage,
+    hint: fn(&str, ResolvedInstructionLanguage) -> &'static str,
+) -> Vec<Value> {
+    problems
+        .iter()
+        .enumerate()
+        .map(|(index, problem)| {
+            let mut item = json!({
+                "line": problem.line,
+                "kind": problem.kind,
+                "hint": hint(&problem.kind, language),
+            });
+            if let Some(words) = unread.get(index).filter(|words| !words.is_empty()) {
+                item["unread"] = json!(words);
+            }
+            item
+        })
+        .collect()
 }
 
 fn hint(kind: &str, language: ResolvedInstructionLanguage) -> &'static str {
@@ -1295,6 +1400,38 @@ pub(crate) mod tests {
             ]
         );
         assert!(check.drawable);
+        // The words the compiler could not read on each problem's line, in
+        // the order of the problems (the prompt optimisation S2,
+        // 2026-12-08). They are not part of the answer.
+        assert_eq!(check.unread(), [vec!["中くらいの".to_owned()], Vec::new()]);
+        assert!(
+            serde_json::to_value(&check)
+                .unwrap()
+                .get("unread")
+                .is_none()
+        );
+    }
+
+    /// A clause that is not a hole is named by its upstream diagnostic; the
+    /// words unread inside it are given too (S0b of the prompt optimisation,
+    /// 2026-12-08: a P14 answer of gemma-4-31b-it on 5173).
+    #[test]
+    fn an_upstream_unknown_line_is_given_its_unread_words() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let line = "画面の横0.1から横0.1、縦0.3から縦0.633333まで、黒の細いペンの実線を1本引く。";
+        let source = image_ddl_source(
+            &format!("画面の横0.3、縦0.7の位置に、直径0.1の黄の塗りの円を1個置く。\n{line}"),
+            w003(),
+            ja,
+        );
+        let check = check_image_ddl(&source, ja, &a4_compiler()).unwrap();
+        let index = check
+            .problems
+            .iter()
+            .position(|problem| problem.line == line && problem.kind == "upstream_unknown")
+            .unwrap_or_else(|| panic!("{:?}", check.problems));
+        assert_eq!(check.unread().len(), check.problems.len());
+        assert_eq!(check.unread()[index], ["から", "まで"]);
     }
 
     #[test]

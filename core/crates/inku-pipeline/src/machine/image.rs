@@ -502,6 +502,13 @@ mod tests {
         let message: Value =
             serde_json::from_str(action.payload["prompt"]["message"].as_str().unwrap()).unwrap();
         assert_eq!(message["compiler_feedback"]["problems"][0]["line"], UNREAD);
+        // The image tab does not name the unread words (the prompt
+        // optimisation S2 changes the description's requests only).
+        assert!(
+            message["compiler_feedback"]["problems"][0]
+                .get("unread")
+                .is_none()
+        );
         assert!(state.provider_attempt().unwrap().unwrap().asked_again);
         assert!(state.image_fallback.is_some());
 

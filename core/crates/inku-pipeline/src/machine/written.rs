@@ -564,6 +564,7 @@ impl PipelineSnapshot {
                         prompt,
                         &candidate.source,
                         &check.problems,
+                        check.unread(),
                         things,
                         read,
                         limits,
@@ -573,6 +574,7 @@ impl PipelineSnapshot {
                         prompt,
                         &candidate.source,
                         &check.problems,
+                        check.unread(),
                         read,
                         limits,
                     )

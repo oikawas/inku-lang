@@ -42,10 +42,24 @@ pub(crate) fn without_repeated_sentence_end(
 /// stage 3, 2026-10-06): a completion told which words were unread can rewrite
 /// them instead of copying them.
 pub(crate) fn unread_words(compilation: &TypedDdlCompilation, span: SourceSpan) -> Vec<String> {
+    let source = compilation.document.source();
+    unread_spans(compilation, span)
+        .into_iter()
+        .filter_map(|word| {
+            source
+                .get(word.start_byte..word.end_byte)
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+/// Where the words of [`unread_words`] stand, in source order, so the words
+/// of two findings on one line can be joined without repeating one (the
+/// prompt optimisation S2, 2026-12-08).
+pub(crate) fn unread_spans(compilation: &TypedDdlCompilation, span: SourceSpan) -> Vec<SourceSpan> {
     let Some(semantic) = &compilation.semantic_document else {
         return vec![];
     };
-    let source = compilation.document.source();
     semantic
         .instruction_association
         .association
@@ -57,9 +71,7 @@ pub(crate) fn unread_words(compilation: &TypedDdlCompilation, span: SourceSpan) 
             inku_ddl::ClauseAtom::UnresolvedDiagnostic(diagnostic)
                 if !diagnostic.recognized && contains(span, diagnostic.span) =>
             {
-                source
-                    .get(diagnostic.span.start_byte..diagnostic.span.end_byte)
-                    .map(str::to_owned)
+                Some(diagnostic.span)
             }
             _ => None,
         })

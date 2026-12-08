@@ -1243,8 +1243,26 @@ mod tests {
             message(&state)["compiler_feedback"]["problems"][0]["line"],
             UNREAD
         );
+        // The words the compiler could not read on the line are named beside
+        // it (the prompt optimisation S2, 2026-12-08); the round still counts
+        // one problem.
+        assert_eq!(
+            message(&state)["compiler_feedback"]["problems"][0]["unread"],
+            json!(["中くらいの"])
+        );
+        assert_eq!(
+            message(&state)["compiler_feedback"]["problems"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
         let system = prompt(&state)["system"].as_str().unwrap();
         assert!(system.contains("記述と読みの内容を保ったまま"), "{system}");
+        assert!(
+            system.contains("problems の項が unread を持つ時は"),
+            "{system}"
+        );
         let state = write(&state, &format!("{GOOD}\n{UNREAD}")).snapshot;
         assert_eq!(
             committed_source(&state),

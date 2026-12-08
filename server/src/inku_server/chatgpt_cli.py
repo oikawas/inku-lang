@@ -28,8 +28,10 @@ def _local_gate(request: dict) -> None:
 def serve_api(host: str, port: int, *, self_hosted: bool) -> None:
     configure_startup(host, port, self_hosted=self_hosted)
     import uvicorn
+    from .logging_setup import configure_console_logging, configure_logging
+    # Before the api import, so its import-time INFO lines reach the handlers.
+    configure_console_logging()
     from .api import app
-    from .logging_setup import configure_logging
     configure_logging()
     uvicorn.run(app, host=host, port=port, workers=1, reload=False)
 

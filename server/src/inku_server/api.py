@@ -360,8 +360,9 @@ app.include_router(description.router, tags=["Descriptions"])
 def main() -> None:
     import uvicorn
 
-    from .logging_setup import configure_logging
+    from .logging_setup import configure_console_logging, configure_logging
 
+    configure_console_logging()
     # The stored policy is executed here, not copied into systemd by an operator.
     configure_logging()
 

@@ -39,6 +39,10 @@ _FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 
 _installed: TimedRotatingFileHandler | None = None
 
+# Libraries that log every outbound request at INFO (httpx writes the full URL).
+# They stay at WARNING so raising the root to INFO does not flood the log.
+_QUIET_LOGGERS = ("httpx", "httpcore")
+
 
 def log_dir() -> Path:
     """Where the app writes its own log files.
@@ -85,6 +89,32 @@ def build_file_handler(settings: dict) -> TimedRotatingFileHandler | None:
     return handler
 
 
+def configure_console_logging() -> None:
+    """Raise the root to INFO and attach the stream handler.
+
+    Needs nothing from the DB, so the entry points call it before importing
+    `inku_server.api`: the INFO lines that module writes at import time (PNG
+    rasterizer, history normalization) would otherwise fall to Python's
+    last-resort handler, which drops everything below WARNING.
+
+    The root starts at WARNING, not NOTSET, so only that default is raised; an
+    operator who already chose a finer level (DEBUG) keeps it.
+    """
+    root = logging.getLogger()
+    if root.level in (logging.NOTSET, logging.WARNING):
+        root.setLevel(logging.INFO)
+
+    if not any(isinstance(h, logging.StreamHandler) for h in root.handlers):
+        stream = logging.StreamHandler()
+        stream.setFormatter(logging.Formatter(_FORMAT))
+        root.addHandler(stream)
+
+    for name in _QUIET_LOGGERS:
+        quiet = logging.getLogger(name)
+        if quiet.level == logging.NOTSET:
+            quiet.setLevel(logging.WARNING)
+
+
 def configure_logging(settings: dict | None = None) -> TimedRotatingFileHandler | None:
     """Attach the file handler described by the stored policy.
 
@@ -100,13 +130,7 @@ def configure_logging(settings: dict | None = None) -> TimedRotatingFileHandler 
         settings = db.get_log_retention_settings()
 
     root = logging.getLogger()
-    if root.level == logging.NOTSET:
-        root.setLevel(logging.INFO)
-
-    if not any(isinstance(h, logging.StreamHandler) for h in root.handlers):
-        stream = logging.StreamHandler()
-        stream.setFormatter(logging.Formatter(_FORMAT))
-        root.addHandler(stream)
+    configure_console_logging()
 
     if _installed is not None:
         root.removeHandler(_installed)

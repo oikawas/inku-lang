@@ -581,13 +581,28 @@ struct CreationView: View {
                 }
             }
             if let work = workspaceWork {
-                DisclosureGroup(isExpanded: $phoneConditionsOpen) {
-                    metaStrip(work, named: false).frame(maxWidth: .infinity, alignment: .leading)
-                } label: {
-                    Text(display.webCopy("displayedWorkConditions", "表示中作品の条件")).inkuFont(11).foregroundStyle(.secondary)
+                // The conditions' fold is a row of its own so that its right end can hold the title and thesis
+                // button (author 2026-12-08: "the conditions row's right end"; Web keeps it at the strip's right end).
+                HStack(spacing: 8) {
+                    Button { phoneConditionsOpen.toggle() } label: {
+                        HStack(spacing: 6) {
+                            Text(display.webCopy("displayedWorkConditions", "表示中作品の条件")).inkuFont(11).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").inkuFont(11).foregroundStyle(.tertiary)
+                                .rotationEffect(.degrees(phoneConditionsOpen ? 90 : 0))
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(display.localized(phoneConditionsOpen ? "展開中" : "折りたたみ中"))
+                    workHeaderToggle
                 }
-                WorkTitleLine(model: model, work: work)
-                CompositionThesisLine(model: model, work: work)
+                if phoneConditionsOpen { metaStrip(work, named: false).frame(maxWidth: .infinity, alignment: .leading) }
+                // The canvas keeps its 40 % (author 2026-12-08); folded lines give their height to the input below.
+                if !workHeaderCollapsed {
+                    WorkTitleLine(model: model, work: work)
+                    CompositionThesisLine(model: model, work: work)
+                }
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
@@ -1316,6 +1331,20 @@ struct CreationView: View {
                               pending: nodeID != nil && depth == nil, maximum: depth?.maximum, current: depth?.current)
     }
 
+    /// Web `panelFoldSettings.workHeaderCollapsed` (`inku-work-header-collapsed`): kept in interface.json, open by default.
+    private var workHeaderCollapsed: Bool { display.preferences.workHeaderCollapsed ?? false }
+
+    /// Web `.work-header-toggle` (Build 1608): the history strip's icons in its 28 x 24 face, folding the title and
+    /// thesis lines together.
+    private var workHeaderToggle: some View {
+        Button { display.preferences.workHeaderCollapsed = !workHeaderCollapsed } label: {
+            InkuIcon(name: workHeaderCollapsed ? .historyExpand : .historyCollapse)
+        }
+        .buttonStyle(LibraryGhostButtonStyle(minWidth: 28, minHeight: 24, horizontalPadding: 0))
+        .accessibilityLabel(display.webCopy(workHeaderCollapsed ? "workHeaderExpand" : "workHeaderCollapse", workHeaderCollapsed ? "作品名と命題を表示" : "作品名と命題を仕舞う"))
+        .inkuTooltip(display.tooltipValue(display.webCopy(workHeaderCollapsed ? "workHeaderExpand" : "workHeaderCollapse", workHeaderCollapsed ? "作品名と命題を表示" : "作品名と命題を仕舞う")))
+    }
+
     /// The conditions share the tabs' row above 45em, and wrap below it on narrow panels.
     private var tabsRow: some View {
         let scale = display.preferences.textScale
@@ -1337,6 +1366,11 @@ struct CreationView: View {
                     Rectangle().fill(InkuColor.border).frame(width: 1).padding(.vertical, 5).padding(.leading, 16)
                     metaStrip(work).frame(maxWidth: .infinity, alignment: .leading)
                 } else { Spacer(minLength: 0) }
+                // Web CanvasPanel.svelte:810-823: the Work tab's last item, right of the conditions (8 apart), and at
+                // the tabs' right end when the conditions wrap below; shown with or without a work, as on the Web.
+                if ui.workspaceTab != "lineage" {
+                    workHeaderToggle.padding(.leading, wide && showsMeta ? 8 : 0)
+                }
             }.fixedSize(horizontal: false, vertical: true)
             if !wide && showsMeta, let work = workspaceWork {
                 Group {
@@ -1357,9 +1391,11 @@ struct CreationView: View {
                 .overlay(alignment: .top) { Rectangle().fill(InkuColor.border).frame(height: 1) }
             }
             if let work = workspaceWork {
-                // Web CanvasPanel: the title line is the Work tab's; the lineage tab has none.
-                if ui.workspaceTab != "lineage" { WorkTitleLine(model: model, work: work) }
-                CompositionThesisLine(model: model, work: work)
+                // Web CanvasPanel: the title line is the Work tab's; the lineage tab has none. The button folds both
+                // lines on the Work tab only; the lineage tab's thesis line stays as it was (plan 2026-12-08).
+                let lineage = ui.workspaceTab == "lineage"
+                if !lineage && !workHeaderCollapsed { WorkTitleLine(model: model, work: work) }
+                if lineage || !workHeaderCollapsed { CompositionThesisLine(model: model, work: work) }
             }
         }
         .padding(.horizontal, wide ? 16 : 10)

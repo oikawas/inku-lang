@@ -1239,10 +1239,12 @@ mod tests {
         let state = returned.snapshot;
         assert_eq!(state.action.as_ref().unwrap().identity.attempt, 2);
         assert!(state.provider_attempt().unwrap().unwrap().asked_again);
-        assert_eq!(
-            message(&state)["compiler_feedback"]["problems"][0]["line"],
-            UNREAD
-        );
+        // The line is named by its number in the numbered lines (the line
+        // keeping of 2026-12-08), not by its text.
+        let feedback = &message(&state)["compiler_feedback"];
+        assert!(feedback["problems"][0].get("line").is_none());
+        let place = feedback["problems"][0]["line_no"][0].as_u64().unwrap();
+        assert_eq!(feedback["rejected_lines"][place as usize]["text"], UNREAD);
         // The words the compiler could not read on the line are named beside
         // it (the prompt optimisation S2, 2026-12-08); the round still counts
         // one problem.

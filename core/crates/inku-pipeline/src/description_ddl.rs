@@ -276,12 +276,13 @@ pub fn build_description_ddl_review_prompt(
 /// them in each item's `unread` (the prompt optimisation S2, 2026-12-08),
 /// and an English one does not yet.
 ///
-/// A Japanese request takes its answer as the lines to change (the line
-/// keeping of 2026-12-08, [`with_line_edits_feedback`]); `lines` gives, in
-/// the order of `problems`, the places of each problem's lines in
+/// A Japanese writing request takes its answer as the lines to change (the
+/// line keeping of 2026-12-08, [`with_line_edits_feedback`]); `lines` gives,
+/// in the order of `problems`, the places of each problem's lines in
 /// `rejected_ddl` ([`crate::image_ddl::ImageDdlCheck::lines`]). When that
-/// request cannot be made, and in English, the request asks for the whole
-/// DDL as before.
+/// request cannot be made, in English, and for the review, the request asks
+/// for the whole DDL as before: production gemma's review asked for the
+/// lines to change returned its problem lines unchanged.
 pub fn with_description_ddl_feedback(
     prompt: LlmPrompt,
     rejected_ddl: &str,
@@ -292,6 +293,7 @@ pub fn with_description_ddl_feedback(
     limits: PromptLimits,
 ) -> Result<LlmPrompt, PromptError> {
     if prompt.instruction_language == ResolvedInstructionLanguage::Ja
+        && prompt.stage == LlmStage::WriteDescriptionDdl
         && let Some(again) =
             with_line_edits_feedback(&prompt, rejected_ddl, problems, unread, lines, read, limits)?
     {
@@ -2336,12 +2338,12 @@ mod tests {
         }
     }
 
-    /// The line keeping (2026-12-08): a Japanese request asked again numbers
-    /// the rejected DDL's lines beside the string, gives each problem its line
-    /// numbers, and has the schema of the lines to change in place of the
-    /// whole DDL's. Without those fields its message is the request asked
-    /// for the whole DDL; an English request, and the image tab's, are as
-    /// before.
+    /// The line keeping (2026-12-08): a Japanese writing request asked again
+    /// sends the rejected DDL as its numbered lines, gives each problem its
+    /// line numbers in place of its text, and has the schema of the lines to
+    /// change in place of the whole DDL's. With the string and the texts
+    /// back its message is the request asked for the whole DDL; an English
+    /// request, a review request and the image tab's are as before.
     #[test]
     fn a_japanese_request_asked_again_takes_the_lines_to_change() {
         let palette = palette();
@@ -2408,7 +2410,10 @@ mod tests {
                         hint,
                     )
                     .unwrap();
-                    if language == ResolvedInstructionLanguage::En {
+                    // The review asked again keeps the whole DDL's request.
+                    if language == ResolvedInstructionLanguage::En
+                        || first.stage == LlmStage::ReviewDescriptionDdl
+                    {
                         assert_eq!(edits, whole);
                         continue;
                     }

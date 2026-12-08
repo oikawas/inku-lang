@@ -44,6 +44,7 @@ export type HistoryRefreshConditions = {
 	starredOnly: boolean;
 	forRevisionOnly?: boolean;
 	forShareOnly?: boolean;
+	modelFiltered?: boolean;
 	offset: number;
 	loading: boolean;
 	visible: boolean;
@@ -76,6 +77,7 @@ export function historyRefreshBlockedBy(c: HistoryRefreshConditions): string | n
 	if (c.starredOnly) return 'starred-only';
 	if (c.forRevisionOnly) return 'for-revision-only';
 	if (c.forShareOnly) return 'for-share-only';
+	if (c.modelFiltered) return 'model-filtered';
 	if (c.offset !== 0) return 'not-the-first-page';
 	if (c.loading) return 'drawing';
 	if (!c.visible) return 'tab-hidden';

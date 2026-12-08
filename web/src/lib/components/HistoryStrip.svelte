@@ -8,6 +8,10 @@
 	import { formatHistoryStripEngineVersion, historyStripHeightKey, type HistoryStripField } from '$lib/historyStripFields';
 	import { textSizeSettings } from '$lib/features/appearance/text-size.svelte';
 	import { groupDigits } from '$lib/formatNumber';
+	import Tooltip from '$lib/components/Tooltip.svelte';
+	import LibraryModelFilterSelect from '$lib/components/LibraryModelFilterSelect.svelte';
+	import type { LibraryModelFilter } from '$lib/features/library/model-filter';
+	import type { ApiFetch } from '$lib/transport/api-fetch';
 
 	import type { HistoryItem as StoredHistoryItem } from '$lib/historyManagerState.svelte';
 	// The fields the strip reads, from the one HistoryItem (11-28 review F,
@@ -52,6 +56,11 @@
 		onSetForRevisionOnly: (value: boolean) => void;
 		historyForShareOnly: boolean;
 		onSetForShareOnly: (value: boolean) => void;
+		/** The model filter (2026-12-08); null for every model. */
+		historyModelFilter?: LibraryModelFilter | null;
+		onSetModelFilter?: (value: LibraryModelFilter | null) => void;
+		/** Asks the Server which models the works used, for the model filter. */
+		apiFetch?: ApiFetch;
 		singleUserMode?: boolean;
 		historyIndexLabel: (index: number) => number;
 		historyModelStage1Short: (item: HistoryItem) => string;
@@ -100,6 +109,9 @@
 		onSetForRevisionOnly,
 		historyForShareOnly,
 		onSetForShareOnly,
+		historyModelFilter = null,
+		onSetModelFilter = () => {},
+		apiFetch,
 		singleUserMode = false,
 		historyIndexLabel,
 		historyModelStage1Short,
@@ -256,6 +268,11 @@
 								aria-pressed={historyForShareOnly}
 								onclick={() => onSetForShareOnly(!historyForShareOnly)}
 							><InkuIcon name="btn-share" />{t().historyForShareOnly}</button>
+						{/if}
+						{#if apiFetch}
+							<Tooltip placement="bottom" wide text={t().tooltipHistoryModelFilter}>
+								<LibraryModelFilterSelect value={historyModelFilter} {apiFetch} onChange={onSetModelFilter} />
+							</Tooltip>
 						{/if}
 					</div>
 					<CanvasWorkSearch bind:value={search} busy={searchBusy} failed={searchFailed} {onSearch} />

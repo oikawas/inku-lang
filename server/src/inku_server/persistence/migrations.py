@@ -16,6 +16,7 @@ from sqlalchemy.exc import OperationalError
 
 from .backup import SQLiteSnapshot, create_sqlite_snapshot
 from .invariants import require_integrity
+from .schema import MODEL_VALUE_INDEXES, model_value_sql
 
 
 class MigrationStateError(RuntimeError):
@@ -117,9 +118,13 @@ _V12_VERSION = 12
 _V12_NAME = "kotei_history"
 _V12_MANIFEST = (*_V11_MANIFEST, "kotei-request-column-v1")
 _V12_CHECKSUM = hashlib.sha256(json.dumps(_V12_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
-MIGRATION_VERSION = 13
-MIGRATION_NAME = "render_platform_history"
-_MIGRATION_MANIFEST = (*_V12_MANIFEST, "render-platform-column-and-server-backfill-v1")
+_V13_VERSION = 13
+_V13_NAME = "render_platform_history"
+_V13_MANIFEST = (*_V12_MANIFEST, "render-platform-column-and-server-backfill-v1")
+_V13_CHECKSUM = hashlib.sha256(json.dumps(_V13_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
+MIGRATION_VERSION = 14
+MIGRATION_NAME = "history_model_indexes"
+_MIGRATION_MANIFEST = (*_V13_MANIFEST, "history-model-value-indexes-v1")
 MIGRATION_CHECKSUM = hashlib.sha256(json.dumps(_MIGRATION_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
 IMAGE_HISTORY_COLUMNS = ("image_provenance", "image_ddl")
 DRAW_OPTIONS_HISTORY_COLUMNS = ("draw_route", "sketch_requested", "composition_requested")
@@ -138,6 +143,18 @@ RENDER_PLATFORM_HISTORY_COLUMNS = ("render_platform",)
 RENDER_PLATFORM_BACKFILL_SQL = (
     "UPDATE history SET render_platform = 'server' "
     "WHERE render_platform IS NULL AND render_build_number IS NOT NULL AND render_build_number <> ''"
+)
+# The library's model filter and its counts (2026-12-08): registry v14 adds two
+# indexes on each work's model value (schema.model_value_sql), with `trashed`.
+# The two model columns sit after the SVG, so a table read walks each drawing's
+# overflow pages; on 7,439 works on SQLite 3.37.2 a filtered page took 0.46 s
+# and the counts 0.69 s, against 0.01-0.02 s from these indexes. Unlike the
+# listing indexes that a current database may lack (11-28 review D6), these
+# come with the registry row, so every current database holds them and a start
+# checks them. No row or column changes.
+MODEL_INDEX_SQL = tuple(
+    f"CREATE INDEX IF NOT EXISTS {name} ON history ({model_value_sql(column)}, trashed)"
+    for name, column in MODEL_VALUE_INDEXES
 )
 
 _REGISTRY_DDL = """
@@ -443,11 +460,22 @@ def _require_render_platform_history_schema(connection: Connection) -> None:
             raise MigrationStateError("the render platform field must be nullable VARCHAR without a default")
 
 
+def _require_model_index(connection: Connection) -> None:
+    for name, column in MODEL_VALUE_INDEXES:
+        keys = [(row[1], row[2]) for row in connection.exec_driver_sql(f'PRAGMA index_xinfo("{name}")') if row[5]]
+        sql = connection.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'history' AND name = ?", (name,)
+        ).scalar()
+        if len(keys) != 2 or keys[0] != (-2, None) or keys[1][1] != "trashed" or not sql or model_value_sql(column) not in sql:
+            raise MigrationStateError("registry and history model index disagree")
+
+
 def _verify_registry(connection: Connection) -> str:
     rows = connection.exec_driver_sql(
         "SELECT version, name, checksum FROM schema_migrations ORDER BY version"
     ).fetchall()
     current = [(MIGRATION_VERSION, MIGRATION_NAME, MIGRATION_CHECKSUM)]
+    v13 = [(_V13_VERSION, _V13_NAME, _V13_CHECKSUM)]
     v12 = [(_V12_VERSION, _V12_NAME, _V12_CHECKSUM)]
     v11 = [(_V11_VERSION, _V11_NAME, _V11_CHECKSUM)]
     v10 = [(_V10_VERSION, _V10_NAME, _V10_CHECKSUM)]
@@ -472,8 +500,11 @@ def _verify_registry(connection: Connection) -> str:
     prior_v10 = [v10, v9 + v10] + [base + v8 + v9 + v10 for base in older]
     prior_v11 = [v11] + [base + v11 for base in prior_v10]
     prior_v12 = [v12] + [base + v12 for base in prior_v11]
-    if rows == current or any(rows == base + current for base in prior_v12):
+    prior_v13 = [v13] + [base + v13 for base in prior_v12]
+    if rows == current or any(rows == base + current for base in prior_v13):
         return "current"
+    if rows in prior_v13:
+        return "v13"
     if rows in prior_v12:
         return "v12"
     if rows in prior_v11:
@@ -608,17 +639,17 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
             _require_image_history_schema(connection)
             works = nodes = 0
-            if previous_state not in ("v6", "v7", "v8", "v9", "v10", "v11", "v12"):
+            if previous_state not in ("v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13"):
                 works = connection.exec_driver_sql("UPDATE history SET history_visibility = 'normal' WHERE history_visibility = 'lineage_only'").rowcount
                 nodes = connection.exec_driver_sql("UPDATE lineage_nodes SET state = 'active' WHERE state = 'lineage_only'").rowcount
             columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(history)")}
-            if previous_state not in ("v7", "v8", "v9", "v10", "v11", "v12"):
+            if previous_state not in ("v7", "v8", "v9", "v10", "v11", "v12", "v13"):
                 if set(DRAW_OPTIONS_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains draw options history columns")
                 for name in DRAW_OPTIONS_HISTORY_COLUMNS:
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
             _require_draw_options_history_schema(connection)
-            if previous_state not in ("v8", "v9", "v10", "v11", "v12"):
+            if previous_state not in ("v8", "v9", "v10", "v11", "v12", "v13"):
                 if set(TITLE_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains the work title column")
                 for name in TITLE_HISTORY_COLUMNS:
@@ -626,7 +657,7 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                 _record_baseline(connection, _V8_VERSION, _V8_NAME, _V8_CHECKSUM)
             _require_title_history_schema(connection)
             from . import history_search_index
-            if previous_state not in ("v9", "v10", "v11", "v12"):
+            if previous_state not in ("v9", "v10", "v11", "v12", "v13"):
                 history_search_index.install_schema(connection)
                 history_search_index.reconcile(connection)
                 _record_baseline(connection, _V9_VERSION, _V9_NAME, _V9_CHECKSUM)
@@ -635,28 +666,33 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                 history_search_index.refresh_update_trigger(connection)
                 history_search_index.reconcile(connection)
             _remove_history_fts(connection)
-            if previous_state not in ("v10", "v11", "v12"):
+            if previous_state not in ("v10", "v11", "v12", "v13"):
                 _record_baseline(connection, _V10_VERSION, _V10_NAME, _V10_CHECKSUM)
-            if previous_state not in ("v11", "v12"):
+            if previous_state not in ("v11", "v12", "v13"):
                 from .schema import SavedContextBodyRow, SavedContextBodyRefRow
                 SavedContextBodyRow.__table__.create(connection)
                 SavedContextBodyRefRow.__table__.create(connection)
                 _record_baseline(connection, _V11_VERSION, _V11_NAME, _V11_CHECKSUM)
-            if previous_state != "v12":
+            if previous_state not in ("v12", "v13"):
                 if set(KOTEI_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains the process words column")
                 for name in KOTEI_HISTORY_COLUMNS:
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
                 _record_baseline(connection, _V12_VERSION, _V12_NAME, _V12_CHECKSUM)
             _require_kotei_history_schema(connection)
-            if set(RENDER_PLATFORM_HISTORY_COLUMNS) & columns:
-                raise MigrationStateError("older registry contains the render platform column")
-            for name in RENDER_PLATFORM_HISTORY_COLUMNS:
-                connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
-            _require_render_platform_history_schema(connection)
             backfilled = 0
-            if "render_build_number" in columns:
-                backfilled = connection.exec_driver_sql(RENDER_PLATFORM_BACKFILL_SQL).rowcount
+            if previous_state != "v13":
+                if set(RENDER_PLATFORM_HISTORY_COLUMNS) & columns:
+                    raise MigrationStateError("older registry contains the render platform column")
+                for name in RENDER_PLATFORM_HISTORY_COLUMNS:
+                    connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
+                if "render_build_number" in columns:
+                    backfilled = connection.exec_driver_sql(RENDER_PLATFORM_BACKFILL_SQL).rowcount
+                _record_baseline(connection, _V13_VERSION, _V13_NAME, _V13_CHECKSUM)
+            _require_render_platform_history_schema(connection)
+            for ddl in MODEL_INDEX_SQL:
+                connection.exec_driver_sql(ddl)
+            _require_model_index(connection)
             require_integrity(connection)
             _record_baseline(connection)
             connection.commit()
@@ -697,6 +733,7 @@ def ensure_current_schema(
                 _require_title_history_schema(connection)
                 _require_kotei_history_schema(connection)
                 _require_render_platform_history_schema(connection)
+                _require_model_index(connection)
                 _require_history_search_schema(connection)
                 require_integrity(connection)
                 _record_baseline(connection)
@@ -719,6 +756,7 @@ def ensure_current_schema(
                 _require_title_history_schema(connection)
                 _require_kotei_history_schema(connection)
                 _require_render_platform_history_schema(connection)
+                _require_model_index(connection)
                 _require_history_search_schema(connection)
                 history_search_index.refresh_update_trigger(connection)
                 if state != "absent":
@@ -728,7 +766,7 @@ def ensure_current_schema(
                 return MigrationOutcome(
                     mode="current", fts_enabled=False
                 )
-            if registry_state in ("single_ddl", "image", "v6", "v7", "v8", "v9", "v10", "v11", "v12"):
+            if registry_state in ("single_ddl", "image", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13"):
                 _require_single_ddl_schema(connection)
                 return _upgrade_history(engine=engine, database_path=database_path,
                                         fts_enabled=state == "complete", previous_state=registry_state)

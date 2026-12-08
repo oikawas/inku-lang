@@ -65,7 +65,7 @@ def test_description_reader_keeps_the_lineage_visibility_and_excludes_pictures()
     assert reader._visible_query is history.HistoryLineageGroupReader._visible_query
     source = inspect.getsource(reader)
     for marker in (
-        "self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share)",
+        "self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter)",
         ".filter(HistoryRow.image_provenance.is_(None))",
         "HistoryRow.at.desc(), HistoryRow.id.asc()",
         "self.rows_to_dicts_with_lineage_fn(session, query.all(), actor)",

@@ -35,7 +35,7 @@ def test_rehearsal_allows_registered_upgrades_on_first_start(tmp_path):
     result = module.rehearse_history_ddl(root, Path('candidate.db'), SOURCE_SHA)
     assert result['ok'] and result['startup_count'] == 2
     with sqlite3.connect(path) as connection:
-        assert connection.execute('SELECT max(version) FROM schema_migrations').fetchone()[0] == 13
+        assert connection.execute('SELECT max(version) FROM schema_migrations').fetchone()[0] == 14
         assert connection.execute('SELECT count(*) FROM history_search').fetchone()[0] == 5
         assert connection.execute("SELECT count(*) FROM sqlite_master WHERE name='history_fts'").fetchone()[0] == 0
 

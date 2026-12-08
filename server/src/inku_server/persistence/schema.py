@@ -14,8 +14,27 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase
+
+
+# The library's model filter (2026-12-08, registry v14). A work's model value is
+# its column without surrounding blank space, '' when null or blank. The filter,
+# its counts and these two indexes write the expression alike: SQLite uses an
+# index on an expression only for the same expression. On the column itself an
+# index did not help: the filter compares trimmed values, so the planner could
+# narrow only by `trashed` and, once that index had statistics, read the table
+# instead, past each SVG to the two columns after it.
+MODEL_BLANK = " \t\r\n"
+MODEL_VALUE_INDEXES = (
+    ("ix_history_stage1_model_value", "stage1_model"),
+    ("ix_history_stage2_model_value", "stage2_model"),
+)
+
+
+def model_value_sql(column: str) -> str:
+    return f"coalesce(trim({column}, '{MODEL_BLANK}'), '')"
 
 
 class Base(DeclarativeBase):
@@ -31,6 +50,8 @@ class HistoryRow(Base):
         Index("ix_history_user_for_revision_trashed_at", "user_id", "for_revision", "trashed", "at"),
         Index("ix_history_for_share_group", "for_share", "share_group_id", "trashed", "at"),
         Index("ix_history_user_description_hash", "user_id", "description_hash"),
+        # Registry v14 (2026-12-08): the library's model filter and its counts.
+        *(Index(name, text(model_value_sql(column)), "trashed") for name, column in MODEL_VALUE_INDEXES),
     )
 
     id           = Column(String,     primary_key=True)

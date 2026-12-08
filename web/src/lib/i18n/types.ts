@@ -723,6 +723,10 @@ export interface LangPack {
 	tooltipHistoryForRevisionOnly: string;
 	historyForShareOnly: string;
 	tooltipHistoryForShareOnly: string;
+	historyModelFilterLabel: string;
+	historyModelFilterAll: string;
+	historyModelFilterChoice: (model: string, count: string) => string;
+	tooltipHistoryModelFilter: string;
 	forRevisionOn: string;
 	forRevisionOff: string;
 	shareTargetOn: string;

@@ -48,7 +48,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::composition::hypot;
-use crate::core_boundary::ResolvedPaletteDto;
+use crate::core_boundary::{CompilerOptions, ResolvedPaletteDto};
+use crate::image_ddl::ImageDdlLimits;
 use crate::prompts::{LlmPrompt, LlmStage, PromptError, PromptLimits};
 
 /// The laws request edition: v2 (2026-10-25) sends what is the same for every
@@ -80,9 +81,31 @@ const PLACEMENT: [&str; 7] = ["B1", "B2", "B3", "B4", "B5", "B7", "B8"];
 /// and its marks are kept apart (R1).
 const ARRANGEMENT: [&str; 3] = ["B9", "B10", "B12"];
 
-/// The Score the laws leave holds this many instructions and marks at most.
-const MAX_INSTRUCTIONS: usize = 60;
-const MAX_MARKS: u64 = 380;
+/// What the Score the laws and the colors leave may hold: the instructions and
+/// the marks of a work, as the host's resource policy gives them. They are the
+/// limits the read-and-draw requests tell the model (`ImageDdlLimits::of`, the
+/// host's `max_instructions` and `max_expanded_primitives`), so that a work the
+/// drawing stages let through is not refused by the laws or the colors for its
+/// size alone (the author's decision of 2026-12-08; before, the constants 60
+/// and 380 against the shipping 64 and 400).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ScoreLimits {
+    pub max_instructions: usize,
+    pub max_marks: u64,
+}
+
+impl ScoreLimits {
+    /// The limits of a run's compiler options: the lesser of the hard policy
+    /// and the operational budget, as the read-and-draw requests take them.
+    #[must_use]
+    pub fn of(compiler: &CompilerOptions) -> Self {
+        let limits = ImageDdlLimits::of(compiler);
+        Self {
+            max_instructions: usize::try_from(limits.max_sentences).unwrap_or(usize::MAX),
+            max_marks: limits.max_marks,
+        }
+    }
+}
 
 /// The prototype's values of `PHI = (1 + 5 ** 0.5) / 2`, as Python computed them.
 /// Python's PHI is the same `f64` as the standard library's golden ratio.
@@ -1416,6 +1439,8 @@ pub struct LawsContext {
     object_layers: BTreeMap<usize, (String, String, bool)>,
     /// The layer index of the plan's first layer: plugin sentences come first.
     first_plan_layer: usize,
+    /// What the Score the laws leave may hold.
+    limits: ScoreLimits,
 }
 
 /// One of the nine colors as the request shows it: the lightness the
@@ -1483,8 +1508,9 @@ impl LawsContext {
         composed: &ComposedPlan,
         palette: &ResolvedPaletteDto,
         canvas_format_id: &str,
+        limits: ScoreLimits,
     ) -> Option<Self> {
-        Self::new_with_plugins(score, composed, palette, canvas_format_id, &[])
+        Self::new_with_plugins(score, composed, palette, canvas_format_id, &[], limits)
     }
 
     pub fn new_with_plugins(
@@ -1493,6 +1519,7 @@ impl LawsContext {
         palette: &ResolvedPaletteDto,
         canvas_format_id: &str,
         plugins: &[WorkPlanPlugin],
+        limits: ScoreLimits,
     ) -> Option<Self> {
         let units = Units::of(canvas_format_id)?;
         let lightness = palette.observations.map(|observations| {
@@ -1565,7 +1592,14 @@ impl LawsContext {
             summaries,
             object_layers,
             first_plan_layer,
+            limits,
         })
+    }
+
+    /// What the Score the laws leave may hold.
+    #[must_use]
+    pub fn limits(&self) -> ScoreLimits {
+        self.limits
     }
 
     #[must_use]
@@ -2087,7 +2121,7 @@ const SYSTEM_JA: &str = "あなたは、絵画・意匠・音楽の法則を組�
 3. 一つの層に、置き場の法則（B1〜B5・B7・B8）は一つ、並びの法則（B9・B10・B12）は一つまで。C1〜C6 は置き場と並びを作り直すので、同じ層に、ほかの置き場・並びの法則や、ほかの C1〜C6 を重ねません。大きさの法則（B6・B10・B12・B15・C4）は掛け合わせます。
 4. 記述が名指した物の種類と道具は変えません。記述そのものが数を書いた物（「一羽」「三度」など）は数を変えません。そのような層だけを、層の番号（layer）と、数を書いた記述の部分をそのまま短く引いた語（words）の組で description_counts に入れます。数を書いていない層は入れません。そのような層が無ければ、description_counts は空の配列 [] にします。
 5. 道具は、置き場 → 大きさ → 並び → C1〜C6 → 空気遠近 → 手 の順に当てます。決まりに合わない答えは、理由を添えて返されます。
-6. 1作品の痕は 380、指示は 60 までです。
+6. 1作品の痕は {max_marks}、指示は {max_instructions} までです。
 7. reason には、記述の言葉を「」で引いて、主の法則を選んだ理由を1〜2行で書きます。
 答えは決まった形の JSON で返します。laws には、使う法則の番号を鍵にして、法則ごとの値を書きます。";
 
@@ -2101,7 +2135,7 @@ Rules:
 3. A layer takes one placement law (B1 to B5, B7, B8) and one arrangement law (B9, B10, B12) at most. C1 to C6 rebuild a layer's place and arrangement, so a layer that takes one of them takes no other placement or arrangement law and no other of C1 to C6. The size laws (B6, B10, B12, B15, C4) multiply.
 4. Keep the kinds of things and the tools the description names. Keep the count of a thing the description itself counts (\"one heron\", \"three times\"). Put in description_counts only such layers, each as its number (layer) and the part of the description that writes the count, quoted short and verbatim (words). Leave out every layer whose count the description does not write; when there is none, description_counts is the empty list [].
 5. The tool applies placement, then size, then arrangement, then C1 to C6, then aerial perspective, then the hand. An answer that breaks the rules comes back with the reason.
-6. A work holds 380 marks and 60 instructions at most.
+6. A work holds {max_marks} marks and {max_instructions} instructions at most.
 7. In reason, quote the description's words in “ ” and say in one or two lines why you chose the main law.
 Return the answer as JSON of the given shape. In laws, key each law you use by its number and write its values.";
 
@@ -2240,10 +2274,14 @@ fn color_rows(colors: &[ColorRow]) -> Vec<String> {
 /// is the same for every work (the tables' legends, the laws, the whole
 /// answer's example and the answer's rule). It comes first and does not
 /// change, so that a provider can keep it from one request to the next
-/// (2026-10-25).
-fn system(language: ResolvedInstructionLanguage) -> String {
+/// (2026-10-25); only the run's limits, which rule 6 states, are written in
+/// (2026-12-08), and they are the same for the works of one host's settings.
+fn system(language: ResolvedInstructionLanguage, limits: ScoreLimits) -> String {
     let at = language_index(language);
-    let mut lines: Vec<String> = vec![[SYSTEM_JA, SYSTEM_EN][at].to_owned(), String::new()];
+    let rules = [SYSTEM_JA, SYSTEM_EN][at]
+        .replace("{max_marks}", &limits.max_marks.to_string())
+        .replace("{max_instructions}", &limits.max_instructions.to_string());
+    let mut lines: Vec<String> = vec![rules, String::new()];
     lines.push(LAYER_NOTE[at].to_owned());
     lines.push(String::new());
     lines.push(COLOR_NOTE[at].to_owned());
@@ -2729,7 +2767,7 @@ pub fn build_laws_prompt(
         stage: LlmStage::ChooseLaws,
         action_name: LlmStage::ChooseLaws.action_name().to_owned(),
         instruction_language: language,
-        system: system(language),
+        system: system(language, context.limits),
         message: message(description, context, language),
         response_schema: laws_request_schema(),
         prompt_digest: String::new(),
@@ -4270,18 +4308,22 @@ impl Compiler<'_> {
         }
     }
 
-    /// The Score the laws leave holds at most `MAX_INSTRUCTIONS` instructions
-    /// and `MAX_MARKS` marks.
+    /// The Score the laws leave holds at most the context's instructions and
+    /// marks.
     fn check_limits(&self) -> Result<(), Refusal> {
+        let ScoreLimits {
+            max_instructions,
+            max_marks,
+        } = self.context.limits;
         let instructions = self.score.instructions.len();
-        if instructions > MAX_INSTRUCTIONS {
+        if instructions > max_instructions {
             return Err(refusal(
                 "too_many_instructions",
                 format!(
-                    "指示が {instructions} になり上限 {MAX_INSTRUCTIONS} を超える。数や回数を小さくするか法則を減らす"
+                    "指示が {instructions} になり上限 {max_instructions} を超える。数や回数を小さくするか法則を減らす"
                 ),
                 format!(
-                    "the laws leave {instructions} instructions, over the limit of {MAX_INSTRUCTIONS}; take smaller counts or fewer laws"
+                    "the laws leave {instructions} instructions, over the limit of {max_instructions}; take smaller counts or fewer laws"
                 ),
             ));
         }
@@ -4291,12 +4333,12 @@ impl Compiler<'_> {
             .iter()
             .map(|instruction| u64::from(count_of(instruction)))
             .sum();
-        if marks > MAX_MARKS {
+        if marks > max_marks {
             return Err(refusal(
                 "too_many_marks",
-                format!("痕が {marks} になり上限 {MAX_MARKS} を超える。数を小さくする"),
+                format!("痕が {marks} になり上限 {max_marks} を超える。数を小さくする"),
                 format!(
-                    "the laws leave {marks} marks, over the limit of {MAX_MARKS}; take smaller counts"
+                    "the laws leave {marks} marks, over the limit of {max_marks}; take smaller counts"
                 ),
             ));
         }
@@ -4564,7 +4606,10 @@ impl Compiler<'_> {
             total_marks(&self.score.instructions) as i64 - current.iter().sum::<u64>() as i64;
         let wanted: u64 = targets.iter().map(|(_, count)| count).sum();
         let factor = if wanted > 0 {
-            py_min(1.0, (MAX_MARKS as i64 - others) as f64 / wanted as f64)
+            py_min(
+                1.0,
+                (self.context.limits.max_marks as i64 - others) as f64 / wanted as f64,
+            )
         } else {
             1.0
         };
@@ -4680,7 +4725,8 @@ impl Compiler<'_> {
         let second = colors.get(1).copied().unwrap_or(ground);
         let pattern = value["pattern"].as_str().unwrap_or("seigaiha");
         let rings: u64 = if pattern == "seigaiha" { 3 } else { 1 };
-        let budget = MAX_MARKS as i64 - total_marks(&self.score.instructions) as i64;
+        let budget =
+            self.context.limits.max_marks as i64 - total_marks(&self.score.instructions) as i64;
         let mut unit = first_unit;
         let (parts, side) = loop {
             let (parts, side) = pattern_plan(region, unit, pattern, units);
@@ -4810,12 +4856,14 @@ impl Compiler<'_> {
                 .iter()
                 .map(|voice| self.marks_of(*voice))
                 .sum::<u64>();
-        if others + counts[0] + counts[1] > MAX_MARKS {
+        let max_marks = self.context.limits.max_marks;
+        if others + counts[0] + counts[1] > max_marks {
             return Err(refusal(
                 "too_many_marks",
-                "二つの声部の数が痕の上限 380 を超える。基の数を小さくする".to_owned(),
-                "the two voices take the marks past the limit of 380; take a smaller base"
-                    .to_owned(),
+                format!("二つの声部の数が痕の上限 {max_marks} を超える。基の数を小さくする"),
+                format!(
+                    "the two voices take the marks past the limit of {max_marks}; take a smaller base"
+                ),
             ));
         }
         let mut templates = Vec::new();

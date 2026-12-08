@@ -304,6 +304,7 @@ fn object_words_read_as_a_layer_through_laws_and_colors() {
         &palette,
         config.compiler.host.canvas_format_id(),
         &plugins,
+        crate::laws::ScoreLimits::of(&config.compiler),
     )
     .expect("laws context with object layer");
     let prompt = crate::laws::build_laws_prompt(
@@ -333,6 +334,7 @@ fn object_words_read_as_a_layer_through_laws_and_colors() {
         error_policy: config.compiler.error_policy,
         description: "舟",
         plugins: &plugins,
+        limits: crate::laws::ScoreLimits::of(&config.compiler),
     };
     let colors = crate::colors::ColorsContext::new(input);
     // The kept context is the one a fresh build makes (I-732).
@@ -394,6 +396,7 @@ fn object_words_read_as_a_layer_through_laws_and_colors() {
         error_policy: config.compiler.error_policy,
         description: "舟",
         plugins: &colored_plugins,
+        limits: crate::laws::ScoreLimits::of(&config.compiler),
     })
     .expect("colorable object context");
     let prompt = crate::colors::build_colors_prompt(

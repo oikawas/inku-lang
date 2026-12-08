@@ -1733,6 +1733,8 @@ pub struct CardRecord {
 pub struct CardGround<'a> {
     pub palette: &'a ResolvedPaletteDto,
     pub canvas_format_id: &'a str,
+    /// What the Score a card leaves may hold: the run's (`ScoreLimits::of`).
+    pub limits: crate::laws::ScoreLimits,
 }
 
 /// A sentence's instruction read as a plan layer without its numbers (a
@@ -1999,6 +2001,7 @@ fn build_card(
         ground.palette,
         ground.canvas_format_id,
         &crate::prompts::work_plan_plugins(definitions.iter()),
+        ground.limits,
     )
     .ok_or("laws_context")?;
     let kept: Vec<Value> = kept

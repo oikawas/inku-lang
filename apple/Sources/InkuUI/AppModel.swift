@@ -599,8 +599,10 @@ public final class AppModel {
             if runningMode == "image", let image = runningImage {
                 freshRequest = try requestForImage(image, provenance: imageProvenance)
             } else {
+                let parentSource = selectedWork.flatMap { $0.id == parentWorkID ? $0.effectiveSourceText : nil }
                 freshRequest = try requestForCurrentInput(inputMode: runningMode, parentWorkID: parentWorkID,
-                    derivationKind: parentWorkID == nil ? "new" : "description_edit")
+                    derivationKind: DescriptionDrawDerivation.kind(hasParent: parentWorkID != nil, fork: fork,
+                                                                   description: descriptionText, parentSource: parentSource))
             }
         } catch { report(error); return }
         let initialStatus = runningMode == "description" && drawRoute == "read_and_draw" ? display.webCopy(sketchMode == "on" ? "readDrawReading" : "readDrawWriting", sketchMode == "on" ? "記述を読んでいます…" : "指示書を書いています…") : "生成中"

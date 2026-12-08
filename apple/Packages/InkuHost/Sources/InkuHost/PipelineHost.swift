@@ -98,8 +98,7 @@ public actor PipelineHost {
             let inherit = try answer.requiredObject("inherit")
             request.completionRanges = inherit["completion_ranges"].object == nil ? nil : inherit["completion_ranges"].data
             request.lawsRecords = LawsRecords.of(inherit)?.data
-            request.inheritedImageDDL = inherit["image_ddl"].object == nil ? nil : inherit["image_ddl"].data
-            request.imageProvenance = inherit["image_provenance"].string
+            (request.inheritedImageDDL, request.imageProvenance) = Self.inheritedImage(inherit, authoring: request.authoring)
         }
         // A locked work allows its unchanged description except for the two rereading forks.
         try CompositionForm.validate(request)
@@ -675,7 +674,23 @@ public actor PipelineHost {
         guard let candidate else { return nil }
         let context = try SavedPerformance.candidateContext(candidate, executionID: executionID)
         return try CompositionRecords.ownRecord(descriptionDDL: context["description_ddl"].object == nil ? nil : context["description_ddl"].data,
-                                                derivationKind: candidate.edge?.derivationKind)
+                                                derivationKind: candidate.edge?.derivationKind, ddl: candidate.work.ddl,
+                                                parentDDL: try await replayParentDDL(candidate.edge))
+    }
+
+    /// The image record a child takes from its parent. A description draw takes none, as the Server's `start` copies
+    /// `image_ddl` and `image_provenance` only into a run that is not a description (`pipeline_api.py`): the core hands
+    /// them on to a `replay`, which reads the description only by its DDL (`saved_work.rs` `read`).
+    static func inheritedImage(_ inherit: ExactJSON, authoring: GenerationAuthoring) -> (ddl: Data?, provenance: String?) {
+        if case .description = authoring { return (nil, nil) }
+        return (inherit["image_ddl"].object == nil ? nil : inherit["image_ddl"].data, inherit["image_provenance"].string)
+    }
+
+    /// The parent's DDL a `replay` candidate is compared with (`CompositionRecords.ownRecord`); no other kind needs it.
+    private func replayParentDDL(_ edge: LineageEdge?) async throws -> String? {
+        guard let edge, edge.derivationKind == "replay",
+              let historyID = try await database.node(id: edge.parentNodeID)?.historyID else { return nil }
+        return try await database.work(id: historyID)?.ddl
     }
 
     private func prepareCandidate(executionID: String, candidate: StoredCandidate) async throws -> PreparedCandidate {
@@ -691,7 +706,8 @@ public actor PipelineHost {
         return PreparedCandidate(executionID: executionID, work: candidate.work, authority: context["authority"]["authority"].string ?? "legacy_unknown",
             providerMetrics: try metrics(in: context), composition: try CompositionRecords.ownRecord(
                 descriptionDDL: context["description_ddl"].object == nil ? nil : context["description_ddl"].data,
-                derivationKind: candidate.edge?.derivationKind))
+                derivationKind: candidate.edge?.derivationKind, ddl: candidate.work.ddl,
+                parentDDL: try await replayParentDDL(candidate.edge)))
     }
 
     private func generateRetained(_ request: GenerationRequest, progress: PipelineProgressHandler) async throws -> PipelineView {

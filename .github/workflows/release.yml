@@ -32,6 +32,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Ubuntu drops superseded security revisions from apt; the API image
+      # installs sqlite.json's exact revision and would stop midway. Name the
+      # revision to pin before building (each API row checks its own runner).
+      - name: Check the pinned SQLite package is still offered
+        if: matrix.name == 'api'
+        run: python3 server/scripts/check_sqlite_package_candidate.py --platform ${{ matrix.platforms }}
+
       - name: Set up QEMU for the Web image
         if: matrix.name == 'web'
         uses: docker/setup-qemu-action@v4

@@ -4925,7 +4925,12 @@ Both amd64 and arm64 builds verify the versions, checksums and distribution
 notices of the library and module actually loaded by Python, then verify again
 with the API virtualenv. An unavailable pinned package or identity mismatch
 stops the build instead of falling back to another revision or Debian's
-library. Compilers do not ship. This pin changes no database schema, saved work,
+library. Because Ubuntu removes superseded revisions from apt, which stops the
+build the same way, a pre-release check
+([`server/scripts/check_sqlite_package_candidate.py`](server/scripts/check_sqlite_package_candidate.py))
+confirms in the amd64 and arm64 base image that the pinned revision is still
+offered, and otherwise stops naming the current candidate; it never changes the
+pin itself. Compilers do not ship. This pin changes no database schema, saved work,
 host SQLite or Android SQLite.
 
 A versioned migration registry owns the Server schema lifecycle. A fresh

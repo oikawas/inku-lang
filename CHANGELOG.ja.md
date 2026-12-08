@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Server：リリースの前の検査に、Ubuntu が今 apt で出している SQLite の版と固定の版（`server/runtime/sqlite.json` の `ubuntu_package_version`）を照らす道具 `server/scripts/check_sqlite_package_candidate.py` を足しました。API イメージの基と同じ `ubuntu:22.04` で amd64・arm64 ごとに `apt-cache policy libsqlite3-0 libsqlite3-dev` を読み、固定の版が無ければ今の candidate を示して「sqlite.json の版をそれに上げる（本体の版 3.37.2 が同じか確かめる）」と出して止まります。candidate の本体の版が 3.37.2 と違う時は、版の文字を上げるだけでは済まないことも出します。固定の決まりは変えず、Ubuntu が古い修正版を消した時に、イメージを作る途中でなく作る前に分かるようにするものです。`--package-version` で別の版を、`--platform` で片方の arch だけを照らせます。公開 CI の `release` の API の行も、build の前にその arch でこの検査を回します。
+
 - Server：リリースの API イメージの SQLite の固定を、Ubuntu 22.04 の修正版 `3.37.2-2ubuntu0.8` から `3.37.2-2ubuntu0.10` に上げました（`server/runtime/sqlite.json`）。Ubuntu のセキュリティ更新で 0.8 が apt から消え、v2.15.529 の API イメージの build が止まったためです。SQLite の本体の版は 3.37.2 のままで、build の中の版・checksum の検査も、配布の notice（`server/THIRD_PARTY_NOTICES.md`）の版の記載も新しい修正版に合わせました。DB の schema・保存済みの作品・手元の Server（Mac の Python の SQLite）・端末は変わりません。
 
 - macOS・iPhone：モデルの概算コストは、Android と同じく LLM と Vision の両方を必ず出し、値の無い用途は「—」や省くのでなく「N/A」と出すようにしました（段 3。Server・Web・共通 core は v2.15.522 の段 1）。無償のプロバイダーでも、画像を読めないモデル（NVIDIA の laguna-xs-2.1 など）の Vision は「N/A」です。無償（NVIDIA NIM）と手元で動くプロバイダー（Ollama・MLX）のモデルは、core の一覧が入れた 0 を「$0」でなく「無償」（英語 Free、単位の「（描画1回）」などは付けない）と出します。この 0 は計測の値でないので、端末が札を決め直しても`未計測`のままで、モデルの一覧を保存しても書き込みません（core の一覧の`cost_free`の印を端末のモデルの行に持たせ、札を決める時と保存の時はその 0 を送らない）。値のある費用は利用者が払う額として、セントまでの小数 2 桁のドル（10 進の形から四捨五入。例 0.0102 は「$0.01」、1.1205 は「$1.12」、1 セント未満は「$0.00」）で出し、今までの「<$0.0001」や有効数字 2 桁の書き方をやめました。小数点は言語の設定によらず「.」です。

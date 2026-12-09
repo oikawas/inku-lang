@@ -2005,103 +2005,107 @@ mod tests {
     /// gave the rejected DDL only as its numbered lines and named each
     /// numbered problem by its number only. All 24 were taken again on
     /// 2026-12-09, when the writing and review requests' schema section left
-    /// the schema's JSON to the request (the prompt optimisation BIII).
+    /// the schema's JSON to the request (the prompt optimisation BIII), and
+    /// again the same day, when their shared tail was said shorter (the
+    /// examples, the guide's scope, grammar and vocabulary use, and the
+    /// word meanings; BIII ②-1), and again when the vocabulary roles' ground
+    /// and background sentence was put back as it was before ②-1.
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "cfee4566637ab5f595be1994e56b592238418fa31ad05f965773eec9e57e0403",
+            "9e0c14f9780d370800affee6af0971866eed3c0d3eda955a6adcfd027bd51de1",
         ),
         (
             "plain/Ja/read=true/review",
-            "028ea0b82de4712657a1b5e280404fcfa130dcb40ad7e6e0f5a0c01c2fa19f88",
+            "78a9e4c8f1c4c71ee9b20c0065c7097dcc7172bb2325c6441c209d5085c23352",
         ),
         (
             "plain/Ja/read=true/again",
-            "db24464e48f9d777466f64e12c70e256acee8c26cb058e3d19772cbd0f25a076",
+            "46e10a984e5bef1e591e5ed5df9b6789b3286997ac96d28dcfee43f9ff20cedd",
         ),
         (
             "composed/Ja/read=true/write",
-            "642eb877a3baf6ff0695731083043b8301e2e1e48af9a2df7fec923e78b69d21",
+            "04f48816b79f1fc790acc54143b52ce789691abaa4414fcaa0d401c65f74e6c9",
         ),
         (
             "composed/Ja/read=true/review",
-            "6d3de8cce0f99a9b4b5ecbc516a89869309e093c6b6d140b640ebc19784b536e",
+            "a668f5af95f979ace727e93e69213de87dd6ead4c528dbf09cdd06187f2bb985",
         ),
         (
             "composed/Ja/read=true/again",
-            "c719d837907098f06b69c9fb03424e300ed1ccab696158078bef932dcfa08e08",
+            "703f8c3b4c48472d017d94648b7f0862dfc1820b4d6b0523b2b1a60be01c4a9b",
         ),
         (
             "plain/Ja/read=false/write",
-            "7a9b0bd44c448b8cd0f76b0e52c41a122494f9623e2e26e7bf896d6fe4806d01",
+            "79de8899f4125367b14083547cd02a85f50d56990606546af7c85dacad69ea51",
         ),
         (
             "plain/Ja/read=false/review",
-            "32edfbf1b367909bb3ccf82113558b4ce07553be6e12303647ac30844ed3c644",
+            "933e0e4244de0834876aaa48dc6d00b3941f5e7e4e9568c2bef1d7dd0687fba9",
         ),
         (
             "plain/Ja/read=false/again",
-            "e13d0752cf121c29020957f0843dfd918011143031ef26625d34ee9b9b08e105",
+            "50c969d265a8c180d7f041ed455a795f1363dd0ca9561a0928790f510f5fbe8a",
         ),
         (
             "composed/Ja/read=false/write",
-            "d0a8d7119b36700463a8c6a9d836ba732c609a6ed9a668a5a29c13f938a7693e",
+            "77e4fc81e3fa3edd51d4beae379e1b07ba246a52be9f9024e53426991fe9c806",
         ),
         (
             "composed/Ja/read=false/review",
-            "68527977685da0776110d877e5fc5f4fc0372f78047a6328183510df54ebe0c7",
+            "7d71e8e14cf5c49e226dacf78b4563e9c83c7fe11b1f4638b52647d0acc5f7c6",
         ),
         (
             "composed/Ja/read=false/again",
-            "063670037e5b3f9b5a0ace571796c220ab41229a24f16fd999a6c7539a68c2d8",
+            "8e041655c0e24eedca230f4722f7e7aff450175ac787ea56fd586fa5d7f2e281",
         ),
         (
             "plain/En/read=true/write",
-            "1bf9c65a5caefdcf896379ff5812a354ab349319433f7c2f30e01047fb09478a",
+            "4f9aafb0226179fa13dc86bf5906e7aa4d04689d35960a7881afb49af2fb9c53",
         ),
         (
             "plain/En/read=true/review",
-            "1ef38810c817cbd3e4bf46b16c8c3610a6cd08beab2589e51bcee948aaa355a6",
+            "e895a18c3ce97d746d31f4a31725df5d316a9e163fd6414925b8fe405bcf79b9",
         ),
         (
             "plain/En/read=true/again",
-            "788d8e5fd4c6351d5673aa55bcbf433a9c8e8271740961c506666ddaccb04080",
+            "d91d34d8a93fd36325ede47958cfab749e6166eba886648b127558c1e534f09a",
         ),
         (
             "composed/En/read=true/write",
-            "fcda0ced48e98fcbdf38fc430fe813bd51034528ccc103401cb9df6b8c0c1ee2",
+            "76567656a7c6a17a853b739b29d3cb182318ae28e8cdfa9cd2c4517e41102b7a",
         ),
         (
             "composed/En/read=true/review",
-            "b2e64abc53fe17879506867a987d3146f8466e566bc5a19cb5709dc9a9674c8b",
+            "481c947f7a886ad8660a563bd9ff0ed503c75b4db56a0244232275e7b800884b",
         ),
         (
             "composed/En/read=true/again",
-            "8ca281e929a098707312ea7889a302d41276204d18a28916e5ae02b00e737a7f",
+            "47fded302e06d26c7ffd3bf9c41fb15b3f9f6df17fd45891eeb52ce7de7e55d2",
         ),
         (
             "plain/En/read=false/write",
-            "9636af5230a6ee42d392579417cbcb370428fb8d548b295fca9290f1cbc661dc",
+            "50de1edfbcb411333f67aa96a50d7fa5aea54c6f528c9c1cec2053487d510c83",
         ),
         (
             "plain/En/read=false/review",
-            "5115bf1511050eaa364c849087d6ada06a7c54002bc08d1687269737cf3eb496",
+            "25437ae3e2259920e78708226da348e38a8c673b5d376d78f2fdfe3b7d77b586",
         ),
         (
             "plain/En/read=false/again",
-            "91eb1e3ceb0d56df9db1784da11cd8499cd414c98d54fcd83c30cc3bc9c9bc4b",
+            "86e216fbdb31ab9775be7bd77865b6f9ce6caf9aec4131da7cdabd5ca53896b5",
         ),
         (
             "composed/En/read=false/write",
-            "8cbcbac3338492413702141495f9d96482e2d453a6599bbf44e693e462c392eb",
+            "186a8f693c6a2a3b1905c097a8c9454b55a4c74233143bccbc19f858dadf0bee",
         ),
         (
             "composed/En/read=false/review",
-            "6604d7c962431b8f672ad7ced40a03a595d70b36c8da71ba901de89d57d7b135",
+            "feda6f33859da543a12acc3d34332b042217e669b8fb68f514f4554d4ac11790",
         ),
         (
             "composed/En/read=false/again",
-            "948cd86615a8f4b9c862db0ea2416584e6cdbdfa7c64c4384d7592a5319c044e",
+            "5c601f4bbd0f28445e62fe40e3575d4cd8cb37bd0bf9268f6f06d3f8159e0f1c",
         ),
     ];
 

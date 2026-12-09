@@ -1452,7 +1452,10 @@ fn saijiki_tool_guidance_from_asset(
 const MEANING_CATEGORIES: [&str; 4] = ["omote", "sabaki", "kime", "yuragi"];
 
 /// Return the screen description of each prompt-visible word of the meaning categories, in
-/// category and asset order, as `word: description` lines.
+/// category and asset order, as `word: description` lines. Within a category, sentences that
+/// two or more words' descriptions share word for word are said once, on a line after the
+/// category's words that names those words (`word・word: sentence`), when that line is shorter
+/// than the sentences it removes (BIII ②-1, 2026-12-09). The asset is read as it is.
 pub fn saijiki_word_meanings(
     language: ResolvedInstructionLanguage,
 ) -> Result<String, SaijikiProjectionError> {
@@ -1466,6 +1469,7 @@ fn saijiki_word_meanings_from_asset(
     let mut lines = Vec::new();
     for key in MEANING_CATEGORIES {
         let category = required_category(asset, key)?;
+        let mut words = Vec::new();
         for word in category.words.iter().filter(|word| word.prompt) {
             let (Some(surface), Some(description)) =
                 (language_surface(word, language), word.description.as_ref())
@@ -1476,10 +1480,122 @@ fn saijiki_word_meanings_from_asset(
                 ResolvedInstructionLanguage::Ja => &description.ja,
                 ResolvedInstructionLanguage::En => &description.en,
             };
-            lines.push(format!("{surface}: {}", without_figure_note(description)));
+            words.push((surface, without_figure_note(description)));
         }
+        lines.extend(word_meaning_lines(&words, language));
     }
     Ok(lines.join("\n"))
+}
+
+/// The lines of one meaning category: each word's line without the sentences said once for
+/// several words, then one line for each set of words sharing sentences, in the order those
+/// sentences first appear. Sentences end after 「。」 (Japanese) or before ". " (English).
+fn word_meaning_lines(
+    words: &[(&str, &str)],
+    language: ResolvedInstructionLanguage,
+) -> Vec<String> {
+    let (joiner, word_separator, sentence_gap) = match language {
+        ResolvedInstructionLanguage::Ja => ("", "・", 0),
+        ResolvedInstructionLanguage::En => (" ", ", ", 1),
+    };
+    let sentences = words
+        .iter()
+        .map(|(_, description)| meaning_sentences(description, language))
+        .collect::<Vec<_>>();
+    let holders = |sentence: &str, eligible: &[bool]| {
+        (0..words.len())
+            .filter(|&index| eligible[index] && sentences[index].contains(&sentence))
+            .collect::<Vec<_>>()
+    };
+    // A word whose every sentence is shared keeps its own line whole.
+    let all = vec![true; words.len()];
+    let eligible = (0..words.len())
+        .map(|index| {
+            !sentences[index]
+                .iter()
+                .all(|sentence| holders(sentence, &all).len() >= 2)
+        })
+        .collect::<Vec<_>>();
+    // Each set of words sharing sentences, with those sentences, in first-appearance order.
+    let mut groups: Vec<(Vec<usize>, Vec<&str>)> = Vec::new();
+    for index in (0..words.len()).filter(|&index| eligible[index]) {
+        for sentence in &sentences[index] {
+            let members = holders(sentence, &eligible);
+            if members.len() < 2 {
+                continue;
+            }
+            match groups.iter_mut().find(|(set, _)| *set == members) {
+                Some((_, shared)) if shared.contains(sentence) => {}
+                Some((_, shared)) => shared.push(sentence),
+                None => groups.push((members, vec![sentence])),
+            }
+        }
+    }
+    let char_len = |text: &str| text.chars().count();
+    groups.retain(|(members, shared)| {
+        let line = format!(
+            "{}: {}",
+            members
+                .iter()
+                .map(|&index| words[index].0)
+                .collect::<Vec<_>>()
+                .join(word_separator),
+            shared.join(joiner)
+        );
+        let removed = members.len()
+            * shared
+                .iter()
+                .map(|sentence| char_len(sentence) + sentence_gap)
+                .sum::<usize>();
+        char_len(&line) + 1 < removed
+    });
+    let mut lines = words
+        .iter()
+        .zip(&sentences)
+        .enumerate()
+        .map(|(index, ((surface, _), own))| {
+            let kept = own
+                .iter()
+                .filter(|sentence| {
+                    !groups.iter().any(|(members, shared)| {
+                        members.contains(&index) && shared.contains(sentence)
+                    })
+                })
+                .copied()
+                .collect::<Vec<_>>();
+            format!("{surface}: {}", kept.join(joiner))
+        })
+        .collect::<Vec<_>>();
+    lines.extend(groups.iter().map(|(members, shared)| {
+        format!(
+            "{}: {}",
+            members
+                .iter()
+                .map(|&index| words[index].0)
+                .collect::<Vec<_>>()
+                .join(word_separator),
+            shared.join(joiner)
+        )
+    }));
+    lines
+}
+
+fn meaning_sentences(description: &str, language: ResolvedInstructionLanguage) -> Vec<&str> {
+    let mut sentences = Vec::new();
+    let mut rest = description;
+    let (end, skip) = match language {
+        ResolvedInstructionLanguage::Ja => ("。", 0),
+        ResolvedInstructionLanguage::En => (". ", 1),
+    };
+    while let Some(at) = rest.find(end) {
+        let cut = at + end.len() - skip;
+        sentences.push(&rest[..cut]);
+        rest = &rest[cut + skip..];
+    }
+    if !rest.is_empty() {
+        sentences.push(rest);
+    }
+    sentences
 }
 
 /// Drop the closing sentence that names the Saijiki screen's figure (「図は…」, "Left: …",

@@ -2123,11 +2123,14 @@ fn hex_digest(bytes: impl AsRef<[u8]>) -> String {
         .collect()
 }
 
+/// The grammar of the DDL-writing requests (`ddl_writing_guide`): the shared
+/// paragraphs, then the standalone shape grammar reworded for them (BIII ②-1,
+/// 2026-12-09). Hole completion keeps `standalone_shape_grammar`'s wording.
 fn stage1_grammar(language: ResolvedInstructionLanguage) -> String {
     format!(
         "{}\n\n{}",
         common_grammar(language),
-        standalone_shape_grammar(language)
+        writing_shape_grammar(language)
     )
 }
 
@@ -2170,7 +2173,8 @@ fn stage1_ordered_placement_grammar_en() -> String {
     )
 }
 
-const STAGE1_OUTPUT_SCOPE_JA: &str = "Score、renderer命令、観測文、思考過程、説明、非表示metadataを出力しない。normalized DDL はそれ単独で意味を完結させ、後段のLLM補完を前提にholeや曖昧な代用語を残さない。";
+const STAGE1_OUTPUT_SCOPE_JA: &str =
+    "DDL はそれだけで意味が通るように書く。後で補われる前提の穴や、曖昧な代わりの語を残さない。";
 const STAGE1_GRAMMAR_JA_PREFIX: &str = r#"accepted_saijiki_vocabulary の有限語彙と、compilerが読む通常の数値・句読点・文法だけを使う。
 
 作者が明示した対象、色、画材、太さ、個数、寸法、角度、座標、領域、関係、反復、配置を失わない。fill、scatter、tile、background は別の意味である。fillは作者が指定した図形を指定領域の内部へ、指定個数と寸法を保って充填する。scatterへ読み替えない。scatterは疎密を持つ散布、tileは規則的な敷き詰め、backgroundはキャンバス背景色だけに使う。『満天』『星空』『全面』を理由にfillへ変えず、『埋める』を全面scatterへ変えない。明示領域をcanvas全体へ広げない。"#;
@@ -2183,7 +2187,7 @@ const STAGE1_GRAMMAR_JA_SUFFIX: &str = r#"日本語の「つ」は1つから9つ
 const STAGE1_CONTEXT_JA: &str =
     "canvas format、catalog ID、catalog modeは解決済みhost contextであり、勝手に既定へ置換しない。";
 
-const STAGE1_OUTPUT_SCOPE_EN: &str = "Do not output a Score, renderer instructions, observation text, chain of thought, explanation, or hidden metadata. The normalized DDL must be meaning-complete by itself; do not leave holes or vague placeholders for a later LLM.";
+const STAGE1_OUTPUT_SCOPE_EN: &str = "Write DDL whose meaning is complete by itself; leave no holes or vague placeholders to be filled in later.";
 const STAGE1_GRAMMAR_EN_PREFIX: &str = r#"Use the finite accepted_saijiki_vocabulary plus ordinary numeric literals, punctuation, and grammar accepted by the compiler.
 
 Preserve every explicit subject, color, material, thinness, count, size, angle, coordinate, region, relation, repetition, and placement. Fill, scatter, tile, and background are distinct meanings. Fill places the author's specified shape inside the specified region while preserving its explicit count and size; never normalize fill to scatter. Scatter is a distribution with spacing, tile is regular tessellation, and background means only the canvas background color. Do not infer fill merely from “starry sky”, “full”, or “whole area”, and do not turn “fill” into whole-canvas scatter. Never expand an explicit region to the whole canvas."#;
@@ -2197,11 +2201,11 @@ const STAGE1_CONTEXT_EN: &str = "The canvas format, catalog ID, and catalog mode
 
 fn stage1_vocabulary_roles(language: ResolvedInstructionLanguage) -> String {
     match language {
-        ResolvedInstructionLanguage::Ja => r#"語彙一覧はそのまま使える語形であり、自由な同義語や複合語を生成する材料ではない。抽象化した視覚内容を、一覧の語形と上記の構文へ符号化する。カテゴリ名は説明用の見出しで、命令に付けない。
-単独図形のheadは下記かたち一覧から選ぶ。てざわりは道具、つらなりは線の連続性、おもては面の属性であり、それだけをheadや動作にしない。属性は対応するheadの前に置く。図形の形容と描画headを区別する。
+        ResolvedInstructionLanguage::Ja => r#"一覧の語は、書かれた形のまま上の構文に当てて使い、同義語や複合語を作らない。行頭の部類の名（「かたち:」など）は見出しで、文に書かない。
+部類の役：かたち＝描く形の head、てざわり＝道具、つらなり＝線の続き方、おもて＝面。てざわり・つらなり・おもての語だけでは、head にも動作にもならない。
 図形命令と支持体・背景は別の構文である。地を指定するなら、じの語を単独の文にする。背景色は「背景を<色>で埋める。」。いずれも任意で、必要な描画対象の代用ではない。"#.to_owned(),
-        ResolvedInstructionLanguage::En => r#"The vocabulary lists usable surface forms, not material for inventing synonyms or compound terms. Encode the interpreted visual content with those forms and the grammar above. Category names are explanatory headings, not command prefixes.
-Choose standalone drawing heads from the forms vocabulary below. Touches specify tools, continuity specifies line continuity, and surfaces specify surface attributes; none is a head or action on its own. Put attributes before their corresponding head. Distinguish shape modifiers from drawing heads.
+        ResolvedInstructionLanguage::En => r#"Use the listed forms exactly as written, with the grammar above; do not invent synonyms or compound terms. The category name at the start of each row ("forms:" and so on) is a heading, not a word for a sentence.
+Category roles: forms = the drawing head; touches = the tool; continuity = how a line continues; surfaces = the face. A touches, continuity, or surfaces word alone is never a head or an action.
 Drawing commands, ground, and background have separate syntax. To specify ground, write a ground vocabulary noun as its own sentence. Background color uses "fill the background with <color>." Both are optional and do not replace required drawing subjects."#.to_owned(),
     }
 }
@@ -2214,25 +2218,12 @@ fn standalone_shape_grammar(language: ResolvedInstructionLanguage) -> String {
         ResolvedInstructionLanguage::Ja => standalone_shape_grammar_ja(),
         ResolvedInstructionLanguage::En => STANDALONE_SHAPE_GRAMMAR_EN.to_owned(),
     };
-    let forms = core_modifier_surface_forms(language);
-    let separator = match language {
-        ResolvedInstructionLanguage::Ja => "、",
-        ResolvedInstructionLanguage::En => ", ",
-    };
-    let thinness = forms
-        .thinness
-        .iter()
-        .map(|(surface, _)| *surface)
-        .collect::<Vec<_>>()
-        .join(separator);
-    let scale = forms
-        .relative_scale
-        .iter()
-        .map(|(surface, _)| *surface)
-        .collect::<Vec<_>>()
-        .join(separator);
-    let regular = forms.regular;
-    let sides = forms.sides_prefix;
+    let ModifierForms {
+        thinness,
+        scale,
+        regular,
+        sides,
+    } = modifier_forms(language);
     let modifiers = match language {
         ResolvedInstructionLanguage::Ja => format!(
             "ふとさ・おおきさの語も有限の受理形を使う。太さは「{thinness}」、相対寸法は「{scale}」。形修飾は「{regular}」という正則な形の制約であり、自然物名を自由に形容するslotではない。辺数は「{sides}<整数>」。これらも対象headへ結び、名詞形と形容形の接続を区別する。語形の列挙は全headとの任意の組合せを許可するものではない。詩の対象は受理済みの図形・配置・属性へ解釈し、その対象名から新しい形修飾語を作らない。"
@@ -2243,6 +2234,80 @@ fn standalone_shape_grammar(language: ResolvedInstructionLanguage) -> String {
     };
     format!("{assembly}\n{modifiers}")
 }
+
+/// The accepted thinness, relative size, shape form and sides forms the
+/// standalone shape grammars list, joined in the language's own way.
+struct ModifierForms {
+    thinness: String,
+    scale: String,
+    regular: &'static str,
+    sides: &'static str,
+}
+
+fn modifier_forms(language: ResolvedInstructionLanguage) -> ModifierForms {
+    let forms = core_modifier_surface_forms(language);
+    let separator = match language {
+        ResolvedInstructionLanguage::Ja => "、",
+        ResolvedInstructionLanguage::En => ", ",
+    };
+    let join = |pairs: &[(&str, _)]| {
+        pairs
+            .iter()
+            .map(|(surface, _)| *surface)
+            .collect::<Vec<_>>()
+            .join(separator)
+    };
+    ModifierForms {
+        thinness: join(forms.thinness),
+        scale: join(forms.relative_scale),
+        regular: forms.regular,
+        sides: forms.sides_prefix,
+    }
+}
+
+/// The standalone shape grammar the DDL-writing requests read: the meaning of
+/// `standalone_shape_grammar`, said shorter (BIII ②-1, 2026-12-09). Hole
+/// completion (`hole_attachment_grammar`) keeps the older wording, so its
+/// prompt id need not change; the two must not be shared again by mistake
+/// (`the_writing_requests_and_hole_completion_keep_their_own_shape_grammar`).
+fn writing_shape_grammar(language: ResolvedInstructionLanguage) -> String {
+    let assembly = match language {
+        ResolvedInstructionLanguage::Ja => writing_shape_grammar_ja(),
+        ResolvedInstructionLanguage::En => WRITING_SHAPE_GRAMMAR_EN.to_owned(),
+    };
+    let ModifierForms {
+        thinness,
+        scale,
+        regular,
+        sides,
+    } = modifier_forms(language);
+    let modifiers = match language {
+        ResolvedInstructionLanguage::Ja => format!(
+            "太さは「{thinness}」、相対寸法は「{scale}」だけを使う。「{regular}」は正則な形の制約で、自然物を形容する欄ではない。辺数は「{sides}<整数>」。どれも対象の head へ結び、名詞形と形容形のつなぎを区別する。並べた語形は、全ての head との組み合わせを許すものではない。詩の対象は受理された形・配置・属性に読み替え、対象の名から新しい形の修飾語を作らない。"
+        ),
+        ResolvedInstructionLanguage::En => format!(
+            "Thinness uses only {thinness}; relative size only {scale}. {regular} is a regularity constraint, not a slot for describing natural subjects. Sides use {sides}<integer>. Attach these to their head with the right noun or adjective construction; listing a form does not allow it with every head. Read poetic subjects as accepted shapes, placement, and attributes; never invent shape modifiers from subject names."
+        ),
+    };
+    format!("{assembly}\n{modifiers}")
+}
+
+fn writing_shape_grammar_ja() -> String {
+    let ni = MarkerId::JaNi.surface();
+    let wo = MarkerId::JaWo.surface();
+    let no = MarkerId::JaNo.surface();
+    format!(
+        r#"単独の形の文は「[<位置句>] [<head前修飾句>]<head>{wo} [<並べる向き>] [<数量句>] <動作>。」と組む。位置句は受理された位置に「{ni}」を一つ付けた句、head は描く対象一つ、数量句は数と対象に合う助数詞一つの句である。数量句に助数詞があれば、つなぐ時に足さない。動作はうごきの語で文を閉じる。
+色・道具・線の連続性・形の向き・面・揺らぎ・比率・相対寸法・太さ・形・辺数は head 前修飾句にまとめ、名詞は「{no}」、形容は受理された形容形で head へ結ぶ。修飾句は head の直前の接続までで、head を含まない（「赤いペンの実線の空の」＋「円」、「青いチョークの塗りの」＋「四角」）。境目に接続語を足さず、面の名詞を動詞の連体節に開かない。例はつなぎ方だけで、属性・対象・構図を写さない。
+かたちの行の弧形の語（半円・三日月）は head にせず、「<弧形の語>{no}弧」の形で弧の head の直前に一つだけ結び、その弧の arc_form を決める。弧でない head には付けない。
+形の向きと揺らぎは head の前の属性にし、揺らぎを動作の前後の説明にしない。並べる向きは受理された向きの語に「{ni}」を一つ付けて head の後に置く。向きを省いた「並べる」は横の左から右なので、それだけを言い直す語は書かない。組・順序の配置・関係はそれぞれの構文を使い、この骨格に縮めない。出す前に、全ての単独の形の文で修飾句と head、head と「{wo}」、数量句、文末の動作がこの形で結ばれているかを照らし、照らした事は出さない。"#
+    )
+}
+
+const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<accepted line-up direction>] [<position phrase>] [<complete accepted relation literal>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Do not repeat a connector or count part when joining these slots.
+Put color, tool, continuity, shape angle, surface, fluctuation, proportion, relative size, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "blue chalk flat" + "square". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
+An arc-form word in the forms row (semicircle, crescent) is never a head: attach one directly before an arc head as "<arc-form word> arc" to set that arc's arc_form, and never to another head.
+Shape angles and fluctuation modify the head; do not add fluctuation as wording around the action. Line-up directions follow the head. An omitted direction lines up horizontally from left to right; do not write words that only restate it. Groups, ordered placements, and relations keep their own grammar; do not reduce them to this form. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure, and do not output the checks."#;
 
 fn standalone_shape_grammar_ja() -> String {
     let ni = MarkerId::JaNi.surface();
@@ -3053,6 +3118,50 @@ mod tests {
             }
             assert!(!system.contains("normalized_ddl"));
             assert!(system.contains("unspecified"));
+        }
+    }
+
+    /// BIII ②-1 (2026-12-09): the DDL-writing requests read the standalone
+    /// shape grammar said shorter, and hole completion keeps the older wording
+    /// under the same prompt id. Sharing one of them again would change the
+    /// other's text unseen.
+    #[test]
+    fn the_writing_requests_and_hole_completion_keep_their_own_shape_grammar() {
+        let compilation = inku_ddl::compile_typed_ddl(
+            inku_ddl::NormalizedDdlDocument::new(
+                "青で背景を塗りつぶす\n様々な色の四角30個をチョークとデジタルで塗りつぶす。\n中心に赤い円を1個置く。",
+                ResolvedInstructionLanguage::Ja,
+                Vec::new(),
+            )
+            .unwrap(),
+            &[],
+            Some(17),
+            inku_ddl::MacroExpansionLimits {
+                max_invocations: 16,
+                max_depth: 16,
+                max_evaluation_steps: 1_000,
+                max_nodes_per_invocation: 100,
+                max_total_nodes: 500,
+            },
+        );
+        let hole = build_hole_completion_prompt(&compilation, &compilation.holes, LIMITS).unwrap();
+        assert_eq!(hole.prompt_id, HOLE_COMPLETION_PROMPT_ID);
+        assert!(
+            hole.system
+                .contains(&standalone_shape_grammar(ResolvedInstructionLanguage::Ja))
+        );
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ] {
+            let hole_grammar = standalone_shape_grammar(language);
+            let writing_grammar = writing_shape_grammar(language);
+            assert_ne!(hole_grammar, writing_grammar);
+            assert!(hole_attachment_grammar(language).starts_with(&hole_grammar));
+            let tail = crate::image_ddl::writing_tail(language).unwrap();
+            assert!(tail.contains(&writing_grammar));
+            assert!(!tail.contains(&hole_grammar));
+            assert!(!hole_attachment_grammar(language).contains(&writing_grammar));
         }
     }
 

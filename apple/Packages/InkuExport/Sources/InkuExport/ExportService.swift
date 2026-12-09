@@ -67,6 +67,9 @@ public struct ExportOptions: Codable, Sendable, Equatable {
     /// Stable saved-option polarity: true paints white. UI transparency switches adapt at the host boundary.
     public var pngAlphaWhite = false
     public var cardSeal = true
+    public var cardIncludeTitle = false
+    public var cardIncludeDate = false
+    public var cardIncludeModel = false
     public var transition = "crossfade"
     public var holdSeconds = 1.5
     public var showDDL = true
@@ -80,7 +83,9 @@ public struct ExportOptions: Codable, Sendable, Equatable {
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case format, svgProfile, pixelHeight, pngAlphaWhite, cardSeal, transition, holdSeconds
+        case format, svgProfile, pixelHeight, pngAlphaWhite, cardSeal
+        case cardIncludeTitle, cardIncludeDate, cardIncludeModel
+        case transition, holdSeconds
         case showDDL, layerIntervalSeconds, layerReplay, title, subtitle, watermark
     }
     public init(from decoder: Decoder) throws {
@@ -91,6 +96,9 @@ public struct ExportOptions: Codable, Sendable, Equatable {
         pixelHeight = try values.decodeIfPresent(Int.self, forKey: .pixelHeight) ?? pixelHeight
         pngAlphaWhite = try values.decodeIfPresent(Bool.self, forKey: .pngAlphaWhite) ?? pngAlphaWhite
         cardSeal = try values.decodeIfPresent(Bool.self, forKey: .cardSeal) ?? cardSeal
+        cardIncludeTitle = try values.decodeIfPresent(Bool.self, forKey: .cardIncludeTitle) ?? cardIncludeTitle
+        cardIncludeDate = try values.decodeIfPresent(Bool.self, forKey: .cardIncludeDate) ?? cardIncludeDate
+        cardIncludeModel = try values.decodeIfPresent(Bool.self, forKey: .cardIncludeModel) ?? cardIncludeModel
         transition = try values.decodeIfPresent(String.self, forKey: .transition) ?? transition
         holdSeconds = try values.decodeIfPresent(Double.self, forKey: .holdSeconds) ?? holdSeconds
         showDDL = try values.decodeIfPresent(Bool.self, forKey: .showDDL) ?? showDDL
@@ -286,10 +294,46 @@ public enum ExportService {
         return try result.requiredObject("file").data
     }
 
+    private static func cardDateLabel(_ at: Int64) -> String {
+        guard at > 0 else { return "" }
+        let seconds = at > 100_000_000_000 ? TimeInterval(at) / 1000.0 : TimeInterval(at)
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy.MM.dd"
+        return formatter.string(from: Date(timeIntervalSince1970: seconds))
+    }
+
+    private static func cardModelLabel(_ work: SavedWork) -> String {
+        let raw = (work.stage2Model?.isEmpty == false ? work.stage2Model : work.stage1Model) ?? ""
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let colon = trimmed.firstIndex(of: ":") {
+            return String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return trimmed
+    }
+
     static func cardImage(source: ExportSource, options: ExportOptions) throws -> CGImage {
         let text = source.work.sourceText.flatMap { $0.isEmpty ? nil : $0 } ?? source.work.input
-        let request: ExactJSON = .object(["action": .string("card_svg"), "work_svg": .string(source.work.svg),
-                                         "headnote": .string(text), "seal": .bool(options.cardSeal)])
+        var fields: [String: ExactJSON] = [
+            "action": .string("card_svg"),
+            "work_svg": .string(source.work.svg),
+            "headnote": .string(text),
+            "seal": .bool(options.cardSeal)
+        ]
+        if options.cardIncludeTitle, let title = source.work.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            fields["title"] = .string(title)
+        }
+        if options.cardIncludeDate {
+            let date = cardDateLabel(source.work.at)
+            if !date.isEmpty { fields["date"] = .string(date) }
+        }
+        if options.cardIncludeModel {
+            let model = cardModelLabel(source.work)
+            if !model.isEmpty { fields["model"] = .string(model) }
+        }
+        let request: ExactJSON = .object(fields)
         let result = try ExactJSON(data: InkuCore.savedWork(request.data))
         guard result["outcome"].string == "ok", let svg = result["svg"].string,
               let font = AnimationEncoder.fontURL else { throw ExportFailure("共有カードを作れませんでした。") }

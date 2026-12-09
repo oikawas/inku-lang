@@ -162,6 +162,9 @@ struct ExportSettingsView: View {
             if page == "card" {
             Section(model.display.webCopy("settingsCardExportTitle", "カード書き出し")) {
                 Toggle(model.display.webCopy("settingsCardSeal", "「inku」の刻印を入れる"), isOn: $configuration.options.cardSeal)
+                Toggle(model.display.webCopy("settingsCardIncludeTitle", "題を入れる"), isOn: $configuration.options.cardIncludeTitle)
+                Toggle(model.display.webCopy("settingsCardIncludeDate", "日付を入れる"), isOn: $configuration.options.cardIncludeDate)
+                Toggle(model.display.webCopy("settingsCardIncludeModel", "モデルを入れる"), isOn: $configuration.options.cardIncludeModel)
             }
             }
             if page == "watermark" {

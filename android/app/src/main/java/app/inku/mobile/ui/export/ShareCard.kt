@@ -23,14 +23,23 @@ internal const val SHARE_CARD_FONT_ASSET_DIR = "sharecard-font"
 internal fun shareCardHeadnote(sourceText: String?, originalInput: String): String =
     if (sourceText.isNullOrEmpty()) originalInput else sourceText
 
-internal fun composeShareCardSvg(workSvg: String, headnote: String, seal: Boolean = true): ShareCardSvg {
-    val reply = SavedWorkCore.call(
-        JSONObject()
-            .put("action", "card_svg")
-            .put("work_svg", workSvg)
-            .put("headnote", headnote)
-            .put("seal", seal),
-    )
+internal fun composeShareCardSvg(
+    workSvg: String,
+    headnote: String,
+    seal: Boolean = true,
+    title: String = "",
+    date: String = "",
+    model: String = "",
+): ShareCardSvg {
+    val request = JSONObject()
+        .put("action", "card_svg")
+        .put("work_svg", workSvg)
+        .put("headnote", headnote)
+        .put("seal", seal)
+    if (title.isNotBlank()) request.put("title", title.trim())
+    if (date.isNotBlank()) request.put("date", date.trim())
+    if (model.isNotBlank()) request.put("model", model.trim())
+    val reply = SavedWorkCore.call(request)
     return ShareCardSvg(reply.getString("svg"), reply.getInt("width"), reply.getInt("height"))
 }
 

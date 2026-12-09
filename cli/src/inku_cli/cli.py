@@ -3767,6 +3767,12 @@ def command_export_card(args: argparse.Namespace) -> int:
         "seal": not args.no_seal,
         "watermark": watermark_settings_from_args(args),
     }
+    if getattr(args, "include_title", False):
+        payload["include_title"] = True
+    if getattr(args, "include_date", False):
+        payload["include_date"] = True
+    if getattr(args, "include_model", False):
+        payload["include_model"] = True
     raw, _ = client.request_raw(
         "POST", "/api/history/export-card", data=payload, headers={"Accept": "image/png"}
     )
@@ -5395,6 +5401,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-seal",
         action="store_true",
         help="leave the small `inku` mark off the sheet; it is printed by default",
+    )
+    export_card.add_argument(
+        "--include-title",
+        action="store_true",
+        help="include the work's title above the headnote when present (off by default)",
+    )
+    export_card.add_argument(
+        "--include-date",
+        action="store_true",
+        help="include the work's date in the card footer metadata (off by default)",
+    )
+    export_card.add_argument(
+        "--include-model",
+        action="store_true",
+        help="include the model name in the card footer metadata (off by default)",
     )
     _add_watermark_args(export_card)
     export_card.set_defaults(func=command_export_card)

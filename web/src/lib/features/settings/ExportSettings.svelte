@@ -222,6 +222,18 @@
 					<input type="checkbox" checked={cardExportSettings.seal} onchange={(event) => (cardExportSettings = { ...cardExportSettings, seal: event.currentTarget.checked })} />
 					<span>{t().settingsCardSeal}</span>
 				</label>
+				<label class="setting-toggle">
+					<input type="checkbox" checked={cardExportSettings.includeTitle} onchange={(event) => (cardExportSettings = { ...cardExportSettings, includeTitle: event.currentTarget.checked })} />
+					<span>{t().settingsCardIncludeTitle}</span>
+				</label>
+				<label class="setting-toggle">
+					<input type="checkbox" checked={cardExportSettings.includeDate} onchange={(event) => (cardExportSettings = { ...cardExportSettings, includeDate: event.currentTarget.checked })} />
+					<span>{t().settingsCardIncludeDate}</span>
+				</label>
+				<label class="setting-toggle">
+					<input type="checkbox" checked={cardExportSettings.includeModel} onchange={(event) => (cardExportSettings = { ...cardExportSettings, includeModel: event.currentTarget.checked })} />
+					<span>{t().settingsCardIncludeModel}</span>
+				</label>
 			</div>
 			{/if}
 			{#if activeSection === 'watermark'}

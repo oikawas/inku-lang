@@ -201,6 +201,18 @@ class CardExportBody(BaseModel):
         default=True,
         description="When true, the card carries a seal that marks where the work came from. Set false to leave the seal off.",
     )
+    include_title: bool = Field(
+        default=False,
+        description="When true, include the work's title above the headnote when present.",
+    )
+    include_date: bool = Field(
+        default=False,
+        description="When true, include the work's date in the card footer metadata.",
+    )
+    include_model: bool = Field(
+        default=False,
+        description="When true, include the model name in the card footer metadata.",
+    )
     # The bitmap's height in pixels; absent keeps the card's own size.
     height: int | None = Field(
         default=None,
@@ -560,6 +572,26 @@ def api_history_export_animation(
     )
 
 
+def _card_date_label(raw: Any) -> str:
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        secs = raw / 1000.0 if raw > 1e11 else float(raw)
+        try:
+            return datetime.fromtimestamp(secs, tz=timezone.utc).strftime("%Y.%m.%d")
+        except (OverflowError, OSError, ValueError):
+            return ""
+    text = str(raw or "").strip()
+    if len(text) >= 10 and text[4:5] == "-" and text[7:8] == "-":
+        return f"{text[0:4]}.{text[5:7]}.{text[8:10]}"
+    return ""
+
+
+def _card_model_label(item: dict[str, Any]) -> str:
+    model = str(item.get("stage2_model") or item.get("stage1_model") or "").strip()
+    if ":" in model:
+        model = model.split(":", 1)[1].strip()
+    return model
+
+
 @router.post("/api/history/export-card", summary="Export a work as a card")
 def api_history_export_card(
     body: CardExportBody,
@@ -567,9 +599,10 @@ def api_history_export_card(
 ) -> Response:
     """Build a PNG card for one work from its saved SVG.
 
-    The picture keeps the work's own shape, with a thin margin on every side and
-    a band under it for the work's description (the headnote) and the seal. The
-    PNG is returned as an attachment. Returns 404 when
+    The picture keeps the work's own shape, framed on a warm paper plate with a
+    band under it for the work's description (the headnote), optional metadata
+    (title, date, model), and the inku seal. The PNG is returned as an
+    attachment. Returns 404 when
     the work is not found for the caller, 409 when it has no saved SVG, 400 when
     the card cannot be built from the settings sent, and 503 when render capacity
     is full.
@@ -581,6 +614,9 @@ def api_history_export_card(
     svg = str(item.get("svg") or "")
     if not svg:
         raise HTTPException(status_code=409, detail="this work has no saved SVG")
+    card_title = str(item.get("title") or "").strip() if body.include_title else ""
+    card_date = _card_date_label(item.get("at")) if body.include_date else ""
+    card_model = _card_model_label(item) if body.include_model else ""
     try:
         with _render_capacity(actor["id"]):
             payload = build_card(
@@ -591,6 +627,9 @@ def api_history_export_card(
                 headnote=str(item.get("source_text") or item.get("input") or ""),
                 seal=body.seal,
                 pixel_height=body.height,
+                title=card_title,
+                date=card_date,
+                model=card_model,
             )
             wm_settings = normalize_watermark_settings(body.watermark)
             payload, _, _ = apply_png_watermark(

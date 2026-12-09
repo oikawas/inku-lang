@@ -1,3 +1,19 @@
+## 2026-12-09 iPhone の UI の改良 段 B：系譜
+
+作者の指示（12-09「系譜：見にくいので、小さい画面に合わせてdesignし直して」）、見本 3 案から選んだ答え（「第二案をベースに。記述が全体が変わる可能性は少ないので、起点にのみ表示。各枝には変えた要素をアイコン+簡潔な記載で表示。」）に沿った。計画は internal の swift-task の iphone-ui-polish-20261209（段 B）。
+
+- iPhone（compact の幅）の系譜の普通の表示は `PhoneLineageView`。`LineageView.panel` が iPhone で全体図でない時に出す。全体図・Mac・iPad の系譜は今までの `widePanel` のまま（Web も変えない）。
+- 上の帯は 1 行：「全体図」（`btn-lineage-map`）・「選択」（押すと「完了」）・右端に「表示中の作品 ⋯」のメニュー。メニューの中は前の帯の節（推敲する・作品を大きく見る・書き出す、起点から表示中まで書き出す、選択の書き出し・ごみ箱、奥書を読む、新しい起点にする）。帯の下に前と同じ状態の行（誤りと再試行・保存中・状態の文）。縦／横の切り替えと「作品の系譜」の見出しは出さない（iPhone はいつも上から下）。
+- 世代ごとに「第 n 世代」の見出し、その下にカードを 2 枚ずつ（幅は `(画面の幅 − 36) ÷ 2`、最小 140）。1 枚の行は真ん中。親子は前と同じ曲線と矢印（スターの道は橙、削除された節は破線）で、線は見出しの下を通る。縦にだけ動き、表示中の作品が真ん中に来る。
+- カード：上に画（高さ 112、端まで切り抜く）。画の右上に表示中・スター・推敲の印・ごみ箱の印（見るだけ）。選択の時は左上に印。その下は次のとおり。
+  - 起点（親の辺の無い節）：「起点」と記述（無ければ指示書の題の行、3 行まで）。記述を出すのは起点だけ（`LineageChange.showsDescription`）。
+  - ほかのカード：親から変えた要素を、アイコンと派生の種類の語（`LineageView.operation`、Web の `derivationKindLabel` と同じ語）で 1 行。その下に 1 行（2 行まで）を足す種類がある：記述編集は子の新しい記述、モデルは「親のモデル → 子のモデル」（同じなら子のモデルだけ）、配置と構図と法則は `compositionDerivationDetail`（何をどこへ、画の型・主の法則・命題）。モデルの名はモデルの種類の時だけ出す。同じ行のカードのどれかに 2 行目があれば、ほかのカードもその分の高さを空けて揃える。
+  - 下の段：子のある節は「˅ 子 n」（枝の開閉）、右に「⋯」（作品ごとのメニュー `LineageNodeMenu`。長押しも同じ）。
+- アイコン（`LineageChange.icon`）：推敲のメニューの操作が書く種類は、その操作のアイコン（Web の `WorkActionMenu.svelte` の `ACTION_ICON`）。色 `color-catalog`、配色 `label-color-scheme`、支持体 `menu-ground`、てざわり `menu-tool`、配置 `btn-change-layout`、DDL編集 `btn-ddl-editor`、記述編集 `tab-describe`、構図と法則 `btn-change-comp`、写生の有無 `sketch`、モデル `drawing-model`。ほかに Inku のアイコンが当たる物は、再描画 `btn-replay-ddl`、キャンバス変更 `canvas`、法則 `label-laws`。当たる物の無い種類は SF Symbol：解釈 `text.magnifyingglass`、タッチ `hand.draw`、言語 `character.bubble`、はめ込み `arrow.down.right.and.arrow.up.left`、まとまりの手 `square.on.square.dashed`、描画エンジン `paintbrush.pointed`、シード `dice`、連歌 `text.bubble`、変奏（旧） `wand.and.stars`、知らない種類 `circle.dashed`。起点は `smallcircle.filled.circle`。
+- 押し方：1 回でその作品を開く（系譜もその作品へ移る）、2 回で大きく見る（前のカードと同じ `LibraryClickButton`）。「選択」の間は押すと印が付き外れ、下に「選択 n 件・書き出す・ごみ箱へ」の帯が出る。
+- 作品ごとのメニューは前のカードの右クリックのメニューを `LineageNodeMenu` に切り出した物で、前のカードと同じ項目（中心に表示・起点・親・子の節点・保存情報とコメント・大きく見る・生成情報・制作で編集・推敲・書き出す・選択・スター・推敲の印・ハッシュのコピー・ごみ箱へ／戻す）。前のカードの上で直に押したスター・推敲の印・「詳細」のボタンは、このメニューに移った。ロックと「同じ記述」「同じ版」の札は出さない。
+- 確かめ：`LineageChangeTests`（記述は起点だけ、推敲の操作の種類のアイコン、2 行目の種類、モデルの行）、`LocalizationKeyTests`、InkuUITests の全体、iPhone 18 Pro のシミュレータの画（6 世代・27 作品の系譜：全体・途中・記述編集の子・畳んだ所・字が大きい時・選択）、macOS と iOS の Debug build、docs-gate。
+
 ## 2026-12-09 iPhone の UI の改良 段 A：ホームの上の帯・作品のメニュー・生成情報の JSON
 
 作者の指示（12-09「iosのUIを使いやすく、細かく改良していく」）と選択UIの答えに沿った。計画は internal の swift-task の iphone-ui-polish-20261209（段 A）。系譜（段 B）は別。

@@ -1223,3 +1223,4 @@
 "ライブラリの操作" = "Library actions";
 "最古へ" = "Oldest";
 "最新へ" = "Newest";
+"子 %ld" = "%ld children";

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: the light on a running tab's line now moves 1.5 times as fast (0.8 s instead of 1.2 s between the ends) and rests half as long again at each end (about 0.0375 s instead of 0.075 s).
-
 - Android: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server, macOS, iPad and iPhone do (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts, and the ChatGPT sign-in route (which carries no HTTP status), add nothing, as before. The Logcat line is unchanged.
 
 - macOS, iPad, iPhone: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server does (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts add nothing, as before.
@@ -1055,6 +1053,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.549 (2026-12-09 / Build 1625)
+
+- Web: the light on a running tab's line now moves 1.5 times as fast (0.8 s instead of 1.2 s between the ends) and rests half as long again at each end (about 0.0375 s instead of 0.075 s).
 
 ## v2.15.548 (2026-12-09 / Build 1624)
 

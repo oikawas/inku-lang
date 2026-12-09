@@ -475,8 +475,7 @@ struct LibraryView: View {
                 Text(display.webCopy("historyListTab", "リスト")).tag(LibraryLayout.list)
             }
         } label: {
-            Image(systemName: library.filterMenuNarrows ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                .font(.title3).frame(width: 44, height: 44)
+            InkuIcon(name: library.filterMenuNarrows ? .btnFilterActive : .btnFilter).frame(width: 44, height: 44)
         }
         .accessibilityLabel(display.webCopy("historyFilterLabel", "絞り込み"))
     }
@@ -488,7 +487,7 @@ struct LibraryView: View {
             Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash = true; phoneSelecting = false }
             Button(display.label("作品パックを取り込む", "Import work pack"), inkuIcon: .libImportPack, action: onImportWorkPack)
             Button(display.localized("更新")) { Task { await library.refresh() } }
-        } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }
+        } label: { InkuIcon(name: .btnMore).frame(width: 44, height: 44) }
             .accessibilityLabel(display.localized("ライブラリの操作"))
     }
 
@@ -764,7 +763,7 @@ struct LibraryView: View {
             Menu {
                 Button(display.localized("ごみ箱を空にする"), role: .destructive) { deletion = LibraryDeletion(ids: [], empty: true) }
                     .disabled(library.trashTotal == 0)
-            } label: { Image(systemName: "ellipsis") }
+            } label: { InkuMenuIcon.image(.btnMore) }
                 .inkuBorderlessMenu(hideIndicator: true, includingIOS: true).fixedSize()
                 .accessibilityLabel(display.localized("ごみ箱の操作"))
                 .disabled(writingDisabled)
@@ -1212,7 +1211,7 @@ struct LibraryView: View {
                             .accessibilityLabel(display.localized("ごみ箱に移動"))
                             .disabled(library.mutating || writingDisabled)
                     }
-                    Menu { workMenu(row.work) } label: { Image(systemName: "ellipsis") }
+                    Menu { workMenu(row.work) } label: { InkuMenuIcon.image(.btnMore) }
                         .inkuBorderlessMenu(hideIndicator: true, includingIOS: true).fixedSize()
                         .inkuTooltip(tip("作品の操作"))
                 }
@@ -1399,7 +1398,7 @@ struct LibraryView: View {
             HStack(spacing: 4) {
                 LibraryWorkMarks(model: model, work: work, spacing: 4).disabled(writingDisabled)
                 Spacer(minLength: 0)
-                Menu { workMenu(work) } label: { Image(systemName: "ellipsis") }
+                Menu { workMenu(work) } label: { InkuMenuIcon.image(.btnMore) }
                     .inkuBorderlessMenu(hideIndicator: true)
                     .fixedSize().accessibilityLabel(display.localized("作品の操作"))
             }
@@ -1425,7 +1424,7 @@ struct LibraryView: View {
             .buttonStyle(.plain).disabled(model.isBrowsingLocked)
             .inkuTooltip(display.tooltip("作品プレビュー", serverKey: "historyPreviewTitle"))
             LibraryWorkMarks(model: model, work: work, spacing: 4).disabled(writingDisabled)
-            Menu { workMenu(work) } label: { Image(systemName: "ellipsis") }
+            Menu { workMenu(work) } label: { InkuMenuIcon.image(.btnMore) }
                 .inkuBorderlessMenu(hideIndicator: true)
                 .fixedSize().accessibilityLabel(display.localized("作品の操作"))
         }
@@ -2088,7 +2087,7 @@ struct LibraryWorkMenu: View {
             actions.open(work); actions.openInCreate(work)
         }.disabled(model.isBrowsingLocked || work.trashed)
         SavedWorkRefinementActions(model: model, work: work, onAction: actions.perform, writingLocked: writingDisabled)
-        Button(display.localized("書き出す"), systemImage: "square.and.arrow.up") { actions.perform(work, "export") }.disabled(writingDisabled || work.trashed)
+        Button(display.localized("書き出す"), inkuIcon: .btnExport) { actions.perform(work, "export") }.disabled(writingDisabled || work.trashed)
         Button(display.label("作品パックに書き出す", "Export work pack")) { actions.perform(work, "export-workpack") }.disabled(writingDisabled || work.trashed)
         if work.lineageNodeID != nil { Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }.disabled(model.isBrowsingLocked) }
         Divider()
@@ -2281,7 +2280,7 @@ private struct LibraryGridCard: View, Equatable {
                     .inkuTooltip(strings.lineageTip)
             }
             Spacer(minLength: 0)
-            Menu { LibraryWorkMenu(model: model, work: work, writingDisabled: writingDisabled, actions: actions.menu) } label: { Image(systemName: "ellipsis") }
+            Menu { LibraryWorkMenu(model: model, work: work, writingDisabled: writingDisabled, actions: actions.menu) } label: { InkuMenuIcon.image(.btnMore) }
                 .inkuBorderlessMenu(hideIndicator: true)
                 .fixedSize().accessibilityLabel(strings.operations)
                 .inkuTooltip(strings.operationsTip)

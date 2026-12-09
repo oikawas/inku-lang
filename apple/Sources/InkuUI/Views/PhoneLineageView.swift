@@ -91,7 +91,7 @@ struct PhoneLineageView<FocusMenu: View, Status: View>: View {
             Menu { focusMenu() } label: {
                 HStack(spacing: 4) {
                     Text(display.localized("表示中の作品")).lineLimit(1)
-                    Image(systemName: "ellipsis.circle")
+                    InkuIcon(name: .btnMore)
                 }.inkuPhoneTarget()
             }
         }
@@ -105,7 +105,7 @@ struct PhoneLineageView<FocusMenu: View, Status: View>: View {
         HStack(spacing: 12) {
             Text(display.localizedFormat("選択 %ld 件", checkedCount)).inkuFont(13).monospacedDigit()
             Spacer()
-            Button(display.localized("書き出す"), systemImage: "square.and.arrow.down", action: exportChecked)
+            Button(display.localized("書き出す"), inkuIcon: .btnExport, action: exportChecked)
                 .disabled(exportCheckedDisabled)
             Button(role: .destructive, action: trashChecked) {
                 Label { Text(display.localized("ごみ箱へ")) } icon: { InkuMenuIcon.image(.btnDeleteAll) }
@@ -210,7 +210,7 @@ struct PhoneLineageView<FocusMenu: View, Status: View>: View {
                 Spacer(minLength: 0)
                 if !selecting, item.work?.trashed == false {
                     Menu { nodeMenu(item, graph, context) } label: {
-                        Image(systemName: "ellipsis").inkuFont(15).foregroundStyle(.secondary).inkuPhoneTarget()
+                        InkuIcon(name: .btnMore).foregroundStyle(.secondary).inkuPhoneTarget()
                     }
                     .frame(height: 36)
                     .accessibilityLabel(display.webCopy("workActionOpenMenu", "作品編集メニューを開く"))
@@ -228,7 +228,8 @@ struct PhoneLineageView<FocusMenu: View, Status: View>: View {
     /// The origin: the description (or the DDL's title line), as the library names the work.
     private func originText(_ item: LineageItem) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label(operation(nil), systemImage: "smallcircle.filled.circle").inkuFont(11).foregroundStyle(.secondary)
+            Label { Text(operation(nil)) } icon: { InkuIcon(name: LineageChange.originIcon).scaled(0.75) }
+                .inkuFont(11).foregroundStyle(.secondary)
             Text(title(item)).inkuFont(13).lineLimit(3)
                 .foregroundStyle(item.work == nil ? .secondary : .primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -262,11 +263,8 @@ struct PhoneLineageView<FocusMenu: View, Status: View>: View {
         }
     }
 
-    @ViewBuilder private func changeIcon(_ icon: LineageChange.Icon) -> some View {
-        switch icon {
-        case .inku(let name): InkuIcon(name: name).foregroundStyle(Color.accentColor).accessibilityHidden(true)
-        case .symbol(let name): Image(systemName: name).inkuFont(13).foregroundStyle(Color.accentColor).accessibilityHidden(true)
-        }
+    private func changeIcon(_ name: InkuIconName) -> some View {
+        InkuIcon(name: name).foregroundStyle(Color.accentColor)
     }
 
     // MARK: Shared pieces

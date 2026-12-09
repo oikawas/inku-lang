@@ -626,7 +626,7 @@ struct CreationView: View {
             Menu {
                 phoneWorkMenu
             } label: {
-                Label(display.localized("作品の操作"), systemImage: "ellipsis.circle")
+                InkuMenuIcon.label(display.localized("作品の操作"), .btnMore)
             }
             .disabled(workspaceWork == nil)
         }
@@ -647,7 +647,7 @@ struct CreationView: View {
                 }
                 if display.visible("work_tools") {
                     Button { phonePerform(work, "presentation") } label: {
-                        Label(display.localized("プレゼンテーションモードを開く"), systemImage: "arrow.up.left.and.arrow.down.right")
+                        InkuMenuIcon.label(display.localized("プレゼンテーションモードを開く"), .btnPresentation)
                     }
                     .disabled(work.svg.isEmpty || browsingDisabled)
                 }

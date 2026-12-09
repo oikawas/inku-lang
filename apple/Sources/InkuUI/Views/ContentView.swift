@@ -1082,7 +1082,7 @@ public struct ContentView: View {
                     .disabled(presentationWork == nil || model.library.mutating || !canUseWork)
                     .accessibilityLabel(display.webCopy(starred ? "starOn" : "starOff", starred ? "スターを外す" : "スターを付ける"))
                     .inkuTooltip(display.tooltip(starred ? "スターを外す" : "スターを付ける", serverKey: starred ? "starOn" : "starOff"))
-                Button { display.preferences.captionVisible.toggle() } label: { Image(systemName: "text.bubble") }
+                Button { display.preferences.captionVisible.toggle() } label: { InkuIcon(name: .btnCaption) }
                     .buttonStyle(InkuFloatingCircleButtonStyle(active: display.preferences.captionVisible))
                     .disabled(presentationWork?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty != false)
                     .accessibilityLabel(display.webCopy("canvasCaptionToggle", "詞書の表示"))

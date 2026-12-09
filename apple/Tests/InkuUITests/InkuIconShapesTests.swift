@@ -24,11 +24,11 @@ final class InkuIconShapesTests: XCTestCase {
     }
 
     /// Every Web shape is in Swift under its name, in the Web's order, with the same characters, and nothing more:
-    /// 88 on the 16 grid and 17 on the 22 grid when this was written.
+    /// 105 on the 16 grid and 17 on the 22 grid since extra-v6 (2026-12-09).
     func testShapesAreTheWebTable() throws {
         let web = try webShapes("INKU_ICON_SHAPES")
         let headings = try webShapes("INKU_HEADING_ICON_SHAPES")
-        XCTAssertGreaterThanOrEqual(web.count, 88, "the Web table was not read whole")
+        XCTAssertGreaterThanOrEqual(web.count, 105, "the Web table was not read whole")
         XCTAssertGreaterThanOrEqual(headings.count, 17, "the Web heading table was not read whole")
         XCTAssertEqual(InkuIconName.allCases.map(\.rawValue), web.map(\.0))
         XCTAssertEqual(InkuIconName.allCases.map(\.source), web.map(\.1))
@@ -86,6 +86,25 @@ final class InkuIconShapesTests: XCTestCase {
         XCTAssertTrue(paint.layers.contains { $0.lineWidth == 0.9 && $0.fill == .foreground && $0.stroke == .foreground })
         let db = try InkuIconGlyph.read(InkuIconName.setDb.source)
         XCTAssertTrue(db.layers.contains { $0.path.boundingRect.width > 0 && $0.opacity == 1 })
+    }
+
+    /// extra-v6 (2026-12-09): the filled filter and the three dots are filled shapes, not outlines; the second
+    /// speech bubble of Reading is faint; the chunk that moved away is a faint dashed square beside a solid one.
+    func testExtraV6PaintReachesItsLayer() throws {
+        let filter = try InkuIconGlyph.read(InkuIconName.btnFilter.source)
+        XCTAssertEqual(filter.layers.map(\.fill), [nil])
+        let active = try InkuIconGlyph.read(InkuIconName.btnFilterActive.source)
+        XCTAssertEqual(active.layers.map(\.fill), [.foreground])
+        XCTAssertEqual(active.layers.map(\.stroke), [.foreground])
+        assertRect(active.bounds, filter.bounds)
+        let more = try InkuIconGlyph.read(InkuIconName.btnMore.source)
+        XCTAssertEqual(more.layers.map(\.fill), [.foreground, .foreground, .foreground])
+        XCTAssertEqual(more.layers.map(\.stroke), [nil, nil, nil])
+        let reading = try InkuIconGlyph.read(InkuIconName.changeReinterpretation.source)
+        XCTAssertEqual(reading.layers.map(\.opacity), [1, 0.65])
+        let chunk = try InkuIconGlyph.read(InkuIconName.changeChunkMove.source)
+        XCTAssertEqual(chunk.layers.map(\.opacity), [0.5, 1, 1])
+        XCTAssertEqual(chunk.layers.map(\.dash), [[1.5, 1.4], [], []])
     }
 
     func testArcsTurnTheWaySVGDoes() throws {

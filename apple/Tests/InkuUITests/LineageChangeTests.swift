@@ -19,10 +19,26 @@ final class LineageChangeTests: XCTestCase {
             "description_edit": .tabDescribe, "composition_form_change": .btnChangeComp, "sketch_grain_change": .sketch,
             "model_comparison": .drawingModel,
         ]
-        for (kind, icon) in expected { XCTAssertEqual(LineageChange.icon(kind), .inku(icon), kind) }
-        XCTAssertEqual(LineageChange.icon("replay"), .inku(.btnReplayDdl))
-        XCTAssertEqual(LineageChange.icon("reinterpretation"), .symbol("text.magnifyingglass"))
-        XCTAssertEqual(LineageChange.icon("a_kind_from_a_newer_core"), .symbol("circle.dashed"))
+        for (kind, icon) in expected { XCTAssertEqual(LineageChange.icon(kind), icon, kind) }
+        XCTAssertEqual(LineageChange.icon("replay"), .btnReplayDdl)
+        XCTAssertEqual(LineageChange.icon("canvas_aspect_change"), .canvas)
+        XCTAssertEqual(LineageChange.icon("laws_change"), .labelLaws)
+    }
+
+    /// 2026-12-09 extra-v6 `lineage_change_mapping`, settled with the author and Android: the other kinds wear the
+    /// designer's change badges, Touch shares Touches' brush ("as in the manifest"), and an unknown kind (the retired
+    /// age and hacho kinds, or one from a newer core) the circled question mark. No kind wears `btn-refine`.
+    func testOtherKindsWearTheChangeBadges() {
+        let expected: [String: InkuIconName] = [
+            "reinterpretation": .changeReinterpretation, "language_comparison": .changeLanguage,
+            "canvas_fit": .changeCanvasFit, "chunk_move": .changeChunkMove, "render_engine_change": .changeRenderEngine,
+            "external_seed_change": .changeSeed, "renga_reply": .changeRenga, "variation": .changeVariation,
+            "touch_change": .menuTool,
+            "age_change": .changeUnknown, "hacho_change": .changeUnknown, "a_kind_from_a_newer_core": .changeUnknown,
+        ]
+        for (kind, icon) in expected { XCTAssertEqual(LineageChange.icon(kind), icon, kind) }
+        XCTAssertEqual(LineageChange.icon("touch_change"), LineageChange.icon("tool_change"))
+        XCTAssertEqual(LineageChange.originIcon, .changeOrigin)
     }
 
     func testTheSecondLineFollowsTheKind() {

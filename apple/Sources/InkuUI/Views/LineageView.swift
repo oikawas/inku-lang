@@ -232,7 +232,7 @@ struct LineageView: View {
                         Menu {
                             workActions
                         } label: {
-                            Label(model.display.localized("表示中の作品"), systemImage: "ellipsis.circle")
+                            InkuMenuIcon.label(model.display.localized("表示中の作品"), .btnMore)
                                 .inkuPhoneTarget()
                         }
                     }
@@ -353,7 +353,7 @@ struct LineageView: View {
     }
 
     private func exportButton(_ request: LineageExportRequest) -> some View {
-        Button(model.display.localized("書き出す"), systemImage: "square.and.arrow.down") { performAfterOverview { onExport(request) } }
+        Button(model.display.localized("書き出す"), inkuIcon: .btnExport) { performAfterOverview { onExport(request) } }
             .disabled(request.workIDs.isEmpty || writingDisabled || library.lineageLoading)
     }
 
@@ -744,7 +744,7 @@ private struct LineageNodeCard: View, Equatable {
                 if let work = item.work, !work.trashed {
                     Menu {
                         LineageNodeRefinementMenu(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled)
-                    } label: { Image(systemName: "ellipsis").inkuPhoneTarget() }
+                    } label: { InkuMenuIcon.image(.btnMore).inkuPhoneTarget() }
                         .fixedSize().accessibilityLabel(display.webCopy("workActionOpenMenu", "作品編集メニューを開く"))
                         .disabled(state.writingDisabled)
                 }

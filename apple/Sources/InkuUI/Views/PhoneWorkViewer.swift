@@ -146,7 +146,7 @@ struct PhoneWorkViewer: View {
             if threeDimensional {
                 Button(display.webCopy("ddl3dReturn", "2Dに戻る")) { threeDimensional = false }.frame(minHeight: 44)
             }
-            Menu { menu } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+            Menu { menu } label: { InkuIcon(name: .btnMore).frame(width: 44, height: 44) }
                 .accessibilityLabel(display.localized("作品の操作"))
         }.foregroundStyle(.white).padding(.horizontal, 8).background(.black.opacity(0.55))
     }

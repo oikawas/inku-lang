@@ -68,7 +68,7 @@ struct DrawingConditionsHeading: View {
             if hasDetails {
                 Button { showDetails = true } label: {
                     // Use the same text line metrics as the neighboring Change button.
-                    if phone { Text("…") } else { Image(systemName: "ellipsis") }
+                    if phone { Text("…") } else { InkuIcon(name: .btnMore) }
                 }
                     .buttonStyle(InkuGhostButtonStyle(phoneTarget: true))
                     .accessibilityLabel(display.localized("生成条件の詳細"))

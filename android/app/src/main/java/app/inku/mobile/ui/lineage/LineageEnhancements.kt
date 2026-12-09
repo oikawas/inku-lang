@@ -38,6 +38,9 @@ import app.inku.mobile.data.lineage.LineageGraphEdge
 import app.inku.mobile.data.lineage.LineageGraphNode
 import app.inku.mobile.data.lineage.LineageGraphResult
 import app.inku.mobile.data.model.ColorCatalogs
+import app.inku.mobile.ui.derivationKindIcon
+import app.inku.mobile.ui.derivationKindLabel
+import app.inku.mobile.ui.icons.IconBeside
 import app.inku.mobile.ui.i18n.InkuStringsEn
 import app.inku.mobile.ui.i18n.InkuStringsJa
 import app.inku.mobile.ui.i18n.LocalStrings
@@ -153,7 +156,8 @@ internal fun buildLineageColophon(
             ?: (if (item != null) (if (isEnglish) InkuStringsEn else InkuStringsJa).lineageNoDescription
                 else if (isEnglish) "(Deleted work)" else "（削除された作品）")
         val shortTitle = title.trim().replace("\n", " ").take(48)
-        val kind = edge?.derivationKind ?: (if (isEnglish) "origin" else "起点")
+        // The kind's name, as the lineage card says it, not its stored value.
+        val kind = derivationKindLabel(edge?.derivationKind, if (isEnglish) InkuStringsEn else InkuStringsJa)
         val model = item?.stage1Model?.substringAfter(':')?.takeIf { it.isNotBlank() }
         val catalog = item?.let { h ->
             ColorCatalogs.all.firstOrNull { it.id == h.renderingCatalogId }?.name ?: h.renderingCatalogId
@@ -230,7 +234,7 @@ internal fun LineageDetailSheet(
                     DetailLine(if (isEn) "Node ID" else "ノード ID", node.id.take(12))
                     DetailLine(if (isEn) "State" else "状態", node.state)
                     DetailLine(if (isEn) "Recorded" else "記録時刻", if (node.at > 0L) fmt.format(Date(node.at)) else "—")
-                    DetailLine(if (isEn) "Derivation" else "派生種別", parentEdge?.derivationKind ?: if (isEn) "Origin" else "起点")
+                    DetailLine(if (isEn) "Derivation" else "派生種別", derivationKindLabel(parentEdge?.derivationKind), icon = derivationKindIcon(parentEdge?.derivationKind))
                     if (parentEdge != null && parentEdge.metadata.length() > 0) {
                         DetailLine(if (isEn) "Metadata" else "派生メタデータ", parentEdge.metadata.toString())
                     }
@@ -241,7 +245,7 @@ internal fun LineageDetailSheet(
                 Text(if (isEn) "Parent" else "親作品", style = MaterialTheme.typography.labelMedium)
                 LineageNeighborRow(
                     node = parentNode,
-                    subtitle = parentEdge.derivationKind,
+                    kind = parentEdge.derivationKind,
                     onClick = { onDismiss(); onSelectNode(parentNode) },
                 )
             }
@@ -255,7 +259,7 @@ internal fun LineageDetailSheet(
                     val child = nodeById[edge.childNodeId] ?: return@forEach
                     LineageNeighborRow(
                         node = child,
-                        subtitle = edge.derivationKind,
+                        kind = edge.derivationKind,
                         onClick = { onDismiss(); onSelectNode(child) },
                     )
                 }
@@ -284,7 +288,7 @@ internal fun LineageDetailSheet(
 }
 
 @Composable
-private fun DetailLine(label: String, value: String) {
+private fun DetailLine(label: String, value: String, icon: String? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -295,19 +299,23 @@ private fun DetailLine(label: String, value: String) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val words = @Composable {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (icon == null) words() else IconBeside(icon) { words() }
     }
 }
 
 @Composable
 private fun LineageNeighborRow(
     node: LineageGraphNode,
-    subtitle: String,
+    /** The edge's derivation kind, shown as the lineage card shows it: the change badge and its name. */
+    kind: String,
     onClick: () -> Unit,
 ) {
     val item = (node as? LineageGraphNode.Work)?.history?.item
@@ -325,7 +333,9 @@ private fun LineageNeighborRow(
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
         ) {
             Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconBeside(derivationKindIcon(kind), tint = MaterialTheme.colorScheme.onSurfaceVariant) {
+                Text(derivationKindLabel(kind), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

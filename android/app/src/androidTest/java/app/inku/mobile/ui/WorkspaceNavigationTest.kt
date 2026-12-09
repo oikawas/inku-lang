@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -106,7 +107,7 @@ class WorkspaceNavigationTest {
             vm.openHistoryPresentation(vm.historyItems.value.first { it.id == work.id }, listOf(work.id))
         }
         await { it.presentationHistory?.id == work.id }
-        compose.onNodeWithText("⋯").performClick()
+        compose.onNodeWithContentDescription(InkuStringsJa.libraryMenuDescription).performClick()
         compose.onNodeWithText(InkuStringsJa.reviseWork).performClick()
         await { it.workActionsTarget?.id == work.id }
         assertEquals("opening a work menu must leave the authoring draft alone", "制作中の青い線の草稿", vm.state.value.prompt)
@@ -130,7 +131,7 @@ class WorkspaceNavigationTest {
         assertEquals(work.id, vm.state.value.presentationHistory?.id)
         assertEquals("制作中の青い線の草稿", vm.state.value.prompt)
         assertNull(vm.state.value.selectedHistory)
-        compose.onNodeWithText("⋯").performClick()
+        compose.onNodeWithContentDescription(InkuStringsJa.libraryMenuDescription).performClick()
         compose.onNodeWithTag(WORK_LINEAGE_ENTRY_TAG).performClick()
         await { it.tab == AppTab.Lineage && it.lineageGraph?.focusNodeId == work.lineageNodeId }
         compose.onNodeWithTag(LINEAGE_GRAPH_TAG).assertIsDisplayed()

@@ -1,6 +1,11 @@
 package app.inku.mobile.ui.icons
 
 import app.inku.mobile.data.db.productFile
+import app.inku.mobile.data.model.DerivationKindRegistry
+import app.inku.mobile.ui.DERIVATION_KIND_ICON
+import app.inku.mobile.ui.derivationKindIcon
+import app.inku.mobile.ui.i18n.InkuStringsEn
+import app.inku.mobile.ui.i18n.InkuStringsJa
 import app.inku.mobile.ui.SettingsPane
 import app.inku.mobile.ui.WORK_CONDITION_ICON
 import app.inku.mobile.ui.settingsPaneIcon
@@ -111,11 +116,87 @@ class InkuIconWiringTest {
         assertFalse(home.contains("Text(\"◎\""))
     }
 
+    /**
+     * The extra-v6 buttons (the author, 2026-12-09): the four "⋯" are btn-more,
+     * the export and full-screen marks ⬆ and ⛶ became pictures beside the
+     * words, the caption toggles draw btn-caption, and the model filter has the
+     * funnel, filled while a model is chosen.
+     */
+    @Test fun theExtraV6ButtonsAreIcons() {
+        val home = source("home/LibraryHome.kt")
+        val viewer = source("viewer/WorkViewer.kt")
+        listOf("InkuApp.kt" to app, "home/LibraryHome.kt" to home, "viewer/WorkViewer.kt" to viewer).forEach { (file, text) ->
+            assertFalse(file, text.contains("Text(\"⋯\""))
+            assertTrue(file, text.contains("InkuIcon(\"btn-more\"") || text.contains("icon = \"btn-more\""))
+        }
+        assertFalse(app.contains("PresentationControlButton(\"⋯\""))
+        assertTrue(app.contains("PresentationControlButton(S.libraryMenuDescription, icon = \"btn-more\""))
+        assertTrue(app.contains("PresentationControlButton(S.description, icon = \"btn-caption\""))
+        assertTrue(app.contains("MiniPill(text = S.exportButton, icon = \"btn-export\""))
+        assertTrue(app.contains("IconBeside(\"btn-presentation\") { Text(S.fullScreen) }"))
+        assertTrue(app.contains("leadingIcon = { InkuIconSlot(\"btn-export\") }"))
+        assertTrue(viewer.contains("leadingIcon = { InkuIconSlot(\"btn-export\") }"))
+        assertTrue(viewer.contains("leadingIcon = { InkuIconSlot(\"btn-caption\") }"))
+        val filter = body(home, "private fun LibraryModelFilterMenu(", "\n}\n")
+        assertTrue(filter.contains("InkuIcon(if (active) \"btn-filter-active\" else \"btn-filter\", tint = color)"))
+        listOf(InkuStringsJa, InkuStringsEn).forEach { strings ->
+            listOf(strings.exportButton, strings.fullScreen).forEach { words ->
+                assertFalse(words, words.contains("⬆") || words.contains("⛶"))
+            }
+        }
+    }
+
+    /**
+     * The change badge of a lineage edge (extra-v6, 2026-12-09, author: "Swift
+     * と同じに全種"): Swift's `LineageChange.icon(_:)` with the eight extra-v6
+     * kinds on their `change-*`, the origin a flag and every other kind the
+     * circled question mark.
+     */
+    @Test fun everyDerivationKindHasAChangeBadgeInTheTable() {
+        assertEquals(
+            mapOf(
+                "catalog_change" to "color-catalog", "color_arrangement_change" to "label-color-scheme",
+                "ground_change" to "menu-ground", "tool_change" to "menu-tool", "touch_change" to "menu-tool",
+                "layout_change" to "btn-change-layout", "ddl_edit" to "btn-ddl-editor", "description_edit" to "tab-describe",
+                "composition_form_change" to "btn-change-comp", "sketch_grain_change" to "sketch",
+                "model_comparison" to "drawing-model", "replay" to "btn-replay-ddl", "canvas_aspect_change" to "canvas",
+                "laws_change" to "label-laws", "reinterpretation" to "change-reinterpretation",
+                "language_comparison" to "change-language", "canvas_fit" to "change-canvas-fit",
+                "chunk_move" to "change-chunk-move", "render_engine_change" to "change-render-engine",
+                "external_seed_change" to "change-seed", "renga_reply" to "change-renga", "variation" to "change-variation",
+            ),
+            DERIVATION_KIND_ICON,
+        )
+        val kinds = DerivationKindRegistry.allKinds
+        assertEquals(24, kinds.size)
+        // Every kind the core knows draws a glyph the table has; only the two
+        // with no glyph of their own fall to the question mark.
+        kinds.forEach { kind -> assertTrue("$kind: ${derivationKindIcon(kind)}", derivationKindIcon(kind) in names) }
+        assertEquals(setOf("age_change", "hacho_change"), kinds.filter { derivationKindIcon(it) == "change-unknown" }.toSet())
+        assertEquals(emptySet<String>(), DERIVATION_KIND_ICON.keys - kinds.toSet())
+        // The origin is the node no edge points at, as derivationKindLabel has it.
+        assertEquals("change-origin", derivationKindIcon(null))
+        assertEquals("change-origin", derivationKindIcon(""))
+        assertEquals("change-unknown", derivationKindIcon("a_kind_from_a_newer_server"))
+        assertTrue("change-origin" in names && "change-unknown" in names)
+    }
+
+    /** The lineage card and the detail sheet's three places draw the same badge and name. */
+    @Test fun theCardAndTheDetailSheetShareTheBadge() {
+        assertTrue(app.contains("IconBeside(derivationKindIcon(derivationKind)) {"))
+        val sheet = source("lineage/LineageEnhancements.kt")
+        assertTrue(sheet.contains("derivationKindLabel(parentEdge?.derivationKind), icon = derivationKindIcon(parentEdge?.derivationKind)"))
+        assertTrue(sheet.contains("IconBeside(derivationKindIcon(kind)"))
+        assertTrue(sheet.contains("Text(derivationKindLabel(kind)"))
+        assertFalse(sheet.contains("subtitle = parentEdge.derivationKind"))
+        assertFalse(sheet.contains("subtitle = edge.derivationKind"))
+    }
+
     /** Every icon name the screens pass is one the table has. */
     @Test fun everyNameUsedIsInTheTable() {
         val root = productFile("android/app/src/main/java/app/inku/mobile/ui")
         val literal = Regex(""""([a-z]+(?:-[a-z0-9]+)+)"""")
-        val prefixes = listOf("tab-", "label-", "btn-", "menu-", "lib-", "set-", "rail-", "history-", "nav-", "route-", "drawing-", "color-catalog", "lift-", "svg-")
+        val prefixes = listOf("tab-", "label-", "btn-", "menu-", "lib-", "set-", "rail-", "history-", "nav-", "route-", "drawing-", "color-catalog", "lift-", "svg-", "change-")
         val used = root.walkTopDown().filter { it.extension == "kt" && it.name != "InkuIcon.kt" }.flatMap { file ->
             file.readLines().filter { line -> listOf("InkuIcon", "IconBeside", "icon", "Icon(", " -> \"", " to \"").any(line::contains) }
                 .flatMap { line -> literal.findAll(line).map { it.groupValues[1] } }

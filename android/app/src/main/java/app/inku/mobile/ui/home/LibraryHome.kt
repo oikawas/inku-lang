@@ -417,7 +417,7 @@ private fun LibraryTopHeader(
                         .semantics { contentDescription = strings.libraryMenuDescription },
                     contentPadding = PaddingValues(0.dp),
                 ) {
-                    Text("⋯", style = MaterialTheme.typography.titleLarge)
+                    InkuIcon("btn-more")
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
@@ -663,6 +663,8 @@ private fun LibraryModelFilterMenu(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                 ) {
+                    // The funnel is filled while a model is chosen (extra-v6, as btn-star-filled is).
+                    InkuIcon(if (active) "btn-filter-active" else "btn-filter", tint = color)
                     Text(
                         buttonText,
                         style = MaterialTheme.typography.labelMedium,

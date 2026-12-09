@@ -502,10 +502,53 @@ private val saijikiGroupColors = mapOf(
  * makes on the web (`derivation.ts:49-51`).
  */
 @Composable
-internal fun derivationKindLabel(kind: String?): String {
-    val strings = LocalStrings.current
-    return if (kind.isNullOrEmpty()) strings.derivationOrigin else strings.derivationLabel(kind)
-}
+internal fun derivationKindLabel(kind: String?): String = derivationKindLabel(kind, LocalStrings.current)
+
+/** [derivationKindLabel] in a given language, for text built outside a composition (the colophon). */
+internal fun derivationKindLabel(kind: String?, strings: InkuStrings): String =
+    if (kind.isNullOrEmpty()) strings.derivationOrigin else strings.derivationLabel(kind)
+
+/**
+ * The glyph of each derivation kind, the lineage card's change badge (extra-v6,
+ * 2026-12-09, author: "Swift と同じに全種"). It is Swift's table
+ * (`LineageChange.icon(_:)`): the kinds a work-edit action writes take that
+ * action's icon, and the eight extra-v6 drew a `change-*` of their own.
+ * `touch_change` takes the brush `tool_change` has (the manifest's
+ * `lineage_change_mapping`, which the author chose). A kind not here --
+ * `age_change`, `hacho_change`, or one this client does not know -- is
+ * `change-unknown`; see [derivationKindIcon].
+ */
+internal val DERIVATION_KIND_ICON: Map<String, String> = mapOf(
+    "catalog_change" to "color-catalog",
+    "color_arrangement_change" to "label-color-scheme",
+    "ground_change" to "menu-ground",
+    "tool_change" to "menu-tool",
+    "touch_change" to "menu-tool",
+    "layout_change" to "btn-change-layout",
+    "ddl_edit" to "btn-ddl-editor",
+    "description_edit" to "tab-describe",
+    "composition_form_change" to "btn-change-comp",
+    "sketch_grain_change" to "sketch",
+    "model_comparison" to "drawing-model",
+    "replay" to "btn-replay-ddl",
+    "canvas_aspect_change" to "canvas",
+    "laws_change" to "label-laws",
+    "reinterpretation" to "change-reinterpretation",
+    "language_comparison" to "change-language",
+    "canvas_fit" to "change-canvas-fit",
+    "chunk_move" to "change-chunk-move",
+    "render_engine_change" to "change-render-engine",
+    "external_seed_change" to "change-seed",
+    "renga_reply" to "change-renga",
+    "variation" to "change-variation",
+)
+
+/**
+ * The change badge's glyph: the origin (no kind, the same split as
+ * [derivationKindLabel]) is a flag, and a kind with no glyph of its own is the
+ * circled question mark. The lineage card and the detail sheet both draw this.
+ */
+internal fun derivationKindIcon(kind: String?): String = if (kind.isNullOrEmpty()) "change-origin" else DERIVATION_KIND_ICON[kind] ?: "change-unknown"
 
 /**
  * The wording, in the language the composition is being drawn in.
@@ -3013,7 +3056,7 @@ private fun CanvasHeroCard(
                                 )
                             }
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = viewModel::enterCanvasPresentationMode) { Text(S.fullScreen) }
+                            TextButton(onClick = viewModel::enterCanvasPresentationMode) { IconBeside("btn-presentation") { Text(S.fullScreen) } }
                         }
                     }
                     // How the work on screen was drawn, between the first row and
@@ -3252,7 +3295,7 @@ private fun CanvasHeroCard(
                         )
                         MiniPill(text = S.generationInfoTitle, onClick = { generationInfoOpen = true })
                     }
-                    MiniPill(text = S.exportButton, onClick = { exportSheetOpen = true })
+                    MiniPill(text = S.exportButton, icon = "btn-export", onClick = { exportSheetOpen = true })
                     // The search over saved works (SPEC 2026-10-17). Its button
                     // was added to `CanvasPanel`, which nothing draws.
                     MiniPill(text = S.search, modifier = Modifier.testTag("CanvasWorkSearchEntry"), onClick = viewModel::openCanvasSearch)
@@ -5123,7 +5166,7 @@ private fun LineageNodeCard(
                         TextButton(
                             onClick = { onWorkActions(item) },
                             modifier = Modifier.size(Dimens.touchTarget).testTag(LINEAGE_MENU_TAG).semantics { contentDescription = actionLabel },
-                        ) { Text("⋯", style = MaterialTheme.typography.titleMedium) }
+                        ) { InkuIcon("btn-more") }
                     }
                 }
                 Column(
@@ -5136,7 +5179,9 @@ private fun LineageNodeCard(
                         ),
                     verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                 ) {
-                    Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconBeside(derivationKindIcon(derivationKind)) {
+                        Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     item?.stage1Model?.takeIf { it.isNotBlank() }?.let { model ->
                         Text(model.substringAfter(':'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -9080,32 +9125,34 @@ private fun PresentationControls(
                 Text(text, color = PresentationControlLabelMuted, style = style, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
             }
             PresentationControlButton(S.canvasNavOlder, icon = "nav-chevron-right", enabled = canGoOlder, onClick = onGoOlder)
-            PresentationControlButton(S.description, selected = captionVisible, enabled = captionEnabled, wide = true, onClick = onToggleCaption)
+            PresentationControlButton(S.description, icon = "btn-caption", selected = captionVisible, enabled = captionEnabled, onClick = onToggleCaption)
             ddl3dLabel?.let { PresentationControlButton(it, selected = it == "2D", onClick = onToggle3d) }
             Box {
-                PresentationControlButton("⋯", onClick = { menuOpen = true })
+                PresentationControlButton(S.libraryMenuDescription, icon = "btn-more", onClick = { menuOpen = true })
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     if (canOpenLineage) {
                         val entry = rememberLineageEntryText(lineageHistoryId.takeIf { menuOpen }, viewModel)
                         LineageEntryTooltip(entry.tooltip) {
                             DropdownMenuItem(
                                 text = { Text(entry.label) },
+                                leadingIcon = { InkuIconSlot(null) },
                                 modifier = Modifier.testTag(WORK_LINEAGE_ENTRY_TAG),
                                 onClick = { menuOpen = false; onOpenLineage() },
                             )
                         }
                     }
-                    if (canEdit) DropdownMenuItem(text = { Text(S.reviseWork) }, onClick = { menuOpen = false; onEdit() })
-                    onExport?.let { open -> DropdownMenuItem(text = { Text(S.exportButton) }, onClick = { menuOpen = false; open() }) }
-                    onGenerationInfo?.let { open -> DropdownMenuItem(text = { Text(S.generationInfoTitle) }, onClick = { menuOpen = false; open() }) }
+                    if (canEdit) DropdownMenuItem(text = { Text(S.reviseWork) }, leadingIcon = { InkuIconSlot(null) }, onClick = { menuOpen = false; onEdit() })
+                    onExport?.let { open -> DropdownMenuItem(text = { Text(S.exportButton) }, leadingIcon = { InkuIconSlot("btn-export") }, onClick = { menuOpen = false; open() }) }
+                    onGenerationInfo?.let { open -> DropdownMenuItem(text = { Text(S.generationInfoTitle) }, leadingIcon = { InkuIconSlot(null) }, onClick = { menuOpen = false; open() }) }
                     DropdownMenuItem(
                         text = { InkuIcon(if (starred) "btn-star-filled" else "btn-star", contentDescription = S.libraryStarred) },
+                        leadingIcon = { InkuIconSlot(null) },
                         modifier = Modifier.semantics { selected = starred },
                         enabled = canToggleStar,
                         onClick = { menuOpen = false; onToggleStar() },
                     )
-                    DropdownMenuItem(text = { Text(S.latest) }, enabled = canGoLatest, onClick = { menuOpen = false; onGoLatest() })
-                    DropdownMenuItem(text = { Text("${zoomPercent}%") }, enabled = zoomPercent != (CANVAS_FIT_ZOOM * 100).toInt(), onClick = { menuOpen = false; onResetZoom() })
+                    DropdownMenuItem(text = { Text(S.latest) }, leadingIcon = { InkuIconSlot(null) }, enabled = canGoLatest, onClick = { menuOpen = false; onGoLatest() })
+                    DropdownMenuItem(text = { Text("${zoomPercent}%") }, leadingIcon = { InkuIconSlot(null) }, enabled = zoomPercent != (CANVAS_FIT_ZOOM * 100).toInt(), onClick = { menuOpen = false; onResetZoom() })
                 }
             }
         }

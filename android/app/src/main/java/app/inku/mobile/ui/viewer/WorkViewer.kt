@@ -2,6 +2,7 @@ package app.inku.mobile.ui.viewer
 
 import app.inku.mobile.ui.icons.IconBeside
 import app.inku.mobile.ui.icons.InkuIcon
+import app.inku.mobile.ui.icons.InkuIconSlot
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -625,7 +626,7 @@ internal fun WorkViewerScreen(
                                     .semantics { contentDescription = menuLabel },
                                 contentPadding = PaddingValues(0.dp),
                             ) {
-                                Text("⋯", style = MaterialTheme.typography.titleLarge, color = PresentationControlLabel)
+                                InkuIcon("btn-more", tint = PresentationControlLabel)
                             }
                             if (item != null) {
                                 WorkViewerOverflowMenu(
@@ -831,6 +832,7 @@ private fun WorkViewerOverflowMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (hasCaption) {
             DropdownMenuItem(
+                leadingIcon = { InkuIconSlot("btn-caption") },
                 text = { Text("${if (state.captionVisible) "✓ " else "   "}${strings.viewerCaptionShow}") },
                 onClick = {
                     onDismiss()
@@ -838,6 +840,7 @@ private fun WorkViewerOverflowMenu(
                 },
             )
             DropdownMenuItem(
+                leadingIcon = { InkuIconSlot(null) },
                 text = {
                     val dir = if (state.captionVertical) strings.viewerCaptionVertical else strings.viewerCaptionHorizontal
                     Text("${strings.viewerCaptionDirection}: $dir")
@@ -849,6 +852,7 @@ private fun WorkViewerOverflowMenu(
             )
             if (state.captionVertical) {
                 DropdownMenuItem(
+                    leadingIcon = { InkuIconSlot(null) },
                     text = {
                         val pos = if (state.captionPosition == CaptionPosition.Left) strings.viewerCaptionLeft else strings.viewerCaptionRight
                         Text("${strings.viewerCaptionPosition}: $pos")
@@ -863,14 +867,17 @@ private fun WorkViewerOverflowMenu(
             HorizontalDivider(color = LocalInkuColors.current.cardHairline)
         }
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot(null) },
             text = { Text(if (state.uiLanguage.isEnglish) "Work info" else "作品情報") },
             onClick = { onDismiss(); onOpenWorkInfo() },
         )
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot(null) },
             text = { Text(if (state.uiLanguage.isEnglish) "Toggle revision mark" else "推敲の印を切り替え") },
             onClick = { onDismiss(); viewModel.toggleWorkForRevision(item.id) },
         )
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot(null) },
             text = { Text(strings.generationInfoTitle) },
             onClick = { onDismiss(); onOpenGenerationInfo() },
         )
@@ -878,6 +885,7 @@ private fun WorkViewerOverflowMenu(
             val entry = rememberLineageEntryText(item.id.takeIf { expanded }, viewModel)
             LineageEntryTooltip(entry.tooltip) {
                 DropdownMenuItem(
+                    leadingIcon = { InkuIconSlot(null) },
                     text = { Text(entry.label) },
                     modifier = Modifier.testTag(WORK_LINEAGE_ENTRY_TAG),
                     onClick = { onDismiss(); viewModel.openWorkLineage(item) },
@@ -886,36 +894,43 @@ private fun WorkViewerOverflowMenu(
         }
         if (!item.trashed) {
             DropdownMenuItem(
+                leadingIcon = { InkuIconSlot(null) },
                 text = { Text(strings.viewerOpenInStudio) },
                 enabled = !state.isRunning,
                 onClick = { onDismiss(); viewModel.openWorkInStudio(item) },
             )
         }
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot("btn-export") },
             text = { Text(strings.exportButton) },
             onClick = { onDismiss(); onOpenExport() },
         )
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot(null) },
             text = { Text(strings.viewerCopyImage) },
             onClick = { onDismiss(); onCopyImage() },
         )
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot(null) },
             text = { Text(strings.viewerCopyWorkId) },
             onClick = { onDismiss(); onCopyWorkId() },
         )
         if (item.renderHash != null) {
             DropdownMenuItem(
+                leadingIcon = { InkuIconSlot(null) },
                 text = { Text("F${item.renderHashShort}") },
                 onClick = { onDismiss(); onCopyHash() },
             )
         }
         HorizontalDivider(color = LocalInkuColors.current.cardHairline)
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot(null) },
             text = { Text(strings.latest) },
             enabled = canGoLatest,
             onClick = { onDismiss(); viewModel.selectLatestHistory() },
         )
         DropdownMenuItem(
+            leadingIcon = { InkuIconSlot(null) },
             text = { Text(strings.viewerOldest) },
             enabled = canGoOldest,
             onClick = { onDismiss(); viewModel.selectOldestHistory() },
@@ -923,6 +938,7 @@ private fun WorkViewerOverflowMenu(
         if (!item.trashed) {
             HorizontalDivider(color = LocalInkuColors.current.cardHairline)
             DropdownMenuItem(
+                leadingIcon = { InkuIconSlot(null) },
                 text = { Text(strings.moveToTrash, color = MaterialTheme.colorScheme.error) },
                 enabled = !state.isRunning,
                 onClick = { onDismiss(); onTrash() },

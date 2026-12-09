@@ -5,6 +5,7 @@ import app.inku.mobile.data.lineage.LineageGraphNode
 import app.inku.mobile.data.lineage.LineageGraphResult
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,11 +45,19 @@ class LineageEnhancementsTest {
         assertTrue(ja.contains("世代数：3"))
         assertTrue(ja.contains("第1世代"))
         assertTrue(ja.contains("第3世代"))
-        assertTrue(ja.contains("layout_change"))
-        assertTrue(ja.contains("touch_change"))
+        // Each generation is named as the lineage card names it (2026-12-09),
+        // not by the stored value of its edge.
+        assertTrue(ja.contains("第1世代・起点"))
+        assertTrue(ja.contains("第2世代・配置"))
+        assertTrue(ja.contains("第3世代・タッチ"))
+        assertFalse(ja.contains("layout_change"))
+        assertFalse(ja.contains("touch_change"))
 
         val en = buildLineageColophon(graph, "n4", isEnglish = true)
         assertTrue(en.contains("Colophon"))
         assertTrue(en.contains("Generations: 3"))
+        assertTrue(en.contains("Gen 1 · Origin"))
+        assertTrue(en.contains("Gen 2 · Layout"))
+        assertTrue(en.contains("Gen 3 · Touch"))
     }
 }

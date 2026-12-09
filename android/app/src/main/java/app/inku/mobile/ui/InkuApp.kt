@@ -502,10 +502,53 @@ private val saijikiGroupColors = mapOf(
  * makes on the web (`derivation.ts:49-51`).
  */
 @Composable
-internal fun derivationKindLabel(kind: String?): String {
-    val strings = LocalStrings.current
-    return if (kind.isNullOrEmpty()) strings.derivationOrigin else strings.derivationLabel(kind)
-}
+internal fun derivationKindLabel(kind: String?): String = derivationKindLabel(kind, LocalStrings.current)
+
+/** [derivationKindLabel] in a given language, for text built outside a composition (the colophon). */
+internal fun derivationKindLabel(kind: String?, strings: InkuStrings): String =
+    if (kind.isNullOrEmpty()) strings.derivationOrigin else strings.derivationLabel(kind)
+
+/**
+ * The glyph of each derivation kind, the lineage card's change badge (extra-v6,
+ * 2026-12-09, author: "Swift と同じに全種"). It is Swift's table
+ * (`LineageChange.icon(_:)`): the kinds a work-edit action writes take that
+ * action's icon, and the eight extra-v6 drew a `change-*` of their own.
+ * `touch_change` takes the brush `tool_change` has (the manifest's
+ * `lineage_change_mapping`, which the author chose). A kind not here --
+ * `age_change`, `hacho_change`, or one this client does not know -- is
+ * `change-unknown`; see [derivationKindIcon].
+ */
+internal val DERIVATION_KIND_ICON: Map<String, String> = mapOf(
+    "catalog_change" to "color-catalog",
+    "color_arrangement_change" to "label-color-scheme",
+    "ground_change" to "menu-ground",
+    "tool_change" to "menu-tool",
+    "touch_change" to "menu-tool",
+    "layout_change" to "btn-change-layout",
+    "ddl_edit" to "btn-ddl-editor",
+    "description_edit" to "tab-describe",
+    "composition_form_change" to "btn-change-comp",
+    "sketch_grain_change" to "sketch",
+    "model_comparison" to "drawing-model",
+    "replay" to "btn-replay-ddl",
+    "canvas_aspect_change" to "canvas",
+    "laws_change" to "label-laws",
+    "reinterpretation" to "change-reinterpretation",
+    "language_comparison" to "change-language",
+    "canvas_fit" to "change-canvas-fit",
+    "chunk_move" to "change-chunk-move",
+    "render_engine_change" to "change-render-engine",
+    "external_seed_change" to "change-seed",
+    "renga_reply" to "change-renga",
+    "variation" to "change-variation",
+)
+
+/**
+ * The change badge's glyph: the origin (no kind, the same split as
+ * [derivationKindLabel]) is a flag, and a kind with no glyph of its own is the
+ * circled question mark. The lineage card and the detail sheet both draw this.
+ */
+internal fun derivationKindIcon(kind: String?): String = if (kind.isNullOrEmpty()) "change-origin" else DERIVATION_KIND_ICON[kind] ?: "change-unknown"
 
 /**
  * The wording, in the language the composition is being drawn in.
@@ -5136,7 +5179,9 @@ private fun LineageNodeCard(
                         ),
                     verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                 ) {
-                    Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconBeside(derivationKindIcon(derivationKind)) {
+                        Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     item?.stage1Model?.takeIf { it.isNotBlank() }?.let { model ->
                         Text(model.substringAfter(':'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

@@ -140,13 +140,15 @@ class SingleAttemptModelEffectProvider(
             if (error is ModelProviderHttpException) {
                 Log.w(PROVIDER_LOG_TAG, providerHttpErrorLine(tag, modelId, error))
             }
-            failed(identity, classifyProviderFailure(providerFailureEvent(error)), error, elapsedMs(started))
+            failed(identity, classifyProviderFailure(providerFailureEvent(error)), error, elapsedMs(started),
+                (error as? ModelProviderHttpException)?.let { providerHttpFields(tag, it) })
         } finally {
             runCatching { onReceived(null) }
         }
     }
 
-    private fun failed(identity: JSONObject, failure: String, cause: Throwable, elapsedMs: Long): String {
+    private fun failed(identity: JSONObject, failure: String, cause: Throwable, elapsedMs: Long,
+                       http: Pair<Int, String?>? = null): String {
         val detail = (cause as? InkuFailure)?.detail
             ?: when (cause) {
                 is ProviderRateLimitWaitException -> "rate_limit_wait"
@@ -161,6 +163,12 @@ class SingleAttemptModelEffectProvider(
             // names the failure and reduces the retry's thinking (2026-11-27).
             val read = (cause as? ProviderOutputLimitException)?.read
             if (read != null && failure == "malformed_payload") put("read", JSONObject(read.toString()))
+            // The refusal's status and the provider's reason, which the core
+            // keeps in the run's facts when the stage falls back (I-759).
+            if (http != null && http.first !in 200..299 && http.first in 100..599) {
+                put("http_status", http.first)
+                http.second?.takeIf { it.isNotEmpty() }?.let { put("http_message", it) }
+            }
         }.toString()
     }
 
@@ -204,6 +212,20 @@ internal fun providerFailureEvent(error: Throwable): JSONObject {
         else -> event.put("kind", "unexpected")
     }
     return event
+}
+
+/**
+ * An HTTP refusal's status and the provider's own reason for `provider_failed`,
+ * as the server's `pipeline_provider` passes them (I-759). An image send's
+ * refusal may echo the image, so it carries the status only; without the
+ * core's list of image effects a send counts as an image one.
+ */
+internal fun providerHttpFields(tag: String, error: ModelProviderHttpException): Pair<Int, String?> {
+    val imageEffects = runCatching {
+        app.inku.mobile.llm.ChatGptCore.call("sign_in_auth_constants").getJSONArray("image_effects")
+    }.getOrNull()
+    val textSend = imageEffects != null && (0 until imageEffects.length()).none { imageEffects.optString(it) == tag }
+    return error.statusCode to (if (textSend) error.httpMessage else null)
 }
 
 internal fun classifyProviderFailure(event: JSONObject): String {

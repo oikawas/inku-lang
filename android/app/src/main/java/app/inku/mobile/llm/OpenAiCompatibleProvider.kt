@@ -67,6 +67,7 @@ internal object ProviderWireTransport {
             if (answer.optString("decision") == "need_count") {
                 val count = built.getJSONObject("count_tokens")
                 val connection = openConnection(URL(count.getString("url")))
+                var sentKey: String? = null
                 val result = try { disconnectingOnCancel(connection) {
                     configureRemoteConnection(connection, "POST", null, request.timeoutMs)
                     val headers = built.getJSONObject("headers")
@@ -74,13 +75,15 @@ internal object ProviderWireTransport {
                     val auth = built.getJSONObject("auth")
                     val key = provider.encryptedApiKey?.let(app.inku.mobile.data.AndroidSecretBox::decryptOrPlain)
                         ?.takeIf(String::isNotBlank) ?: auth.getString("missing")
+                    sentKey = key
                     connection.setRequestProperty(auth.getString("header"), auth.getString("prefix") + key)
                     connection.doOutput = true
                     connection.outputStream.writer(Charsets.UTF_8).use { it.write(count.getString("body")) }
                     readProviderHttpBody(connection, MAX_PROVIDER_ERROR_BYTES)
                 } } finally { connection.disconnect() }
                 if (result.status !in 200..299) throw ModelProviderHttpException(result.status,
-                    "HTTP ${result.status} from provider", retryAfter = result.retryAfter, retryBody = result.body)
+                    "HTTP ${result.status} from provider", retryAfter = result.retryAfter, retryBody = result.body,
+                    httpMessage = providerHttpFailureMessage(result.body, listOfNotNull(sentKey)))
                 // Embed the original response so JSON integer/float distinctions survive.
                 val prefix = app.inku.mobile.pipeline.CoreIdentityJson.encode(input).removeSuffix("}")
                 val raw = "$prefix,\"count_response\":${result.body}}"
@@ -185,7 +188,8 @@ internal object ProviderWireTransport {
                 .put("format", built.getString("format"))
                 .put("status", http.status)
                 .put("body", http.body))
-            providerWireModelResponse(response, request, http, System.currentTimeMillis() - started, url.host, usage)
+            providerWireModelResponse(response, request, http, System.currentTimeMillis() - started, url.host, usage,
+                listOfNotNull(apiKey))
         }
 
     internal fun testAnswer(format: String, response: JSONObject): String {

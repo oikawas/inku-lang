@@ -102,7 +102,47 @@ class ModelProviderHttpException(
     val retryBody: String = "",
     /** The shared core's failure class, when this answer crossed provider_wire. */
     val failure: String? = null,
+    /**
+     * The provider's own reason, from [providerHttpFailureMessage] with the
+     * keys this send used already hidden; null when the send did not make one.
+     */
+    val httpMessage: String? = null,
 ) : IllegalStateException(message)
+
+private const val HTTP_MESSAGE_CHARS = 1000
+private val KEY_LIKE = Regex("""\b(?:sk|key|AIza)[-_A-Za-z0-9*]{6,}""")
+private val KEY_QUERY = Regex("""([?&](?:key|api_key|apikey|access_token)=)[^\s&"']+""", RegexOption.IGNORE_CASE)
+private val BEARER = Regex("""\b(Bearer|Basic)\s+[-._~+/A-Za-z0-9=]+""", RegexOption.IGNORE_CASE)
+
+/**
+ * The provider's own reason for an HTTP refusal, safe to record: the server's
+ * `pipeline_provider.http_failure_message` (I-759). A JSON `error.message` is
+ * used when there is one, else the body text. The keys this send used,
+ * anything shaped like a key, a key in a query and an Authorization value
+ * become `***` before the text is cut to 1,000 code points (the core's
+ * `chars().take(1000)`, Python's `[:1000]`).
+ */
+internal fun providerHttpFailureMessage(body: String, secrets: Collection<String> = emptyList()): String {
+    var text = body
+    val document = try { org.json.JSONTokener(body).nextValue() } catch (_: org.json.JSONException) { null }
+    if (document is JSONObject) {
+        val message = when (val error = document.opt("error")) {
+            is JSONObject -> error.opt("message")
+            is String -> error
+            else -> document.opt("message")
+        }
+        if (message is String && message.isNotBlank()) text = message
+    }
+    for (secret in secrets.filter(String::isNotEmpty).toSet().sortedByDescending(String::length)) {
+        text = text.replace(secret, "***")
+    }
+    text = BEARER.replace(text, "$1 ***")
+    text = KEY_QUERY.replace(text, "$1***")
+    text = KEY_LIKE.replace(text, "***")
+    text = text.trim()
+    val count = text.codePointCount(0, text.length)
+    return if (count <= HTTP_MESSAGE_CHARS) text else text.substring(0, text.offsetByCodePoints(0, HTTP_MESSAGE_CHARS))
+}
 
 /**
  * A provider answered 2xx without the part that carries the answer: no
@@ -208,6 +248,8 @@ internal fun providerWireModelResponse(
     host: String,
     /** The core's `usage` of the same answer: where the output count comes from. */
     usage: JSONObject? = null,
+    /** The key this send used, hidden from a refusal's [ModelProviderHttpException.httpMessage]. */
+    secrets: Collection<String> = emptyList(),
 ): ModelResponse = when (answer.getString("outcome")) {
     "answer" -> ModelResponse(
         text = answer.getString("text"), modelId = request.modelId,
@@ -227,6 +269,7 @@ internal fun providerWireModelResponse(
         http.status, "HTTP ${http.status} from $host: ${answer.getString("failure")}",
         answer.getJSONObject("refusal"), http.retryAfter, http.body,
         failure = answer.getString("failure"),
+        httpMessage = providerHttpFailureMessage(http.body, secrets),
     )
     "refused" -> throw IllegalArgumentException(answer.getString("detail"))
     else -> error("unknown provider wire outcome")

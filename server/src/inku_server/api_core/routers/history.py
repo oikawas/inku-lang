@@ -7,6 +7,7 @@ import base64
 from copy import deepcopy
 import hashlib
 import json
+import math
 import re
 from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query, Request, Response, UploadFile
@@ -200,6 +201,18 @@ class CardExportBody(BaseModel):
     seal: bool = Field(
         default=True,
         description="When true, the card carries a seal that marks where the work came from. Set false to leave the seal off.",
+    )
+    include_title: bool = Field(
+        default=False,
+        description="When true, include the work's title above the headnote when present.",
+    )
+    include_date: bool = Field(
+        default=False,
+        description="When true, include the work's date in the card footer metadata.",
+    )
+    include_model: bool = Field(
+        default=False,
+        description="When true, include the model name in the card footer metadata.",
     )
     # The bitmap's height in pixels; absent keeps the card's own size.
     height: int | None = Field(
@@ -560,6 +573,73 @@ def api_history_export_animation(
     )
 
 
+_KNOWN_MODEL_PROVIDERS = frozenset(
+    {
+        "anthropic",
+        "azure",
+        "bedrock",
+        "cohere",
+        "deepseek",
+        "fireworks",
+        "gemini",
+        "google",
+        "groq",
+        "local",
+        "mistral",
+        "mlx",
+        "nvidia",
+        "ollama",
+        "openai",
+        "openrouter",
+        "together",
+        "vertex",
+        "xai",
+    }
+)
+
+
+def _card_date_label(raw: Any) -> str:
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        if not math.isfinite(raw) or raw <= 0:
+            return ""
+        secs = raw / 1000.0 if raw > 1e11 else float(raw)
+        try:
+            dt = datetime.fromtimestamp(secs, tz=timezone.utc)
+            return f"{dt.year:04d}.{dt.month:02d}.{dt.day:02d}"
+        except (OverflowError, OSError, ValueError):
+            return ""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc)
+    return f"{dt.year:04d}.{dt.month:02d}.{dt.day:02d}"
+
+
+def _strip_known_provider(model: str) -> str:
+    trimmed = model.strip()
+    if ":" in trimmed:
+        prefix, suffix = trimmed.split(":", 1)
+        if prefix.strip().lower() in _KNOWN_MODEL_PROVIDERS and suffix.strip():
+            return suffix.strip()
+    return trimmed
+
+
+def _card_model_label(item: dict[str, Any]) -> str:
+    for key in ("stage2_model", "stage1_model"):
+        raw = str(item.get(key) or "").strip()
+        if not raw:
+            continue
+        cleaned = _strip_known_provider(raw)
+        if cleaned:
+            return cleaned
+    return ""
+
+
 @router.post("/api/history/export-card", summary="Export a work as a card")
 def api_history_export_card(
     body: CardExportBody,
@@ -567,9 +647,10 @@ def api_history_export_card(
 ) -> Response:
     """Build a PNG card for one work from its saved SVG.
 
-    The picture keeps the work's own shape, with a thin margin on every side and
-    a band under it for the work's description (the headnote) and the seal. The
-    PNG is returned as an attachment. Returns 404 when
+    The picture keeps the work's own shape, framed on a warm paper plate with a
+    band under it for the work's description (the headnote), optional metadata
+    (title, date, model), and the inku seal. The PNG is returned as an
+    attachment. Returns 404 when
     the work is not found for the caller, 409 when it has no saved SVG, 400 when
     the card cannot be built from the settings sent, and 503 when render capacity
     is full.
@@ -581,6 +662,9 @@ def api_history_export_card(
     svg = str(item.get("svg") or "")
     if not svg:
         raise HTTPException(status_code=409, detail="this work has no saved SVG")
+    card_title = str(item.get("title") or "").strip() if body.include_title else ""
+    card_date = _card_date_label(item.get("at")) if body.include_date else ""
+    card_model = _card_model_label(item) if body.include_model else ""
     try:
         with _render_capacity(actor["id"]):
             payload = build_card(
@@ -591,6 +675,9 @@ def api_history_export_card(
                 headnote=str(item.get("source_text") or item.get("input") or ""),
                 seal=body.seal,
                 pixel_height=body.height,
+                title=card_title,
+                date=card_date,
+                model=card_model,
             )
             wm_settings = normalize_watermark_settings(body.watermark)
             payload, _, _ = apply_png_watermark(

@@ -1306,7 +1306,9 @@ options:
 ```
 usage: inku-cli export-card [-h] [--base-url BASE_URL]
                             [--timeout-seconds TIMEOUT_SECONDS] --out OUT
-                            [--no-seal] [--no-watermark] [--watermark-visible]
+                            [--no-seal] [--include-title] [--include-date]
+                            [--include-model] [--no-watermark]
+                            [--watermark-visible]
                             [--watermark-author WATERMARK_AUTHOR]
                             [--watermark-include-work-id]
                             [--watermark-include-created-at]
@@ -1327,6 +1329,12 @@ options:
                         inside
   --no-seal             leave the small `inku` mark off the sheet; it is
                         printed by default
+  --include-title       include the work's title above the headnote when
+                        present (off by default)
+  --include-date        include the work's date in the card footer metadata
+                        (off by default)
+  --include-model       include the model name in the card footer metadata
+                        (off by default)
   --no-watermark        omit the core electronic watermark metadata on export
   --watermark-visible   also draw a subtle corner signature on the exported
                         picture

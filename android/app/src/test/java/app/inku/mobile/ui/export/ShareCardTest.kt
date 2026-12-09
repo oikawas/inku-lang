@@ -77,13 +77,13 @@ class ShareCardTest {
         assertEquals(0, withoutCount)
     }
 
-    /** Pixels of the headnote band (y 1095..1130, x 12..520) that differ from the ground #fbfaf7. */
+    /** Pixels of the headnote band (y 1104..1136, x 32..540) that differ from the plate #f4f0e8. */
     private fun groundDifferences(output: app.inku.mobile.render.NativeRasterOutput): Int {
         var count = 0
-        for (y in 1095 until 1130) for (x in 12 until 520) {
+        for (y in 1104 until 1136) for (x in 32 until 540) {
             val offset = y * output.stride + x * 4
             val p = output.pixels
-            if ((p[offset].toInt() and 255) != 0xfb || (p[offset + 1].toInt() and 255) != 0xfa || (p[offset + 2].toInt() and 255) != 0xf7) count++
+            if ((p[offset].toInt() and 255) != 0xf4 || (p[offset + 1].toInt() and 255) != 0xf0 || (p[offset + 2].toInt() and 255) != 0xe8) count++
         }
         return count
     }

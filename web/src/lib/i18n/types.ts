@@ -1306,6 +1306,9 @@ export interface LangPack {
 	settingsNavUsers: string;
 	settingsNavUnreadWords: string;
 	settingsCardSeal: string;
+	settingsCardIncludeTitle: string;
+	settingsCardIncludeDate: string;
+	settingsCardIncludeModel: string;
 	settingsExportNavWatermark: string;
 	settingsWatermarkTitle: string;
 	settingsWatermarkDescription: string;

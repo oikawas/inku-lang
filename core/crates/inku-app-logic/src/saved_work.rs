@@ -20,7 +20,7 @@
 //! | `colophon_first_person` | a reading (`text`, `language`) with the echoed guidance removed and the first-person opening added: `{text}` |
 //! | `colophon_warnings` | the evaluation words and numeric evaluation found in a `body` of that `language`: `{warnings}` |
 //! | `card_headnote_lines` | the share card's headnote lines: `text`, `max_em` and `max_lines` (default 6) in, `{lines,truncated}` out; a character is a grapheme cluster (width of its first scalar), a cut text ends its last line with an ellipsis in place of that line's last cluster |
-//! | `card_svg` | compose `work_svg`, `headnote`, and `seal` into `{svg,width,height}` |
+//! | `card_svg` | compose `work_svg`, `headnote`, `seal`, and optional `title`, `date`, `model` into `{svg,width,height}` |
 //! | `history_id_search` | whether a search term is matched against work IDs |
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |

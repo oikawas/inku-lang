@@ -12,6 +12,9 @@
 
 export type CardExportSettings = {
 	seal: boolean;
+	includeTitle: boolean;
+	includeDate: boolean;
+	includeModel: boolean;
 };
 
 export type CardExportRequestBody = {
@@ -19,12 +22,19 @@ export type CardExportRequestBody = {
 	seal: boolean;
 	/** The bitmap's height in pixels; absent keeps the card's own size. */
 	height?: number;
+	include_title?: boolean;
+	include_date?: boolean;
+	include_model?: boolean;
 };
 
 // The seal is on by default. A card that carries no mark of where it came from
-// is the honest option to offer, not the one to make people opt into.
+// is the honest option to offer, not the one to make people opt into. Optional
+// metadata (title, date, model) defaults to off.
 export const DEFAULT_CARD_EXPORT_SETTINGS: CardExportSettings = {
-	seal: true
+	seal: true,
+	includeTitle: false,
+	includeDate: false,
+	includeModel: false
 };
 
 export function normalizeCardExportSettings(value: unknown): CardExportSettings {
@@ -32,7 +42,10 @@ export function normalizeCardExportSettings(value: unknown): CardExportSettings 
 	return {
 		// Only an explicit false turns the seal off, so a stored setting written
 		// before this flag existed keeps the default rather than reading as off.
-		seal: raw.seal === false ? false : DEFAULT_CARD_EXPORT_SETTINGS.seal
+		seal: raw.seal === false ? false : DEFAULT_CARD_EXPORT_SETTINGS.seal,
+		includeTitle: raw.includeTitle === true,
+		includeDate: raw.includeDate === true,
+		includeModel: raw.includeModel === true
 	};
 }
 
@@ -52,5 +65,8 @@ export function cardExportRequestBody(
 ): CardExportRequestBody {
 	const body: CardExportRequestBody = { id, seal: settings.seal };
 	if (height !== undefined) body.height = height;
+	if (settings.includeTitle) body.include_title = true;
+	if (settings.includeDate) body.include_date = true;
+	if (settings.includeModel) body.include_model = true;
 	return body;
 }

@@ -23,7 +23,9 @@ from inku_server.card_export import (
 )
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
-CARD_WIDTH, MARGIN, HEADNOTE_LINE_HEIGHT, GAP, FOOTER_ROW = 1080, 12, 36, 24, 28
+CARD_WIDTH, MARGIN = 1080, 32
+WORK_TO_PLATE, PLATE_PAD_TOP, PLATE_PAD_BOTTOM = 28, 28, 28
+HEADNOTE_LINE_HEIGHT, TEXT_TO_FOOTER_GAP, FOOTER_ROW = 32, 22, 24
 
 WORK = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" '
@@ -53,7 +55,7 @@ def _picture_side() -> int:
 
 def _headnote_band(line_count: int) -> tuple[int, int]:
     """Rows the headnote occupies under the square WORK, from the module's constants."""
-    top = MARGIN + _picture_side() + GAP
+    top = MARGIN + _picture_side() + WORK_TO_PLATE + PLATE_PAD_TOP
     return top, top + line_count * HEADNOTE_LINE_HEIGHT
 
 
@@ -124,7 +126,42 @@ def test_t2_the_card_carries_no_seed():
 
 def test_t2_the_seal_reads_inku():
     found = _elements(compose_card_svg(WORK, headnote=HEADNOTE))
-    assert found["inku_card_seal"].text == "inku"
+    seal = found["inku_card_seal"]
+    texts = seal.findall(f"{SVG_NS}text")
+    rects = seal.findall(f"{SVG_NS}rect")
+    assert len(texts) == 1 and texts[0].text == "inku"
+    assert len(rects) == 15
+
+
+def test_t2_optional_title_date_and_model_render_when_requested():
+    document = compose_card_svg(
+        WORK,
+        headnote=HEADNOTE,
+        seal=True,
+        title="夕立のあと",
+        date="2026.12.09",
+        model="claude-sonnet-4",
+    )
+    found = _elements(document)
+    assert "inku_card_plate" in found
+    assert "inku_card_title" in found
+    assert "".join(t.text or "" for t in found["inku_card_title"].findall(f"{SVG_NS}text")) == "夕立のあと"
+    assert found["inku_card_meta"].text == "2026.12.09  ·  claude-sonnet-4"
+
+
+def test_t2_card_date_and_model_label_helpers():
+    from inku_server.api_core.routers.history import _card_date_label, _card_model_label
+
+    assert _card_date_label("2026-12-09T01:30:00+09:00") == "2026.12.08"
+    assert _card_date_label("2026-12-09T12:00:00Z") == "2026.12.09"
+    assert _card_date_label("abcd-ef-gh") == ""
+    assert _card_date_label(0) == ""
+    assert _card_date_label(-100) == ""
+    assert _card_date_label(1796800000000) == "2026.12.09"
+    assert _card_model_label({"stage2_model": "   ", "stage1_model": "openai:gpt-5"}) == "gpt-5"
+    assert _card_model_label({"stage2_model": "llama3:8b"}) == "llama3:8b"
+    assert _card_model_label({"stage2_model": "gemini:gemma-4-31b-it"}) == "gemma-4-31b-it"
+    assert _card_model_label({"stage2_model": "openai:", "stage1_model": "claude-sonnet-4"}) == "openai:"
 
 
 # --- T-3: the seal comes off -------------------------------------------------
@@ -148,11 +185,18 @@ WIDE_WORK = WORK.replace('width="1000" height="1000" viewBox="0 0 1000 1000"',
 
 
 def _expected_height(picture_height: float, lines: int, seal: bool = True) -> int:
-    return round(MARGIN + picture_height + GAP + lines * HEADNOTE_LINE_HEIGHT
-                 + (FOOTER_ROW if seal else 0) + MARGIN)
+    has_text = lines > 0
+    if not has_text and not seal:
+        return round(MARGIN + picture_height + MARGIN)
+    y = MARGIN + picture_height + WORK_TO_PLATE + PLATE_PAD_TOP + lines * HEADNOTE_LINE_HEIGHT
+    if seal:
+        if has_text:
+            y += TEXT_TO_FOOTER_GAP
+        y += FOOTER_ROW
+    return round(y + PLATE_PAD_BOTTOM)
 
 
-@pytest.mark.parametrize(("work", "picture_height"), [(WORK, 1056), (WIDE_WORK, 1056 / 1.6)])
+@pytest.mark.parametrize(("work", "picture_height"), [(WORK, 1016), (WIDE_WORK, 1016 / 1.6)])
 def test_t4_the_picture_spans_the_width_and_the_band_sits_under_it(work, picture_height):
     found = _elements(compose_card_svg(work, headnote=HEADNOTE))
     picture = found["inku_card_work"]

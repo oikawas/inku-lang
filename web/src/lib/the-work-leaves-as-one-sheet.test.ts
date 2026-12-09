@@ -52,21 +52,57 @@ function hideRuleSelectors(source: string): string {
 // ── T-10 (1): the choices reach the wire ────────────────────────────────────
 
 test('the default card has the seal on and sends no page shape', () => {
-	assert.deepEqual(DEFAULT_CARD_EXPORT_SETTINGS, { seal: true });
+	assert.deepEqual(DEFAULT_CARD_EXPORT_SETTINGS, {
+		seal: true,
+		includeTitle: false,
+		includeDate: false,
+		includeModel: false
+	});
 	assert.deepEqual(cardExportRequestBody('work-1', DEFAULT_CARD_EXPORT_SETTINGS), {
 		id: 'work-1',
 		seal: true
 	});
 });
 
-test('the seal is carried, not a constant', () => {
+test('the seal and optional metadata flags are carried, not constants', () => {
 	for (const seal of [true, false]) {
-		assert.deepEqual(cardExportRequestBody('work-2', { seal }), { id: 'work-2', seal });
+		assert.deepEqual(
+			cardExportRequestBody('work-2', { ...DEFAULT_CARD_EXPORT_SETTINGS, seal }),
+			{ id: 'work-2', seal }
+		);
 	}
+	assert.deepEqual(
+		cardExportRequestBody('work-3', {
+			seal: true,
+			includeTitle: true,
+			includeDate: true,
+			includeModel: true
+		}),
+		{
+			id: 'work-3',
+			seal: true,
+			include_title: true,
+			include_date: true,
+			include_model: true
+		}
+	);
 	// A stored setting from before the seal existed keeps the default rather
 	// than reading as off, and a page shape stored before 2026-11-28 is dropped.
-	assert.deepEqual(normalizeCardExportSettings({ layout: 'portrait' }), { seal: true });
-	assert.deepEqual(normalizeCardExportSettings({ layout: 'portrait', seal: false }), { seal: false });
+	assert.deepEqual(normalizeCardExportSettings({ layout: 'portrait' }), {
+		seal: true,
+		includeTitle: false,
+		includeDate: false,
+		includeModel: false
+	});
+	assert.deepEqual(
+		normalizeCardExportSettings({ layout: 'portrait', seal: false, includeDate: true }),
+		{
+			seal: false,
+			includeTitle: false,
+			includeDate: true,
+			includeModel: false
+		}
+	);
 });
 
 // ── T-10 (2): the card has two doors, and no UI mode closes them ────────────

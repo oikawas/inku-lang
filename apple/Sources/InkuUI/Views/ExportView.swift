@@ -158,7 +158,10 @@ struct ExportView: View {
                     }
                     if options.format == .shareCard {
                         if selection.count != 1 { Text(model.display.localized("共有カードは1作品を選択してください。")).foregroundStyle(.red) }
-                        Toggle(model.display.localized("inkuの署名"), isOn: $options.cardSeal)
+                        Toggle(copy("settingsCardSeal", "「inku」の刻印を入れる"), isOn: $options.cardSeal)
+                        Toggle(copy("settingsCardIncludeTitle", "題を入れる"), isOn: $options.cardIncludeTitle)
+                        Toggle(copy("settingsCardIncludeDate", "日付を入れる"), isOn: $options.cardIncludeDate)
+                        Toggle(copy("settingsCardIncludeModel", "モデルを入れる"), isOn: $options.cardIncludeModel)
                     }
                     if options.format == .reviewSheet || options.format == .aiSheet {
                         TextField(model.display.localized("タイトル"), text: $options.title)

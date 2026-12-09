@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: the library preview's "ID" label now reads "Work ID (UUID)". Its UUID copy button now behaves like the `#` button on thumbnails and on the canvas: a tooltip instead of the browser's title, which turns to "Copied" on a press while the button takes the accent colours, back after 1.2 seconds. The `#` tooltip in the chronological thumbnail view is no longer cut off at the card's sides: the card no longer has paint containment, and a tooltip that would run past its scrolling box or the window's edge slides sideways by just that much (its arrow still points at the button; a tooltip that fits does not move).
-
 - Android: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server, macOS, iPad and iPhone do (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts, and the ChatGPT sign-in route (which carries no HTTP status), add nothing, as before. The Logcat line is unchanged.
 
 - macOS, iPad, iPhone: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server does (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts add nothing, as before.
@@ -1055,6 +1053,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.550 (2026-12-09 / Build 1626)
+
+- Web: the library preview's "ID" label now reads "Work ID (UUID)". Its UUID copy button now behaves like the `#` button on thumbnails and on the canvas: a tooltip instead of the browser's title, which turns to "Copied" on a press while the button takes the accent colours, back after 1.2 seconds. The `#` tooltip in the chronological thumbnail view is no longer cut off at the card's sides: the card no longer has paint containment, and a tooltip that would run past its scrolling box or the window's edge slides sideways by just that much (its arrow still points at the button; a tooltip that fits does not move).
 
 ## v2.15.549 (2026-12-09 / Build 1625)
 

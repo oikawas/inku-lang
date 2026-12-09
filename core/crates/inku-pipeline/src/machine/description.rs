@@ -1324,11 +1324,19 @@ mod tests {
         );
         let system = prompt(&state)["system"].as_str().unwrap();
         assert_eq!(system.matches("# response_schema").count(), 1);
+        // The schema goes only outside the system text (BIII, 2026-12-09):
+        // neither the whole DDL's schema nor the lines' is in it, and the
+        // section asking for the lines names the answer's fields.
+        assert!(!system.contains(r#""required":["#), "{system}");
         assert!(
-            !system.contains(r#""required":["ddl","figures"]"#),
+            !system.contains(&prompt(&state)["response_schema"].to_string()),
             "{system}"
         );
         assert!(system.contains("# この回の答え"), "{system}");
+        assert!(
+            system.contains("この回の答えの schema（edits・delete・add・figures）の形で返す"),
+            "{system}"
+        );
 
         let fixed = "画面の横0.5、縦0.5の位置に、直径0.2の赤の塗りの円を1個置く。";
         let figures = json!([{"who": "addressee", "what": "妹"}]);

@@ -14,6 +14,8 @@
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { highlightDDL } from '$lib/highlight';
 	import type { ImportedPlugin } from '$lib/features/ddl-editor/ddl-import';
+	import { clearDdlDraft, ddlDraftKey } from '$lib/features/ddl-editor/ddl-draft';
+	import { ddlModelRefusal, redrawsAfterChoice } from '$lib/features/ddl-editor/model-refusal';
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import { stableCompletionWork } from '$lib/features/ddl-editor/completion-range-states';
 	import { ddlWorkKey } from '$lib/features/ddl-editor/work-key';
@@ -30,7 +32,7 @@
 	import { applyMeterSwitches, registerMeterTransport } from '$lib/descriptionMeter.svelte';
 	import { acknowledgeUploadNotice, applyImageUploadNotice, forgetUploadNotice, uploadNoticeDue } from '$lib/features/image-provenance/upload-notice';
 	import { RefinementSessionState } from '$lib/features/canvas/refinement-session.svelte';
-	import { PipelineApi } from '$lib/features/pipeline/api';
+	import { PipelineApi, PipelineApiError } from '$lib/features/pipeline/api';
 	import { LineageQueryState, LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
 	import { makeSavedWorkExportActions } from '$lib/features/export/saved-work-actions';
 	import type { LineageNode } from '$lib/features/history/types';
@@ -57,7 +59,7 @@
 	import { t, getLang, initLang } from '$lib/i18n/index.svelte';
 	import { initMascot } from '$lib/mascot.svelte';
 	import { FALLBACK_CATALOG, catalogById, catalogNameplate, type ColorCatalog, type ColorCatalogsResponse } from '$lib/colors';
-	import { describeApiErrorDetail } from '$lib/apiError';
+	import { describeApiErrorDetail, describeDrawingApiErrorDetail } from '$lib/apiError';
 	import { modelReadiness } from '$lib/model-readiness';
 	import { createApiFetch } from '$lib/transport/api-fetch';
 	import { registerPageApiFetch } from '$lib/transport/page-api-fetch';
@@ -187,6 +189,11 @@
 	let ddlDialogReturnFocus = $state<HTMLElement | null>(null);
 	let ddlDialogDrawing = $state(false);
 	let ddlDialogError = $state<string | null>(null);
+	let ddlDialogComponent = $state<{ redraw: () => Promise<void> } | null>(null);
+	// A DDL editor draw the Server refused its model for (model_not_offered):
+	// the model picker is open over the dialog, and a new choice draws again.
+	let ddlModelSelection = $state(false);
+	let ddlRefusedModel: string | null = null;
 	let appInfoOpen = $state(false);
 	let noticesOpen = $state(false);
 	let noticeState = $state<NoticeState>(EMPTY_NOTICE_STATE);
@@ -788,6 +795,22 @@
 		settings.openModelSelection();
 	}
 
+	// The picker of the tab's drawing model, over the DDL editor whose draw was
+	// refused; it starts at the tab's other model when the Server offers it.
+	function openDdlModelSelection() {
+		const refusal = ddlModelRefusal({ stage1: work.tabModelRef('stage1'), stage2: work.tabModelRef('stage2') },
+			availableModelCatalog.flatMap((group) => group.models.map((model) => model.qualified_id ?? qualifiedModelRef(group.id, model.id))));
+		ddlModelSelection = true;
+		openModelSelection(false, false, true);
+		ddlRefusedModel = refusal.refused;
+		if (refusal.start !== refusal.refused) {
+			const selected = splitModelReference(refusal.start, availableModelCatalog);
+			modelSelectionReference = refusal.start;
+			if (selected.provider) stage1Provider = stage2Provider = selected.provider;
+			stage1Model = stage2Model = selected.model;
+		}
+	}
+
 	function openRefinementModelSelection(current: string, accept: (model: string) => void) {
 		const selected = splitModelReference(current, availableModelCatalog);
 		acceptRefinementModel = accept;
@@ -865,11 +888,18 @@
 			const selected = modelSelectionVisionOnly
 				? qualifiedModelRef(visionProvider, visionModel)
 				: qualifiedModelRef(stage1Provider, stage1Model);
+			// A confirmed choice for a refused DDL draw: not the cancel restore reads.
+			const refused = ddlModelSelection ? ddlRefusedModel : null;
+			ddlModelSelection = false;
 			restoreModelSelection();
 			work.invalidateWorkOptions();
 			if (modelSelectionVisionOnly) work.drawOptions.models.vision = selected;
 			else work.drawOptions.models.stage1 = work.drawOptions.models.stage2 = selected;
 			settings.finishModelSelection();
+			if (refused !== null) {
+				if (redrawsAfterChoice(selected, refused)) void ddlDialogComponent?.redraw();
+				else ddlDialogError = t().errorModelNotOffered;
+			}
 			return;
 		}
 		modelSelectionSnapshot = null;
@@ -892,6 +922,10 @@
 		modelSelectionEdited = false;
 		acceptRefinementModel = null;
 		refinementModelSelection = false;
+		// The picker closed without a choice: the DDL editor stays, with the refusal.
+		if (ddlModelSelection) ddlDialogError = t().errorModelNotOffered;
+		ddlModelSelection = false;
+		ddlRefusedModel = null;
 		const pending = pendingModelSettings;
 		pendingModelSettings = null;
 		if (pending && session.currentUser?.id === pending.owner) {
@@ -1918,10 +1952,14 @@ function refreshDisplayedLineageMaximum(fresh: Iteration | null | undefined): vo
 	}
 }
 
+// This browser's draft of the dialog's target (new: one per account, edit: one per work).
+const ddlDialogDraftKey = $derived(ddlDraftKey({ owner: session.currentUser?.id, mode: ddlDialogMode, historyId: ddlDialogNode?.history?.id }));
+
 async function handleDdlDialogDraw(nextDdl: string, signal?: AbortSignal, importedPlugins?: ImportedPlugin[]): Promise<void> {
 	if (ddlDialogDrawing) return;
 	ddlDialogDrawing = true;
 	ddlDialogError = null;
+	const draftKey = ddlDialogDraftKey;
 	// The dialog's stop aborts `signal`, which reaches only the request that
 	// starts the run. The execution on the server and the polling that waits
 	// for it end when the pipeline is cancelled, as the description panel's
@@ -1936,10 +1974,18 @@ async function handleDdlDialogDraw(nextDdl: string, signal?: AbortSignal, import
 		// A cancelled run hands back its last view instead of throwing; a stop
 		// keeps the dialog open all the same, as a cancelled fit question does.
 		signal?.throwIfAborted();
-		if (drawn) ddlDialogOpen = false;
+		if (drawn) {
+			clearDdlDraft(draftKey);
+			ddlDialogOpen = false;
+		}
 	} catch (cause) {
+		if (cause instanceof PipelineApiError && cause.detail.code === 'model_not_offered') {
+			// Choose another model rather than read the refusal (2026-12-09, the author).
+			openDdlModelSelection();
+		} else if (cause instanceof PipelineApiError) {
+			ddlDialogError = describeDrawingApiErrorDetail(cause.detail, cause.status, t());
 		// Aborted by the dialog stop button: keep the dialog open, no error.
-		if (!(cause instanceof DOMException && cause.name === 'AbortError') && !(cause instanceof Error && cause.name === 'AbortError')) {
+		} else if (!(cause instanceof DOMException && cause.name === 'AbortError') && !(cause instanceof Error && cause.name === 'AbortError')) {
 			ddlDialogError = cause instanceof Error ? cause.message : String(cause);
 		}
 	} finally {
@@ -3408,6 +3454,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			runAttempt={work.activeRunAttempt}
 			runProgress={work.activeRunProgress}
 			error={ddlDialogError}
+			draftKey={ddlDialogDraftKey}
+			bind:this={ddlDialogComponent}
 			previewForWord={saijikiPreview}
 			previewForPlugin={pluginPreview}
 			{pluginEntries}
@@ -3475,7 +3523,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 {#if settings.opened}
 	{#await import('$lib/components/SettingsModal.svelte') then { default: SettingsModal }}
 		<SettingsModal
-			topLayer={refinementModelSelection}
+			topLayer={refinementModelSelection || ddlModelSelection}
 			drawDefaults={pendingDrawDefaultsOwner === session.currentUser?.id && pendingDrawDefaults ? pendingDrawDefaults : work.drawDefaults}
 			drawCatalogs={colorCatalogs}
 			drawCanvases={canvasAspectOptions}

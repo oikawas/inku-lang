@@ -222,9 +222,11 @@ test('discard edits in the box confirms before changing the draft and guards the
 test('discard edits in the dialog uses the saved target, leaves the box alone, and is absent in new mode', async () => {
 	const { setup } = await harness(`export function setup(props, onConfirmDiscard) {
 		let { open = true, mode = 'edit', value, savedDdl, drawing = false, discardDisabled = false, rangeStatus = { composing: false }, editor } = props;
+		let draftsForgotten = 0;
+		function forgetDraft() { draftsForgotten += 1; }
 		${actualFunction('../../components/DdlEditorDialog.svelte', 'canDiscardEdits')}
 		${actualFunction('../../components/DdlEditorDialog.svelte', 'requestDiscardEdits')}
-		return { canDiscardEdits, requestDiscardEdits, set(patch) {
+		return { canDiscardEdits, requestDiscardEdits, get draftsForgotten() { return draftsForgotten; }, set(patch) {
 			({ mode = mode, value = value, savedDdl = savedDdl, drawing = drawing, discardDisabled = discardDisabled, rangeStatus = rangeStatus, editor = editor } = patch);
 		} };
 	}`);
@@ -237,9 +239,11 @@ test('discard edits in the dialog uses the saved target, leaves the box alone, a
 	assert.equal(dialogValue, boxDraft);
 	(confirmation as { cancel: () => void }).cancel();
 	assert.equal(dialogValue, boxDraft);
+	assert.equal(dialog.draftsForgotten, 0);
 	dialog.requestDiscardEdits();
 	(confirmation as { run: () => void }).run();
 	assert.equal(dialogValue, saved, 'return to the saved target rather than the opening draft');
+	assert.equal(dialog.draftsForgotten, 1, 'a discard of the edits removes the browser draft too');
 	assert.equal(boxDraft, '箱の下書き。');
 	assert.equal(dialog.canDiscardEdits(), false);
 	for (const patch of [{ mode: 'new' }, { drawing: true }, { discardDisabled: true }, { rangeStatus: { composing: true } }, { value: saved }, { savedDdl: null }]) {

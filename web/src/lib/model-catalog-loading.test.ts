@@ -16,6 +16,7 @@ const moduleSource = `export function create(fetcher) {
   let pendingModelSettings = null;
   let modelSelectionSnapshot = {stage1Provider:'openai',stage1Model:'x',stage2Provider:'openai',stage2Model:'x',visionProvider:'openai',visionModel:'x'};
   let acceptRefinementModel = null;
+  let ddlModelSelection = false, ddlRefusedModel = null, ddlDialogError = null;
   const settings = {opened:false,mode:'settings'};
   let availableModelCatalog = [{id:'stale',models:[]}], availableVisionModelCatalog = [], demoPromptModelCatalog = [];
   let chatgptPlanAvailable = false, chatgptUsageUrl = null, modelCatalogOwner = 'actor', stage1Provider = 'openai', stage1Model = 'x', stage2Provider = 'openai', stage2Model = 'x', visionProvider = 'openai', visionModel = 'x', okugakiModel = 'openai:x';
@@ -121,6 +122,8 @@ test('confirm keeps the chosen drawing model when deferred defaults are applied'
   const confirm = page.slice(page.indexOf('\tasync function confirmModelSelection()'), page.indexOf('\n\tfunction restoreModelSelection()'));
   const code = `export function make() {
     let acceptRefinementModel = null, modelSelectionForDrawing = true, modelSelectionVisionOnly = false;
+    let ddlModelSelection = false, ddlRefusedModel = null, ddlDialogError = null, ddlDialogComponent = null;
+    const redrawsAfterChoice = () => true, t = () => ({});
     let stage1Provider = 'chatgpt', stage1Model = 'gpt-6.1-sol', visionProvider = '', visionModel = '';
     const work = {drawOptions:{models:{stage1:'old',stage2:'old'}}, invalidateWorkOptions() {}};
     const qualifiedModelRef = (provider, model) => provider + ':' + model;

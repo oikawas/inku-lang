@@ -88,6 +88,7 @@ const PLACES: [string, RegExp][] = [
 	['./components/DdlViewer.svelte', /<InkuIcon name="btn-ddl-editor" \/>\{t\(\)\.ddlEditButton\}/],
 	['./components/DdlViewer.svelte', /<InkuIcon name="btn-discard" \/>\{t\(\)\.ddlDiscardEdits\}/],
 	['./components/DdlViewer.svelte', /<InkuIcon name="btn-replay-ddl" \/>\{t\(\)\.replayFromDdlButton\}/],
+	['./components/DdlEditorDialog.svelte', /class="ddled-save"[^>]*><InkuIcon name="btn-save" \/>\{t\(\)\.ddlSaveDraft\}<\/button>/],
 	['../routes/+page.svelte', /<InkuIcon name="btn-ddl-new" \/>\{t\(\)\.ddlNewButton\}/],
 	['./components/WorkActionMenu.svelte', /<InkuIcon name="btn-refine" \/><span>\{t\(\)\.workActionRefine\}<\/span>/],
 	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-history" \/><span>\{t\(\)\.historyTitle\} /],

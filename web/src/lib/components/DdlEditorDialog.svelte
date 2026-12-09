@@ -13,6 +13,7 @@
 	import type { RangeEditorStatus } from '$lib/features/ddl-editor/codemirror-ranges';
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
+	import { clearDdlDraft, openingDdl, readDdlDraft, writeDdlDraft } from '$lib/features/ddl-editor/ddl-draft';
 
 	type Props = {
 		open: boolean;
@@ -38,6 +39,8 @@
 		completionWork?: CompletionRangeWork | null;
 		apiFetch: ApiFetch;
 		artworkUrl?: string | null;
+		/** Where Save keeps this target's draft in the browser; null keeps none (2026-12-09). */
+		draftKey?: string | null;
 		/** Imported plugin definitions travel only with a new work. */
 		onDraw: (ddl: string, signal?: AbortSignal, importedPlugins?: ImportedPlugin[]) => void | Promise<void>;
 		onClose: () => void;
@@ -47,7 +50,7 @@
 		open, mode, isJapanese, initialDdl, savedDdl = null, discardDisabled = false, onConfirmDiscard, returnFocusTo = null, drawing,
 		stage2ModelLabel,
 		runTokensIn, runTokensOut, runAttempt = null, runProgress = null, error, previewForWord, previewForPlugin,
-		pluginEntries = [], ranges = [], completionWork = null, apiFetch, artworkUrl = null, onDraw, onClose,
+		pluginEntries = [], ranges = [], completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onClose,
 	}: Props = $props();
 
 	let value = $state('');
@@ -57,6 +60,18 @@
 	let importError = $state<string | null>(null);
 	let importInput = $state<HTMLInputElement>();
 	let rangeStatus = $state<RangeEditorStatus>({ preview: null, invalid: false, composing: false });
+	// The draft this dialog opened with, and the text Save last kept.
+	let openedFromDraft = $state(false);
+	let savedDraft = $state<string | null>(null);
+
+	function saveDraft(): void {
+		savedDraft = writeDdlDraft(draftKey, value) ? value : null;
+	}
+	function forgetDraft(): void {
+		clearDdlDraft(draftKey);
+		openedFromDraft = false;
+		savedDraft = null;
+	}
 
 	async function importFile(event: Event): Promise<void> {
 		const input = event.currentTarget as HTMLInputElement;
@@ -98,7 +113,10 @@
 	$effect(() => {
 		if (open && !lastOpen) {
 			fallbackFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-			value = initialDdl;
+			const opening = openingDdl(initialDdl, readDdlDraft(draftKey));
+			value = opening.ddl;
+			openedFromDraft = opening.fromDraft;
+			savedDraft = null;
 			importedPlugins = [];
 			importedNames = [];
 			importedEdits = null;
@@ -133,6 +151,7 @@
 		onConfirmDiscard?.(() => {
 			if (!canDiscardEdits() || editor !== target || savedDdl !== original) return;
 			target.replaceValueWithHistory(original);
+			forgetDraft();
 		}, () => { if (open && editor === target) target.focus(); });
 	}
 
@@ -144,6 +163,11 @@
 		} finally {
 			drawController = null;
 		}
+	}
+
+	/** Draw the text again, as the Draw button does: after the model was chosen anew. */
+	export function redraw(): Promise<void> {
+		return requestDraw();
 	}
 
 	function stopDraw(): void {
@@ -203,6 +227,8 @@
 						{#if importError}<span class="ddled-error" role="alert">{importError}</span>{/if}
 					</div>
 				{/if}
+				{#if savedDraft !== null && savedDraft === value}<span class="ddled-import-note" role="status">{t().ddlDraftSaved}</span>
+				{:else if openedFromDraft}<span class="ddled-import-note" role="status">{t().ddlDraftLoaded}</span>{/if}
 			</div>
 			<footer class="ddled-foot">
 				{#if error}<div class="ddled-error" role="alert">{error}</div>{/if}
@@ -213,6 +239,7 @@
 						{#if mode === 'edit' && savedDdl !== null && onConfirmDiscard}
 							<button type="button" disabled={!canDiscardEdits()} onclick={requestDiscardEdits}>{t().ddlDiscardEdits}</button>
 						{/if}
+						<button type="button" class="ddled-save" disabled={!draftKey || !value.trim()} onclick={saveDraft}><InkuIcon name="btn-save" />{t().ddlSaveDraft}</button>
 						<button type="button" class="ddled-cancel" onclick={requestClose}>{t().pipelineCancel}</button>
 						<button type="button" class="ddled-draw" disabled={!value.trim() || rangeStatus.invalid || rangeStatus.composing} onclick={requestDraw}>{t().submitBtn}</button>
 					</div>
@@ -246,6 +273,7 @@
 	.ddled-error { max-height: 80px; overflow: auto; color: var(--danger); font-size: var(--ui-font-size-12); overflow-wrap: anywhere; }
 	.ddled-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 	.ddled-actions button { border: 1px solid var(--border2); border-radius: var(--btn-sm-radius); padding: 8px 18px; background: var(--panel); color: var(--fg2); font: inherit; font-size: var(--btn-sm-font-size); cursor: pointer; }
+	.ddled-actions .ddled-save { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	.ddled-actions .ddled-draw { border-color: var(--action-bg); background: var(--action-bg); color: var(--action-fg); min-width: 96px; }
 	.ddled-actions .ddled-draw:hover:not(:disabled) { background: var(--action-hover); }
 	button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

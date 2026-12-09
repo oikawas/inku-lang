@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: the light on a running tab's line now rests a moment (about 0.15 s) at each end of the tab before it turns back. The travel between the ends still takes 1.2 s. Under reduced motion the line stays lit as before.
+
 - Android: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server, macOS, iPad and iPhone do (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts, and the ChatGPT sign-in route (which carries no HTTP status), add nothing, as before. The Logcat line is unchanged.
 
 - macOS, iPad, iPhone: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server does (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts add nothing, as before.

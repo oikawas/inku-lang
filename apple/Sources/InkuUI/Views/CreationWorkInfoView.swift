@@ -596,9 +596,19 @@ private struct ColorMapParse {
 /// The score text, its line count and its JSON colouring for the scheme in use, all made when the text is set.
 /// iOS colours it in blocks of lines (`ScoreLinesView`); the Mac keeps the whole text in one `Text`.
 struct ScoreDisplay: Equatable {
-    /// Lines per block on iOS: every block but the last is as tall as the others, so the lazy stack knows the whole
-    /// height from the first blocks it lays out, and a block's text stays far below the size iOS leaves blank.
+    /// Lines per block on iOS, and a block's text stays far below the size iOS leaves blank. The short block, when
+    /// the count is not a multiple, comes first (`blockRanges`) and stands outside the lazy stack (`ScoreLinesView`),
+    /// so every block in the stack is as tall as the others and its guess of the whole height is exact. A short last
+    /// block in the stack was guessed 40 lines tall until reached, which left about a screen of blank under the last
+    /// line (5,531 lines, 12-09 recheck); a short first block in it made the guess too short instead.
     static let blockLines = 40
+
+    /// The blocks' line ranges: the remainder first, then blocks of `blockLines`.
+    static func blockRanges(count: Int) -> [Range<Int>] {
+        guard count > 0 else { return [] }
+        let first = count % blockLines == 0 ? blockLines : count % blockLines
+        return [0..<first] + stride(from: first, to: count, by: blockLines).map { $0..<min(count, $0 + blockLines) }
+    }
     let text: String
     let lines: [String]
     var lineCount: Int { lines.count }
@@ -614,8 +624,8 @@ struct ScoreDisplay: Equatable {
         lines = text.components(separatedBy: "\n")
         widestLine = lines.max { Self.columns($0) < Self.columns($1) } ?? ""
         let count = lines.count
-        blockNumbers = stride(from: 0, to: count, by: Self.blockLines).map { start in
-            (start + 1...min(count, start + Self.blockLines)).map(String.init).joined(separator: "\n")
+        blockNumbers = Self.blockRanges(count: count).map { range in
+            range.map { String($0 + 1) }.joined(separator: "\n")
         }
     }
 
@@ -637,10 +647,10 @@ struct ScoreDisplay: Equatable {
     func highlightedBlocks(dark: Bool) -> [AttributedString] { blockHighlights[dark] ?? blocks { AttributedString($0) } }
 
     private func blocks(_ line: (String) -> AttributedString) -> [AttributedString] {
-        stride(from: 0, to: lines.count, by: Self.blockLines).map { start in
+        Self.blockRanges(count: lines.count).map { range in
             var block = AttributedString()
-            for index in start..<min(lines.count, start + Self.blockLines) {
-                if index > start { block.append(AttributedString("\n")) }
+            for index in range {
+                if index > range.lowerBound { block.append(AttributedString("\n")) }
                 block.append(line(lines[index]))
             }
             return block
@@ -651,7 +661,7 @@ struct ScoreDisplay: Equatable {
 /// iOS's score (2026-12-09 A3): blocks of `ScoreDisplay.blockLines` lines in a lazy stack. One `Text` of a whole
 /// long score was laid out as a single image, which iOS left blank at the production's largest score (a body about
 /// 577 × 118,000 points, three times as many pixels); the line numbers beside it, a narrow column, were still drawn.
-/// Blocks of equal height let the lazy stack size the whole score from the first blocks it lays out (the scroll bar's
+/// Blocks of equal height (the short one first, outside the stack) let the lazy stack size the whole score from the first blocks it lays out (the scroll bar's
 /// thumb stands where the shown line stands, and dragging it reaches the last line), with 40 times fewer views than
 /// one row per line. The width is set by the widest line,
 /// drawn hidden once. The line numbers stay at the left edge while the text scrolls sideways (`pinnedX`, the scroll
@@ -667,11 +677,27 @@ struct ScoreLinesView: View {
         return ZStack(alignment: .topLeading) {
             row(numbers: digits, digits: digits, text: AttributedString(display.widestLine), top: 12, bottom: 12, pinned: false).hidden()
                 .accessibilityHidden(true)
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(blocks.indices, id: \.self) { index in
-                    // `Text.lineSpacing(4)` inside a block, the same 4 under each block, 12 at the ends (the Mac's padding).
-                    row(numbers: display.blockNumbers[index], digits: digits, text: blocks[index],
-                        top: index == 0 ? 12 : 0, bottom: index == blocks.count - 1 ? 12 : 4, pinned: true)
+            VStack(alignment: .leading, spacing: 0) {
+                // The first block (the short one) stands outside the lazy stack, so every row the stack holds is a
+                // full block as tall as the others and its guess of the whole height is exact; a short row inside it
+                // made the guess too long (blank under the last line) or, first, too short (the last lines out of
+                // reach). `Text.lineSpacing(4)` inside a block, 4 under each block, 12 at the ends (the Mac's padding).
+                if !blocks.isEmpty {
+                    row(numbers: display.blockNumbers[0], digits: digits, text: blocks[0], top: 12, bottom: blocks.count == 1 ? 12 : 4, pinned: true)
+                }
+                if blocks.count > 1 {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(1..<blocks.count, id: \.self) { index in
+                            row(numbers: display.blockNumbers[index], digits: digits, text: blocks[index], top: 0, bottom: 4, pinned: true)
+                        }
+                    }
+                    // The rest of the 12 under the last line, outside the lazy stack, with the gutter's ground.
+                    gutter(numbers: digits, digits: digits, top: 0, bottom: 0).hidden()
+                        .frame(height: 8, alignment: .top).clipped()
+                        .background(InkuColor.bg2).background(InkuColor.panel)
+                        .overlay(alignment: .trailing) { Rectangle().fill(InkuColor.border).frame(width: 1) }
+                        .offset(x: pinnedX)
+                        .accessibilityHidden(true)
                 }
             }
         }

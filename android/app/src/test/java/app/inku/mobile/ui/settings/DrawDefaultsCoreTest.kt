@@ -1,6 +1,7 @@
 package app.inku.mobile.ui.settings
 
 import app.inku.mobile.data.catalogRequest
+import app.inku.mobile.data.db.productFile
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -31,13 +32,22 @@ class DrawDefaultsCoreTest {
         assertEquals("chatgpt:gpt-6.1-terra", models(chosen, DrawDefaultPurpose.BatchText.key).getString("stage1"))
     }
 
+    /**
+     * Settings that hold any saved choice belong to an existing user, whose
+     * base is the core's fixed legacy defaults (v2.15.454), not the release's
+     * (author 12-08: existing users stay as they were; core 8be980267). With
+     * only a text model chosen, the image tabs keep the legacy vision model.
+     * The core has no request that answers the legacy defaults, so they are
+     * read from the file it embeds.
+     */
     @Test
-    fun anImageTabWithNoVisionChoiceGetsTheReleaseModel() {
+    fun anExistingUsersImageTabWithNoVisionChoiceKeepsTheLegacyModel() {
         val chosen = JSONObject().put("stage1_provider", "chatgpt").put("stage1_model", "gpt-6.1-terra")
-        val release = catalogRequest("release_defaults").getJSONObject("release").getJSONObject("tabs")
+        val legacy = JSONObject(productFile("core/crates/inku-pipeline/data/legacy-draw-defaults.json").readText())
+            .getJSONObject("tabs")
         for (purpose in listOf(DrawDefaultPurpose.Image, DrawDefaultPurpose.BatchImage)) {
             assertEquals(
-                release.getJSONObject(purpose.key).getJSONObject("models").getString("vision"),
+                legacy.getJSONObject(purpose.key).getJSONObject("models").getString("vision"),
                 models(chosen, purpose.key).getString("vision"),
             )
         }

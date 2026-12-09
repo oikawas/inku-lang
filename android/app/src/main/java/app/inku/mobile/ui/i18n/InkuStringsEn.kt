@@ -559,7 +559,7 @@ object InkuStringsEn : InkuStrings {
     override val pngAlphaWhite = "Enable alpha channel on white background"
     // Web's `settingsWatermark*` and Swift's `ExportSettingsView`, where the Japanese says the same.
     override val watermarkTitle = "Electronic watermark"
-    override val watermarkSubtitle = "Embeds invisible provenance metadata into exported pictures via the shared core. Instance-identifying fields are off by default."
+    override val watermarkSubtitle = "Embeds invisible metadata via core. Instance-identifying fields default to off."
     override val watermarkStatusOn = "ON"
     override val watermarkStatusOff = "OFF"
     override val watermarkEnabled = "Embed electronic watermark"

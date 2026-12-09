@@ -45,7 +45,7 @@
       { "model": { "recommendation_stage1": 3, "recommendation_stage2": 5 }, "stage1": 3, "stage2": 5, "both": 3, "why": "ministral-3:8b -- limited by the stage it is weaker at" },
       { "model": { "recommendation_llm": 4 }, "stage1": 4, "stage2": 4, "both": 4, "why": "measured end to end (NVIDIA, Ollama Cloud): one number, both stages read it" },
       { "model": { "recommendation_level": 3 }, "stage1": 3, "stage2": 3, "both": 3, "why": "the pre-v1.98 shape still reads through" },
-      { "model": { "recommendation_stage1": 1 }, "stage1": 1, "stage2": 0, "both": 1, "why": "Stage 2 unmeasured is an em dash, not a zero-filled star row" },
+      { "model": { "recommendation_stage1": 1 }, "stage1": 1, "stage2": 0, "both": 1, "why": "Stage 2 unmeasured renders as N/A, not a zero-filled star row" },
       { "model": {}, "stage1": 0, "stage2": 0, "both": 0, "why": "nothing measured at all" },
       { "model": { "recommendation_llm": 4, "recommendation_stage2": 2 }, "stage1": 4, "stage2": 2, "both": 2, "why": "a stage value narrows the end-to-end number; the unnarrowed stage keeps it" }
     ]

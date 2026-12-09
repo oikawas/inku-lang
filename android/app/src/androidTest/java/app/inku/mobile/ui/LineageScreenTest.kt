@@ -423,7 +423,7 @@ class LineageScreenTest {
         vm().closeDdlEditor(askToDiscard = false)
         vm().drawFromDdl()
         val saved = awaitNewestAfter(3)
-        generatedThumbnailHashes += saved.renderHash
+        saved.renderHash?.let { generatedThumbnailHashes += it }
 
         assertEquals(root.lineageNodeId, edgeOf(saved)?.parentNodeId)
         assertEquals("ddl_edit", edgeOf(saved)?.derivationKind)

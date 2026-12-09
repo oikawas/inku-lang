@@ -220,7 +220,7 @@ class SharedPipelinePersistenceTest {
         assertEquals("1", managed.revision)
         assertEquals(null, managed.warning)
         val savedContext = JSONObject(managed.forkContextJson!!)
-        assertEquals(RoomSharedPipelineStore.HISTORY_CONTEXT_PROTOCOL, savedContext.getString("protocol_version"))
+        assertEquals("inku.saved-work-context.v1", savedContext.getString("schema"))
         assertEquals("saved", savedContext.getJSONObject("config").getJSONObject("compiler").getString("policy"))
         assertEquals(
             "square",

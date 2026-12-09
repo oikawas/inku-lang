@@ -93,6 +93,11 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         // The core's reading of an answer cut at the output limit, relayed back
         // to the core with the failure (2026-11-27).
         var cutRead: ExactJSON?
+        // An HTTP refusal's status and the provider's own reason, as Server's
+        // pipeline_provider passes them to the core (I-759, 2026-12-09).
+        var httpStatus: Int?
+        var httpMessage: String?
+        var sentSecrets: [String] = []
         let rateWait = ProviderRateWait()
         recorder?.setOperation(.preparation)
         do {
@@ -109,6 +114,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                 effect: tag, keys: [providerID: key?.isEmpty == false])
             guard checked["available"] as? Bool == true else { throw HostError(checked["reason"] as? String ?? "drawing_model_not_available") }
             recorder?.addSecrets(key.map { [$0] } ?? [])
+            sentSecrets = key.map { [$0] } ?? []
             let wire = try ProviderWire.prepare(parsed: parsed, provider: provider, model: model, maxTokens: maxTokens, key: key)
             failureFormat = wire.format
             var request = wire.request
@@ -218,6 +224,11 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             recorder?.recordFailure(error, httpStatus: error.status, httpBody: error.body)
             failure = try ProviderWire.classifyAttemptFailure(.object(["kind": .string("http"), "status": .integer(error.status),
                 "format": .string(failureFormat), "body": .string(String(decoding: error.body ?? Data(), as: UTF8.self))]))
+            httpStatus = error.status
+            // An image send's refusal may echo the image, so only text sends carry one.
+            let imageEffects = try ChatGPTPolicy.call("sign_in_auth_constants")["image_effects"].array?.compactMap(\.string) ?? []
+            httpMessage = imageEffects.contains(tag) ? nil
+                : ProviderHTTPFailureMessage.message(String(decoding: error.body ?? Data(), as: UTF8.self), secrets: sentSecrets)
         } catch let error as URLError {
             if error.code == .cancelled && Task.isCancelled {
                 guard try ProviderWire.classifyAttemptFailure(.object(["kind": .string("cancelled")])) == nil else {
@@ -252,6 +263,10 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                                         "elapsed_ms": .string(String(milliseconds))])
         if let failure {
             result["failure"] = .string(failure)
+            if let httpStatus, !(200...299).contains(httpStatus), (100...599).contains(httpStatus) {
+                result["http_status"] = .integer(httpStatus)
+                if let httpMessage, !httpMessage.isEmpty { result["http_message"] = .string(httpMessage) }
+            }
             if failure == "malformed_payload", let cutRead { result["read"] = cutRead }
         } else { result["response"] = .string(response!) }
         return result.data
@@ -469,6 +484,44 @@ private final class ProviderRateWait: @unchecked Sendable {
     var value: Bool { lock.withLock { waiting } }
     func set(_ value: Bool) { lock.withLock { waiting = value } }
 }
+/// The provider's own reason for an HTTP refusal, safe to record: Server's
+/// `http_failure_message`. A JSON `error.message` is used when there is one, else
+/// the body text. The keys this send used, anything shaped like a key, a key in a
+/// query and an Authorization value become `***` before the text is cut to 1,000
+/// Unicode scalars (the core's `chars().take(1000)`). Observation diagnostics keep
+/// their own redaction (`ProviderSecretRedactor`, `ProviderDiagnosticSanitizer`).
+enum ProviderHTTPFailureMessage {
+    static let maximumScalars = 1000
+    private static let bearer = try! NSRegularExpression(pattern: #"\b(Bearer|Basic)\s+[-._~+/A-Za-z0-9=]+"#, options: [.caseInsensitive])
+    private static let keyQuery = try! NSRegularExpression(pattern: #"([?&](?:key|api_key|apikey|access_token)=)[^\s&"']+"#, options: [.caseInsensitive])
+    private static let keyLike = try! NSRegularExpression(pattern: #"\b(?:sk|key|AIza)[-_A-Za-z0-9*]{6,}"#)
+
+    static func message(_ body: String, secrets: [String] = []) -> String {
+        var text = body
+        if let data = body.data(using: .utf8),
+           let document = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) as? [String: Any] {
+            let message: Any?
+            switch document["error"] {
+            case let error as [String: Any]: message = error["message"]
+            case let error as String: message = error
+            default: message = document["message"]
+            }
+            if let message = message as? String, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { text = message }
+        }
+        for secret in Set(secrets.filter { !$0.isEmpty }).sorted(by: { $0.count > $1.count }) {
+            text = text.replacingOccurrences(of: secret, with: "***", options: .literal)
+        }
+        text = replace(bearer, in: text, with: "$1 ***")
+        text = replace(keyQuery, in: text, with: "$1***")
+        text = replace(keyLike, in: text, with: "***")
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(String.UnicodeScalarView(trimmed.unicodeScalars.prefix(maximumScalars)))
+    }
+    private static func replace(_ pattern: NSRegularExpression, in text: String, with template: String) -> String {
+        pattern.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
+    }
+}
+
 struct HTTPFailure: Error {
     let status: Int; let retryAfter: Double; var body: Data? = nil
 }

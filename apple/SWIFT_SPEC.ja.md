@@ -1,3 +1,12 @@
+## 2026-12-09 provider の HTTP の失敗の状態と断りの文を core に渡す（I-759）
+
+Server の `pipeline_provider.py`（`http_failure_message`、product `cacf1b7b3`）に揃えた。計画は internal の swift-task の i759-http-failure-20261209。
+
+- パイプラインの段の送り（`URLSessionProviderTransport.performAttempt`）が HTTP の 2xx 以外で断られた時、`provider_failed` に `http_status`（100〜599 で 2xx でない時だけ）と `http_message`（空でない時だけ）を足す。core は段が fallback で終わった時に、この 2 つを `run_finished.facts` に残す。
+- 文（`ProviderHTTPFailureMessage`）：本文が JSON の object なら `error.message`（`error` が文字列ならそれ、無ければ `message`）、無ければ本文のまま。この送りで使った鍵（長い順）、`Bearer`・`Basic` の値、query の `key`・`api_key`・`apikey`・`access_token`、`sk`・`key`・`AIza` で始まる鍵の形の語を `***` に伏せ、前後の空白を落とし、Unicode のスカラー値で 1,000 個までに切る（core の `chars().take(1000)` と同じ数え方）。
+- 画像の効果（core の `image_effects`）の送りは、断りの文が入力の画を映しうるので `http_status` だけを渡す。通信の失敗・時間切れ・成功には付けない。ChatGPT の個人プランの道と補助の送り、観測の記録（`ProviderSecretRedactor`・240 字の診断）は変えない。
+- 確かめ：`ProviderHTTPFailureChecks`（文字の送りの 401、JSON でない本文の伏せ、1,000 個の切り、画像の送り、通信の失敗と成功、core を通した題の段の fallback の `run_finished.facts`）、docs-gate、macOS と iOS の Debug build。
+
 ## 2026-12-08 制作の欄から描いた作品の派生の種類（I-736）
 
 Web の `derivation.ts` の `submitDerivationKind` と、その呼び元 `features/work/state.svelte.ts` の `submit` に揃えた。計画は internal の swift-task の i736-derivation-kind-20261208。

@@ -1,3 +1,12 @@
+## 2026-12-09 Passing a provider's HTTP refusal status and reason to the core (I-759)
+
+Follows Server's `pipeline_provider.py` (`http_failure_message`, product `cacf1b7b3`). The plan is internal swift-task i759-http-failure-20261209.
+
+- When a pipeline send (`URLSessionProviderTransport.performAttempt`) is refused with an HTTP status outside 2xx, `provider_failed` carries `http_status` (only for 100 to 599 outside 2xx) and `http_message` (only when not empty). The core keeps both in `run_finished.facts` when the stage ends in a fallback.
+- The reason (`ProviderHTTPFailureMessage`): a JSON object body's `error.message` (`error` itself when it is a string, else `message`), otherwise the body text. The keys this send used (longest first), `Bearer` and `Basic` values, the query keys `key`, `api_key`, `apikey` and `access_token`, and key-shaped words starting with `sk`, `key` or `AIza` become `***`; surrounding whitespace is removed and the text is cut to 1,000 Unicode scalars (the core's `chars().take(1000)`).
+- An image effect's send (the core's `image_effects`) passes only `http_status`, because the refusal may echo the input image. Transport failures, timeouts and successes carry neither field. The personal ChatGPT plan route, auxiliary sends and observation records (`ProviderSecretRedactor`, the 240-character diagnostic) are unchanged.
+- Checks: `ProviderHTTPFailureChecks` (a text send's 401, hiding in a non-JSON body, the 1,000-scalar cut, an image send, transport failure and success, and the title stage's fallback in `run_finished.facts` through the core), docs-gate, and macOS and iOS Debug builds.
+
 ## 2026-12-08 The derivation kind of a work drawn from the creation panel (I-736)
 
 In line with the Web's `derivation.ts` `submitDerivationKind` and its caller, `features/work/state.svelte.ts` `submit`. The plan is internal's swift-task i736-derivation-kind-20261208.

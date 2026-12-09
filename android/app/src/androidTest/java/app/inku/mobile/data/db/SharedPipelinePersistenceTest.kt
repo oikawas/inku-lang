@@ -8,6 +8,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inku.mobile.data.lineage.LineageWrite
 import app.inku.mobile.pipeline.AuthoringContext
+import app.inku.mobile.pipeline.NativePipelineBridge
+import app.inku.mobile.pipeline.PluginInstallation
+import app.inku.mobile.pipeline.PreparedPipelineConfig
+import app.inku.mobile.pipeline.SharedPipelineConfigBuilder
+import app.inku.mobile.pipeline.SharedPipelineConfigRequest
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -67,6 +72,11 @@ class SharedPipelinePersistenceTest {
             InkuDatabase.MIGRATION_12_13,
             InkuDatabase.MIGRATION_13_14,
             InkuDatabase.MIGRATION_14_15,
+            InkuDatabase.MIGRATION_15_16,
+            InkuDatabase.MIGRATION_16_17,
+            InkuDatabase.MIGRATION_17_18,
+            InkuDatabase.MIGRATION_18_19,
+            InkuDatabase.MIGRATION_19_20,
         ).use { db ->
             db.query("SELECT original_input, catalog_mode FROM history_items WHERE id = 'legacy-history'").use { cursor ->
                 assertTrue(cursor.moveToFirst())
@@ -76,7 +86,12 @@ class SharedPipelinePersistenceTest {
         }
 
         val opened = Room.databaseBuilder(context, InkuDatabase::class.java, databaseName)
-            .addMigrations(InkuDatabase.MIGRATION_10_11, InkuDatabase.MIGRATION_11_12, InkuDatabase.MIGRATION_12_13)
+            .addMigrations(
+                InkuDatabase.MIGRATION_10_11, InkuDatabase.MIGRATION_11_12, InkuDatabase.MIGRATION_12_13,
+                InkuDatabase.MIGRATION_13_14, InkuDatabase.MIGRATION_14_15, InkuDatabase.MIGRATION_15_16,
+                InkuDatabase.MIGRATION_16_17, InkuDatabase.MIGRATION_17_18, InkuDatabase.MIGRATION_18_19,
+                InkuDatabase.MIGRATION_19_20,
+            )
             .build()
             .also { database = it }
         val store = RoomSharedPipelineStore(opened, now = { 1_777_777_777L })
@@ -87,6 +102,8 @@ class SharedPipelinePersistenceTest {
 
         val source = "赤い円を描く。"
         val digest = sha256(source)
+        // The run's config as the app prepares it (the shared core's pipeline manifest).
+        val prepared = preparedConfig()
         val context = AuthoringContext(
             description = "古いDDLを編集した作品",
             derivationKind = "legacy_ddl_fork",
@@ -187,7 +204,7 @@ class SharedPipelinePersistenceTest {
                         derivationKind = "direct_ddl",
                     ),
                 ),
-                managedLink("local-owner", source, digest),
+                managedLink("local-owner", source, digest, prepared),
             )
         }.exceptionOrNull()
         assertNotNull("a colliding lineage edge rejects the managed save", rollback)
@@ -210,7 +227,7 @@ class SharedPipelinePersistenceTest {
         store.saveManagedHistory(
             history,
             lineage,
-            managedLink("local-owner", source, digest),
+            managedLink("local-owner", source, digest, prepared),
         )
 
         val managed = store.readHistory("local-owner", "managed-history")
@@ -221,17 +238,15 @@ class SharedPipelinePersistenceTest {
         assertEquals(null, managed.warning)
         val savedContext = JSONObject(managed.forkContextJson!!)
         assertEquals("inku.saved-work-context.v1", savedContext.getString("schema"))
-        assertEquals("saved", savedContext.getJSONObject("config").getJSONObject("compiler").getString("policy"))
+        assertEquals("the saved context keeps the run's exact config", canonical(prepared.configJson), canonical(savedContext.getJSONObject("config")))
+        val savedHost = savedContext.getJSONObject("host")
+        assertEquals("square", savedHost.getJSONObject("host_options").getString("canvas_aspect"))
         assertEquals(
-            "square",
-            savedContext.getJSONObject("host_options").getString("canvas_format"),
-        )
-        assertEquals(
-            "#ff0000",
-            savedContext.getJSONObject("color_maps").getJSONObject("basic").getString("red"),
+            prepared.renderColorMaps.getValue("default").getValue("red"),
+            savedHost.getJSONObject("color_maps").getJSONObject("default").getString("red"),
         )
         assertTrue(
-            savedContext.getJSONObject("pipeline_diagnostics")
+            savedContext.getJSONObject("diagnostics")
                 .getJSONArray("resource_omissions")
                 .length() == 0,
         )
@@ -314,12 +329,17 @@ class SharedPipelinePersistenceTest {
         assertEquals("1", replay.revision)
         assertEquals(source, replay.history.normalizedDdl)
         val replayContext = JSONObject(replay.forkContextJson!!)
-        assertEquals("saved", replayContext.getJSONObject("config").getJSONObject("compiler").getString("policy"))
-        assertEquals("wide", replayContext.getJSONObject("host_options").getString("canvas_aspect"))
-        assertEquals("#00ff00", replayContext.getJSONObject("color_maps").getJSONObject("vivid").getString("red"))
+        assertEquals("a replay keeps its source's exact config", canonical(prepared.configJson), canonical(replayContext.getJSONObject("config")))
+        val replayHost = replayContext.getJSONObject("host")
+        assertEquals("wide", replayHost.getJSONObject("host_options").getString("canvas_aspect"))
+        assertEquals("#00ff00", replayHost.getJSONObject("color_maps").getJSONObject("vivid").getString("red"))
+        assertEquals(
+            prepared.renderColorMaps.getValue("default").getValue("red"),
+            replayHost.getJSONObject("color_maps").getJSONObject("default").getString("red"),
+        )
         assertEquals(
             "replay",
-            replayContext.getJSONObject("pipeline_diagnostics").getJSONObject("render_diagnostics").getString("renderer"),
+            replayContext.getJSONObject("diagnostics").getJSONObject("render_diagnostics").getString("renderer"),
         )
         assertEquals("2", store.readAuthority("local-owner", "variation-1")!!.revision)
         val historical = store.readHistory("local-owner", "managed-history")
@@ -399,10 +419,23 @@ class SharedPipelinePersistenceTest {
         .put("resource_execution", JSONObject().put("logical_objects", 1))
         .toString()
 
+    private fun preparedConfig(): PreparedPipelineConfig = SharedPipelineConfigBuilder(NativePipelineBridge).build(
+        SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
+    )
+
+    private fun canonical(value: Any): String = requireNotNull(NativePipelineBridge.canonicalJson(value.toString()))
+
+    /**
+     * A finished run's snapshot and host context in the shapes the app saves
+     * (AndroidWorkPipeline's ManagedHistoryLinkInput; the core's `build`, as in
+     * SavedWorkHistoryLinkTest): the committed document with its language and
+     * locks, the delivery's source digest, and the run's full pipeline config.
+     */
     private fun managedLink(
         ownerId: String,
         source: String,
         digest: String,
+        prepared: PreparedPipelineConfig,
     ) = ManagedHistoryLinkInput(
         ownerId = ownerId,
         variationId = "variation-1",
@@ -418,14 +451,31 @@ class SharedPipelinePersistenceTest {
                     .put("origin", "user_authored_ddl")
                     .put("authority", "ddl_authoritative"),
             )
-            .put("document", JSONObject().put("source", source))
+            .put(
+                "document",
+                JSONObject()
+                    .put("source", source)
+                    .put("language", "ja")
+                    .put("macro_locks", JSONArray(prepared.macroLocksJson)),
+            )
             .put("delivery", JSONObject().put("source_digest", digest))
-            .put("config", JSONObject().put("compiler", JSONObject().put("policy", "saved")))
+            .put("config", JSONObject(prepared.configJson))
             .toString(),
         contextJson = JSONObject()
-            .put("host_options", JSONObject().put("canvas_format", "square"))
-            .put("color_maps", JSONObject().put("basic", JSONObject().put("red", "#ff0000")))
-            .put("macro_catalog", JSONObject().put("definition_locks", JSONArray()))
+            .put(
+                "host_options",
+                JSONObject()
+                    .put("catalog_id", prepared.catalogId)
+                    .put("canvas_aspect", prepared.canvasFormatId)
+                    .put("render_seed", "7"),
+            )
+            .put("color_maps", JSONObject().put("default", JSONObject(prepared.renderColorMaps.getValue("default"))))
+            .put(
+                "macro_catalog",
+                JSONObject()
+                    .put("definition_locks", JSONArray(prepared.macroLocksJson))
+                    .put("diagnostics", JSONArray(prepared.macroDiagnosticsJson)),
+            )
             .toString(),
         pipelineDiagnosticsJson = diagnosticsJson(),
     )
@@ -440,7 +490,8 @@ class SharedPipelinePersistenceTest {
         displaySvg = "<svg/>",
         stage1Model = null,
         stage2Model = null,
-        renderMetadataJson = "{}",
+        // The app's render metadata names the drawn canvas ratio (square: 1).
+        renderMetadataJson = JSONObject().put("render_canvas_aspect_ratio", 1.0).toString(),
         renderHash = "managed-render-hash",
         renderHashShort = "managed",
         colorCatalogId = "sumi",

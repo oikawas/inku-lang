@@ -905,6 +905,8 @@ ChatGPTプランの描画とVisionの要求本文、SSEの流れの読み、HTTP
 
 単作品PNGのUI設定はWebと同じく有効時に透明、無効時に白背景とする。旧UI設定はraw fieldの有無を確認して一度だけ移行し、旧fileのfield欠落と新規環境を区別する。保存作品・保存済みexport options・execution journalは変換しない。clipboard画像は白背景固定とし、共有カード・animation・複数作品PNGの既存背景契約へ同じflagを流用しない。PNG候補は保存templateから列挙する。
 
+SVG・PNG・共有カード・コンタクトシート（`ExportSheets`）・クリップボード（`export_kind: "clipboard"`）・`AppModel.exportSVG(to:)`（`<desc>` 保持）の書き出しでは、共通 core の電子透かし（`WatermarkCore` 経由で `InkuCore.savedWork` の `watermark_svg` / `watermark_png`）を適用する。設定は `interface.json` の `ExportOptions.watermark` に保存し、`ExportSettingsView` の第 5 タブ（`電子透かし`）から切り替える。見えないメタデータと `render_hash` のみ既定オン、インスタンス特定項目（`work_id`・`created_at`・`export_kind`・`author`）と右下の見える署名は既定オフとする。PNG で見える署名がオンの時は同梱の Noto Serif JP（`AnimationEncoder.fontURL`＋`InkuCore.prepareRasterFonts`）で描画し、共有カードでは刻印との重複を避けて角の署名を省略する。macOS の `InkuPasteboard.copy(image:)` は、透かし（`iTXt`/`tEXt`）と `eXIf` チャンクを落とさないよう生の PNG バイト列を `NSPasteboard.general.setData(data, forType: .png)` で直接書き込む。
+
 候補並列数はローカルのclient上限として既定4、1〜16の整数を保存し、範囲外を拒否する。開始時に値を固定し、実行途中の設定変更は次回に適用する。Server全体のworker上限は追加しない。デモの新規UI編集は1〜999秒とし、保存済み1000〜3600秒は読取り・起動・無変更保存で保持する。
 
 ライブラリのpage件数は各行の実測最大高をfractional値のまま積算する。同じ表示枠で高さの違うカードのために件数が減るときは、Webの`setPageSize`と同じく先頭の作品を保ち、収まらない作品を次のページへ回す（2026-10-18）。保存表示ラベルはbatch元行番号等のprovenanceからページ単位で投影し、欠落時は番号を捏造しない。別runで同じ番号があっても作品の操作・選択・コピーはUUIDを使う。キャンバスの系譜タブ横の検索はライブラリ検索から独立し、UUID完全一致、記述部分一致、hashの先頭・末尾・全体を大文字小文字によらず照合する。検索だけでは表示作品を切り替えず、履歴帯の選択時に開く。

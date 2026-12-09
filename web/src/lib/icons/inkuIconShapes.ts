@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2, 2026-12-07-extra-v4 and 2026-12-07-extra-v5; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2, 2026-12-07-extra-v4, 2026-12-07-extra-v5 and 2026-12-09-extra-v6; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -93,6 +93,22 @@ export const INKU_ICON_SHAPES = {
 	"nav-arrow-right": "<path d=\"M3.5 8h9M8.8 4.3L12.5 8l-3.7 3.7\" />",
 	"tab-work": "<rect x=\"2.5\" y=\"2.8\" width=\"11\" height=\"10.4\" rx=\"1.4\" /><rect x=\"4.8\" y=\"5\" width=\"6.4\" height=\"6\" rx=\"0.6\" opacity=\"0.65\" />",
 	"btn-camera": "<path d=\"M2 6.2A1.2 1.2 0 0 1 3.2 5h2l.9-1.5A1 1 0 0 1 7 3h2a1 1 0 0 1 .9.5L10.8 5h2A1.2 1.2 0 0 1 14 6.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8Z\" /><circle cx=\"8\" cy=\"8.9\" r=\"2.1\" />",
+	"btn-filter": "<path d=\"M3 3h10a.6.6 0 0 1 .5.9L9.3 8.4v4.2a.4.4 0 0 1-.4.4H7.1a.4.4 0 0 1-.4-.4V8.4L2.5 3.9A.6.6 0 0 1 3 3Z\" />",
+	"btn-filter-active": "<path d=\"M3 3h10a.6.6 0 0 1 .5.9L9.3 8.4v4.2a.4.4 0 0 1-.4.4H7.1a.4.4 0 0 1-.4-.4V8.4L2.5 3.9A.6.6 0 0 1 3 3Z\" fill=\"currentColor\" />",
+	"btn-more": "<circle cx=\"3.5\" cy=\"8\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"8\" cy=\"8\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"12.5\" cy=\"8\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\" />",
+	"btn-export": "<path d=\"M8 9.2V3M5.5 5.5L8 3l2.5 2.5\" /><path d=\"M3 8.8v2.9A1.3 1.3 0 0 0 4.3 13h7.4a1.3 1.3 0 0 0 1.3-1.3V8.8\" />",
+	"btn-presentation": "<path d=\"M9.4 3H13v3.6M13 3L8.9 7.1M6.6 13H3V9.4M3 13l4.1-4.1\" />",
+	"btn-caption": "<rect x=\"3\" y=\"2.8\" width=\"10\" height=\"5.6\" rx=\"1.2\" /><path d=\"M3.5 10.7h9M5 13.0h6\" />",
+	"change-reinterpretation": "<path d=\"M3.6 3h6.6a1.2 1.2 0 0 1 1.2 1.2v3.6a1.2 1.2 0 0 1-1.2 1.2H5.8L3.4 11V9h-.2a1.2 1.2 0 0 1-1-1.2V4.2A1.2 1.2 0 0 1 3.6 3Z\" /><path d=\"M11.4 6.2h1.2a1.2 1.2 0 0 1 1.2 1.2v3.2a1.2 1.2 0 0 1-1.2 1.2h-.2v1.6l-2.1-1.6H7.4a1.2 1.2 0 0 1-1.1-.8\" opacity=\"0.65\" />",
+	"change-language": "<path d=\"M2.8 4.4h4.8M5.2 2.9v1.5M6.7 4.4C6.3 6.5 4.9 7.8 3.1 8.5M4.1 5.6c.7 1.1 1.7 2 2.8 2.6\" /><path d=\"M9.1 13.1l2-5.2 2 5.2M9.8 11.4h2.6\" />",
+	"change-canvas-fit": "<rect x=\"2.6\" y=\"3\" width=\"10.8\" height=\"10\" rx=\"1.3\" /><path d=\"M5 5.4l2.2 2.2M5 7.4v-2h2M11 10.6L8.8 8.4M11 8.6v2H9\" />",
+	"change-chunk-move": "<rect x=\"2.8\" y=\"8.6\" width=\"4.4\" height=\"4.4\" rx=\"0.9\" opacity=\"0.5\" stroke-dasharray=\"1.5 1.4\" /><rect x=\"8.8\" y=\"3.0\" width=\"4.4\" height=\"4.4\" rx=\"0.9\" /><path d=\"M4.8 6.6A3.4 3.4 0 0 1 7.4 4.2M6.1 3.3l1.5.9-1 1.4\" />",
+	"change-render-engine": "<rect x=\"4.8\" y=\"4.8\" width=\"6.4\" height=\"6.4\" rx=\"1\" /><path d=\"M6.5 2.8v2M9.5 2.8v2M6.5 11.2v2M9.5 11.2v2M2.8 6.5h2M2.8 9.5h2M11.2 6.5h2M11.2 9.5h2\" />",
+	"change-seed": "<path d=\"M8 12.9V7.2\" /><path d=\"M8 8.0C8 5.0 5.7 3.0 3.2 3.3c-.2 2.7 1.7 4.7 4.8 4.7Z\" /><path d=\"M8 9.2c0-2.5 2-4.2 4.8-3.9.2 2.4-1.5 3.9-4.8 3.9Z\" />",
+	"change-renga": "<path d=\"M6.4 9.6l3.2-3.2\" /><path d=\"M7.9 10.9l-1.6 1.6a2.45 2.45 0 0 1-3.45-3.45l1.6-1.6a2.45 2.45 0 0 1 3.45 0\" /><path d=\"M8.1 5.1l1.6-1.6a2.45 2.45 0 0 1 3.45 3.45l-1.6 1.6a2.45 2.45 0 0 1-3.45 0\" />",
+	"change-variation": "<path d=\"M2.8 8h3.4c1.5 0 2-3.4 4-3.4h2.6M6.2 8c1.5 0 2 3.4 4 3.4h2.6\" /><path d=\"M11.2 3L12.8 4.6 11.2 6.2M11.2 9.8l1.6 1.6-1.6 1.6\" />",
+	"change-origin": "<path d=\"M4.2 13.0V3.0\" /><path d=\"M4.2 3.6h7.6L10.1 6.1l1.7 2.5H4.2\" />",
+	"change-unknown": "<circle cx=\"8\" cy=\"8\" r=\"5\" /><path d=\"M6.6 6.4a1.5 1.5 0 0 1 2.8.6c0 1-1.4 1.2-1.4 2.1M8 11v.1\" />",
 } as const;
 
 export type InkuIconName = keyof typeof INKU_ICON_SHAPES;

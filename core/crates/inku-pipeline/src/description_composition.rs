@@ -405,9 +405,9 @@ fn composition_system(language: ResolvedInstructionLanguage, read: bool) -> Stri
     let at = index(language);
     let ja = at == 0;
     let labels = if ja {
-        ["典拠: ", "法則: ", "選ぶもの: ", "例: "]
+        ["法則: ", "選ぶもの: ", "例: "]
     } else {
-        ["Source: ", "Law: ", "Choose: ", "Example: "]
+        ["Law: ", "Choose: ", "Example: "]
     };
     let mut lines: Vec<String> = vec![
         if read { HEAD[at] } else { HEAD_UNREAD[at] }.to_owned(),
@@ -423,9 +423,10 @@ fn composition_system(language: ResolvedInstructionLanguage, read: bool) -> Stri
         }
         .to_owned(),
         AT_NOTE[at].to_owned(),
+        TARGETS_NOTE[at].to_owned(),
     ];
     for (law, sentence, choose) in &THING_LAWS {
-        let Some((name, family, source, example)) = law_words(law) else {
+        let Some((name, family, example)) = law_words(law) else {
             continue;
         };
         lines.push(if ja {
@@ -433,10 +434,11 @@ fn composition_system(language: ResolvedInstructionLanguage, read: bool) -> Stri
         } else {
             format!("### {law} {} ({})", name[at], family[at])
         });
-        lines.push(format!("{}{}", labels[0], source[at]));
-        lines.push(format!("{}{}", labels[1], sentence[at]));
-        lines.push(format!("{}{}", labels[2], choose[at]));
-        lines.push(format!("{}{}", labels[3], example_value(example)));
+        lines.push(format!("{}{}", labels[0], sentence[at]));
+        lines.push(format!("{}{}", labels[1], choose[at]));
+        if let Some(example) = example {
+            lines.push(format!("{}{}", labels[2], example_value(example)));
+        }
     }
     lines.extend([
         String::new(),
@@ -1900,6 +1902,14 @@ const AT_NOTE: [&str; 2] = [
     r#"at for the proportion laws (B1 to B4): point_ul, point_ur, point_ll and point_lr are the four crossings (upper left, upper right, lower left, lower right); line_left and line_right are the left and right vertical lines; line_top and line_bottom are the upper and lower horizontal lines. span (only when placing a line or a row thing on a line): full is the full width (a margin of 0.118 from the edges), current keeps the drawn length. A line thing is laid along the line, and a row thing is lined up on it. A thing placed at a crossing or on a line has its center (the center of the box its shapes take) there."#,
 ];
 
+/// How the values a law chooses "for each thing" are written: B1's example
+/// shows the frame, which the laws whose examples were dropped take too
+/// (2026-12-09 BIII 2-2).
+const TARGETS_NOTE: [&str; 2] = [
+    "「物ごとに」選ぶ値は、B1 の例のとおり、targets に物ごとの組で並べる。",
+    "Values chosen “for each” thing go in targets, one item a thing, as in B1's example.",
+];
+
 const RULES: [&str; 2] = [
     r#"# 決まり
 1. thesis（構図の命題）を最初に書く。この記述の画を、画面の上でどう組むかを言う 1 文。記述を写したり言い換えたりしない。
@@ -2118,8 +2128,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Take the canvas's diagonals, its central vertical line and its central horizontal line as the armature, and place line things and things of several shapes in a row on them."#,
         ],
         [
-            r#"線の物か、いくつかの形を並べた物ごとに、通り道（diagonal_down 左上→右下、diagonal_up 左下→右上、center_vertical、center_horizontal）。"#,
-            r#"for each line thing or thing of several shapes, a path (diagonal_down from upper left to lower right, diagonal_up from lower left to upper right, center_vertical, center_horizontal)."#,
+            r#"線の物か並べた物ごとに、通り道 path（diagonal_down 左上→右下、diagonal_up 左下→右上、center_vertical、center_horizontal）。"#,
+            r#"for each line thing or row thing, a path (path: diagonal_down from upper left to lower right, diagonal_up from lower left to upper right, center_vertical, center_horizontal)."#,
         ],
     ),
     (
@@ -2151,8 +2161,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Place in pairs about a central line. The thing's center goes on the axis, and a thing of two parts is mirrored on either side of it (at 0.382 and 0.618)."#,
         ],
         [
-            r#"物ごとに軸（vertical 縦の中心線・horizontal 横の中心線・both 中心の点）。"#,
-            r#"for each thing, the axis (vertical the central vertical line, horizontal the central horizontal line, both the central point)."#,
+            r#"物ごとに軸 axis（vertical 縦の中心線・horizontal 横の中心線・both 中心の点）。"#,
+            r#"for each thing, the axis (axis: vertical the central vertical line, horizontal the central horizontal line, both the central point)."#,
         ],
     ),
     (
@@ -2162,8 +2172,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Repeat the same shape at equal intervals. A row runs at equal spacing along the placement law's line (or the long side); a grid divides the count into equal cells of columns × rows."#,
         ],
         [
-            r#"いくつかの形を並べる物ごとに、形（row 列・grid 格子）。"#,
-            r#"for each thing of several shapes, the form (row, grid)."#,
+            r#"いくつかの形を並べる物ごとに、形 form（row 列・grid 格子）。"#,
+            r#"for each thing of several shapes, the form (form: row, grid)."#,
         ],
     ),
     (
@@ -2173,8 +2183,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Line the thing's shapes up one by one and change their size or their spacing by the same ratio between neighbours. The ratio from one end to the other is 0.618 or 0.382."#,
         ],
         [
-            r#"いくつかの形を並べる物ごとに、変えるもの（size・spacing）、比、小さく・詰まっていく向き（toward: left・right・top・bottom）。"#,
-            r#"for each thing of several shapes, what changes (size, spacing), the ratio, and the side they get smaller or closer toward (toward: left, right, top, bottom)."#,
+            r#"いくつかの形を並べる物ごとに、変えるもの change（size・spacing）、比 ratio（"0.618"・"0.382"）、小さく・詰まっていく向き toward（left・right・top・bottom）。"#,
+            r#"for each thing of several shapes, what changes (change: size, spacing), the ratio (ratio: "0.618", "0.382"), and the side they get smaller or closer toward (toward: left, right, top, bottom)."#,
         ],
     ),
     (
@@ -2184,8 +2194,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Group the thing's shapes by 2, 3 or 4 and line them up with a rest (twice the row's spacing) between the groups. With a strong beat, the first of each group is large and the others are 0.618."#,
         ],
         [
-            r#"いくつかの形を並べる物ごとに、群の大きさ（"2"・"3"・"4"）と強拍（first・none）。"#,
-            r#"for each thing of several shapes, the group size ("2", "3", "4") and the strong beat (first, none)."#,
+            r#"いくつかの形を並べる物ごとに、群の大きさ group（"2"・"3"・"4"）と強拍 strong（first・none）。"#,
+            r#"for each thing of several shapes, the group size (group: "2", "3", "4") and the strong beat (strong: first, none)."#,
         ],
     ),
     (
@@ -2203,8 +2213,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"The laws decide places, spacing, sizes and colors, and the hand's fluctuation stays within what keeps their rules. Only a thing whose description speaks of swaying, waves or trembling keeps its fluctuation. Never the main law."#,
         ],
         [
-            r#"物ごとに手（still 揺らぎ無し・fine 細かく遅く・keep そのまま）。"#,
-            r#"for each thing, the hand (still no fluctuation, fine fine and slow, keep as it is)."#,
+            r#"物ごとに手 hand（still 揺らぎ無し・fine 細かく遅く・keep そのまま）。"#,
+            r#"for each thing, the hand (hand: still no fluctuation, fine fine and slow, keep as it is)."#,
         ],
     ),
     (
@@ -2225,8 +2235,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Tile the canvas with one unit shape by a rule: seigaiha is overlapping concentric semicircles, shippo overlapping circles, ichimatsu squares alternating in two colors, uroko alternating triangles, and kikko a run of hexagons. Use it as the shape that draws a surface or a crowd the description names (a water surface, fields, roofs, windows, rain, snow), not for one thing alone."#,
         ],
         [
-            r#"対象の物（その物を文様の単位で描く）、文様、範囲（上・中・下の帯、全面、その物の範囲 current）、単位の大きさ（画面の短辺に対する比）、色（1〜2。地と明るさが違う色。市松と鱗は 2 色で交互）。"#,
-            r#"the thing (drawn in the pattern's unit), the pattern, the area (the top, middle or bottom band, the whole canvas, the thing's own area current), the unit's size (a ratio of the canvas's short side), and the colors (1 or 2, each differing from the ground in lightness; ichimatsu and uroko alternate two)."#,
+            r#"対象の物（その物を文様の単位で描く）、文様、範囲（上・中・下の帯、全面、その物の範囲 current）、単位の大きさ（画面の短辺に対する比）、色（1〜2。地と明るさが違う色。市松と鱗は 2 色）。"#,
+            r#"the thing (drawn in the pattern's unit), the pattern, the area (the top, middle or bottom band, the whole canvas, the thing's own area current), the unit's size (a ratio of the canvas's short side), and the colors (1 or 2, each differing from the ground in lightness; ichimatsu and uroko take two)."#,
         ],
     ),
     (
@@ -2236,8 +2246,8 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
             r#"Lay two voices over each other, each lined up at equal spacing along the same length with a different count. Where the two beats meet and where they part makes a period in the picture."#,
         ],
         [
-            r#"二つの声部にする物（1〜2。1 つなら同じ物を二つの声部に分ける）、比、基の数（声部の数は 基×比 になる）、軸（横・縦・斜め）、帯の位置（画面の縦か横の比）。"#,
-            r#"the things of the two voices (1 or 2; with one, the same thing is split into two voices), the ratio, the base count (a voice's count is the base times its term of the ratio), the axis (horizontal, vertical, diagonal), and the band's place (a ratio of the canvas's height or width)."#,
+            r#"二つの声部にする物（1〜2。1 つなら同じ物を二つの声部に分ける）、比（2:3・3:4・3:5）、基の数（声部の数は 基×比 になる）、軸（横・縦・斜め）、帯の位置（画面の縦か横の比）。"#,
+            r#"the things of the two voices (1 or 2; with one, the same thing is split into two voices), the ratio (2:3, 3:4, 3:5), the base count (a voice's count is the base times its term of the ratio), the axis (horizontal, vertical, diagonal), and the band's place (a ratio of the canvas's height or width)."#,
         ],
     ),
     (

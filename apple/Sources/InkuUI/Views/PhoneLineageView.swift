@@ -79,6 +79,8 @@ struct PhoneLineageView<FocusMenu: View, Status: View>: View {
             .disabled(library.graph == nil || library.lineageLoading)
             .accessibilityHint(display.tooltip("起点から分岐を含む系譜全体を表示します。最大200節点。"))
             Button {
+                // As Android's lineage: leaving the selection with Complete drops the checks.
+                if selecting { checkedIDs.removeAll() }
                 selecting.toggle()
             } label: {
                 Label(display.localized(selecting ? "完了" : "選択"), systemImage: selecting ? "checkmark.circle.fill" : "checkmark.circle")

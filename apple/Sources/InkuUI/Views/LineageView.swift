@@ -305,8 +305,10 @@ struct LineageView: View {
                 exportButton(checkedScope)
                 // LineagePanel.svelte:791 `btn-delete-all`. The iPhone's item sits in a system menu, which draws an image
                 // and not a `Canvas`: the same icon as a template image (`InkuMenuIcon`).
+                // The iPhone's item is a system menu item: the word with the image, as the menu's other items (12-09).
                 Button { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) } label: {
-                    Group { if phone { InkuMenuIcon.image(.btnDeleteAll) } else { InkuIcon(name: .btnDeleteAll) } }.inkuPhoneTarget()
+                    if phone { InkuMenuIcon.label(model.display.localized("ごみ箱へ"), .btnDeleteAll) }
+                    else { InkuIcon(name: .btnDeleteAll).inkuPhoneTarget() }
                 }
                     .disabled(checkedIDs.isEmpty || writingDisabled || library.mutating)
                     .accessibilityLabel(model.display.localized("チェックした作品をゴミ箱へ移動"))

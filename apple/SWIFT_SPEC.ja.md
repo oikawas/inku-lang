@@ -10,7 +10,8 @@
   - ほかのカード：親から変えた要素を、アイコンと派生の種類の語（`LineageView.operation`、Web の `derivationKindLabel` と同じ語）で 1 行。その下に 1 行（2 行まで）を足す種類がある：記述編集は子の新しい記述、モデルは「親のモデル → 子のモデル」（同じなら子のモデルだけ）、配置と構図と法則は `compositionDerivationDetail`（何をどこへ、画の型・主の法則・命題）。モデルの名はモデルの種類の時だけ出す。同じ行のカードのどれかに 2 行目があれば、ほかのカードもその分の高さを空けて揃える。
   - 下の段：子のある節は「˅ 子 n」（枝の開閉）、右に「⋯」（作品ごとのメニュー `LineageNodeMenu`。長押しも同じ）。
 - アイコン（`LineageChange.icon`）：推敲のメニューの操作が書く種類は、その操作のアイコン（Web の `WorkActionMenu.svelte` の `ACTION_ICON`）。色 `color-catalog`、配色 `label-color-scheme`、支持体 `menu-ground`、てざわり `menu-tool`、配置 `btn-change-layout`、DDL編集 `btn-ddl-editor`、記述編集 `tab-describe`、構図と法則 `btn-change-comp`、写生の有無 `sketch`、モデル `drawing-model`。ほかに Inku のアイコンが当たる物は、再描画 `btn-replay-ddl`、キャンバス変更 `canvas`、法則 `label-laws`。当たる物の無い種類は SF Symbol：解釈 `text.magnifyingglass`、タッチ `hand.draw`、言語 `character.bubble`、はめ込み `arrow.down.right.and.arrow.up.left`、まとまりの手 `square.on.square.dashed`、描画エンジン `paintbrush.pointed`、シード `dice`、連歌 `text.bubble`、変奏（旧） `wand.and.stars`、知らない種類 `circle.dashed`。起点は `smallcircle.filled.circle`。
-- 押し方：1 回でその作品を開く（系譜もその作品へ移る）、2 回で大きく見る（前のカードと同じ `LibraryClickButton`）。「選択」の間は押すと印が付き外れ、下に「選択 n 件・書き出す・ごみ箱へ」の帯が出る。
+- 押し方：1 回でその作品を開く（系譜もその作品へ移る）、2 回で作品のタブへ移りその作品を出す（メニューの「作品を大きく見る」と同じ。前のカードと同じ `LibraryClickButton`）。「選択」の間は押すと印が付き外れ、下に「選択 n 件・書き出す・ごみ箱へ」の帯が出る。「完了」で抜けると印を外す（Android の系譜と同じ）。
+- 「表示中の作品 ⋯」のメニューの「選択 n 件」のごみ箱は、ほかの項目と同じく語（「ごみ箱へ」）と `btn-delete-all` の画で出す（前は画だけ）。Mac・iPad の帯のボタンは今のまま。
 - 作品ごとのメニューは前のカードの右クリックのメニューを `LineageNodeMenu` に切り出した物で、前のカードと同じ項目（中心に表示・起点・親・子の節点・保存情報とコメント・大きく見る・生成情報・制作で編集・推敲・書き出す・選択・スター・推敲の印・ハッシュのコピー・ごみ箱へ／戻す）。前のカードの上で直に押したスター・推敲の印・「詳細」のボタンは、このメニューに移った。ロックと「同じ記述」「同じ版」の札は出さない。
 - 確かめ：`LineageChangeTests`（記述は起点だけ、推敲の操作の種類のアイコン、2 行目の種類、モデルの行）、`LocalizationKeyTests`、InkuUITests の全体、iPhone 18 Pro のシミュレータの画（6 世代・27 作品の系譜：全体・途中・記述編集の子・畳んだ所・字が大きい時・選択）、macOS と iOS の Debug build、docs-gate。
 

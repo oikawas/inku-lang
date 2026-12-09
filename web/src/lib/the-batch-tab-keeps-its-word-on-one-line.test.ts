@@ -50,3 +50,12 @@ test('T-161  the counter is still reserved at its widest, which is why the room 
 	assert.match(PANEL, /2 \* String\(progressTotal\)\.length \+ 3/);
 	assert.match(PANEL, /progressTotal = \$derived\(folderRunning \? imageFolder\.total : batchTotal\)/);
 });
+
+test('T-1003  a running tab shows its run by the moving line alone, still under reduced motion', () => {
+	// The blinking dot beside the word is gone for everyone (2026-12-09); the
+	// line under the tab travels back and forth, and stands lit when the OS
+	// asks for reduced motion.
+	assert.doesNotMatch(PANEL, /tab-running-dot/);
+	assert.match(PANEL, /animation: tabrun 1\.2s ease-in-out infinite alternate/);
+	assert.match(PANEL, /@media \(prefers-reduced-motion: reduce\) \{\s*\.panel-tab\.running::before \{ background: var\(--accent\); animation: none; \}/);
+});

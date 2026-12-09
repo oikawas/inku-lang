@@ -276,7 +276,6 @@
 			>
 				<InkuIcon name={TAB_ICON[item.mode]} dim={inputMode !== item.mode && !item.running} /><span class="tab-label">{item.label}</span>
 				{#if item.progress}<span class="tab-progress" style="min-width: {batchProgressWidth}ch">{item.progress}</span>{/if}
-				{#if item.running}<span class="tab-running-dot" aria-hidden="true"></span>{/if}
 			</button>
 		</Tooltip>
 	{/each}
@@ -561,6 +560,8 @@
 		color: var(--fg);
 		background: color-mix(in srgb, var(--accent) 8%, transparent);
 	}
+	/* A running tab carries a short band of light that travels between the two
+	   ends of its bottom line and back, whether or not the tab is open. */
 	.panel-tab.running::before {
 		content: "";
 		position: absolute;
@@ -568,11 +569,17 @@
 		right: 12px;
 		bottom: -2px;
 		height: 2px;
-		background: linear-gradient(90deg, transparent, var(--accent), transparent);
-		background-size: 180% 100%;
-		animation: tabrun 1.1s linear infinite;
+		background: linear-gradient(90deg, transparent, var(--accent) 35% 65%, transparent) no-repeat;
+		background-size: 40% 100%;
+		filter: drop-shadow(0 0 3px var(--accent));
+		animation: tabrun 1.2s ease-in-out infinite alternate;
 	}
-	.panel-tab.active.running::before { background: var(--accent); animation: none; }
+	/* On the open tab its accent underline would swallow the band, so the
+	   underline steps back to a faint track and the band carries the accent. */
+	.panel-tab.active.running { border-bottom-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+	@media (prefers-reduced-motion: reduce) {
+		.panel-tab.running::before { background: var(--accent); animation: none; }
+	}
 	/* Neither half of a running tab may break across lines. */
 	.tab-label { line-height: 1; white-space: nowrap; }
 	.tab-progress {
@@ -583,14 +590,6 @@
 		text-align: center;
 		/* The retry form carries a space, which is a break opportunity. */
 		white-space: nowrap;
-	}
-	.tab-running-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: var(--accent);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
-		animation: inkupulse 1s ease-in-out infinite;
 	}
 	.panel-section { display: flex; flex-direction: column; gap: 6px; }
 	.description-action { display: flex; flex-direction: column; gap: 6px; }
@@ -702,12 +701,8 @@
 	}
 	.gen-status-wrap { margin-top: 4px; }
 	.error-text { color: var(--danger); font-size: var(--ui-font-size-12); white-space: pre-line; }
-	@keyframes inkupulse {
-		0%, 100% { opacity: 1; transform: scale(1); }
-		50% { opacity: 0.4; transform: scale(0.7); }
-	}
 	@keyframes tabrun {
-		from { background-position: 180% 0; }
-		to { background-position: -180% 0; }
+		from { background-position: 0% 0; }
+		to { background-position: 100% 0; }
 	}
 </style>

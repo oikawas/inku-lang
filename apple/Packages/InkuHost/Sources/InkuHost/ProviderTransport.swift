@@ -226,9 +226,11 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                 "format": .string(failureFormat), "body": .string(String(decoding: error.body ?? Data(), as: UTF8.self))]))
             httpStatus = error.status
             // An image send's refusal may echo the image, so only text sends carry one.
-            let imageEffects = try ChatGPTPolicy.call("sign_in_auth_constants")["image_effects"].array?.compactMap(\.string) ?? []
-            httpMessage = imageEffects.contains(tag) ? nil
-                : ProviderHTTPFailureMessage.message(String(decoding: error.body ?? Data(), as: UTF8.self), secrets: sentSecrets)
+            // Without the core's list the send counts as an image one: the refusal
+            // still reaches the core as provider_failed, with its status only.
+            let imageEffects = (try? ChatGPTPolicy.call("sign_in_auth_constants"))?["image_effects"].array?.compactMap(\.string)
+            httpMessage = imageEffects.map { $0.contains(tag) } == false
+                ? ProviderHTTPFailureMessage.message(String(decoding: error.body ?? Data(), as: UTF8.self), secrets: sentSecrets) : nil
         } catch let error as URLError {
             if error.code == .cancelled && Task.isCancelled {
                 guard try ProviderWire.classifyAttemptFailure(.object(["kind": .string("cancelled")])) == nil else {

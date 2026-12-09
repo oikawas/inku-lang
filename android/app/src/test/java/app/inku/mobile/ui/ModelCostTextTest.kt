@@ -61,7 +61,9 @@ class ModelCostTextTest {
         assertEquals("Free", cost("nvidia", "mistralai/mistral-nemotron"))
         assertEquals("$0.01", cost("openai", "gpt-6-luna"))
         assertEquals("$1.12", cost("anthropic", "claude-fable-5-2"))
-        assertEquals("N/A", cost("gemini", "gemma-4-31b-it"))
+        // Gemma on the Gemini API is marked free in the catalog; the other Gemini rows are not (the author, 2026-12-10).
+        assertEquals("Free", cost("gemini", "gemma-4-31b-it"))
+        assertEquals("N/A", cost("gemini", "gemini-3.8-flash"))
     }
 
     @Test

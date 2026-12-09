@@ -477,7 +477,9 @@ fn android_local_definition() -> Value {
 /// (the author, 2026-12-08). The mark comes from the provider definitions,
 /// the catalog's provider entry and the Android local definition.
 /// A catalog row marked `cost_free` is free inside a provider that is not
-/// (the author, 2026-12-08: some providers offer only some models free).
+/// (the author, 2026-12-08: some providers offer only some models free). The
+/// Gemma rows of the Gemini API carry it: the API bills them on no paid tier
+/// (the author, 2026-12-10); its other rows do not.
 fn model_cost_free(source: &Value, provider: &str, model: &str) -> bool {
     array(source["providers"][provider].get("models"))
         .iter()

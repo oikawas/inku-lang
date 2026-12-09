@@ -80,3 +80,18 @@ def test_another_provider_without_a_cost_has_none(provider_id):
     # Shown N/A by every host.
     shown = _shown(_stored(provider_id, {"purposes": ["llm", "vision"]}), provider_id)
     assert "cost_usd_llm" not in shown and "cost_usd_vision" not in shown
+
+
+
+@pytest.mark.parametrize(("model_id", "purposes", "costs"), [
+    ("gemma-4-31b-it", ["llm", "vision"], {"cost_free": True, "cost_usd_llm": 0.0, "cost_usd_vision": 0.0}),
+    ("gemma-3-27b-it", ["llm"], {"cost_free": True, "cost_usd_llm": 0.0}),
+    ("gemini-3.8-flash", ["llm", "vision"], {}),
+])
+def test_gemma_on_the_gemini_api_is_free_and_the_other_gemini_rows_are_not(model_id, purposes, costs):
+    # The author, 2026-12-10: the catalog marks the Gemma rows of the Gemini API
+    # cost_free (no paid tier), so they show Free; the other Gemini rows stay N/A.
+    settings = {"providers": {"gemini": {"models": [{"id": model_id, "purposes": purposes}]}}}
+    group = next(group for group in model_provider_catalog(settings, include_developer=True) if group["id"] == "gemini")
+    shown = next(model for model in group["models"] if model["id"] == model_id)
+    assert {key: shown[key] for key in ("cost_free", "cost_usd_llm", "cost_usd_vision") if key in shown} == costs

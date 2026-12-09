@@ -2008,103 +2008,104 @@ mod tests {
     /// the schema's JSON to the request (the prompt optimisation BIII), and
     /// again the same day, when their shared tail was said shorter (the
     /// examples, the guide's scope, grammar and vocabulary use, and the
-    /// word meanings; BIII ②-1).
+    /// word meanings; BIII ②-1), and again when the vocabulary roles' ground
+    /// and background sentence was put back as it was before ②-1.
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "988aa0f8442695d76b3d43f90358ad3d11cc84ad58fa74563a5f278061786094",
+            "9e0c14f9780d370800affee6af0971866eed3c0d3eda955a6adcfd027bd51de1",
         ),
         (
             "plain/Ja/read=true/review",
-            "ea25042c4b4556cc1b334db371a28702d777e15039c5afa7c0b5743bb33b655e",
+            "78a9e4c8f1c4c71ee9b20c0065c7097dcc7172bb2325c6441c209d5085c23352",
         ),
         (
             "plain/Ja/read=true/again",
-            "bdc83113034d353356b0d9a9618cb0aa99653bf9350b4d28813c043cbe0ecdcd",
+            "46e10a984e5bef1e591e5ed5df9b6789b3286997ac96d28dcfee43f9ff20cedd",
         ),
         (
             "composed/Ja/read=true/write",
-            "ae69512eab9240d7ed9e697d4f83a5041f518fb5236c522ae801613612d532ad",
+            "04f48816b79f1fc790acc54143b52ce789691abaa4414fcaa0d401c65f74e6c9",
         ),
         (
             "composed/Ja/read=true/review",
-            "899cf19fb2830a2543115e1961082e1ff4e307a6560e4c5d425352a0a381b5e0",
+            "a668f5af95f979ace727e93e69213de87dd6ead4c528dbf09cdd06187f2bb985",
         ),
         (
             "composed/Ja/read=true/again",
-            "3c1364c46cfcd9811d315fe544fe57f01f1c59a652a32a34c019440c88eba237",
+            "703f8c3b4c48472d017d94648b7f0862dfc1820b4d6b0523b2b1a60be01c4a9b",
         ),
         (
             "plain/Ja/read=false/write",
-            "d89d2f15e33c5b781efcc639b23af67d8cb864bbbc42d6e48945158ee7bfecd8",
+            "79de8899f4125367b14083547cd02a85f50d56990606546af7c85dacad69ea51",
         ),
         (
             "plain/Ja/read=false/review",
-            "296d3df494fb63b4b725d9b668a9bb1050ca6afc741989f426f18fcc1d91b4e1",
+            "933e0e4244de0834876aaa48dc6d00b3941f5e7e4e9568c2bef1d7dd0687fba9",
         ),
         (
             "plain/Ja/read=false/again",
-            "eec570b6c6d6322661d717a6aa70e112eb14487896e2f41f2265010a381e4b36",
+            "50c969d265a8c180d7f041ed455a795f1363dd0ca9561a0928790f510f5fbe8a",
         ),
         (
             "composed/Ja/read=false/write",
-            "8a02d6ff5d656b28fb96f36583b2eb131fe85466fba9d7d71223874a1b6fb01a",
+            "77e4fc81e3fa3edd51d4beae379e1b07ba246a52be9f9024e53426991fe9c806",
         ),
         (
             "composed/Ja/read=false/review",
-            "c852d2087d62d56b20e2f7eb22ff4afbaa3f1e98856872b3e29572b672b7206c",
+            "7d71e8e14cf5c49e226dacf78b4563e9c83c7fe11b1f4638b52647d0acc5f7c6",
         ),
         (
             "composed/Ja/read=false/again",
-            "472311fca88832fa9b7cad238ffe1a1bf653a4713c6c4c66ed1dc4c3498b0db6",
+            "8e041655c0e24eedca230f4722f7e7aff450175ac787ea56fd586fa5d7f2e281",
         ),
         (
             "plain/En/read=true/write",
-            "7e2d25de5a01e9b33c91a1c800f1a7860bbb8535679ed95004526315a1a7502f",
+            "4f9aafb0226179fa13dc86bf5906e7aa4d04689d35960a7881afb49af2fb9c53",
         ),
         (
             "plain/En/read=true/review",
-            "c52138d7f51cfef5f0c4c45ddc78f0b1815071d851fda4ffd0a09b55d421251e",
+            "e895a18c3ce97d746d31f4a31725df5d316a9e163fd6414925b8fe405bcf79b9",
         ),
         (
             "plain/En/read=true/again",
-            "d76bb04ab2a1a1c2118fe34bfa39cb9042fb79a27e75e5e4cea1669149beb917",
+            "d91d34d8a93fd36325ede47958cfab749e6166eba886648b127558c1e534f09a",
         ),
         (
             "composed/En/read=true/write",
-            "b0c9794caf81049930d5f596600f9997e036dd535453a665549bbdd4a4894459",
+            "76567656a7c6a17a853b739b29d3cb182318ae28e8cdfa9cd2c4517e41102b7a",
         ),
         (
             "composed/En/read=true/review",
-            "b82705a8607806726fdfb1b6b839411d37ad2c1d60b94fb2e36ea449c5c13f91",
+            "481c947f7a886ad8660a563bd9ff0ed503c75b4db56a0244232275e7b800884b",
         ),
         (
             "composed/En/read=true/again",
-            "8f5da90d4bd63032bb0b0a7fa1ff82c559f9d0f73e764a2139a6304349ed67ef",
+            "47fded302e06d26c7ffd3bf9c41fb15b3f9f6df17fd45891eeb52ce7de7e55d2",
         ),
         (
             "plain/En/read=false/write",
-            "21f701e95a9f2028137860c0b8431f874b3c472436a69bbe4882d3454060cc80",
+            "50de1edfbcb411333f67aa96a50d7fa5aea54c6f528c9c1cec2053487d510c83",
         ),
         (
             "plain/En/read=false/review",
-            "fd57b19b68321db6f41679fe4f379dcf61172726052adf823426d122918d21df",
+            "25437ae3e2259920e78708226da348e38a8c673b5d376d78f2fdfe3b7d77b586",
         ),
         (
             "plain/En/read=false/again",
-            "93391b0e9aadc8083f90060fbd2263013b7527f42267cfd733037ea833cebed0",
+            "86e216fbdb31ab9775be7bd77865b6f9ce6caf9aec4131da7cdabd5ca53896b5",
         ),
         (
             "composed/En/read=false/write",
-            "1ac709d0ea65a1e89b1c169bb094d8c0941d09093aa210c2fc9544af836a6e24",
+            "186a8f693c6a2a3b1905c097a8c9454b55a4c74233143bccbc19f858dadf0bee",
         ),
         (
             "composed/En/read=false/review",
-            "fd4a39271b9fecafeb95d8cf7d7925e1c66606c6b04d64732d2f4b6413cfa1e5",
+            "feda6f33859da543a12acc3d34332b042217e669b8fb68f514f4554d4ac11790",
         ),
         (
             "composed/En/read=false/again",
-            "55857d4370159e09dbec7812af747eab7b7a0b170ae0e5224dc5ebcc949bc474",
+            "5c601f4bbd0f28445e62fe40e3575d4cd8cb37bd0bf9268f6f06d3f8159e0f1c",
         ),
     ];
 

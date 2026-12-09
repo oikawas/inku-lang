@@ -25,19 +25,24 @@ public enum JSONHighlight {
         var result = AttributedString()
         for (index, line) in text.components(separatedBy: "\n").enumerated() {
             if index > 0 { result.append(AttributedString("\n")) }
-            var styled = AttributedString(line)
-            for (range, kind) in tokens(line) {
-                guard let swiftRange = Range(range, in: line), let attributedRange = Range(swiftRange, in: styled) else { continue }
-                styled[attributedRange].foregroundColor = color(kind, dark: dark)
-                switch kind {
-                case .key, .bool: styled[attributedRange].inlinePresentationIntent = .stronglyEmphasized
-                case .null: styled[attributedRange].inlinePresentationIntent = .emphasized
-                case .string, .number: break
-                }
-            }
-            result.append(styled)
+            result.append(attributedLine(line, dark: dark))
         }
         return result
+    }
+
+    /// One line coloured as `attributed` colours it inside the whole text.
+    static func attributedLine(_ line: String, dark: Bool) -> AttributedString {
+        var styled = AttributedString(line)
+        for (range, kind) in tokens(line) {
+            guard let swiftRange = Range(range, in: line), let attributedRange = Range(swiftRange, in: styled) else { continue }
+            styled[attributedRange].foregroundColor = color(kind, dark: dark)
+            switch kind {
+            case .key, .bool: styled[attributedRange].inlinePresentationIntent = .stronglyEmphasized
+            case .null: styled[attributedRange].inlinePresentationIntent = .emphasized
+            case .string, .number: break
+            }
+        }
+        return styled
     }
 
     static func color(_ kind: Kind, dark: Bool) -> Color {

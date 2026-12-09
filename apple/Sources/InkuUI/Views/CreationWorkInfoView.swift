@@ -32,6 +32,8 @@ struct CreationWorkInfoView: View {
     @State private var scoreText = ""
     /// The score highlighted for one colour scheme at a time (the other is made when the scheme changes).
     @State private var scoreDisplay = ScoreDisplay(text: "")
+    /// iOS: the score's horizontal scroll, which keeps its line numbers at the left edge.
+    @State private var scoreScrollX: CGFloat = 0
     /// Parsed once when the work's information arrives, not on each keystroke in the comment box.
     @State private var descriptionRecord: ExactJSON?
     @State private var catalogReadingRecord: ExactJSON?
@@ -132,7 +134,11 @@ struct CreationWorkInfoView: View {
     }
 
     private func ensureScoreHighlight() {
+        #if os(iOS)
+        scoreDisplay.prepare(dark: colorScheme == .dark, byBlock: true)
+        #else
         scoreDisplay.prepare(dark: colorScheme == .dark)
+        #endif
     }
 
     private var absent: String { copy("historyVersionNotRecorded", "記録なし") }
@@ -334,13 +340,17 @@ struct CreationWorkInfoView: View {
     /// OutputTabsContent.svelte `.score-*`: a toolbar on bg2, a line-number gutter on bg2, and Web JSON colors.
     private func score(_ work: SavedWork) -> some View {
         let text = scoreText
-        let count = scoreDisplay.lineCount
         return VStack(spacing: 0) {
             HStack { Spacer(); copyButton(text, id: "score") }.padding(.vertical, 6).padding(.horizontal, 8).background(InkuColor.bg2)
             Rectangle().fill(InkuColor.border).frame(height: 1)
             ScrollView([.horizontal, .vertical]) {
+                #if os(iOS)
+                ScoreLinesView(display: scoreDisplay, dark: colorScheme == .dark, pinnedX: scoreScrollX)
+                    .inkuFont(12, design: .monospaced)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                #else
                 HStack(alignment: .top, spacing: 0) {
-                    Text((1...max(1, count)).map(String.init).joined(separator: "\n"))
+                    Text((1...max(1, scoreDisplay.lineCount)).map(String.init).joined(separator: "\n"))
                         .monospacedDigit().multilineTextAlignment(.trailing).foregroundStyle(.tertiary)
                         .padding(.vertical, 12).padding(.horizontal, 8).frame(minWidth: 42, alignment: .trailing)
                         .background(InkuColor.bg2)
@@ -350,7 +360,13 @@ struct CreationWorkInfoView: View {
                 }
                 .inkuFont(12, design: .monospaced).lineSpacing(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                #endif
             }
+            #if os(iOS)
+            .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.x + $0.contentInsets.leading) } action: { _, x in
+                scoreScrollX = x
+            }
+            #endif
         }
         .background(InkuColor.panel)
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(InkuColor.border))
@@ -483,7 +499,7 @@ struct CreationWorkInfoView: View {
 
     private func copyButton(_ text: String, id: String) -> some View {
         Button {
-            guard InkuPasteboard.copy(text: text, includingIOS: false) else { return }
+            guard InkuPasteboard.copy(text: text) else { return }
             let token = UUID()
             copyToken = token
             copied = id
@@ -492,7 +508,7 @@ struct CreationWorkInfoView: View {
                 try? await Task.sleep(for: .milliseconds(1200))
                 if copyToken == token, copied == id { copied = nil }
             }
-        } label: { Label(copy(copied == id ? "promptCopied" : "promptCopy", copied == id ? "コピーしました" : "コピー"), systemImage: "doc.on.doc") }
+        } label: { InkuCopyLabel(title: copy(copied == id ? "promptCopied" : "promptCopy", copied == id ? "コピーしました" : "コピー"), copied: copied == id) }
             .buttonStyle(.borderless).inkuFont(12)
             .inkuTooltip(copied == id ? model.display.tooltip("コピーしました", serverKey: "promptCopied")
                          : model.display.tooltip("内容をコピーします。", serverKey: "promptCopy"))
@@ -578,20 +594,138 @@ private struct ColorMapParse {
 }
 
 /// The score text, its line count and its JSON colouring for the scheme in use, all made when the text is set.
+/// iOS colours it in blocks of lines (`ScoreLinesView`); the Mac keeps the whole text in one `Text`.
 struct ScoreDisplay: Equatable {
+    /// Lines per block on iOS, and a block's text stays far below the size iOS leaves blank. The short block, when
+    /// the count is not a multiple, comes first (`blockRanges`) and stands outside the lazy stack (`ScoreLinesView`),
+    /// so every block in the stack is as tall as the others and its guess of the whole height is exact. A short last
+    /// block in the stack was guessed 40 lines tall until reached, which left about a screen of blank under the last
+    /// line (5,531 lines, 12-09 recheck); a short first block in it made the guess too short instead.
+    static let blockLines = 40
+
+    /// The blocks' line ranges: the remainder first, then blocks of `blockLines`.
+    static func blockRanges(count: Int) -> [Range<Int>] {
+        guard count > 0 else { return [] }
+        let first = count % blockLines == 0 ? blockLines : count % blockLines
+        return [0..<first] + stride(from: first, to: count, by: blockLines).map { $0..<min(count, $0 + blockLines) }
+    }
     let text: String
-    let lineCount: Int
+    let lines: [String]
+    var lineCount: Int { lines.count }
+    /// The line that sets the width of the iOS rows: the most columns, a CJK or other wide character counting two.
+    let widestLine: String
+    /// Each block's line numbers, one per line (iOS).
+    let blockNumbers: [String]
     private var highlights: [Bool: AttributedString] = [:]
+    private var blockHighlights: [Bool: [AttributedString]] = [:]
 
     init(text: String) {
         self.text = text
-        lineCount = text.components(separatedBy: "\n").count
+        lines = text.components(separatedBy: "\n")
+        widestLine = lines.max { Self.columns($0) < Self.columns($1) } ?? ""
+        let count = lines.count
+        blockNumbers = Self.blockRanges(count: count).map { range in
+            range.map { String($0 + 1) }.joined(separator: "\n")
+        }
     }
 
-    mutating func prepare(dark: Bool) {
-        if highlights[dark] == nil { highlights[dark] = JSONHighlight.attributed(text, dark: dark) }
+    static func columns(_ line: String) -> Int {
+        line.unicodeScalars.reduce(0) { $0 + ($1.value >= 0x1100 ? 2 : 1) }
+    }
+
+    mutating func prepare(dark: Bool, byBlock: Bool = false) {
+        if byBlock {
+            if blockHighlights[dark] == nil { blockHighlights[dark] = blocks { JSONHighlight.attributedLine($0, dark: dark) } }
+        } else if highlights[dark] == nil { highlights[dark] = JSONHighlight.attributed(text, dark: dark) }
     }
 
     /// The colouring for a scheme; plain text only in the instant before `prepare` has run for it.
     func highlighted(dark: Bool) -> AttributedString { highlights[dark] ?? JSONHighlight.attributed(text, dark: dark) }
+
+    /// Each block's colouring, the lines joined as in the whole text; plain blocks only in the instant before
+    /// `prepare(byBlock:)` has run for the scheme.
+    func highlightedBlocks(dark: Bool) -> [AttributedString] { blockHighlights[dark] ?? blocks { AttributedString($0) } }
+
+    private func blocks(_ line: (String) -> AttributedString) -> [AttributedString] {
+        Self.blockRanges(count: lines.count).map { range in
+            var block = AttributedString()
+            for index in range {
+                if index > range.lowerBound { block.append(AttributedString("\n")) }
+                block.append(line(lines[index]))
+            }
+            return block
+        }
+    }
+}
+
+/// iOS's score (2026-12-09 A3): blocks of `ScoreDisplay.blockLines` lines in a lazy stack. One `Text` of a whole
+/// long score was laid out as a single image, which iOS left blank at the production's largest score (a body about
+/// 577 × 118,000 points, three times as many pixels); the line numbers beside it, a narrow column, were still drawn.
+/// Blocks of equal height (the short one first, outside the stack) let the lazy stack size the whole score from the first blocks it lays out (the scroll bar's
+/// thumb stands where the shown line stands, and dragging it reaches the last line), with 40 times fewer views than
+/// one row per line. The width is set by the widest line,
+/// drawn hidden once. The line numbers stay at the left edge while the text scrolls sideways (`pinnedX`, the scroll
+/// view's horizontal offset). A long press selects a block; the bar's copy takes the whole text.
+struct ScoreLinesView: View {
+    let display: ScoreDisplay
+    let dark: Bool
+    var pinnedX: CGFloat = 0
+
+    var body: some View {
+        let blocks = display.highlightedBlocks(dark: dark)
+        let digits = String(repeating: "0", count: String(max(1, display.lineCount)).count)
+        return ZStack(alignment: .topLeading) {
+            row(numbers: digits, digits: digits, text: AttributedString(display.widestLine), top: 12, bottom: 12, pinned: false).hidden()
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                // The first block (the short one) stands outside the lazy stack, so every row the stack holds is a
+                // full block as tall as the others and its guess of the whole height is exact; a short row inside it
+                // made the guess too long (blank under the last line) or, first, too short (the last lines out of
+                // reach). `Text.lineSpacing(4)` inside a block, 4 under each block, 12 at the ends (the Mac's padding).
+                if !blocks.isEmpty {
+                    row(numbers: display.blockNumbers[0], digits: digits, text: blocks[0], top: 12, bottom: blocks.count == 1 ? 12 : 4, pinned: true)
+                }
+                if blocks.count > 1 {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(1..<blocks.count, id: \.self) { index in
+                            row(numbers: display.blockNumbers[index], digits: digits, text: blocks[index], top: 0, bottom: 4, pinned: true)
+                        }
+                    }
+                    // The rest of the 12 under the last line, outside the lazy stack, with the gutter's ground.
+                    gutter(numbers: digits, digits: digits, top: 0, bottom: 0).hidden()
+                        .frame(height: 8, alignment: .top).clipped()
+                        .background(InkuColor.bg2).background(InkuColor.panel)
+                        .overlay(alignment: .trailing) { Rectangle().fill(InkuColor.border).frame(width: 1) }
+                        .offset(x: pinnedX)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .lineSpacing(4)
+    }
+
+    private func row(numbers: String, digits: String, text: AttributedString, top: CGFloat, bottom: CGFloat, pinned: Bool) -> some View {
+        // The text with a hidden gutter of the same width before it, and the gutter itself above both, moved by the
+        // horizontal scroll so that it stays at the left edge over the text that passes under it.
+        ZStack(alignment: .topLeading) {
+            HStack(alignment: .top, spacing: 0) {
+                gutter(numbers: numbers, digits: digits, top: top, bottom: bottom).hidden()
+                Text(text).textSelection(.enabled).fixedSize()
+                    .padding(.horizontal, 12).padding(.top, top).padding(.bottom, bottom)
+            }
+            gutter(numbers: numbers, digits: digits, top: top, bottom: bottom)
+                // `bg2` is a tint; the panel under it hides the text that scrolls beneath the numbers.
+                .background(InkuColor.bg2).background(InkuColor.panel)
+                .overlay(alignment: .trailing) { Rectangle().fill(InkuColor.border).frame(width: 1) }
+                .offset(x: pinned ? pinnedX : 0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func gutter(numbers: String, digits: String, top: CGFloat, bottom: CGFloat) -> some View {
+        ZStack(alignment: .topTrailing) { Text(digits).hidden(); Text(numbers).multilineTextAlignment(.trailing) }
+            .monospacedDigit().foregroundStyle(.tertiary)
+            .padding(.horizontal, 8).frame(minWidth: 42, alignment: .trailing)
+            .padding(.top, top).padding(.bottom, bottom)
+    }
 }

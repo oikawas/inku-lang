@@ -489,6 +489,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     private var captionPositionSettings: some View {
         @Bindable var display = model.display
         return Section(model.display.webCopy("settingsCaptionPosition", "詞書きの表示位置")) {
+            // 2026-12-09 A2: the caption's display and writing direction join its position here (they were on the
+            // native page, and in the iPhone viewer's menu). The Mac's and the iPad's canvas buttons stay.
+            Toggle(model.display.localized("作品に詞書きを表示"), isOn: $display.preferences.captionVisible)
+            Toggle(model.display.localized("縦書き"), isOn: $display.preferences.captionVertical)
             Text(display.label("通常表示と全画面表示で、縦書きの詞書を置く側を選びます。横書きは中央に表示します。",
                                "Choose the side for vertical headnotes in the canvas and fullscreen views. Horizontal headnotes are centered."))
                 .inkuFont(13).foregroundStyle(.secondary)
@@ -685,8 +689,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 }
                 Picker(model.display.localized("表示言語"), selection: $display.preferences.language) { Text(model.display.localized("日本語")).tag("ja"); Text("English").tag("en") }
                 Toggle(model.display.localized("ツールチップ"), isOn: $display.preferences.showTooltips)
-                Toggle(model.display.localized("作品に詞書きを表示"), isOn: $display.preferences.captionVisible)
-                Toggle(model.display.localized("縦書き"), isOn: $display.preferences.captionVertical)
             }
             Section(model.display.localized("結果ログ")) {
                 Toggle(model.display.localized("生成結果のログを保存"), isOn: $display.preferences.saveResultLog)

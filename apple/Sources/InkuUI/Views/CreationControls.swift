@@ -445,6 +445,23 @@ enum FallbackCopy {
     }
 }
 
+/// Web `ddlLabelIn(lang)` for a saved work's instructions: "指示書（日本語DDL）" or "指示書（英語DDL）" (the Japanese
+/// text is the localization key). The language is the core's resolution of the text with the work's recorded
+/// language, else the display language, as the DDL box of a saved work names it (Web DdlViewer `lang`). The iPhone
+/// viewer's menu, the library's long-press menu and the instructions sheet use the same words (2026-12-09).
+enum SavedInstructionsHeading {
+    static func language(ddl: String, resolved: String?, displayLanguage: String) -> String {
+        let requested = InkuCore.normalizeInstructionLanguage(value: resolved, defaultLanguage: "auto") ?? "auto"
+        return InkuCore.resolveInstructionLanguage(text: ddl, requested: requested, fallback: displayLanguage) ?? "ja"
+    }
+
+    static func key(language: String) -> String { language == "ja" ? "指示書（日本語DDL）" : "指示書（英語DDL）" }
+
+    static func key(ddl: String, resolved: String?, displayLanguage: String) -> String {
+        key(language: language(ddl: ddl, resolved: resolved, displayLanguage: displayLanguage))
+    }
+}
+
 /// Saved process text is independent of the model's current authoring session.
 @MainActor
 struct CreationDisplayedProcess: View {
@@ -473,9 +490,7 @@ struct CreationDisplayedProcess: View {
     private var ddlHeading: String {
         let resolved = work.instructionLangResolved ?? "\u{0}", display = model.display.preferences.language
         return headingMemo.value(for: [resolved, ddl, display]) {
-            let requested = InkuCore.normalizeInstructionLanguage(value: work.instructionLangResolved, defaultLanguage: "auto") ?? "auto"
-            let language = InkuCore.resolveInstructionLanguage(text: ddl, requested: requested, fallback: display) ?? "ja"
-            return language == "ja" ? "指示書（日本語DDL）" : "指示書（英語DDL）"
+            SavedInstructionsHeading.key(ddl: ddl, resolved: work.instructionLangResolved, displayLanguage: display)
         }
     }
 

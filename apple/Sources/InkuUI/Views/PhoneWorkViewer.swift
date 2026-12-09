@@ -27,7 +27,6 @@ struct PhoneWorkViewer: View {
     let onRun: () -> Void
     let onShare: (SavedWork) -> Void
     let onRefine: (SavedWork) -> Void
-    let onInfo: (SavedWork) -> Void
     let onAction: (SavedWork, String) -> Void
     let onLineage: (SavedWork) -> Void
     let onCreate: (SavedWork) -> Void
@@ -45,6 +44,8 @@ struct PhoneWorkViewer: View {
     @State private var bottomHeight: CGFloat = 58
     /// The creation tabs' "系譜 最大-今", read for the work on view.
     @State private var lineageDepth: (nodeID: String, depth: LineageDepth)?
+    @State private var instructionsShown = false
+    @Environment(\.inkuTextScale) private var textScale
     private var display: DisplaySettings { model.display }
     private var starred: Bool { starOverride ?? model.library.works.first(where: { $0.id == work.id })?.starred ?? work.starred }
     private var permissions: PhoneViewingPermissions {
@@ -108,6 +109,9 @@ struct PhoneWorkViewer: View {
         .onPreferenceChange(PhoneViewerBottomHeight.self) { if $0 > 0 { bottomHeight = $0 } }
         .onChange(of: work.id) { _, _ in viewport = CanvasViewport(); threeDimensional = false; starOverride = nil }
         .onAppear { overlayVisible = initialControls }
+        .sheet(isPresented: $instructionsShown) {
+            PhoneWorkInstructions(model: model, work: work).environment(model.display).inkuPhoneFrontText(true, textScale: textScale)
+        }
         .task(id: work.id) { await model.loadWorkActionState(work) }
         .task(id: LineageDepthKey(nodeID: work.lineageNodeID, revision: model.library.mutationRevision(for: work.id))) {
             lineageDepth = nil
@@ -202,59 +206,100 @@ struct PhoneWorkViewer: View {
         }
     }
 
+    /// 2026-12-09 A2: the items and their order are `PhoneViewerMenuItem.items`.
     @ViewBuilder private var menu: some View {
-        Section(display.label("詞書", "Caption")) {
-            Toggle(display.webCopy("canvasCaptionToggle", "詞書の表示"), isOn: Bindable(display).preferences.captionVisible)
-            Toggle(display.webCopy("canvasCaptionWritingMode", "詞書の書字方向"), isOn: Bindable(display).preferences.captionVertical)
-            Menu(display.webCopy("settingsCaptionPosition", "詞書の表示位置")) {
-                Picker(display.webCopy("settingsCaptionPosition", "詞書の表示位置"), selection: Bindable(display).preferences.captionPosition) {
-                    Text(display.localized("左")).tag("left")
-                    Text(display.localized("右")).tag("right")
-                }
-            }
+        ForEach(PhoneViewerMenuItem.items(instructions: work.ddl, inTrash: isTrash), id: \.self) { item in menuItem(item) }
+    }
+
+    @ViewBuilder private func menuItem(_ item: PhoneViewerMenuItem) -> some View {
+        switch item {
+        case .instructions: Button(PhoneWorkInstructions.title(work, display: display)) { instructionsShown = true }
+        // The author (12-09): a work in the trash opens its generation information too; a browsing lock still stops it.
+        case .generationInformation: Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked)
+        case .lineage:
+            Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
+        case .openInCreation: Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)
+        case .export: SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { onAction(work, $0) }.disabled(!permissions.canWrite)
+        case .copyImage: Button(display.localized("クリップボードにコピー")) { Task { await model.copyImage(work: work) } }.disabled(!permissions.canWrite)
+        case .revisionMark:
+            Button(display.localized("推敲の印")) { Task { await model.library.toggleRevision(work) } }.disabled(!permissions.canWrite || model.library.mutating)
+        case .copyID: Button(display.label("作品 UUID をコピー", "Copy work UUID")) { model.library.copyHash(work.id) }
+        case .newest: Button(display.localized("最新へ"), action: onFirst)
+        case .oldest: Button(display.localized("最古へ"), action: onLast)
+        case .trash: Button(display.localized("ごみ箱へ"), role: .destructive) { onDelete(work, false) }.disabled(!permissions.canWrite)
         }
-        Button(display.webCopy("historyPreviewDetails", "作品情報")) { onInfo(work) }
-        Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked || work.trashed)
-        Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
-        Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)
-        SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { onAction(work, $0) }.disabled(!permissions.canWrite)
-        Button(display.localized("クリップボードにコピー")) { Task { await model.copyImage(work: work) } }.disabled(!permissions.canWrite)
-        Button(display.localized("推敲の印")) { Task { await model.library.toggleRevision(work) } }.disabled(!permissions.canWrite || model.library.mutating)
-        Button(display.label("作品 UUID をコピー", "Copy work UUID")) { model.library.copyHash(work.id) }
-        Button(display.localized("最新へ"), action: onFirst)
-        Button(display.localized("最古へ"), action: onLast)
-        if !isTrash { Button(display.localized("ごみ箱へ"), role: .destructive) { onDelete(work, false) }.disabled(!permissions.canWrite) }
     }
 }
 
+/// The viewer's instructions (2026-12-09 A2): the work's saved DDL in full, monospaced and coloured as in the DDL
+/// editor, selectable, with a bar above it whose button copies all of it. Read-only: editing stays in Create. The
+/// library's long-press menu opens the same sheet.
 @MainActor
-struct PhoneWorkInformation: View {
-    @Bindable var model: AppModel
+struct PhoneWorkInstructions: View {
+    let model: AppModel
     let work: SavedWork
-    let writingLocked: Bool
-    @State private var preview = LibraryPreviewModel()
-    @State private var comment = LibraryNoteEditorModel()
-    @State private var providers: [ProviderSettings] = []
+    @State private var copied = false
+    @State private var copyToken = UUID()
     @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                LibraryPreviewPanel(model: model, preview: preview, comment: comment, work: work,
-                                    naming: ModelNaming(providers: providers, stageProvider: model.stageDefaultProviderID,
-                                                        language: model.display.preferences.language),
-                                    onOpen: { _ in }, onLineage: { _ in }, onWorkAction: { _, _ in },
-                                    writingLocked: writingLocked, informationOnly: true).padding(16)
-            }
-            .navigationTitle(model.display.webCopy("historyPreviewDetails", "作品情報"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(model.display.localized("閉じる")) { dismiss() } }
-            }
-        }
-        .task {
-            preview.show(work)
-            providers = await model.hostSettings().providers
-            await preview.loadAnnotation(using: { try await model.auxiliaryDatabase().libraryAnnotation(id: $0) })
-        }
+    private var display: DisplaySettings { model.display }
+    private var text: String { work.ddl ?? "" }
+
+    /// Web `ddlLabelIn(lang)` in the language of this work's instructions (`SavedInstructionsHeading`).
+    static func title(_ work: SavedWork, display: DisplaySettings) -> String {
+        display.localized(SavedInstructionsHeading.key(ddl: work.ddl ?? "", resolved: work.instructionLangResolved,
+                                                       displayLanguage: display.preferences.language))
     }
 
+    var body: some View {
+        let title = Self.title(work, display: display)
+        NavigationStack {
+            VStack(spacing: 0) {
+                // The score tab's bar (OutputTabsContent.svelte `.score-toolbar`): the copy button turns green for 1.2 s.
+                HStack {
+                    Spacer()
+                    Button {
+                        guard InkuPasteboard.copy(text: text) else { return }
+                        let token = UUID()
+                        copyToken = token; copied = true
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(1200))
+                            if copyToken == token { copied = false }
+                        }
+                    } label: {
+                        InkuCopyLabel(title: display.webCopy(copied ? "promptCopied" : "promptCopy", copied ? "コピーしました" : "コピー"),
+                                      copied: copied)
+                    }.buttonStyle(.borderless).inkuFont(13)
+                }.padding(.vertical, 6).padding(.horizontal, 12).background(InkuColor.bg2)
+                Rectangle().fill(InkuColor.border).frame(height: 1)
+                InkuTextEditor(text: .constant(text), isEditable: false, accessibilityLabel: title,
+                               style: InkuEditorStyle(fontSize: 13, monospaced: true, lineHeightMultiple: 1.5, wraps: true, lineNumbers: false,
+                                                      inset: CGSize(width: 12, height: 12), drawsBackground: false),
+                               marks: { [highlighter = model.ddlHighlighter] in highlighter.marks($0) },
+                               marksKey: .ddl(model.ddlHighlighter, [], text))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .navigationTitle(title)
+            .inkuInlineNavigationTitle()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(display.localized("閉じる")) { dismiss() } } }
+        }
+    }
+}
+
+/// Web `.prompt-copy-btn.copied` (OutputTabsContent.svelte): after a copy the button's ink and a faint fill turn
+/// green (#2f6f45 on 8 % in light, #86d8a4 on 28 % in dark) and its name says "Copied", for 1.2 s.
+struct InkuCopyLabel: View {
+    let title: String
+    let copied: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        Label(title, systemImage: "doc.on.doc")
+            .foregroundStyle(copied ? AnyShapeStyle(dark ? Color(red: 0x86 / 255, green: 0xd8 / 255, blue: 0xa4 / 255)
+                                                         : Color(red: 0x2f / 255, green: 0x6f / 255, blue: 0x45 / 255))
+                                    : AnyShapeStyle(.tint))
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(copied ? Color(red: 47 / 255, green: 111 / 255, blue: 69 / 255).opacity(dark ? 0.28 : 0.08) : .clear,
+                        in: RoundedRectangle(cornerRadius: 4))
+    }
 }

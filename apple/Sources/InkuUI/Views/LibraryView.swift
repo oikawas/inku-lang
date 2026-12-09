@@ -66,6 +66,9 @@ struct LibraryView: View {
     var onPhoneDrawSettings: (SettingsSection) -> Void = { _ in }
     var onPhoneDrawDetails: () -> Void = {}
     var onPhoneSettings: () -> Void = {}
+    /// The header's New (2026-12-09 A1): the Mac's ⌘N, which empties the creation fields and opens them.
+    var onPhoneNewWork: () -> Void = {}
+    var phoneNewWorkEnabled = true
     var phoneRunStatus = ""
     var phoneScrollToTopRevision = 0
     var phoneSavedWork: SavedWork? = nil
@@ -103,7 +106,8 @@ struct LibraryView: View {
     @State private var phoneOrderOffset = 0
     @State private var phoneOrderTotal = 0
     @State private var phoneShareInProgress = false
-    @State private var phoneInformationWork: SavedWork?
+    /// The long-press menu's instructions (2026-12-09): the sheet the viewer's menu opens.
+    @State private var phoneInstructionsWork: SavedWork?
     @State private var phoneRefineWork: SavedWork?
     @State private var phonePendingAction: (SavedWork, String)?
     private var library: LibraryModel { model.library }
@@ -200,10 +204,9 @@ struct LibraryView: View {
             phoneOrder?.insertFirst(work.id, select: true)
             preview.show(work)
         }
-        .sheet(isPresented: Binding(get: { phoneInformationWork != nil }, set: { if !$0 { phoneInformationWork = nil } })) {
-            if let work = phoneInformationWork {
-                PhoneWorkInformation(model: model, work: work, writingLocked: writingDisabled)
-                    .inkuPhoneFrontText(phoneLayout, textScale: textScale)
+        .sheet(isPresented: Binding(get: { phoneInstructionsWork != nil }, set: { if !$0 { phoneInstructionsWork = nil } })) {
+            if let work = phoneInstructionsWork {
+                PhoneWorkInstructions(model: model, work: work).inkuPhoneFrontText(phoneLayout, textScale: textScale)
             }
         }
         .sheet(isPresented: Binding(get: { phoneRefineWork != nil }, set: { if !$0 { phoneRefineWork = nil } }), onDismiss: {
@@ -379,8 +382,10 @@ struct LibraryView: View {
         Group {
             if dynamicTypeSize.isAccessibilitySize { phoneHeaderContents(vertical: true) }
             else {
+                // ViewThatFits measures each at its ideal width; the row it keeps then takes the whole width, so its
+                // spacer puts the buttons at the right end (2026-12-09 A1; a fixed size kept them beside the picker).
                 ViewThatFits(in: .horizontal) {
-                    phoneHeaderContents(vertical: false).fixedSize(horizontal: true, vertical: false)
+                    phoneHeaderContents(vertical: false)
                     phoneHeaderContents(vertical: true)
                 }
             }
@@ -420,46 +425,71 @@ struct LibraryView: View {
                     Picker(display.webCopy("historyFilterLabel", "絞り込み"), selection: $library.starredOnly) {
                         Text(display.label("すべて", "All")).tag(false)
                         Text(display.label("スター", "Starred")).tag(true)
-                    }.pickerStyle(.segmented).frame(minWidth: 180, maxWidth: 230, minHeight: 44)
+                    }.pickerStyle(.segmented).frame(minWidth: 150, maxWidth: 230, minHeight: 44)
                 }
                 LibraryLoadingIndicator(library: library)
                 if !vertical { Spacer(minLength: 0) }
-                Menu {
-                    Section(countText) {
-                        Button(display.localized("選択")) { phoneSelecting = true }
-                        Toggle(isOn: $library.revisionOnly) { InkuMenuIcon.label(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), .btnRefine) }
-                        // I-773: the model filter, a picker of its own in this menu (the author, 12-08).
-                        LibraryModelFilterPicker(library: library, display: display, displayName: naming.displayName).pickerStyle(.menu)
-                    }
-                    Picker(display.localized("順序"), selection: $library.order) {
-                        Text(display.localized("新しい順")).tag(LibraryOrder.newest)
-                        Text(display.localized("古い順")).tag(LibraryOrder.oldest)
-                    }
-                    Picker(display.webCopy("historyGrouping", "まとめ方"), selection: $library.grouping) {
-                        Text(display.webCopy("historyChronologicalMode", "時系列")).tag(LibraryModel.Grouping.timeline)
-                        Text(display.webCopy("historyLineageMode", "系譜ごと")).tag(LibraryModel.Grouping.lineage)
-                        Text(display.webCopy("historyDescriptionMode", "記述ごと")).tag(LibraryModel.Grouping.description)
-                    }
-                    if library.grouping == .description {
-                        Picker(display.webCopy("historyDescriptionOrder", "並べ方"), selection: $library.descriptionOrder) {
-                            Text(display.webCopy("historyOrderComposition", "構図")).tag(DescriptionOrder.composition)
-                            Text(display.webCopy("historyOrderModel", "モデル")).tag(DescriptionOrder.model)
-                            Text(display.webCopy("historyOrderChronological", "時系列")).tag(DescriptionOrder.chronological)
-                        }
-                    }
-                    Picker(display.webCopy("historyDisplayFormat", "表示形式"), selection: $library.layout) {
-                        Text(display.webCopy("historyThumbsTab", "サムネイル")).tag(LibraryLayout.grid)
-                        Text(display.webCopy("historyListTab", "リスト")).tag(LibraryLayout.list)
-                    }
-                    Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash = true; phoneSelecting = false }
-                    Button(display.label("作品パックを取り込む", "Import work pack"), inkuIcon: .libImportPack, action: onImportWorkPack)
-                    Button(display.localized("更新")) { Task { await library.refresh() } }
-                } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }
-                    .accessibilityLabel(display.localized("ライブラリの操作"))
-                Button(action: onPhoneSettings) { Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44) }
-                    .accessibilityLabel(display.webCopy("settingsTitle", "設定"))
+                // 2026-12-09 A1: filter, New, the library's actions and the settings at the right end, also when the
+                // header stacks for large text.
+                HStack(spacing: 0) {
+                    phoneFilterMenu
+                    Button(action: onPhoneNewWork) { InkuIcon(name: .btnNew).frame(width: 44, height: 44) }
+                        .accessibilityLabel(display.webCopy("clearInputBtn", "新規作成"))
+                        .disabled(!phoneNewWorkEnabled)
+                    phoneActionsMenu
+                    Button(action: onPhoneSettings) { Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44) }
+                        .accessibilityLabel(display.webCopy("settingsTitle", "設定"))
+                }.frame(maxWidth: vertical ? .infinity : nil, alignment: .trailing)
             }
         }
+    }
+
+    /// The header's filter button (2026-12-09 A1): what narrows or orders the listing. Filled while the revision
+    /// marks or a model narrow it (`LibraryModel.filterMenuNarrows`).
+    private var phoneFilterMenu: some View {
+        @Bindable var library = library
+        return Menu {
+            Section(countText) {
+                Toggle(isOn: $library.revisionOnly) { InkuMenuIcon.label(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), .btnRefine) }
+                // I-773: the model filter, a picker of its own in this menu (the author, 12-08).
+                LibraryModelFilterPicker(library: library, display: display, displayName: naming.displayName).pickerStyle(.menu)
+            }
+            Picker(display.localized("順序"), selection: $library.order) {
+                Text(display.localized("新しい順")).tag(LibraryOrder.newest)
+                Text(display.localized("古い順")).tag(LibraryOrder.oldest)
+            }
+            Picker(display.webCopy("historyGrouping", "まとめ方"), selection: $library.grouping) {
+                Text(display.webCopy("historyChronologicalMode", "時系列")).tag(LibraryModel.Grouping.timeline)
+                Text(display.webCopy("historyLineageMode", "系譜ごと")).tag(LibraryModel.Grouping.lineage)
+                Text(display.webCopy("historyDescriptionMode", "記述ごと")).tag(LibraryModel.Grouping.description)
+            }
+            if library.grouping == .description {
+                Picker(display.webCopy("historyDescriptionOrder", "並べ方"), selection: $library.descriptionOrder) {
+                    Text(display.webCopy("historyOrderComposition", "構図")).tag(DescriptionOrder.composition)
+                    Text(display.webCopy("historyOrderModel", "モデル")).tag(DescriptionOrder.model)
+                    Text(display.webCopy("historyOrderChronological", "時系列")).tag(DescriptionOrder.chronological)
+                }
+            }
+            Picker(display.webCopy("historyDisplayFormat", "表示形式"), selection: $library.layout) {
+                Text(display.webCopy("historyThumbsTab", "サムネイル")).tag(LibraryLayout.grid)
+                Text(display.webCopy("historyListTab", "リスト")).tag(LibraryLayout.list)
+            }
+        } label: {
+            Image(systemName: library.filterMenuNarrows ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .font(.title3).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(display.webCopy("historyFilterLabel", "絞り込み"))
+    }
+
+    /// The header's "…" (2026-12-09 A1): the library's own actions, the filters having moved to `phoneFilterMenu`.
+    private var phoneActionsMenu: some View {
+        Menu {
+            Button(display.localized("選択")) { phoneSelecting = true }
+            Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash = true; phoneSelecting = false }
+            Button(display.label("作品パックを取り込む", "Import work pack"), inkuIcon: .libImportPack, action: onImportWorkPack)
+            Button(display.localized("更新")) { Task { await library.refresh() } }
+        } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }
+            .accessibilityLabel(display.localized("ライブラリの操作"))
     }
 
     @ViewBuilder private var phoneFooter: some View {
@@ -1514,7 +1544,7 @@ struct LibraryView: View {
     private var phoneMenuActions: PhoneWorkMenuActions {
         PhoneWorkMenuActions(
             openInWorkTab: openInWorkTab, share: sharePhoneWork, refine: { phoneRefineWork = $0 }, openLineage: openLineage,
-            information: { work in Task { if let full = try? await library.fullWork(id: work.id) { phoneInformationWork = full } } },
+            instructions: { work in Task { if let full = try? await library.fullWork(id: work.id) { phoneInstructionsWork = full } } },
             perform: performWorkAction, delete: { deletion = $0 })
     }
 
@@ -1542,10 +1572,7 @@ struct LibraryView: View {
                 onClose: { preview.close() }, onMove: { movePhoneViewer($0) },
                 onFirst: { movePhoneViewerToBoundary(first: true) }, onLast: { movePhoneViewerToBoundary(first: false) },
                 onRun: openPhoneRun, onShare: sharePhoneWork, onRefine: { phoneRefineWork = $0 },
-                onInfo: { work in Task {
-                    do { phoneInformationWork = try await library.fullWork(id: work.id) }
-                    catch { model.errorText = error.localizedDescription }
-                } }, onAction: performWorkAction,
+                onAction: performWorkAction,
                 onLineage: openLineage, onCreate: { work in openInCreate(work) },
                 onDelete: { work, permanent in
                     if work.trashed && !permanent {
@@ -2323,7 +2350,7 @@ private struct PhoneWorkMenuActions {
     let share: (SavedWork) -> Void
     let refine: (SavedWork) -> Void
     let openLineage: (SavedWork) -> Void
-    let information: (SavedWork) -> Void
+    let instructions: (SavedWork) -> Void
     let perform: (SavedWork, String) -> Void
     let delete: (LibraryDeletion) -> Void
 }
@@ -2343,9 +2370,10 @@ private struct PhoneWorkMenu: View {
 
     var body: some View {
         let _ = LibraryPerformanceProbe.menuBody()
+        // 2026-12-09 (the author: "the same"): the viewer's items in the viewer's order, then what only the list has.
+        ForEach(PhoneViewerMenuItem.libraryItems(instructions: work.ddl), id: \.self) { item in viewerItem(item) }
+        Divider()
         if !work.trashed {
-            Button(display.localized("制作で開く"), systemImage: "pencil") { actions.openInWorkTab(work) }
-                .disabled(locked || state.writingDisabled)
             Button(display.label("共有", "Share"), systemImage: "square.and.arrow.up") { actions.share(work) }
                 .disabled(state.sharing)
             Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) {
@@ -2353,24 +2381,10 @@ private struct PhoneWorkMenu: View {
             }.disabled(state.mutating)
             Button(display.webCopy("historyPreviewRefine", "推敲する"), inkuIcon: .btnRefine) { actions.refine(work) }
                 .disabled(state.writingDisabled || locked)
-            if work.lineageNodeID != nil {
-                Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }
-                    .disabled(locked || state.writingDisabled)
-            }
-            Button(display.webCopy("historyPreviewDetails", "作品情報"), systemImage: "info.circle") { actions.information(work) }
-                .disabled(locked)
-            Divider()
         }
         Button(display.localized(selected ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
             library.toggleSelection(work.id)
         }.disabled(state.mutating || locked)
-        if !work.trashed {
-            Button(display.localized("推敲の印"), systemImage: "pencil.circle") { Task { await library.toggleRevision(work) } }
-                .disabled(state.mutating || state.writingDisabled)
-            Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
-            SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { action in actions.perform(work, action) }
-                .disabled(state.writingDisabled)
-        }
         Divider()
         if work.trashed {
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }
@@ -2380,6 +2394,35 @@ private struct PhoneWorkMenu: View {
         } else {
             Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true)) }
                 .disabled(state.mutating || state.writingDisabled)
+        }
+    }
+
+    /// The viewer's item with the list's availability (as `PhoneWorkViewer.menuItem`: browsing needs no lock and no
+    /// trash, writing also no run; the generation information opens in the trash too).
+    @ViewBuilder private func viewerItem(_ item: PhoneViewerMenuItem) -> some View {
+        let canBrowse = !locked && !work.trashed
+        let canWrite = canBrowse && !state.writingDisabled
+        switch item {
+        case .instructions:
+            Button(PhoneWorkInstructions.title(work, display: display), systemImage: "doc.plaintext") { actions.instructions(work) }
+        case .generationInformation:
+            Button(display.localized("生成情報"), systemImage: "info.circle") { actions.perform(work, "info") }.disabled(locked)
+        case .lineage:
+            Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }
+                .disabled(!canBrowse || state.writingDisabled || work.lineageNodeID == nil)
+        case .openInCreation:
+            Button(display.localized("制作で開く"), systemImage: "pencil") { actions.openInWorkTab(work) }.disabled(!canBrowse || state.writingDisabled)
+        case .export:
+            SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { action in actions.perform(work, action) }.disabled(!canWrite)
+        case .copyImage:
+            Button(display.localized("クリップボードにコピー"), systemImage: "doc.on.clipboard") { Task { await model.copyImage(work: work) } }
+                .disabled(!canWrite)
+        case .revisionMark:
+            Button(display.localized("推敲の印"), systemImage: "pencil.circle") { Task { await library.toggleRevision(work) } }
+                .disabled(!canWrite || state.mutating)
+        case .copyID:
+            Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
+        case .newest, .oldest, .trash: EmptyView()
         }
     }
 }

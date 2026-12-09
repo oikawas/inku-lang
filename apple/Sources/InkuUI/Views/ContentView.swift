@@ -355,7 +355,10 @@ public struct ContentView: View {
                             automation.selectInputTab("description", app: model)
                             showCreation(tab: "artwork")
                         },
-                        onPhoneSettings: { openSettings(nil) }, phoneRunStatus: automation.running ? automation.status : model.status, phoneScrollToTopRevision: workPackRevision,
+                        onPhoneSettings: { openSettings(nil) },
+                        // 2026-12-09 A1: the Mac's ⌘N (`performCommand(.newWork)`, with its batch confirmation).
+                        onPhoneNewWork: { performCommand(.newWork) }, phoneNewWorkEnabled: canUseWork,
+                        phoneRunStatus: automation.running ? automation.status : model.status, phoneScrollToTopRevision: workPackRevision,
                         phoneSavedWork: phoneViewingEvents.savedWork,
                         phoneRefinementResult: phoneRefinementResult ?? phoneViewingEvents.refinementWork,
                         onPhoneViewerAction: { work, action in
@@ -776,7 +779,8 @@ public struct ContentView: View {
     }
 
     private func openWorkAction(_ work: SavedWork, _ action: String) {
-        guard !work.trashed,
+        // The generation information opens for a work in the trash too (the author, 2026-12-09); nothing else does.
+        guard !work.trashed || action == "info",
               canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action)) else { return }
         switch action {
         case "export-workpack": exportWorkPack([work.id])

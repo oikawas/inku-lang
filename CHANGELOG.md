@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: in the left input panel's Description, Image and Batch tabs, a tab that is drawing now shows a light travelling back and forth along its bottom line (1.2 s each way, easing at the ends). It moves on the open tab too, where the solid underline is dimmed so the light stays visible. When the OS asks for reduced motion (prefers-reduced-motion), the line stands lit instead of moving. The blinking dot beside the tab's word is gone. The canvas's Work and Lineage tabs are unchanged.
-
 - Android: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server, macOS, iPad and iPhone do (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts, and the ChatGPT sign-in route (which carries no HTTP status), add nothing, as before. The Logcat line is unchanged.
 
 - macOS, iPad, iPhone: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server does (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts add nothing, as before.
@@ -1055,6 +1053,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.544 (2026-12-09 / Build 1620)
+
+- Web: in the left input panel's Description, Image and Batch tabs, a tab that is drawing now shows a light travelling back and forth along its bottom line (1.2 s each way, easing at the ends). It moves on the open tab too, where the solid underline is dimmed so the light stays visible. When the OS asks for reduced motion (prefers-reduced-motion), the line stands lit instead of moving. The blinking dot beside the tab's word is gone. The canvas's Work and Lineage tabs are unchanged.
 
 ## v2.15.543 (2026-12-09 / Build 1619)
 

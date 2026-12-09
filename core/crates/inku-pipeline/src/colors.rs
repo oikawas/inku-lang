@@ -2214,12 +2214,11 @@ const LAYER_NOTE: [&str; 2] = [
     "## The table of the Score's layers\nThe message shows the Score's layers as a table: the first line names the columns, and each line after it is one layer. Columns are separated by |, and the values inside one column by commas (- is none). box is the rectangle x0,y0,x1,y1 the layer's marks cover (the canvas is 0 to 1); mark_size is the width,height of one mark. arranged is how the layer is arranged: place puts it at one spot (with a count of 2 or more, a bundle at that spot), row_horizontal, row_vertical and row_diagonal are rows, grid is a grid, scatter scatters, fill is a shape filled inside another shape, and plugin is a scene word (its color cannot change).",
 ];
 
-/// The columns of the system's example table. The message's table has no
+/// The columns of the message's table of the layers the stage may recolor,
+/// and of the system's example table. The message's table has no
 /// `neighbors` since 2026-12-08 (BII): D3's pairs list every touching pair the
-/// work offers, and no other law reads the column.
-const LAYER_COLUMNS: &str = "layer | shape | tool | count | color | filled | arranged | box | mark_size | handling | area | contrast | chroma | unseen | neighbors | fixed | stated";
-
-/// The columns of the message's table of the layers the stage may recolor.
+/// work offers, and no other law reads the column. The system's example and
+/// its legend dropped it on 2026-12-09 (BIII).
 const MESSAGE_LAYER_COLUMNS: &str = "layer | shape | tool | count | color | filled | arranged | box | mark_size | handling | area | contrast | chroma | unseen | fixed | stated";
 
 /// The layers whose color cannot change (a stated color, a scene word, an
@@ -2234,8 +2233,8 @@ const FIXED_LAYER_HEAD: [&str; 2] = [
 const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
 
 const FACTS_NOTE: [&str; 2] = [
-    "handling は濃さ（さばき: dense 濃い・temperate 程よい・faint 薄い）。area は層の痕が画面に占める割合（%）。contrast は今の色で描いた層の痕と地の明るさの差（0〜1）、chroma はその鮮やかさ。unseen は、その層をその色で描くと地から見えない色。neighbors は痕が接する層。fixed は前の段が色を決めた層（B15 空気遠近・C2 文様。決まり4）。stated は記述が色を言った層。",
-    "handling is how densely the marks are laid (dense, temperate, faint). area is the share of the canvas the layer's marks cover (%). contrast is the lightness difference of the layer's marks from the ground, drawn in its current color (0 to 1), and chroma their vividness. unseen lists the colors in which the layer, drawn, would not be seen against the ground. neighbors are the layers its marks touch. fixed is a layer whose color the previous stage decided (B15 aerial perspective, C2 pattern; rule 4). stated is a layer whose color the description states.",
+    "handling は濃さ（さばき: dense 濃い・temperate 程よい・faint 薄い）。area は層の痕が画面に占める割合（%）。contrast は今の色で描いた層の痕と地の明るさの差（0〜1）、chroma はその鮮やかさ。unseen は、その層をその色で描くと地から見えない色。fixed は前の段が色を決めた層（B15 空気遠近・C2 文様。決まり4）。stated は記述が色を言った層。",
+    "handling is how densely the marks are laid (dense, temperate, faint). area is the share of the canvas the layer's marks cover (%). contrast is the lightness difference of the layer's marks from the ground, drawn in its current color (0 to 1), and chroma their vividness. unseen lists the colors in which the layer, drawn, would not be seen against the ground. fixed is a layer whose color the previous stage decided (B15 aerial perspective, C2 pattern; rule 4). stated is a layer whose color the description states.",
 ];
 
 /// The legend of the work's color table; the table is the message's.
@@ -2269,10 +2268,10 @@ const EXAMPLE_DESCRIPTION: [&str; 2] = [
 /// The example's layers (the prototype's, with what the product shows), in the
 /// table the request prints.
 const EXAMPLE_LAYERS: [&str; 4] = [
-    LAYER_COLUMNS,
-    "0 | line | gouache | 1 | black | false | place | 0.3,0.2,0.7,0.9 | 0.7,0.0 | dense | 2.1 | 0.31 | 1 | gray | 1 | - | -",
-    "1 | circle | watercolor | 7 | orange | true | place | 0.4,0.2,0.6,0.4 | 0.03,0.03 | temperate | 0.6 | 0.12 | 38 | white,yellow,orange | 0 | - | -",
-    "2 | point | chalk | 40 | white | true | scatter | 0.0,0.0,1.0,1.0 | 0.004,0.004 | faint | 0.3 | 0.35 | 2 | yellow | - | - | -",
+    MESSAGE_LAYER_COLUMNS,
+    "0 | line | gouache | 1 | black | false | place | 0.3,0.2,0.7,0.9 | 0.7,0.0 | dense | 2.1 | 0.31 | 1 | gray | - | -",
+    "1 | circle | watercolor | 7 | orange | true | place | 0.4,0.2,0.6,0.4 | 0.03,0.03 | temperate | 0.6 | 0.12 | 38 | white,yellow,orange | - | -",
+    "2 | point | chalk | 40 | white | true | scatter | 0.0,0.0,1.0,1.0 | 0.004,0.004 | faint | 0.3 | 0.35 | 2 | yellow | - | -",
 ];
 
 const EXAMPLE_ANSWER: [&str; 2] = [

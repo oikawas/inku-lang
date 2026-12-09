@@ -1945,6 +1945,50 @@ pub(crate) fn schema_section(language: ResolvedInstructionLanguage, schema_text:
     format!("\n\n{response_instruction}\n# response_schema\n{schema_text}")
 }
 
+/// The stages whose schema section leaves the schema out (prompt optimisation
+/// BIII, 2026-12-09): the description's writing and review, and the image's
+/// writing and review. Every transport sends the schema outside the system
+/// text (a tool's parameters or a response format), so the section keeps its
+/// head and the answer rule, and says on the line after the head that the
+/// schema comes with the request. The sketch, typed Stage 1 and the image
+/// catalog choice keep the schema in the section: an on-device model that
+/// constrains its answer by the schema reads typed Stage 1 too.
+const SHORT_SCHEMA_PROMPT_IDS: [&str; 4] = [
+    crate::description_ddl::DESCRIPTION_DDL_PROMPT_ID,
+    crate::description_ddl::DESCRIPTION_DDL_REVIEW_PROMPT_ID,
+    crate::image_ddl::IMAGE_DDL_PROMPT_ID,
+    crate::image_ddl::IMAGE_DDL_REVIEW_PROMPT_ID,
+];
+
+/// The short schema section ([`SHORT_SCHEMA_PROMPT_IDS`]): the answer rule,
+/// the head, and one fixed line in place of the schema's JSON. The provider
+/// wire's cache cut ends at the end of that line, as it did after the JSON.
+pub(crate) fn short_schema_section(language: ResolvedInstructionLanguage) -> &'static str {
+    match language {
+        ResolvedInstructionLanguage::Ja => {
+            "\n\n答えは、この要求に付けた答えの schema に従う JSON オブジェクトを一つだけ返す。型を守る。コードブロックや説明文を付けない。\n# response_schema\n（schema の本文は、この要求の答えの定義として別に渡す。）"
+        }
+        ResolvedInstructionLanguage::En => {
+            "\n\nReturn exactly one JSON object matching the response schema attached to this request. Preserve each value's type. Do not add Markdown fences or explanations.\n# response_schema\n(The schema itself is given separately, as the definition of this request's answer.)"
+        }
+    }
+}
+
+/// The schema section [`finish_prompt`] adds for a prompt of `prompt_id`:
+/// the short section for [`SHORT_SCHEMA_PROMPT_IDS`], the section with the
+/// schema's JSON for the others.
+pub(crate) fn schema_section_for(
+    prompt_id: &str,
+    language: ResolvedInstructionLanguage,
+    schema_text: &str,
+) -> String {
+    if SHORT_SCHEMA_PROMPT_IDS.contains(&prompt_id) {
+        short_schema_section(language).to_owned()
+    } else {
+        schema_section(language, schema_text)
+    }
+}
+
 pub(crate) fn finish_prompt(mut prompt: LlmPrompt) -> Result<LlmPrompt, PromptError> {
     let schema_text =
         serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;
@@ -1967,9 +2011,8 @@ pub(crate) fn finish_prompt(mut prompt: LlmPrompt) -> Result<LlmPrompt, PromptEr
         && !crate::colors::PREVIOUS_COLORS_PROMPT_IDS.contains(&id)
         && id != crate::work_title::WORK_TITLE_PROMPT_ID
     {
-        prompt
-            .system
-            .push_str(&schema_section(prompt.instruction_language, &schema_text));
+        let section = schema_section_for(id, prompt.instruction_language, &schema_text);
+        prompt.system.push_str(&section);
     }
     Ok(hash_prompt(prompt, &schema_text))
 }

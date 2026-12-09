@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: the light running along a busy tab now reaches the tab's left and right edges (the line sat 12px inside the tab, so the light turned back 12px short of each edge). The band's relative width and speed are unchanged.
+
 - Android: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server, macOS, iPad and iPhone do (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts, and the ChatGPT sign-in route (which carries no HTTP status), add nothing, as before. The Logcat line is unchanged.
 
 - macOS, iPad, iPhone: when a drawing stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message, as Server does (I-759). The message has the keys this send used, anything shaped like a key, a key in a URL query and an Authorization value replaced by `***`, and is cut to 1,000 characters. Stages that send images keep only the status, since a refusal may echo the input image. Network failures and timeouts add nothing, as before.

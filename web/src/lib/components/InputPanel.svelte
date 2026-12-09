@@ -565,8 +565,8 @@
 	.panel-tab.running::before {
 		content: "";
 		position: absolute;
-		left: 12px;
-		right: 12px;
+		left: 0;
+		right: 0;
 		bottom: -2px;
 		height: 2px;
 		background: linear-gradient(90deg, transparent, var(--accent) 35% 65%, transparent) no-repeat;

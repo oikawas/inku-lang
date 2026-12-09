@@ -426,6 +426,18 @@ interface InkuStrings {
     /** A PNG height outside the range the export draws, with the range. */
     val exportPngHeightOutOfRange: (Int, Int) -> String
     val pngAlphaWhite: String
+    /** The export settings' electronic watermark card (Web `settingsWatermark*`, Swift `ExportSettingsView`). */
+    val watermarkTitle: String
+    val watermarkSubtitle: String
+    val watermarkStatusOn: String
+    val watermarkStatusOff: String
+    val watermarkEnabled: String
+    val watermarkIncludeRenderHash: String
+    val watermarkIncludeWorkId: String
+    val watermarkIncludeCreatedAt: String
+    val watermarkIncludeExportKind: String
+    val watermarkVisible: String
+    val watermarkAuthorLabel: String
     val stagesShared: String
     val uiModeSubtitle: String
     val displaySafeMarginsSubtitle: String

@@ -532,6 +532,17 @@ object InkuStringsJa : InkuStrings {
     override val exportPngHeightOutOfRange: (Int, Int) -> String = { min, max -> "PNGの高さは${min}〜${max}pxにしてください。テンプレートの高さを直してください。" }
     // Web's wording (`settingsPngAlpha`); the earlier label read the opposite way.
     override val pngAlphaWhite = "白背景時アルファチャンネルを有効にする"
+    override val watermarkTitle = "電子透かし"
+    override val watermarkSubtitle = "書き出し画像に共通 core で見えない来歴メタデータを埋め込みます。インスタンス特定項目は既定オフです。"
+    override val watermarkStatusOn = "有効"
+    override val watermarkStatusOff = "無効"
+    override val watermarkEnabled = "電子透かしを付ける"
+    override val watermarkIncludeRenderHash = "描画ハッシュ（render_hash）を含める"
+    override val watermarkIncludeWorkId = "作品 ID（インスタンス UUID）を含める"
+    override val watermarkIncludeCreatedAt = "制作日時（UTC）を含める"
+    override val watermarkIncludeExportKind = "書き出し種別を含める"
+    override val watermarkVisible = "右下に控えめな署名を表示する"
+    override val watermarkAuthorLabel = "作者名（任意）"
     override val stagesShared = "描画の全工程で共通"
     override val uiModeSubtitle = "UIの表示密度・構成"
     override val displaySafeMarginsSubtitle = "全画面表示でカメラ穴や画面端を避けます。用紙の比率は変わりません。"

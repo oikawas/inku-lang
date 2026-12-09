@@ -5429,7 +5429,6 @@ private fun DemoSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
 
 @Composable
 private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
-    val isEn = LocalUiLanguage.current.isEnglish
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
@@ -5449,50 +5448,46 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
             }
         }
         SettingsCard(
-            title = if (isEn) "Electronic watermark" else "電子透かし",
-            sub = if (isEn) {
-                "Embeds invisible metadata via core. Instance-identifying fields default to off."
-            } else {
-                "書き出し画像に共通 core で見えない来歴メタデータを埋め込みます。インスタンス特定項目は既定オフです。"
-            },
-            status = if (state.watermarkSettings.enabled) (if (isEn) "ON" else "有効") else (if (isEn) "OFF" else "無効"),
+            title = S.watermarkTitle,
+            sub = S.watermarkSubtitle,
+            status = if (state.watermarkSettings.enabled) S.watermarkStatusOn else S.watermarkStatusOff,
         ) {
             val wm = state.watermarkSettings
             SettingCheckRow(
                 checked = wm.enabled,
-                text = if (isEn) "Embed electronic watermark" else "電子透かしを付ける",
+                text = S.watermarkEnabled,
                 onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(enabled = it)) },
             )
             if (wm.enabled) {
                 SettingCheckRow(
                     checked = wm.includeRenderHash,
-                    text = if (isEn) "Include work digest hash" else "描画ハッシュ（render_hash）を含める",
+                    text = S.watermarkIncludeRenderHash,
                     onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeRenderHash = it)) },
                 )
                 SettingCheckRow(
                     checked = wm.includeWorkId,
-                    text = if (isEn) "Include work ID (instance UUID)" else "作品 ID（インスタンス UUID）を含める",
+                    text = S.watermarkIncludeWorkId,
                     onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeWorkId = it)) },
                 )
                 SettingCheckRow(
                     checked = wm.includeCreatedAt,
-                    text = if (isEn) "Include saved date and time (UTC)" else "制作日時（UTC）を含める",
+                    text = S.watermarkIncludeCreatedAt,
                     onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeCreatedAt = it)) },
                 )
                 SettingCheckRow(
                     checked = wm.includeExportKind,
-                    text = if (isEn) "Include export kind" else "書き出し種別を含める",
+                    text = S.watermarkIncludeExportKind,
                     onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(includeExportKind = it)) },
                 )
                 SettingCheckRow(
                     checked = wm.visible,
-                    text = if (isEn) "Show subtle corner signature" else "右下に控えめな署名を表示する",
+                    text = S.watermarkVisible,
                     onCheckedChange = { viewModel.setWatermarkSettings(wm.copy(visible = it)) },
                 )
                 OutlinedTextField(
                     value = wm.author,
                     onValueChange = { viewModel.setWatermarkSettings(wm.copy(author = it.take(120))) },
-                    label = { Text(if (isEn) "Author name (optional)" else "作者名（任意）") },
+                    label = { Text(S.watermarkAuthorLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

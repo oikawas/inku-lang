@@ -557,6 +557,18 @@ object InkuStringsEn : InkuStrings {
     override val exportPngHeightOutOfRange: (Int, Int) -> String = { min, max -> "A PNG height must be ${min} to ${max}px. Change the template's height." }
     // Web's wording (`settingsPngAlpha`); the earlier label read the opposite way.
     override val pngAlphaWhite = "Enable alpha channel on white background"
+    // Web's `settingsWatermark*` and Swift's `ExportSettingsView`, where the Japanese says the same.
+    override val watermarkTitle = "Electronic watermark"
+    override val watermarkSubtitle = "Embeds invisible provenance metadata into exported pictures via the shared core. Instance-identifying fields are off by default."
+    override val watermarkStatusOn = "ON"
+    override val watermarkStatusOff = "OFF"
+    override val watermarkEnabled = "Embed electronic watermark"
+    override val watermarkIncludeRenderHash = "Include work digest hash"
+    override val watermarkIncludeWorkId = "Include work ID (instance UUID)"
+    override val watermarkIncludeCreatedAt = "Include saved date and time (UTC)"
+    override val watermarkIncludeExportKind = "Include export kind"
+    override val watermarkVisible = "Show subtle corner signature"
+    override val watermarkAuthorLabel = "Author name (optional)"
     override val stagesShared = "Shared across drawing steps"
     override val uiModeSubtitle = "Interface density and layout"
     override val displaySafeMarginsSubtitle = "Avoids camera cutouts and screen edges in full screen without changing the paper ratio."

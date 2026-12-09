@@ -1,35 +1,44 @@
-	.settings-feature-root .export-template-row {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 100px;
-		gap: 8px;
-		align-items: end;
-	}
-	.settings-feature-root .export-template-row label {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-		gap: 5px;
-		color: var(--fg3);
-		font-size: var(--ui-font-size-12);
-	}
+	/* PNG templates as a table (2026-12-09): one head row, one template per
+	   row, the actions at the row's right end, a rule between rows and no
+	   per-row frame. The rows share the list's columns through subgrid, so
+	   every row's fields line up under the heads. */
 	.settings-feature-root .export-template-table {
 		container-type: inline-size;
 		padding-bottom: 2px;
 	}
 	.settings-feature-root .export-template-list {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		margin: 6px 0 10px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 96px auto;
+		column-gap: 10px;
+		margin: 2px 0 10px;
+	}
+	.settings-feature-root .export-template-head,
+	.settings-feature-root .export-template-row {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		align-items: center;
+		min-width: 0;
+	}
+	.settings-feature-root .export-template-head {
+		padding: 0 0 6px;
+		color: var(--fg2);
+		font-size: var(--ui-font-size-12);
 	}
 	.settings-feature-root .export-template-row {
-		min-width: 0;
-		position: relative;
-		padding: 10px;
-		border: 1px solid var(--border);
-		border-radius: var(--r);
-		background: var(--panel);
+		row-gap: 4px;
+		padding: 8px 0;
+		border-top: 1px solid var(--border);
 	}
+	.settings-feature-root .export-template-row label {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		gap: 4px;
+		color: var(--fg2);
+		font-size: var(--ui-font-size-12);
+	}
+	.settings-feature-root .export-template-caption { display: none; }
 	.settings-feature-root .export-template-row input {
 		min-width: 0;
 		padding: 5px 7px;
@@ -44,7 +53,7 @@
 		text-align: right;
 		font-variant-numeric: tabular-nums;
 	}
-	.settings-feature-root .export-template-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 6px; }
+	.settings-feature-root .export-template-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; white-space: nowrap; }
 	.settings-feature-root .export-template-state {
 		grid-column: 1 / -1;
 		color: var(--accent);
@@ -52,28 +61,15 @@
 		line-height: 1.35;
 	}
 	.settings-feature-root .export-template-state.invalid { color: var(--danger); }
-	.settings-feature-root .animation-settings-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 10px;
-		margin-top: 10px;
-	}
-	.settings-feature-root .animation-settings-grid label { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: var(--fg2); font-size: var(--ui-font-size-11); }
-	.settings-feature-root .animation-settings-grid select,
-	.settings-feature-root .animation-settings-grid input {
-		min-width: 0;
-		padding: 6px 8px;
-		border: 1px solid var(--border2);
-		border-radius: var(--r);
-		background: var(--panel);
-		color: var(--fg);
-		font: inherit;
-	}
-	.settings-feature-root .animation-settings-grid small { color: var(--fg3); font-size: var(--ui-font-size-10); }
-	@media (max-width: 720px) { .settings-feature-root .animation-settings-grid { grid-template-columns: 1fr; } }
-	@container (max-width: 460px) {
-		.settings-feature-root .export-template-row { grid-template-columns: minmax(0, 1fr) 100px; }
+	/* Narrow: the head row goes, each field shows its own caption, and the
+	   row stacks (name and height, then the description, then the actions). */
+	@container (max-width: 560px) {
+		.settings-feature-root .export-template-list { display: flex; flex-direction: column; }
+		.settings-feature-root .export-template-head { display: none; }
+		.settings-feature-root .export-template-row { grid-template-columns: minmax(0, 1fr) 96px; row-gap: 8px; column-gap: 10px; padding: 10px 0; }
+		.settings-feature-root .export-template-caption { display: inline; }
 		.settings-feature-root .export-template-row label:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+		.settings-feature-root .export-template-actions { grid-column: 1 / -1; flex-wrap: wrap; }
 	}
 	@container (max-width: 280px) {
 		.settings-feature-root .export-template-row { grid-template-columns: minmax(0, 1fr); }
@@ -98,10 +94,62 @@
 	}
 	.settings-feature-root .export-section-tabs button:hover { color: var(--fg); background: var(--panel); }
 	.settings-feature-root .export-section-tabs button.active { color: var(--accent); border-color: var(--border); border-bottom-color: var(--panel2); background: var(--panel2); }
+	/* The animation pane's one-of-two switch is drawn as the input panel's
+	   描き方 segments and the Library switches (DrawConditions .route-segments,
+	   HistoryManager .library-segments): a framed track whose chosen button
+	   is filled. */
+	.settings-feature-root .export-mode-segments {
+		display: inline-flex;
+		align-self: flex-start;
+		gap: 2px;
+		max-width: 100%;
+		min-width: 0;
+		padding: 2px;
+		border: 1px solid var(--border2);
+		border-radius: 7px;
+		background: var(--bg);
+	}
+	.settings-feature-root .export-mode-segments button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		height: 26px;
+		padding: 0 10px;
+		border: 0;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--fg2);
+		font-family: inherit;
+		font-size: var(--ui-font-size-12);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.settings-feature-root .export-mode-segments button:hover:not(.selected) { color: var(--fg); }
+	.settings-feature-root .export-mode-segments button.selected { background: var(--bg3); color: var(--fg); font-weight: 600; }
+	.settings-feature-root .export-mode-segments button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 	.settings-feature-root .export-pane { display: flex; flex-direction: column; gap: 10px; }
 	.settings-feature-root .export-subgroup { margin-top: 2px; }
+	/* A box that follows another (the watermark's parts follow 付ける) is
+	   dimmed with its words while it cannot be ticked, as the Appearance
+	   page's .unavailable box. */
+	.settings-feature-root .export-pane .setting-toggle:has(input:disabled),
+	.settings-feature-root .export-text-field:has(input:disabled) { color: var(--fg3); cursor: default; }
+	.settings-feature-root .export-text-field { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: var(--fg2); font-size: var(--ui-font-size-13); }
+	.settings-feature-root .export-text-field input {
+		width: min(320px, 100%);
+		padding: 5px 7px;
+		border: 1px solid var(--border2);
+		border-radius: var(--r);
+		background: var(--panel);
+		color: var(--fg);
+		font-size: var(--ui-font-size-12);
+		font-family: inherit;
+	}
+	/* Notes under a description share the description's colour
+	   (.db-test-result, --fg2), one step smaller. */
 	.settings-feature-root .export-scope-note {
-		color: var(--fg3);
+		color: var(--fg2);
 		font-size: var(--ui-font-size-12);
 		line-height: 1.45;
 	}

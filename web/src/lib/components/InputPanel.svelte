@@ -701,8 +701,9 @@
 	}
 	.gen-status-wrap { margin-top: 4px; }
 	.error-text { color: var(--danger); font-size: var(--ui-font-size-12); white-space: pre-line; }
+	/* Band width w = 40%: its centre sits at x when background-position is (x - w/2) / (1 - w), so -33.33% and 133.33% bring the brightest point to the line's two ends. */
 	@keyframes tabrun {
-		from { background-position: 0% 0; }
-		to { background-position: 100% 0; }
+		from { background-position: -33.3333% 0; }
+		to { background-position: 133.3333% 0; }
 	}
 </style>

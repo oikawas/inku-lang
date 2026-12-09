@@ -2005,103 +2005,106 @@ mod tests {
     /// gave the rejected DDL only as its numbered lines and named each
     /// numbered problem by its number only. All 24 were taken again on
     /// 2026-12-09, when the writing and review requests' schema section left
-    /// the schema's JSON to the request (the prompt optimisation BIII).
+    /// the schema's JSON to the request (the prompt optimisation BIII), and
+    /// again the same day, when their shared tail was said shorter (the
+    /// examples, the guide's scope, grammar and vocabulary use, and the
+    /// word meanings; BIII ②-1).
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "cfee4566637ab5f595be1994e56b592238418fa31ad05f965773eec9e57e0403",
+            "988aa0f8442695d76b3d43f90358ad3d11cc84ad58fa74563a5f278061786094",
         ),
         (
             "plain/Ja/read=true/review",
-            "028ea0b82de4712657a1b5e280404fcfa130dcb40ad7e6e0f5a0c01c2fa19f88",
+            "ea25042c4b4556cc1b334db371a28702d777e15039c5afa7c0b5743bb33b655e",
         ),
         (
             "plain/Ja/read=true/again",
-            "db24464e48f9d777466f64e12c70e256acee8c26cb058e3d19772cbd0f25a076",
+            "bdc83113034d353356b0d9a9618cb0aa99653bf9350b4d28813c043cbe0ecdcd",
         ),
         (
             "composed/Ja/read=true/write",
-            "642eb877a3baf6ff0695731083043b8301e2e1e48af9a2df7fec923e78b69d21",
+            "ae69512eab9240d7ed9e697d4f83a5041f518fb5236c522ae801613612d532ad",
         ),
         (
             "composed/Ja/read=true/review",
-            "6d3de8cce0f99a9b4b5ecbc516a89869309e093c6b6d140b640ebc19784b536e",
+            "899cf19fb2830a2543115e1961082e1ff4e307a6560e4c5d425352a0a381b5e0",
         ),
         (
             "composed/Ja/read=true/again",
-            "c719d837907098f06b69c9fb03424e300ed1ccab696158078bef932dcfa08e08",
+            "3c1364c46cfcd9811d315fe544fe57f01f1c59a652a32a34c019440c88eba237",
         ),
         (
             "plain/Ja/read=false/write",
-            "7a9b0bd44c448b8cd0f76b0e52c41a122494f9623e2e26e7bf896d6fe4806d01",
+            "d89d2f15e33c5b781efcc639b23af67d8cb864bbbc42d6e48945158ee7bfecd8",
         ),
         (
             "plain/Ja/read=false/review",
-            "32edfbf1b367909bb3ccf82113558b4ce07553be6e12303647ac30844ed3c644",
+            "296d3df494fb63b4b725d9b668a9bb1050ca6afc741989f426f18fcc1d91b4e1",
         ),
         (
             "plain/Ja/read=false/again",
-            "e13d0752cf121c29020957f0843dfd918011143031ef26625d34ee9b9b08e105",
+            "eec570b6c6d6322661d717a6aa70e112eb14487896e2f41f2265010a381e4b36",
         ),
         (
             "composed/Ja/read=false/write",
-            "d0a8d7119b36700463a8c6a9d836ba732c609a6ed9a668a5a29c13f938a7693e",
+            "8a02d6ff5d656b28fb96f36583b2eb131fe85466fba9d7d71223874a1b6fb01a",
         ),
         (
             "composed/Ja/read=false/review",
-            "68527977685da0776110d877e5fc5f4fc0372f78047a6328183510df54ebe0c7",
+            "c852d2087d62d56b20e2f7eb22ff4afbaa3f1e98856872b3e29572b672b7206c",
         ),
         (
             "composed/Ja/read=false/again",
-            "063670037e5b3f9b5a0ace571796c220ab41229a24f16fd999a6c7539a68c2d8",
+            "472311fca88832fa9b7cad238ffe1a1bf653a4713c6c4c66ed1dc4c3498b0db6",
         ),
         (
             "plain/En/read=true/write",
-            "1bf9c65a5caefdcf896379ff5812a354ab349319433f7c2f30e01047fb09478a",
+            "7e2d25de5a01e9b33c91a1c800f1a7860bbb8535679ed95004526315a1a7502f",
         ),
         (
             "plain/En/read=true/review",
-            "1ef38810c817cbd3e4bf46b16c8c3610a6cd08beab2589e51bcee948aaa355a6",
+            "c52138d7f51cfef5f0c4c45ddc78f0b1815071d851fda4ffd0a09b55d421251e",
         ),
         (
             "plain/En/read=true/again",
-            "788d8e5fd4c6351d5673aa55bcbf433a9c8e8271740961c506666ddaccb04080",
+            "d76bb04ab2a1a1c2118fe34bfa39cb9042fb79a27e75e5e4cea1669149beb917",
         ),
         (
             "composed/En/read=true/write",
-            "fcda0ced48e98fcbdf38fc430fe813bd51034528ccc103401cb9df6b8c0c1ee2",
+            "b0c9794caf81049930d5f596600f9997e036dd535453a665549bbdd4a4894459",
         ),
         (
             "composed/En/read=true/review",
-            "b2e64abc53fe17879506867a987d3146f8466e566bc5a19cb5709dc9a9674c8b",
+            "b82705a8607806726fdfb1b6b839411d37ad2c1d60b94fb2e36ea449c5c13f91",
         ),
         (
             "composed/En/read=true/again",
-            "8ca281e929a098707312ea7889a302d41276204d18a28916e5ae02b00e737a7f",
+            "8f5da90d4bd63032bb0b0a7fa1ff82c559f9d0f73e764a2139a6304349ed67ef",
         ),
         (
             "plain/En/read=false/write",
-            "9636af5230a6ee42d392579417cbcb370428fb8d548b295fca9290f1cbc661dc",
+            "21f701e95a9f2028137860c0b8431f874b3c472436a69bbe4882d3454060cc80",
         ),
         (
             "plain/En/read=false/review",
-            "5115bf1511050eaa364c849087d6ada06a7c54002bc08d1687269737cf3eb496",
+            "fd57b19b68321db6f41679fe4f379dcf61172726052adf823426d122918d21df",
         ),
         (
             "plain/En/read=false/again",
-            "91eb1e3ceb0d56df9db1784da11cd8499cd414c98d54fcd83c30cc3bc9c9bc4b",
+            "93391b0e9aadc8083f90060fbd2263013b7527f42267cfd733037ea833cebed0",
         ),
         (
             "composed/En/read=false/write",
-            "8cbcbac3338492413702141495f9d96482e2d453a6599bbf44e693e462c392eb",
+            "1ac709d0ea65a1e89b1c169bb094d8c0941d09093aa210c2fc9544af836a6e24",
         ),
         (
             "composed/En/read=false/review",
-            "6604d7c962431b8f672ad7ced40a03a595d70b36c8da71ba901de89d57d7b135",
+            "fd4a39271b9fecafeb95d8cf7d7925e1c66606c6b04d64732d2f4b6413cfa1e5",
         ),
         (
             "composed/En/read=false/again",
-            "948cd86615a8f4b9c862db0ea2416584e6cdbdfa7c64c4384d7592a5319c044e",
+            "55857d4370159e09dbec7812af747eab7b7a0b170ae0e5224dc5ebcc949bc474",
         ),
     ];
 

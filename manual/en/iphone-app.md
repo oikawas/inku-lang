@@ -50,3 +50,5 @@ Matching works are skipped, and their stars and comments on the receiving device
 ## Making screen
 
 Open **Draw in detail** from the draw sheet or choose **Open in Paint** from the viewer’s **⋯** menu. The iPhone layout gives you the same core Making tools as the Mac, including editing descriptions or instructions, setting drawing conditions, and browsing Lineage. For the shared workflows, see [Creating Images](./image-creation.md).
+
+Switch to **Lineage** at the top to see the work’s lineage as cards, two a row for each generation. The root’s card shows the description; every other card shows what changed from its parent (Reading, Color, Layout, Model and so on) as an icon and a short word. A child with a new description shows it, and a child with another model shows the models before and after. Tap a card to open that work, or tap it twice to see it in the Work tab. **n children** opens or folds a branch, and **⋯** or a long press opens the menu with the star, the revision mark, details and more. **Select** lets you choose several works to export or move to the trash (**Complete** clears the selection), and **Map** shows the whole lineage.

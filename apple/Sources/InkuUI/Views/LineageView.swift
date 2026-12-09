@@ -90,7 +90,16 @@ struct LineageView: View {
     }
     private var writingDisabled: Bool { model.isBusy || writingLocked }
 
-    private func panel(overview: Bool) -> some View {
+    @ViewBuilder private func panel(overview: Bool) -> some View {
+        // The iPhone's normal view (2026-12-09, step B): two cards a row; the map keeps the wide layout.
+        if phone, !overview {
+            phoneLineage
+        } else {
+            widePanel(overview: overview)
+        }
+    }
+
+    private func widePanel(overview: Bool) -> some View {
         VStack(spacing: 0) {
             // Web LineagePanel.svelte:1024: the map's header gives up 36 on its right to the close button.
             toolbar.padding(.horizontal, 16).padding(.trailing, overview ? 36 : 0).padding(.vertical, 12)
@@ -235,22 +244,27 @@ struct LineageView: View {
                     }
                 }
             }.buttonStyle(InkuGhostButtonStyle()).inkuFont(12)
-            if let error = library.lineageError ?? library.errorText {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
-                    Text(error).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                    Button(model.display.localized("再試行")) {
-                        Task {
-                            if library.lineageError != nil { await library.retryLineage() }
-                            else { await library.refresh() }
-                        }
-                    }.disabled(library.lineageLoading || library.loading || model.isBrowsingLocked)
-                }.inkuFont(12)
-            } else if library.mutating {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text(model.display.localized("変更を保存中")) }.inkuFont(12)
-            } else if !library.status.isEmpty {
-                Text(model.display.message(library.status)).inkuFont(12).foregroundStyle(.secondary)
-            }
+            status
+        }
+    }
+
+    /// The toolbar's line under its buttons: an error with its retry, the saving, or the library's status.
+    @ViewBuilder private var status: some View {
+        if let error = library.lineageError ?? library.errorText {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
+                Text(error).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                Button(model.display.localized("再試行")) {
+                    Task {
+                        if library.lineageError != nil { await library.retryLineage() }
+                        else { await library.refresh() }
+                    }
+                }.disabled(library.lineageLoading || library.loading || model.isBrowsingLocked)
+            }.inkuFont(12)
+        } else if library.mutating {
+            HStack(spacing: 8) { ProgressView().controlSize(.small); Text(model.display.localized("変更を保存中")) }.inkuFont(12)
+        } else if !library.status.isEmpty {
+            Text(model.display.message(library.status)).inkuFont(12).foregroundStyle(.secondary)
         }
     }
 
@@ -291,8 +305,10 @@ struct LineageView: View {
                 exportButton(checkedScope)
                 // LineagePanel.svelte:791 `btn-delete-all`. The iPhone's item sits in a system menu, which draws an image
                 // and not a `Canvas`: the same icon as a template image (`InkuMenuIcon`).
+                // The iPhone's item is a system menu item: the word with the image, as the menu's other items (12-09).
                 Button { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) } label: {
-                    Group { if phone { InkuMenuIcon.image(.btnDeleteAll) } else { InkuIcon(name: .btnDeleteAll) } }.inkuPhoneTarget()
+                    if phone { InkuMenuIcon.label(model.display.localized("ごみ箱へ"), .btnDeleteAll) }
+                    else { InkuIcon(name: .btnDeleteAll).inkuPhoneTarget() }
                 }
                     .disabled(checkedIDs.isEmpty || writingDisabled || library.mutating)
                     .accessibilityLabel(model.display.localized("チェックした作品をゴミ箱へ移動"))
@@ -501,25 +517,49 @@ struct LineageView: View {
         return LineageNodeCard(
             model: model, item: item, parentEdge: edge, focusItem: context.focus,
             isFocusNode: item.id == graph.focusNodeID, pathOnly: graph.pathOnly,
-            state: LineageNodeCardState(
-                checked: item.work.map { checkedIDs.contains($0.id) } ?? false, focused: focusedNodeID == item.id,
-                expanded: library.lineageBrowsing.expandedNodeIDs.contains(item.id),
-                overviewOpen: library.lineageBrowsing.overviewOpen,
-                forRevision: item.work.map { library.lineageAnnotation(for: $0.id).forRevision } ?? false,
-                mutating: library.mutating, browsingLocked: model.isBrowsingLocked, writingDisabled: writingDisabled,
-                lineageLoading: library.lineageLoading, phone: phone, language: model.display.preferences.language,
-                textScale: model.display.preferences.textScale),
+            state: nodeState(item),
             operation: operation(edge?.derivationKind),
             modelNames: item.work.map { stageModelNames($0, naming: context.naming) } ?? "",
             modelTitle: item.work.map { stageModelTitle($0, naming: context.naming) } ?? "",
             focus: $focusedNodeID,
-            actions: LineageNodeCardActions(
-                setChecked: { id, value in if value { checkedIDs.insert(id) } else { checkedIDs.remove(id) } },
-                open: openWork, openInCanvas: openInCanvas,
-                toggleBranch: { id in Task { await library.toggleLineageBranch(id) } },
-                openDetails: openDetails, focusNode: focusNode, dispatch: dispatchWorkAction,
-                trash: { trashConfirmation = LineageTrashConfirmation(ids: $0) }))
+            actions: nodeActions)
             .equatable()
+    }
+
+    private func nodeState(_ item: LineageItem) -> LineageNodeCardState {
+        LineageNodeCardState(
+            checked: item.work.map { checkedIDs.contains($0.id) } ?? false, focused: focusedNodeID == item.id,
+            expanded: library.lineageBrowsing.expandedNodeIDs.contains(item.id),
+            overviewOpen: library.lineageBrowsing.overviewOpen,
+            forRevision: item.work.map { library.lineageAnnotation(for: $0.id).forRevision } ?? false,
+            mutating: library.mutating, browsingLocked: model.isBrowsingLocked, writingDisabled: writingDisabled,
+            lineageLoading: library.lineageLoading, phone: phone, language: model.display.preferences.language,
+            textScale: model.display.preferences.textScale)
+    }
+
+    private var nodeActions: LineageNodeCardActions {
+        LineageNodeCardActions(
+            setChecked: { id, value in if value { checkedIDs.insert(id) } else { checkedIDs.remove(id) } },
+            open: openWork, openInCanvas: openInCanvas,
+            toggleBranch: { id in Task { await library.toggleLineageBranch(id) } },
+            openDetails: openDetails, focusNode: focusNode, dispatch: dispatchWorkAction,
+            trash: { trashConfirmation = LineageTrashConfirmation(ids: $0) })
+    }
+
+    /// The iPhone's lineage (2026-12-09, iPhone UI step B): `PhoneLineageView`, with this view's state and actions.
+    private var phoneLineage: some View {
+        let graph = library.lineageDisplayGraph
+        return PhoneLineageView(
+            model: model, graph: graph, context: graph.map(plotContext),
+            checkedIDs: $checkedIDs, nodeState: nodeState, actions: nodeActions,
+            operation: { operation($0) },
+            modelNames: { work, naming in stageModelNames(work, naming: naming) },
+            exportChecked: { onExport(checkedScope) }, checkedCount: checkedScope.workIDs.count,
+            exportCheckedDisabled: checkedScope.workIDs.isEmpty || writingDisabled || library.lineageLoading,
+            trashCheckedDisabled: checkedIDs.isEmpty || writingDisabled || library.mutating,
+            trashChecked: { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) }) {
+                workActions
+            } status: { status }
     }
 
     private func openWork(_ item: LineageItem) {
@@ -596,7 +636,7 @@ struct LineageView: View {
 }
 
 /// One layout pass of the lineage plot, worked out once (`LineageView.plotContext`).
-private struct LineagePlotContext {
+struct LineagePlotContext {
     let visible: Set<String>
     let byGeneration: [Int: [LineageItem]]
     let parentEdges: [String: LineageEdge]
@@ -606,7 +646,7 @@ private struct LineagePlotContext {
 }
 
 /// What a lineage card reads besides its node: the lineage view's state and the library's, as values.
-private struct LineageNodeCardState: Equatable {
+struct LineageNodeCardState: Equatable {
     let checked: Bool
     let focused: Bool
     let expanded: Bool
@@ -622,7 +662,7 @@ private struct LineageNodeCardState: Equatable {
 }
 
 /// What a lineage card does that the lineage view owns (its checks, sheets, alert and navigation).
-private struct LineageNodeCardActions {
+struct LineageNodeCardActions {
     let setChecked: (String, Bool) -> Void
     let open: (LineageItem) -> Void
     let openInCanvas: (SavedWork) -> Void
@@ -796,7 +836,25 @@ private struct LineageNodeCard: View, Equatable {
 
     private func tip(_ key: String) -> String { display.tooltip(key) }
 
-    @ViewBuilder private var nodeMenu: some View {
+    private var nodeMenu: some View {
+        LineageNodeMenu(model: model, item: item, parentEdge: parentEdge, pathOnly: pathOnly, state: state, actions: actions)
+    }
+}
+
+/// The menu of a lineage node: the card's context menu, and the iPhone rows' and cards' "…" menu.
+@MainActor
+struct LineageNodeMenu: View {
+    let model: AppModel
+    let item: LineageItem
+    let parentEdge: LineageEdge?
+    let pathOnly: Bool
+    let state: LineageNodeCardState
+    let actions: LineageNodeCardActions
+    private var library: LibraryModel { model.library }
+    private var display: DisplaySettings { model.display }
+    private func tip(_ key: String) -> String { display.tooltip(key) }
+
+    var body: some View {
         Button(display.localized("この節点を中心に表示"), systemImage: "scope") { actions.focusNode(item.id) }.disabled(state.lineageLoading)
             .help(tip("この節点を中心に系譜を表示します。"))
         if let root = item.node.rootNodeID, root != item.id {
@@ -847,7 +905,7 @@ private struct LineageTrashConfirmation: Identifiable {
     let ids: [String]
 }
 
-private struct LineageCardBounds: PreferenceKey {
+struct LineageCardBounds: PreferenceKey {
     static var defaultValue: [String: Anchor<CGRect>] { [:] }
     static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
         value.merge(nextValue(), uniquingKeysWith: { _, new in new })

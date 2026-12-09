@@ -50,7 +50,7 @@ struct CreationCanvasControls: View {
     @ViewBuilder private var captionAndMarks: some View {
         HStack(spacing: 6) {
             Button { model.display.preferences.captionVisible.toggle() } label: {
-                Image(systemName: "text.bubble")
+                InkuIcon(name: .btnCaption)
             }
             .buttonStyle(InkuFloatingCircleButtonStyle(active: model.display.preferences.captionVisible))
             .accessibilityLabel(model.display.localized("詞書の表示"))
@@ -130,7 +130,7 @@ struct CreationCanvasControls: View {
                 Menu {
                     Group { workActions(inMenu: true) }.buttonStyle(.automatic)
                 } label: {
-                    Image(systemName: "ellipsis")
+                    InkuMenuIcon.image(.btnMore)
                 }
                 .inkuBorderlessMenu(hideIndicator: true, includingIOS: true)
                 .fixedSize()
@@ -140,7 +140,7 @@ struct CreationCanvasControls: View {
                 workActions(inMenu: false)
             }
             if model.display.visible("work_tools") {
-                Button { perform("presentation") } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                Button { perform("presentation") } label: { InkuIcon(name: .btnPresentation) }
                     .accessibilityLabel(model.display.localized("プレゼンテーションモードを開く"))
                     .disabled(work?.svg.isEmpty != false || browsingDisabled)
                     .inkuTooltip(model.display.tooltip("プレゼンテーションモード (全画面表示)", serverKey: "tooltipCanvasPresentation"))

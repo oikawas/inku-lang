@@ -5,13 +5,6 @@ import Foundation
 /// The origin shows its description; every other card shows what its edge changed from the parent: an icon, the
 /// operation's word (`LineageView.operation`) and, for some kinds, one more line.
 enum LineageChange {
-    enum Icon: Equatable {
-        /// An Inku glyph shared with the Web (the work-edit menu's `ACTION_ICON` and the canvas buttons).
-        case inku(InkuIconName)
-        /// No Inku glyph names this change: an SF Symbol stands in.
-        case symbol(String)
-    }
-
     /// The line under the change's word.
     enum Detail: Equatable {
         case none
@@ -27,34 +20,40 @@ enum LineageChange {
     static func showsDescription(parentKind: String?) -> Bool { parentKind == nil }
 
     /// The glyph of a derivation kind. The kinds a work-edit menu action writes take that action's icon
-    /// (Web `WorkActionMenu.svelte` `ACTION_ICON`); the others take the nearest Inku glyph or an SF Symbol.
-    static func icon(_ kind: String) -> Icon {
+    /// (Web `WorkActionMenu.svelte` `ACTION_ICON`); the others take the designer's lineage change badges
+    /// (`extra-icons-manifest.json` 2026-12-09-extra-v6 `lineage_change_mapping`, the table settled with the author and
+    /// Android): Touch is `menu-tool` like Touches (the author: "as in the manifest"), and a kind this build does not
+    /// know (`age_change`, `hacho_change` and any newer one) is `change-unknown`. `btn-refine` names no kind.
+    static func icon(_ kind: String) -> InkuIconName {
         switch kind {
-        case "catalog_change": return .inku(.colorCatalog)
-        case "color_arrangement_change": return .inku(.labelColorScheme)
-        case "ground_change": return .inku(.menuGround)
-        case "tool_change": return .inku(.menuTool)
-        case "layout_change": return .inku(.btnChangeLayout)
-        case "ddl_edit": return .inku(.btnDdlEditor)
-        case "description_edit": return .inku(.tabDescribe)
-        case "composition_form_change": return .inku(.btnChangeComp)
-        case "sketch_grain_change": return .inku(.sketch)
-        case "model_comparison": return .inku(.drawingModel)
-        case "replay": return .inku(.btnReplayDdl)
-        case "canvas_aspect_change": return .inku(.canvas)
-        case "laws_change": return .inku(.labelLaws)
-        case "reinterpretation": return .symbol("text.magnifyingglass")
-        case "touch_change": return .symbol("hand.draw")
-        case "language_comparison": return .symbol("character.bubble")
-        case "canvas_fit": return .symbol("arrow.down.right.and.arrow.up.left")
-        case "chunk_move": return .symbol("square.on.square.dashed")
-        case "render_engine_change": return .symbol("paintbrush.pointed")
-        case "external_seed_change": return .symbol("dice")
-        case "renga_reply": return .symbol("text.bubble")
-        case "variation": return .symbol("wand.and.stars")
-        default: return .symbol("circle.dashed")
+        case "catalog_change": .colorCatalog
+        case "color_arrangement_change": .labelColorScheme
+        case "ground_change": .menuGround
+        case "tool_change": .menuTool
+        case "layout_change": .btnChangeLayout
+        case "ddl_edit": .btnDdlEditor
+        case "description_edit": .tabDescribe
+        case "composition_form_change": .btnChangeComp
+        case "sketch_grain_change": .sketch
+        case "model_comparison": .drawingModel
+        case "replay": .btnReplayDdl
+        case "canvas_aspect_change": .canvas
+        case "laws_change": .labelLaws
+        case "reinterpretation": .changeReinterpretation
+        case "touch_change": .menuTool
+        case "language_comparison": .changeLanguage
+        case "canvas_fit": .changeCanvasFit
+        case "chunk_move": .changeChunkMove
+        case "render_engine_change": .changeRenderEngine
+        case "external_seed_change": .changeSeed
+        case "renga_reply": .changeRenga
+        case "variation": .changeVariation
+        default: .changeUnknown
         }
     }
+
+    /// The origin's glyph, beside its "Origin" word.
+    static let originIcon: InkuIconName = .changeOrigin
 
     static func detail(_ kind: String) -> Detail {
         switch kind {

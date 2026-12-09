@@ -63,7 +63,7 @@ struct SavedWorkExportMenu: View {
                 Button(copy("savedWorkExportAiContactSheet", "コンタクトシート（AI用・説明付き）")) { onAction("export-format:aiSheet") }
             }
         } label: {
-            if symbolOnly { Image(systemName: "square.and.arrow.down") }
+            if symbolOnly { InkuMenuIcon.image(.btnExport) }
             else if librarySelectionStyle {
                 Text(title ?? model.display.localized("書き出す")).modifier(LibraryGhostSurface())
             } else { Text(title ?? model.display.localized("書き出す")) }

@@ -1,3 +1,16 @@
+## 2026-12-09 extra-v6 のアイコンを SF Symbol の代わりに置く（Web v2.15.553 / Build 1629）
+
+デザインの extra-v6（`extra-icons-manifest.json` 2026-12-09-extra-v6：ボタン 6 種と系譜の変化の札 10 種）が product 31c520665 で Web の `inkuIconShapes.ts` に入り、`sync-inku-icons.py` で `InkuIconShapes.swift` を作り直した（16 の格子に 105 形、22 の格子に 17 形）。SF Symbol が立っていた所にこれらを描く。Mac・iPad・iPhone で共有する画面は同じく変わる。
+
+- メニューの項目と、Mac も出す画面の `Menu` の見出しは `InkuMenuIcon` の template 画像（今のメニューの項目と同じ。Mac のメニューに `Canvas` を描かせない）。iPhone だけの画面と、ふつうのボタンは `InkuIcon`。
+- 絞り込み（iPhone のホームの上の帯の `phoneFilterMenu`）：`btn-filter`。推敲マークのみかモデルで絞っている間は塗りの `btn-filter-active`（`LibraryModel.filterMenuNarrows`）。
+- ⋯：`btn-more`。iPhone のホームの上の帯の「…」、iPhone の作品の画面の「…」、iPhone の系譜の「表示中の作品 ⋯」とカードごとの「⋯」、ライブラリのごみ箱の「⋯」と作品ごとの「⋯」（リスト・格子・タイル・プレビューの行）、広い系譜のカードの「⋯」と iPhone の時の「表示中の作品」、iPhone の制作の帯の「作品の操作」、狭いキャンバスの「⋯」、Mac と iPad の生成条件の詳細のボタン。系譜の全体図の「打ち切った」印（`LineageView`、グラフを打ち切った時の `ellipsis.circle`）はメニューではないので残す。
+- 書き出し：`btn-export`。系譜の「書き出す」（`LineageView.exportButton`。Mac と iPad の帯の組と、iPhone の「表示中の作品 ⋯」）、iPhone の系譜の選択の帯、ライブラリの作品のメニューの「書き出す」、キャンバスの書き出しのメニュー（`SavedWorkExportMenu` の `symbolOnly`）。
+- 全画面：`btn-presentation`。キャンバスのボタンと、iPhone の制作のメニューの「プレゼンテーションモードを開く」。
+- 詞書：`btn-caption`。キャンバスの詞書の切り替え（`CreationControls`）と、プレゼンテーションの詞書の切り替え。
+- 系譜の札：下の段 B のアイコンの項。`LineageChange.icon` は `InkuIconName` を返し、起点は `LineageChange.originIcon`（`change-origin`。11 pt の「起点」の横で 0.75 倍）。`btn-refine` はどの種類にも当てない。
+- 確かめ：`InkuIconShapesTests`（105 と 17 の名が Web の ts と一致、塗りの漏斗と 3 点、解釈の薄い 2 つ目の吹き出し、まとまりの手の薄い破線の枠）と `LineageChangeTests`。
+
 ## 2026-12-09 iPhone の UI の改良 段 B：系譜
 
 作者の指示（12-09「系譜：見にくいので、小さい画面に合わせてdesignし直して」）、見本 3 案から選んだ答え（「第二案をベースに。記述が全体が変わる可能性は少ないので、起点にのみ表示。各枝には変えた要素をアイコン+簡潔な記載で表示。」）に沿った。計画は internal の swift-task の iphone-ui-polish-20261209（段 B）。
@@ -9,7 +22,7 @@
   - 起点（親の辺の無い節）：「起点」と記述（無ければ指示書の題の行、3 行まで）。記述を出すのは起点だけ（`LineageChange.showsDescription`）。
   - ほかのカード：親から変えた要素を、アイコンと派生の種類の語（`LineageView.operation`、Web の `derivationKindLabel` と同じ語）で 1 行。その下に 1 行（2 行まで）を足す種類がある：記述編集は子の新しい記述、モデルは「親のモデル → 子のモデル」（同じなら子のモデルだけ）、配置と構図と法則は `compositionDerivationDetail`（何をどこへ、画の型・主の法則・命題）。モデルの名はモデルの種類の時だけ出す。同じ行のカードのどれかに 2 行目があれば、ほかのカードもその分の高さを空けて揃える。
   - 下の段：子のある節は「˅ 子 n」（枝の開閉）、右に「⋯」（作品ごとのメニュー `LineageNodeMenu`。長押しも同じ）。
-- アイコン（`LineageChange.icon`）：推敲のメニューの操作が書く種類は、その操作のアイコン（Web の `WorkActionMenu.svelte` の `ACTION_ICON`）。色 `color-catalog`、配色 `label-color-scheme`、支持体 `menu-ground`、てざわり `menu-tool`、配置 `btn-change-layout`、DDL編集 `btn-ddl-editor`、記述編集 `tab-describe`、構図と法則 `btn-change-comp`、写生の有無 `sketch`、モデル `drawing-model`。ほかに Inku のアイコンが当たる物は、再描画 `btn-replay-ddl`、キャンバス変更 `canvas`、法則 `label-laws`。当たる物の無い種類は SF Symbol：解釈 `text.magnifyingglass`、タッチ `hand.draw`、言語 `character.bubble`、はめ込み `arrow.down.right.and.arrow.up.left`、まとまりの手 `square.on.square.dashed`、描画エンジン `paintbrush.pointed`、シード `dice`、連歌 `text.bubble`、変奏（旧） `wand.and.stars`、知らない種類 `circle.dashed`。起点は `smallcircle.filled.circle`。
+- アイコン（`LineageChange.icon`）：推敲のメニューの操作が書く種類は、その操作のアイコン（Web の `WorkActionMenu.svelte` の `ACTION_ICON`）。色 `color-catalog`、配色 `label-color-scheme`、支持体 `menu-ground`、てざわり `menu-tool`、配置 `btn-change-layout`、DDL編集 `btn-ddl-editor`、記述編集 `tab-describe`、構図と法則 `btn-change-comp`、写生の有無 `sketch`、モデル `drawing-model`。ほかに Inku のアイコンが当たる物は、再描画 `btn-replay-ddl`、キャンバス変更 `canvas`、法則 `label-laws`。残りの種類はデザインの変化の札（extra-v6。上の節）：解釈 `change-reinterpretation`、タッチ `menu-tool`（てざわりと同じ筆）、言語 `change-language`、はめ込み `change-canvas-fit`、まとまりの手 `change-chunk-move`、描画エンジン `change-render-engine`、シード `change-seed`、連歌 `change-renga`、変奏（旧） `change-variation`、それ以外の種類 `change-unknown`。起点は `change-origin`。
 - 押し方：1 回でその作品を開く（系譜もその作品へ移る）、2 回で作品のタブへ移りその作品を出す（メニューの「作品を大きく見る」と同じ。前のカードと同じ `LibraryClickButton`）。「選択」の間は押すと印が付き外れ、下に「選択 n 件・書き出す・ごみ箱へ」の帯が出る。「完了」で抜けると印を外す（Android の系譜と同じ）。
 - 「表示中の作品 ⋯」のメニューの「選択 n 件」のごみ箱は、ほかの項目と同じく語（「ごみ箱へ」）と `btn-delete-all` の画で出す（前は画だけ）。Mac・iPad の帯のボタンは今のまま。
 - 作品ごとのメニューは前のカードの右クリックのメニューを `LineageNodeMenu` に切り出した物で、前のカードと同じ項目（中心に表示・起点・親・子の節点・保存情報とコメント・大きく見る・生成情報・制作で編集・推敲・書き出す・選択・スター・推敲の印・ハッシュのコピー・ごみ箱へ／戻す）。前のカードの上で直に押したスター・推敲の印・「詳細」のボタンは、このメニューに移った。ロックと「同じ記述」「同じ版」の札は出さない。
@@ -20,7 +33,7 @@
 作者の指示（12-09「iosのUIを使いやすく、細かく改良していく」）と選択UIの答えに沿った。計画は internal の swift-task の iphone-ui-polish-20261209（段 A）。系譜（段 B）は別。
 
 - ホームの上の帯（`LibraryView.phoneHeaderContents`）：左の「すべて／スター」の後、右端に「絞り込み」・「新規作成」・「…」・設定の 4 つ（各 44 × 44、間 0）。前は帯を `fixedSize` で詰めて左に寄せていたので、右端に届いていなかった。今は `ViewThatFits` が理想の幅で横か縦を選び、選んだ方が幅いっぱいに広がる（横は間の Spacer、縦はアイコンの行を `.trailing`）。字が大きい時（縦の並び）もアイコンの行は右に寄る。「すべて／スター」の幅の下限は 180 から 150 にした（4 つが横に収まるように）。
-  - 絞り込み（`phoneFilterMenu`）：SF の `line.3.horizontal.decrease.circle`。読み上げの名は Web の `historyFilterLabel`（「絞り込み」／Filters）。前の「…」から件数の見出しの節（推敲マークのみ・モデル）、順序、まとめ方、並べ方（記述ごとの時）、表示形式を移した。推敲マークのみかモデルで絞っている間は `.fill`（`LibraryModel.filterMenuNarrows`。スター・順序・まとめ方・表示形式は入れない）。
+  - 絞り込み（`phoneFilterMenu`）：SF の `line.3.horizontal.decrease.circle`（extra-v6 からは Web の `btn-filter`。上の節）。読み上げの名は Web の `historyFilterLabel`（「絞り込み」／Filters）。前の「…」から件数の見出しの節（推敲マークのみ・モデル）、順序、まとめ方、並べ方（記述ごとの時）、表示形式を移した。推敲マークのみかモデルで絞っている間は `.fill`（`LibraryModel.filterMenuNarrows`。スター・順序・まとめ方・表示形式は入れない）。
   - 新規作成：Web の `btn-new`（InkuIcon）と `clearInputBtn`（「新規作成」／New）。押すと Mac の ⌘N と同じ `performCommand(.newWork)`（`completeNewWork`：制作の欄と出力を空にし、バッチを再開できる時は同じ確かめ、制作の頁へ移る）。`canUseWork` でない時は押せない（`phoneNewWorkEnabled`）。
   - 「…」（`phoneActionsMenu`、読み上げ「ライブラリの操作」）：選択・ごみ箱・作品パックを取り込む・更新。
 - 作品の画面のメニュー（`PhoneWorkViewer.menu`、画の長押しも同じ）：項目と順は `PhoneViewerMenuItem.items`。詞書の節（表示・書字方向・表示位置）と「作品情報」を外し、先頭に指示書を置いた。名は Web の `ddlLabelIn(lang)`（「指示書（日本語DDL）」／「指示書（英語DDL）」。Apple の DDL 欄と同じ Localizable の語）で、言語は `SavedInstructionsHeading`：作品の記録した言語（`instruction_lang_resolved`）を core の `resolveInstructionLanguage` に渡し、記録が無ければ文から決め、それも無ければ表示言語（Web の `shownDdlLang`、制作の DDL 欄の見出しと同じ関数）。指示書が無い・空白だけの作品では出さない。開くと `PhoneWorkInstructions`（sheet、見出しも同じ名）：上の帯の「コピー」で全文をコピーし、下に作品の `ddl` の全文を等幅 13、行の高さ 1.5、折り返しで、制作の DDL 欄と同じ色付け（`DdlHighlighter`）の読むだけの `InkuTextEditor` に出す。範囲も選べる。編集は今までどおり制作で行う。「生成情報」はごみ箱の作品でも開ける（作者 12-09。`ContentView.openWorkAction` はごみ箱の作品に `info` だけを通す）。閲覧ロック中は今までどおり開けない。
@@ -233,9 +246,9 @@ Web のアイコンを Swift に揃える仕事の段 1。この仕事から、i
 
 ## 2026-12-07 アイコンの土台：Web の 105 形を全て読む（Web Build 1595、画面は変わらない）
 
-Web のアイコンを Swift に揃える仕事の段 0。正本は Web の `web/src/lib/icons/inkuIconShapes.ts`（16×16 の `INKU_ICON_SHAPES` 88 形と、22×22 の `INKU_HEADING_ICON_SHAPES` 17 形）と `InkuIcon.svelte`・`StatusLineIcon.svelte`。この段では今の 5 か所（ライブラリの切り替え）のほかにアイコンを置かない。
+Web のアイコンを Swift に揃える仕事の段 0。正本は Web の `web/src/lib/icons/inkuIconShapes.ts`（16×16 の `INKU_ICON_SHAPES` 88 形〔2026-12-09 の extra-v6 から 105 形〕と、22×22 の `INKU_HEADING_ICON_SHAPES` 17 形）と `InkuIcon.svelte`・`StatusLineIcon.svelte`。この段では今の 5 か所（ライブラリの切り替え）のほかにアイコンを置かない。
 
-- 表：`Views/InkuIconShapes.swift` は `apple/scripts/sync-inku-icons.py` が Web の ts から作る（手で書き換えない）。名の enum `InkuIconName`（88）と `InkuHeadingIconName`（17）の case と、各名の `source`（Web の文字列を一字も変えない raw string）を Web の並びで書く。2 つの表に同じ名が 16 組ある（`btn-change`・`tab-image`・`drawing-model`・`set-*`）が、22 の形は描き直された別の形なので、別の型で引く。`rail-logo-inku` は 22 にだけある。Web の表が変わったら道具を回す。`--check` は書かずに差の有無だけを返す（差があれば終了コード 1）。
+- 表：`Views/InkuIconShapes.swift` は `apple/scripts/sync-inku-icons.py` が Web の ts から作る（手で書き換えない）。名の enum `InkuIconName`（88。extra-v6 から 105）と `InkuHeadingIconName`（17）の case と、各名の `source`（Web の文字列を一字も変えない raw string）を Web の並びで書く。2 つの表に同じ名が 16 組ある（`btn-change`・`tab-image`・`drawing-model`・`set-*`）が、22 の形は描き直された別の形なので、別の型で引く。`rail-logo-inku` は 22 にだけある。Web の表が変わったら道具を回す。`--check` は書かずに差の有無だけを返す（差があれば終了コード 1）。
 - 読み手 `InkuIconGlyph`：文字列を、要素ごとに 1 つのレイヤー（path・塗り・線・線の太さ・点線・濃さ）に起こす。読めるのは rect（x・y・width・height・rx）、circle（cx・cy・r）、ellipse（cx・cy・rx・ry）、path の d（M・L・H・V・C・S・A・Z、絶対と相対、暗黙の繰り返し、`1.1.6` のような数の続き）と、要素ごとの `fill`・`stroke`（`currentColor`・`none`・`#rrggbb`）、`opacity`、`stroke-width`、`stroke-dasharray`。S の 1 つ目の制御点は直前の C・S の 2 つ目を今の点で折り返した点（直前が曲線でなければ今の点）。ほかの部品・属性・命令（`line`、Q・T、rect の ry、名前の色 など）は失敗にする（黙って捨てない）。rect・circle・ellipse は一般の path に写してから持つ（`Path(roundedRect:)` のままだと SwiftUI が専用の描き方で線を引き、1 倍で Chrome より線が重くなった）。
 - 描き方 `InkuIcon`：`Canvas` 1 つでレイヤーを順に描く（SVG と同じく要素ごとに塗り、次に線。塗りと線を両方持ち濃さもある要素だけは 1 つの層にまとめて濃さを掛ける。今の 105 形には無い）。大きさは 16 × 文字の倍率（`inkuTextScale`）、22 の形（`InkuIcon(heading:)`、Web の `heading`）は 22 × 同じ倍率。線の既定は 16 が 1.4、22 が 2（Web の各 svg の値）で、倍率と同じ比で太る。端と継ぎ目は round、点線は奇数の並びを 2 回繋ぐ（SVG と同じ）。`currentColor` は `Canvas` の `.foreground` で、置かれた所の前景の色（`.secondary`・`.tertiary`・accent・無効のボタン）を `Shape` の重ねと同じに継ぐ（2026-12-07 に明暗で画素を比べて一致。差は 1/255 以下）。`InkuIcon` の側で `.foregroundStyle` を付け直さない（付けると primary に固まる）。固定色（ロゴの `#c44536`）はそのまま。
 - 薄い色：`InkuIcon(name:dim: true)` は Web の `.dim`（`color-mix(in srgb, var(--fg2) 50%, var(--fg3))`）。Swift の fg2・fg3 に当たる secondary と tertiary の文字の色の半々を、見た目（明暗）ごとに作る `InkuColor.iconDim`。macOS は明るい時に黒の 0.378（白地で #9f9f9f、2.66:1）、暗い時に白の 0.398（#1e1e1e の地で #787878、3.75:1）。iOS は (60, 60, 67) と (235, 235, 245) の 0.45。Web の dim は明るいテーマで 4.49:1 あり、明るい時の Swift の半々は Web が理由に書く 3:1 に届かない。どこで使うかは後の段で決める。

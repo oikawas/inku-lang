@@ -56,11 +56,11 @@ test('T-1003  a running tab shows its run by the moving line alone, still under 
 	// line under the tab travels back and forth, and stands lit when the OS
 	// asks for reduced motion.
 	assert.doesNotMatch(PANEL, /tab-running-dot/);
-	// It rests a moment at each end (2026-12-09, halved the same day): 1.275s =
-	// 0.0375s hold + 1.2s ease-in-out travel + 0.0375s hold, and alternate
-	// joins the two holds into 0.075s.
-	assert.match(PANEL, /animation: tabrun 1\.275s linear infinite alternate/);
-	assert.match(PANEL, /0%, 2\.941% \{ background-position: -33\.3333% 0; animation-timing-function: ease-in-out; \}/);
-	assert.match(PANEL, /97\.059%, 100% \{ background-position: 133\.3333% 0; animation-timing-function: linear; \}/);
+	// It rests a moment at each end (2026-12-09; later that day 1.5x faster and
+	// the hold halved again): 0.8375s = 0.01875s hold + 0.8s ease-in-out travel
+	// + 0.01875s hold, and alternate joins the two holds into 0.0375s.
+	assert.match(PANEL, /animation: tabrun 0\.8375s linear infinite alternate/);
+	assert.match(PANEL, /0%, 2\.239% \{ background-position: -33\.3333% 0; animation-timing-function: ease-in-out; \}/);
+	assert.match(PANEL, /97\.761%, 100% \{ background-position: 133\.3333% 0; animation-timing-function: linear; \}/);
 	assert.match(PANEL, /@media \(prefers-reduced-motion: reduce\) \{\s*\.panel-tab\.running::before \{ background: var\(--accent\); animation: none; \}/);
 });

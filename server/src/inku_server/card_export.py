@@ -76,6 +76,10 @@ def card_size(
     return width, height
 
 
+_MAX_CARD_RASTER_DIM = 8192
+_MAX_CARD_RASTER_PIXELS = 16_777_216
+
+
 def build_card(
     svg: str,
     *,
@@ -89,5 +93,8 @@ def build_card(
     """Compose the card and rasterize it at its own or a chosen height."""
     document, width, height = _compose(svg, headnote=headnote, seal=seal, title=title, date=date, model=model)
     if pixel_height is not None:
+        derived_width = max(1, round(width * pixel_height / height))
+        if derived_width > _MAX_CARD_RASTER_DIM or derived_width * pixel_height > _MAX_CARD_RASTER_PIXELS:
+            raise ValueError(f"card raster size {derived_width}x{pixel_height} exceeds limit")
         return svg_to_png(document, width=None, height=pixel_height, font_files=[str(FONT_PATH)])
     return svg_to_png(document, width=width, height=height, font_files=[str(FONT_PATH)])

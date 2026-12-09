@@ -3790,6 +3790,9 @@ def command_export_card(args: argparse.Namespace) -> int:
             "id": item["id"],
             "hash": _history_hash_label(item),
             "seal": not args.no_seal,
+            "include_title": bool(getattr(args, "include_title", False)),
+            "include_date": bool(getattr(args, "include_date", False)),
+            "include_model": bool(getattr(args, "include_model", False)),
             "path": str(out),
             "bytes": len(raw),
         }

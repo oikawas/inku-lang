@@ -11,16 +11,22 @@ const WORK_TO_PLATE: f64 = 28.0;
 const PLATE_PAD_TOP: f64 = 28.0;
 const PLATE_PAD_BOTTOM: f64 = 28.0;
 const TITLE_SIZE: f64 = 23.0;
+const TITLE_LETTER_SPACING: f64 = 0.4;
 const TITLE_LINE_HEIGHT: f64 = 32.0;
 const TITLE_MAX_LINES: usize = 2;
 const TITLE_TO_BODY_GAP: f64 = 8.0;
 const HEADNOTE_SIZE: f64 = 19.5;
+const HEADNOTE_LETTER_SPACING: f64 = 0.2;
 const HEADNOTE_LINE_HEIGHT: f64 = 32.0;
 const TEXT_TO_FOOTER_GAP: f64 = 22.0;
 const META_SIZE: f64 = 12.5;
+const META_LETTER_SPACING: f64 = 0.7;
 const FOOTER_ROW: f64 = 24.0;
 const SEAL_SIZE: f64 = 13.5;
 const LOGO_SIZE: f64 = 18.0;
+const META_TO_SEAL_GAP: f64 = 16.0;
+const MIN_ASPECT: f64 = 1.0 / 3.0;
+const MAX_ASPECT: f64 = 4.0;
 
 /// Official 5x5 inku mosaic logo tiles: `(row, col, hex_fill)`.
 const INKU_LOGO_TILES: [(usize, usize, &str); 15] = [
@@ -41,8 +47,7 @@ const INKU_LOGO_TILES: [(usize, usize, &str); 15] = [
     (4, 3, "#2c3e91"),
 ];
 
-static ROOT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^\s*(?:<\?xml[^>]*\?>\s*)?<svg\b([^>]*)>").unwrap());
+static ROOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<svg\b([^>]*)>").unwrap());
 static VIEWBOX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?i)\bviewBox\s*=\s*"([^"]*)""#).unwrap());
 static SVG_WIDTH: LazyLock<Regex> =
@@ -65,7 +70,7 @@ fn work_viewbox(svg: &str) -> Result<(String, f64), String> {
             let parsed: Result<Vec<f64>, _> = parts.iter().map(|p| p.parse()).collect();
             if let Ok(numbers) = parsed {
                 let (w, h) = (numbers[2], numbers[3]);
-                if w > 0.0 && h > 0.0 {
+                if numbers.iter().all(|n| n.is_finite()) && w > 0.0 && h > 0.0 {
                     return Ok((value.into(), w / h));
                 }
             }
@@ -76,7 +81,7 @@ fn work_viewbox(svg: &str) -> Result<(String, f64), String> {
     if let (Some(width), Some(height)) = (width, height) {
         let w: f64 = width.as_str().parse().map_err(|_| "invalid work width")?;
         let h: f64 = height.as_str().parse().map_err(|_| "invalid work height")?;
-        if w > 0.0 && h > 0.0 {
+        if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 {
             return Ok((format!("0 0 {} {}", width.as_str(), height.as_str()), w / h));
         }
     }
@@ -91,8 +96,20 @@ fn work_body(svg: &str) -> &str {
     body.rfind("</svg>").map_or(body, |end| &body[..end])
 }
 
+fn is_valid_xml_char(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x09 | 0x0A | 0x0D | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF
+    )
+}
+
+fn sanitize_xml_text(text: &str) -> String {
+    text.chars().filter(|&ch| is_valid_xml_char(ch)).collect()
+}
+
 fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
+    sanitize_xml_text(text)
+        .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
 }
@@ -126,32 +143,56 @@ fn compose(
     model: &str,
 ) -> Result<(String, i64, i64), String> {
     let content_width = (WIDTH - MARGIN_X * 2) as f64;
-    let title_clean = title.trim();
+    let title_clean = sanitize_xml_text(title);
+    let title_clean = title_clean.trim();
     let title_lines = if title_clean.is_empty() {
         Vec::new()
     } else {
         inku_pipeline::card_headnote::headnote_lines(
             title_clean,
-            content_width / TITLE_SIZE,
+            content_width / (TITLE_SIZE + TITLE_LETTER_SPACING),
             TITLE_MAX_LINES,
         )
         .0
     };
+    let headnote_clean = sanitize_xml_text(headnote);
     let body_max_lines = if title_lines.is_empty() { 6 } else { 5 };
     let (body_lines, _) = inku_pipeline::card_headnote::headnote_lines(
-        headnote,
-        content_width / HEADNOTE_SIZE,
+        &headnote_clean,
+        content_width / (HEADNOTE_SIZE + HEADNOTE_LETTER_SPACING),
         body_max_lines,
     );
 
-    let meta_parts: Vec<&str> = [date.trim(), model.trim()]
+    let date_clean = sanitize_xml_text(date);
+    let model_clean = sanitize_xml_text(model);
+    let meta_parts: Vec<&str> = [date_clean.trim(), model_clean.trim()]
         .into_iter()
         .filter(|s| !s.is_empty())
         .collect();
-    let meta_text = meta_parts.join("  ·  ");
+    let meta_raw = meta_parts.join("  ·  ");
+    let sx = (WIDTH - MARGIN_X) as f64;
+    let logo_x = sx - 52.0 - LOGO_SIZE;
+    let meta_avail_width = if seal {
+        (logo_x - META_TO_SEAL_GAP - MARGIN_X as f64).max(META_SIZE)
+    } else {
+        content_width
+    };
+    let meta_text = if meta_raw.is_empty() {
+        String::new()
+    } else {
+        inku_pipeline::card_headnote::headnote_lines(
+            &meta_raw,
+            meta_avail_width / (META_SIZE + META_LETTER_SPACING),
+            1,
+        )
+        .0
+        .into_iter()
+        .next()
+        .unwrap_or_default()
+    };
 
     let (viewbox, aspect) = work_viewbox(svg)?;
-    let fitted_height = content_width / aspect.max(1.0 / 3.0);
+    let fitted_height = content_width / aspect.clamp(MIN_ASPECT, MAX_ASPECT);
 
     let has_text = !title_lines.is_empty() || !body_lines.is_empty();
     let has_footer = seal || !meta_text.is_empty();
@@ -199,8 +240,6 @@ fn compose(
                 ));
             }
             if seal {
-                let sx = (WIDTH - MARGIN_X) as f64;
-                let logo_x = sx - 52.0 - LOGO_SIZE;
                 let logo_y = footer_baseline - 13.5;
                 elements.push_str("<g id=\"inku_card_seal\">");
                 push_inku_logo(&mut elements, logo_x, logo_y, LOGO_SIZE);

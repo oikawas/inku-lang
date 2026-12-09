@@ -149,6 +149,21 @@ def test_t2_optional_title_date_and_model_render_when_requested():
     assert found["inku_card_meta"].text == "2026.12.09  ·  claude-sonnet-4"
 
 
+def test_t2_card_date_and_model_label_helpers():
+    from inku_server.api_core.routers.history import _card_date_label, _card_model_label
+
+    assert _card_date_label("2026-12-09T01:30:00+09:00") == "2026.12.08"
+    assert _card_date_label("2026-12-09T12:00:00Z") == "2026.12.09"
+    assert _card_date_label("abcd-ef-gh") == ""
+    assert _card_date_label(0) == ""
+    assert _card_date_label(-100) == ""
+    assert _card_date_label(1796800000000) == "2026.12.09"
+    assert _card_model_label({"stage2_model": "   ", "stage1_model": "openai:gpt-5"}) == "gpt-5"
+    assert _card_model_label({"stage2_model": "llama3:8b"}) == "llama3:8b"
+    assert _card_model_label({"stage2_model": "gemini:gemma-4-31b-it"}) == "gemma-4-31b-it"
+    assert _card_model_label({"stage2_model": "openai:", "stage1_model": "claude-sonnet-4"}) == "openai:"
+
+
 # --- T-3: the seal comes off -------------------------------------------------
 
 

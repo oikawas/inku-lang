@@ -305,13 +305,26 @@ public enum ExportService {
         return formatter.string(from: Date(timeIntervalSince1970: seconds))
     }
 
+    private static let knownModelProviders: Set<String> = [
+        "anthropic", "azure", "bedrock", "cohere", "deepseek", "fireworks",
+        "gemini", "google", "groq", "local", "mistral", "mlx", "nvidia",
+        "ollama", "openai", "openrouter", "together", "vertex", "xai"
+    ]
+
     private static func cardModelLabel(_ work: SavedWork) -> String {
-        let raw = (work.stage2Model?.isEmpty == false ? work.stage2Model : work.stage1Model) ?? ""
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let colon = trimmed.firstIndex(of: ":") {
-            return String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        for candidate in [work.stage2Model, work.stage1Model] {
+            let trimmed = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            if let colon = trimmed.firstIndex(of: ":") {
+                let prefix = String(trimmed[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                let suffix = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if knownModelProviders.contains(prefix), !suffix.isEmpty {
+                    return suffix
+                }
+            }
+            return trimmed
         }
-        return trimmed
+        return ""
     }
 
     static func cardImage(source: ExportSource, options: ExportOptions) throws -> CGImage {

@@ -7,6 +7,7 @@ import base64
 from copy import deepcopy
 import hashlib
 import json
+import math
 import re
 from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query, Request, Response, UploadFile
@@ -572,24 +573,71 @@ def api_history_export_animation(
     )
 
 
+_KNOWN_MODEL_PROVIDERS = frozenset(
+    {
+        "anthropic",
+        "azure",
+        "bedrock",
+        "cohere",
+        "deepseek",
+        "fireworks",
+        "gemini",
+        "google",
+        "groq",
+        "local",
+        "mistral",
+        "mlx",
+        "nvidia",
+        "ollama",
+        "openai",
+        "openrouter",
+        "together",
+        "vertex",
+        "xai",
+    }
+)
+
+
 def _card_date_label(raw: Any) -> str:
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        if not math.isfinite(raw) or raw <= 0:
+            return ""
         secs = raw / 1000.0 if raw > 1e11 else float(raw)
         try:
-            return datetime.fromtimestamp(secs, tz=timezone.utc).strftime("%Y.%m.%d")
+            dt = datetime.fromtimestamp(secs, tz=timezone.utc)
+            return f"{dt.year:04d}.{dt.month:02d}.{dt.day:02d}"
         except (OverflowError, OSError, ValueError):
             return ""
     text = str(raw or "").strip()
-    if len(text) >= 10 and text[4:5] == "-" and text[7:8] == "-":
-        return f"{text[0:4]}.{text[5:7]}.{text[8:10]}"
-    return ""
+    if not text:
+        return ""
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc)
+    return f"{dt.year:04d}.{dt.month:02d}.{dt.day:02d}"
+
+
+def _strip_known_provider(model: str) -> str:
+    trimmed = model.strip()
+    if ":" in trimmed:
+        prefix, suffix = trimmed.split(":", 1)
+        if prefix.strip().lower() in _KNOWN_MODEL_PROVIDERS and suffix.strip():
+            return suffix.strip()
+    return trimmed
 
 
 def _card_model_label(item: dict[str, Any]) -> str:
-    model = str(item.get("stage2_model") or item.get("stage1_model") or "").strip()
-    if ":" in model:
-        model = model.split(":", 1)[1].strip()
-    return model
+    for key in ("stage2_model", "stage1_model"):
+        raw = str(item.get(key) or "").strip()
+        if not raw:
+            continue
+        cleaned = _strip_known_provider(raw)
+        if cleaned:
+            return cleaned
+    return ""
 
 
 @router.post("/api/history/export-card", summary="Export a work as a card")

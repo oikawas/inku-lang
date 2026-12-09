@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tooltipShiftX, visibleSpan } from '$lib/tooltipShift';
+
 	type Props = {
 		text: string;
 		placement?: 'top' | 'bottom' | 'left' | 'right' | 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
@@ -8,11 +10,52 @@
 	};
 
 	let { text, placement = 'top', wide = false, disabled = false, children }: Props = $props();
+
+	let wrapEl: HTMLSpanElement | undefined = $state();
+	let bubbleEl: HTMLSpanElement | undefined = $state();
+	let shiftX = $state(0);
+	let shown = false;
+
+	// A bubble above or below its control can run past the edge of a scrolling
+	// or clipping box (a library card at the end of a row). When it is shown,
+	// slide it sideways just enough to stay inside; the arrow stays on the
+	// control. A bubble that already fits is not moved.
+	function fit() {
+		if (!bubbleEl || placement === 'left' || placement === 'right') return;
+		const rect = bubbleEl.getBoundingClientRect();
+		const bubble = { left: rect.left - shiftX, right: rect.right - shiftX };
+		shiftX = tooltipShiftX(bubble, visibleSpan(bubbleEl));
+	}
+
+	$effect(() => {
+		const wrap = wrapEl;
+		if (!wrap) return;
+		const show = () => { shown = true; fit(); };
+		const hide = () => { shown = false; };
+		wrap.addEventListener('pointerenter', show);
+		wrap.addEventListener('focusin', show);
+		wrap.addEventListener('pointerleave', hide);
+		wrap.addEventListener('focusout', hide);
+		return () => {
+			wrap.removeEventListener('pointerenter', show);
+			wrap.removeEventListener('focusin', show);
+			wrap.removeEventListener('pointerleave', hide);
+			wrap.removeEventListener('focusout', hide);
+		};
+	});
+
+	// The text can change while shown ("Copied"); fit the new width.
+	$effect(() => {
+		void text;
+		if (shown) requestAnimationFrame(fit);
+	});
 </script>
 
-<span class="tooltip-wrap" class:disabled>
+<span class="tooltip-wrap" class:disabled bind:this={wrapEl}>
 	{@render children()}
 	<span
+		bind:this={bubbleEl}
+		style:--tooltip-shift-x={shiftX ? `${shiftX}px` : null}
 		class="tooltip-bubble"
 		class:bottom={placement === 'bottom'}
 		class:left={placement === 'left'}
@@ -68,6 +111,8 @@
 		pointer-events: none;
 		transform: translate(-50%, 2px);
 		transition: opacity 0.12s ease, transform 0.12s ease;
+		/* Set only when the bubble would be clipped at a side; see fit(). */
+		translate: var(--tooltip-shift-x, 0px) 0;
 	}
 	.tooltip-bubble.wide {
 		max-width: min(440px, calc(100vw - 48px));
@@ -81,6 +126,8 @@
 		border: 5px solid transparent;
 		border-top-color: var(--tooltip-bg);
 		transform: translateX(-50%);
+		/* Undo the bubble's shift so the arrow still points at the control. */
+		translate: calc(-1 * var(--tooltip-shift-x, 0px)) 0;
 	}
 
 	.tooltip-bubble.bottom {

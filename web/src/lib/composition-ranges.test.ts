@@ -99,6 +99,7 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 	}
 	aliases['$lib/actions/snapToDevicePixel'] = new URL('./actions/snapToDevicePixel.ts', import.meta.url).href;
 	aliases['$lib/icons/inkuIconShapes'] = new URL('./icons/inkuIconShapes.ts', import.meta.url).href;
+	aliases['$lib/tooltipShift'] = new URL('./tooltipShift.ts', import.meta.url).href;
 	aliases['./InkuIcon.svelte'] = component('./components/InkuIcon.svelte');
 	aliases['./Tooltip.svelte'] = component('./components/Tooltip.svelte');
 	aliases['./SaijikiInline.svelte'] = component('./components/SaijikiInline.svelte');

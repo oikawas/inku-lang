@@ -1676,7 +1676,7 @@ export const ja: LangPack = {
 	historyLoading: '読み込み中',
 	historyRestore: '復元',
 	historyImageHeader: '画像',
-	historyIdHeader: 'ID',
+	historyIdHeader: '作品ID（UUID）',
 	tooltipHistoryThumbsTab: '作品をサムネイルで並べます',
 	tooltipHistoryListTab: 'ID・日時・記述・モデル・SVGサイズ・色カタログを一覧表で見比べます',
 	tooltipHistoryChronological: '系譜をまたいで、新しい順に並べます',

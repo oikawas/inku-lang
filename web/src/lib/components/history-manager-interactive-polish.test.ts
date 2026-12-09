@@ -64,10 +64,22 @@ test('list, thumbnail and preview `#` buttons copy the work UUID with the canvas
 	assert.match(MANAGER, /\{previewItem\.id\.slice\(0, 8\)\}/);
 	assert.doesNotMatch(MANAGER, /previewItem\.render_hash\.slice\(-4\)/);
 	assert.match(MANAGER, /\}, 1200\);/);
+	// The preview's copy button gives the same feedback as `#`: the tooltip
+	// switches to "Copied" and the button takes the marked colours. No native
+	// title, which would show beside the tooltip.
+	const previewHash = MANAGER.slice(MANAGER.indexOf('<dd class="history-preview-hash">'), MANAGER.indexOf('</dd>', MANAGER.indexOf('<dd class="history-preview-hash">')));
+	assert.match(previewHash, /<Tooltip placement="top" text=\{copiedHistoryId === previewItem\.id \? t\(\)\.historyHashCopied : t\(\)\.historyIdCopyTitle\}>/);
+	assert.match(previewHash, /class:marked=\{copiedHistoryId === previewItem\.id\}/);
+	assert.match(previewHash, /aria-label=\{t\(\)\.historyIdCopyTitle\}/);
+	assert.doesNotMatch(previewHash, /<button[^>]*\stitle=/);
+	assert.match(MANAGER, /\.history-preview-copy\.marked \{ border-color: var\(--accent\); background: var\(--accent-light\); color: var\(--accent\); \}/);
+	// The card does not paint-contain, which clipped the `#` tooltip.
+	assert.match(MANAGER, /\.manager-thumb-wrap \{[^}]*contain: layout;/);
+	assert.doesNotMatch(MANAGER, /contain: layout paint/);
 	for (const pack of [JA, EN]) {
 		assert.match(pack, /historyHashCopied:/);
 		assert.match(pack, /historyIdCopyTitle: .*UUID/);
-		assert.match(pack, /historyIdHeader: 'ID'/);
+		assert.match(pack, /historyIdHeader: '(作品ID（UUID）|Work ID \(UUID\))'/);
 	}
 	assert.match(TYPES, /historyHashCopied: string;/);
 	assert.match(TYPES, /historyIdCopyTitle: string;/);

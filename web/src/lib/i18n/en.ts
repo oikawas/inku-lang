@@ -1680,7 +1680,7 @@ export const en: LangPack = {
 	historyLoading: 'Loading',
 	historyRestore: 'Restore',
 	historyImageHeader: 'Work',
-	historyIdHeader: 'ID',
+	historyIdHeader: 'Work ID (UUID)',
 	tooltipHistoryThumbsTab: 'Lay the works out as thumbnails',
 	tooltipHistoryListTab: 'Compare ID, date, description, model, SVG size and colour catalogue in one table',
 	tooltipHistoryChronological: 'Newest first, across every lineage',

@@ -1233,14 +1233,17 @@
 								<dt>{t().historyIdHeader}</dt>
 								<dd class="history-preview-hash">
 									<span title={previewItem.id}>{previewItem.id.slice(0, 8)}</span>
-									<button
-										type="button"
-										title={copiedHistoryId === previewItem.id ? t().historyHashCopied : t().historyIdCopyTitle}
-										aria-label={t().historyIdCopyTitle}
-										onclick={(event) => previewItem && copyWorkId(previewItem, event)}
-									>
-										<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M13 7V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H7"/></svg>
-									</button>
+									<Tooltip placement="top" text={copiedHistoryId === previewItem.id ? t().historyHashCopied : t().historyIdCopyTitle}>
+										<button
+											type="button"
+											class="history-preview-copy"
+											class:marked={copiedHistoryId === previewItem.id}
+											aria-label={t().historyIdCopyTitle}
+											onclick={(event) => previewItem && copyWorkId(previewItem, event)}
+										>
+											<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M13 7V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H7"/></svg>
+										</button>
+									</Tooltip>
 								</dd>
 							</div>
 						{/if}
@@ -1892,7 +1895,10 @@
 	.history-preview-note label { color: var(--fg2); font-size: var(--ui-font-size-12); }
 	.history-preview-note textarea { box-sizing: border-box; width: 100%; min-height: 4.5em; resize: vertical; border: 1px solid var(--border2); border-radius: 5px; padding: 5px 6px; background: var(--bg); color: var(--fg); font: inherit; line-height: 1.35; }
 	.history-preview-note-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-	.history-preview-hash button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--border2); border-radius: var(--btn-sm-radius); background: var(--panel); color: var(--fg); cursor: pointer; }
+	/* The same hover and copied colours as the `#` chip (.hash-chip). */
+	.history-preview-copy { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--border2); border-radius: var(--btn-sm-radius); background: var(--panel); color: var(--fg); cursor: copy; }
+	.history-preview-copy:hover { border-color: var(--accent); color: var(--fg); }
+	.history-preview-copy.marked { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
 	.history-manager-pager {
 		display: flex;
 		align-items: center;
@@ -1928,7 +1934,16 @@
 		background: var(--panel);
 		padding: 5px;
 		transition: border-color 0.12s, box-shadow 0.12s;
-		contain: layout paint;
+		/* Layout only. Paint containment (6ddc8323b, in place of content-visibility)
+		   clipped like overflow: hidden, cutting the `#` button's tooltip at the
+		   card's edges; the thumbnail clips its own image (.thumb). */
+		contain: layout;
+	}
+	/* The card is its own stacking context; lift the one under the pointer or
+	   focus so its tooltip draws over the neighbouring card. */
+	.manager-thumb-wrap:hover,
+	.manager-thumb-wrap:focus-within {
+		z-index: 2;
 	}
 	.manager-thumb-wrap.selected {
 		border-color: var(--accent);

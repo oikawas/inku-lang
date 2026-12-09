@@ -3013,7 +3013,7 @@ private fun CanvasHeroCard(
                                 )
                             }
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = viewModel::enterCanvasPresentationMode) { Text(S.fullScreen) }
+                            TextButton(onClick = viewModel::enterCanvasPresentationMode) { IconBeside("btn-presentation") { Text(S.fullScreen) } }
                         }
                     }
                     // How the work on screen was drawn, between the first row and
@@ -3252,7 +3252,7 @@ private fun CanvasHeroCard(
                         )
                         MiniPill(text = S.generationInfoTitle, onClick = { generationInfoOpen = true })
                     }
-                    MiniPill(text = S.exportButton, onClick = { exportSheetOpen = true })
+                    MiniPill(text = S.exportButton, icon = "btn-export", onClick = { exportSheetOpen = true })
                     // The search over saved works (SPEC 2026-10-17). Its button
                     // was added to `CanvasPanel`, which nothing draws.
                     MiniPill(text = S.search, modifier = Modifier.testTag("CanvasWorkSearchEntry"), onClick = viewModel::openCanvasSearch)
@@ -5123,7 +5123,7 @@ private fun LineageNodeCard(
                         TextButton(
                             onClick = { onWorkActions(item) },
                             modifier = Modifier.size(Dimens.touchTarget).testTag(LINEAGE_MENU_TAG).semantics { contentDescription = actionLabel },
-                        ) { Text("⋯", style = MaterialTheme.typography.titleMedium) }
+                        ) { InkuIcon("btn-more") }
                     }
                 }
                 Column(
@@ -9080,32 +9080,34 @@ private fun PresentationControls(
                 Text(text, color = PresentationControlLabelMuted, style = style, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
             }
             PresentationControlButton(S.canvasNavOlder, icon = "nav-chevron-right", enabled = canGoOlder, onClick = onGoOlder)
-            PresentationControlButton(S.description, selected = captionVisible, enabled = captionEnabled, wide = true, onClick = onToggleCaption)
+            PresentationControlButton(S.description, icon = "btn-caption", selected = captionVisible, enabled = captionEnabled, onClick = onToggleCaption)
             ddl3dLabel?.let { PresentationControlButton(it, selected = it == "2D", onClick = onToggle3d) }
             Box {
-                PresentationControlButton("⋯", onClick = { menuOpen = true })
+                PresentationControlButton(S.libraryMenuDescription, icon = "btn-more", onClick = { menuOpen = true })
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     if (canOpenLineage) {
                         val entry = rememberLineageEntryText(lineageHistoryId.takeIf { menuOpen }, viewModel)
                         LineageEntryTooltip(entry.tooltip) {
                             DropdownMenuItem(
                                 text = { Text(entry.label) },
+                                leadingIcon = { InkuIconSlot(null) },
                                 modifier = Modifier.testTag(WORK_LINEAGE_ENTRY_TAG),
                                 onClick = { menuOpen = false; onOpenLineage() },
                             )
                         }
                     }
-                    if (canEdit) DropdownMenuItem(text = { Text(S.reviseWork) }, onClick = { menuOpen = false; onEdit() })
-                    onExport?.let { open -> DropdownMenuItem(text = { Text(S.exportButton) }, onClick = { menuOpen = false; open() }) }
-                    onGenerationInfo?.let { open -> DropdownMenuItem(text = { Text(S.generationInfoTitle) }, onClick = { menuOpen = false; open() }) }
+                    if (canEdit) DropdownMenuItem(text = { Text(S.reviseWork) }, leadingIcon = { InkuIconSlot(null) }, onClick = { menuOpen = false; onEdit() })
+                    onExport?.let { open -> DropdownMenuItem(text = { Text(S.exportButton) }, leadingIcon = { InkuIconSlot("btn-export") }, onClick = { menuOpen = false; open() }) }
+                    onGenerationInfo?.let { open -> DropdownMenuItem(text = { Text(S.generationInfoTitle) }, leadingIcon = { InkuIconSlot(null) }, onClick = { menuOpen = false; open() }) }
                     DropdownMenuItem(
                         text = { InkuIcon(if (starred) "btn-star-filled" else "btn-star", contentDescription = S.libraryStarred) },
+                        leadingIcon = { InkuIconSlot(null) },
                         modifier = Modifier.semantics { selected = starred },
                         enabled = canToggleStar,
                         onClick = { menuOpen = false; onToggleStar() },
                     )
-                    DropdownMenuItem(text = { Text(S.latest) }, enabled = canGoLatest, onClick = { menuOpen = false; onGoLatest() })
-                    DropdownMenuItem(text = { Text("${zoomPercent}%") }, enabled = zoomPercent != (CANVAS_FIT_ZOOM * 100).toInt(), onClick = { menuOpen = false; onResetZoom() })
+                    DropdownMenuItem(text = { Text(S.latest) }, leadingIcon = { InkuIconSlot(null) }, enabled = canGoLatest, onClick = { menuOpen = false; onGoLatest() })
+                    DropdownMenuItem(text = { Text("${zoomPercent}%") }, leadingIcon = { InkuIconSlot(null) }, enabled = zoomPercent != (CANVAS_FIT_ZOOM * 100).toInt(), onClick = { menuOpen = false; onResetZoom() })
                 }
             }
         }

@@ -64,3 +64,23 @@ struct PhoneViewingPermissions {
     var canBrowse: Bool { !browsingLocked && !trashed }
     var canWrite: Bool { !browsingLocked && !writingLocked && !trashed }
 }
+
+/// The items of the iPhone viewer's "…" menu, in order (2026-12-09 A2). The caption's display moved to Settings →
+/// Display and controls; "Work info" folded into the generation information's details; the instructions lead.
+enum PhoneViewerMenuItem: Equatable {
+    case instructions, generationInformation, lineage, openInCreation, export, copyImage, revisionMark, copyID, newest, oldest, trash
+
+    /// A work without instructions (none saved, or only blanks) has no instructions item; one in the trash has no
+    /// "move to trash".
+    static func items(instructions: String?, inTrash: Bool) -> [PhoneViewerMenuItem] {
+        var items: [PhoneViewerMenuItem] = []
+        if hasInstructions(instructions) { items.append(.instructions) }
+        items += [.generationInformation, .lineage, .openInCreation, .export, .copyImage, .revisionMark, .copyID, .newest, .oldest]
+        if !inTrash { items.append(.trash) }
+        return items
+    }
+
+    static func hasInstructions(_ text: String?) -> Bool {
+        !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}

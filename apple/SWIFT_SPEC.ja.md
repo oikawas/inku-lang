@@ -1,3 +1,18 @@
+## 2026-12-09 iPhone の UI の改良 段 A：ホームの上の帯・作品のメニュー・生成情報の JSON
+
+作者の指示（12-09「iosのUIを使いやすく、細かく改良していく」）と選択UIの答えに沿った。計画は internal の swift-task の iphone-ui-polish-20261209（段 A）。系譜（段 B）は別。
+
+- ホームの上の帯（`LibraryView.phoneHeaderContents`）：左の「すべて／スター」の後、右端に「絞り込み」・「新規作成」・「…」・設定の 4 つ（各 44 × 44、間 0）。前は帯を `fixedSize` で詰めて左に寄せていたので、右端に届いていなかった。今は `ViewThatFits` が理想の幅で横か縦を選び、選んだ方が幅いっぱいに広がる（横は間の Spacer、縦はアイコンの行を `.trailing`）。字が大きい時（縦の並び）もアイコンの行は右に寄る。「すべて／スター」の幅の下限は 180 から 150 にした（4 つが横に収まるように）。
+  - 絞り込み（`phoneFilterMenu`）：SF の `line.3.horizontal.decrease.circle`。読み上げの名は Web の `historyFilterLabel`（「絞り込み」／Filters）。前の「…」から件数の見出しの節（推敲マークのみ・モデル）、順序、まとめ方、並べ方（記述ごとの時）、表示形式を移した。推敲マークのみかモデルで絞っている間は `.fill`（`LibraryModel.filterMenuNarrows`。スター・順序・まとめ方・表示形式は入れない）。
+  - 新規作成：Web の `btn-new`（InkuIcon）と `clearInputBtn`（「新規作成」／New）。押すと Mac の ⌘N と同じ `performCommand(.newWork)`（`completeNewWork`：制作の欄と出力を空にし、バッチを再開できる時は同じ確かめ、制作の頁へ移る）。`canUseWork` でない時は押せない（`phoneNewWorkEnabled`）。
+  - 「…」（`phoneActionsMenu`、読み上げ「ライブラリの操作」）：選択・ごみ箱・作品パックを取り込む・更新。
+- 作品の画面のメニュー（`PhoneWorkViewer.menu`、画の長押しも同じ）：項目と順は `PhoneViewerMenuItem.items`。詞書の節（表示・書字方向・表示位置）と「作品情報」を外し、先頭に「指示書（正規化DDL）」（Web の `ddlLabel`）を置いた。指示書が無い・空白だけの作品では出さない。開くと `PhoneWorkInstructions`（sheet）：作品の `ddl` の全文を等幅 13、行の高さ 1.5、折り返しで、制作の DDL 欄と同じ色付け（`DdlHighlighter`）の読むだけの `InkuTextEditor` に出す。範囲を選べ、右上のボタンで全文をコピーする（`promptCopy`／`promptCopied` を 1.2 秒）。編集は今までどおり制作で行う。
+  - 作品情報の欄（作成日時・モデル・色カタログ・キャンバス・秒数・SVG サイズ・描画版・世代・ID・コメント）は全て生成情報の「詳細」にある（作成日・指示書のモデル／補完のモデル・色カタログ・キャンバス・処理時間・SVG サイズ・Render engine version・世代・作品UUID・作品へのコメント）ので、足した欄は無い。書式は詳細の物（ID は全桁、SVG サイズは ByteCountFormatter、日時は秒まで）。ライブラリの一覧の長押しのメニューの「作品情報」（`PhoneWorkMenu`）は段 A の外なので残し、`PhoneWorkInformation` も残る。
+- 設定の「表示と操作」の詞書の節（`captionPositionSettings`、見出しは今までどおり `settingsCaptionPosition`）：先頭に「作品に詞書きを表示」と「縦書き」の切り替えを足し、その後に表示位置の説明と選びを置く。`.native`（iOS補助・macOS補助）の頁の同じ 2 つは外した。値は今までどおり `interface.json` の `captionVisible`・`captionVertical`・`captionPosition`。Mac と iPad も同じ設定の画面なので同じに替わる。Mac・iPad のキャンバスの上の詞書のボタンは変えない。
+- 生成情報の JSON タブ（`CreationWorkInfoView.score`）：iOS で長い Score が空になっていた。原因は、Score の全文を 1 つの選べる `Text` にして 2 方向の `ScrollView` に置いていたこと。iPhone のシミュレータで、本番の写しの最も長い Score と同じ長さ（整形して 5,531 行）の作品では、本文の `Text` が 576.7 × 118,298 pt（3 倍の画素で約 1,730 × 354,900）になり、iOS は何も描かなかった。同じ高さで細い行番号の列は描かれた。695 行（14,861 pt）と短い作品は描かれた。iOS（iPad も）は `ScoreLinesView` で 1 行を 1 つの行（行番号と色付けした行）にし、`LazyVStack` で画面の近くの行だけを描く。行の幅は最も桁の多い行（CJK などの広い字は 2 と数える、`ScoreDisplay.widestLine`）を隠して 1 度置いて決める。行の間は上下 2（両端 12）で、Mac の `lineSpacing(4)` と `padding(12)` に合わせた。色付けは `JSONHighlight.attributedLine`（全文の色付けと同じ字の範囲・色）。長押しの選びは行ごとになり、全文は上の「コピー」で取る。Mac は今までどおり 1 つの `Text`（コードは `#else` の同じ物）。
+  - 生成情報のコピーのボタン（JSON・プロンプト・UUID・rh）が iOS で何もしなかった（`InkuPasteboard.copy(text:includingIOS: false)`）のを、iOS でも `UIPasteboard` に書くようにした。行ごとの描画で長押しの選びが 1 行になるので、全文を取る道として要る。
+- 確かめ：`PhoneUIPolishTests`（絞り込みの塗り、メニューの項目と順、指示書の無い作品とごみ箱、詞書の 3 つの値の `interface.json` の往復）、`ScoreDisplayTests.testScoreLinesMatchTheWholeColouring`（行ごとの色付けをつなぐと全文の色付けと同じ、最も広い行）、iPhone 18 Pro のシミュレータの画（新しく作った作品パックの695 行と 5,531 行の Score の作品で、直す前と後）、macOS と iOS の Debug build、docs-gate。
+
 ## 2026-12-09 provider の HTTP の失敗の状態と断りの文を core に渡す（I-759）
 
 Server の `pipeline_provider.py`（`http_failure_message`、product `cacf1b7b3`）に揃えた。計画は internal の swift-task の i759-http-failure-20261209。

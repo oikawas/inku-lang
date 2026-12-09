@@ -5,7 +5,8 @@ On iPhone, switch between **Making**, **Library**, and **Settings** with the tab
 ## Library
 
 - Use **All** and **Starred** to switch between all works and works you have starred. Tap a work to open the viewer.
-- The **⋯** menu at the top right includes **Select**, **Revision**, **Order**, **Group by**, **Display**, **Trash**, **Import work pack**, and **Refresh**.
+- At the top right are **Filters** (the funnel), **New** (+), **⋯**, and the Settings gear. **Filters** holds **Revision**, **Model**, **Order**, **Group by**, and **Display**; the funnel is filled while **Revision** or **Model** narrows the works. **⋯** holds **Select**, **Trash**, **Import work pack**, and **Refresh**.
+- **New** empties the Making fields and output and opens the Making page (as ⌘N does on the Mac; when a paused batch can still resume, you are asked first). It is unavailable while drawing.
 - Pull the works down to reveal search. Tap the gear at the top right to open Settings.
 - Works appear as square thumbnails in three columns, newest first by default, and more load as you scroll down. Stars and refinement marks show at the lower left, and a check mark at the upper right shows a selected work. Tap a work to open the viewer, or long-press it for the work menu. When **Display** is set to **List**, each work is one row.
 
@@ -25,7 +26,7 @@ To draw from a photo, tap the camera button beside the description field at the 
 - When zoomed out, swipe left or right to page through works, or swipe down to close the viewer. Pinch to zoom. Tap once to toggle the controls. Double-tap the picture to switch to 3D when available.
 - In 3D view, double-tap the picture or tap **Return to 2D** at the top to go back to 2D.
 - Use the controls below the work to star it, **Refine** it, or **Share** it.
-- The **⋯** menu opens **Work details** and comments, Lineage, **Open in Paint**, **Export**, caption settings, and Trash actions. The comment’s **Save** button is below the comment field in **Work details**.
+- The **⋯** menu opens **Instructions (normalized DDL)**, **Provenance**, Lineage, **Open in Paint**, **Export**, and Trash actions. **Instructions (normalized DDL)** shows the work’s full instructions, which you can select or copy all at once with the button at the top right (works without instructions do not show it). The work’s facts such as the creation time, models, and ID, and its comment, are in the **Details** tab of **Provenance**; the comment’s **Save** button is below the comment field. Choose the caption’s display, vertical writing, and position in Settings under **Display and operation**.
 
 ## Share
 
@@ -42,7 +43,7 @@ Matching works are skipped, and their stars and comments on the receiving device
 ## Settings
 
 - The top of the list has **UI mode** and **Display mode** (**Standard** or **Detailed**). Each section opens its own page: **Display and operation**, **Making**, **Image**, **Sign in with ChatGPT**, **Export**, **Connections and administration**, **This device**, and **About inku**. In **Detailed** mode, **Extensions and details** also appears. The list ends with **Drawing log** and the build number.
-- Open **Display and operation** to choose **Text size** and the **Mascot shown while drawing**. **Show drawing motion** is on by default. Turn it off to hold the drawing mascot still and show the process rows and finished picture all at once.
+- Open **Display and operation** to choose **Text size**, the caption (showing it on the work, vertical writing, and its position), and the **Mascot shown while drawing**. **Show drawing motion** is on by default. Turn it off to hold the drawing mascot still and show the process rows and finished picture all at once.
 - To draw with a ChatGPT plan, open **Sign in with ChatGPT**. Use **Model settings** to configure connections and models, and the **Describe** and **Picture** sections of **Drawing defaults** to choose the models and settings to draw with.
 - **Database** lets you save a backup or set up automatic backups. The database backup lets you restore works, lineage, and working state. Connection settings and API keys are managed separately.
 

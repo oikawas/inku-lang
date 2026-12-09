@@ -27,7 +27,6 @@ struct PhoneWorkViewer: View {
     let onRun: () -> Void
     let onShare: (SavedWork) -> Void
     let onRefine: (SavedWork) -> Void
-    let onInfo: (SavedWork) -> Void
     let onAction: (SavedWork, String) -> Void
     let onLineage: (SavedWork) -> Void
     let onCreate: (SavedWork) -> Void
@@ -45,6 +44,8 @@ struct PhoneWorkViewer: View {
     @State private var bottomHeight: CGFloat = 58
     /// The creation tabs' "系譜 最大-今", read for the work on view.
     @State private var lineageDepth: (nodeID: String, depth: LineageDepth)?
+    @State private var instructionsShown = false
+    @Environment(\.inkuTextScale) private var textScale
     private var display: DisplaySettings { model.display }
     private var starred: Bool { starOverride ?? model.library.works.first(where: { $0.id == work.id })?.starred ?? work.starred }
     private var permissions: PhoneViewingPermissions {
@@ -108,6 +109,9 @@ struct PhoneWorkViewer: View {
         .onPreferenceChange(PhoneViewerBottomHeight.self) { if $0 > 0 { bottomHeight = $0 } }
         .onChange(of: work.id) { _, _ in viewport = CanvasViewport(); threeDimensional = false; starOverride = nil }
         .onAppear { overlayVisible = initialControls }
+        .sheet(isPresented: $instructionsShown) {
+            PhoneWorkInstructions(model: model, work: work).environment(model.display).inkuPhoneFrontText(true, textScale: textScale)
+        }
         .task(id: work.id) { await model.loadWorkActionState(work) }
         .task(id: LineageDepthKey(nodeID: work.lineageNodeID, revision: model.library.mutationRevision(for: work.id))) {
             lineageDepth = nil
@@ -202,28 +206,67 @@ struct PhoneWorkViewer: View {
         }
     }
 
+    /// 2026-12-09 A2: the items and their order are `PhoneViewerMenuItem.items`.
     @ViewBuilder private var menu: some View {
-        Section(display.label("詞書", "Caption")) {
-            Toggle(display.webCopy("canvasCaptionToggle", "詞書の表示"), isOn: Bindable(display).preferences.captionVisible)
-            Toggle(display.webCopy("canvasCaptionWritingMode", "詞書の書字方向"), isOn: Bindable(display).preferences.captionVertical)
-            Menu(display.webCopy("settingsCaptionPosition", "詞書の表示位置")) {
-                Picker(display.webCopy("settingsCaptionPosition", "詞書の表示位置"), selection: Bindable(display).preferences.captionPosition) {
-                    Text(display.localized("左")).tag("left")
-                    Text(display.localized("右")).tag("right")
-                }
-            }
+        ForEach(PhoneViewerMenuItem.items(instructions: work.ddl, inTrash: isTrash), id: \.self) { item in menuItem(item) }
+    }
+
+    @ViewBuilder private func menuItem(_ item: PhoneViewerMenuItem) -> some View {
+        switch item {
+        case .instructions: Button(display.webCopy("ddlLabel", "指示書（正規化DDL）")) { instructionsShown = true }
+        case .generationInformation:
+            Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked || work.trashed)
+        case .lineage:
+            Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
+        case .openInCreation: Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)
+        case .export: SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { onAction(work, $0) }.disabled(!permissions.canWrite)
+        case .copyImage: Button(display.localized("クリップボードにコピー")) { Task { await model.copyImage(work: work) } }.disabled(!permissions.canWrite)
+        case .revisionMark:
+            Button(display.localized("推敲の印")) { Task { await model.library.toggleRevision(work) } }.disabled(!permissions.canWrite || model.library.mutating)
+        case .copyID: Button(display.label("作品 UUID をコピー", "Copy work UUID")) { model.library.copyHash(work.id) }
+        case .newest: Button(display.localized("最新へ"), action: onFirst)
+        case .oldest: Button(display.localized("最古へ"), action: onLast)
+        case .trash: Button(display.localized("ごみ箱へ"), role: .destructive) { onDelete(work, false) }.disabled(!permissions.canWrite)
         }
-        Button(display.webCopy("historyPreviewDetails", "作品情報")) { onInfo(work) }
-        Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked || work.trashed)
-        Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
-        Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)
-        SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { onAction(work, $0) }.disabled(!permissions.canWrite)
-        Button(display.localized("クリップボードにコピー")) { Task { await model.copyImage(work: work) } }.disabled(!permissions.canWrite)
-        Button(display.localized("推敲の印")) { Task { await model.library.toggleRevision(work) } }.disabled(!permissions.canWrite || model.library.mutating)
-        Button(display.label("作品 UUID をコピー", "Copy work UUID")) { model.library.copyHash(work.id) }
-        Button(display.localized("最新へ"), action: onFirst)
-        Button(display.localized("最古へ"), action: onLast)
-        if !isTrash { Button(display.localized("ごみ箱へ"), role: .destructive) { onDelete(work, false) }.disabled(!permissions.canWrite) }
+    }
+}
+
+/// The viewer's instructions (2026-12-09 A2): the work's saved DDL in full, monospaced and coloured as in the DDL
+/// editor, selectable, with a button that copies all of it. Read-only: editing stays in Create.
+@MainActor
+struct PhoneWorkInstructions: View {
+    let model: AppModel
+    let work: SavedWork
+    @State private var copied = false
+    @Environment(\.dismiss) private var dismiss
+    private var display: DisplaySettings { model.display }
+    private var text: String { work.ddl ?? "" }
+
+    var body: some View {
+        NavigationStack {
+            InkuTextEditor(text: .constant(text), isEditable: false, accessibilityLabel: display.webCopy("ddlLabel", "指示書（正規化DDL）"),
+                           style: InkuEditorStyle(fontSize: 13, monospaced: true, lineHeightMultiple: 1.5, wraps: true, lineNumbers: false,
+                                                  inset: CGSize(width: 12, height: 12), drawsBackground: false),
+                           marks: { [highlighter = model.ddlHighlighter] in highlighter.marks($0) },
+                           marksKey: .ddl(model.ddlHighlighter, [], text))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(display.webCopy("ddlLabel", "指示書（正規化DDL）"))
+                .inkuInlineNavigationTitle()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(display.localized("閉じる")) { dismiss() } }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            guard InkuPasteboard.copy(text: text) else { return }
+                            copied = true
+                            // OutputTabsContent.svelte `copyPrompt`: "copied" for 1.2 s.
+                            Task { @MainActor in try? await Task.sleep(for: .milliseconds(1200)); copied = false }
+                        } label: {
+                            Label(display.webCopy(copied ? "promptCopied" : "promptCopy", copied ? "コピーしました" : "コピー"), systemImage: "doc.on.doc")
+                                .labelStyle(.titleAndIcon)
+                        }
+                    }
+                }
+        }
     }
 }
 

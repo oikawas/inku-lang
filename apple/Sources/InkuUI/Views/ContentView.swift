@@ -355,7 +355,10 @@ public struct ContentView: View {
                             automation.selectInputTab("description", app: model)
                             showCreation(tab: "artwork")
                         },
-                        onPhoneSettings: { openSettings(nil) }, phoneRunStatus: automation.running ? automation.status : model.status, phoneScrollToTopRevision: workPackRevision,
+                        onPhoneSettings: { openSettings(nil) },
+                        // 2026-12-09 A1: the Mac's ⌘N (`performCommand(.newWork)`, with its batch confirmation).
+                        onPhoneNewWork: { performCommand(.newWork) }, phoneNewWorkEnabled: canUseWork,
+                        phoneRunStatus: automation.running ? automation.status : model.status, phoneScrollToTopRevision: workPackRevision,
                         phoneSavedWork: phoneViewingEvents.savedWork,
                         phoneRefinementResult: phoneRefinementResult ?? phoneViewingEvents.refinementWork,
                         onPhoneViewerAction: { work, action in

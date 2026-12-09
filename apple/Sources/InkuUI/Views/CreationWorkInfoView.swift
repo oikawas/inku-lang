@@ -132,7 +132,11 @@ struct CreationWorkInfoView: View {
     }
 
     private func ensureScoreHighlight() {
+        #if os(iOS)
+        scoreDisplay.prepare(dark: colorScheme == .dark, byLine: true)
+        #else
         scoreDisplay.prepare(dark: colorScheme == .dark)
+        #endif
     }
 
     private var absent: String { copy("historyVersionNotRecorded", "記録なし") }
@@ -334,13 +338,17 @@ struct CreationWorkInfoView: View {
     /// OutputTabsContent.svelte `.score-*`: a toolbar on bg2, a line-number gutter on bg2, and Web JSON colors.
     private func score(_ work: SavedWork) -> some View {
         let text = scoreText
-        let count = scoreDisplay.lineCount
         return VStack(spacing: 0) {
             HStack { Spacer(); copyButton(text, id: "score") }.padding(.vertical, 6).padding(.horizontal, 8).background(InkuColor.bg2)
             Rectangle().fill(InkuColor.border).frame(height: 1)
             ScrollView([.horizontal, .vertical]) {
+                #if os(iOS)
+                ScoreLinesView(display: scoreDisplay, dark: colorScheme == .dark)
+                    .inkuFont(12, design: .monospaced)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                #else
                 HStack(alignment: .top, spacing: 0) {
-                    Text((1...max(1, count)).map(String.init).joined(separator: "\n"))
+                    Text((1...max(1, scoreDisplay.lineCount)).map(String.init).joined(separator: "\n"))
                         .monospacedDigit().multilineTextAlignment(.trailing).foregroundStyle(.tertiary)
                         .padding(.vertical, 12).padding(.horizontal, 8).frame(minWidth: 42, alignment: .trailing)
                         .background(InkuColor.bg2)
@@ -350,6 +358,7 @@ struct CreationWorkInfoView: View {
                 }
                 .inkuFont(12, design: .monospaced).lineSpacing(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                #endif
             }
         }
         .background(InkuColor.panel)
@@ -483,7 +492,7 @@ struct CreationWorkInfoView: View {
 
     private func copyButton(_ text: String, id: String) -> some View {
         Button {
-            guard InkuPasteboard.copy(text: text, includingIOS: false) else { return }
+            guard InkuPasteboard.copy(text: text) else { return }
             let token = UUID()
             copyToken = token
             copied = id
@@ -578,20 +587,75 @@ private struct ColorMapParse {
 }
 
 /// The score text, its line count and its JSON colouring for the scheme in use, all made when the text is set.
+/// iOS colours it line by line (`ScoreLinesView`); the Mac keeps the whole text in one `Text`.
 struct ScoreDisplay: Equatable {
     let text: String
-    let lineCount: Int
+    let lines: [String]
+    var lineCount: Int { lines.count }
+    /// The line that sets the width of the iOS rows: the most columns, a CJK or other wide character counting two.
+    let widestLine: String
     private var highlights: [Bool: AttributedString] = [:]
+    private var lineHighlights: [Bool: [AttributedString]] = [:]
 
     init(text: String) {
         self.text = text
-        lineCount = text.components(separatedBy: "\n").count
+        lines = text.components(separatedBy: "\n")
+        widestLine = lines.max { Self.columns($0) < Self.columns($1) } ?? ""
     }
 
-    mutating func prepare(dark: Bool) {
-        if highlights[dark] == nil { highlights[dark] = JSONHighlight.attributed(text, dark: dark) }
+    static func columns(_ line: String) -> Int {
+        line.unicodeScalars.reduce(0) { $0 + ($1.value >= 0x1100 ? 2 : 1) }
+    }
+
+    mutating func prepare(dark: Bool, byLine: Bool = false) {
+        if byLine {
+            if lineHighlights[dark] == nil { lineHighlights[dark] = lines.map { JSONHighlight.attributedLine($0, dark: dark) } }
+        } else if highlights[dark] == nil { highlights[dark] = JSONHighlight.attributed(text, dark: dark) }
     }
 
     /// The colouring for a scheme; plain text only in the instant before `prepare` has run for it.
     func highlighted(dark: Bool) -> AttributedString { highlights[dark] ?? JSONHighlight.attributed(text, dark: dark) }
+
+    /// The colouring of each line; plain lines only in the instant before `prepare(byLine:)` has run for the scheme.
+    func highlightedLines(dark: Bool) -> [AttributedString] { lineHighlights[dark] ?? lines.map { AttributedString($0) } }
+}
+
+/// iOS's score (2026-12-09 A3): one row per line in a lazy stack. One `Text` of a whole long score was laid out as a
+/// single image, which iOS left blank at the production's largest score (a body about 577 × 118,000 points, three
+/// times as many pixels); the line numbers beside it, a narrow column, were still drawn. Rows are drawn only near the
+/// screen. The width is set by the widest line, drawn hidden once; each line can be selected and copied on its own,
+/// and the toolbar's copy takes the whole text.
+struct ScoreLinesView: View {
+    let display: ScoreDisplay
+    let dark: Bool
+
+    var body: some View {
+        let lines = display.highlightedLines(dark: dark)
+        let digits = String(repeating: "0", count: String(max(1, lines.count)).count)
+        return ZStack(alignment: .topLeading) {
+            row(number: digits, digits: digits, line: AttributedString(display.widestLine), top: 12, bottom: 12).hidden()
+                .accessibilityHidden(true)
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(lines.indices, id: \.self) { index in
+                    // `Text.lineSpacing(4)` on the Mac: 2 above and 2 below each row, 12 at the ends.
+                    row(number: String(index + 1), digits: digits, line: lines[index],
+                        top: index == 0 ? 12 : 2, bottom: index == lines.count - 1 ? 12 : 2)
+                }
+            }
+        }
+    }
+
+    private func row(number: String, digits: String, line: AttributedString, top: CGFloat, bottom: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ZStack(alignment: .trailing) { Text(digits).hidden(); Text(number) }
+                .monospacedDigit().foregroundStyle(.tertiary)
+                .padding(.horizontal, 8).frame(minWidth: 42, alignment: .trailing)
+                .padding(.top, top).padding(.bottom, bottom)
+                .background(InkuColor.bg2)
+                .overlay(alignment: .trailing) { Rectangle().fill(InkuColor.border).frame(width: 1) }
+                .accessibilityHidden(true)
+            Text(line).textSelection(.enabled).fixedSize()
+                .padding(.horizontal, 12).padding(.top, top).padding(.bottom, bottom)
+        }
+    }
 }

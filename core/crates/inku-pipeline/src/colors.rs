@@ -1785,10 +1785,11 @@ fn paint_instruction(instruction: &mut Instruction, color: Color) {
 struct LawText {
     name: [&'static str; 2],
     family: [&'static str; 2],
-    source: [&'static str; 2],
     law: [&'static str; 2],
     choose: [&'static str; 2],
-    example: [&'static str; 2],
+    /// None when the law's values take the shape another law's example shows,
+    /// which its `choose` names (2026-12-09 BIII 2-2).
+    example: Option<[&'static str; 2]>,
 }
 
 const RHYTHM: [&str; 2] = ["律動", "rhythm"];
@@ -1818,19 +1819,17 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["交替", "Alternation"],
             family: RHYTHM,
-            source: [
-                "Dow の Repetition・Opposition",
-                "Dow's repetition and opposition",
-            ],
             law: [
-                "列か格子の物に、二つの色を ABAB と交互に巡らせる。",
-                "Two colors take the marks of a row or a grid in turn, ABAB.",
+                "二つの色を ABAB と交互に巡らせる。",
+                "Two colors take the marks in turn, ABAB.",
             ],
             choose: [
-                "列か格子の層と、2色（違う色）。",
+                "列か格子の層と、違う2色。",
                 "A row or grid layer, and two different colors.",
             ],
-            example: both(r#"{"targets":[{"layer":1,"colors":["white","orange"]}]}"#),
+            example: Some(both(
+                r#"{"targets":[{"layer":1,"colors":["white","orange"]}]}"#,
+            )),
         },
     ),
     (
@@ -1838,16 +1837,17 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["一方向の推移", "Gradation in one direction"],
             family: GRADATION,
-            source: ["Dow の Transition", "Dow's transition"],
             law: [
-                "列の物を、一方の端から他方へ、濃さを順に下げる。痕が3つ以上の列に使う。格子・1個の層・一つずつに開いた層には使えない。",
+                "列の物の濃さを、一方の端から他方へ順に下げる。痕が3つ以上の列に使い、格子・1個の層・一つずつに開いた層には使えない。",
                 "The marks of a row lose density in order from one end to the other. A row of three marks or more takes it; a grid, a single mark and a layer opened into marks cannot.",
             ],
             choose: [
                 "列の層ごとに、薄れる向き。",
                 "For each row layer, the direction it fades.",
             ],
-            example: both(r#"{"targets":[{"layer":1,"direction":"bottom_to_top"}]}"#),
+            example: Some(both(
+                r#"{"targets":[{"layer":1,"direction":"bottom_to_top"}]}"#,
+            )),
         },
     ),
     (
@@ -1855,16 +1855,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["中心からの推移", "Gradation from the center"],
             family: GRADATION,
-            source: [
-                "Leonardo『絵画論』の陰影",
-                "Leonardo, Treatise on Painting: shading",
-            ],
             law: [
-                "散らした物か列の物を、中心から外へ薄れさせる。痕が3つ以上の層に使う。",
-                "Scattered marks or the marks of a row fade from the center outward. A layer of three marks or more takes it.",
+                "散らした物か列の物を、中心から外へ薄れさせる。",
+                "Scattered marks or the marks of a row fade from the center outward.",
             ],
-            choose: ["散らす層か列の層。", "A scattered layer or a row layer."],
-            example: both(r#"{"layers":[2]}"#),
+            choose: [
+                "痕が3つ以上の、散らす層か列の層。",
+                "A scattered layer or a row layer of three marks or more.",
+            ],
+            example: Some(both(r#"{"layers":[2]}"#)),
         },
     ),
     (
@@ -1872,19 +1871,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["色の推移", "Color shift"],
             family: GRADATION,
-            source: [
-                "Dow の Transition、Itten の明暗の対比",
-                "Dow's transition; Itten's light-dark contrast",
-            ],
             law: [
-                "列か格子の物の色を、明るさの順に並べた 2〜4 色で、端から端へ段々に移り変わらせる。",
-                "The marks of a row or a grid shift step by step from end to end through two to four colors put in order of lightness.",
+                "列か格子の物の色を、端から端へ段々に移り変わらせる。",
+                "The marks of a row or a grid shift step by step in color from end to end.",
             ],
             choose: [
-                "列か格子の層ごとに、色（2〜4。道具が明るさの順に並べる）。",
-                "For each row or grid layer, its colors (two to four; the tool puts them in order of lightness).",
+                "B11 と同じ形で、列か格子の層ごとに 2〜4 色（道具が明るさの順に並べる）。",
+                "As for B11, for each row or grid layer, two to four colors (the tool puts them in order of lightness).",
             ],
-            example: both(r#"{"targets":[{"layer":1,"colors":["yellow","orange","red"]}]}"#),
+            example: None,
         },
     ),
     (
@@ -1892,19 +1887,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["主調・従調・強調", "Dominant, subordinate and accent"],
             family: SCHEME,
-            source: [
-                "Chevreul『色彩の同時対比の法則』(1839)、Itten『色彩の芸術』(1961)",
-                "Chevreul, The Principles of Harmony and Contrast of Colours (1839); Itten, The Art of Color (1961)",
-            ],
             law: [
                 "地を主調、主調でない層を従調、面積のいちばん小さい層を強調の色にし、地を含めて3色までにする。",
                 "The ground is the dominant color, the layers not in it the subordinate one, and the layer of the smallest area takes the accent color; three colors at most, the ground included.",
             ],
             choose: [
-                "強調の色（各層の色は colors に書く。地を選べる時は、主調にする色を ground に選べる。二つの名が同じ絵具なら一つの色と数える）。",
-                "The accent color (each layer's color goes in colors; when the ground may be chosen, the dominant color may be chosen for it in ground; two names that draw one paint count as one color).",
+                "強調の色 accent（層の色は colors に書く。地を選べる時は、主調の色を ground に選べる）。",
+                "The accent color (accent; the layers' colors go in colors; when the ground may be chosen, the dominant color may be chosen for it in ground).",
             ],
-            example: both(r#"{"accent":"orange"}"#),
+            example: Some(both(r#"{"accent":"orange"}"#)),
         },
     ),
     (
@@ -1912,19 +1903,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["量の対比", "Contrast of extension"],
             family: SCHEME,
-            source: [
-                "Itten の量の対比（Goethe の光の値）",
-                "Itten's contrast of extension (Goethe's light values)",
-            ],
             law: [
-                "色の付いた層の面積を、色の光の値（黄 9・橙 8・赤 6・緑 6・青 4・紫 3）の逆比にする。明るい色ほど小さく。白・黒・灰は数えない。道具が閉じた形の大きさを変える。",
-                "The colored layers' areas follow the inverse of their colors' light values (yellow 9, orange 8, red 6, green 6, blue 4, purple 3): the lighter the color, the smaller. White, black and gray do not count. The tool resizes the closed shapes.",
+                "色の付いた層の面積を、色の光の値（黄 9・橙 8・赤 6・緑 6・青 4・紫 3）の逆比にする。白・黒・灰は数えない。道具が閉じた形の大きさを変える。",
+                "The colored layers' areas follow the inverse of their colors' light values (yellow 9, orange 8, red 6, green 6, blue 4, purple 3). White, black and gray do not count. The tool resizes the closed shapes.",
             ],
             choose: [
                 "use に true（色は colors に書く。色の付いた閉じた形か弧の層が2つ以上要る）。",
                 "use: true (the colors go in colors; it needs two or more colored layers of closed shapes or arcs).",
             ],
-            example: both(r#"{"use":true}"#),
+            example: Some(both(r#"{"use":true}"#)),
         },
     ),
     (
@@ -1932,16 +1919,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["明暗の対比", "Light-dark contrast"],
             family: SCHEME,
-            source: ["Dow の濃淡（Notan）、Itten", "Dow's notan; Itten"],
             law: [
-                "選んだ層（layers）を地と明るさで大きく離し（描いた差 0.35 以上）、ほかの層も地と 0.15 以上離す。",
-                "The chosen layers (layers) stand far from the ground in lightness (a drawn difference of 0.35 or more), and every other layer 0.15 or more.",
+                "選んだ層を地と明るさで大きく離し（描いた差 0.35 以上）、ほかの層も地と 0.15 以上離す。",
+                "The chosen layers stand far from the ground in lightness (a drawn difference of 0.35 or more), and every other layer 0.15 or more.",
             ],
             choose: [
-                "地から大きく離す層（layers。一つ以上。各層の色は colors に書く。地を替えた時は新しい地との、描いた明るさの差で確かめる）。",
-                "The layers to stand far from the ground (layers: one or more; each layer's color goes in colors; it is checked by the drawn lightness difference, from the new ground when the ground changes).",
+                "地から大きく離す層 layers（一つ以上。層の色は colors に書く）。",
+                "The layers to stand far from the ground (layers: one or more; each layer's color goes in colors).",
             ],
-            example: both(r#"{"layers":[1]}"#),
+            example: None,
         },
     ),
     (
@@ -1949,16 +1935,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["寒暖の対比", "Warm-cool contrast"],
             family: SCHEME,
-            source: ["Itten", "Itten"],
             law: [
-                "基準の色（有彩の地か、基準の層の色）と反対の温度の色を、小さな強調に置く。温度は色相環の位置で見る（暖＝黄から赤紫まで、寒＝紫から黄緑まで）。",
-                "A small accent takes a color of the temperature opposite to the base color (the ground, or the base layer's color when the ground is achromatic). Temperature goes by the place on the wheel (warm from yellow to red-purple, cool from purple to yellow-green).",
+                "基準の色（有彩の地か、基準の層の色）と反対の温度の色を、小さな強調に置く。",
+                "A small accent takes a color of the temperature opposite to the base color (the ground, or the base layer's color when the ground is achromatic).",
             ],
             choose: [
                 "強調の層 accent_layer（色は colors に書く）と、地が無彩の時に基準にする層 layer。",
                 "The accent layer (accent_layer; its color goes in colors) and the base layer for an achromatic ground (layer).",
             ],
-            example: both(r#"{"accent_layer":2,"layer":0}"#),
+            example: Some(both(r#"{"accent_layer":2,"layer":0}"#)),
         },
     ),
     (
@@ -1966,22 +1951,18 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["襲の色目", "Kasane no irome"],
             family: CARD,
-            source: [
-                "平安の装束の襲の色目（季節と名のある色の組）",
-                "The layered colors of Heian robes (pairs of colors with seasons and names)",
-            ],
             law: [
-                "色を重ねて、縁に下の色が覗くようにする。表・裏（・中）の色の組には季節と名がある（例: 紅梅は表が紅で裏が淡い紅、紅葉は表が紅で裏が濃い紅、卯の花は表が白で裏が青み）。作品の季節と題に合う組を、このカタログの色から選ぶ。",
+                "色を重ねて、縁に下の色を覗かせる。表・裏（・中）の色の組には季節と名がある（紅梅は表が紅で裏が淡い紅、紅葉は表が紅で裏が濃い紅、卯の花は表が白で裏が青み）。作品の季節と題に合う組を、このカタログの色から選ぶ。",
                 "Layer colors so that the lower color shows at the edge. Pairs of an outer and an inner color (and a middle one) have seasons and names (kōbai: a crimson outer and a pale crimson inner; momiji: a crimson outer and a deep crimson inner; u-no-hana: a white outer and a bluish inner). Choose a pair from this catalog's colors that fits the work's season and subject.",
             ],
             choose: [
                 "表・裏（・中）の色、その組が思わせる襲の名、組を当てる層（1〜2、散らす層は使えない）、重ねのずれ（小・中）。",
                 "The outer and inner (and middle) colors, the kasane name the pair calls up, the layers it takes (one or two, not a scattered one), and how far the colors are offset (small, medium).",
             ],
-            example: [
+            example: Some([
                 r#"{"targets":[2],"omote":"red","ura":"orange","naka":"none","kasane_name":"紅葉","offset":"small"}"#,
                 r#"{"targets":[2],"omote":"red","ura":"orange","naka":"none","kasane_name":"momiji","offset":"small"}"#,
-            ],
+            ]),
         },
     ),
     (
@@ -1989,21 +1970,17 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["色の和音", "Color chord"],
             family: CARD,
-            source: [
-                "Itten の色の和音（2・3・4色）、Chevreul の対比の調和",
-                "Itten's color chords (two, three, four colors); Chevreul's harmony of contrast",
-            ],
             law: [
-                "色相環の上で等しく離れた色（補色の2色、三和音の3色、四和音の4色）を組み、地と層に当てる。色の表の place（色相環の位置）を見て選ぶ。色の元になるので colors と一緒には使わない。",
-                "Colors evenly spaced on the wheel (two complements, a triad of three, a tetrad of four) go on the ground and the layers. Look at place in the color table (the place on the wheel). It is a source of colors, so it does not go with colors.",
+                "色相環の上で等しく離れた色（補色の2色、三和音の3色、四和音の4色）を組み、地と層に当てる。",
+                "Colors evenly spaced on the wheel (two complements, a triad of three, a tetrad of four) go on the ground and the layers.",
             ],
             choose: [
-                "和音の型と、層の色（地と描いた明るさの差が 0.15 以上）。地は和音に数える。地を選べる時は、地の色も和音から ground に選べる。",
+                "和音の型と、層の色（地と描いた明るさの差が 0.15 以上）。地は和音に数え、地を選べる時は地の色も和音から ground に選べる。",
                 "The chord, and the layers' colors (each 0.15 or more from the ground in drawn lightness). The ground counts in the chord; when the ground may be chosen, its color may be one of the chord's, in ground.",
             ],
-            example: both(
+            example: Some(both(
                 r#"{"chord":"triad","assignments":[{"layer":0,"color":"orange"},{"layer":1,"color":"blue"}]}"#,
-            ),
+            )),
         },
     ),
     (
@@ -2011,19 +1988,17 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["強い色の面積", "Area of the strong color"],
             family: CARD,
-            source: [
-                "Itten の量の対比（Goethe の光の値）",
-                "Itten's contrast of extension (Goethe's light values)",
-            ],
             law: [
-                "最も強い色に、画面の大きな面積を与える。選んだ層（layer）の物を大きくして、その色で塗る。",
-                "The strongest color takes a large area of the canvas: the chosen layer (layer) is enlarged and filled with it.",
+                "最も強い色に、画面の大きな面積を与える（選んだ層を大きくして、その色で塗る）。",
+                "The strongest color takes a large area of the canvas (the chosen layer is enlarged and filled with it).",
             ],
             choose: [
                 "強い色（表の chroma の高い色から）、大きくする層（layer。閉じた形の層）、面積の目安、ほかの層の色（無彩に寄せる・そのまま）。",
                 "The strong color (among the table's most vivid), the layer to enlarge (layer: a layer of closed shapes), the area it takes, and the other layers' colors (turn them neutral, or keep them).",
             ],
-            example: both(r#"{"color":"red","layer":0,"area":"30-50","others":"neutral"}"#),
+            example: Some(both(
+                r#"{"color":"red","layer":0,"area":"30-50","others":"neutral"}"#,
+            )),
         },
     ),
     (
@@ -2031,19 +2006,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["色相の対比", "Contrast of hue"],
             family: SCHEME,
-            source: [
-                "Itten『色彩の芸術』(1961) の色相の対比",
-                "Itten, The Art of Color (1961): contrast of hue",
-            ],
             law: [
-                "混ぜない鮮やかな色を3色以上並べ、色相の違いそのもので画を強くする。三原色（黄・赤・青）がいちばん強く、三間色（橙・紫・緑）が次に強い。",
-                "Three or more unmixed vivid colors side by side make the picture strong by the difference of hue itself. The primaries (yellow, red, blue) are the strongest, the secondaries (orange, purple, green) next.",
+                "混ぜない鮮やかな色を3色以上並べ、色相の違いそのもので画を強くする。三原色がいちばん強く、三間色が次に強い。",
+                "Three or more unmixed vivid colors side by side make the picture strong by the difference of hue itself. The primaries are the strongest, the secondaries next.",
             ],
             choose: [
-                "主の色相（hue。この作品の有彩色の名）と、それを置く層（layer）を選ぶ。道具が、色相環の位置で、主の色相と互いに 90° 以上離れた鮮やかな色（表の chroma 25 以上）を、ほかの層に当て、有彩色を3色以上にする。白・黒・灰はほかに使ってよい。",
-                "One main hue (hue: a chromatic name of this work) and the layer that takes it (layer). The tool gives the other layers vivid colors (table chroma 25 or more) 90° or more apart from it and from each other on the wheel, three chromatic colors or more. White, black and gray may be used besides.",
+                "主の色相（hue。この作品の有彩色の名）と、それを置く層（layer）。道具が、主の色相と互いに 90° 以上離れた鮮やかな色（表の chroma 25 以上）をほかの層に当て、有彩色を3色以上にする。白・黒・灰はほかに使ってよい。",
+                "One main hue (hue: a chromatic name of this work) and the layer that takes it (layer). The tool gives the other layers vivid colors (table chroma 25 or more) 90° or more apart from it and from each other, three chromatic colors or more. White, black and gray may be used besides.",
             ],
-            example: both(r#"{"hue":"red","layer":0}"#),
+            example: Some(both(r#"{"hue":"red","layer":0}"#)),
         },
     ),
     (
@@ -2051,19 +2022,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["彩度の対比", "Contrast of saturation"],
             family: SCHEME,
-            source: [
-                "Itten『色彩の芸術』(1961) の彩度の対比",
-                "Itten, The Art of Color (1961): contrast of saturation",
-            ],
             law: [
-                "選んだ層（layer）だけを最も鮮やかな色にし、ほかの色の層をくすんだ色か無彩にする。くすんだ色の中に置くと、鮮やかな色がいっそう鮮やかに見える。全ての法則を当てた後に、選んだ層の描いた鮮やかさが、ほかの全ての層（記述の色の層など、替えない層も含む）の2倍以上であること。",
-                "Only the chosen layer (layer) takes the most vivid color; the other colored layers turn dull or achromatic. Among dull colors a vivid one looks more vivid still. Once every law is applied, the chosen layer, drawn, is at least twice as vivid as every other layer (a layer that keeps a stated color included).",
+                "選んだ層だけを最も鮮やかな色にし、ほかの色の層をくすんだ色か無彩にして、いっそう鮮やかに見せる。全ての法則を当てた後に、選んだ層の描いた鮮やかさが、ほかの全ての層（替えない層も含む）の2倍以上であること。",
+                "Only the chosen layer takes the most vivid color; the other colored layers turn dull or achromatic, so that it looks more vivid still. Once every law is applied, the chosen layer, drawn, is at least twice as vivid as every other layer (a layer whose color does not change included).",
             ],
             choose: [
-                "最も鮮やかにする層（layer）とその色（vivid）。選べる色は、この作品の有彩色のうち表の chroma が 25 以上の色だけ（白・黒・灰は選べない。記述が色を言った層は、その色だけ）。ほかの層のうち、その色の半分より鮮やかな層は、道具が白・灰・黒のうち、描いて地から見え、組み合わせの調和の高いものに替える。",
-                "The layer to make the most vivid (layer) and its color (vivid): only chromatic colors of this work with a table chroma of 25 or more (not white, black or gray; on a layer whose color the description states, only that color). Any other layer more vivid than half of it is turned by the tool to white, gray or black, whichever is seen against the ground when drawn and harmonizes best.",
+                "最も鮮やかにする層 layer とその色 vivid（この作品の有彩色で表の chroma が 25 以上の色だけ。記述が色を言った層は、その色だけ）。ほかの層のうち、その色の半分より鮮やかな層は、道具が白・灰・黒のうち、描いて地から見え、調和の高いものに替える。",
+                "The layer to make the most vivid (layer) and its color (vivid): only chromatic colors of this work with a table chroma of 25 or more (on a layer whose color the description states, only that color). Any other layer more vivid than half of it is turned by the tool to white, gray or black, whichever is seen against the ground when drawn and harmonizes best.",
             ],
-            example: both(r#"{"vivid":"red","layer":1}"#),
+            example: Some(both(r#"{"vivid":"red","layer":1}"#)),
         },
     ),
     (
@@ -2074,19 +2041,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
                 "Complementary and simultaneous contrast",
             ],
             family: SCHEME,
-            source: [
-                "Itten の補色の対比、Chevreul『色彩の同時対比の法則』(1839)",
-                "Itten's complementary contrast; Chevreul, The Principles of Harmony and Contrast of Colours (1839)",
-            ],
             law: [
-                "隣り合う二つの層を補色（色相環の向かい。位置が 150° 以上離れた色）にして、互いを強める。または、強い色の層の隣を灰にして、灰をその補色の側に見せる。",
-                "Two neighbouring layers take complementary colors (opposite on the wheel, 150° or more apart) and strengthen each other. Or the neighbour of a strongly colored layer turns gray, and the gray looks tinted toward its complement.",
+                "隣り合う二つの層を補色にして、互いを強める。または、強い色の層の隣を灰にして、灰をその補色の側に見せる。",
+                "Two neighbouring layers take complementary colors and strengthen each other. Or the neighbour of a strongly colored layer turns gray, and the gray looks tinted toward its complement.",
             ],
             choose: [
                 "接する層の組（pair。\"強い色の層-隣の層\" の形で、選べる組だけが並ぶ。強い色の層は一色の有彩色の層）と、隣の層の色（色の表の位置が強い色の向かいにある色か gray）。",
                 "A pair of touching layers (pair, as \"strong layer-neighbour\"; only the pairs offered; the strong layer is one chromatic color) and the neighbour's color (a color opposite the strong one in the table's places, or gray).",
             ],
-            example: both(r#"{"pair":"1-0","partner_color":"green"}"#),
+            example: Some(both(r#"{"pair":"1-0","partner_color":"green"}"#)),
         },
     ),
     (
@@ -2094,21 +2057,17 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["濃淡の調和", "Harmony of shades"],
             family: SCHEME,
-            source: [
-                "トーン・オン・トーンとカマイユ（Chevreul の類似の調和）",
-                "Ton sur ton and camaïeu (Chevreul's harmony of analogy)",
-            ],
             law: [
-                "色の付いた層を一つの色にまとめ、層ごとに濃さ（さばき）を変えて、同じ色の濃淡だけで画を組む。",
+                "色の付いた層を一つの色にまとめ、層ごとに濃さを変えて、同じ色の濃淡だけで画を組む。",
                 "The colored layers share one color, and each takes its own handling, so that the picture is made of the shades of one color.",
             ],
             choose: [
-                "一つの色（地と明るさが 0.15 以上違う色）と、その色にする層（2つ以上）ごとの濃さ（dense 濃い・temperate 程よい・faint 薄い。2種以上を使う）。",
-                "One color (0.15 or more from the ground in lightness) and, for each layer that takes it (two or more), its handling (dense, temperate, faint; two kinds or more).",
+                "一つの色（地と明るさが 0.15 以上違う色）と、その色にする層（2つ以上）ごとの濃さ handling（2種以上を使う）。",
+                "One color (0.15 or more from the ground in lightness) and, for each layer that takes it (two or more), its handling (two kinds or more).",
             ],
-            example: both(
+            example: Some(both(
                 r#"{"color":"blue","layers":[{"layer":0,"handling":"dense"},{"layer":1,"handling":"faint"}]}"#,
-            ),
+            )),
         },
     ),
     (
@@ -2116,19 +2075,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["類似色の調和", "Harmony of analogous colors"],
             family: SCHEME,
-            source: [
-                "Chevreul の類似の調和、Itten",
-                "Chevreul's harmony of analogy; Itten",
-            ],
             law: [
-                "色相環で隣り合う色（位置が 120° の弧に収まる色）だけで画をまとめ、穏やかなつながりを作る。",
-                "Only neighbouring colors on the wheel (inside a 120° arc) make up the picture, a quiet continuity.",
+                "色相環で隣り合う色だけで画をまとめ、穏やかなつながりを作る。",
+                "Only neighbouring colors on the wheel make up the picture, a quiet continuity.",
             ],
             choose: [
-                "主の色相（hue。この作品の有彩色の名）と、それを置く層（layer）を選ぶ。道具が、色相環の位置で、主の色相と同じ 120° の弧に収まる色を、ほかの層に当てる（有彩色は2色以上）。白・黒・灰はほかに使ってよい。",
-                "One main hue (hue: a chromatic name of this work) and the layer that takes it (layer). The tool gives the other layers colors inside the same 120° arc on the wheel (two chromatic colors or more). White, black and gray may be used besides.",
+                "主の色相 hue と、それを置く層 layer（D1 と同じ）。道具が、主の色相と同じ 120° の弧に収まる色をほかの層に当てる（有彩色は2色以上）。白・黒・灰はほかに使ってよい。",
+                "One main hue (hue) and the layer that takes it (layer), as for D1. The tool gives the other layers colors inside the same 120° arc (two chromatic colors or more). White, black and gray may be used besides.",
             ],
-            example: both(r#"{"hue":"blue","layer":0}"#),
+            example: None,
         },
     ),
     (
@@ -2136,19 +2091,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["視覚混合", "Optical mixing"],
             family: SCHEME,
-            source: [
-                "Chevreul、Seurat の点描（分割主義）",
-                "Chevreul; Seurat's pointillism (divisionism)",
-            ],
             law: [
-                "散らした小さな物の色を 2〜3 色で順に巡らせ、混ぜずに並べた色を目の中で混ぜる。",
-                "Small scattered marks take two or three colors in turn, so that colors laid side by side unmixed mix in the eye.",
+                "散らした小さな物の色を順に巡らせ、混ぜずに並べた色を目の中で混ぜる。",
+                "Small scattered marks take colors in turn, so that colors laid side by side unmixed mix in the eye.",
             ],
             choose: [
-                "散らす層（scatter、物が6つ以上、物の幅 0.08 以下）と、巡らせる 2〜3 色（どれも地と明るさが 0.15 以上違う、違う色）。",
-                "A scattered layer (scatter, six marks or more, each 0.08 wide at most) and the two or three colors it takes in turn (different colors, each 0.15 or more from the ground in lightness).",
+                "B11 と同じ形で、散らす層（scatter、物が6つ以上、物の幅 0.08 以下）と、巡らせる 2〜3 色（違う色で、どれも地と明るさが 0.15 以上違う）。",
+                "As for B11, a scattered layer (scatter, six marks or more, each 0.08 wide at most) and the two or three colors it takes in turn (different colors, each 0.15 or more from the ground in lightness).",
             ],
-            example: both(r#"{"targets":[{"layer":2,"colors":["yellow","orange"]}]}"#),
+            example: None,
         },
     ),
     (
@@ -2156,19 +2107,15 @@ const LAW_TEXTS: [(&str, LawText); 18] = [
         LawText {
             name: ["明暗の塊", "Masses of light and dark"],
             family: SCHEME,
-            source: [
-                "Dow『Composition』(1899) の濃淡（Notan）",
-                "Dow, Composition (1899): notan",
-            ],
             law: [
                 "地と層を、明・中・暗の三つの明るさの段にまとめ、画面を少数の大きな明暗の塊で組む。",
                 "The ground and the layers come together in three levels of lightness, light, middle and dark, so that the canvas is built of a few large masses of light and dark.",
             ],
             choose: [
-                "いちばん大きな面積（地）の段（level。light 明・middle 中・dark 暗）を一つ選ぶ。地を選べる時は、その段に合う地の色を ground に選べる。道具が、各層の色の描いた明るさを、地と合わせてちょうど三つの段（隣の段とは 0.25 以上、同じ段の中は 0.10 以内）に分け、地がその段に入るようにする。",
-                "The level of the largest area, the ground (level: light, middle, dark). When the ground may be chosen, a ground color that fits the level may be chosen in ground. The tool chooses the layers' colors so that their drawn lightness and the ground's fall in exactly three levels (0.25 or more apart from the next, within 0.10 inside one), with the ground in that level.",
+                "地の段 level（light 明・middle 中・dark 暗）を一つ。地を選べる時は、その段に合う地の色を ground に選べる。道具が、層と地の描いた明るさを、ちょうど三つの段（隣の段とは 0.25 以上、同じ段の中は 0.10 以内）に分け、地をその段に入れる。",
+                "The level of the ground, the largest area (level: light, middle, dark). When the ground may be chosen, a ground color that fits the level may be chosen in ground. The tool chooses the layers' colors so that their drawn lightness and the ground's fall in exactly three levels (0.25 or more apart from the next, within 0.10 inside one), with the ground in that level.",
             ],
-            example: both(r#"{"level":"dark"}"#),
+            example: Some(both(r#"{"level":"dark"}"#)),
         },
     ),
 ];
@@ -2233,8 +2180,8 @@ const FIXED_LAYER_HEAD: [&str; 2] = [
 const FIXED_LAYER_COLUMNS: &str = "layer | shape | color | area | contrast | chroma | reason";
 
 const FACTS_NOTE: [&str; 2] = [
-    "handling は濃さ（さばき: dense 濃い・temperate 程よい・faint 薄い）。area は層の痕が画面に占める割合（%）。contrast は今の色で描いた層の痕と地の明るさの差（0〜1）、chroma はその鮮やかさ。unseen は、その層をその色で描くと地から見えない色。fixed は前の段が色を決めた層（B15 空気遠近・C2 文様。決まり4）。stated は記述が色を言った層。",
-    "handling is how densely the marks are laid (dense, temperate, faint). area is the share of the canvas the layer's marks cover (%). contrast is the lightness difference of the layer's marks from the ground, drawn in its current color (0 to 1), and chroma their vividness. unseen lists the colors in which the layer, drawn, would not be seen against the ground. fixed is a layer whose color the previous stage decided (B15 aerial perspective, C2 pattern; rule 4). stated is a layer whose color the description states.",
+    "handling は濃さ（さばき: dense 濃い・temperate 程よい・faint 薄い）。area は層の痕が画面に占める割合（%）。contrast は今の色で描いた層の痕と地の明るさの差（0〜1）、chroma はその鮮やかさ。unseen は決まり 8 の見えない色。fixed は前の段が色を決めた層（B15 空気遠近・C2 文様。決まり4）。stated は記述が色を言った層。",
+    "handling is how densely the marks are laid (dense, temperate, faint). area is the share of the canvas the layer's marks cover (%). contrast is the lightness difference of the layer's marks from the ground, drawn in its current color (0 to 1), and chroma their vividness. unseen is as rule 8 says. fixed is a layer whose color the previous stage decided (B15 aerial perspective, C2 pattern; rule 4). stated is a layer whose color the description states.",
 ];
 
 /// The legend of the work's color table; the table is the message's.
@@ -3273,9 +3220,9 @@ fn system(language: ResolvedInstructionLanguage) -> String {
         .to_owned(),
     );
     let labels = if ja {
-        ["典拠: ", "法則: ", "選ぶもの: ", "例: "]
+        ["法則: ", "選ぶもの: ", "例: "]
     } else {
-        ["Source: ", "Law: ", "Choose: ", "Example: "]
+        ["Law: ", "Choose: ", "Example: "]
     };
     for (law, text) in &LAW_TEXTS {
         lines.push(if ja {
@@ -3283,10 +3230,11 @@ fn system(language: ResolvedInstructionLanguage) -> String {
         } else {
             format!("### {law} {} ({})", text.name[1], text.family[1])
         });
-        lines.push(format!("{}{}", labels[0], text.source[at]));
-        lines.push(format!("{}{}", labels[1], text.law[at]));
-        lines.push(format!("{}{}", labels[2], text.choose[at]));
-        lines.push(format!("{}{}", labels[3], text.example[at]));
+        lines.push(format!("{}{}", labels[0], text.law[at]));
+        lines.push(format!("{}{}", labels[1], text.choose[at]));
+        if let Some(example) = text.example {
+            lines.push(format!("{}{}", labels[2], example[at]));
+        }
     }
     lines.push(String::new());
     lines.push(

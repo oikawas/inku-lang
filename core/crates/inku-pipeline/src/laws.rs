@@ -1719,28 +1719,25 @@ impl LawsContext {
 struct LawText {
     name: [&'static str; 2],
     family: [&'static str; 2],
-    source: [&'static str; 2],
     law: [&'static str; 2],
     choose: [&'static str; 2],
     /// The value example, as the prototype printed it (`json.dumps`, its key order).
-    example: &'static str,
+    /// None when the law's values take the frame another law's example shows
+    /// (B1's `targets`), its keys named in `choose` (2026-12-09 BIII 2-2).
+    example: Option<&'static str>,
 }
 
-/// A law's name, family and source (ja, en) and its value example.
-pub(crate) type LawWords = (
-    [&'static str; 2],
-    [&'static str; 2],
-    [&'static str; 2],
-    &'static str,
-);
+/// A law's name and family (ja, en) and its value example, if it has one.
+pub(crate) type LawWords = ([&'static str; 2], [&'static str; 2], Option<&'static str>);
 
-/// A law's name, family, source and value example, which the composition of
-/// a read-and-draw run lists as this stage does (2026-10-26).
+/// A law's name, family and value example, which the composition of a
+/// read-and-draw run lists as this stage does (2026-10-26). The request no
+/// longer prints the laws' sources (2026-12-09 BIII 2-2).
 pub(crate) fn law_words(law: &str) -> Option<LawWords> {
     LAW_TEXTS
         .iter()
         .find(|(name, _)| *name == law)
-        .map(|(_, text)| (text.name, text.family, text.source, text.example))
+        .map(|(_, text)| (text.name, text.family, text.example))
 }
 
 const LAW_TEXTS: [(&str, LawText); 19] = [
@@ -1749,10 +1746,6 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["黄金分割", "Golden section"],
             family: ["比例", "proportion"],
-            source: [
-                "Pacioli『神聖比例論』(1509)、Zeising (1854)",
-                "Pacioli, De divina proportione (1509); Zeising (1854)",
-            ],
             law: [
                 "画面の辺を 0.382 : 0.618 で分ける線と、その4つの交点に、主な物と線を置く。",
                 "Place the main things and lines on the lines that divide the canvas's sides 0.382 : 0.618 and on their four crossings.",
@@ -1761,7 +1754,9 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
                 "層ごとに at（と線なら span）。",
                 "for each layer, at (and span for a line).",
             ],
-            example: r#"{"targets":[{"layer":0,"at":"point_ur"},{"layer":1,"at":"line_bottom","span":"full"}]}"#,
+            example: Some(
+                r#"{"targets":[{"layer":0,"at":"point_ur"},{"layer":1,"at":"line_bottom","span":"full"}]}"#,
+            ),
         },
     ),
     (
@@ -1769,16 +1764,12 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["白銀分割", "Silver section"],
             family: ["比例", "proportion"],
-            source: [
-                "Hambidge『Dynamic Symmetry』(1920) の √2 の矩形",
-                "Hambidge, Dynamic Symmetry (1920): the √2 rectangle",
-            ],
             law: [
                 "辺を 1 : √2 で分ける線（0.414・0.586）と交点に置く。",
                 "Place on the lines that divide the sides 1 : √2 (0.414 and 0.586) and on their crossings.",
             ],
             choose: ["B1 と同じ。", "as for B1."],
-            example: r#"{"targets":[{"layer":0,"at":"point_ll"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1786,16 +1777,12 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["三分割", "Rule of thirds"],
             family: ["比例", "proportion"],
-            source: [
-                "J. T. Smith『Remarks on Rural Scenery』(1797)",
-                "J. T. Smith, Remarks on Rural Scenery (1797)",
-            ],
             law: [
                 "辺を三つに分ける線（1/3・2/3）と交点に置く。",
                 "Place on the lines that divide the sides in three (1/3 and 2/3) and on their crossings.",
             ],
             choose: ["B1 と同じ。", "as for B1."],
-            example: r#"{"targets":[{"layer":0,"at":"line_top","span":"current"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1803,10 +1790,6 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["調和の比", "Harmonic ratio"],
             family: ["比例", "proportion"],
-            source: [
-                "Alberti『建築論』(1452)（音の協和の比）",
-                "Alberti, De re aedificatoria (1452) (the consonant ratios of sound)",
-            ],
             law: [
                 "辺を音の協和の比 2:3（0.4・0.6）か 3:4（0.429・0.571）で分ける線と交点に置く。",
                 "Place on the lines that divide the sides by a consonant ratio of sound, 2:3 (0.4 and 0.6) or 3:4 (0.429 and 0.571), and on their crossings.",
@@ -1815,7 +1798,7 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
                 "比と、B1 と同じ層ごとの at・span。",
                 "the ratio, and at and span for each layer as for B1.",
             ],
-            example: r#"{"ratio":"2:3","targets":[{"layer":0,"at":"point_lr"}]}"#,
+            example: Some(r#"{"ratio":"2:3","targets":[{"layer":0,"at":"point_lr"}]}"#),
         },
     ),
     (
@@ -1823,19 +1806,15 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["骨組み", "Armature"],
             family: ["比例", "proportion"],
-            source: [
-                "Bouleau『画家の秘密の幾何学』(1963)",
-                "Bouleau, The Painter's Secret Geometry (1963)",
-            ],
             law: [
-                "画面の対角線・中心の縦の線・中心の横の線を骨組みにして、線の層と複数の物の列をその上に置く。",
-                "Take the canvas's diagonals, its central vertical line and its central horizontal line as the armature, and place line layers and rows of several things on them.",
+                "画面の対角線と中心の縦横の線を骨組みにして、線の層と複数の物の列をその上に置く。",
+                "Take the canvas's diagonals and its central vertical and horizontal lines as the armature, and place line layers and rows of several things on them.",
             ],
             choose: [
-                "線の層か複数の物の層ごとに、通り道（diagonal_down 左上→右下、diagonal_up 左下→右上、center_vertical、center_horizontal）。",
-                "for each line layer or layer of several things, a path (diagonal_down from upper left to lower right, diagonal_up from lower left to upper right, center_vertical, center_horizontal).",
+                "線の層か複数の物の層ごとに、通り道 path（diagonal_down 左上→右下、diagonal_up 左下→右上、center_vertical、center_horizontal）。",
+                "for each line layer or layer of several things, a path (path: diagonal_down from upper left to lower right, diagonal_up from lower left to upper right, center_vertical, center_horizontal).",
             ],
-            example: r#"{"targets":[{"layer":1,"path":"diagonal_up"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1843,19 +1822,15 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["主従", "Subordination"],
             family: ["均衡", "balance"],
-            source: [
-                "Dow『Composition』(1899) の Subordination",
-                "Dow, Composition (1899): Subordination",
-            ],
             law: [
-                "基準の層（main）を一つ選び、従と添えの痕の大きさを、基準を 1 として 0.618・0.382 にする（基準は今の大きさ）。",
+                "基準の層（main）を一つ選び、従と添えの痕の大きさを基準の 0.618・0.382 にする（基準は今の大きさ）。",
                 "Choose one base layer (main); the marks of the secondary and accent layers are 0.618 and 0.382 of the base's (the base keeps its size).",
             ],
             choose: [
                 "基準の層 main と、従の層と添えの層（どれも閉じた形か弧の層）。",
                 "the base layer main, and the secondary layers and the accent layers (all of them layers of closed shapes or arcs).",
             ],
-            example: r#"{"main":0,"secondary":[1],"accent":[2]}"#,
+            example: Some(r#"{"main":0,"secondary":[1],"accent":[2]}"#),
         },
     ),
     (
@@ -1863,10 +1838,6 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["天秤の均衡", "Steelyard balance"],
             family: ["均衡", "balance"],
-            source: [
-                "Poore『Pictorial Composition』(1903) の steelyard、Arnheim『美術と視覚』(1954)",
-                "Poore, Pictorial Composition (1903): the steelyard; Arnheim, Art and Visual Perception (1954)",
-            ],
             law: [
                 "大きな相手は中心寄りに、小さな層は中心をはさんだ反対側の遠くに置き、重さ×距離を釣り合わせる。道具が、相手の反対側に相手の 2.618 倍遠く置き、閉じた形なら相手の 0.382 の大きさ（主従があればその比）にする。",
                 "Keep a large partner near the center and place a small layer far away on the other side of the center, balancing weight × distance. The tool places it opposite the partner, 2.618 times as far from the center, and, for a closed shape, at 0.382 of the partner's size (subordination's ratio when it is used).",
@@ -1875,7 +1846,7 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
                 "釣り合わせる層 layer と、その相手の層 against（別の層。相手が中心にある時は使えない）。",
                 "the layer to balance (layer) and its partner (against: another layer; not usable when the partner is at the center).",
             ],
-            example: r#"{"layer":1,"against":0}"#,
+            example: Some(r#"{"layer":1,"against":0}"#),
         },
     ),
     (
@@ -1883,16 +1854,15 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["対称の均衡", "Symmetrical balance"],
             family: ["均衡", "balance"],
-            source: ["Dow の Symmetry", "Dow: Symmetry"],
             law: [
-                "中心線に対して対に置く。層の中心を軸に置き、二つの物は軸の両側（0.382 と 0.618）に鏡に置く。",
-                "Place in pairs about a central line. The layer's center goes on the axis, and two things are mirrored on either side of it (at 0.382 and 0.618).",
+                "層の中心を中心線（軸）に置き、二つの物は軸の両側（0.382 と 0.618）に鏡に置く。",
+                "The layer's center goes on a central line (the axis), and two things are mirrored on either side of it (at 0.382 and 0.618).",
             ],
             choose: [
-                "層ごとに軸（vertical 縦の中心線・horizontal 横の中心線・both 中心の点）。",
-                "for each layer, the axis (vertical the central vertical line, horizontal the central horizontal line, both the central point).",
+                "層ごとに軸 axis（vertical 縦の中心線・horizontal 横の中心線・both 中心の点）。",
+                "for each layer, the axis (axis: vertical the central vertical line, horizontal the central horizontal line, both the central point).",
             ],
-            example: r#"{"targets":[{"layer":0,"axis":"vertical"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1900,19 +1870,15 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["等間隔の反復", "Equal repetition"],
             family: ["律動", "rhythm"],
-            source: [
-                "Dow の Repetition、Ross『A Theory of Pure Design』(1907)",
-                "Dow: Repetition; Ross, A Theory of Pure Design (1907)",
-            ],
             law: [
-                "同じ形を同じ間隔で並べる。列は置き場の線（無ければ今の長い向き）に沿って等しい間隔、格子は数を列×行に割った等しいます目。",
-                "Repeat the same shape at equal intervals. A row runs at equal spacing along the placement law's line (or the current long side); a grid divides the count into equal cells of columns × rows.",
+                "同じ形を等しい間隔で並べる。列は置き場の線（無ければ今の長い向き）に沿い、格子は数を列×行の等しいます目に割る。",
+                "Repeat the same shape at equal intervals: a row along the placement law's line (or the current long side), a grid splitting the count into equal cells of columns × rows.",
             ],
             choose: [
-                "複数の物の層ごとに、形（row 列・grid 格子）。",
-                "for each layer of several things, the form (row, grid).",
+                "複数の物の層ごとに、形 form（row 列・grid 格子）。",
+                "for each layer of several things, the form (form: row, grid).",
             ],
-            example: r#"{"targets":[{"layer":1,"form":"grid"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1920,19 +1886,15 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["漸進", "Progression"],
             family: ["律動", "rhythm"],
-            source: [
-                "Ross の尺度の漸進、Dow の Transition",
-                "Ross: the progression of scale; Dow: Transition",
-            ],
             law: [
                 "物を一つずつに開いて列にし、大きさか間隔を、隣どうし同じ比で変える。端から端までの比は 0.618 か 0.382。",
                 "Open the things one by one into a row and change their size or their spacing by the same ratio between neighbours. The ratio from one end to the other is 0.618 or 0.382.",
             ],
             choose: [
-                "複数の物の層ごとに、変えるもの（size・spacing）、比、小さく・詰まっていく向き（toward: left・right・top・bottom）。",
-                "for each layer of several things, what changes (size, spacing), the ratio, and the side they get smaller or closer toward (toward: left, right, top, bottom).",
+                "複数の物の層ごとに、変えるもの change（size・spacing）、比 ratio（\"0.618\"・\"0.382\"）、小さく・詰まっていく向き toward（left・right・top・bottom）。",
+                "for each layer of several things, what changes (change: size, spacing), the ratio (ratio: \"0.618\", \"0.382\"), and the side they get smaller or closer toward (toward: left, right, top, bottom).",
             ],
-            example: r#"{"targets":[{"layer":1,"change":"size","ratio":"0.618","toward":"right"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1940,19 +1902,15 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["拍の群", "Beat groups"],
             family: ["律動", "rhythm"],
-            source: [
-                "Klee『教育スケッチブック』(1925)、音楽の拍子と強弱",
-                "Klee, Pedagogical Sketchbook (1925); the meter and accents of music",
-            ],
             law: [
                 "物を 2・3・4 個ずつの群にして、群の間に間（並びの間隔の2倍）をおいて列に並べる。強拍を選ぶと、群の初めが大きく、ほかは 0.618 になる。",
                 "Group the things by 2, 3 or 4 and line them up with a rest (twice the row's spacing) between the groups. With a strong beat, the first of each group is large and the others are 0.618.",
             ],
             choose: [
-                "複数の物の層ごとに、群の大きさ（\"2\"・\"3\"・\"4\"）と強拍（first・none）。",
-                "for each layer of several things, the group size (\"2\", \"3\", \"4\") and the strong beat (first, none).",
+                "複数の物の層ごとに、群の大きさ group（\"2\"・\"3\"・\"4\"）と強拍 strong（first・none）。",
+                "for each layer of several things, the group size (group: \"2\", \"3\", \"4\") and the strong beat (strong: first, none).",
             ],
-            example: r#"{"targets":[{"layer":1,"group":"3","strong":"first"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1960,13 +1918,12 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["空気遠近", "Aerial perspective"],
             family: ["階調", "gradation"],
-            source: ["Leonardo『絵画論』", "Leonardo, Treatise on Painting"],
             law: [
                 "遠くの物を、地との明るさの差が小さい寒色か灰（差 0.2 以上は残す）に替え、0.786 倍に小さくする。",
                 "Turn distant things to the cool color or gray closest to the ground in lightness (keeping a difference of 0.2 or more) and make them 0.786 times as large.",
             ],
             choose: ["遠くの層。", "the distant layers."],
-            example: r#"{"layers":[0]}"#,
+            example: Some(r#"{"layers":[0]}"#),
         },
     ),
     (
@@ -1974,19 +1931,15 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["統一と変化", "Unity and variety"],
             family: ["統一と変化", "unity and variety"],
-            source: [
-                "Hogarth『美の解析』(1753)",
-                "Hogarth, The Analysis of Beauty (1753)",
-            ],
             law: [
-                "法則が位置・間隔・大きさ・色を決め、手の揺らぎはその規則を壊さない幅に収める。記述が揺れ・波・震えを言う層だけ揺らぎを保つ。主の法則にはしない。",
-                "The laws decide places, spacing, sizes and colors, and the hand's fluctuation stays within what keeps their rules. Only a layer whose description speaks of swaying, waves or trembling keeps its fluctuation. Never the main law.",
+                "法則が位置・間隔・大きさ・色を決め、手の揺らぎはその規則を壊さない幅に収める。記述が揺れ・波・震えを言う層だけ揺らぎを保つ。",
+                "The laws decide places, spacing, sizes and colors, and the hand's fluctuation stays within what keeps their rules. Only a layer whose description speaks of swaying, waves or trembling keeps its fluctuation.",
             ],
             choose: [
-                "層ごとに手（still 揺らぎ無し・fine 細かく遅く・keep 今のまま）。",
-                "for each layer, the hand (still no fluctuation, fine fine and slow, keep as it is).",
+                "層ごとに手 hand（still 揺らぎ無し・fine 細かく遅く・keep 今のまま）。",
+                "for each layer, the hand (hand: still no fluctuation, fine fine and slow, keep as it is).",
             ],
-            example: r#"{"targets":[{"layer":0,"hand":"still"},{"layer":1,"hand":"fine"}]}"#,
+            example: None,
         },
     ),
     (
@@ -1994,19 +1947,17 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["疎密", "Sparse and dense"],
             family: ["カード", "card"],
-            source: [
-                "中国の画論の疎密・聚散（「疎処は馬を走らすべく、密処は風を透さしめず」、鄧石如の言として伝わる）",
-                "the sparse and dense, gathering and scattering of Chinese painting theory (“where it is sparse, a horse may run; where it is dense, no wind passes”, told as Deng Shiru's words)",
-            ],
             law: [
-                "画面の中に、物が隙間なく詰まる密の所を一つ作り、ほかを大きく空ける。密の所は黄金分割か三分割の交点か中心に置く。",
-                "Make one dense place in the picture where things crowd without a gap, and leave the rest wide open. Put the dense place on a crossing of the golden section or the thirds, or at the center.",
+                "物が隙間なく詰まる密の所を一つ作り、ほかを大きく空ける。密の所は黄金分割か三分割の交点か中心に置く。",
+                "Make one dense place where things crowd without a gap, and leave the rest wide open. Put the dense place on a crossing of the golden section or the thirds, or at the center.",
             ],
             choose: [
                 "密にする層（1〜2、数の多い物や群れ・粒の物）と、それぞれの数（記述が数を書いた層は今の数のまま。ほかは今の1〜6倍まで）、密の場所、密の広さ（画面の短辺に対する比）。",
                 "the layers to make dense (1 or 2: things of many, flocks or grains), the count of each (a layer whose count the description writes keeps it; another takes 1 to 6 times its count), the dense place, and how wide it is (a ratio of the canvas's short side).",
             ],
-            example: r#"{"targets":[{"layer":1,"count":60}],"spot":"golden_lr","extent":"0.25"}"#,
+            example: Some(
+                r#"{"targets":[{"layer":1,"count":60}],"spot":"golden_lr","extent":"0.25"}"#,
+            ),
         },
     ),
     (
@@ -2014,19 +1965,17 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["文様", "Patterns"],
             family: ["カード", "card"],
-            source: [
-                "日本の文様（青海波・七宝・市松・鱗・亀甲）",
-                "the patterns of Japan (seigaiha, shippo, ichimatsu, uroko, kikko)",
-            ],
             law: [
-                "一つの単位の形を、規則で敷き詰める。青海波は重なる同心の半円、七宝は重なる円、市松は二色の四角の交互、鱗は三角の交互、亀甲は六角の連なり。記述の面や群れ（水面・畑・屋根・窓・雨・雪など）を描く形として使い、単体の物には使わない。",
-                "Tile the canvas with one unit shape by a rule: seigaiha is overlapping concentric semicircles, shippo overlapping circles, ichimatsu squares alternating in two colors, uroko alternating triangles, and kikko a run of hexagons. Use it as the shape that draws a surface or a crowd the description names (a water surface, fields, roofs, windows, rain, snow), not for one thing alone.",
+                "一つの単位の形を規則で敷き詰める。青海波は重なる同心の半円、七宝は重なる円、市松は二色の四角の交互、鱗は三角の交互、亀甲は六角の連なり。記述の面や群れ（水面・畑・屋根・窓・雨・雪など）を描くのに使い、単体の物には使わない。",
+                "Tile the canvas with one unit shape by a rule: seigaiha is overlapping concentric semicircles, shippo overlapping circles, ichimatsu squares alternating in two colors, uroko alternating triangles, and kikko a run of hexagons. Use it to draw a surface or a crowd the description names (a water surface, fields, roofs, windows, rain, snow), not for one thing alone.",
             ],
             choose: [
-                "対象の層（その層を文様の単位で描き直す）、文様、範囲（上・中・下の帯、全面、その層の今の範囲）、単位の大きさ（画面の短辺に対する比）、色（1〜2。地と明るさが 0.15 以上違う色。市松と鱗は2色で交互）。",
-                "the layer (drawn again in the pattern's unit), the pattern, the area (the top, middle or bottom band, the whole canvas, the layer's current area), the unit's size (a ratio of the canvas's short side), and the colors (1 or 2, each differing from the ground in lightness by 0.15 or more; ichimatsu and uroko alternate two).",
+                "対象の層（その層を文様の単位で描き直す）、文様、範囲（上・中・下の帯、全面、その層の今の範囲）、単位の大きさ（画面の短辺に対する比）、色（1〜2。地と明るさが 0.15 以上違う色。市松と鱗は2色）。",
+                "the layer (drawn again in the pattern's unit), the pattern, the area (the top, middle or bottom band, the whole canvas, the layer's current area), the unit's size (a ratio of the canvas's short side), and the colors (1 or 2, each differing from the ground in lightness by 0.15 or more; ichimatsu and uroko take two).",
             ],
-            example: r#"{"layer":0,"pattern":"seigaiha","area":"bottom_band","unit":"1/8","colors":["white"]}"#,
+            example: Some(
+                r#"{"layer":0,"pattern":"seigaiha","area":"bottom_band","unit":"1/8","colors":["white"]}"#,
+            ),
         },
     ),
     (
@@ -2034,19 +1983,17 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["ポリリズム", "Polyrhythm"],
             family: ["カード", "card"],
-            source: [
-                "音楽の複合リズム（2対3・3対4・3対5）、Klee の多声の画",
-                "the compound rhythms of music (2 against 3, 3 against 4, 3 against 5); Klee's polyphonic pictures",
-            ],
             law: [
-                "二つの声部を、同じ長さに違う数で等間隔に並べて重ねる。二つの拍が合う所と外れる所が、画の中に周期を作る。",
-                "Lay two voices over each other, each lined up at equal spacing along the same length with a different count. Where the two beats meet and where they part makes a period in the picture.",
+                "二つの声部を、同じ長さに違う数で等間隔に並べて重ね、拍の合う所と外れる所で画の中に周期を作る。",
+                "Lay two voices over each other, each lined up at equal spacing along the same length with a different count, so that where the beats meet and part makes a period in the picture.",
             ],
             choose: [
-                "二つの声部にする層（1〜2。1つなら同じ物を二つの声部に分ける）、比、基の数（声部の数は 基×比 になる）、軸（横・縦・斜め）、帯の位置（画面の縦か横の比）。",
-                "the layers of the two voices (1 or 2; with one, the same thing is split into two voices), the ratio, the base count (a voice's count is the base times its term of the ratio), the axis (horizontal, vertical, diagonal), and the band's place (a ratio of the canvas's height or width).",
+                "二つの声部にする層（1〜2。1つなら同じ物を二つの声部に分ける）、比（2:3・3:4・3:5）、基の数（声部の数は 基×比 になる）、軸（横・縦・斜め）、帯の位置（画面の縦か横の比）。",
+                "the layers of the two voices (1 or 2; with one, the same thing is split into two voices), the ratio (2:3, 3:4, 3:5), the base count (a voice's count is the base times its term of the ratio), the axis (horizontal, vertical, diagonal), and the band's place (a ratio of the canvas's height or width).",
             ],
-            example: r#"{"voices":[0,1],"ratio":"2:3","base":4,"axis":"horizontal","band":"0.618"}"#,
+            example: Some(
+                r#"{"voices":[0,1],"ratio":"2:3","base":4,"axis":"horizontal","band":"0.618"}"#,
+            ),
         },
     ),
     (
@@ -2054,10 +2001,6 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["動機と変奏", "Motif and variation"],
             family: ["カード", "card"],
-            source: [
-                "主題と変奏、フーガの拡大・縮小・反行、カノンのずらした重ね",
-                "theme and variations; the fugue's augmentation, diminution and inversion; the canon's staggered entries",
-            ],
             law: [
                 "一つの形（動機）を、大きさ・向き・鏡映・ずらした重ねを順に変えながら繰り返す。",
                 "Repeat one shape (the motif), changing its size, its turn, its mirror image and a staggered overlap in turn.",
@@ -2066,7 +2009,9 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
                 "動機にする層、回数（記述が数を書いた層は今の数。ほかは今の数から、今の数と 9 の大きいほうまで。3以上）、変奏の列（拡大・縮小・回転・鏡映・ずらした重ねから1〜4。順に繰り返し当てる）、道筋（横の列・斜め・黄金の渦）。",
                 "the motif's layer, the repeats (a layer whose count the description writes keeps it; another goes from its count up to the larger of its count and 9, 3 at least), the variations (1 to 4 of grow, shrink, rotate, mirror, echo, applied in turn and again), and the path (a horizontal row, a diagonal, the golden spiral).",
             ],
-            example: r#"{"layer":0,"repeats":6,"sequence":["shrink","rotate"],"path":"golden_spiral"}"#,
+            example: Some(
+                r#"{"layer":0,"repeats":6,"sequence":["shrink","rotate"],"path":"golden_spiral"}"#,
+            ),
         },
     ),
     (
@@ -2074,19 +2019,17 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["序破急", "Jo-ha-kyū"],
             family: ["カード", "card"],
-            source: [
-                "雅楽、世阿弥（能の構成）",
-                "gagaku; Zeami (the structure of noh)",
-            ],
             law: [
-                "一つの流れを三段にする。序は静かに広い間隔で始まり、破で崩れて変わり、急で間隔が詰まって終わる。画面では、ある向きに沿って、まばら→変化→密になる。",
-                "Make one flow in three stages: jo begins quiet at wide spacing, ha breaks and changes, and kyu ends with the spacing closing in. On the canvas it runs from sparse to changing to dense along one direction.",
+                "一つの流れを、ある向きに沿って三段にする。序は静かに広い間隔で始まり、破で崩れて変わり、急で間隔が詰まって終わる。",
+                "Make one flow in three stages along one direction: jo begins quiet at wide spacing, ha breaks and changes, and kyu ends with the spacing closing in.",
             ],
             choose: [
                 "対象の層（6個以上の物）、向き、三段の長さの比（序:破:急）、破での変化（向き・大きさ・色。色なら破の色）、急の密度（序の何倍か）。数は今のまま。",
                 "the layer (6 things or more), the direction, the stages' lengths (jo:ha:kyu), the change at ha (turn, size, color; for color, ha's color), and kyu's density (how many times jo's). The count stays.",
             ],
-            example: r#"{"layer":1,"direction":"bottom_to_top","lengths":"3:2:1","break_change":"size","break_color":"orange","kyu_density":"3"}"#,
+            example: Some(
+                r#"{"layer":1,"direction":"bottom_to_top","lengths":"3:2:1","break_change":"size","break_color":"orange","kyu_density":"3"}"#,
+            ),
         },
     ),
     (
@@ -2094,10 +2037,6 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
         LawText {
             name: ["真・行・草", "Shin, gyō and sō"],
             family: ["カード", "card"],
-            source: [
-                "書の楷行草、庭・いけばな・茶の真行草",
-                "the regular, running and cursive scripts of calligraphy; the shin, gyō and sō of gardens, ikebana and tea",
-            ],
             law: [
                 "同じ形を、厳格（真）・半ば崩す（行）・自在（草）の三つの度合いで描き分ける。",
                 "Draw the same shape in three degrees: strict (shin), half loosened (gyo) and free (so).",
@@ -2106,7 +2045,9 @@ const LAW_TEXTS: [(&str, LawText); 19] = [
                 "対象の層（3つ以上の同じ物の列か格子。束と散らす層は使えない）、分け方（三つの帯に分ける・並びの順に移る）、並びの順（真→行→草 か 草→行→真）、草の崩しの度合い。数は今のまま。",
                 "the layer (a row or a grid of 3 or more of the same thing; a bundle or a scatter cannot be used), the split (into three bands, or moving along the order), the order (shin to gyo to so, or so to gyo to shin), and how far so loosens. The count stays.",
             ],
-            example: r#"{"layer":0,"split":"three_bands","order":"shin_gyo_so","so_degree":"medium"}"#,
+            example: Some(
+                r#"{"layer":0,"split":"three_bands","order":"shin_gyo_so","so_degree":"medium"}"#,
+            ),
         },
     ),
 ];
@@ -2152,6 +2093,14 @@ const LAYER_COLUMNS: &str =
 const AT_NOTE: [&str; 2] = [
     "比例（B1〜B4）の at: point_ul・point_ur・point_ll・point_lr は4つの交点（左上・右上・左下・右下）、line_left・line_right は左と右の縦の線、line_top・line_bottom は上と下の横の線。span（線に置く時だけ）: full は全幅（端から 0.118 の余白）、current は今の長さ。線の層は線に沿わせ、複数の物は線の上に並ぶ。交点に置くと、閉じた形は中心がそこに来て、複数の物は今の並びのまま寄る。",
     "at for the proportion laws (B1 to B4): point_ul, point_ur, point_ll and point_lr are the four crossings (upper left, upper right, lower left, lower right); line_left and line_right are the left and right vertical lines; line_top and line_bottom are the upper and lower horizontal lines. span (only when placing on a line): full is the full width (a margin of 0.118 from the edges), current keeps the current length. A line layer is laid along the line, and several things are lined up on it. At a crossing, a closed shape is centered there and several things move there in their current arrangement.",
+];
+
+/// How the values a law chooses "for each layer" are written: B1's example
+/// shows the frame, which the laws whose examples were dropped take too
+/// (2026-12-09 BIII 2-2).
+const TARGETS_NOTE: [&str; 2] = [
+    "「層ごとに」選ぶ値は、B1 の例のとおり、targets に層ごとの組で並べる。",
+    "Values chosen “for each” layer go in targets, one item a layer, as in B1's example.",
 ];
 
 const EXAMPLE_DESCRIPTION: [&str; 2] = [
@@ -2288,9 +2237,10 @@ fn system(language: ResolvedInstructionLanguage, limits: ScoreLimits) -> String 
     lines.push(String::new());
     lines.push(["## 法則の一覧（19）", "## The laws (19)"][at].to_owned());
     lines.push(AT_NOTE[at].to_owned());
+    lines.push(TARGETS_NOTE[at].to_owned());
     let labels = match language {
-        ResolvedInstructionLanguage::Ja => ["典拠: ", "法則: ", "選ぶもの: ", "例: "],
-        ResolvedInstructionLanguage::En => ["Source: ", "Law: ", "Choose: ", "Example: "],
+        ResolvedInstructionLanguage::Ja => ["法則: ", "選ぶもの: ", "例: "],
+        ResolvedInstructionLanguage::En => ["Law: ", "Choose: ", "Example: "],
     };
     for (law, text) in &LAW_TEXTS {
         lines.push(match language {
@@ -2301,10 +2251,11 @@ fn system(language: ResolvedInstructionLanguage, limits: ScoreLimits) -> String 
                 format!("### {law} {} ({})", text.name[1], text.family[1])
             }
         });
-        lines.push(format!("{}{}", labels[0], text.source[at]));
-        lines.push(format!("{}{}", labels[1], text.law[at]));
-        lines.push(format!("{}{}", labels[2], text.choose[at]));
-        lines.push(format!("{}{}", labels[3], text.example));
+        lines.push(format!("{}{}", labels[0], text.law[at]));
+        lines.push(format!("{}{}", labels[1], text.choose[at]));
+        if let Some(example) = text.example {
+            lines.push(format!("{}{}", labels[2], example));
+        }
     }
     lines.push(String::new());
     lines.push(

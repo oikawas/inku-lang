@@ -380,7 +380,7 @@ fn names() -> Names {
         laws: LAWS
             .into_iter()
             .map(|code| {
-                let (name, family, _, _) =
+                let (name, family, _) =
                     law_words(code).unwrap_or_else(|| panic!("the laws name {code}"));
                 LawEntry {
                     code,
@@ -473,7 +473,7 @@ mod tests {
     fn the_names_are_the_requests_names() {
         let table = table();
         for (entry, code) in table["laws"].as_array().unwrap().iter().zip(LAWS) {
-            let (name, family, _, _) = law_words(code).unwrap();
+            let (name, family, _) = law_words(code).unwrap();
             assert_eq!(entry["name"]["ja"], name[0]);
             assert_eq!(entry["family"]["en"], family[1]);
             assert_eq!(entry["main"], code != "B21");

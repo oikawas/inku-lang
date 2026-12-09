@@ -2084,27 +2084,30 @@ mod tests {
         };
         // The prompts' bytes are as before. The snapshot's changed with libm
         // (I-733): the palette's OKLab lightness differs in its last bit, and
-        // with it the execution, action and snapshot digests.
+        // with it the execution, action and snapshot digests. The system text
+        // and so the snapshot changed with the laws' list said shorter
+        // (2026-12-09 BIII 2-2: no sources, fewer examples, the targets line);
+        // the message, the schema and the record did not.
         let expected = [
             [
-                "4f8e171a429eb87c7f59a03344ed51672c3f3000c903fd651fdc2d776ae6a603",
+                "44b2ca6ac661d0af817fa6e1fe5d92c445772eeb57ef4bd3119ff797a86d3705",
                 "98b75c87f921452e3c2e5ae22e0a49e4d3b31a876f67744c1bd016d7d75789af",
-                "16dd48f3c003eecc648132d4bad2651575bacfd22dab74c9da89a4a2dd5d7749",
+                "aab3d1c255198a3c5e3e1dd69b3447ad81ef9b816b465d18d0c93ed37289df27",
             ],
             [
-                "f1ca35ac50e85c49fd9318a5c07cd68caf27beb539d2aab554943db7251da09a",
+                "710ac06ff9ff31e1caa51e3047c3901f8b5b62c2e89a5d01e930df3b12603ede",
                 "50b52d6b19f33a7f20ce1a119eb67744bbcaddc80f9b3d9d76277c3aae319afc",
-                "c54e003fd631c857ca87ee349d5b7d4314326ac7448363dcbb7433997aa45c9e",
+                "15dcb13a4c4540dc5eaf4cca4bb307395c93bc33113f6eb63960a17650958169",
             ],
             [
-                "9890fe4284ca16533bd5045b353105bca1c22ef042c31e7be11bfddb3b2278a0",
+                "261d04dc75bd7496e87a847cc49718f7a562cce0c16da70bf51493e07527d8b1",
                 "8c698e36a4323515d5f4f70227a8c7c5f84fc404d30efd0e60c5f31a970cc2a5",
-                "752023aa211315f26567e4e49826590bb49ca151dc929d056b0a098ad2bd9785",
+                "52157aba2312ad32bd8479478846a7e51e69ddb336b51868d76dd07e1778f710",
             ],
             [
-                "dbb30ee5952bb3cae5f36fdde7092ab8a201040d237f0b4ec6d73994757f641d",
+                "7aaf374ea80111ee3f201b4fd5115bf6655d54d4549d6d5cb0de6d9d1a5e691e",
                 "332401119613fd6bd84bf793aea2eb9cd53f598bcfbc964ab46f556cafce8feb",
-                "3d75055d39899210a91eec0f124d431d56e2a377d6c36142bb8f0e1d9a22ccaf",
+                "8d6ba90103dcb6b265a10e1f5c7a16e19d9b87dcac716a333a38212e2f253943",
             ],
         ];
         let mut index = 0;

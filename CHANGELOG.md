@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: fixed the app stopping with a 500 error after the splash screen. The electronic watermark change had made the export settings and card export modules import each other.
-
 - macOS, iPad and iPhone: a child drawn from the creation panel's description while a work is shown now takes the Web's derivation kind: Replay when the description is unchanged, Description edit when it changed (I-736; it was Description edit even with the same words). Only the edges' whitespace is dropped before the description is compared with the shown work's. A redraw from a held work is a Description edit as before. A Replay child read again from its description now keeps its own composition record; the parent's composition is shown as a copy only when the DDL is the parent's, as for a redraw of a saved Score (the Server's way). A drawing from the description takes no image record from its parent, even when the parent was drawn from an image (as on the Server). The DDL and image panels are unchanged, and saved works are not rewritten.
 
 - macOS and iPad: the library's page number field now takes a number that starts with the current page's number (11 or 12 on page 1, 21 on page 2; I-769). On page 1, typing 1, 1 and Return stayed on page 1, and 1, 2 went to page 2. The correction for a select-all lost after a press on the field (I-735: the number is dropped and only the typed character kept) also took the second character: typing the number's own character over the selection leaves the text unchanged, so the second character looked like the first one after a lost selection. The correction now takes only the first key since the field took the focus, and a key ends the select-all being placed again. Input that shows no key, such as the iPad's on-screen keyboard, is not corrected.
@@ -1051,6 +1049,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.539 (2026-12-09 / Build 1615)
+
+- Web: fixed the app stopping with a 500 error after the splash screen. The electronic watermark change had made the export settings and card export modules import each other.
 
 ## v2.15.538 (2026-12-09 / Build 1614)
 

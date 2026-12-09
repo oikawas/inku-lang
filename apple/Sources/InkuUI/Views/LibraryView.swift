@@ -106,7 +106,8 @@ struct LibraryView: View {
     @State private var phoneOrderOffset = 0
     @State private var phoneOrderTotal = 0
     @State private var phoneShareInProgress = false
-    @State private var phoneInformationWork: SavedWork?
+    /// The long-press menu's instructions (2026-12-09): the sheet the viewer's menu opens.
+    @State private var phoneInstructionsWork: SavedWork?
     @State private var phoneRefineWork: SavedWork?
     @State private var phonePendingAction: (SavedWork, String)?
     private var library: LibraryModel { model.library }
@@ -203,10 +204,9 @@ struct LibraryView: View {
             phoneOrder?.insertFirst(work.id, select: true)
             preview.show(work)
         }
-        .sheet(isPresented: Binding(get: { phoneInformationWork != nil }, set: { if !$0 { phoneInformationWork = nil } })) {
-            if let work = phoneInformationWork {
-                PhoneWorkInformation(model: model, work: work, writingLocked: writingDisabled)
-                    .inkuPhoneFrontText(phoneLayout, textScale: textScale)
+        .sheet(isPresented: Binding(get: { phoneInstructionsWork != nil }, set: { if !$0 { phoneInstructionsWork = nil } })) {
+            if let work = phoneInstructionsWork {
+                PhoneWorkInstructions(model: model, work: work).inkuPhoneFrontText(phoneLayout, textScale: textScale)
             }
         }
         .sheet(isPresented: Binding(get: { phoneRefineWork != nil }, set: { if !$0 { phoneRefineWork = nil } }), onDismiss: {
@@ -1544,7 +1544,7 @@ struct LibraryView: View {
     private var phoneMenuActions: PhoneWorkMenuActions {
         PhoneWorkMenuActions(
             openInWorkTab: openInWorkTab, share: sharePhoneWork, refine: { phoneRefineWork = $0 }, openLineage: openLineage,
-            information: { work in Task { if let full = try? await library.fullWork(id: work.id) { phoneInformationWork = full } } },
+            instructions: { work in Task { if let full = try? await library.fullWork(id: work.id) { phoneInstructionsWork = full } } },
             perform: performWorkAction, delete: { deletion = $0 })
     }
 
@@ -2350,7 +2350,7 @@ private struct PhoneWorkMenuActions {
     let share: (SavedWork) -> Void
     let refine: (SavedWork) -> Void
     let openLineage: (SavedWork) -> Void
-    let information: (SavedWork) -> Void
+    let instructions: (SavedWork) -> Void
     let perform: (SavedWork, String) -> Void
     let delete: (LibraryDeletion) -> Void
 }
@@ -2370,9 +2370,10 @@ private struct PhoneWorkMenu: View {
 
     var body: some View {
         let _ = LibraryPerformanceProbe.menuBody()
+        // 2026-12-09 (the author: "the same"): the viewer's items in the viewer's order, then what only the list has.
+        ForEach(PhoneViewerMenuItem.libraryItems(instructions: work.ddl), id: \.self) { item in viewerItem(item) }
+        Divider()
         if !work.trashed {
-            Button(display.localized("制作で開く"), systemImage: "pencil") { actions.openInWorkTab(work) }
-                .disabled(locked || state.writingDisabled)
             Button(display.label("共有", "Share"), systemImage: "square.and.arrow.up") { actions.share(work) }
                 .disabled(state.sharing)
             Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) {
@@ -2380,24 +2381,10 @@ private struct PhoneWorkMenu: View {
             }.disabled(state.mutating)
             Button(display.webCopy("historyPreviewRefine", "推敲する"), inkuIcon: .btnRefine) { actions.refine(work) }
                 .disabled(state.writingDisabled || locked)
-            if work.lineageNodeID != nil {
-                Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }
-                    .disabled(locked || state.writingDisabled)
-            }
-            Button(display.webCopy("historyPreviewDetails", "作品情報"), systemImage: "info.circle") { actions.information(work) }
-                .disabled(locked)
-            Divider()
         }
         Button(display.localized(selected ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
             library.toggleSelection(work.id)
         }.disabled(state.mutating || locked)
-        if !work.trashed {
-            Button(display.localized("推敲の印"), systemImage: "pencil.circle") { Task { await library.toggleRevision(work) } }
-                .disabled(state.mutating || state.writingDisabled)
-            Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
-            SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { action in actions.perform(work, action) }
-                .disabled(state.writingDisabled)
-        }
         Divider()
         if work.trashed {
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }
@@ -2407,6 +2394,35 @@ private struct PhoneWorkMenu: View {
         } else {
             Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true)) }
                 .disabled(state.mutating || state.writingDisabled)
+        }
+    }
+
+    /// The viewer's item with the list's availability (as `PhoneWorkViewer.menuItem`: browsing needs no lock and no
+    /// trash, writing also no run; the generation information opens in the trash too).
+    @ViewBuilder private func viewerItem(_ item: PhoneViewerMenuItem) -> some View {
+        let canBrowse = !locked && !work.trashed
+        let canWrite = canBrowse && !state.writingDisabled
+        switch item {
+        case .instructions:
+            Button(PhoneWorkInstructions.title(work, display: display), systemImage: "doc.plaintext") { actions.instructions(work) }
+        case .generationInformation:
+            Button(display.localized("生成情報"), systemImage: "info.circle") { actions.perform(work, "info") }.disabled(locked)
+        case .lineage:
+            Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }
+                .disabled(!canBrowse || state.writingDisabled || work.lineageNodeID == nil)
+        case .openInCreation:
+            Button(display.localized("制作で開く"), systemImage: "pencil") { actions.openInWorkTab(work) }.disabled(!canBrowse || state.writingDisabled)
+        case .export:
+            SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { action in actions.perform(work, action) }.disabled(!canWrite)
+        case .copyImage:
+            Button(display.localized("クリップボードにコピー"), systemImage: "doc.on.clipboard") { Task { await model.copyImage(work: work) } }
+                .disabled(!canWrite)
+        case .revisionMark:
+            Button(display.localized("推敲の印"), systemImage: "pencil.circle") { Task { await library.toggleRevision(work) } }
+                .disabled(!canWrite || state.mutating)
+        case .copyID:
+            Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
+        case .newest, .oldest, .trash: EmptyView()
         }
     }
 }

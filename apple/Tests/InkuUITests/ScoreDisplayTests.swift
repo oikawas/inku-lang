@@ -19,22 +19,27 @@ final class ScoreDisplayTests: XCTestCase {
         XCTAssertNotEqual(next.highlighted(dark: true), display.highlighted(dark: true))
     }
 
-    /// iOS (2026-12-09 A3): the score is shown a line at a time, coloured as the whole text colours that line, and its
-    /// rows are as wide as the line with the most columns (a wide character counting two).
-    func testScoreLinesMatchTheWholeColouring() {
-        let text = "{\n  \"key\": \"値の文\",\n  \"number_with_longer_name\": 12,\n  \"b\": [true, null]\n}"
+    /// iOS (2026-12-09 A3): the score is shown in blocks of lines, each coloured as the whole text colours its lines,
+    /// with the block's line numbers beside it; the rows are as wide as the line with the most columns (a wide
+    /// character counting two).
+    func testScoreBlocksMatchTheWholeColouring() {
+        let lines = ["{"] + (1...85).map { "  \"key\($0)\": \"値\($0)\"," } + ["  \"number_with_a_much_longer_name\": 12", "}"]
+        let text = lines.joined(separator: "\n")
         var display = ScoreDisplay(text: text)
-        XCTAssertEqual(display.lineCount, 5)
-        display.prepare(dark: true, byLine: true)
-        let lines = display.highlightedLines(dark: true)
-        XCTAssertEqual(lines.count, 5)
+        XCTAssertEqual(display.lineCount, 88)
+        display.prepare(dark: true, byBlock: true)
+        let blocks = display.highlightedBlocks(dark: true)
+        XCTAssertEqual(blocks.count, 3)
         var joined = AttributedString()
-        for (index, line) in lines.enumerated() {
+        for (index, block) in blocks.enumerated() {
             if index > 0 { joined.append(AttributedString("\n")) }
-            joined.append(line)
+            joined.append(block)
         }
         XCTAssertEqual(joined, JSONHighlight.attributed(text, dark: true))
-        XCTAssertEqual(display.widestLine, "  \"number_with_longer_name\": 12,")
+        XCTAssertEqual(display.blockNumbers.map { $0.split(separator: "\n").count }, [40, 40, 8])
+        XCTAssertEqual(display.blockNumbers[1].split(separator: "\n").first, "41")
+        XCTAssertEqual(display.blockNumbers[2].split(separator: "\n").last, "88")
+        XCTAssertEqual(display.widestLine, "  \"number_with_a_much_longer_name\": 12")
         XCTAssertEqual(ScoreDisplay.columns("値の文"), 6)
         XCTAssertEqual(ScoreDisplay(text: "ab\n値値").widestLine, "値値")
     }

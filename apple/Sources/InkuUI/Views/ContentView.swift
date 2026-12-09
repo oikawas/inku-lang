@@ -779,7 +779,8 @@ public struct ContentView: View {
     }
 
     private func openWorkAction(_ work: SavedWork, _ action: String) {
-        guard !work.trashed,
+        // The generation information opens for a work in the trash too (the author, 2026-12-09); nothing else does.
+        guard !work.trashed || action == "info",
               canUseWork || (canReadWork && SavedWorkActionState.isBrowsingAction(action)) else { return }
         switch action {
         case "export-workpack": exportWorkPack([work.id])

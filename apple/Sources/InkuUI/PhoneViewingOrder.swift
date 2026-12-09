@@ -80,6 +80,13 @@ enum PhoneViewerMenuItem: Equatable {
         return items
     }
 
+    /// The library's long-press menu (2026-12-09, the author: "the same"): the viewer's items in the viewer's order,
+    /// without the viewer's own moves (newest, oldest) and its "move to trash", which the long-press menu keeps at its
+    /// end with the list's own items.
+    static func libraryItems(instructions: String?) -> [PhoneViewerMenuItem] {
+        items(instructions: instructions, inTrash: true).filter { $0 != .newest && $0 != .oldest }
+    }
+
     static func hasInstructions(_ text: String?) -> Bool {
         !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

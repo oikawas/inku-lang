@@ -213,9 +213,9 @@ struct PhoneWorkViewer: View {
 
     @ViewBuilder private func menuItem(_ item: PhoneViewerMenuItem) -> some View {
         switch item {
-        case .instructions: Button(display.webCopy("ddlLabel", "指示書（正規化DDL）")) { instructionsShown = true }
-        case .generationInformation:
-            Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked || work.trashed)
+        case .instructions: Button(PhoneWorkInstructions.title(work, display: display)) { instructionsShown = true }
+        // The author (12-09): a work in the trash opens its generation information too; a browsing lock still stops it.
+        case .generationInformation: Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked)
         case .lineage:
             Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
         case .openInCreation: Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)
@@ -232,72 +232,74 @@ struct PhoneWorkViewer: View {
 }
 
 /// The viewer's instructions (2026-12-09 A2): the work's saved DDL in full, monospaced and coloured as in the DDL
-/// editor, selectable, with a button that copies all of it. Read-only: editing stays in Create.
+/// editor, selectable, with a bar above it whose button copies all of it. Read-only: editing stays in Create. The
+/// library's long-press menu opens the same sheet.
 @MainActor
 struct PhoneWorkInstructions: View {
     let model: AppModel
     let work: SavedWork
     @State private var copied = false
+    @State private var copyToken = UUID()
     @Environment(\.dismiss) private var dismiss
     private var display: DisplaySettings { model.display }
     private var text: String { work.ddl ?? "" }
 
+    /// Web `ddlLabelIn(lang)` in the language of this work's instructions (`SavedInstructionsHeading`).
+    static func title(_ work: SavedWork, display: DisplaySettings) -> String {
+        display.localized(SavedInstructionsHeading.key(ddl: work.ddl ?? "", resolved: work.instructionLangResolved,
+                                                       displayLanguage: display.preferences.language))
+    }
+
     var body: some View {
+        let title = Self.title(work, display: display)
         NavigationStack {
-            InkuTextEditor(text: .constant(text), isEditable: false, accessibilityLabel: display.webCopy("ddlLabel", "指示書（正規化DDL）"),
-                           style: InkuEditorStyle(fontSize: 13, monospaced: true, lineHeightMultiple: 1.5, wraps: true, lineNumbers: false,
-                                                  inset: CGSize(width: 12, height: 12), drawsBackground: false),
-                           marks: { [highlighter = model.ddlHighlighter] in highlighter.marks($0) },
-                           marksKey: .ddl(model.ddlHighlighter, [], text))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationTitle(display.webCopy("ddlLabel", "指示書（正規化DDL）"))
-                .inkuInlineNavigationTitle()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(display.localized("閉じる")) { dismiss() } }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            guard InkuPasteboard.copy(text: text) else { return }
-                            copied = true
-                            // OutputTabsContent.svelte `copyPrompt`: "copied" for 1.2 s.
-                            Task { @MainActor in try? await Task.sleep(for: .milliseconds(1200)); copied = false }
-                        } label: {
-                            Label(display.webCopy(copied ? "promptCopied" : "promptCopy", copied ? "コピーしました" : "コピー"), systemImage: "doc.on.doc")
-                                .labelStyle(.titleAndIcon)
+            VStack(spacing: 0) {
+                // The score tab's bar (OutputTabsContent.svelte `.score-toolbar`): the copy button turns green for 1.2 s.
+                HStack {
+                    Spacer()
+                    Button {
+                        guard InkuPasteboard.copy(text: text) else { return }
+                        let token = UUID()
+                        copyToken = token; copied = true
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(1200))
+                            if copyToken == token { copied = false }
                         }
-                    }
-                }
+                    } label: {
+                        InkuCopyLabel(title: display.webCopy(copied ? "promptCopied" : "promptCopy", copied ? "コピーしました" : "コピー"),
+                                      copied: copied)
+                    }.buttonStyle(.borderless).inkuFont(13)
+                }.padding(.vertical, 6).padding(.horizontal, 12).background(InkuColor.bg2)
+                Rectangle().fill(InkuColor.border).frame(height: 1)
+                InkuTextEditor(text: .constant(text), isEditable: false, accessibilityLabel: title,
+                               style: InkuEditorStyle(fontSize: 13, monospaced: true, lineHeightMultiple: 1.5, wraps: true, lineNumbers: false,
+                                                      inset: CGSize(width: 12, height: 12), drawsBackground: false),
+                               marks: { [highlighter = model.ddlHighlighter] in highlighter.marks($0) },
+                               marksKey: .ddl(model.ddlHighlighter, [], text))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .navigationTitle(title)
+            .inkuInlineNavigationTitle()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(display.localized("閉じる")) { dismiss() } } }
         }
     }
 }
 
-@MainActor
-struct PhoneWorkInformation: View {
-    @Bindable var model: AppModel
-    let work: SavedWork
-    let writingLocked: Bool
-    @State private var preview = LibraryPreviewModel()
-    @State private var comment = LibraryNoteEditorModel()
-    @State private var providers: [ProviderSettings] = []
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                LibraryPreviewPanel(model: model, preview: preview, comment: comment, work: work,
-                                    naming: ModelNaming(providers: providers, stageProvider: model.stageDefaultProviderID,
-                                                        language: model.display.preferences.language),
-                                    onOpen: { _ in }, onLineage: { _ in }, onWorkAction: { _, _ in },
-                                    writingLocked: writingLocked, informationOnly: true).padding(16)
-            }
-            .navigationTitle(model.display.webCopy("historyPreviewDetails", "作品情報"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(model.display.localized("閉じる")) { dismiss() } }
-            }
-        }
-        .task {
-            preview.show(work)
-            providers = await model.hostSettings().providers
-            await preview.loadAnnotation(using: { try await model.auxiliaryDatabase().libraryAnnotation(id: $0) })
-        }
-    }
+/// Web `.prompt-copy-btn.copied` (OutputTabsContent.svelte): after a copy the button's ink and a faint fill turn
+/// green (#2f6f45 on 8 % in light, #86d8a4 on 28 % in dark) and its name says "Copied", for 1.2 s.
+struct InkuCopyLabel: View {
+    let title: String
+    let copied: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
+    var body: some View {
+        let dark = colorScheme == .dark
+        Label(title, systemImage: "doc.on.doc")
+            .foregroundStyle(copied ? AnyShapeStyle(dark ? Color(red: 0x86 / 255, green: 0xd8 / 255, blue: 0xa4 / 255)
+                                                         : Color(red: 0x2f / 255, green: 0x6f / 255, blue: 0x45 / 255))
+                                    : AnyShapeStyle(.tint))
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(copied ? Color(red: 47 / 255, green: 111 / 255, blue: 69 / 255).opacity(dark ? 0.28 : 0.08) : .clear,
+                        in: RoundedRectangle(cornerRadius: 4))
+    }
 }

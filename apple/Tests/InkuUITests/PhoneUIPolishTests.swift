@@ -59,4 +59,24 @@ import InkuPersistence
         XCTAssertTrue(read.captionVertical)
         XCTAssertEqual(read.captionPosition, "right")
     }
+
+    /// 2026-12-09 (the author): the library's long-press menu has the viewer's items in the viewer's order, without the
+    /// viewer's own moves and its "move to trash".
+    func testLibraryMenuFollowsTheViewerMenu() {
+        XCTAssertEqual(PhoneViewerMenuItem.libraryItems(instructions: "x"),
+                       [.instructions, .generationInformation, .lineage, .openInCreation, .export, .copyImage, .revisionMark, .copyID])
+        XCTAssertEqual(PhoneViewerMenuItem.libraryItems(instructions: nil).first, .generationInformation)
+    }
+
+    /// 2026-12-09 (the author): the instructions are named in their own language, as the DDL box names a saved work's
+    /// (Web `ddlLabelIn`), in the display language when the text decides nothing.
+    func testInstructionsAreNamedInTheirLanguage() {
+        XCTAssertEqual(SavedInstructionsHeading.key(ddl: "背景を白で埋める。", resolved: "ja", displayLanguage: "en"), "指示書（日本語DDL）")
+        XCTAssertEqual(SavedInstructionsHeading.key(ddl: "place one small blue circle at center.", resolved: "en", displayLanguage: "ja"),
+                       "指示書（英語DDL）")
+        XCTAssertEqual(SavedInstructionsHeading.key(ddl: "背景を白で埋める。", resolved: nil, displayLanguage: "en"), "指示書（日本語DDL）")
+        let display = DisplaySettings()
+        display.preferences.language = "en"
+        XCTAssertEqual(display.localized("指示書（英語DDL）"), "Instructions (English DDL)")
+    }
 }

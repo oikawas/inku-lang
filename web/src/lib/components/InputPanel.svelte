@@ -572,7 +572,7 @@
 		background: linear-gradient(90deg, transparent, var(--accent) 35% 65%, transparent) no-repeat;
 		background-size: 40% 100%;
 		filter: drop-shadow(0 0 3px var(--accent));
-		animation: tabrun 1.35s linear infinite alternate;
+		animation: tabrun 1.275s linear infinite alternate;
 	}
 	/* On the open tab its accent underline would swallow the band, so the
 	   underline steps back to a faint track and the band carries the accent. */
@@ -702,9 +702,9 @@
 	.gen-status-wrap { margin-top: 4px; }
 	.error-text { color: var(--danger); font-size: var(--ui-font-size-12); white-space: pre-line; }
 	/* Band width w = 40%: its centre sits at x when background-position is (x - w/2) / (1 - w), so -33.33% and 133.33% bring the brightest point to the line's two ends. */
-	/* Hold at each end: 1.35s = 0.075s + 1.2s ease-in-out travel + 0.075s, so with alternate each end rests 0.075 + 0.075 = 0.15s (5.556% = 0.075 / 1.35). */
+	/* Hold at each end: 1.275s = 0.0375s + 1.2s ease-in-out travel + 0.0375s, so with alternate each end rests 0.0375 + 0.0375 = 0.075s (2.941% = 0.0375 / 1.275). */
 	@keyframes tabrun {
-		0%, 5.556% { background-position: -33.3333% 0; animation-timing-function: ease-in-out; }
-		94.444%, 100% { background-position: 133.3333% 0; animation-timing-function: linear; }
+		0%, 2.941% { background-position: -33.3333% 0; animation-timing-function: ease-in-out; }
+		97.059%, 100% { background-position: 133.3333% 0; animation-timing-function: linear; }
 	}
 </style>

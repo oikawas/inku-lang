@@ -19,7 +19,7 @@ test('animation defaults and last-used settings follow the signed-in user', asyn
 		const stub = (source: string) => JSON.stringify('data:text/javascript,' + encodeURIComponent(source));
 		const source = readFileSync(new URL('./settings.svelte.ts', import.meta.url), 'utf8')
 			.replace("'$lib/animationExport'", JSON.stringify(new URL('../../animationExport.ts', import.meta.url).href))
-			.replace("'$lib/cardExport'", stub('export const DEFAULT_CARD_EXPORT_SETTINGS = {}; export const parseCardExportSettings = () => ({});'))
+			.replace("'$lib/cardExportRequest'", stub('export const DEFAULT_CARD_EXPORT_SETTINGS = {}; export const parseCardExportSettings = () => ({});'))
 			.replace("'$lib/clipboardExport'", stub('export const DEFAULT_CLIPBOARD_EXPORT_SETTINGS = {}; export const parseClipboardExportSettings = () => ({});'))
 			.replace("'$lib/watermarkExport'", stub('export const DEFAULT_WATERMARK_SETTINGS = {}; export const parseWatermarkSettings = () => ({});'))
 			.replace("'$lib/features/persisted-settings'", stub('export const registerPersistedSetting = () => {};'));

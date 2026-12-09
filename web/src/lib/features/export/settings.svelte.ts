@@ -10,7 +10,7 @@ import {
 	DEFAULT_CARD_EXPORT_SETTINGS,
 	parseCardExportSettings,
 	type CardExportSettings
-} from '$lib/cardExport';
+} from '$lib/cardExportRequest';
 import {
 	DEFAULT_CLIPBOARD_EXPORT_SETTINGS,
 	parseClipboardExportSettings,

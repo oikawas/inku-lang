@@ -1,4 +1,4 @@
-import { Compartment, EditorSelection, EditorState, Facet, StateField, Transaction, type Extension } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Facet, StateField, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { Decoration, EditorView, drawSelection, hoverTooltip, keymap, lineNumbers, placeholder, type DecorationSet } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands';
 import { autocompletion, completeFromList, startCompletion, type Completion, type CompletionSource } from '@codemirror/autocomplete';
@@ -193,6 +193,28 @@ export function pluginHoverElement(content: { text: string; image?: string }, do
 	return dom;
 }
 
+/**
+ * Focus reaches the range state at once; blur one microtask later. A focused
+ * editor removed from the page (its dialog closing) receives the browser's
+ * blur inside the removal, which a Svelte block runs, and the listeners would
+ * then write the host's state there (state_unsafe_mutation). By the microtask
+ * the removal is over: a destroyed editor, or one focused again, takes no blur.
+ */
+export function rangeFocusHandlers(live: () => boolean, onFocus: () => void = () => {}) {
+	let focusCount = 0;
+	return {
+		focus(_event: FocusEvent, editor: { dispatch(spec: TransactionSpec): void }) {
+			focusCount++;
+			onFocus();
+			editor.dispatch({ effects: rangeFocusChanged.of(true) });
+		},
+		blur(_event: FocusEvent, editor: { dispatch(spec: TransactionSpec): void }) {
+			const seen = focusCount;
+			queueMicrotask(() => { if (live() && seen === focusCount) editor.dispatch({ effects: rangeFocusChanged.of(false) }); });
+		}
+	};
+}
+
 export function createDdlEditor(parent: HTMLElement, value: string, initial: DdlEditorOptions): DdlEditorControl {
 	let options = initial;
 	let previewVersion = 0;
@@ -284,8 +306,7 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 				if (editor.state.field(rangeEditorState).hover !== null) editor.dispatch({ effects: hoveredRange.of(null) });
 				if (hoverLine !== null) { hoverLine = null; options.onLineHover?.(null); }
 			},
-			focus(_event, editor) { cursorPlaced = true; editor.dispatch({ effects: rangeFocusChanged.of(true) }); },
-			blur(_event, editor) { editor.dispatch({ effects: rangeFocusChanged.of(false) }); }
+			...rangeFocusHandlers(() => !destroyed, () => { cursorPlaced = true; })
 		}),
 		EditorView.updateListener.of((update) => {
 			watchNativeComposition();

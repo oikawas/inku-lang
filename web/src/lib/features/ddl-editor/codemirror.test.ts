@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EditorSelection, EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
 import { history, redo, undo } from '@codemirror/commands';
 import { CompletionContext } from '@codemirror/autocomplete';
 import { readFileSync } from 'node:fs';
 import { readCompositionRanges, scanNumericRanges } from '../../composition-ranges.ts';
 import { ddlPartClass, highlightDDL } from '../../highlight.ts';
-import { ddlCompletions, ddlEditorModel, ddlSyntax, insertDdlWord, pluginHoverContent, pluginHoverElement, replaceDdlValue } from './codemirror.ts';
+import { ddlCompletions, ddlEditorModel, ddlSyntax, insertDdlWord, pluginHoverContent, pluginHoverElement, rangeFocusHandlers, replaceDdlValue } from './codemirror.ts';
 import * as ddlControls from './codemirror.ts';
 import { compositionChanged, openRangeAt, rangeEditorState, rangeFocusChanged } from './codemirror-ranges.ts';
 
@@ -287,4 +287,37 @@ test('discard edits restores exact source and range state as one undoable replac
 	assert.equal(replace(editor().update({ effects: compositionChanged.of(true) }).state, saved), null);
 	const synced = replaceDdlValue(editor('元の本文。'), saved)!.state;
 	assert.equal(undo({ state: synced, dispatch() {} }), false, 'external synchronization still creates no undo entry');
+});
+
+test('blur reaches the range state after the removal that caused it, and never a destroyed or refocused editor', async () => {
+	// A focused editor removed with its closing dialog gets the blur inside the
+	// Svelte block that removes it; the host's state must not be written there.
+	let state = open(editor());
+	const reported: boolean[] = [];
+	const view = { dispatch(spec: TransactionSpec) {
+		state = state.update(spec).state;
+		reported.push(state.field(rangeEditorState).focused);
+	} };
+	let live = true, focuses = 0;
+	const handlers = rangeFocusHandlers(() => live, () => focuses++);
+	const event = {} as FocusEvent;
+	handlers.focus(event, view);
+	assert.deepEqual(reported, [true], 'focus reaches the range state at once');
+	assert.equal(focuses, 1);
+	handlers.blur(event, view);
+	assert.deepEqual(reported, [true], 'no synchronous report from blur');
+	await Promise.resolve();
+	assert.deepEqual(reported, [true, false], 'the blur arrives one microtask later');
+	assert.equal(state.field(rangeEditorState).active, null, 'leaving closes the open range as before');
+
+	handlers.focus(event, view);
+	handlers.blur(event, view);
+	handlers.focus(event, view);
+	await Promise.resolve();
+	assert.deepEqual(reported, [true, false, true, true], 'a blur overtaken by focus does not unfocus the editor');
+
+	handlers.blur(event, view);
+	live = false;
+	await Promise.resolve();
+	assert.deepEqual(reported, [true, false, true, true], 'a destroyed editor takes no blur');
 });

@@ -8,11 +8,6 @@
 
 ## 未リリース
 
-- Web：ChatGPT の設定の「接続を解除」を「サインアウト」に改めた（確かめの「解除する」は「サインアウトする」。英語の Sign out と揃えた）。
-- Server・Web：Docker Desktop では、ChatGPT でサインインがボタン 1 つで済むようにした。アプリもコマンドも移送も要らない。`INKU_CHATGPT_CALLBACK_PORT` がサインインの戻りの番号を（`INKU_CHATGPT_CALLBACK_BIND` が待ち受けのアドレスを。既定は `127.0.0.1`）固定する。番号がある自己ホストの Server は `local_helper` を返さずに自分で試みを始め、ブラウザの戻りを受ける。`GET /api/me/chatgpt` に `local_helper` を足し（この時は偽で、`self_hosted` は真のまま）、Web はヘルパーの案内を出さずに「ChatGPTにサインイン」を示す。Docker Desktop の 2 つの compose（`deploy/docker-desktop/compose.yaml` と直下の `compose.yaml`）は番号を 18455、bind を `0.0.0.0` にし、PC の `127.0.0.1` にだけ同じ番号で公開し、`INKU_CHATGPT_HELPER_TARGET` を外した。番号がぶつかる時は `.env` で変える。約 1 秒の再試行の後も番号が埋まっていれば、HTTP 500 でなく `chatgpt_attempt_busy` で断る（Web にも文言を足した）。LAN のサーバー用の `deploy/compose.yaml` は変えず、Mac ヘルパーの道のままである。使い方（help）、Docker Desktop と ChatGPT でサインインの手引き、SETUP、SPEC は、ボタンの道を先に書いた。
-
-- Web：利用者向けの使い方（help）を足した。Docker Desktop での導入（公開イメージ）、プロバイダの設定（ChatGPT のプランと、OpenAI・Claude・Gemini の API キー）、初めての作品、「配色を変える」での推敲、共有カードまでを、日英の HTML の 1 ページずつで順に追える。左のレールに「使い方」（アイコン `rail-help`、2026-12-10-rail-v3。ツールチップの切替と設定の間）を、「inku-langについて」の窓に「使い方」の行を置き、どちらも表示言語のページを新しいタブで開く。元は `docs/help/` の md で、画面の語は Web の i18n の鍵から引き、`docs/help/tools/build.mjs` が Web の build と dev の前に `/help/` へ組む（鍵が無い・扱えない書式があると build を止める）。Web のイメージにも入る。同じページを GitHub Pages（https://oikawas.github.io/inku-lang/help/）に出す workflow `help-pages` を足した（github.com でだけ動く）。画面写真はまだ無く、撮った版の表示も写真が入ってから出る。README・SETUP・manual の入口からリンクした。ソースを取らずに Docker Desktop で動かす道として、GHCR の公開イメージをシングルユーザーで動かす `deploy/docker-desktop/compose.yaml` を足した（Web はこの PC の 127.0.0.1 にだけ開き、API は公開しない）。リリースの tag の URL から取り、`INKU_IMAGE_TAG` で同じ版のイメージに固める。help の手順は、組んだ版（`web/APP_VERSION`）をその URL と tag に書く。`docs/guide/docker-desktop` と SETUP の表にこの道を足した。アイコンの表は 16×16 が 122、全体で 139 になった（Swift の表を作り直し、Android の数の試験を追随）。
-
 - Android：歳時記のカテゴリの見出し（歳時記の一覧と、指示の編集枠の脇の語の欄）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16dp、色は字と同じです。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しは変わりません。
 
 - macOS・iPad・iPhone：歳時記のカテゴリの見出し（編集枠の脇と、引き出し・シート）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16pt で字の大きさの設定に従い、名の行の縦の中央に置きます。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しと Plugin の見出しは変わりません。
@@ -1070,6 +1065,13 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.567 (2026-12-10 / Build 1643)
+
+- Web：ChatGPT の設定の「接続を解除」を「サインアウト」に改めた（確かめの「解除する」は「サインアウトする」。英語の Sign out と揃えた）。
+- Server・Web：Docker Desktop では、ChatGPT でサインインがボタン 1 つで済むようにした。アプリもコマンドも移送も要らない。`INKU_CHATGPT_CALLBACK_PORT` がサインインの戻りの番号を（`INKU_CHATGPT_CALLBACK_BIND` が待ち受けのアドレスを。既定は `127.0.0.1`）固定する。番号がある自己ホストの Server は `local_helper` を返さずに自分で試みを始め、ブラウザの戻りを受ける。`GET /api/me/chatgpt` に `local_helper` を足し（この時は偽で、`self_hosted` は真のまま）、Web はヘルパーの案内を出さずに「ChatGPTにサインイン」を示す。Docker Desktop の 2 つの compose（`deploy/docker-desktop/compose.yaml` と直下の `compose.yaml`）は番号を 18455、bind を `0.0.0.0` にし、PC の `127.0.0.1` にだけ同じ番号で公開し、`INKU_CHATGPT_HELPER_TARGET` を外した。番号がぶつかる時は `.env` で変える。約 1 秒の再試行の後も番号が埋まっていれば、HTTP 500 でなく `chatgpt_attempt_busy` で断る（Web にも文言を足した）。LAN のサーバー用の `deploy/compose.yaml` は変えず、Mac ヘルパーの道のままである。使い方（help）、Docker Desktop と ChatGPT でサインインの手引き、SETUP、SPEC は、ボタンの道を先に書いた。
+
+- Web：利用者向けの使い方（help）を足した。Docker Desktop での導入（公開イメージ）、プロバイダの設定（ChatGPT のプランと、OpenAI・Claude・Gemini の API キー）、初めての作品、「配色を変える」での推敲、共有カードまでを、日英の HTML の 1 ページずつで順に追える。左のレールに「使い方」（アイコン `rail-help`、2026-12-10-rail-v3。ツールチップの切替と設定の間）を、「inku-langについて」の窓に「使い方」の行を置き、どちらも表示言語のページを新しいタブで開く。元は `docs/help/` の md で、画面の語は Web の i18n の鍵から引き、`docs/help/tools/build.mjs` が Web の build と dev の前に `/help/` へ組む（鍵が無い・扱えない書式があると build を止める）。Web のイメージにも入る。同じページを GitHub Pages（https://oikawas.github.io/inku-lang/help/）に出す workflow `help-pages` を足した（github.com でだけ動く）。画面写真はまだ無く、撮った版の表示も写真が入ってから出る。README・SETUP・manual の入口からリンクした。ソースを取らずに Docker Desktop で動かす道として、GHCR の公開イメージをシングルユーザーで動かす `deploy/docker-desktop/compose.yaml` を足した（Web はこの PC の 127.0.0.1 にだけ開き、API は公開しない）。リリースの tag の URL から取り、`INKU_IMAGE_TAG` で同じ版のイメージに固める。help の手順は、組んだ版（`web/APP_VERSION`）をその URL と tag に書く。`docs/guide/docker-desktop` と SETUP の表にこの道を足した。アイコンの表は 16×16 が 122、全体で 139 になった（Swift の表を作り直し、Android の数の試験を追随）。
 
 ## v2.15.566 (2026-12-10 / Build 1642)
 

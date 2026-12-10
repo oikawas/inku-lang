@@ -37,4 +37,28 @@ final class CardCoreFixtureTests: XCTestCase {
             XCTAssertEqual(result["truncated"], row["truncated"], row["name"].string ?? "")
         }
     }
+
+    /// Server test_card_export: the card drops every catalog provider prefix (chatgpt, ollama-cloud, retired ovms)
+    /// and the vendor names it dropped before, and keeps a prefix it does not know.
+    func testCardModelLabelStripsCatalogProviders() {
+        func label(_ stage2: String?, _ stage1: String? = nil) -> String {
+            var work = SavedWork(id: "card-model", at: 1, input: "", score: "{}", svg: "")
+            work.stage2Model = stage2; work.stage1Model = stage1
+            return ExportService.cardModelLabel(work)
+        }
+        XCTAssertTrue(["openai", "anthropic", "gemini", "nvidia", "ollama", "ollama-cloud", "ovms", "chatgpt"]
+            .allSatisfy(ExportService.knownModelProviders.contains))
+        XCTAssertEqual(label("chatgpt:gpt-6.2-sol"), "gpt-6.2-sol")
+        XCTAssertEqual(label("ChatGPT:gpt-6.2-sol"), "gpt-6.2-sol")
+        XCTAssertEqual(label("ollama-cloud:gpt-oss:120b"), "gpt-oss:120b")
+        XCTAssertEqual(label("ovms:gemma3-4b-api"), "gemma3-4b-api")
+        XCTAssertEqual(label("openai:gpt-5"), "gpt-5")
+        XCTAssertEqual(label("anthropic:claude-opus-4-7"), "claude-opus-4-7")
+        XCTAssertEqual(label("gemini:gemma-4-31b-it"), "gemma-4-31b-it")
+        XCTAssertEqual(label("deepseek:deepseek-chat"), "deepseek-chat")
+        XCTAssertEqual(label("unknown:model"), "unknown:model")
+        XCTAssertEqual(label("llama3:8b"), "llama3:8b")
+        XCTAssertEqual(label("chatgpt:"), "chatgpt:")
+        XCTAssertEqual(label(nil, "openai:gpt-5"), "gpt-5")
+    }
 }

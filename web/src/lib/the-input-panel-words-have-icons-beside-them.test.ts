@@ -36,6 +36,8 @@ const NAMES = [
 	// the app rail (2026-12-07-rail-v1)
 	'rail-expand', 'rail-collapse', 'rail-user', 'rail-ui-mode-simple', 'rail-ui-mode-custom', 'rail-ui-mode-full',
 	'rail-tooltips-on', 'rail-tooltips-off', 'rail-settings', 'rail-theme-light', 'rail-theme-dark',
+	// the app rail's help button (2026-12-10-rail-v3)
+	'rail-help',
 	// the history strip's open / close button (2026-12-07-rail-v2)
 	'history-expand', 'history-collapse',
 	// the screens' buttons and the canvas tabs (2026-12-07-extra-v4)
@@ -54,7 +56,7 @@ const NAMES = [
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 121);
+	assert.equal(NAMES.length, 122);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });

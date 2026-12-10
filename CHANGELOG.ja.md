@@ -8,8 +8,6 @@
 
 ## 未リリース
 
-- 共有 core：`work_plugin_context` が、組み立てた manifest の断りを、その断りの code と理由のまま返すようにしました（I-766）。名の変わった・知らない色カタログの `unknown_color_catalog`、`unknown_canvas_format` などです。これまでは `invalid`（理由 `manifest`）に潰していたため、Android で旧カタログの id `japanese` や知らない id で新しく描くと `invalid`、Server では（canvas の id を知らない旧履歴などで）`manifest` になっていました。Android は `unknown_color_catalog` を返し、`pixel9_landscape_safe` の `unknown_canvas_format` もこの答えから `canvas_compatibility_selection_required` に替えます。Server は `invalid` 以外の断りは code を返します。断るか通すかと、描いた物は変わりません。
-
 - Android：歳時記のカテゴリの見出し（歳時記の一覧と、指示の編集枠の脇の語の欄）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16dp、色は字と同じです。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しは変わりません。
 
 - macOS・iPad・iPhone：歳時記のカテゴリの見出し（編集枠の脇と、引き出し・シート）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16pt で字の大きさの設定に従い、名の行の縦の中央に置きます。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しと Plugin の見出しは変わりません。
@@ -1067,6 +1065,10 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.563 (2026-12-10 / Build 1639)
+
+- 共有 core：`work_plugin_context` が、組み立てた manifest の断りを、その断りの code と理由のまま返すようにしました（I-766）。名の変わった・知らない色カタログの `unknown_color_catalog`、`unknown_canvas_format` などです。これまでは `invalid`（理由 `manifest`）に潰していたため、Android で旧カタログの id `japanese` や知らない id で新しく描くと `invalid`、Server では（canvas の id を知らない旧履歴などで）`manifest` になっていました。Android は `unknown_color_catalog` を返し、`pixel9_landscape_safe` の `unknown_canvas_format` もこの答えから `canvas_compatibility_selection_required` に替えます。Server は `invalid` 以外の断りは code を返します。断るか通すかと、描いた物は変わりません。
 
 ## v2.15.562 (2026-12-10 / Build 1638)
 

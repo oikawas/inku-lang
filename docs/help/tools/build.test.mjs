@@ -147,10 +147,17 @@ test('the pages load nothing from outside and carry no script', () => {
 });
 
 test('without pictures in the ledger the page shows no picture and no version line', () => {
-	const ja = fs.readFileSync(path.join(built.out, 'ja/web.html'), 'utf8');
+	// A copy with an empty ledger, so the test holds whatever pictures the real ledger has.
+	const helpDir = tmp('no-captures');
+	fs.cpSync(HELP_DIR, helpDir, { recursive: true });
+	fs.rmSync(path.join(helpDir, 'captures/web'), { recursive: true, force: true });
+	fs.writeFileSync(path.join(helpDir, 'captures/captures.json'), JSON.stringify({ captures: [] }));
+	const out = tmp('no-captures-out');
+	const result = build({ outDir: out, helpDir });
+	const ja = fs.readFileSync(path.join(out, 'ja/web.html'), 'utf8');
 	assert.doesNotMatch(ja, /<img|screens-version/);
-	assert.ok(built.result.rendered.every((r) => r.versions.length === 0));
-	assert.ok(built.result.rendered.some((r) => r.sections.some((s) => s.captures.length)), 'the sections mark where pictures go');
+	assert.ok(result.rendered.every((r) => r.versions.length === 0));
+	assert.ok(result.rendered.some((r) => r.sections.some((s) => s.captures.length)), 'the sections mark where pictures go');
 });
 
 test('a picture in the ledger is shown in its language with the version it was shot on', () => {

@@ -179,4 +179,4 @@ git pull && docker compose up -d --build # 新しい版に更新する
 
 作品の DB と ChatGPT の認証（`/data/chatgpt`）は、どちらも `inku-data` ボリュームに残ります。止めても、コンテナを作り直しても消えません。`docker compose down -v` はボリュームごと消すので、作品も ChatGPT の接続も失います。その場合は手順 4 からやり直します。
 
-ChatGPT でサインインの仕組み、接続の解除、エラーの読み方は [ChatGPT でサインイン](chatgpt-plan.ja.md) にあります。
+ChatGPT でサインインの仕組み、サインアウト、エラーの読み方は [ChatGPT でサインイン](chatgpt-plan.ja.md) にあります。

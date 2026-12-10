@@ -31,11 +31,38 @@ pages:
     title:
       ja: inku-lang の使い方（Web 版）
       en: Getting started with inku-lang (Web)
+    # The opening card: the small line above the title, the line under it and the flow of the page.
+    eyebrow:
+      ja: Web · Docker Desktop
+      en: Web · Docker Desktop
+    lead:
+      ja: 短い文で表したいものを書くと、LLM が描き方を組み立て、inku がそれを絵にする。手元の PC に入れて、初めの 1 枚を描き、推敲し、共有するまでの手順。
+      en: Write what you want to express in a short sentence; an LLM composes how to draw it and inku paints it. This guide sets inku up on your PC and takes you from the first work to refining and sharing it.
+    flow:
+      ja:
+        - 記述
+        - 描く
+        - 推敲
+        - 共有
+      en:
+        - Describe
+        - Paint
+        - Refine
+        - Share
+    # Each section and the small English line above its heading (the same in every language).
+    # The sections are numbered 01, 02, ... in this order, in the contents and on the headings.
     sections:
-      - web/requirements
-      - web/setup
-      - web/providers
-      - web/first-work
-      - web/refine
-      - web/share
-      - shared/next
+      - section: web/requirements
+        eyebrow: Requirements
+      - section: web/setup
+        eyebrow: Setup
+      - section: web/providers
+        eyebrow: Providers
+      - section: web/first-work
+        eyebrow: First work
+      - section: web/refine
+        eyebrow: Refine
+      - section: web/share
+        eyebrow: Share
+      - section: shared/next
+        eyebrow: Next steps

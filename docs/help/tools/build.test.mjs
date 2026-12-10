@@ -16,7 +16,9 @@ import {
 	render,
 	renderSection,
 	sectionFile,
-	readAppVersion
+	readAppVersion,
+	readLogoShape,
+	LOGO_SOURCE
 } from './build.mjs';
 
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `inku-help-${name}-`));
@@ -135,15 +137,28 @@ test('the Japanese and English pages link to each other, and the entry page to b
 	assert.equal((index.match(/準備中/g) || []).length, 3);
 });
 
-test('the pages load nothing from outside and carry no script', () => {
-	for (const file of [...htmlFiles(built.out), path.join(built.out, 'help.css')]) {
+test('the pages load nothing from outside, and their one script is the help\'s own help.js', () => {
+	for (const file of [...htmlFiles(built.out), path.join(built.out, 'help.css'), path.join(built.out, 'help.js')]) {
 		const text = fs.readFileSync(file, 'utf8');
-		assert.doesNotMatch(text, /<script|<iframe|@import|url\(\s*['"]?https?:/i, file);
-		assert.doesNotMatch(text, /<(?:link|img)[^>]+(?:href|src)="https?:/i, file);
+		assert.doesNotMatch(text, /<iframe|@import|url\(\s*['"]?https?:/i, file);
+		assert.doesNotMatch(text, /<(?:link|img|script)[^>]+(?:href|src)="https?:/i, file);
 	}
+	for (const file of htmlFiles(built.out)) {
+		const html = fs.readFileSync(file, 'utf8');
+		// One external script, deferred; no inline script and no inline handlers.
+		const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
+		assert.deepEqual(scripts, [`<script src="${file.endsWith('index.html') ? '' : '../'}help.js" defer>`], file);
+		assert.match(html, /<script src="[^"]*help\.js" defer><\/script>/, file);
+		assert.doesNotMatch(html, /\son[a-z]+=/i, file);
+	}
+	// The script fetches nothing and reaches nowhere outside the page.
+	const js = fs.readFileSync(path.join(built.out, 'help.js'), 'utf8');
+	assert.doesNotMatch(js, /\bfetch\b|XMLHttpRequest|\bimport\b|\beval\b|https?:|localStorage|document\.cookie/);
 	const css = fs.readFileSync(path.join(built.out, 'help.css'), 'utf8');
 	assert.match(css, /:root \{\s*color-scheme: dark;/);
-	assert.match(css, /@media \(prefers-color-scheme: light\)/);
+	// Dark only (the author, 2026-12-11); paper gets the light colours.
+	assert.doesNotMatch(css, /prefers-color-scheme/);
+	assert.match(css, /@media print \{\s*:root \{/);
 });
 
 test('without pictures in the ledger the page shows no picture and no version line', () => {
@@ -217,8 +232,13 @@ test('a picture opens large in the page with CSS only: a link to an overlay that
 		assert.match(html, new RegExp(`<figure class="capture" id="capture-home">\\n<a class="capture-open" href="#home"><img src="${src}" alt="${alt}" width="1200" height="750" loading="lazy"></a>`));
 		// The overlay shows the same picture with its alt, and both ways out link back to the figure.
 		assert.match(html, new RegExp(`<div class="lightbox" id="home"><a class="lightbox-backdrop" href="#capture-home" tabindex="-1" aria-hidden="true"></a><img src="${src}" alt="${alt}" width="1200" height="750" loading="lazy"><a class="lightbox-close" href="#capture-home" aria-label="${close}">×</a></div>`));
-		assert.doesNotMatch(html, /<script|\son[a-z]+=/i);
+		// The ledger's alt is also the caption under the picture.
+		assert.match(html, new RegExp(`aria-label="${close}">×</a></div>\\n<figcaption>${alt}</figcaption>\\n</figure>`));
+		assert.doesNotMatch(html, /\son[a-z]+=/i);
 	}
+	// help.js does not open pictures: the large view stays CSS only.
+	const js = fs.readFileSync(path.join(out, 'help.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+	assert.doesNotMatch(js, /\bimg\b|\.capture|capture-open|:target/);
 	const css = fs.readFileSync(path.join(out, 'help.css'), 'utf8');
 	assert.match(css, /\.lightbox \{\s*display: none;/);
 	assert.match(css, /\.lightbox:target \{[^}]*position: fixed;[^}]*display: flex;/);
@@ -308,7 +328,7 @@ test('the supported Markdown renders', () => {
 		[
 			'## 題 {{ui:web:submitBtn}}',
 			'',
-			'本文の **太字** と `code` と [リンク](https://example.com) と 「{{ui:web:settingsButton}}」。',
+			'本文の **太字** と `code` と [リンク](https://example.com) と {{ui:web:settingsButton}}。',
 			'',
 			'1. 一',
 			'2. 二',
@@ -330,8 +350,8 @@ test('the supported Markdown renders', () => {
 			'{{include:shared/x}}'
 		].join('\n')
 	);
-	assert.match(r.html, /<h2 id="s">題 描画する<\/h2>/);
-	assert.match(r.html, /<strong>太字<\/strong> と <code>code<\/code> と <a href="https:\/\/example\.com">リンク<\/a> と 「設定」/);
+	assert.match(r.html, /<h2 id="s">題 <span class="ui">描画する<\/span><\/h2>/);
+	assert.match(r.html, /<strong>太字<\/strong> と <code>code<\/code> と <a href="https:\/\/example\.com">リンク<\/a> と <span class="ui">設定<\/span>。/);
 	assert.match(r.html, /<ol><li>一<\/li><li><p>二<\/p>\n<ul><li>入れ子<\/li><\/ul>\n<pre><code class="language-sh">echo hi<\/code><\/pre><\/li><\/ol>/);
 	assert.match(r.html, /<th>列<\/th><th style="text-align:center">列<\/th>/);
 	assert.match(r.html, /<aside class="callout callout-warn"><p class="callout-label">注意<\/p><p>気を付ける。<\/p><\/aside>/);
@@ -400,4 +420,86 @@ test('{{version}} becomes the release in web/APP_VERSION, and the setup pins the
 	assert.doesNotMatch(compose, /^\s*build:/m);
 	// The sign-in's return port, on this PC's loopback only, with the same number inside.
 	assert.match(compose, /"127\.0\.0\.1:\$\{INKU_CHATGPT_CALLBACK_PORT:-18455\}:\$\{INKU_CHATGPT_CALLBACK_PORT:-18455\}"/);
+});
+
+test('a screen word is a chip, and 「」 or ** written right around it stops the build', () => {
+	assert.match(section('## s\n\n左の{{ui:web:settingsButton}}を押す。').html, /左の<span class="ui">設定<\/span>を押す。/);
+	assert.match(section('## s\n\n| a |\n| --- |\n| {{ui:web:settingsButton}} |').html, /<td><span class="ui">設定<\/span><\/td>/);
+	for (const text of [
+		'「{{ui:web:settingsButton}}」を押す。',
+		'「{{ui:web:settingsButton}}を押す」',
+		'「設定 {{ui:web:settingsButton}}」',
+		'Press **{{ui:web:settingsButton}}**.',
+		'Press **{{ui:web:settingsButton}} now**.',
+		'1. 「{{ui:web:settingsButton}}」',
+		'> **注意**\n> **{{ui:web:settingsButton}}**'
+	])
+		assert.throws(() => section(`## s\n\n${text}`), (e) => e instanceof HelpError && /a screen word is shown as a chip/.test(e.message), text);
+	// The sources hold no such mark: the build of the real pages passed above, and no file has one.
+	for (const file of mdFiles()) assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /「\{\{ui:|\{\{ui:[^{}]*\}\}」|\*\*\{\{ui:|\{\{ui:[^{}]*\}\}\*\*/, file);
+	const css = fs.readFileSync(path.join(built.out, 'help.css'), 'utf8');
+	// A chip keeps to one line while it fits, and never widens the column.
+	assert.match(css, /\n\.ui \{[^}]*display: inline-block;[^}]*max-width: 100%;[^}]*overflow-wrap: anywhere;/);
+});
+
+test('the page opens with a card from pages.yml, and its sections are numbered in the contents and on the headings', () => {
+	const { pages } = loadPages();
+	for (const page of pages)
+		for (const lang of LANGS) {
+			const html = fs.readFileSync(path.join(built.out, `${lang}/${page.id}.html`), 'utf8');
+			const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+			const hero = html.match(/<header class="hero">([\s\S]*?)<\/header>/)[1];
+			assert.ok(hero.includes(`<p class="eyebrow"${lang === 'en' ? '' : ' lang="en"'}>${esc(page.eyebrow[lang])}</p>`), `${lang} eyebrow`);
+			assert.ok(hero.includes(`<h1>${esc(page.title[lang])}</h1>`), `${lang} title`);
+			assert.ok(hero.includes(`<p class="hero-lead">${esc(page.lead[lang])}</p>`), `${lang} lead`);
+			assert.ok(hero.includes(`<p class="flow">${page.flow[lang].map((x) => `<span>${esc(x)}</span>`).join('<i aria-hidden="true">→</i>')}</p>`), `${lang} flow`);
+			const ids = page.sections.map((s) => s.split('/')[1]);
+			const nav = [...html.matchAll(/<li><a href="#([^"]+)"><span class="nav-num" aria-hidden="true">(\d\d)<\/span>/g)].map((m) => [m[1], m[2]]);
+			const heads = [...html.matchAll(/<section aria-labelledby="([^"]+)">\n<p class="eyebrow"[^>]*>([^<]+)<\/p>\n<h2 id="\1"><span class="num" aria-hidden="true">(\d\d)<\/span>/g)].map((m) => [m[1], m[2], m[3]]);
+			const expected = ids.map((id, k) => [id, String(k + 1).padStart(2, '0')]);
+			assert.deepEqual(nav, expected, `${lang} contents`);
+			assert.deepEqual(heads, ids.map((id, k) => [id, page.eyebrows[k], String(k + 1).padStart(2, '0')]), `${lang} headings`);
+			// The frame: the ☰ button opens the contents, which carry the language switch and the chip line;
+			// the no-js mark is what help.js takes away, and the page reads without it.
+			assert.match(html, /<body class="no-js">\n<div class="topbar">\n<button class="nav-toggle" type="button" aria-controls="nav" aria-expanded="false"/);
+			assert.match(html, /<nav class="nav" id="nav"[^>]*>[\s\S]*<p class="lang-switch">[\s\S]*<span class="ui">[^<]+<\/span>[\s\S]*<\/nav>/);
+			assert.match(html, /<main id="top">[\s\S]*<a class="back-top" href="#top"/);
+		}
+	assert.equal(pages[0].eyebrows.length, pages[0].sections.length);
+	const js = fs.readFileSync(path.join(built.out, 'help.js'), 'utf8');
+	assert.equal(js, fs.readFileSync(path.join(HELP_DIR, 'src/help.js'), 'utf8'));
+	assert.match(js, /classList\.remove\('no-js'\)/);
+	assert.match(js, /aria-expanded/);
+	assert.match(js, /aria-current/);
+});
+
+test('pages.yml must give the opening card and an eyebrow for every section', () => {
+	const yml = fs.readFileSync(path.join(SRC, 'pages.yml'), 'utf8');
+	const broken = [
+		[yml.replace(/\n {4}lead:\n {6}ja: [^\n]*\n {6}en: [^\n]*/, ''), /lead needs ja and en/],
+		[yml.replace(/\n {8}- Share\n/, '\n'), /different number of steps/],
+		[yml.replace('      - section: web/setup\n        eyebrow: Setup\n', '      - web/setup\n'), /- section: <folder>\/<name>/],
+		[yml.replace('        eyebrow: Setup\n', ''), /web\/setup needs an eyebrow/]
+	];
+	for (const [text, pattern] of broken) {
+		assert.notEqual(text, yml, `the test's edit for ${pattern} found nothing to change`);
+		const helpDir = tmp('pages');
+		fs.mkdirSync(path.join(helpDir, 'src'), { recursive: true });
+		fs.writeFileSync(path.join(helpDir, 'src/pages.yml'), text);
+		assert.throws(() => loadPages(helpDir), (e) => e instanceof HelpError && pattern.test(e.message), String(pattern));
+	}
+});
+
+test('the logo is the app rail\'s rail-logo-inku, read from the app at build time', () => {
+	const shape = readLogoShape(REPO_ROOT);
+	const ts = fs.readFileSync(path.join(REPO_ROOT, LOGO_SOURCE), 'utf8');
+	assert.ok(ts.includes(`"rail-logo-inku": ${JSON.stringify(shape)}`));
+	// 15 squares on the 22 grid, one of them the vermilion of the seal.
+	assert.equal((shape.match(/<rect /g) || []).length, 15);
+	assert.equal((shape.match(/fill="#c44536"/g) || []).length, 1);
+	for (const file of htmlFiles(built.out)) {
+		const html = fs.readFileSync(file, 'utf8');
+		assert.ok(html.includes(`<svg class="brand-logo" viewBox="0 0 22 22" aria-hidden="true" focusable="false">${shape}</svg>`), file);
+		assert.ok(html.includes(`<svg class="hero-logo" viewBox="0 0 22 22" aria-hidden="true" focusable="false">${shape}</svg>`), file);
+	}
 });

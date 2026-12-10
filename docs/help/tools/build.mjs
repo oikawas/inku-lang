@@ -7,17 +7,22 @@
 //   src/pages.yml                 which sections each page shows, in order (a small YAML subset)
 //   src/<shared|web|...>/<lang>/  one Markdown file per section (a small Markdown subset)
 //   src/help.css                  the one stylesheet every page shares
+//   src/help.js                   the one small script every page loads (defer, no dependencies)
 //   captures/captures.json        the ledger of screen captures (empty until the screens are shot)
+//   web/src/lib/icons/inkuIconShapes.ts   the inku logo (rail-logo-inku), read as the app draws it
 //
 // Body text names a screen word by its i18n key, {{ui:web:<key>}}, and the build writes the word
-// the app shows in that language; a key that is missing, or whose value is not a plain string,
-// stops the build. {{capture:<screen>}} on a line of its own becomes the screen's picture when the
+// the app shows in that language as a framed chip, <span class="ui">; a key that is missing, or
+// whose value is not a plain string, stops the build, and so does a chip written inside 「」 or
+// ** (the chip is the mark; a second mark around it is not written). {{capture:<screen>}} on a line of its own becomes the screen's picture when the
 // ledger has it, and nothing when it does not. The picture is a link to #<screen>, an overlay that
 // help.css shows with :target over a dark backdrop at the picture's own size; the backdrop and the
-// close button link back to the picture, and the browser's Back closes it too. No script. Anything
-// outside the supported Markdown stops the build rather than being drawn wrongly.
+// close button link back to the picture, and the browser's Back closes it too; the ledger's alt is
+// also the caption under the picture. help.js only marks the section being read in the contents and
+// opens the contents behind ☰ on a narrow screen; without it every page and its contents still read.
+// Anything outside the supported Markdown stops the build rather than being drawn wrongly.
 //
-// Output: <out>/index.html, <out>/<lang>/<page>.html, <out>/help.css and <out>/captures/...
+// Output: <out>/index.html, <out>/<lang>/<page>.html, <out>/help.css, <out>/help.js, <out>/captures/...
 // The output directory is cleared only when it holds the marker this script writes.
 
 import fs from 'node:fs';
@@ -338,7 +343,14 @@ function renderInline(text, ctx, where) {
 		.join('');
 }
 
+/** A screen word is shown as a chip, so 「」 or ** written right around it would mark it twice. */
+function checkUiWrapping(raw, where) {
+	const m = raw.match(/「\{\{ui:[^{}]*\}\}|\{\{ui:[^{}]*\}\}」|\*\*\{\{ui:[^{}]*\}\}|\{\{ui:[^{}]*\}\}\*\*/);
+	if (m) fail(where, `${m[0]}: a screen word is shown as a chip; write {{ui:...}} without 「」 or ** right around it`);
+}
+
 function renderInlineText(raw, ctx, where) {
+	checkUiWrapping(raw, where);
 	const values = [];
 	let s = raw.replace(/\{\{([^{}]*)\}\}/g, (all, body) => {
 		const m = body.match(/^ui:([a-z]+):([^{}]+)$/);
@@ -366,7 +378,7 @@ function renderInlineText(raw, ctx, where) {
 	s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 	if (s.includes('*')) fail(where, 'single * emphasis and unpaired ** are not supported');
 	if (/\]\(|!\[/.test(s)) fail(where, 'a link or image that could not be read');
-	return s.replace(/(\d+)/g, (_, n) => esc(values[Number(n)]));
+	return s.replace(/(\d+)/g, (_, n) => `<span class="ui">${esc(values[Number(n)])}</span>`);
 }
 
 function splitRow(line, where) {
@@ -618,14 +630,30 @@ export function loadPages(helpDir = HELP_DIR) {
 		pageIds.add(page.id);
 		if (!ids.has(page.platform)) fail(w, `platform "${page.platform}" is not listed under platforms`);
 		named(page, 'title', w);
+		// The opening card: a small line above the title, a line or two under it, and the flow of the page.
+		named(page, 'eyebrow', w);
+		named(page, 'lead', w);
+		if (!page.flow || typeof page.flow !== 'object' || LANGS.some((l) => !Array.isArray(page.flow[l]) || !page.flow[l].length || page.flow[l].some((x) => typeof x !== 'string' || !x)))
+			fail(w, `flow needs a list of steps in ${LANGS.join(' and ')}`);
+		if (new Set(LANGS.map((l) => page.flow[l].length)).size !== 1) fail(w, 'flow has a different number of steps in each language');
 		if (!Array.isArray(page.sections) || !page.sections.length) fail(w, 'sections: must list the sections');
+		// Each section is { section: <folder>/<name>, eyebrow: <the small English line above its heading> };
+		// the page keeps the section names in `sections` and the lines in `eyebrows`, in the same order.
 		const sectionIds = new Set();
-		for (const s of page.sections) {
+		const eyebrows = [];
+		page.sections = page.sections.map((entry) => {
+			const s = entry?.section;
+			if (!entry || typeof entry !== 'object' || Array.isArray(entry) || Object.keys(entry).some((k) => k !== 'section' && k !== 'eyebrow'))
+				fail(w, `each section is "- section: <folder>/<name>" with "eyebrow: <words>" under it`);
 			if (typeof s !== 'string' || !/^[a-z0-9-]+\/[a-z0-9-]+$/.test(s)) fail(w, `"${s}" is not <folder>/<name>`);
+			if (typeof entry.eyebrow !== 'string' || !entry.eyebrow.trim()) fail(w, `section ${s} needs an eyebrow`);
 			const sid = s.split('/')[1];
 			if (sectionIds.has(sid)) fail(w, `two sections are named ${sid}`);
 			sectionIds.add(sid);
-		}
+			eyebrows.push(entry.eyebrow);
+			return s;
+		});
+		page.eyebrows = eyebrows;
 	}
 	for (const p of platforms) if (p.status === 'ready' && !pages.some((page) => page.platform === p.id)) fail(where, `platform ${p.id} is ready but has no page`);
 	return { platforms, pages };
@@ -670,6 +698,8 @@ const CHROME = {
 		home: '端末と言語を選ぶ',
 		other: 'English',
 		close: '閉じる',
+		top: '先頭へ',
+		chips: '画面の語は、アプリの表示のまま<span class="ui">このような札</span>で書く。',
 		screens: (lo, hi) => (lo === hi ? `v${lo} の画面` : `v${lo}〜v${hi} の画面`),
 		source: 'このページの元',
 		edit: 'GitHub の docs/help'
@@ -680,11 +710,16 @@ const CHROME = {
 		home: 'Choose a platform and language',
 		other: '日本語',
 		close: 'Close',
+		top: 'Back to top',
+		chips: 'Words on the screen are written as the app shows them, <span class="ui">like this</span>.',
 		screens: (lo, hi) => (lo === hi ? `Screens from v${lo}` : `Screens from v${lo} to v${hi}`),
 		source: 'Source of this page',
 		edit: 'docs/help on GitHub'
 	}
 };
+/** Ids the page frame uses; no heading or picture may take them. */
+const FRAME_IDS = new Set(['top', 'nav']);
+
 /** Width and height from a PNG's IHDR, or null when the file is not a PNG. */
 function pngSize(file) {
 	const head = Buffer.alloc(24);
@@ -701,56 +736,103 @@ function pngSize(file) {
 /**
  * A screen picture in the text, and the overlay that shows it large. The overlay sits in the
  * figure, hidden until its id is the URL's fragment. A picture taller than wide (a share card)
- * is marked so help.css keeps it narrower in the text.
+ * is marked so help.css keeps it narrower in the text. The caption, when given, is under it.
  */
-export function captureHtml({ src, alt, overlayId, figureId, size, close }) {
+export function captureHtml({ src, alt, overlayId, figureId, size, close, caption }) {
 	const dims = size ? ` width="${size.width}" height="${size.height}"` : '';
 	const tall = size && size.height > size.width ? ' capture-tall' : '';
 	return `<figure class="capture${tall}" id="${figureId}">
 <a class="capture-open" href="#${overlayId}"><img src="${esc(src)}" alt="${esc(alt)}"${dims} loading="lazy"></a>
-<div class="lightbox" id="${overlayId}"><a class="lightbox-backdrop" href="#${figureId}" tabindex="-1" aria-hidden="true"></a><img src="${esc(src)}" alt="${esc(alt)}"${dims} loading="lazy"><a class="lightbox-close" href="#${figureId}" aria-label="${esc(close)}">×</a></div>
+<div class="lightbox" id="${overlayId}"><a class="lightbox-backdrop" href="#${figureId}" tabindex="-1" aria-hidden="true"></a><img src="${esc(src)}" alt="${esc(alt)}"${dims} loading="lazy"><a class="lightbox-close" href="#${figureId}" aria-label="${esc(close)}">×</a></div>${caption ? `\n<figcaption>${esc(caption)}</figcaption>` : ''}
 </figure>`;
 }
 
 const SOURCE_URL = 'https://github.com/oikawas/inku-lang/tree/main/docs/help';
+export const LOGO_SOURCE = 'web/src/lib/icons/inkuIconShapes.ts';
 
-function head(lang, title, css) {
+/** The inku logo as the app's rail draws it: the rects of rail-logo-inku on a 22 x 22 grid, read
+ *  from the app's icon table at build time so the help never keeps a copy that can drift. */
+export function readLogoShape(root = REPO_ROOT) {
+	const file = path.join(root, LOGO_SOURCE);
+	if (!fs.existsSync(file)) fail(LOGO_SOURCE, 'not found (the help build reads the inku logo, rail-logo-inku, from it)');
+	const m = fs.readFileSync(file, 'utf8').match(/^\s*"rail-logo-inku":\s*("(?:[^"\\]|\\.)*")\s*,?\s*$/m);
+	if (!m) fail(LOGO_SOURCE, 'rail-logo-inku is not one string on its line');
+	const shape = JSON.parse(m[1]);
+	if (!/^(?:<rect [^<>]*\/>)+$/.test(shape)) fail(LOGO_SOURCE, 'rail-logo-inku is no longer only <rect .../> parts');
+	return shape;
+}
+
+const logoSvg = (shape, cls) => `<svg class="${cls}" viewBox="0 0 22 22" aria-hidden="true" focusable="false">${shape}</svg>`;
+
+function head(lang, title, css, js) {
 	return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <title>${esc(title)}</title>
 <link rel="stylesheet" href="${css}">
+<script src="${js}" defer></script>
 </head>`;
 }
 
-function pageHtml({ lang, page, otherLang, sections, versions }) {
+const twoDigits = (k) => String(k + 1).padStart(2, '0');
+
+function pageHtml({ lang, page, otherLang, sections, versions, logo }) {
 	const c = CHROME[lang];
 	const title = page.title[lang];
 	const sorted = [...versions].sort(compareVersions);
 	const versionLine = sorted.length ? `<p class="screens-version">${esc(c.screens(sorted[0], sorted[sorted.length - 1]))}</p>` : '';
-	const toc = sections.map((s) => `<li><a href="#${s.id}">${s.headings[0].html}</a></li>`).join('');
-	return `${head(lang, `${title} — inku-lang`, '../help.css')}
-<body>
-<header class="site-header">
-<a class="brand" href="../index.html" title="${esc(c.home)}">inku-lang <span>${esc(c.help)}</span></a>
-<nav class="lang-switch" aria-label="Language"><a href="../${otherLang}/${page.id}.html" hreflang="${otherLang}" lang="${otherLang}">${esc(c.other)}</a></nav>
-</header>
-<main>
+	const en = lang === 'en' ? '' : ' lang="en"';
+	const toc = sections
+		.map((s, k) => `<li><a href="#${s.id}"><span class="nav-num" aria-hidden="true">${twoDigits(k)}</span><span>${s.headings[0].html}</span></a></li>`)
+		.join('\n');
+	const flow = page.flow[lang].map((step) => `<span>${esc(step)}</span>`).join('<i aria-hidden="true">→</i>');
+	const body = sections
+		.map((s, k) => {
+			const h2 = s.html.replace(/^<h2 id="([^"]+)">/, (_, id) => `<h2 id="${id}"><span class="num" aria-hidden="true">${twoDigits(k)}</span>`);
+			return `<section aria-labelledby="${s.id}">\n<p class="eyebrow"${en}>${esc(page.eyebrows[k])}</p>\n${h2}\n</section>`;
+		})
+		.join('\n');
+	return `${head(lang, `${title} — inku-lang`, '../help.css', '../help.js')}
+<body class="no-js">
+<div class="topbar">
+<button class="nav-toggle" type="button" aria-controls="nav" aria-expanded="false" aria-label="${esc(c.toc)}">☰</button>
+<a class="topbar-brand" href="../index.html" title="${esc(c.home)}">${logoSvg(logo, 'topbar-logo')}<b>inku-lang</b><span>${esc(c.help)}</span></a>
+<a class="topbar-lang" href="../${otherLang}/${page.id}.html" hreflang="${otherLang}" lang="${otherLang}">${esc(c.other)}</a>
+</div>
+<nav class="nav" id="nav" aria-label="${esc(c.toc)}">
+<a class="brand" href="../index.html" title="${esc(c.home)}">${logoSvg(logo, 'brand-logo')}<span class="brand-text"><b>inku-lang</b><span>${esc(c.help)}</span></span></a>
+<ol class="nav-list">
+${toc}
+</ol>
+<div class="nav-foot">
+<p class="lang-switch"><a href="../${otherLang}/${page.id}.html" hreflang="${otherLang}" lang="${otherLang}">${esc(c.other)}</a></p>
+<p>${c.chips}</p>
+</div>
+</nav>
+<main id="top">
+<div class="content">
+<header class="hero">
+${logoSvg(logo, 'hero-logo')}
+<p class="eyebrow"${en}>${esc(page.eyebrow[lang])}</p>
 <h1>${esc(title)}</h1>
+<p class="hero-lead">${esc(page.lead[lang])}</p>
+<p class="flow">${flow}</p>
 ${versionLine}
-<nav class="toc" aria-labelledby="toc-title"><h2 id="toc-title">${esc(c.toc)}</h2><ol>${toc}</ol></nav>
-${sections.map((s) => `<section>\n${s.html}\n</section>`).join('\n')}
-</main>
+</header>
+${body}
 <footer class="site-footer"><a href="../index.html">${esc(c.home)}</a> · ${esc(c.source)}: <a href="${SOURCE_URL}">${esc(c.edit)}</a></footer>
+</div>
+</main>
+<a class="back-top" href="#top" aria-label="${esc(c.top)}">↑</a>
 </body>
 </html>
 `;
 }
 
-function indexHtml(platforms, pages) {
+function indexHtml(platforms, pages, logo) {
 	const cards = platforms
 		.map((p) => {
 			const page = pages.find((pg) => pg.platform === p.id);
@@ -761,16 +843,22 @@ function indexHtml(platforms, pages) {
 			return `<li class="platform${p.status === 'ready' ? '' : ' is-soon'}"><h2><span lang="ja">${esc(p.name.ja)}</span>${p.name.en !== p.name.ja ? ` <span lang="en" class="sub">${esc(p.name.en)}</span>` : ''}</h2>${body}</li>`;
 		})
 		.join('\n');
-	return `${head('ja', 'inku-lang 使い方 / Help', 'help.css')}
-<body class="index">
-<header class="site-header"><span class="brand">inku-lang <span>使い方 · <span lang="en">Help</span></span></span></header>
-<main>
+	return `${head('ja', 'inku-lang 使い方 / Help', 'help.css', 'help.js')}
+<body class="index no-js">
+<main id="top">
+<div class="content">
+<p class="brand">${logoSvg(logo, 'brand-logo')}<span class="brand-text"><b>inku-lang</b><span>使い方 · <span lang="en">Help</span></span></span></p>
+<header class="hero">
+${logoSvg(logo, 'hero-logo')}
+<p class="eyebrow" lang="en">Help · Platforms</p>
 <h1><span lang="ja">端末と言語を選ぶ</span><span class="sub" lang="en">Choose a platform and language</span></h1>
+</header>
 <ul class="platforms">
 ${cards}
 </ul>
-</main>
 <footer class="site-footer"><a href="${SOURCE_URL}">docs/help on GitHub</a></footer>
+</div>
+</main>
 </body>
 </html>
 `;
@@ -793,6 +881,7 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 	const { platforms, pages } = loadPages(helpDir);
 	const ui = makeUiResolver(root);
 	const version = readAppVersion(root);
+	const logo = readLogoShape(root);
 	const files = new Map(); // output path -> string or { copy: absolute path }
 	const rendered = [];
 	for (const page of pages) {
@@ -834,21 +923,23 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 						shownIds.set(name, n);
 						const overlayId = n === 1 ? name : `${name}-${n}`;
 						overlayIds.push({ overlayId, figureId: `capture-${overlayId}`, where });
-						return captureHtml({ src: `../${out}`, alt, overlayId, figureId: `capture-${overlayId}`, size: pngSize(abs), close: CHROME[lang].close });
+						return captureHtml({ src: `../${out}`, alt, overlayId, figureId: `capture-${overlayId}`, size: pngSize(abs), close: CHROME[lang].close, caption: entry.alt?.[lang] });
 					}
 				});
 			});
 			const ids = new Set(sections.flatMap((s) => s.headings.map((h) => h.id)));
 			for (const s of sections) for (const a of s.anchors) if (!ids.has(a.target)) fail(a.where, `#${a.target} is not a heading on this page`);
-			for (const o of overlayIds) for (const id of [o.overlayId, o.figureId]) if (ids.has(id) || id === 'toc-title') fail(o.where, `the picture's id #${id} is also a heading's id on this page`);
+			for (const s of sections) for (const h of s.headings) if (FRAME_IDS.has(h.id)) fail(s.headings[0].id, `the heading id #${h.id} is kept for the page frame`);
+			for (const o of overlayIds) for (const id of [o.overlayId, o.figureId]) if (ids.has(id) || FRAME_IDS.has(id)) fail(o.where, `the picture's id #${id} is also a heading's or the page frame's id on this page`);
 			const otherLang = LANGS.find((l) => l !== lang);
 			const out = `${lang}/${page.id}.html`;
-			files.set(out, pageHtml({ lang, page, otherLang, sections, versions }));
+			files.set(out, pageHtml({ lang, page, otherLang, sections, versions, logo }));
 			rendered.push({ page: page.id, platform: page.platform, lang, out, sections, versions: [...versions] });
 		}
 	}
-	files.set('index.html', indexHtml(platforms, pages));
+	files.set('index.html', indexHtml(platforms, pages, logo));
 	files.set('help.css', { copy: path.join(helpDir, 'src', 'help.css') });
+	files.set('help.js', { copy: path.join(helpDir, 'src', 'help.js') });
 	return { platforms, pages, rendered, files };
 }
 

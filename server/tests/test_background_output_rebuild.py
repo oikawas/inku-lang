@@ -12,7 +12,18 @@ def test_rebuild_returns_before_executor_finishes_and_writes_all_items(monkeypat
     items = [{"id": str(i)} for i in range(50)]
     monkeypatch.setattr(history, "_output_save_settings", lambda: {"enabled": True})
     monkeypatch.setattr(history._db, "get_items", lambda *_: items)
+    # The save executor is process-wide, and a work saved through a route
+    # queues its file save there without waiting for it. Such a save left by an
+    # earlier test in this process can start while the patch below is in place
+    # and reach `save` with its own item: CI counted 51 files on 2026-12-10
+    # (run 48551426995). Only this rebuild's items are intercepted, by object
+    # identity; any other save does what it would have done unpatched.
+    original_save = rendering._save_history_artifacts
+    ours = {id(item) for item in items}
     def save(item):
+        if id(item) not in ours:
+            original_save(item)
+            return
         entered.set()
         assert release.wait(10)
         (tmp_path / item["id"]).write_text("saved")

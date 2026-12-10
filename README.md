@@ -350,6 +350,7 @@ The easiest way to start is the macOS app with your own ChatGPT plan (or an API 
 
 | How to use it | Steps |
 |---|---|
+| **A step-by-step guide to the screens** (Web: from installation to the first work, refining and the share card) | [Help](https://oikawas.github.io/inku-lang/help/) |
 | **macOS app** (no server, Universal, macOS 15 or later) | [SETUP.md (macOS app)](SETUP.md#installing-the-macos-app) / [apple/README.md](apple/README.md) |
 | **On your own PC (Mac / Windows WSL 2) with your ChatGPT plan** (single user) | [Start with Docker Desktop](docs/guide/docker-desktop.md) |
 | **Run the Docker image on a server** (API keys, multiple users) | [`deploy/README.md`](deploy/README.md) |

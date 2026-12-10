@@ -9,6 +9,8 @@ This manual explains how to use and operate inku. It is intended for first-time 
 
 ## Documents
 
+For a step-by-step guide from installation to the first work, refining and the share card, see the [Help](https://oikawas.github.io/inku-lang/help/) (Web).
+
 1. [Creating Images](./image-creation.md)
    * [DDL Syntax and Vocabulary Reference](./ddl-reference.md) — Grammar principles, introductory examples, grammar and Saijiki reference, and 50 complex examples
 2. [Using the iPhone App](./iphone-app.md)

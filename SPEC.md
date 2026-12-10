@@ -1309,7 +1309,15 @@ User administration provides search and a single permission/no-group filter, wit
 Major UI areas:
 
 - App rail: compact navigation with an explicit expand/collapse toggle, user
-  menu, profile, settings, language and theme controls
+  menu, profile, settings, language and theme controls. Help (icon `rail-help`,
+  between the tooltips switch and the settings, shown in every UI mode) opens the
+  user help in a new tab in the display language (`/help/ja/web.html` or
+  `/help/en/web.html`; other languages get English). The About inku-lang window
+  links to it the same way. The help is static HTML that
+  `docs/help/tools/build.mjs` builds from the Markdown sources in `docs/help/`
+  into `web/static/help/` before the Web build and dev server, served under
+  `/help/` and kept out of git. The same pages are published to GitHub Pages
+  (`https://oikawas.github.io/inku-lang/help/`)
 - Input panel: description, image, and batch modes
 - DDL display and editing: one DDL in the drawing flow, with word highlighting
   and `Draw from DDL`. The box is directly editable in single view with DDL and

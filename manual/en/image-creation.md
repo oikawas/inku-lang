@@ -40,6 +40,8 @@ The vocabulary used in the UI is as follows.
 
 The left app rail provides settings, profile, theme, UI display language, the tooltip toggle, and sign-out controls. The rail can be expanded or collapsed. Its logo remains visible in Simple UI and opens About inku.
 
+The rail's `Help` opens, in a new tab and in the display language, the guide from installation to the first work, refining and the share card (the same pages as the [Help](https://oikawas.github.io/inku-lang/help/)). `Help` in the About inku-lang window opens the same page.
+
 The UI language and the description language are separate. Ordinary painting detects the description language from the entered text, including English text in the Japanese UI and Japanese text in the English UI. Only text with no usable language signal falls back to the UI language. Ordinary Web input always uses automatic detection and has no language selector; explicit API language settings are separate.
 
 `UI mode`, under `Display and operation` in Settings, chooses how much of the screen is shown.

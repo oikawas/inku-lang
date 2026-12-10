@@ -4,6 +4,7 @@ This directory contains the Japanese and English user and operations manuals for
 
 ## 日本語
 
+- [使い方（Web 版：導入から最初の作品まで）](https://oikawas.github.io/inku-lang/help/)
 - [日本語マニュアル](./ja/README.md)
 - [画像の作成方法](./ja/image-creation.md)
 - [DDL書式・語彙リファレンス](./ja/ddl-reference.md)
@@ -15,6 +16,7 @@ This directory contains the Japanese and English user and operations manuals for
 
 ## English
 
+- [Help (Web: from installation to the first work)](https://oikawas.github.io/inku-lang/help/)
 - [English Manual](./en/README.md)
 - [Creating Images](./en/image-creation.md)
 - [DDL Syntax and Vocabulary Reference](./en/ddl-reference.md)

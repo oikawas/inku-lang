@@ -344,6 +344,7 @@ DDL の画材の語を一つ替えると、同じ形が別の描き方になり�
 
 | 使い方 | 手順 |
 |---|---|
+| **画面の手順を順に追う使い方**（Web 版：導入から最初の作品・推敲・共有カードまで） | [使い方](https://oikawas.github.io/inku-lang/help/) |
 | **macOS アプリ**（サーバー不要、Universal、macOS 15 以降） | [SETUP.ja.md（macOS 版の導入）](SETUP.ja.md#macos-版の導入) ／ [apple/README.ja.md](apple/README.ja.md) |
 | **手元の PC（Mac / Windows WSL 2）で自分の ChatGPT プランを使う**（シングルユーザー） | [Docker Desktop で始める](docs/guide/docker-desktop.ja.md) |
 | **Docker イメージをサーバーで動かす**（API キー、マルチユーザー） | [`deploy/README.md`](deploy/README.md) |

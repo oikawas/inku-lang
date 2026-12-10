@@ -8,6 +8,8 @@ This guide walks you through installing `inku` and getting to your first drawing
 
 Pick the route that fits your environment:
 
+A step-by-step guide to the screens is in the [Help](https://oikawas.github.io/inku-lang/help/) (Web: from installing with Docker Desktop to the first work, refining and the share card).
+
 | Route | Best for | Requirements | Where to go |
 |---|---|---|---|
 | **macOS app** | Fastest way to start on a Mac (no server) | macOS 15 or later | [Installing the macOS App](#installing-the-macos-app) |

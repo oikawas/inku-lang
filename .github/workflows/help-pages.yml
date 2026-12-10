@@ -41,7 +41,10 @@ jobs:
         with:
           node-version: 24
       - name: Test the help build
-        run: node --test docs/help/tools
+        # Node 24 takes a directory given to --test as a module to run and
+        # fails with "Cannot find module". The files are named by a pattern,
+        # quoted so that Node expands it rather than the shell.
+        run: node --test 'docs/help/tools/*.test.mjs'
       - name: Build the help
         run: node docs/help/tools/build.mjs --out _site/help
       - name: Upload the site

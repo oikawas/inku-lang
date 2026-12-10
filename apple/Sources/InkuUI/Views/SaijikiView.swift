@@ -131,8 +131,11 @@ public struct SaijikiView: View {
                         .inkuFont(12, weight: .medium)
                     ForEach(bundle.categories(in: model.saijiki)) { category in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(uiLanguage == "ja" ? category.name : category.englishName ?? category.name)
-                                .inkuFont(12, weight: .medium)
+                            HStack(spacing: 5) {
+                                if let icon = SaijikiCategoryIcon.icon(category.id) { InkuIcon(name: icon) }
+                                Text(uiLanguage == "ja" ? category.name : category.englishName ?? category.name)
+                                    .inkuFont(12, weight: .medium)
+                            }
                             SaijikiFlowLayout {
                                 ForEach(category.words) { word in wordChip(name(word), selection: .builtin(word.id)) }
                             }
@@ -189,7 +192,12 @@ public struct SaijikiView: View {
                             if !words.isEmpty {
                                 VStack(alignment: .leading, spacing: 7) {
                                     HStack(alignment: .firstTextBaseline, spacing: 7) {
-                                        Text(category.name).inkuFont(13)
+                                        // The icon sits on the name's line, centred on it (the Web's drawer); the inner
+                                        // stack keeps the name's baseline for the English name beside it.
+                                        HStack(spacing: 5) {
+                                            if let icon = SaijikiCategoryIcon.icon(category.id) { InkuIcon(name: icon) }
+                                            Text(category.name).inkuFont(13)
+                                        }
                                         if let english = category.englishName, !english.isEmpty {
                                             Text(english).inkuFont(9, weight: .medium).foregroundStyle(.secondary)
                                         }

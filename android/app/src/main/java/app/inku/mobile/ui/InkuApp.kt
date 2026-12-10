@@ -6192,12 +6192,12 @@ internal fun ChatGptSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, 
         AlertDialog(
             onDismissRequest = { confirmingSignOut = false },
             title = { Text(S.chatGptSignOut) },
-            text = { Text(S.chatGptSignOutBody(label ?: S.chatGptPlan)) },
+            text = { Text(S.chatGptSignOutBody) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmingSignOut = false
                     viewModel.signOutChatGpt()
-                }) { Text(S.chatGptSignOut) }
+                }) { Text(S.chatGptSignOutConfirm) }
             },
             dismissButton = { TextButton(onClick = { confirmingSignOut = false }) { Text(S.cancel) } },
         )

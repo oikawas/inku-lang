@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: in the ChatGPT settings, the Japanese words for signing out are now 「サインアウト」 instead of 「接続を解除」, as on the Web. The confirmation reads "This signs the registration out. Using it again needs another sign-in." without the registration's name, and its button is "Sign out" (Japanese 「サインアウトする」). What signing out does is unchanged: it revokes and drops the tokens and keeps the registration (`client_id`).
+
 - Android: each category heading of the saijiki (the Saijiki panel, and the word column beside the instructions editor) shows its icon before the name, as on the Web: the designer's 2026-12-10-saijiki-v2 icons, with Touches and Ground taking the refine menu's `menu-tool` and `menu-ground`, and Relations its own. The icon is 16 dp in the text's colour; TalkBack reads the name as before. A category the table does not name keeps its heading without an icon. The bundle headings are unchanged.
 
 - macOS, iPad and iPhone: each category heading of the saijiki (beside the editor and in the drawer / sheet) shows its icon before the name, as on the Web: the designer's 2026-12-10-saijiki-v2 icons, with Touches and Ground taking the refine menu's `menu-tool` and `menu-ground`, and Relations its own. The icon is 16 points, follows the text-size setting, and sits on the middle of the name's line; VoiceOver reads the name as before. A category the table does not name keeps its heading without an icon. The bundle and Plugin headings are unchanged.

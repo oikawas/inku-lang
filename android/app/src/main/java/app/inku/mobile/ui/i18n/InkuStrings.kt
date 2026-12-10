@@ -416,7 +416,10 @@ interface InkuStrings {
     fun discardCandidatesBody(count: Int): String
     val discardInstructionsTitle: String
     val discardInstructionsBody: String
-    fun chatGptSignOutBody(label: String): String
+    /** The sign-out confirmation, as Web's `chatgptSignOutConfirmText`. */
+    val chatGptSignOutBody: String
+    /** The sign-out confirmation's button, as Web's `chatgptSignOutConfirm`. */
+    val chatGptSignOutConfirm: String
     val pipelineProposalNotAnswered: String
     val ddlEdit: String
     val mascotSubtitle: String

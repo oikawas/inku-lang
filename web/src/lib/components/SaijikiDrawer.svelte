@@ -1,6 +1,7 @@
 <script lang="ts">
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { SAIJIKI, saijikiWordsFor, saijikiGroups, bundleLabel, saijikiDescription } from '$lib/saijiki';
+	import { saijikiCategoryIcon } from '$lib/icons/saijikiCategoryIcons';
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
 	import { instructionLangOf, type ResolvedInstructionLang } from '$lib/instructionLang';
@@ -121,9 +122,10 @@
 				<div class="saijiki-cat-head">{bundleLabel(group.key, getLang() === 'ja')}</div>
 				{#each group.categories as cat (cat.key)}
 				{@const words = saijikiWordsFor(cat.key, wordLang === 'ja')}
+				{@const categoryIcon = saijikiCategoryIcon(cat.key)}
 				<div class="saijiki-cat">
 					<div class="saijiki-cat-head">
-						<span class="saijiki-cat-ja">{cat.label}</span>
+						{#if categoryIcon}<InkuIcon name={categoryIcon} />{/if}<span class="saijiki-cat-ja">{cat.label}</span>
 						<span class="saijiki-cat-en">{cat.en}</span>
 					</div>
 					<div class="saijiki-chips">
@@ -263,9 +265,12 @@
 		color: var(--paper-surface-subtle);
 	}
 	.saijiki-cat { padding: 10px 18px; }
-	.saijiki-cat-head { display: flex; align-items: baseline; gap: 7px; margin-bottom: 8px; }
+	/* The icon is centred on the line and 5px from the name, as the other labels'; the two names
+	   keep their baseline and 7px apart. */
+	.saijiki-cat-head { display: flex; align-items: baseline; gap: 5px; margin-bottom: 8px; }
+	.saijiki-cat-head > :global(.inku-icon) { align-self: center; }
 	.saijiki-cat-ja { font-size: var(--ui-font-size-13); font-weight: 400; color: var(--fg); letter-spacing: 0.05em; }
-	.saijiki-cat-en { font-size: var(--ui-font-size-9); color: var(--fg3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; }
+	.saijiki-cat-en { margin-left: 2px; font-size: var(--ui-font-size-9); color: var(--fg3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; }
 
 	.saijiki-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 	.saijiki-chip {

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
+	import InkuIcon from './InkuIcon.svelte';
 	import { SAIJIKI, saijikiWordsFor, saijikiGroups, bundleLabel, saijikiDescription } from '$lib/saijiki';
+	import { saijikiCategoryIcon } from '$lib/icons/saijikiCategoryIcons';
 	import type { ResolvedInstructionLang } from '$lib/instructionLang';
 	import type { PluginEntry, PreviewForPlugin, PreviewForWord, SaijikiPreview } from '$lib/features/ddl-editor/types';
 	import { loadSaijikiPreviews } from '$lib/saijiki-preview-loader';
@@ -59,8 +61,9 @@
 					<div class="saijiki-cat-head">{bundleLabel(group.key, uiIsJapanese)}</div>
 				{#each group.categories as cat (cat.key)}
 					{@const words = saijikiWordsFor(cat.key, wordLang === 'ja')}
+					{@const categoryIcon = saijikiCategoryIcon(cat.key)}
 					<div class="saijiki-cat">
-						<div class="saijiki-cat-head">{uiIsJapanese ? cat.label : cat.en}</div>
+						<div class="saijiki-cat-head">{#if categoryIcon}<InkuIcon name={categoryIcon} />{/if}<span>{uiIsJapanese ? cat.label : cat.en}</span></div>
 						<div class="saijiki-chips">
 							{#each words as word, wi (word)}
 								{@const canonicalWord = cat.words[wi] ?? word}
@@ -244,7 +247,11 @@
 		border-radius: var(--r);
 		background: var(--panel);
 	}
+	/* A category's icon sits at the left of its name, 5px apart as the other labels'. */
 	.saijiki-cat-head {
+		display: flex;
+		align-items: center;
+		gap: 5px;
 		margin-bottom: 6px;
 		font-size: var(--ui-font-size-12);
 		font-weight: 500;

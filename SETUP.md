@@ -14,6 +14,7 @@ A step-by-step guide to the screens is in the [Help](https://oikawas.github.io/i
 |---|---|---|---|
 | **macOS app** | Fastest way to start on a Mac (no server) | macOS 15 or later | [Installing the macOS App](#installing-the-macos-app) |
 | **Docker (released images)** | Multi-user or always-on server on Linux / Mac / Windows | Docker Engine / Compose v2 | [Running in Containers (Docker)](#running-in-containers-docker) / [`deploy/README.md`](deploy/README.md) |
+| **Docker Desktop (published images)** | Single-user web UI on your own PC, without the source | Docker Desktop | [Start with the published images](docs/guide/docker-desktop.md#start-with-the-published-images) / [Help](https://oikawas.github.io/inku-lang/help/) |
 | **Docker (build from source)** | Single-user web UI or Sign in with ChatGPT on your own PC | Docker Desktop / Git | [Running in Containers (Docker)](#running-in-containers-docker) / [Start with Docker Desktop](docs/guide/docker-desktop.md) |
 | **Android app** | Standalone use on an Android device (with camera input) | Android 15 or later (arm64) | [Installing the APK](docs/guide/android-apk.md) |
 | **From source** | Development, customization, and direct CLI use | Python 3.12+ / `uv` / Rust / Node.js | [Running from Source](#running-from-source-development-and-self-hosting) |

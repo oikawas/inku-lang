@@ -2,7 +2,26 @@
 
 This guide runs inku in containers on Docker Desktop on your own Mac (or Windows) and paints with your ChatGPT subscription's allowance ([Sign in with ChatGPT](chatgpt-plan.md)). It runs in single-user mode, so there is no login screen and no password: the setup belongs to the one person who owns the PC.
 
+To run the published images without the source, use "Start with the published images" below. Step 1 onward builds from source.
+
 The containers are built from your local source with the repository's top-level `compose.yaml`, where single-user mode is the default. The same source is also used on the PC side for the ChatGPT sign-in. To run the GHCR release images with an API key instead, see [`deploy/README.md`](../../deploy/README.md); that setup uses ordinary account sign-in. If you are on a Mac and want a standalone app without running Docker or a web server, see the macOS app section in [`SETUP.md`](../../SETUP.md).
+
+## Start with the published images
+
+This route runs the release images published on GitHub (`ghcr.io/oikawas/inku-api` and `ghcr.io/oikawas/inku-web`) on Docker Desktop without the source. It needs Docker Desktop only, with no Git and no build (on Windows, type the following in a WSL 2 terminal). It runs in single-user mode, and the Web opens only on this PC's `127.0.0.1`.
+
+```sh
+mkdir inku && cd inku
+curl -fLO https://raw.githubusercontent.com/oikawas/inku-lang/v<version>/deploy/docker-desktop/compose.yaml
+echo "INKU_IMAGE_TAG=<version>" >> .env
+docker compose up -d
+```
+
+Replace `<version>` with a version number from [Releases](https://github.com/oikawas/inku-lang/releases), without the leading `v`. The second and third lines pin the settings file and the images to the same version. `deploy/docker-desktop/compose.yaml` exists from the version that added this route. Once started, open <http://localhost:5173> in your browser. The screens are walked through in the [Help](https://oikawas.github.io/inku-lang/help/).
+
+To paint with ChatGPT, add `INKU_CHATGPT_PLAN_ENABLED=1` and `INKU_CHATGPT_SELF_HOSTED=1` to `.env` before starting. The connection is step 4 below. Run the `docker compose exec` commands of 4-2 and 4-6 in this `inku` folder. This route does not publish the API on the PC, so look up your ID for 4-1 with `curl -s http://localhost:5173/api/auth/me`. Steps 4-3 to 4-5 still need the inku source, uv and Rust on the PC. Keep `recipient.json` and `sealed.json` in this `inku` folder and point their paths in those commands there.
+
+To update, get `compose.yaml` again from the new version's address, change `INKU_IMAGE_TAG` in `.env`, and run `docker compose pull` and `docker compose up -d`. Your works and the ChatGPT connection stay in the volume; `docker compose down -v` removes the volume too.
 
 ## What you need
 

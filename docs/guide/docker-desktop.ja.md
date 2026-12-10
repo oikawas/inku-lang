@@ -2,7 +2,26 @@
 
 自分の Mac（または Windows）の Docker Desktop で inku のコンテナを動かし、本人の ChatGPT サブスクリプションの利用枠（[ChatGPT でサインイン](chatgpt-plan.ja.md)）で描くまでの手順です。シングルユーザーモードで動かすので、ログイン画面もパスワードもありません。この PC の持ち主ひとりが使う構成です。
 
+ソースを取らずに公開イメージで動かすときは、次の「公開イメージで始める」を使う。手順 1 からは、ソースからビルドする道である。
+
 コンテナはリポジトリ直下の `compose.yaml` で、手元のソースからビルドします。シングルユーザーモードはこの compose の既定です。ChatGPT の認証には、同じソースを PC 側でも使います。GHCR のリリース版イメージと API キーで動かす場合は [`deploy/README.md`](../../deploy/README.md) を参照してください。そちらは通常のログイン方式です。なお、Mac で Web サーバーを立てずに単体で使いたい場合は、スタンドアロンの macOS アプリ（[`SETUP.ja.md`](../../SETUP.ja.md)）を利用できます。
+
+## 公開イメージで始める
+
+ソースを取らずに、GitHub のリリースの公開イメージ（`ghcr.io/oikawas/inku-api` と `ghcr.io/oikawas/inku-web`）を Docker Desktop で動かす道である。要るのは Docker Desktop だけで、Git もビルドも要らない（Windows では、以下を WSL 2 の端末で打つ）。シングルユーザーモードで動き、Web はこの PC の `127.0.0.1` にだけ開く。
+
+```sh
+mkdir inku && cd inku
+curl -fLO https://raw.githubusercontent.com/oikawas/inku-lang/v<版>/deploy/docker-desktop/compose.yaml
+echo "INKU_IMAGE_TAG=<版>" >> .env
+docker compose up -d
+```
+
+`<版>` は [Releases](https://github.com/oikawas/inku-lang/releases) の版の番号に替える（先頭の `v` を除く）。2 行目と 3 行目で、設定のファイルとイメージを同じ版に固める。`deploy/docker-desktop/compose.yaml` を持つのは、この道を足した版からである。起動したら、ブラウザで <http://localhost:5173> を開く。画面の手順は [使い方](https://oikawas.github.io/inku-lang/help/) にある。
+
+ChatGPT で描くときは、起動の前に `.env` へ `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` を足す。接続は下の手順 4 と同じである。4-2 と 4-6 の `docker compose exec` は、この `inku` のフォルダで打つ。この道は API をこの PC に公開しないので、4-1 の自分の ID は `curl -s http://localhost:5173/api/auth/me` で調べる。4-3〜4-5 は、今は PC 側に inku のソースと uv・Rust が要る。そこで使う `recipient.json` と `sealed.json` は、この `inku` のフォルダに置き、コマンドの道もそこを指すように替える。
+
+新しい版にするときは、`compose.yaml` を新しい版の URL で取り直し、`.env` の `INKU_IMAGE_TAG` を書き換えて、`docker compose pull` と `docker compose up -d` を打つ。作品と ChatGPT の接続はボリュームに残る。`docker compose down -v` はボリュームごと消す。
 
 ## 必要なもの
 

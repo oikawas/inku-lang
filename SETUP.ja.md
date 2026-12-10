@@ -14,6 +14,7 @@
 |---|---|---|---|
 | **macOS アプリ** | Mac で最も手軽に始める（サーバー不要） | macOS 15 以降 | [macOS 版の導入](#macos-版の導入) |
 | **Docker（リリース版イメージ）** | Linux / Mac / Windows でマルチユーザー運用・常時稼働する | Docker Engine / Compose v2 | [コンテナで動かす（Docker）](#コンテナで動かすdocker) ／ [`deploy/README.md`](deploy/README.md) |
+| **Docker Desktop（公開イメージ）** | 手元の PC で、ソースを取らずにシングルユーザー Web UI を使う | Docker Desktop | [公開イメージで始める](docs/guide/docker-desktop.ja.md#公開イメージで始める) ／ [使い方](https://oikawas.github.io/inku-lang/help/) |
 | **Docker（ソースからビルド）** | 手元の PC でシングルユーザー Web UI や ChatGPT でサインインを試す | Docker Desktop / Git | [コンテナで動かす（Docker）](#コンテナで動かすdocker) ／ [Docker Desktop で始める](docs/guide/docker-desktop.ja.md) |
 | **Android アプリ** | Android 端末単体で使う（カメラ入力あり） | Android 15 以降（arm64） | [APK のインストール](docs/guide/android-apk.ja.md) |
 | **ソースから直接起動** | 開発・カスタマイズ・CLI の直接利用 | Python 3.12+ / `uv` / Rust / Node.js | [ソースから動かす](#ソースから動かす開発自前運用向け) |

@@ -241,6 +241,11 @@ def _known_provider_ids(settings: dict[str, Any] | None) -> set[str]:
     return set(BUILTIN_PROVIDER_IDS) | RETIRED_PROVIDER_IDS | {"chatgpt"}
 
 
+def catalog_provider_ids() -> frozenset[str]:
+    """Every provider id the core catalog names: built in, retired and sign-in."""
+    return frozenset(_known_provider_ids(None))
+
+
 def routing_context(settings: dict[str, Any], *, normalized_settings: dict[str, Any] | None = None) -> tuple[dict, dict]:
     """Translate stored rows to the core contract; credentials never cross it."""
     clean = normalized_settings if normalized_settings is not None else normalize_model_settings(settings)

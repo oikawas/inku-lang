@@ -162,6 +162,23 @@ def test_t2_card_date_and_model_label_helpers():
     assert _card_model_label({"stage2_model": "llama3:8b"}) == "llama3:8b"
     assert _card_model_label({"stage2_model": "gemini:gemma-4-31b-it"}) == "gemma-4-31b-it"
     assert _card_model_label({"stage2_model": "openai:", "stage1_model": "claude-sonnet-4"}) == "openai:"
+    assert _card_model_label({"stage2_model": "chatgpt:gpt-6.2-sol"}) == "gpt-6.2-sol"
+    assert _card_model_label({"stage2_model": "ChatGPT:gpt-6.2-sol"}) == "gpt-6.2-sol"
+    assert _card_model_label({"stage2_model": "ollama-cloud:gpt-oss:120b"}) == "gpt-oss:120b"
+    assert _card_model_label({"stage2_model": "ovms:gemma3-4b-api"}) == "gemma3-4b-api"
+    assert _card_model_label({"stage2_model": "anthropic:claude-opus-4-7"}) == "claude-opus-4-7"
+    assert _card_model_label({"stage2_model": "deepseek:deepseek-chat"}) == "deepseek-chat"
+    assert _card_model_label({"stage2_model": "chatgpt:"}) == "chatgpt:"
+
+
+def test_t2_card_model_label_strips_every_catalog_provider():
+    from inku_server.api_core.routers.history import _card_model_label
+    from inku_server.model_settings import catalog_provider_ids
+
+    ids = catalog_provider_ids()
+    assert {"openai", "anthropic", "gemini", "nvidia", "ollama", "ollama-cloud", "ovms", "chatgpt"} <= ids
+    for provider_id in ids:
+        assert _card_model_label({"stage2_model": f"{provider_id}:some-model"}) == "some-model"
 
 
 # --- T-3: the seal comes off -------------------------------------------------

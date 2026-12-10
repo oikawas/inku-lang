@@ -8,10 +8,6 @@
 
 ## 未リリース
 
-- Server：同じ `Idempotency-Key` で送り直した描画（`/api/paint` と、`/api/paint/stream` の `done`）が返す保存済みの作品に、それを保存した描画と同じ `tokens_in_stage1`・`tokens_out_stage1`・`tokens_in_stage2`・`tokens_out_stage2` を、作品の `provider_usage` から読んで付けるようにしました。前は Stage 1 を null に、作品の合計を Stage 2 にしていました。stage ごとの記録の無い作品では 4 欄とも null です。
-
-- 文書：アーキテクチャの文書（`docs/architecture/`、日本語と英語）に 2026-12-10 の変更を書きました。パイプラインのプロバイダーの境界の段落に、要求のヘッダーもコアが名指すこと、ChatGPT でサインインの要求は system prompt を `input` の先頭の `developer` の message に置き、`prompt_cache_key` と同じ値の `session-id` ヘッダーを付けることを書きました。データと履歴の文書に、history link のホストコンテキストが `provider_usage` と、2026-12-10 からは stage ごとの `actions` を持つことを書きました。変更の波及の地図は、プロバイダーの wire の行に共有の事例（`provider-wire-cases.json`・`i756-wire-baseline.json`）とヘッダーを書き、作品のトークン数（`provider_usage`・`fixtures/provider-usage-cases.json`・`api-surface-baseline.json`）の行を足しました。「記述から SVG まで」（`description-to-svg`）は、トークン数を共有パイプラインが数えないとは書かず、ストリームの `sketch`・`stage1`・`score` のイベントでは null で、数は `progress` と `done` で届くと書きました。コードは変えていません。
-
 - Android：歳時記のカテゴリの見出し（歳時記の一覧と、指示の編集枠の脇の語の欄）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16dp、色は字と同じです。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しは変わりません。
 
 - macOS・iPad・iPhone：歳時記のカテゴリの見出し（編集枠の脇と、引き出し・シート）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16pt で字の大きさの設定に従い、名の行の縦の中央に置きます。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しと Plugin の見出しは変わりません。
@@ -1069,6 +1065,12 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.560 (2026-12-10 / Build 1636)
+
+- Server：同じ `Idempotency-Key` で送り直した描画（`/api/paint` と、`/api/paint/stream` の `done`）が返す保存済みの作品に、それを保存した描画と同じ `tokens_in_stage1`・`tokens_out_stage1`・`tokens_in_stage2`・`tokens_out_stage2` を、作品の `provider_usage` から読んで付けるようにしました。前は Stage 1 を null に、作品の合計を Stage 2 にしていました。stage ごとの記録の無い作品では 4 欄とも null です。
+
+- 文書：アーキテクチャの文書（`docs/architecture/`、日本語と英語）に 2026-12-10 の変更を書きました。パイプラインのプロバイダーの境界の段落に、要求のヘッダーもコアが名指すこと、ChatGPT でサインインの要求は system prompt を `input` の先頭の `developer` の message に置き、`prompt_cache_key` と同じ値の `session-id` ヘッダーを付けることを書きました。データと履歴の文書に、history link のホストコンテキストが `provider_usage` と、2026-12-10 からは stage ごとの `actions` を持つことを書きました。変更の波及の地図は、プロバイダーの wire の行に共有の事例（`provider-wire-cases.json`・`i756-wire-baseline.json`）とヘッダーを書き、作品のトークン数（`provider_usage`・`fixtures/provider-usage-cases.json`・`api-surface-baseline.json`）の行を足しました。「記述から SVG まで」（`description-to-svg`）は、トークン数を共有パイプラインが数えないとは書かず、ストリームの `sketch`・`stage1`・`score` のイベントでは null で、数は `progress` と `done` で届くと書きました。コードは変えていません。
 
 ## v2.15.559 (2026-12-10 / Build 1635)
 

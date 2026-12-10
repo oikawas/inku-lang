@@ -2336,7 +2336,7 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    /** 「接続を解除」, asked first: revokes and drops the tokens, keeping the registration (its `client_id`). */
+    /** 「サインアウト」, asked first: revokes and drops the tokens, keeping the registration (its `client_id`). */
     fun signOutChatGpt() {
         val id = state.value.chatGptPlan.activeProfileId ?: return
         guardedScope.launch {

@@ -36,7 +36,7 @@ const NAMES = [
 	// the app rail (2026-12-07-rail-v1)
 	'rail-expand', 'rail-collapse', 'rail-user', 'rail-ui-mode-simple', 'rail-ui-mode-custom', 'rail-ui-mode-full',
 	'rail-tooltips-on', 'rail-tooltips-off', 'rail-settings', 'rail-theme-light', 'rail-theme-dark',
-	// the app rail's help button (2026-12-10-rail-v3)
+	// the app rail's help button (2026-12-10-rail-v4)
 	'rail-help',
 	// the history strip's open / close button (2026-12-07-rail-v2)
 	'history-expand', 'history-collapse',

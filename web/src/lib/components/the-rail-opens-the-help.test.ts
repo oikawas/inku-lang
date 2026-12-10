@@ -1,7 +1,7 @@
 // Run with: npm run test:unit  (node:test, no test dependency)
 //
 // The user help (docs/help) is built into static/help and served under /help/. The left rail
-// carries a Help link (icon rail-help, 2026-12-10-rail-v3) and the About window a link to it;
+// carries a Help link (icon rail-help, 2026-12-10-rail-v4) and the About window a link to it;
 // both open the page of the display language in a new tab. There is no component renderer
 // here, so this reads the sources.
 import assert from 'node:assert/strict';

@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `107` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `108` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `80` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `32` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.25.0` | the schema's structure changes |
@@ -454,6 +454,10 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 108 — Compat fill-scope cutting (I-765)
+
+When Compat export cuts marks to a fill scope, a clipped fragment painted with a `radialGradient` now gets a copy turned into userSpaceOnUse with the bounding box of the whole original shape, as for `linearGradient` (up to 107 the definition was not collected and the scope was omitted with `fill_clip_unsupported`). When the horizontal-trapezoid cut runs out of a scope's budget and the scope is a convex polygon, the scope is done again from the full budget by cutting each outline by the scope's edges and writing the outlines as they are (Sutherland-Hodgman, keeping the fill rule). Over the 7,430 saved works of the 2026-11-26 snapshot, `fill_clip_unsupported` went from 35 works to 0 and `fill_clip_limit_exceeded` from 47 to 11; the Compat SVG changed for 72 of these 82 works only. The Compat SVG of the other 7,348 works and the Display SVG of every work are byte-identical. Only redrawn Compat exports change; saved SVGs do not. See `compat` in [SPEC.md](../../SPEC.md) §12.14.
 
 ## engine 107 — Restated takes lie farther apart (aspect tool)
 

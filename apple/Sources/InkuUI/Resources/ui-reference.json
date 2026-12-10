@@ -6,7 +6,7 @@
   "versions": {
     "ddlSpec": "32",
     "ddlEngine": "80",
-    "renderEngine": "107"
+    "renderEngine": "108"
   },
   "canvasMetadata": {
     "square": {
@@ -4707,7 +4707,7 @@
       "web/APP_VERSION": "7d2a6a804017161f93c1985eb2aa4a181ab2302cc910b4ef7f0284d617ed89b8",
       "web/BUILD_NUMBER": "6386933dd65a49fe05b5de623b43d74e69c60d74ce242f790b1c73722009bcc8",
       "server/src/inku_server/layer_versions.py": "dacc7d53811593480d57fb5329146b05b0cf0f1f929286eac6afba737bdc4c28",
-      "core/crates/inku-render/src/lib.rs": "add3b1a5e5c0c76b9fcdd3bc610fefe5e934db8b6aaf7a27c4cc0c85579ce802",
+      "core/crates/inku-render/src/lib.rs": "3fb4499a73173a53774022efc44a5db2729cdd4988f9e9a222cdfb81b9fd31c9",
       "web/src/lib/i18n/ja.ts": "c83c0770537766e0673affa7f770529b13574b20ee293acebd292453e1fce110",
       "web/src/lib/i18n/en.ts": "dc6f97933faf7f627639fc775d9def9be80c51c9b93d2ba1acc7c7f163baa49a"
     },

@@ -231,7 +231,21 @@ struct Context<'a> {
     options: ClipOptions<'a>,
     remaining: ClipLimits,
     serial: usize,
+    /// Cut each outline by the edges of a convex region in turn, instead of
+    /// the trapezoids (see [`clip_element_refs`]).
+    convex: bool,
 }
+
+/// The budgets the trapezoids of [`clip_compound`] spend from: its own work
+/// and vertices, and the work the curves and dashes of later shapes need from
+/// what it left.
+const TRAPEZOID_BUDGETS: [&str; 5] = [
+    "intersection work",
+    "scan work",
+    "output vertices",
+    "curve work",
+    "dash work",
+];
 
 /// Clip one performed mark/group before insertion into the Compat SVG tree.
 /// Definitions are the existing document paint servers; no serialization occurs.
@@ -254,14 +268,31 @@ pub(crate) fn clip_element_refs<'a>(
     if !options.tolerance.is_finite() || options.tolerance <= 0.0 || options.id_prefix.is_empty() {
         return Err(invalid("clip options"));
     }
-    let mut context = Context {
-        target: Target::Keep(region),
-        definitions: BTreeMap::new(),
-        options,
-        remaining: options.limits,
-        serial: 0,
+    let definitions = definitions.collect::<Vec<_>>();
+    let run = |convex| {
+        Context {
+            target: Target::Keep(region),
+            definitions: BTreeMap::new(),
+            options,
+            remaining: options.limits,
+            serial: 0,
+            convex,
+        }
+        .run(element, definitions.iter().copied())
     };
-    context.run(element, definitions)
+    // The trapezoids first, as they always were: what they clip within the
+    // limits is written as before. Only a whole clip that ran out of a budget
+    // the trapezoids spend is done again, from the full limits, by cutting
+    // each outline, and only in a convex region, where a cut outline keeps
+    // its winding and so the paint keeps its fill rule.
+    match run(false) {
+        Err(ClipError::LimitExceeded(name))
+            if TRAPEZOID_BUDGETS.contains(&name) && convex_region(region.contour()) =>
+        {
+            run(true)
+        }
+        result => result,
+    }
 }
 
 /// Cut the paint of an element away inside the outlines of a [`Cutter`],
@@ -287,6 +318,7 @@ pub(crate) fn cut_element_refs<'a>(
         options,
         remaining: *limits,
         serial: *serial,
+        convex: false,
     };
     let result = context.run(element, definitions);
     *limits = context.remaining;
@@ -304,8 +336,10 @@ fn collect_definitions<'a>(
     if depth > 128 {
         return Err(ClipError::LimitExceeded("tree depth"));
     }
-    if matches!(element.name(), "linearGradient" | "pattern")
-        && let Some(id) = element.attribute("id")
+    if matches!(
+        element.name(),
+        "linearGradient" | "radialGradient" | "pattern"
+    ) && let Some(id) = element.attribute("id")
     {
         result.insert(id.to_owned(), element);
     }
@@ -515,18 +549,30 @@ impl<'a> Context<'a> {
                 continue;
             }
             all_inside = false;
-            let fragments = match self.target {
-                Target::Keep(region) => clip_compound(
-                    &[region.contour()],
-                    true,
-                    &contours,
+            // Trapezoids are wound one way and never overlap: nonzero. Cut
+            // outlines keep the paint's own rule.
+            let (fragments, fragments_evenodd) = match self.target {
+                Target::Keep(region) if self.convex => (
+                    clip_convex(region.contour(), &contours, &mut self.remaining)?,
                     evenodd,
-                    &mut self.remaining,
-                )?,
+                ),
+                Target::Keep(region) => (
+                    clip_compound(
+                        &[region.contour()],
+                        true,
+                        &contours,
+                        evenodd,
+                        &mut self.remaining,
+                    )?,
+                    false,
+                ),
                 Target::Cut(cutter) => {
                     let control = painted.control_box();
                     let meeting = cutter.meeting([control.x0, control.y0, control.x1, control.y1]);
-                    clip_compound(&meeting, false, &contours, evenodd, &mut self.remaining)?
+                    (
+                        clip_compound(&meeting, false, &contours, evenodd, &mut self.remaining)?,
+                        false,
+                    )
                 }
             };
             if fragments.is_empty() {
@@ -546,7 +592,14 @@ impl<'a> Context<'a> {
                     .attr("d", self.path_data(&clipped))
                     .attr("fill", paint)
                     .attr("fill-opacity", alpha)
-                    .attr("fill-rule", "nonzero")
+                    .attr(
+                        "fill-rule",
+                        if fragments_evenodd {
+                            "evenodd"
+                        } else {
+                            "nonzero"
+                        },
+                    )
                     .attr("stroke", "none"),
             );
         }
@@ -582,7 +635,7 @@ impl<'a> Context<'a> {
             }
             return Ok(paint.to_owned());
         };
-        let definition = self
+        let definition: &'a Element = self
             .definitions
             .get(id)
             .ok_or_else(|| invalid("missing paint server"))?;
@@ -590,43 +643,129 @@ impl<'a> Context<'a> {
             "pattern" if definition.attribute("patternUnits") == Some("userSpaceOnUse") => {
                 Ok(paint.to_owned())
             }
-            "linearGradient" if definition.attribute("gradientUnits") == Some("userSpaceOnUse") => {
-                Ok(paint.to_owned())
-            }
-            "linearGradient" => {
-                if bounds.width() <= 0.0 || bounds.height() <= 0.0 {
-                    return Err(invalid("paint server bounds"));
-                }
-                let mut definition = (*definition).clone();
-                let matrix = Affine::new([
-                    bounds.width(),
-                    0.0,
-                    0.0,
-                    bounds.height(),
-                    bounds.x0,
-                    bounds.y0,
-                ]) * transform(definition.attribute("gradientTransform"))?;
-                let id = format!("{}-paint-{}", self.options.id_prefix, self.serial);
-                self.serial += 1;
-                definition.set_attr("id", &id);
-                definition.set_attr("gradientUnits", "userSpaceOnUse");
-                definition.set_attr("gradientTransform", matrix_attribute(matrix));
-                for (key, fallback) in [("x1", "0"), ("y1", "0"), ("x2", "1"), ("y2", "0")] {
-                    let value = definition.attribute(key).unwrap_or(fallback);
-                    let parsed = if let Some(value) = value.strip_suffix('%') {
-                        number(value)? / 100.0
-                    } else {
-                        number(value)?
-                    };
-                    definition.set_attr(key, format_number(parsed));
-                }
-                let mut defs = Element::new("defs");
-                defs.push(definition);
-                output.push(defs);
-                Ok(format!("url(#{id})"))
+            "linearGradient" | "radialGradient" => {
+                self.preserve_gradient(paint, definition, bounds, output)
             }
             _ => Err(unsupported("paint server coordinate mode")),
         }
+    }
+
+    /// A gradient in the units of the painted shape's box is copied into user
+    /// space with the box of the whole original shape, so that every clipped
+    /// fragment shows its part of the one gradient. Attributes the gradient
+    /// does not set come from its template (`href`): the units, transform and
+    /// spread from any gradient, the geometry only from one of its own kind.
+    fn preserve_gradient(
+        &mut self,
+        paint: &str,
+        definition: &'a Element,
+        bounds: kurbo::Rect,
+        output: &mut Element,
+    ) -> Result<String, ClipError> {
+        if self.gradient_attribute(definition, "gradientUnits", false)? == Some("userSpaceOnUse") {
+            return Ok(paint.to_owned());
+        }
+        if bounds.width() <= 0.0 || bounds.height() <= 0.0 {
+            return Err(invalid("paint server bounds"));
+        }
+        let matrix =
+            Affine::new([
+                bounds.width(),
+                0.0,
+                0.0,
+                bounds.height(),
+                bounds.x0,
+                bounds.y0,
+            ]) * transform(self.gradient_attribute(definition, "gradientTransform", false)?)?;
+        let spread = match definition.attribute("spreadMethod") {
+            Some(_) => None,
+            None => self.gradient_attribute(definition, "spreadMethod", false)?,
+        };
+        // (attribute, value when no gradient in the chain sets it): `None`
+        // leaves it unwritten, so it keeps its default from the written ones
+        // (the focus is the centre, the focal radius 0).
+        let geometry: &[(&str, Option<&str>)] = if definition.name() == "linearGradient" {
+            &[
+                ("x1", Some("0")),
+                ("y1", Some("0")),
+                ("x2", Some("1")),
+                ("y2", Some("0")),
+            ]
+        } else {
+            &[
+                ("cx", Some("50%")),
+                ("cy", Some("50%")),
+                ("r", Some("50%")),
+                ("fx", None),
+                ("fy", None),
+                ("fr", None),
+            ]
+        };
+        let mut values = Vec::with_capacity(geometry.len());
+        for &(key, fallback) in geometry {
+            let Some(value) = self.gradient_attribute(definition, key, true)?.or(fallback) else {
+                continue;
+            };
+            let parsed = if let Some(value) = value.strip_suffix('%') {
+                number(value)? / 100.0
+            } else {
+                number(value)?
+            };
+            if matches!(key, "r" | "fr") && parsed < 0.0 {
+                return Err(invalid("gradient radius"));
+            }
+            values.push((key, parsed));
+        }
+        let mut definition = definition.clone();
+        let id = format!("{}-paint-{}", self.options.id_prefix, self.serial);
+        self.serial += 1;
+        definition.set_attr("id", &id);
+        definition.set_attr("gradientUnits", "userSpaceOnUse");
+        definition.set_attr("gradientTransform", matrix_attribute(matrix));
+        for (key, value) in values {
+            definition.set_attr(key, format_number(value));
+        }
+        if let Some(spread) = spread {
+            definition.set_attr("spreadMethod", spread);
+        }
+        let mut defs = Element::new("defs");
+        defs.push(definition);
+        output.push(defs);
+        Ok(format!("url(#{id})"))
+    }
+
+    /// An attribute of a gradient, or of the first gradient in its chain of
+    /// templates that sets it. `geometry` attributes come only from gradients
+    /// of the same kind. A template that is not a known gradient ends the
+    /// chain; a chain longer than the gradients known is a loop.
+    fn gradient_attribute(
+        &self,
+        definition: &'a Element,
+        key: &str,
+        geometry: bool,
+    ) -> Result<Option<&'a str>, ClipError> {
+        let mut current = definition;
+        for _ in 0..=self.definitions.len() {
+            if let Some(value) = current.attribute(key) {
+                return Ok(Some(value));
+            }
+            let Some(next) = current
+                .attribute("href")
+                .or_else(|| current.attribute("xlink:href"))
+                .and_then(|reference| reference.strip_prefix('#'))
+                .and_then(|id| self.definitions.get(id))
+                .copied()
+            else {
+                return Ok(None);
+            };
+            if !matches!(next.name(), "linearGradient" | "radialGradient")
+                || (geometry && next.name() != definition.name())
+            {
+                return Ok(None);
+            }
+            current = next;
+        }
+        Err(invalid("paint server template loop"))
     }
 }
 
@@ -1084,6 +1223,96 @@ fn clip_compound(
     Ok(output)
 }
 
+/// Whether a region's contour is convex. A prepared region is simple and
+/// wound with a positive area, so it is convex when no corner turns the other
+/// way (straight corners are allowed).
+fn convex_region(contour: &[Point]) -> bool {
+    let count = contour.len();
+    count >= 3
+        && (0..count).all(|i| {
+            let (a, b, c) = (
+                contour[i],
+                contour[(i + 1) % count],
+                contour[(i + 2) % count],
+            );
+            (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) >= 0.0
+        })
+}
+
+/// Cut each outline of a paint by every edge of a convex region in turn
+/// (Sutherland-Hodgman) and keep the outlines. Each point inside the region
+/// is wound by a cut outline as by the outline, so the paint keeps its fill
+/// rule and its holes; along the region's edges a cut outline may run back
+/// over itself, which covers nothing. `region` is a prepared region's
+/// contour: convex and wound with a positive area, so its inside is on the
+/// left of each edge. Only adds, subtracts, multiplies and divides: the same
+/// bits on every host. An outline left with fewer than three distinct points,
+/// or with all of them on one line, paints nothing and is dropped.
+fn clip_convex(
+    region: &[Point],
+    contours: &[Vec<Point>],
+    limits: &mut ClipLimits,
+) -> Result<Vec<Vec<Point>>, ClipError> {
+    let mut output = Vec::new();
+    for contour in contours {
+        let mut points = contour.clone();
+        for index in 0..region.len() {
+            if points.is_empty() {
+                break;
+            }
+            let (a, b) = (region[index], region[(index + 1) % region.len()]);
+            take(&mut limits.max_work, points.len(), "convex clip work")?;
+            let side = |p: Point| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+            let mut kept = Vec::with_capacity(points.len() + 2);
+            for (i, &current) in points.iter().enumerate() {
+                let previous = points[(i + points.len() - 1) % points.len()];
+                let (before, after) = (side(previous), side(current));
+                // Strictly on both sides: a point on the edge is kept as it is.
+                if (before < 0.0 && after > 0.0) || (before > 0.0 && after < 0.0) {
+                    let t = before / (before - after);
+                    kept.push(Point::new(
+                        previous.x + (current.x - previous.x) * t,
+                        previous.y + (current.y - previous.y) * t,
+                    ));
+                }
+                if after >= 0.0 {
+                    kept.push(current);
+                }
+            }
+            points = kept;
+        }
+        points.dedup();
+        while points.len() > 1 && points.first() == points.last() {
+            points.pop();
+        }
+        if points.len() < 3 || collinear(&points) {
+            continue;
+        }
+        if points.iter().any(|p| !p.x.is_finite() || !p.y.is_finite()) {
+            return Err(invalid("convex clip point"));
+        }
+        take(
+            &mut limits.max_output_vertices,
+            points.len(),
+            "output vertices",
+        )?;
+        output.push(points);
+    }
+    Ok(output)
+}
+
+/// Whether every point lies on the line through the first point and the next
+/// point apart from it.
+fn collinear(points: &[Point]) -> bool {
+    let a = points[0];
+    let Some(&b) = points.iter().find(|&&p| p != a) else {
+        return true;
+    };
+    points
+        .iter()
+        .all(|p| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) == 0.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1238,6 +1467,361 @@ mod tests {
             Some("matrix(10 0 0 10 -2 -2)")
         );
         assert_eq!(clipped.attribute("opacity"), Some("0.7"));
+    }
+    /// The paths of an output with the fill rule each one is painted with.
+    fn rule_paths(element: &Element, outer: Affine, result: &mut Vec<(BezPath, bool)>) {
+        let transform = outer * transform(element.attribute("transform")).unwrap();
+        if element.name() == "path" {
+            let mut path = BezPath::from_svg(element.attribute("d").unwrap()).unwrap();
+            path.apply_affine(transform);
+            result.push((path, element.attribute("fill-rule") == Some("evenodd")));
+        }
+        if element.name() != "defs" {
+            for node in element.children() {
+                if let Node::Element(child) = node {
+                    rule_paths(child, transform, result);
+                }
+            }
+        }
+    }
+    fn painted_at(paths: &[(BezPath, bool)], x: f64, y: f64) -> bool {
+        paths.iter().any(|(path, evenodd)| {
+            let winding = path.winding(kurbo::Point::new(x, y));
+            if *evenodd {
+                winding % 2 != 0
+            } else {
+                winding != 0
+            }
+        })
+    }
+    fn clipped_gradient(clipped: &Element) -> Element {
+        let mut definitions = BTreeMap::new();
+        collect_definitions(clipped, &mut definitions, &mut 1000, 0).unwrap();
+        (*definitions.get("clip-test-paint-0").unwrap()).clone()
+    }
+    #[test]
+    fn radial_gradient_of_a_clipped_shape_keeps_the_box_of_the_whole_shape() {
+        // The aquatint face: a radial gradient in the units of the shape's box.
+        let gradient = Element::new("radialGradient")
+            .attr("id", "aquatint")
+            .attr("cx", "25%")
+            .attr("cy", "25%")
+            .attr("r", "61.5%")
+            .attr("spreadMethod", "reflect")
+            .attr("gradientTransform", "rotate(10)");
+        let mut group = Element::new("g").attr("transform", "translate(1 1)");
+        group.push(
+            Element::new("rect")
+                .attr("x", "-2")
+                .attr("y", "-2")
+                .attr("width", "10")
+                .attr("height", "20")
+                .attr("transform", "scale(2 1)")
+                .attr("fill", "url(#aquatint)"),
+        );
+        let clipped = clip_element(&group, &region(), &[gradient], options()).unwrap();
+        let paths = output_paths(&clipped);
+        assert_eq!(paths.len(), 1);
+        assert!((paths[0].area().abs() - 100.0).abs() < 1e-8);
+        let copy = clipped_gradient(&clipped);
+        assert_eq!(copy.name(), "radialGradient");
+        assert_eq!(copy.attribute("gradientUnits"), Some("userSpaceOnUse"));
+        // The box of the whole rect (-2, -2, 10 by 20), not of the fragment.
+        let expected =
+            Affine::new([10., 0., 0., 20., -2., -2.]) * Affine::rotate(10f64.to_radians());
+        assert_eq!(
+            copy.attribute("gradientTransform"),
+            Some(matrix_attribute(expected).as_str())
+        );
+        assert_eq!(copy.attribute("cx"), Some("0.25"));
+        assert_eq!(copy.attribute("cy"), Some("0.25"));
+        assert_eq!(copy.attribute("r"), Some("0.615"));
+        assert_eq!(copy.attribute("fx"), None);
+        assert_eq!(copy.attribute("spreadMethod"), Some("reflect"));
+
+        // The focus and its radius are written in the same units.
+        let focused = Element::new("radialGradient")
+            .attr("id", "aquatint")
+            .attr("fx", "10%")
+            .attr("fy", "0.2")
+            .attr("fr", "5%");
+        let clipped = clip_element(&group, &region(), &[focused], options()).unwrap();
+        let copy = clipped_gradient(&clipped);
+        assert_eq!(copy.attribute("cx"), Some("0.5"));
+        assert_eq!(copy.attribute("r"), Some("0.5"));
+        assert_eq!(copy.attribute("fx"), Some("0.1"));
+        assert_eq!(copy.attribute("fy"), Some("0.2"));
+        assert_eq!(copy.attribute("fr"), Some("0.05"));
+        assert_eq!(
+            copy.attribute("gradientTransform"),
+            Some("matrix(10 0 0 20 -2 -2)")
+        );
+    }
+    #[test]
+    fn radial_gradient_attributes_follow_its_template() {
+        let mut template = Element::new("radialGradient")
+            .attr("id", "template")
+            .attr("cx", "10%")
+            .attr("fx", "30%")
+            .attr("spreadMethod", "repeat")
+            .attr("gradientTransform", "scale(2)");
+        template.push(Element::new("stop").attr("offset", "0"));
+        let linear = Element::new("linearGradient")
+            .attr("id", "line")
+            .attr("x1", "0.9")
+            .attr("href", "#template");
+        let derived = Element::new("radialGradient")
+            .attr("id", "derived")
+            .attr("r", "30%")
+            .attr("href", "#template");
+        let shape = |paint: &str| {
+            Element::new("rect")
+                .attr("x", "-2")
+                .attr("y", "-2")
+                .attr("width", "10")
+                .attr("height", "10")
+                .attr("fill", paint)
+        };
+        let definitions = [template, linear, derived];
+        let clipped =
+            clip_element(&shape("url(#derived)"), &region(), &definitions, options()).unwrap();
+        let copy = clipped_gradient(&clipped);
+        assert_eq!(copy.attribute("href"), Some("#template"));
+        assert_eq!(copy.attribute("cx"), Some("0.1"));
+        assert_eq!(copy.attribute("cy"), Some("0.5"));
+        assert_eq!(copy.attribute("r"), Some("0.3"));
+        assert_eq!(copy.attribute("fx"), Some("0.3"));
+        assert_eq!(copy.attribute("fy"), None);
+        assert_eq!(copy.attribute("spreadMethod"), Some("repeat"));
+        assert_eq!(
+            copy.attribute("gradientTransform"),
+            Some("matrix(20 0 0 20 -2 -2)")
+        );
+        // A linear gradient takes the units, transform and spread of a radial
+        // template, but none of its geometry.
+        let clipped =
+            clip_element(&shape("url(#line)"), &region(), &definitions, options()).unwrap();
+        let copy = clipped_gradient(&clipped);
+        assert_eq!(copy.name(), "linearGradient");
+        assert_eq!(copy.attribute("x1"), Some("0.9"));
+        assert_eq!(copy.attribute("x2"), Some("1"));
+        assert_eq!(copy.attribute("cx"), None);
+        assert_eq!(copy.attribute("spreadMethod"), Some("repeat"));
+        // A template in user space leaves the paint as it is.
+        let user = Element::new("radialGradient")
+            .attr("id", "user")
+            .attr("gradientUnits", "userSpaceOnUse");
+        let follows = Element::new("radialGradient")
+            .attr("id", "follows")
+            .attr("xlink:href", "#user");
+        let clipped = clip_element(
+            &shape("url(#follows)"),
+            &region(),
+            &[user, follows],
+            options(),
+        )
+        .unwrap();
+        assert_eq!(clipped.children().len(), 1);
+        let Node::Element(path) = &clipped.children()[0] else {
+            panic!("a path")
+        };
+        assert_eq!(path.attribute("fill"), Some("url(#follows)"));
+        // A loop of templates is refused, not followed for ever.
+        let a = Element::new("radialGradient")
+            .attr("id", "a")
+            .attr("href", "#b");
+        let b = Element::new("radialGradient")
+            .attr("id", "b")
+            .attr("href", "#a");
+        assert!(matches!(
+            clip_element(&shape("url(#a)"), &region(), &[a, b], options()),
+            Err(ClipError::Invalid(_))
+        ));
+        // A negative radius is not a gradient.
+        let negative = Element::new("radialGradient")
+            .attr("id", "negative")
+            .attr("r", "-1");
+        assert!(matches!(
+            clip_element(&shape("url(#negative)"), &region(), &[negative], options()),
+            Err(ClipError::Invalid(_))
+        ));
+    }
+
+    /// A paint of many small outlines across the region's right edge, with an
+    /// outer square that has a hole: enough edges that the trapezoids of the
+    /// whole paint cost more than `max_work` below.
+    fn many_outlines(evenodd: bool) -> Element {
+        let hole = if evenodd {
+            "M3 3L7 3L7 6L3 6Z"
+        } else {
+            "M3 3L3 6L7 6L7 3Z"
+        };
+        let mut d = format!("M-2 -2L12 -2L12 7L-2 7Z {hole}");
+        for i in 0..120 {
+            let y = 7.2 + f64::from(i) * 0.02;
+            d.push_str(&format!(" M9 {y}L11 {}L9 {}Z", y + 0.008, y + 0.016));
+        }
+        let mut element = Element::new("path").attr("d", d).attr("fill", "#123456");
+        if evenodd {
+            element.set_attr("fill-rule", "evenodd");
+        }
+        element
+    }
+    fn tight() -> ClipOptions<'static> {
+        let mut options = options();
+        options.tolerance = 0.1;
+        options.limits.max_work = 40_000;
+        options
+    }
+    #[test]
+    fn an_exhausted_clip_in_a_convex_region_cuts_each_outline_instead() {
+        for evenodd in [true, false] {
+            let element = many_outlines(evenodd);
+            // With room enough, the trapezoids are written as before.
+            let roomy = clip_element(&element, &region(), &[], options()).unwrap();
+            let mut trapezoids = vec![];
+            rule_paths(&roomy, Affine::IDENTITY, &mut trapezoids);
+            assert_eq!(trapezoids.len(), 1);
+            assert!(!trapezoids[0].1);
+            let covered = trapezoids[0].0.area().abs();
+            assert!((covered - (70.0 - 12.0 + 120.0 * 0.012)).abs() < 1e-6);
+            assert!(matches!(
+                clip_element(&element, &region(), &[], {
+                    let mut once = tight();
+                    once.limits.max_output_vertices = 0;
+                    once
+                }),
+                Err(ClipError::LimitExceeded(_))
+            ));
+
+            let clipped = clip_element(&element, &region(), &[], tight()).unwrap();
+            let mut paths = vec![];
+            rule_paths(&clipped, Affine::IDENTITY, &mut paths);
+            assert_eq!(paths.len(), 1);
+            // The paint keeps its own rule and covers what the trapezoids did.
+            assert_eq!(paths[0].1, evenodd);
+            assert!(painted_at(&paths, 1.0, 1.0));
+            assert!(!painted_at(&paths, 5.0, 4.5), "the hole stays open");
+            assert!(painted_at(&paths, 9.5, 7.2 + 0.008));
+            assert!(!painted_at(&paths, 9.5, 7.2 + 0.018));
+            for (x, y) in [
+                (0.5, 0.5),
+                (5.0, 4.5),
+                (9.9, 9.0 + 0.008),
+                (9.5, 7.2 + 0.008),
+            ] {
+                assert_eq!(painted_at(&paths, x, y), painted_at(&trapezoids, x, y));
+            }
+            // Signed: an evenodd hole is wound as the square, so it counts twice.
+            let signed = paths[0].0.area().abs();
+            let hole = if evenodd { 2.0 * 12.0 } else { 0.0 };
+            assert!((signed - covered - hole).abs() < 1e-6);
+            for element in paths[0].0.elements() {
+                if let PathEl::MoveTo(p) | PathEl::LineTo(p) = *element {
+                    assert!((0.0..=10.0).contains(&p.x) && (0.0..=10.0).contains(&p.y));
+                }
+            }
+        }
+    }
+    #[test]
+    fn an_exhausted_clip_outside_a_convex_region_stays_a_diagnostic() {
+        let concave = PreparedRegion::new(&[
+            p(0., 0.),
+            p(10., 0.),
+            p(10., 10.),
+            p(5., 10.),
+            p(5., 5.),
+            p(0., 5.),
+        ])
+        .unwrap();
+        assert!(matches!(
+            clip_element(&many_outlines(true), &concave, &[], tight()),
+            Err(ClipError::LimitExceeded(_))
+        ));
+        // A budget the trapezoids do not spend is not tried again.
+        let mut few = options();
+        few.limits.max_path_elements = 10;
+        assert!(matches!(
+            clip_element(&many_outlines(true), &region(), &[], few),
+            Err(ClipError::LimitExceeded("path elements"))
+        ));
+        // The cut outlines have their own budget.
+        let mut none = tight();
+        none.limits.max_output_vertices = 40;
+        assert!(matches!(
+            clip_element(&many_outlines(true), &region(), &[], none),
+            Err(ClipError::LimitExceeded(_))
+        ));
+    }
+    #[test]
+    fn convex_regions_and_cut_outlines() {
+        let square = region();
+        assert!(convex_region(square.contour()));
+        let straight =
+            PreparedRegion::new(&[p(0., 0.), p(5., 0.), p(10., 0.), p(10., 10.), p(0., 10.)])
+                .unwrap();
+        assert!(convex_region(straight.contour()));
+        let notched =
+            PreparedRegion::new(&[p(0., 0.), p(10., 0.), p(5., 2.), p(10., 10.), p(0., 10.)])
+                .unwrap();
+        assert!(!convex_region(notched.contour()));
+        // Given wound the other way, a prepared region is still convex.
+        let reversed =
+            PreparedRegion::new(&[p(0., 10.), p(10., 10.), p(10., 0.), p(0., 0.)]).unwrap();
+        assert!(convex_region(reversed.contour()));
+
+        let mut limits = options().limits;
+        let cut = |contours: &[Vec<Point>], limits: &mut ClipLimits| {
+            clip_convex(square.contour(), contours, limits).unwrap()
+        };
+        // Outside, or only touching an edge from outside: nothing is painted.
+        let outside = vec![p(11., 1.), p(12., 1.), p(12., 2.)];
+        let touching = vec![p(10., 1.), p(12., 1.), p(12., 3.), p(10., 3.)];
+        let point = vec![p(10., 10.), p(11., 10.), p(11., 11.)];
+        assert!(cut(&[outside, touching, point], &mut limits).is_empty());
+        // Inside: unchanged. Across: cut at the edge, wound as it was.
+        let inside = vec![p(1., 1.), p(2., 1.), p(2., 2.)];
+        assert_eq!(
+            cut(std::slice::from_ref(&inside), &mut limits),
+            vec![inside]
+        );
+        for clockwise in [false, true] {
+            let mut across = vec![p(8., 2.), p(12., 2.), p(12., 4.), p(8., 4.)];
+            if clockwise {
+                across.reverse();
+            }
+            let pieces = cut(&[across.clone()], &mut limits);
+            assert_eq!(pieces.len(), 1);
+            let area = |c: &[Point]| {
+                (0..c.len())
+                    .map(|i| {
+                        let (a, b) = (c[i], c[(i + 1) % c.len()]);
+                        a.x * b.y - b.x * a.y
+                    })
+                    .sum::<f64>()
+                    / 2.0
+            };
+            assert_eq!(area(&pieces[0]), area(&across) / 2.0);
+            assert!(pieces[0].iter().all(|q| q.x <= 10.0));
+        }
+        // A corner outside two edges at once is cut by both.
+        let corner = vec![p(8., 8.), p(12., 8.), p(12., 12.), p(8., 12.)];
+        let pieces = cut(&[corner], &mut limits);
+        assert_eq!(pieces[0].len(), 4);
+        // The work and the vertices are taken from the limits.
+        let before = options().limits;
+        assert!(limits.max_work < before.max_work);
+        assert!(limits.max_output_vertices < before.max_output_vertices);
+        let mut spent = before;
+        spent.max_output_vertices = 3;
+        assert_eq!(
+            clip_convex(
+                square.contour(),
+                &[vec![p(8., 2.), p(12., 2.), p(12., 4.), p(8., 4.)]],
+                &mut spent
+            ),
+            Err(ClipError::LimitExceeded("output vertices"))
+        );
     }
     #[test]
     fn unsupported_geometry_and_exhausted_work_are_diagnostics() {

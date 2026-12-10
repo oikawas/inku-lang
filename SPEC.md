@@ -2641,7 +2641,25 @@ SVG export has four profiles:
   retains the lattice field, five dithered colors, and white scanlines;
   Oil retains shape and intensity through its existing filter-free paint passes
   without clipped width expansion. Pixel equality with Display or Editable is not
-  promised.
+  promised. Marks inside a fill scope are fitted to it by cutting their shapes
+  rather than with a clip-path. The cut splits the paint into horizontal
+  trapezoids under a budget per scope (10 million of work, 200,000 output
+  vertices and others). When the trapezoids run out of that budget and the
+  scope is a convex polygon, the scope is done again from the full budget by
+  cutting each outline of the marks by the scope's edges in turn and writing
+  the outlines as they are (Sutherland-Hodgman; render engine 108, I-765). An
+  outline cut by a convex region keeps its winding inside it, so the fill rule
+  (nonzero or evenodd) is written unchanged. The new path uses only the four
+  arithmetic operations and has its own work and output-vertex budget. Scopes
+  the trapezoids fit are written as before. A scope that is not convex, or that
+  the new path cannot fit either, still omits its instructions with
+  `fill_clip_limit_exceeded`. When a cut fragment is painted with a
+  `linearGradient` or `radialGradient`, the copy written for it turns
+  objectBoundingBox units into userSpaceOnUse with the bounding box of the
+  whole original shape, not of the fragment (following `href` templates and
+  copying `cx`, `cy`, `r`, `fx`, `fy`, `fr`, `gradientTransform` and
+  `spreadMethod`; up to render engine 107 a `radialGradient` could not be copied
+  and its scope was omitted with `fill_clip_unsupported`).
 - `live`: generated on demand in the same way, with editable's IDs and groups
   and display's texture filters and touch. It serves hosts that perform a work
   in time (drawing it instruction by instruction, moving groups): so that such a

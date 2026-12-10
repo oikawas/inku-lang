@@ -229,3 +229,45 @@ def test_a_saved_work_keeps_its_total_and_its_stages(host):
                                       "output_tokens": 900, "cached_input_tokens": 3000},
             "review_description_ddl": {"sends": 1, "unreported_sends": 1, "input_tokens": None,
                                        "output_tokens": None, "cached_input_tokens": None}}}}
+
+
+TOKEN_COLUMNS = ("tokens_in_stage1", "tokens_out_stage1", "tokens_in_stage2", "tokens_out_stage2")
+
+
+def test_a_resent_paint_returns_the_same_tokens_by_stage(host, monkeypatch):
+    # 2026-12-10: a paint sent again with its Idempotency-Key returns the saved
+    # work with the same four token columns as the drawing that saved it.
+    from inku_server import pipeline_compat
+
+    _client, service = host
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
+    data = {"description": POEM, "stage1_model": "openai:fixture-vision", "route": "read_and_draw",
+            "save_artifacts": False, "save_history": True}
+    first = pipeline_compat.paint("owner", data, "resend-key")
+    assert tuple(first[name] for name in TOKEN_COLUMNS) == (4000, 900, 0, 0)
+    # The resend is the replay: it starts no run and sends nothing.
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: pytest.fail("a replay must not start a run"))
+    again = pipeline_compat.paint("owner", data, "resend-key")
+    assert again["history_id"] == first["history_id"]
+    assert {name: again[name] for name in TOKEN_COLUMNS} == {name: first[name] for name in TOKEN_COLUMNS}
+    events = list(pipeline_compat.paint_events("owner", data, "resend-key"))
+    assert [event["event"] for event in events] == ["done"]
+    assert events[0]["history_id"] == first["history_id"]
+    assert {name: events[0][name] for name in TOKEN_COLUMNS} == {name: first[name] for name in TOKEN_COLUMNS}
+
+
+def test_a_resent_paint_of_a_work_without_stage_usage_has_no_tokens_by_stage(host, monkeypatch):
+    from inku_server import pipeline_compat
+    from inku_server.persistence.schema import HistoryRow
+
+    with db.engine.begin() as connection:
+        connection.execute(HistoryRow.__table__.insert().values(
+            id="legacy", user_id="owner", at=1, input=POEM, ddl=DDL, score="{}", svg="<svg/>", elapsed_ms=0,
+            tokens_in=500, tokens_out=60, idempotency_key="legacy-key"))
+    assert "provider_usage" not in db.get_items("owner", ["legacy"])[0]
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: pytest.fail("a replay must not start a run"))
+    data = {"description": POEM, "save_history": True}
+    for answer in (pipeline_compat.paint("owner", data, "legacy-key"),
+                   next(pipeline_compat.paint_events("owner", data, "legacy-key"))):
+        assert answer["history_id"] == "legacy"
+        assert {name: answer[name] for name in TOKEN_COLUMNS} == dict.fromkeys(TOKEN_COLUMNS)

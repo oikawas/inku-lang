@@ -203,6 +203,14 @@ def _history_replay(owner: str, key: str, data: dict[str, Any]) -> dict | None:
                 "message": "The idempotency key belongs to a different drawing.",
             },
         )
+    # The same four token columns as the drawing that saved the work (SPEC
+    # §12.5); a work saved without its sends by stage has none of them.
+    tokens = dict.fromkeys(("tokens_in_stage1", "tokens_out_stage1", "tokens_in_stage2", "tokens_out_stage2"))
+    if item.get("provider_usage") is not None:
+        from .pipeline_product import usage_result
+
+        totals = usage_result(item["provider_usage"])
+        tokens = {name: totals[name] for name in tokens}
     return {
         **item,
         "description": item.get("input", ""),
@@ -214,10 +222,7 @@ def _history_replay(owner: str, key: str, data: dict[str, Any]) -> dict | None:
         "elapsed_stage1_ms": 0,
         "elapsed_stage2_ms": 0,
         "elapsed_total_ms": item.get("elapsed_ms") or 0,
-        "tokens_in_stage1": None,
-        "tokens_out_stage1": None,
-        "tokens_in_stage2": item.get("tokens_in"),
-        "tokens_out_stage2": item.get("tokens_out"),
+        **tokens,
     }
 
 

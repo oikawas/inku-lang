@@ -2,9 +2,11 @@
 
 {{include:shared/share-card-idea}}
 
-1. 「{{ui:web:tabCanvas}}」のタブで、作品の上の「{{ui:web:exportLabel}}」のボタン（アイコン）を押す。
+1. 「{{ui:web:tabCanvas}}」のタブで、作品の右下に並ぶ丸いボタンのうち、「{{ui:web:exportLabel}}」のボタン（下向きの矢印のアイコン）を押す。
 2. メニューの「{{ui:web:historyCardExport}}」を押す。
 3. 共有カードの PNG が保存される。保存先の フォルダ を設定していないときは、ブラウザのダウンロードになる。
+
+UI モードが「{{ui:web:uiModeSimple}}」のときは、同じ場所のボタンが「{{ui:web:historyCardExport}}」のボタンになる。押すとメニューは開かず、そのまま共有カードが保存される。
 
 {{capture:export-menu}}
 

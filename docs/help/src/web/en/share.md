@@ -2,9 +2,11 @@
 
 {{include:shared/share-card-idea}}
 
-1. In the **{{ui:web:tabCanvas}}** tab, press the **{{ui:web:exportLabel}}** button (an icon) above the work.
+1. In the **{{ui:web:tabCanvas}}** tab, among the round buttons at the bottom right of the work, press the **{{ui:web:exportLabel}}** button (the downward arrow icon).
 2. In the menu, press **{{ui:web:historyCardExport}}**.
 3. The share card is saved as a PNG. Without a save folder set in the settings, it goes to your browser's downloads.
+
+With the UI mode set to **{{ui:web:uiModeSimple}}**, the button in the same place is the **{{ui:web:historyCardExport}}** button. Pressing it opens no menu and saves the share card at once.
 
 {{capture:export-menu}}
 

@@ -10,7 +10,7 @@
 {{capture:refine-menu}}
 
 3. 開いた窓に、配色の候補が 8 案並ぶ。ほかの案を見るときは「{{ui:web:colorArrangementNext}}」を押す。
-4. 気に入った候補の右の丸いボタンを押して選ぶ。いくつ選んでもよい。
+4. 気に入った候補の右上の丸いボタン（＋）を押して選ぶ。いくつ選んでもよい。
 5. 「{{ui:web:refineSaveAndClose}}」を押す。
 
 {{capture:color-arrangement}}

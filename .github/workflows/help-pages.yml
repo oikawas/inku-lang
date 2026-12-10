@@ -1,0 +1,64 @@
+name: help-pages
+
+# Publishes the user help (docs/help) to GitHub Pages:
+# https://oikawas.github.io/inku-lang/help/
+# The pages are built by docs/help/tools/build.mjs from the Markdown sources and the
+# app's screen words, so a change to either rebuilds them. Nothing here runs outside
+# github.com: the daily origin is a private Gitea, which may also read this folder.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/help/**"
+      - "web/src/lib/i18n/ja.ts"
+      - "web/src/lib/i18n/en.ts"
+      - "android/app/src/main/res/values/strings.xml"
+      - "android/app/src/main/res/values-ja/strings.xml"
+      - "apple/Sources/InkuUI/Resources/Localization/**"
+      - "apple/Resources/iOS/Localization/**"
+      - ".github/workflows/help-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: help-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Test the help build
+        run: node --test docs/help/tools
+      - name: Build the help
+        run: node docs/help/tools/build.mjs --out _site/help
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    if: github.server_url == 'https://github.com'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}help/
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

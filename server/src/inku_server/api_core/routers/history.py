@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field
 from ...animation_export import build_animation, build_layer_animation
 from ...card_export import build_card
+from ...model_settings import catalog_provider_ids
 from ...watermark import (
     apply_png_watermark,
     apply_svg_watermark,
@@ -573,23 +574,23 @@ def api_history_export_animation(
     )
 
 
-_KNOWN_MODEL_PROVIDERS = frozenset(
+# A model reference is "provider:model". The provider ids come from the core
+# catalog (built in, retired such as "ovms", and the "chatgpt" sign-in), so a
+# provider added there is stripped on the card too. The rest are vendor names
+# the card stripped before it read the catalog; kept so those cards do not
+# change.
+_KNOWN_MODEL_PROVIDERS = catalog_provider_ids() | frozenset(
     {
-        "anthropic",
         "azure",
         "bedrock",
         "cohere",
         "deepseek",
         "fireworks",
-        "gemini",
         "google",
         "groq",
         "local",
         "mistral",
         "mlx",
-        "nvidia",
-        "ollama",
-        "openai",
         "openrouter",
         "together",
         "vertex",

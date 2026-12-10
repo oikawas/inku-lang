@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server: a watermarked SVG export (`POST /api/history/export-svg`) of a saved work in any profile but display (Compat, editable, live) no longer waits on itself and answers 503 `render_capacity_full` after 30 s (I-776). The route held the account's render turn and then called the redraw, which takes the same turn; the redraw now takes it once, as `GET /api/history/{id}/svg?profile=` always did. The Web export menu reaches this route whenever the watermark is enabled. Android, macOS, iPad and iPhone export on the device and are unchanged.
-
 - Android: each category heading of the saijiki (the Saijiki panel, and the word column beside the instructions editor) shows its icon before the name, as on the Web: the designer's 2026-12-10-saijiki-v2 icons, with Touches and Ground taking the refine menu's `menu-tool` and `menu-ground`, and Relations its own. The icon is 16 dp in the text's colour; TalkBack reads the name as before. A category the table does not name keeps its heading without an icon. The bundle headings are unchanged.
 
 - macOS, iPad and iPhone: each category heading of the saijiki (beside the editor and in the drawer / sheet) shows its icon before the name, as on the Web: the designer's 2026-12-10-saijiki-v2 icons, with Touches and Ground taking the refine menu's `menu-tool` and `menu-ground`, and Relations its own. The icon is 16 points, follows the text-size setting, and sits on the middle of the name's line; VoiceOver reads the name as before. A category the table does not name keeps its heading without an icon. The bundle and Plugin headings are unchanged.
@@ -1067,6 +1065,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.564 (2026-12-10 / Build 1640)
+
+- Server: a watermarked SVG export (`POST /api/history/export-svg`) of a saved work in any profile but display (Compat, editable, live) no longer waits on itself and answers 503 `render_capacity_full` after 30 s (I-776). The route held the account's render turn and then called the redraw, which takes the same turn; the redraw now takes it once, as `GET /api/history/{id}/svg?profile=` always did. The Web export menu reaches this route whenever the watermark is enabled. Android, macOS, iPad and iPhone export on the device and are unchanged.
 
 ## v2.15.563 (2026-12-10 / Build 1639)
 

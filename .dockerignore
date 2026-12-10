@@ -18,3 +18,4 @@ macos_swift.old
 **/.ruff_cache
 **/*.pyc
 cli/out
+web/static/help

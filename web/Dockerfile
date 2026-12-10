@@ -6,11 +6,16 @@
 # so the bundle built on one arch is the
 # bundle the other arch runs. The runtime stage below stays on the target
 # platform, which is where the node binary that actually ships comes from.
+#
+# `npm run build` first builds the user help (docs/help) into static/help, and the help build
+# reads the screen words from web/src/lib/i18n. So the build stage keeps web/ and docs/help at
+# their places in the repository: /repo/web and /repo/docs/help.
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
-WORKDIR /app
+WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+COPY docs/help /repo/docs/help
 RUN npm run build \
     && node scripts/verify-license-notices.mjs
 
@@ -22,8 +27,8 @@ ENV NODE_ENV=production \
     PORT=5173 \
     BODY_SIZE_LIMIT=257M
 WORKDIR /app
-COPY --from=build /app/build ./build
-COPY --from=build /app/package.json /app/package-lock.json ./
+COPY --from=build /repo/web/build ./build
+COPY --from=build /repo/web/package.json /repo/web/package-lock.json ./
 COPY LICENSE /app/LICENSE
 RUN npm ci --omit=dev && npm cache clean --force
 USER node

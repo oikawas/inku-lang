@@ -4,6 +4,7 @@
 	import InkuIcon from './InkuIcon.svelte';
 	import type { UiMode } from '$lib/uiMode';
 	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
+	import { helpUrl } from '$lib/help';
 
 	type UserItem = {
 		username: string;
@@ -168,6 +169,16 @@
 				<span class="rail-icon"><InkuIcon name={tooltipsEnabled ? 'rail-tooltips-on' : 'rail-tooltips-off'} /></span>
 				{#if expanded}<span class="rail-label">{tooltipsEnabled ? t().tooltipsHide : t().tooltipsShow}</span>{/if}
 			</button>
+		</Tooltip>
+
+		<!-- The user help is a static page (docs/help, served under /help/), so this is a link that
+		     opens it in a new tab in the display language, not a button. Between the tooltips switch
+		     and the settings, in the order of the rail's icon design (2026-12-10-rail-v3). -->
+		<Tooltip placement="right" text={t().tooltipAppRailHelp}>
+			<a class="rail-action" href={helpUrl(getLang())} target="_blank" rel="noopener" aria-label={t().tooltipAppRailHelp}>
+				<span class="rail-icon"><InkuIcon name="rail-help" /></span>
+				{#if expanded}<span class="rail-label">{t().railHelpLabel}</span>{/if}
+			</a>
 		</Tooltip>
 
 		<Tooltip placement="right" text={t().tooltipAppRailSettings}>
@@ -339,6 +350,9 @@
 		font-size: var(--ui-font-size-11);
 		cursor: pointer;
 		text-align: left;
+	}
+	a.rail-action {
+		text-decoration: none;
 	}
 	.rail-action:hover,
 	.rail-action.active {

@@ -132,6 +132,7 @@
 	} from '$lib/features/history/lineage-actions';
 	import { hashDigest } from '$lib/hashIdentity';
 	import { setThumbnailHidpi } from '$lib/thumbnailSource';
+	import { helpUrl } from '$lib/help';
 
 	// Injected by vite.config from web/APP_VERSION, the single source shared with
 	// the server (/api/info) and the CLI. Never write the version here again.
@@ -3643,6 +3644,10 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 					<dd>{currentRenderEngineVersion ?? t().historyVersionNotRecorded}</dd>
 					<dt><Tooltip placement="bottom" text={t().appInfoHintBindingProtocol}><span>Binding protocol ver.</span></Tooltip></dt>
 					<dd>{bindingProtocolVersion ?? '—'}</dd>
+				</div>
+				<div>
+					<dt>{t().appInfoHelpLabel}</dt>
+					<dd><a href={helpUrl(getLang())} target="_blank" rel="noopener">{t().appInfoHelpLink}</a></dd>
 				</div>
 				<div>
 					<dt>{t().appInfoRepositoryLabel}</dt>

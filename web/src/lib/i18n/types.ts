@@ -174,6 +174,8 @@ export interface LangPack {
 	appInfoBuildLabel: string;
 	appInfoBuildDateLabel: string;
 	appInfoRepositoryLabel: string;
+	appInfoHelpLabel: string;
+	appInfoHelpLink: string;
 	/** What each running version in the info panel is; the work's own record is provenanceHint*. */
 	appInfoHintDdlSpec: string;
 	appInfoHintDdlEngine: string;
@@ -652,6 +654,8 @@ export interface LangPack {
 	tooltipAppRailLogo: string;
 	tooltipAppRailUser: string;
 	tooltipAppRailSettings: string;
+	tooltipAppRailHelp: string;
+	railHelpLabel: string;
 	tooltipAppRailTheme: string;
 	tooltipAppRailLang: string;
 	tooltipInputCatalog: string;

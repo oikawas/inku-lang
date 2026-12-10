@@ -22,6 +22,8 @@ node_modules/
 .svelte-kit/
 .vercel/
 web/build/
+# The user help built from docs/help by `npm run help` (web/package.json)
+web/static/help/
 
 # エディタ
 .vscode/

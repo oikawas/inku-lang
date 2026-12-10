@@ -126,6 +126,8 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 | `--from-work WORK_ID` | `render-score` 専用。**その作品が描かれた当時の色と制限値で描く**（カタログの今日の定義でも今日の設定でもなく、作品の行に記録された値を使う）。**改名・引退したカタログの作品も描ける。**`--color-catalog` / `--catalog-id` とは併用できない |
 | `--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}` | キャンバスの比率 |
 
+`paint`・`batch` の出力（標準出力のJSON）の `requested_color_catalog` は送った色カタログです。`resolved_color_catalog`・`color_catalog_name`・`color_map` と `color_trace` の `resolved_color_catalog`・`resolved_palette` は、サーバーが描いたと返した色カタログ（`render_color_catalog_id`）のものです。`--catalog-mode auto` は記述から選び、選べなければ `default` で描くので、`--color-catalog` と違うことがあります（`random` も違うカタログを引きます）。描いた色カタログを返さない古いサーバーでは送った色カタログを出し、そのとき `render_color_catalog_id` は `null` です。batchの集計の欄は送った色カタログのままです（各作品の欄は描いた色カタログです）。標準エラーには、送る前に `Requested color catalog:` を、paintでは描いた色カタログが送った物と違えば描いた後に `Drawn in color catalog:` を出します。`--catalog-mode auto` と `--color-catalog` を一緒に指定すると、`--color-catalog` を使わないことを標準エラーに出します（送りは止めません）。
+
 ### seed と再現
 
 | 旗 | 内容 |

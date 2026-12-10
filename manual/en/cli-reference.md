@@ -126,6 +126,8 @@ Variation is retired. The old amplitude and seed flags are rejected. Saved varia
 | `--from-work WORK_ID` | `render-score` only. **Draws in the colors and under the limits that work was drawn in** — the values recorded on the work's own row, not today's definition of its catalog and not today's settings. **A work whose catalog was renamed or retired still draws.** Cannot be combined with `--color-catalog` / `--catalog-id` |
 | `--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}` | Canvas aspect ratio |
 
+In the output of `paint` and `batch` (the JSON on standard output), `requested_color_catalog` is the color catalog that was sent. `resolved_color_catalog`, `color_catalog_name`, `color_map`, and the `resolved_color_catalog` and `resolved_palette` of `color_trace` belong to the color catalog the server says it drew in (`render_color_catalog_id`). `--catalog-mode auto` picks from the description and draws in `default` when it cannot pick, so this may differ from `--color-catalog` (`random` draws another catalog too). With an older server that does not say which catalog it drew in, these fields name the catalog that was sent, and `render_color_catalog_id` is `null`. The totals of a batch keep the catalog that was sent (each work's fields name the catalog it was drawn in). On standard error, `Requested color catalog:` is printed before sending, and, for `paint`, `Drawn in color catalog:` after drawing when the work was drawn in another catalog. Giving `--catalog-mode auto` with `--color-catalog` prints on standard error that `--color-catalog` is not used (the request is still sent).
+
 ### Seeds and replay
 
 | Flag | Contents |

@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- CLI：`paint`・`batch` の出力の `resolved_color_catalog`・`color_catalog_name`・`color_map` と、`color_trace` の `resolved_color_catalog`・`resolved_palette` を、サーバーが描いたと返した色カタログ（`render_color_catalog_id`）から作るようにしました（I-771）。前は `--color-catalog` の値から作っていたので、`--catalog-mode auto` の自動選択に失敗して `default` で描いた作品も、`--color-catalog` に指定した色カタログで描いたように出ていました。`requested_color_catalog` は今までどおり送った色カタログです。描いた色カタログを返さない古いサーバーでは今までどおり送った色カタログを出します。batchの集計の欄は送った色カタログのままです。要求どおりの色カタログで描いた作品の出力は変わりません。標準エラーの `Color catalog:` は `Requested color catalog:` になり、paintでは描いた色カタログが違えば描いた後に `Drawn in color catalog:` を出します。`--catalog-mode auto` と `--color-catalog` を一緒に指定すると、`--color-catalog` を使わないことを標準エラーに出します（送りは止めません）。送る要求、作品の記録、Server は変わりません。
+
 - Android：歳時記のカテゴリの見出し（歳時記の一覧と、指示の編集枠の脇の語の欄）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16dp、色は字と同じです。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しは変わりません。
 
 - macOS・iPad・iPhone：歳時記のカテゴリの見出し（編集枠の脇と、引き出し・シート）の名の前に、Web と同じアイコンを出しました。デザインの 2026-12-10-saijiki-v2 のアイコンで、てざわりと地は手直しのメニューの `menu-tool`・`menu-ground`、あいだは専用の絵です。大きさは 16pt で字の大きさの設定に従い、名の行の縦の中央に置きます。読み上げは今までどおり名だけです。表に無いカテゴリの見出しにはアイコンを付けません。まとまりの見出しと Plugin の見出しは変わりません。

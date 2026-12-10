@@ -499,14 +499,59 @@ def _resolved_color_catalog(args: argparse.Namespace, config: CliConfig, catalog
     _catalog_by_id(catalog_data, catalog)
     return catalog
 
-def _color_catalog_summary(catalog_id: str, catalog_data: dict[str, Any]) -> dict[str, Any]:
-    catalog = _catalog_by_id(catalog_data, catalog_id)
-    color_map = _render_color_map(catalog)
+def _drawn_color_catalog(
+    result: dict[str, Any] | None,
+    catalog_id: str,
+    catalog_data: dict[str, Any],
+) -> dict[str, Any]:
+    """The catalog the work was drawn in: its id, name and colors (I-771).
+
+    The server says which catalog it drew in (`render_color_catalog_id`), and
+    that is not always the one asked for: `--catalog-mode auto` picks from the
+    description and a failed pick draws in `default`, and `random` draws
+    another. A result without the field (a server from before it) is read as
+    drawn in the catalog asked for, as the CLI always did; the summary's own
+    `render_color_catalog_id` is then null, which says so.
+
+    The colors come from today's catalog list, as they did for the requested
+    catalog, so a work drawn as asked prints what it printed before. Only a
+    catalog the list no longer holds takes the name and map the server
+    reported for the work.
+    """
+    drawn = result.get("render_color_catalog_id") if isinstance(result, dict) else None
+    if not isinstance(drawn, str) or not drawn:
+        drawn = catalog_id
+    catalogs = catalog_data.get("catalogs")
+    if drawn == catalog_id or not isinstance(catalogs, dict) or drawn in catalogs:
+        # _catalog_by_id refuses an id outside the list, as it always has for
+        # the requested one.
+        catalog = _catalog_by_id(catalog_data, drawn)
+        return {"id": catalog["id"], "name": catalog.get("name"), "map": _render_color_map(catalog)}
+    reported = result.get("render_color_map") if isinstance(result, dict) else None
+    return {
+        "id": drawn,
+        "name": result.get("render_color_catalog_name") if isinstance(result, dict) else None,
+        "map": {str(key): str(value) for key, value in reported.items()} if isinstance(reported, dict) else {},
+    }
+
+
+def _color_catalog_summary(
+    catalog_id: str,
+    catalog_data: dict[str, Any],
+    result: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The catalog asked for, and the catalog the result was drawn in.
+
+    `requested_color_catalog` is what the command sent. The other three name
+    the catalog the server drew in; without a result (a batch's total, which
+    covers works that may differ) they name the one asked for.
+    """
+    drawn = _drawn_color_catalog(result, catalog_id, catalog_data)
     return {
         "requested_color_catalog": catalog_id,
-        "resolved_color_catalog": catalog["id"],
-        "color_catalog_name": catalog.get("name"),
-        "color_map": dict(color_map),
+        "resolved_color_catalog": drawn["id"],
+        "color_catalog_name": drawn["name"],
+        "color_map": dict(drawn["map"]),
     }
 
 def _render_builds(works: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -593,9 +638,36 @@ def _print_model_summary(
     print(f"Stage2 provider: {_display_provider(stage2_provider)}", file=sys.stderr)
     print(f"Stage2 model: {_display_model(stage2_model)}", file=sys.stderr)
 
-def _print_color_catalog_summary(catalog_id: str, catalog_data: dict[str, Any]) -> None:
+def _print_color_catalog_summary(
+    catalog_id: str,
+    catalog_data: dict[str, Any],
+    args: argparse.Namespace | None = None,
+) -> None:
+    """Before sending: the catalog asked for, which is not yet what is drawn."""
     catalog = _catalog_by_id(catalog_data, catalog_id)
-    print(f"Color catalog: {catalog['id']} ({catalog.get('name') or catalog['id']})", file=sys.stderr)
+    print(f"Requested color catalog: {catalog['id']} ({catalog.get('name') or catalog['id']})", file=sys.stderr)
+    named = (getattr(args, "color_catalog", None) or getattr(args, "catalog_id", None)) if args else None
+    if named and getattr(args, "catalog_mode", None) == "auto":
+        # The request is still sent: the warning only says what auto does.
+        print(
+            f"Note: --catalog-mode auto picks the color catalog from the description; "
+            f"--color-catalog {named} is not used (a failed pick draws in default)",
+            file=sys.stderr,
+        )
+
+def _print_drawn_color_catalog(
+    catalog_id: str,
+    catalog_data: dict[str, Any],
+    result: dict[str, Any],
+) -> None:
+    """After drawing: say so when the work was drawn in another catalog (I-771)."""
+    drawn = _drawn_color_catalog(result, catalog_id, catalog_data)
+    if drawn["id"] != catalog_id:
+        print(
+            f"Drawn in color catalog: {drawn['id']} ({drawn['name'] or drawn['id']}), "
+            f"not the requested {catalog_id}",
+            file=sys.stderr,
+        )
 
 def _run_with_progress(
     label: str,
@@ -2002,11 +2074,13 @@ def _color_trace(
         warnings.append("requested_color_missing_in_score")
     if green_requested and not green_in_score:
         warnings.append("green_requested_but_missing_in_score")
-    catalog = _catalog_by_id(catalog_data, catalog_id) if catalog_data else None
+    # The resolved colors are the catalog the work was drawn in (I-771), not the
+    # one asked for; see _drawn_color_catalog.
+    drawn = _drawn_color_catalog(result, catalog_id, catalog_data) if catalog_data else None
     return {
         "requested_color_catalog": catalog_id,
-        "resolved_color_catalog": catalog.get("id", catalog_id) if catalog else catalog_id,
-        "resolved_palette": _render_color_map(catalog) if catalog else {},
+        "resolved_color_catalog": drawn["id"] if drawn else catalog_id,
+        "resolved_palette": drawn["map"] if drawn else {},
         "text_color_markers": _marker_colors(text),
         "ddl_color_markers": _marker_colors(ddl),
         "negated_color_markers": negated_colors,
@@ -2670,7 +2744,7 @@ def _command_paint_image(args: argparse.Namespace) -> int:
     catalog_data = _fetch_color_catalogs(client)
     color_catalog = _resolved_color_catalog(args, config, catalog_data)
     print(f"Vision model: {_display_model(vision_model)}", file=sys.stderr)
-    _print_color_catalog_summary(color_catalog, catalog_data)
+    _print_color_catalog_summary(color_catalog, catalog_data, args)
     started: list[dict[str, Any]] = []
     try:
         prepared, view = _run_with_progress(
@@ -2694,6 +2768,7 @@ def _command_paint_image(args: argparse.Namespace) -> int:
                 pass
         raise
     result = _image_run_result(view)
+    _print_drawn_color_catalog(color_catalog, catalog_data, result)
     if not args.save_history:
         execution = urllib.parse.quote(str(view["execution_id"]), safe="")
         try:
@@ -2717,7 +2792,7 @@ def _command_paint_image(args: argparse.Namespace) -> int:
         "variation_id": view.get("variation_id"),
         "timeout_seconds": timeout_seconds,
         "svg_profile": args.svg_profile,
-        **_color_catalog_summary(color_catalog, catalog_data),
+        **_color_catalog_summary(color_catalog, catalog_data, result),
         **_render_response_summary(result),
         "history_id": result.get("history_id"),
         "elapsed_total_ms": result.get("elapsed_total_ms"),
@@ -2755,7 +2830,7 @@ def command_paint(args: argparse.Namespace) -> int:
             stage1_provider=stage1_provider,
             stage2_provider=stage2_provider,
         )
-    _print_color_catalog_summary(color_catalog, catalog_data)
+    _print_color_catalog_summary(color_catalog, catalog_data, args)
     if input_mode == "ddl":
         # An exported DDL file carries the plugin definitions its DDL names.
         text, args.imported_plugins = _read_ddl_export(text)
@@ -2798,6 +2873,7 @@ def command_paint(args: argparse.Namespace) -> int:
             )),
             enabled=not args.no_progress,
         )
+    _print_drawn_color_catalog(color_catalog, catalog_data, result)
     prefix = args.prefix or f"inku-{started}"
     output_result = _result_with_svg_profile(client, result, svg_profile=args.svg_profile, color_catalog=color_catalog)
     paths = _write_paint_outputs(output_result, out_dir=Path(args.out_dir) if args.out_dir else None, prefix=prefix, png=args.png)
@@ -2812,7 +2888,7 @@ def command_paint(args: argparse.Namespace) -> int:
         ),
         "timeout_seconds": timeout_seconds,
         "svg_profile": args.svg_profile,
-        **_color_catalog_summary(color_catalog, catalog_data),
+        **_color_catalog_summary(color_catalog, catalog_data, result),
         **_render_response_summary(result),
         "color_trace": _color_trace(result, catalog_id=color_catalog, catalog_data=catalog_data, requested_text=text),
         "history_id": result.get("history_id"),
@@ -2839,7 +2915,7 @@ def command_paint(args: argparse.Namespace) -> int:
                 stage2_provider=None if input_mode == "ddl" else stage2_provider,
             ),
             "timeout_seconds": timeout_seconds,
-            **_color_catalog_summary(color_catalog, catalog_data),
+            **_color_catalog_summary(color_catalog, catalog_data, result),
             **_render_response_summary(result),
             "color_trace": _color_trace(result, catalog_id=color_catalog, catalog_data=catalog_data, requested_text=text),
             "paths": paths,
@@ -2950,7 +3026,7 @@ def _command_batch(args: argparse.Namespace) -> int:
             stage1_provider=stage1_provider,
             stage2_provider=stage2_provider,
         )
-    _print_color_catalog_summary(color_catalog, catalog_data)
+    _print_color_catalog_summary(color_catalog, catalog_data, args)
     composition_count = max(1, int(getattr(args, "composition_count", 1) or 1))
     tracker = _BatchLease(client, args.batch_run_id, len(lines) * composition_count)
     args._batch_tracker = tracker
@@ -3028,7 +3104,7 @@ def _command_batch(args: argparse.Namespace) -> int:
                 stage2_provider=None if input_mode == "ddl" else stage2_provider,
             ),
             "timeout_seconds": timeout_seconds,
-            **_color_catalog_summary(color_catalog, catalog_data),
+            **_color_catalog_summary(color_catalog, catalog_data, result),
             **_render_response_summary(result),
             "color_trace": _color_trace(result, catalog_id=color_catalog, catalog_data=catalog_data, requested_text=line),
             "history_id": result.get("history_id"),

@@ -229,6 +229,11 @@ pre code {
 	white-space: pre;
 	overflow-wrap: normal;
 }
+/* A sentence to type (```text) wraps; commands keep their lines. */
+pre code.language-text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
 
 .table-wrap {
 	margin: 12px 0;
@@ -245,6 +250,13 @@ td {
 	border: 1px solid var(--border);
 	text-align: left;
 	vertical-align: top;
+	overflow-wrap: normal;
+}
+/* Short names and addresses stay on one line; the wide column wraps and the table scrolls when narrow. */
+th,
+td:first-child,
+td a {
+	white-space: nowrap;
 }
 th {
 	background: var(--bg2);

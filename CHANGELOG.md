@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: closing the instructions editor while its text still had the focus (for example with Esc) no longer logs `state_unsafe_mutation` in the console. The browser sends the editor a blur while the closing dialog is being removed, and the editor then reported its range state to the dialog inside Svelte's removal. The editor now takes the blur one microtask later, and none once it is destroyed or focused again; a numeric range still closes and follows its name on leaving, as before.
-
 - Android: the extra-v6 icons are on the screens. The four "⋯" buttons (lineage card, library header, viewer top bar, full-screen bottom row) draw the three-dot `btn-more`; "Export" and "Full screen" lose their leading characters (⬆, ⛶) and show `btn-export` and `btn-presentation` beside the text. The full-screen bottom row's "Description" is now the `btn-caption` icon alone (its spoken name is unchanged), and the viewer menu's caption item shows the same icon. The library's "Model ▾" shows the filter icon at its left (the filled `btn-filter-active` while a model is chosen). Every one of the 24 derivation kinds now has a glyph on the lineage card's change badge (Swift's table: the eight extra-v6 kinds take their `change-*`, the origin `change-origin`, age, hacho and unknown kinds `change-unknown`, and touch the same `menu-tool` as texture). The lineage detail sheet's derivation row and parent/child rows, and each generation in the colophon, showed the stored value (such as `layout_change`); they now show the card's name ("Layout") and glyph.
 
 - macOS, iPad and iPhone: the designer's extra-v6 icons replace the SF Symbols on these buttons: Filters (outline, filled while the works are narrowed), every ⋯ menu (the iPhone home header, viewer and lineage, the library's work and trash menus, the lineage cards, the narrow canvas, the Mac and iPad condition details), Export (the lineage's Export, the iPhone lineage's selection bar, the work menu, the canvas's export menu), presentation mode and the caption switch. The iPhone lineage cards wear the new change badges: Reading, Language, Fit, Chunk move, render engine, seed, renga, Variation, an unknown kind and the Root; Touch takes the same brush as Touches. The words and VoiceOver names are unchanged.
@@ -1063,6 +1061,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.558 (2026-12-10 / Build 1634)
+
+- Web: closing the instructions editor while its text still had the focus (for example with Esc) no longer logs `state_unsafe_mutation` in the console. The browser sends the editor a blur while the closing dialog is being removed, and the editor then reported its range state to the dialog inside Svelte's removal. The editor now takes the blur one microtask later, and none once it is destroyed or focused again; a numeric range still closes and follows its name on leaving, as before.
 
 ## v2.15.557 (2026-12-10 / Build 1633)
 

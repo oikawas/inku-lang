@@ -152,3 +152,18 @@ def test_web_import_uses_file_language_for_ambiguous_ddl():
             "ddl": "123", "plugins": [{"definition": definition}]}
     answer = import_ddl(json.dumps(file, ensure_ascii=False), "ja")
     assert answer["names"] == ["{young leaves}"]
+
+
+def test_manifest_refusal_reaches_the_server_with_its_code(monkeypatch):
+    from inku_server import macro_catalog
+    from inku_server.pipeline_candidate import CandidateHostError
+
+    monkeypatch.setattr(macro_catalog.PLUGIN_PACKAGE_MANAGER, "packages", lambda: ())
+    monkeypatch.setattr(macro_catalog.PLUGIN_PACKAGE_MANAGER, "is_enabled", lambda _name: True)
+    legacy = {"metadata": {"render_canvas_aspect_id": "not-real"}}
+    with pytest.raises(CandidateHostError) as refused:
+        macro_catalog.work_plugin_context(work_kind="legacy", language="ja",
+            config={"definitions": [], "macro_summaries": [], "prompt_limits": {"max_catalog_entries": 64},
+                    "colors": {"render_seed": "42"}},
+            stored_bytes=json.dumps(legacy).encode())
+    assert str(refused.value) == "unknown_canvas_format"

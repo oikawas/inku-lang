@@ -5,7 +5,26 @@ use std::collections::{BTreeMap, BTreeSet};
 use inku_ddl::{MacroDefinition, SAIJIKI_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID};
 use serde_json::{Map, Value, json};
 
+use crate::shipping_defaults::{Refused, refused};
+
 type ResultValue = Result<Value, String>;
+
+/// Why `work_plugin_context` stops: a field it names, answered as `invalid`,
+/// or a refusal with its own code (`definition_missing`, or the refusal of
+/// the manifest it builds, passed on with that refusal's code and reason).
+struct ContextRefusal(Refused);
+
+impl From<String> for ContextRefusal {
+    fn from(reason: String) -> Self {
+        Self(refused("invalid", reason))
+    }
+}
+
+impl From<&str> for ContextRefusal {
+    fn from(reason: &str) -> Self {
+        Self(refused("invalid", reason))
+    }
+}
 
 /// The diagnostic reasons the core gives an imported plugin definition that is
 /// missing from, or differs from, the installed one. The hosts word both; see
@@ -320,7 +339,7 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
     )
 }
 
-fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
+fn work_plugin_context(request: &Map<String, Value>) -> Result<Value, ContextRefusal> {
     let kind = required(request, "work_kind")?;
     if kind == "saved"
         && request
@@ -331,7 +350,10 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
                 context["schema"] == crate::saved_work::STORED_WORK_CONTEXT_SCHEMA
             })
     {
-        return Err("definition_missing".into());
+        return Err(ContextRefusal(refused(
+            "definition_missing",
+            "definition_missing",
+        )));
     }
     let language = required(request, "language")?;
     if !["ja", "en"].contains(&language) {
@@ -530,7 +552,7 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
         }
         let result = crate::pipeline_manifest::answer("pipeline_manifest", &manifest)
             .ok_or("manifest")?
-            .map_err(|_| "manifest")?;
+            .map_err(ContextRefusal)?;
         (result["config"].clone(), array(&resolved, "locks")?)
     } else {
         let stored = stored.as_ref().ok_or("context")?;
@@ -754,13 +776,16 @@ fn migrate_ddl_v2_export(request: &Map<String, Value>) -> ResultValue {
     Ok(json!({"outcome":"ok","response":response,"journal":journal}))
 }
 
-pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> ResultValue {
+/// The answer to one of the actions of this module. A refusal is `invalid`
+/// with the field it names, unless it carries its own code.
+pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Result<Value, Refused> {
+    let invalid = |reason: String| refused("invalid", reason);
     match action {
-        "work_plugin_context" => work_plugin_context(request),
-        "ddl_export" => ddl_export(request),
-        "ddl_import" => ddl_import(request),
-        "migrate_ddl_v2_export" => migrate_ddl_v2_export(request),
-        _ => Err("action".into()),
+        "work_plugin_context" => work_plugin_context(request).map_err(|refusal| refusal.0),
+        "ddl_export" => ddl_export(request).map_err(invalid),
+        "ddl_import" => ddl_import(request).map_err(invalid),
+        "migrate_ddl_v2_export" => migrate_ddl_v2_export(request).map_err(invalid),
+        _ => Err(invalid("action".into())),
     }
 }
 

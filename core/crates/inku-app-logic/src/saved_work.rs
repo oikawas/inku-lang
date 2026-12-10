@@ -297,13 +297,8 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             Ok(json!({"outcome":"ok","view":view,"next":next}))
         }
         "work_plugin_context" | "ddl_export" | "ddl_import" | "migrate_ddl_v2_export" => {
-            crate::plugin_work::answer(action, &request).map_err(|error| {
-                if error == "definition_missing" {
-                    refuse("definition_missing", error)
-                } else {
-                    invalid(error)
-                }
-            })
+            crate::plugin_work::answer(action, &request)
+                .map_err(|refused| refuse(refused.code, refused.reason))
         }
         _ => match crate::shipping_defaults::answer(action, &request) {
             Some(answer) => answer.map_err(|refused| refuse(refused.code, refused.reason)),

@@ -123,21 +123,25 @@ class SharedPipelineConfigBuilder(
         val parentBytes = parent?.let { it.pluginContextBytes ?: ("{\"config\":" + it.configJson +
             ",\"macro_catalog\":{\"definition_locks\":" + it.macroLocksJson + "}}") }
         val workKind = if (parent == null) "new" else parent.pluginContextKind
+        // The plugin context builds this manifest first, so its refusal codes come from either call.
+        fun refusal(error: SavedWorkException): PipelineHostException {
+            val code = if (error.code == "unknown_canvas_format" && request.canvasFormatId == "pixel9_landscape_safe")
+                "canvas_compatibility_selection_required" else error.code
+            return PipelineHostException(code, error)
+        }
         val pluginContext = try {
             workPluginContext(workKind, request.resolvedLanguage, request.plugins,
                 request.importedPlugins, contextBytes = parentBytes.takeIf { workKind == "saved" },
                 snapshotBytes = parentBytes.takeIf { workKind == "execution" }, manifest = input, drawKind = request.kind)
         } catch (error: SavedWorkException) {
-            throw PipelineHostException(error.code, error)
+            throw refusal(error)
         }
         input.put("definitions", pluginContext.getJSONArray("definitions"))
             .put("macro_summaries", pluginContext.getJSONArray("summaries"))
         val answer = try {
             SavedWorkCore.call(input)
         } catch (error: SavedWorkException) {
-            val code = if (error.code == "unknown_canvas_format" && request.canvasFormatId == "pixel9_landscape_safe")
-                "canvas_compatibility_selection_required" else error.code
-            throw PipelineHostException(code, error)
+            throw refusal(error)
         }
         val config = answer.requiredObject("config")
         val compiler = config.requiredObject("compiler")

@@ -260,3 +260,45 @@ fn imported_winner_reports_content_difference_and_duplicates_refuse() {
         );
     }
 }
+
+#[test]
+fn manifest_refusal_reaches_the_host_with_its_code() {
+    for id in ["japanese", "unknown"] {
+        let mut selected = manifest();
+        selected["catalog"]["id"] = json!(id);
+        let answer = ask(
+            json!({"action":"work_plugin_context","work_kind":"new","language":"en","manifest":selected}),
+        );
+        assert_eq!(answer["outcome"], "refused", "{id}: {answer}");
+        assert_eq!(answer["code"], "unknown_color_catalog", "{id}: {answer}");
+        assert_eq!(answer["reason"], id, "{id}: {answer}");
+    }
+}
+
+#[test]
+fn shared_manifest_refusals_keep_their_code_through_plugin_work() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../inku-pipeline/tests/fixtures/pipeline-manifest.json"
+    ))
+    .unwrap();
+    let mut seen = 0;
+    for case in fixture["cases"].as_array().unwrap() {
+        if case["outcome"] != "refused" || case["request"]["action"] != "pipeline_manifest" {
+            continue;
+        }
+        let direct = ask(case["request"].clone());
+        let answer = ask(
+            json!({"action":"work_plugin_context","work_kind":"new","language":case["request"]["language"],
+            "manifest":case["request"]}),
+        );
+        assert_eq!(answer["outcome"], "refused", "{}: {answer}", case["id"]);
+        assert_eq!(answer["code"], case["code"], "{}: {answer}", case["id"]);
+        assert_eq!(
+            answer["reason"], direct["reason"],
+            "{}: {answer}",
+            case["id"]
+        );
+        seen += 1;
+    }
+    assert_eq!(seen, 6);
+}

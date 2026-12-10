@@ -54,7 +54,11 @@ def work_plugin_context(*, work_kind: str, language: str, config: Mapping[str, A
         request[field] = stored_bytes.decode("utf-8")
     answer = saved_work(request)
     if answer.get("outcome") != "ok":
-        raise CandidateHostError(answer.get("reason") or answer.get("code") or "invalid_macro_catalog_output")
+        # An `invalid` answer names its field in `reason`; any other refusal,
+        # such as the manifest's `unknown_canvas_format`, is its `code`.
+        code = answer.get("code")
+        raise CandidateHostError((code if code != "invalid" else None) or answer.get("reason") or code
+                                 or "invalid_macro_catalog_output")
     return answer
 
 

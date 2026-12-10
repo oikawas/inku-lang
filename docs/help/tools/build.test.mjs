@@ -232,12 +232,12 @@ test('the share card is shown after the steps of sharing, narrower in the text w
 		assert.match(text, /\{\{capture:export-menu\}\}\n\n\{\{capture:share-card\}\}\n/, `${lang}/share.md`);
 	}
 	const helpDir = helpWithCaptures('card', [
-		{ screen: 'share-card', langs: ['ja', 'en'], alt: { ja: '題・日付・モデルを入れて作った共有カード', en: 'A share card made with the title, date and model' }, size: [1080, 1210] }
+		{ screen: 'share-card', langs: ['ja', 'en'], alt: { ja: '題・日付・モデルを入れて作った共有カード', en: 'A share card made with the title, date and model' }, size: [778, 900] }
 	]);
 	const out = tmp('card-out');
 	build({ outDir: out, helpDir });
 	const ja = fs.readFileSync(path.join(out, 'ja/web.html'), 'utf8');
-	assert.match(ja, /<figure class="capture capture-tall" id="capture-share-card">\n<a class="capture-open" href="#share-card"><img src="\.\.\/captures\/web\/share-card\.ja\.png" alt="題・日付・モデルを入れて作った共有カード" width="1080" height="1210"/);
+	assert.match(ja, /<figure class="capture capture-tall" id="capture-share-card">\n<a class="capture-open" href="#share-card"><img src="\.\.\/captures\/web\/share-card\.ja\.png" alt="題・日付・モデルを入れて作った共有カード" width="778" height="900"/);
 	assert.ok(ja.indexOf('id="capture-share-card"') > ja.indexOf('id="share"'), 'in the sharing section');
 	assert.ok(fs.existsSync(path.join(out, 'captures/web/share-card.en.png')));
 	assert.match(fs.readFileSync(path.join(out, 'help.css'), 'utf8'), /\.capture-tall img \{\s*max-width: min\(100%, 460px\);/);

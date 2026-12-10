@@ -41,6 +41,9 @@ docker compose up -d
 
 The first start takes a while, because it downloads the images.
 
+> **Caution**
+> If the start stops on a clash over port 18455 (such as `port is already allocated`), another program is using that port. Add a free port to `.env`, such as `INKU_CHATGPT_CALLBACK_PORT=18456`, and start again.
+
 ### 5. Open it in your browser
 
 Open [http://localhost:5173](http://localhost:5173) in your browser. There is no login screen; the painting screen opens directly.

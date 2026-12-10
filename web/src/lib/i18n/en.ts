@@ -145,6 +145,7 @@ export const en: LangPack = {
 		chatgpt_refused: 'ChatGPT declined the request. Revise your description.',
 		chatgpt_revocation_unconfirmed: 'Signed out locally. Remote revocation is unconfirmed. Check ChatGPT settings.',
 		chatgpt_cancelled: 'Connection cancelled.',
+		chatgpt_attempt_busy: 'ChatGPT authorization is in progress. Complete or cancel it before starting again.',
 		chatgpt_account_changed: 'This is a different account. Sign in with a new registration.',
 		chatgpt_disconnect_in_settings: "You can remove inku's connection in ChatGPT's settings. Signing in after that makes a new registration."
 	} as Record<string, string>)[code] ?? 'Check the Sign in with ChatGPT connection.',

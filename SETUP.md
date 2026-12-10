@@ -102,7 +102,7 @@ You can configure keys either through the **admin UI (recommended)** or through 
    - Use `export` in your shell when running from source, or `.env` with Docker Compose.
    - **Container note**: Both `compose.yaml` and `deploy/compose.yaml` pass `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` (and developer-only `NVIDIA_API_KEY`) into the API container, **but do not forward `GEMINI_API_KEY` or `OLLAMA_CLOUD_API_KEY` by default**. When using Gemini in Docker, register the key in the Web admin UI (or add the variable to your compose file).
 3. **Use Sign in with ChatGPT**:
-   - Disabled by default. Enable `INKU_CHATGPT_PLAN_ENABLED=1` (plus `INKU_CHATGPT_SELF_HOSTED=1` for containers or separate hosts) and follow [Sign in with ChatGPT](docs/guide/chatgpt-plan.md) or [Start with Docker Desktop](docs/guide/docker-desktop.md). After importing credentials, publish your models under Settings → "Models" → "Sign in with ChatGPT".
+   - Disabled by default. Enable `INKU_CHATGPT_PLAN_ENABLED=1` (plus `INKU_CHATGPT_SELF_HOSTED=1` for containers or separate hosts) and follow [Sign in with ChatGPT](docs/guide/chatgpt-plan.md) or [Start with Docker Desktop](docs/guide/docker-desktop.md). On Docker Desktop, pressing "Sign in to ChatGPT" in the Web's settings is all it takes. After connecting, publish your models under Settings → "Models" → "Sign in with ChatGPT".
 
 #### Android App
 
@@ -453,6 +453,8 @@ uv run --no-sync inku-cli paint "A blue circle in the upper right." --save-histo
 | `INKU_CHATGPT_PLAN_ENABLED` | Set to `1` to enable Sign in with ChatGPT (off by default) |
 | `INKU_CHATGPT_SELF_HOSTED` | Set to `1` for self-hosted / container ChatGPT credential transfer mode |
 | `INKU_CHATGPT_AUTH_DIR` | Protected storage directory for ChatGPT credentials (defaults to `~/.config/ddl-server/chatgpt`, or `/data/chatgpt` in containers) |
+| `INKU_CHATGPT_CALLBACK_PORT` | Fixed port (1–65535) that receives the sign-in's return. With it, even a self-hosted Server receives the return itself, without the Mac helper. Docker Desktop's compose files default to `18455` and publish it on the PC's `127.0.0.1` only, with the same number (change it in `.env` on a clash). Unset, the OS picks a port for each sign-in |
+| `INKU_CHATGPT_CALLBACK_BIND` | Listening address of the fixed port (an IP address, default `127.0.0.1`), read only with the port. Docker Desktop's compose files use `0.0.0.0` |
 | `INKU_BASE_URL` | Default API URL for `inku-cli` |
 | `INKU_CA_FILE` | CA certificate PEM path for `inku-cli` (`ca_file` setting takes precedence) |
 | `INKU_VITE_HMR_CLIENT_PORT` | Public port for Vite HMR in development (1–65535) |

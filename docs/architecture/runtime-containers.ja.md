@@ -97,7 +97,7 @@ flowchart LR
 
 ## 開発時と配布時
 
-ChatGPT でサインインを `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` で明示有効化すると、API イメージの `inku-server` は `inku-chatgpt serve --self-hosted` と共通の検証入口を使い、1 ワーカー・リロードなしで起動する。公開イメージの `deploy/compose.yaml` は通常ログイン・非 developer（`INKU_SINGLE_USER=0`, `INKU_DEVELOPER_MODE=0`）のまま使用できる。OAuth コールバックは操作者 PC 側のループバックで受け、認証情報 1 件だけを安全に受け渡す。コンテナが更新（refresh）を単独所有し、認証は UID 10001 が所有するボリューム上の `/data/chatgpt`（0700 ディレクトリ・0600 ファイル）に保存する。ホスト ID と専用鍵はコンテナ再作成後も保持する。[接続手順](../guide/chatgpt-plan.ja.md)を参照。
+ChatGPT でサインインを `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` で明示有効化すると、API イメージの `inku-server` は `inku-chatgpt serve --self-hosted` と共通の検証入口を使い、1 ワーカー・リロードなしで起動する。公開イメージの `deploy/compose.yaml` は通常ログイン・非 developer（`INKU_SINGLE_USER=0`, `INKU_DEVELOPER_MODE=0`）のまま使用できる。OAuth コールバックは操作者 PC 側のループバックで受け、認証情報 1 件だけを安全に受け渡す。コンテナが更新（refresh）を単独所有し、認証は UID 10001 が所有するボリューム上の `/data/chatgpt`（0700 ディレクトリ・0600 ファイル）に保存する。ホスト ID と専用鍵はコンテナ再作成後も保持する。Docker Desktop の 2 つの compose（`deploy/docker-desktop/compose.yaml` と直下の `compose.yaml`）は、代わりに `INKU_CHATGPT_CALLBACK_PORT`（既定 18455）と `INKU_CHATGPT_CALLBACK_BIND=0.0.0.0` を設定し、その番号を PC の `127.0.0.1` にだけ左右同じ番号で公開する。その PC のブラウザがコンテナへ戻り、API が自分でコールバックを受けるので、受け渡しは要らない。LAN 用の `deploy/compose.yaml` はこの番号を公開しない。[接続手順](../guide/chatgpt-plan.ja.md)を参照。
 
 | 観点 | 開発時（ソース起動） | ソースビルド Compose（`compose.yaml`） | 公開イメージ Compose（`deploy/compose.yaml`） | 根拠 |
 |---|---|---|---|---|

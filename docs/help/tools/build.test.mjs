@@ -308,6 +308,9 @@ test('{{version}} becomes the release in web/APP_VERSION, and the setup pins the
 		assert.ok(html.includes(`https://raw.githubusercontent.com/oikawas/inku-lang/v${version}/deploy/docker-desktop/compose.yaml`), lang);
 		assert.ok(html.includes(`INKU_IMAGE_TAG=${version}`), lang);
 		assert.doesNotMatch(html, /git clone|--build|inku ChatGPT/, lang);
+		// The ChatGPT sign-in is one button in the settings: no PC-side sign-in tools (the author, 2026-12-10).
+		assert.doesNotMatch(html, /inku-chatgpt recipient|\buv\b|\bRust\b/, lang);
+		assert.ok(html.includes('INKU_CHATGPT_CALLBACK_PORT='), lang);
 	}
 	const compose = fs.readFileSync(path.join(REPO_ROOT, 'deploy/docker-desktop/compose.yaml'), 'utf8');
 	assert.match(compose, /image: ghcr\.io\/oikawas\/inku-api:\$\{INKU_IMAGE_TAG:-latest\}/);
@@ -315,4 +318,6 @@ test('{{version}} becomes the release in web/APP_VERSION, and the setup pins the
 	assert.match(compose, /INKU_SINGLE_USER: "1"/);
 	assert.match(compose, /"\$\{INKU_WEB_PORT:-127\.0\.0\.1:5173\}:5173"/);
 	assert.doesNotMatch(compose, /^\s*build:/m);
+	// The sign-in's return port, on this PC's loopback only, with the same number inside.
+	assert.match(compose, /"127\.0\.0\.1:\$\{INKU_CHATGPT_CALLBACK_PORT:-18455\}:\$\{INKU_CHATGPT_CALLBACK_PORT:-18455\}"/);
 });

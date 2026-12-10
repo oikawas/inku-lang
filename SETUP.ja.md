@@ -103,7 +103,7 @@ inku にはクラウド LLM モデル自体は同梱されていません。利�
    - ソース起動ならシェルで `export`、Docker なら `.env` に記述します。
    - **コンテナ利用時の注意**: 現在の `compose.yaml` と `deploy/compose.yaml` は `OPENAI_API_KEY`・`ANTHROPIC_API_KEY`（および開発者用 `NVIDIA_API_KEY`）をコンテナへ渡しますが、**`GEMINI_API_KEY` と `OLLAMA_CLOUD_API_KEY` は compose の環境変数定義に含まれていません**。コンテナで Gemini を使う場合は、管理 UI のモデル設定からキーを登録してください（または compose ファイルに環境変数を追記します）。
 3. **ChatGPT でサインインを使う**:
-   - 既定では無効です。`INKU_CHATGPT_PLAN_ENABLED=1`（コンテナ・自己ホスト時はさらに `INKU_CHATGPT_SELF_HOSTED=1`）を設定し、[ChatGPT でサインイン](docs/guide/chatgpt-plan.ja.md) または [Docker Desktop で始める](docs/guide/docker-desktop.ja.md) の手順で認証を取り込みます。接続後、設定の「モデル設定」→「ChatGPT でサインイン」で公開モデルを保存します。
+   - 既定では無効です。`INKU_CHATGPT_PLAN_ENABLED=1`（コンテナ・自己ホスト時はさらに `INKU_CHATGPT_SELF_HOSTED=1`）を設定し、[ChatGPT でサインイン](docs/guide/chatgpt-plan.ja.md) または [Docker Desktop で始める](docs/guide/docker-desktop.ja.md) の手順で接続します。Docker Desktop のコンテナでは、Web の設定の「ChatGPTにサインイン」を押すだけで接続できます。接続後、設定の「モデル設定」→「ChatGPT でサインイン」で公開モデルを保存します。
 
 #### Android アプリ
 
@@ -454,6 +454,8 @@ uv run --no-sync inku-cli paint "青い円を右上に置く。" --save-history 
 | `INKU_CHATGPT_PLAN_ENABLED` | `1` で ChatGPT でサインイン機能を有効化（既定無効） |
 | `INKU_CHATGPT_SELF_HOSTED` | `1` でコンテナ・別ホスト向けの自己ホスト ChatGPT 移送モードを有効化 |
 | `INKU_CHATGPT_AUTH_DIR` | ChatGPT 認証の保護保存先（既定 `~/.config/ddl-server/chatgpt`、コンテナ `/data/chatgpt`） |
+| `INKU_CHATGPT_CALLBACK_PORT` | サインインの戻りを受ける固定の番号（1〜65535）。あると自己ホストでも Server が自分で戻りを受け、Mac ヘルパーを使わない。Docker Desktop の compose は既定 `18455` で、PC の `127.0.0.1` にだけ同じ番号で公開する（ぶつかる時は `.env` で変える）。未設定なら番号は毎回 OS が選ぶ |
+| `INKU_CHATGPT_CALLBACK_BIND` | 固定の番号の待ち受けアドレス（IP アドレス、既定 `127.0.0.1`）。番号があるときだけ読む。Docker Desktop の compose は `0.0.0.0` |
 | `INKU_BASE_URL` | `inku-cli` の既定 API URL |
 | `INKU_CA_FILE` | `inku-cli` の CA 証明書 PEM パス（CLI 設定の `ca_file` が優先） |
 | `INKU_VITE_HMR_CLIENT_PORT` | 開発時の Vite HMR 公開ポート（1〜65535） |

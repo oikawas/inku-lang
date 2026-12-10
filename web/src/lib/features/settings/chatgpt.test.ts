@@ -119,6 +119,41 @@ test('failed authorization does not refresh the catalog', async () => {
 	} finally { connection.reset(); (globalThis as any).window = previousWindow; globalThis.setTimeout = previousTimer; globalThis.clearTimeout = previousClear; }
 });
 
+test('a self-hosted Server with a fixed callback port signs in from this page, without the Mac helper', async () => {
+	const previousWindow = globalThis.window, previousTimer = globalThis.setTimeout, previousClear = globalThis.clearTimeout;
+	const opened: string[] = [], assigned: string[] = [], requests: string[] = [];
+	let scheduled: (() => void) | undefined, finish!: () => void;
+	const finished = new Promise<void>((resolve) => { finish = resolve; });
+	(globalThis as any).window = { open(url: string) { opened.push(url); }, location: { assign(url: string) { assigned.push(url); } } };
+	(globalThis as any).setTimeout = (callback: () => void) => { scheduled = callback; return 1; };
+	(globalThis as any).clearTimeout = () => {};
+	const direct = { ...state('Account'), self_hosted: true, local_helper: false };
+	const connection = createChatGPTSettings({
+		owner: () => 'owner', available: () => true, invalidate() {}, changed() { finish(); },
+		apiFetch: async (url: string) => {
+			requests.push(url);
+			if (url.endsWith('/authorize')) return response({ ...SIGN_IN_ATTEMPT, attempt_id: 'attempt', authorization_url: 'https://auth.openai.com/api/accounts/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A18455%2Fauth%2Fcallback' });
+			if (url.endsWith('/attempts/attempt')) return response({ status: 'completed', profile_id: 'profile', code: null });
+			if (url.endsWith('/models/refresh')) return response({ models: [] });
+			return response(direct);
+		}
+	});
+	try {
+		await connection.load();
+		await connection.authorize();
+		assert.deepEqual(opened, ['https://auth.openai.com/api/accounts/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A18455%2Fauth%2Fcallback']);
+		assert.deepEqual(assigned, []);
+		assert.equal(connection.helperUrl, null);
+		assert.equal(connection.viewInput.attempt.helper, false);
+		assert.equal(connection.viewInput.attempt.can_reopen, true);
+		scheduled!();
+		await finished;
+		assert.ok(requests.some((url) => url.endsWith('/attempts/attempt')));
+		assert.equal(requests.filter((url) => url.endsWith('/models/refresh')).length, 1);
+		assert.equal(connection.code, null);
+	} finally { connection.reset(); (globalThis as any).window = previousWindow; globalThis.setTimeout = previousTimer; globalThis.clearTimeout = previousClear; }
+});
+
 test('helper completion is detected by generation and refreshes only once', async () => {
 	const owner = '00000000-0000-4000-8000-000000000001';
 	const profile = '00000000-0000-4000-8000-000000000002';
@@ -279,16 +314,22 @@ test('connected guide leads to personal model settings with explicit publication
 	assert.doesNotMatch(body(), new RegExp('>' + ja.chatgptConnectHelper + '<'));
 	assert.match(body(), new RegExp('>' + ja.chatgptSignOut + '<'));
 	assert.match(body(), new RegExp(ja.chatgptStatus('chatgpt_disconnect_in_settings')));
-	// Signed out: the self-hosted button names the Mac helper it opens; the same-PC one signs in.
+	// Signed out: through the Mac helper, the button names the helper it opens; when the Server
+	// receives the return itself (off a self-hosted Server, or on one with a fixed callback port,
+	// as on Docker Desktop), it signs in, with no word of the helper.
 	const signedOutView = signInCase('view: signed out');
-	const signedOut = (selfHosted: boolean) => render(view, { props: { connection: {
-		state: { ...connection.state, self_hosted: selfHosted }, code: null, busy: false, viewInput: connection.viewInput,
+	const signedOut = (selfHosted: boolean, localHelper: boolean) => render(view, { props: { connection: {
+		state: { ...connection.state, self_hosted: selfHosted, local_helper: localHelper }, code: null, busy: false, viewInput: connection.viewInput,
 		view: async () => signedOutView, load() {}, cancel() {} }, initialView: signedOutView, onOpenModelSettings() {} } }).body;
-	assert.match(signedOut(true), new RegExp('>' + ja.chatgptConnectHelper + '<'));
-	assert.doesNotMatch(signedOut(true), new RegExp(ja.chatgptSignIn));
-	assert.match(signedOut(false), new RegExp('>' + ja.chatgptSignIn + '<'));
-	assert.doesNotMatch(signedOut(false), new RegExp(ja.chatgptConnectHelper));
-	assert.doesNotMatch(signedOut(false), new RegExp('>' + ja.chatgptSignOut + '<'));
+	assert.match(signedOut(true, true), new RegExp('>' + ja.chatgptConnectHelper + '<'));
+	assert.match(signedOut(true, true), new RegExp(ja.chatgptLocalHelperHint));
+	assert.doesNotMatch(signedOut(true, true), new RegExp(ja.chatgptSignIn));
+	for (const selfHosted of [true, false]) {
+		assert.match(signedOut(selfHosted, false), new RegExp('>' + ja.chatgptSignIn + '<'));
+		assert.doesNotMatch(signedOut(selfHosted, false), new RegExp(ja.chatgptConnectHelper));
+		assert.doesNotMatch(signedOut(selfHosted, false), new RegExp(ja.chatgptLocalHelperHint));
+		assert.doesNotMatch(signedOut(selfHosted, false), new RegExp('>' + ja.chatgptSignOut + '<'));
+	}
 	// Another account: the one action is a sign-in with a new registration.
 	const changedView = signInCase('view: another account signed in');
 	const changed = render(view, { props: { connection: { state: connection.state, code: null, busy: false, viewInput: connection.viewInput,

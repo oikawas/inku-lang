@@ -4,7 +4,7 @@
 
 ソースを取らずに公開イメージで動かすときは、次の「公開イメージで始める」を使う。手順 1 からは、ソースからビルドする道である。
 
-コンテナはリポジトリ直下の `compose.yaml` で、手元のソースからビルドします。シングルユーザーモードはこの compose の既定です。ChatGPT の認証には、同じソースを PC 側でも使います。GHCR のリリース版イメージと API キーで動かす場合は [`deploy/README.md`](../../deploy/README.md) を参照してください。そちらは通常のログイン方式です。なお、Mac で Web サーバーを立てずに単体で使いたい場合は、スタンドアロンの macOS アプリ（[`SETUP.ja.md`](../../SETUP.ja.md)）を利用できます。
+コンテナはリポジトリ直下の `compose.yaml` で、手元のソースからビルドします。シングルユーザーモードはこの compose の既定です。ChatGPT の接続は Web の設定のボタンで済み、コンテナの中のサーバーが認証の戻りを受けます。GHCR のリリース版イメージと API キーで動かす場合は [`deploy/README.md`](../../deploy/README.md) を参照してください。そちらは通常のログイン方式です。なお、Mac で Web サーバーを立てずに単体で使いたい場合は、スタンドアロンの macOS アプリ（[`SETUP.ja.md`](../../SETUP.ja.md)）を利用できます。
 
 ## 公開イメージで始める
 
@@ -19,7 +19,7 @@ docker compose up -d
 
 `<版>` は [Releases](https://github.com/oikawas/inku-lang/releases) の版の番号に替える（先頭の `v` を除く）。2 行目と 3 行目で、設定のファイルとイメージを同じ版に固める。`deploy/docker-desktop/compose.yaml` を持つのは、この道を足した版からである。起動したら、ブラウザで <http://localhost:5173> を開く。画面の手順は [使い方](https://oikawas.github.io/inku-lang/help/) にある。
 
-ChatGPT で描くときは、起動の前に `.env` へ `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` を足す。接続は下の手順 4 と同じである。4-2 と 4-6 の `docker compose exec` は、この `inku` のフォルダで打つ。この道は API をこの PC に公開しないので、4-1 の自分の ID は `curl -s http://localhost:5173/api/auth/me` で調べる。4-3〜4-5 は、今は PC 側に inku のソースと uv・Rust が要る。そこで使う `recipient.json` と `sealed.json` は、この `inku` のフォルダに置き、コマンドの道もそこを指すように替える。
+ChatGPT で描くときは、起動の前に `.env` へ `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` を足す。接続は下の手順 4 の「押すだけで接続する」と同じで、ソースも uv・Rust も要らない。認証の戻りの番号 18455 は、この compose がこの PC の `127.0.0.1` にだけ開く。
 
 新しい版にするときは、`compose.yaml` を新しい版の URL で取り直し、`.env` の `INKU_IMAGE_TAG` を書き換えて、`docker compose pull` と `docker compose up -d` を打つ。作品と ChatGPT の接続はボリュームに残る。`docker compose down -v` はボリュームごと消す。
 
@@ -29,8 +29,8 @@ Mac:
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)（起動しておく）
 - Git
-- [`uv`](https://docs.astral.sh/uv/)（Homebrew なら `brew install uv`）および Rust ツールチェーン（`core/rust-toolchain.toml` の版）。手順 4-3 で PC 側の認証用 wheel を組むのに使う
-- Google Chrome または Brave。認証のときに、このブラウザで ChatGPT のサインイン画面が開く
+- ブラウザ。認証のときに、Web を開いたこのブラウザで ChatGPT のサインイン画面が開く
+- 別の道（手順 4 の終わり）で PC 側で認証するときだけ：[`uv`](https://docs.astral.sh/uv/)（Homebrew なら `brew install uv`）、Rust ツールチェーン（`core/rust-toolchain.toml` の版）、Google Chrome または Brave
 - ChatGPT のサブスクリプション。アカウントごとの利用可否と使えるモデルは、実際に認可した後のモデル一覧で確かめる
 
 Windows:
@@ -39,7 +39,7 @@ Windows:
 - Docker Desktop の設定 Resources → WSL integration で、その Linux を有効にする
 - 以下のコマンドはすべて WSL 2 の端末で実行する。Git と `uv` も WSL 2 の中に入れる
 
-**Windows での ChatGPT の認証（手順 4）は未確認です。** 認証の処理は Mac と Linux 向けに作られており、Windows の Python では動きません。WSL 2 の中で実行し、ブラウザは Windows 側で開く手順を下に書きましたが、認証後の戻り先（WSL 2 の中の `127.0.0.1`）へ Windows のブラウザから届くかは確かめていません。手順 1〜3 と 5 は Mac と同じです。
+**Windows での ChatGPT の接続（手順 4）は未確認です。** 押すだけの道では、Docker Desktop が Windows の `127.0.0.1:18455` に開いた番号へ Windows のブラウザが戻る形ですが、確かめていません。別の道の PC 側の認証は Mac と Linux 向けで、Windows の Python では動きません。手順 1〜3 と 5 は Mac と同じです。
 
 API コンテナのメモリ上限は既定で 4 GB です（`INKU_API_MEM_LIMIT`）。Docker Desktop に割り当てたメモリがこれより少ない場合は、Docker Desktop の設定 Resources で増やします。
 
@@ -82,9 +82,21 @@ curl http://localhost:8101/health        # {"ok":true}
 
 ## 4. ChatGPT と接続する
 
-ChatGPT の認証は PC 側で行い、その結果を封印したファイルでコンテナへ渡します。コンテナの中ではサインイン画面からの戻りを受けられないためです。渡した後は、コンテナが認証を単独で持ちます。
+手順 2 の `.env` の 2 行で、コンテナの中のサーバーが ChatGPT の認証の戻りを自分で受けます。ブラウザは、Web を開いたこの PC のものを使います。
 
-### 4-1. 自分の ID を調べる
+### 押すだけで接続する
+
+1. Web の設定で「ChatGPT でサインイン」タブを開き、「ChatGPTにサインイン」を押す。
+2. ブラウザの新しいタブに ChatGPT のサインインと利用の同意が開く。サインインして同意する。
+3. 「ChatGPTの認証が完了しました」と出たら、そのタブを閉じて inku のタブへ戻る。「接続済み」と出れば完了で、手順 5 へ進む。
+
+認証の戻りは `http://127.0.0.1:18455/auth/callback` で、compose がこの番号をこの PC の `127.0.0.1` にだけ開きます。18455 をほかのプログラムが使っていると `docker compose up` が番号の衝突で止まるので、`.env` に `INKU_CHATGPT_CALLBACK_PORT=<空いている番号>` を書いて起動し直します。2 回目からのサインイン（同じ ChatGPT アカウントでの再認証）も同じボタンで、登録は保ったままです。
+
+### 別の道：PC 側で認証して取り込む
+
+戻りの番号を開けないときは、PC 側で認証し、その結果を封印したファイルでコンテナへ渡せます。渡した後は、コンテナが認証を単独で持ちます。この道には PC 側に inku のソースと uv・Rust が要ります。公開イメージで始めたときは、4-2 と 4-6 の `docker compose exec` をその `inku` のフォルダで打ち、4-1 の自分の ID は `curl -s http://localhost:5173/api/auth/me` で調べます（API をこの PC に公開しないため）。
+
+#### 4-1. 自分の ID を調べる
 
 ```sh
 curl -s http://localhost:8101/api/auth/me
@@ -92,7 +104,7 @@ curl -s http://localhost:8101/api/auth/me
 
 返ってきた JSON の `"id"` の値（`xxxxxxxx-xxxx-…` の形）を控えます。シングルユーザーモードなので、ログインせずに取得できます。
 
-### 4-2. 受け取りの準備ファイルを作る
+#### 4-2. 受け取りの準備ファイルを作る
 
 コンテナに、封印を受け取るための公開情報（recipient）を作らせます。`<自分のID>` を 4-1 の値に置き換えます。
 
@@ -104,7 +116,7 @@ docker compose exec -T --user 10001:10001 api \
 
 `recipient.json` の有効期限は 30 分です。4-3〜4-6 はこの時間内に済ませます。
 
-### 4-3. PC 側の準備（初回だけ）
+#### 4-3. PC 側の準備（初回だけ）
 
 ```sh
 cd server
@@ -113,7 +125,7 @@ uv sync --frozen --inexact
 
 続けて、[サーバーのセットアップ](../../SETUP.ja.md#サーバーのセットアップ) に従って共有コアのネイティブ wheel を作成・インストールします（`core/` を更新したら作り直します）。
 
-### 4-4. ChatGPT にサインインして許可する
+#### 4-4. ChatGPT にサインインして許可する
 
 `server` ディレクトリのまま実行します。コンテナ用の認証は、PC のほかの認証と混ざらないよう専用の保存先（`~/.config/inku-chatgpt-container`）に置きます。
 
@@ -128,7 +140,7 @@ Chrome で ChatGPT のサインインと利用の同意が開きます。Brave �
 
 Windows（WSL 2）では `--browser chrome` の代わりに `--no-browser` を付けます。表示された URL を Windows のブラウザで開きます（未確認）。
 
-### 4-5. 認証を封印する
+#### 4-5. 認証を封印する
 
 ```sh
 INKU_CHATGPT_PLAN_ENABLED=1 INKU_DEVELOPER_MODE=1 \
@@ -140,7 +152,7 @@ cd ..
 
 封印すると、PC 側の認証は消えます。以後の更新はコンテナだけが行います。
 
-### 4-6. コンテナへ取り込む
+#### 4-6. コンテナへ取り込む
 
 ```sh
 docker compose exec -T --user 10001:10001 api inku-chatgpt import < sealed.json

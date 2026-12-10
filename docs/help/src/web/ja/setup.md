@@ -41,6 +41,9 @@ docker compose up -d
 
 初めての起動は、イメージを取るので時間がかかる。
 
+> **注意**
+> 起動が番号 18455 の衝突（`port is already allocated` など）で止まったら、ほかのプログラムがその番号を使っている。`.env` に `INKU_CHATGPT_CALLBACK_PORT=18456` のように空いている番号を足して、もう一度起動する。
+
 ### 5. ブラウザで開く
 
 ブラウザで [http://localhost:5173](http://localhost:5173) を開く。ログインの画面は出ず、そのまま制作の画面になる。

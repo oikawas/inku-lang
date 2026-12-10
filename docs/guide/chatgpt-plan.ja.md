@@ -6,7 +6,7 @@
 
 `INKU_CHATGPT_PLAN_ENABLED=1` を明示し、デベロッパーモード、シングルユーザーモード、または明示した `INKU_CHATGPT_SELF_HOSTED=1` と検証済み自己ホスト起動を使います。通常ログインのリリース版コンテナも最後の条件で利用でき、デベロッパーモードは不要です。管理者にも本人の接続と `chatgpt.tokens.use.direct` の許可が必要です。シングルユーザーモード中は固定アカウントだけが所有者です。画面表示は OAuth 完了を意味しません。
 
-初版のローカル接続は Web・API・ブラウザが同じ PC で動くソース版を対象としました。サーバー・Web は通常の描画に加えて奥書やデモ指示生成にも ChatGPT でサインインを使えます。Docker 内のローカルコールバックとモデル検査は対象外です。Android の現行の接続は [Android 仕様](../../android/ANDROID_SPEC.ja.md)、Apple（macOS / iPad / iPhone）の現行の接続は [Swift 仕様](../../apple/SWIFT_SPEC.ja.md) を参照してください。
+初版のローカル接続は Web・API・ブラウザが同じ PC で動くソース版を対象としました。サーバー・Web は通常の描画に加えて奥書やデモ指示生成にも ChatGPT でサインインを使えます。Docker Desktop のコンテナは、固定の戻りの番号を PC のループバックへ公開し、コンテナ内のサーバーが自分で戻りを受けます（下の「リリース版・ソースビルドのコンテナで接続する」）。モデル検査は対象外です。Android の現行の接続は [Android 仕様](../../android/ANDROID_SPEC.ja.md)、Apple（macOS / iPad / iPhone）の現行の接続は [Swift 仕様](../../apple/SWIFT_SPEC.ja.md) を参照してください。
 
 ## Vision のモデルを公開する
 
@@ -71,11 +71,17 @@ INKU_CHATGPT_PLAN_ENABLED=1 INKU_DEVELOPER_MODE=1 \
 
 ## リリース版・ソースビルドのコンテナで接続する
 
+Docker Desktop の `deploy/docker-desktop/compose.yaml` とソースビルドの `compose.yaml` は、ブラウザと同じ PC でコンテナを動かします。この 2 つは `.env` に `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` を足して起動すれば、Web の設定の「ChatGPT でサインイン」で「ChatGPTにサインイン」を押すだけで接続できます。専用アプリ・コマンド・登録の移送は要りません。そのブラウザで OpenAI のサインインと利用同意を済ませると、コンテナ内のサーバーが戻りを受け、認可から保存まで自分で行います。画面は「接続済み」になり、続けて下の「登録・モデル・利用枠」でモデルを公開して選びます。
+
+戻りの番号は `INKU_CHATGPT_CALLBACK_PORT`（既定 18455）です。Compose はこの番号を PC の `127.0.0.1` にだけ、コンテナ内と同じ番号で公開し、サーバーはコンテナ内で `INKU_CHATGPT_CALLBACK_BIND=0.0.0.0` に待ちます。コールバックは `http://127.0.0.1:18455/auth/callback` で、LAN の他の PC からは届きません。起動時にこの番号を他のプログラムが使っていると Docker がコンテナを起動しないため、`.env` で `INKU_CHATGPT_CALLBACK_PORT` を別の番号に変えます。待ち受けはこの番号で 1 件ずつで、前のサインインがこの番号を持つ間の次の開始は `chatgpt_attempt_busy` で断ります。番号を設定しない自己ホスト（LAN のサーバー用の `deploy/compose.yaml` など）は、下の別の道を使います。
+
 使用する Compose の `.env` で `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` を設定します。リリース版 `deploy/compose.yaml` は通常ログインと `INKU_DEVELOPER_MODE=0` を保持します。ソースビルドの `compose.yaml` も同じ ChatGPT 設定を受けます。API イメージの `inku-server` は両方が有効なとき、`inku-chatgpt serve --self-hosted` と同じ検証入口で 1 ワーカー・リロードなしの API を起動します。環境変数だけでは直 uvicorn 起動を有効にしません。
 
 コンテナの保存先は API の永続ボリューム内の `/data/chatgpt` です。実行 UID 10001 が所有する 0700 ディレクトリ・0600 ファイルで、再作成後もホスト ID と専用暗号鍵を保持します。他のソース版の認証ディレクトリや鍵をコピーせず、コンテナ用に新規認証します。ボリュームを削除するとこの識別情報と認証も失います。既存ボリュームに同ディレクトリを手作業で用意した場合も所有者・権限を合わせます。
 
-専用 Mac ヘルパーを使う場合、サーバーが固定の `helper_target=container` を返したときだけ起動リンクに `target=container` を付けます。運用者はヘルパーのコンテナ接続先を事前に固定します。リンクでホスト、パス、コマンドを選べません。ソース版の既定リンクは `target` を省略します。
+### 別の道：Mac ヘルパーと CLI で移送する
+
+ブラウザがコンテナと別の PC にある LAN のサーバーでは、戻りをコンテナで受けられません。Mac で認証して登録を移送します。専用 Mac ヘルパーを使う場合、サーバーが固定の `helper_target=container` を返したときだけ起動リンクに `target=container` を付けます。運用者はヘルパーのコンテナ接続先を事前に固定します。リンクでホスト、パス、コマンドを選べません。ソース版の既定リンクは `target` を省略します。
 
 汎用の運用手順では、コンテナホスト上の Compose ディレクトリで本人 ID を検証し、公開受信者情報を作ります。コンテナイメージにはネイティブ wheel が入っているため、コンテナホストから実行する `recipient`・`import` に wheel の準備は不要です。
 

@@ -40,7 +40,10 @@ def state(actor: dict = Depends(_current_user)) -> dict:
     """Return the signed-in user's Sign in with ChatGPT state.
 
     The result holds `available` and `reason` (set when the feature is unavailable), `self_hosted`,
-    `usage_url`, `active_profile_id`, `profiles` and `pending_registrations`. A profile's `state` is
+    `local_helper`, `usage_url`, `active_profile_id`, `profiles` and `pending_registrations`.
+    `local_helper` is true when a sign-in goes through the Mac helper: a self-hosted server without a
+    fixed callback port (INKU_CHATGPT_CALLBACK_PORT). With one, the server receives the browser's
+    return itself and `local_helper` is false, while `self_hosted` stays true. A profile's `state` is
     `connected`, `quota` (paused by a usage limit) or `signed_out`. There is at most one profile: the
     first read after a start keeps only the host's one registration. An ownership failure is reported
     as `available: false` with the error code in `reason`, not as an HTTP error.
@@ -54,8 +57,9 @@ def state(actor: dict = Depends(_current_user)) -> dict:
     except ChatGPTError as error:
         available, reason = False, error.code
         value = {"active_profile_id": None, "profiles": [], "pending_registrations": []}
-    return {"available": available, "reason": reason, "self_hosted": bool(runtime._startup and runtime._startup.self_hosted),
-            "usage_url": USAGE_URL, **value}
+    startup = runtime._startup
+    return {"available": available, "reason": reason, "self_hosted": bool(startup and startup.self_hosted),
+            "local_helper": bool(startup and startup.local_helper), "usage_url": USAGE_URL, **value}
 
 
 class AuthorizeBody(BaseModel):
@@ -78,17 +82,19 @@ class AuthorizeBody(BaseModel):
 def authorize(body: AuthorizeBody, actor: str = Depends(owner)) -> dict:
     """Begin Sign in with ChatGPT and return the connection attempt to poll.
 
-    On a server that is not self-hosted, the answer holds `attempt_id`, `profile_id`, `authorization_url`,
-    `authorization_endpoint` (the only place the URL may open) and `deadline_seconds` (how long the
-    attempt is waited for). On a self-hosted server this returns status
+    The server waits for the browser's return itself, and the answer holds `attempt_id`, `profile_id`,
+    `authorization_url`, `authorization_endpoint` (the only place the URL may open) and `deadline_seconds`
+    (how long the attempt is waited for). It does so on a server that is not self-hosted, and on a
+    self-hosted one with a fixed callback port (INKU_CHATGPT_CALLBACK_PORT, published on the browser's
+    PC at 127.0.0.1). On another self-hosted server (`local_helper` in the state) this returns status
     `local_authorization_required` with action `local_helper` and `deadline_seconds`. The
     `helper_target` field is added when INKU_CHATGPT_HELPER_TARGET is `container`.
-    Returns 403 with an error code when another connection attempt is pending
-    (`chatgpt_attempt_busy`). A declined consent is reported later, as status `failed` with code
+    Returns 403 with an error code when another connection attempt is pending, or still holds the
+    fixed callback port (`chatgpt_attempt_busy`). A declined consent is reported later, as status `failed` with code
     `chatgpt_consent_declined`, and another ChatGPT account, as `chatgpt_account_changed`, by
     GET /attempts/{attempt_id}.
     """
-    if runtime._startup and runtime._startup.self_hosted:
+    if runtime._startup and runtime._startup.local_helper:
         # How long the page waits for the Mac helper is the core's sign-in deadline.
         deadline = sign_in("auth_attempt", pending_count=0, owner_count=0)["deadline_seconds"]
         return {"status": "local_authorization_required", "action": "local_helper", "deadline_seconds": deadline,

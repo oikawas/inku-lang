@@ -33,7 +33,7 @@
 		if (action === 'grant_plan') return t().chatgptGrantPlan;
 		if (action === 'retry') return t().chatgptRetry;
 		if (action === 'new_sign_in') return t().chatgptNewSignIn;
-		return connection.state?.self_hosted ? t().chatgptConnectHelper : t().chatgptSignIn;
+		return connection.state?.local_helper ? t().chatgptConnectHelper : t().chatgptSignIn;
 	}
 	function runPrimary(action: string) {
 		if (action === 'retry') void connection.retry();
@@ -55,7 +55,7 @@
 
 <section class="chatgpt-connection" aria-busy={connection.busy}>
 	<p>{t().chatgptPlanNotice}</p>
-	{#if connection.state?.self_hosted}<p>{t().chatgptLocalHelperHint}</p>{/if}
+	{#if connection.state?.local_helper}<p>{t().chatgptLocalHelperHint}</p>{/if}
 	{#if view?.status}<p role="status">{t().chatgptStatus(view.status)}</p>{/if}
 	{#if view?.label}<p><strong>{view.label}</strong></p>{/if}
 	<div class="actions">

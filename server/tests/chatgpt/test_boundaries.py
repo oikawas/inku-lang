@@ -965,6 +965,8 @@ def test_self_hosted_http_state_has_no_secrets_and_authorize_returns_only_helper
     with TestClient(app) as client:
         state = client.get("/api/me/chatgpt")
         assert state.status_code == 200 and state.json()["profiles"][0]["id"] == value["id"]
+        # Without a fixed callback port, a self-hosted sign-in goes through the Mac helper.
+        assert state.json()["self_hosted"] is True and state.json()["local_helper"] is True
         assert all(secret not in state.text for secret in ("fixture-access", "fixture-refresh", "fixture-id", "authorization_url"))
         assert client.post("/api/me/chatgpt/authorize", json={}).json() == {"status": "local_authorization_required", "action": "local_helper",
                                                                         "deadline_seconds": 300}

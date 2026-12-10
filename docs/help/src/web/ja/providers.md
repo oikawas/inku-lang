@@ -4,18 +4,18 @@
 
 ### ChatGPT のプランで描く
 
-ChatGPT のプランで描くには、セットアップの「[ChatGPT で描くときは .env に足す](#setup-3)」を済ませて起動したうえで、ChatGPT にサインインした接続を inku のコンテナへ取り込む。
-
-> **注意**
-> 取り込みの手順は「[Docker Desktop で始める](https://github.com/oikawas/inku-lang/blob/main/docs/guide/docker-desktop.ja.md#4-chatgpt-と接続する)」にある。サインインと封印のために、PC に inku のソースと uv・Rust が要る。Windows での接続は、まだ確かめていない。
-
-取り込んだら、Web の inku で描くモデルを公開する。
+ChatGPT のプランで描くには、セットアップの「[ChatGPT で描くときは .env に足す](#setup-3)」の 2 行を足して起動しておく。サインインは、Web の inku を開いたこの PC のブラウザで行う。
 
 1. 左のレールの「{{ui:web:settingsButton}}」を押す。
-2. 設定の左の並びで「{{ui:web:settingsNavChatgpt}}」を押し、「接続済み」と出ることを確かめる。
-3. 「{{ui:web:chatgptOpenModelSettings}}」を押し、一覧の「ChatGPT」を選ぶ。
-4. 「{{ui:web:settingsModelSelectModels}}」を押す。開いた窓で「{{ui:web:settingsModelFetchModels}}」を押す。
-5. 描くのに使うモデルにチェックを付けて、「{{ui:web:profileSaveButton}}」を押す。
+2. 設定の左の並びで「{{ui:web:settingsNavChatgpt}}」を押し、「{{ui:web:chatgptSignIn}}」を押す。
+3. ブラウザの新しいタブに ChatGPT のサインインの画面が開く。サインインして、利用に同意する。
+4. 「ChatGPTの認証が完了しました」と出たら、そのタブを閉じて inku のタブへ戻る。「接続済み」と出れば、接続は済んでいる。
+5. 「{{ui:web:chatgptOpenModelSettings}}」を押し、一覧の「ChatGPT」を選ぶ。
+6. 「{{ui:web:settingsModelSelectModels}}」を押す。開いた窓で「{{ui:web:settingsModelFetchModels}}」を押す。
+7. 描くのに使うモデルにチェックを付けて、「{{ui:web:profileSaveButton}}」を押す。
+
+> **注意**
+> Windows での接続は、まだ確かめていない。
 
 {{capture:settings-chatgpt}}
 

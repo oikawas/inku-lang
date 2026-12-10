@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import os
 import threading
 import time
@@ -17,6 +18,21 @@ class Startup:
     host: str
     port: int
     self_hosted: bool
+    # A fixed sign-in callback (INKU_CHATGPT_CALLBACK_PORT): the Server receives
+    # the browser's return itself, even when self-hosted. None: the OS picks a
+    # loopback port for each sign-in.
+    callback_port: int | None = None
+    callback_bind: str = "127.0.0.1"
+
+    @property
+    def local_helper(self) -> bool:
+        """Whether a sign-in goes through the Mac helper instead of this Server.
+
+        A self-hosted Server without a fixed callback is reached from another
+        PC, so the browser's return cannot come back to it. With a callback
+        port published on the browser's own loopback (Docker Desktop), it can.
+        """
+        return self.self_hosted and self.callback_port is None
 
 
 _startup: Startup | None = None
@@ -41,13 +57,40 @@ def mode_allowed(*, cli: bool = False) -> bool:
             or (self_hosted_enabled() and (cli or bool(_startup and _startup.self_hosted))))
 
 
+def callback_address() -> tuple[int | None, str]:
+    """The fixed sign-in callback, from INKU_CHATGPT_CALLBACK_PORT and INKU_CHATGPT_CALLBACK_BIND.
+
+    The port is a whole number from 1 to 65535; unset or empty, there is no fixed
+    callback. The bind address is an IP address, 127.0.0.1 when unset; it is
+    read only with a port. A container binds 0.0.0.0 and publishes the port on
+    the PC's 127.0.0.1 alone, with the same number on both sides, so the
+    browser's Host stays `127.0.0.1:<port>`, as the core requires. A wrong value
+    stops the start, naming the variable.
+    """
+    raw_port = os.getenv("INKU_CHATGPT_CALLBACK_PORT", "").strip()
+    raw_bind = os.getenv("INKU_CHATGPT_CALLBACK_BIND", "").strip()
+    if not raw_port:
+        if raw_bind:
+            raise ValueError("INKU_CHATGPT_CALLBACK_BIND is set without INKU_CHATGPT_CALLBACK_PORT")
+        return None, "127.0.0.1"
+    if not raw_port.isdigit() or not 1 <= int(raw_port) <= 65535:
+        raise ValueError("INKU_CHATGPT_CALLBACK_PORT must be a whole number from 1 to 65535")
+    bind = raw_bind or "127.0.0.1"
+    try:
+        ipaddress.ip_address(bind)
+    except ValueError:
+        raise ValueError("INKU_CHATGPT_CALLBACK_BIND must be an IP address, such as 127.0.0.1 or 0.0.0.0") from None
+    return int(raw_port), bind
+
+
 def configure_startup(host: str, port: int, *, self_hosted: bool) -> None:
     global _startup
     if not self_hosted and host not in {"127.0.0.1", "::1"}:
         raise ChatGPTError("chatgpt_local_bind_required")
     if not 1 <= port <= 65535:
         raise ChatGPTError("chatgpt_startup_unverified")
-    _startup = Startup(host, port, self_hosted)
+    callback_port, callback_bind = callback_address()
+    _startup = Startup(host, port, self_hosted, callback_port, callback_bind)
     _stopping.clear()
 
 

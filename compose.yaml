@@ -6,11 +6,15 @@ services:
     environment:
       INKU_DEVELOPER_MODE: ${INKU_DEVELOPER_MODE:-1}
       INKU_ENV: production
-      # Opt in to verified self-hosted startup; OAuth stays on the operator's PC.
+      # Opt in to verified self-hosted startup. Docker Desktop runs on the
+      # browser's PC, so the browser returns from ChatGPT's sign-in to this
+      # port, published below on 127.0.0.1 with the same number, and the Server
+      # in this container receives it: no Mac helper and no command.
       INKU_CHATGPT_PLAN_ENABLED: ${INKU_CHATGPT_PLAN_ENABLED:-0}
       INKU_CHATGPT_SELF_HOSTED: ${INKU_CHATGPT_SELF_HOSTED:-0}
       INKU_CHATGPT_AUTH_DIR: /data/chatgpt
-      INKU_CHATGPT_HELPER_TARGET: container
+      INKU_CHATGPT_CALLBACK_PORT: ${INKU_CHATGPT_CALLBACK_PORT:-18455}
+      INKU_CHATGPT_CALLBACK_BIND: "0.0.0.0"
       INKU_SESSION_COOKIE_SECURE: ${INKU_SESSION_COOKIE_SECURE:-0}
       INKU_CORS_ORIGINS: ${INKU_CORS_ORIGINS:-}
       # A distributed inku belongs to whoever installed it, so it opens without
@@ -38,6 +42,8 @@ services:
       INKU_SKETCH_RELATIONS: ${INKU_SKETCH_RELATIONS:-}
     ports:
       - "${INKU_API_PORT:-8101}:8100"
+      # The sign-in callback, on this PC's loopback only.
+      - "127.0.0.1:${INKU_CHATGPT_CALLBACK_PORT:-18455}:${INKU_CHATGPT_CALLBACK_PORT:-18455}"
     volumes:
       - inku-data:/data
     restart: unless-stopped

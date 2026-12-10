@@ -225,6 +225,29 @@ file with `INKU_ORIGIN` set to the public HTTPS URL and
 別のリバースプロキシを運用している場合は、基本の Compose ファイルで
 `INKU_ORIGIN` に公開 HTTPS URL を、`INKU_SESSION_COOKIE_SECURE` に `1` を設定できます。
 
+## Sign in with ChatGPT / ChatGPT でサインイン
+
+With `INKU_CHATGPT_PLAN_ENABLED=1` and `INKU_CHATGPT_SELF_HOSTED=1` in `.env`,
+this server's users can paint with their ChatGPT plan. Their browsers are on
+other PCs, so the sign-in's return cannot reach the container: sign in on a Mac
+and transfer the registration, as in
+[Sign in with ChatGPT](../docs/guide/chatgpt-plan.md). For one person on their
+own PC, `docker-desktop/compose.yaml` needs no transfer: it publishes the
+sign-in's return port (`INKU_CHATGPT_CALLBACK_PORT`, default 18455) on the PC's
+`127.0.0.1` only, and pressing "Sign in to ChatGPT" in the settings is all it
+takes ([Docker Desktop](../docs/guide/docker-desktop.md)). This file sets no
+such port.
+
+`.env` に `INKU_CHATGPT_PLAN_ENABLED=1` と `INKU_CHATGPT_SELF_HOSTED=1` を書くと、
+このサーバーの利用者は ChatGPT のプランで描けます。利用者のブラウザは別の PC に
+あり、サインインの戻りはコンテナへ届かないため、Mac で認証して登録を移送します
+（[ChatGPT でサインイン](../docs/guide/chatgpt-plan.ja.md)）。ひとりが自分の PC で
+使う `docker-desktop/compose.yaml` は移送が要りません。サインインの戻りの番号
+（`INKU_CHATGPT_CALLBACK_PORT`、既定 18455）を PC の `127.0.0.1` にだけ公開し、
+設定の「ChatGPTにサインイン」を押すだけで接続します
+（[Docker Desktop](../docs/guide/docker-desktop.ja.md)）。このファイルはその番号を
+持ちません。
+
 ## Logs and health / ログと死活
 
 ```bash

@@ -1,7 +1,9 @@
 """Release login startup and storage, without native rendering or OAuth."""
 
 import json
+import re
 import sys
+from pathlib import Path
 from types import ModuleType
 from unittest.mock import Mock
 
@@ -62,3 +64,44 @@ def test_release_login_container_uses_verified_startup_and_persistent_owner_stor
     monkeypatch.setattr(db, "single_user_mode_enabled", lambda: False)
     runtime.configure_startup("127.0.0.1", 8100, self_hosted=False)
     assert runtime.availability()[0] is False
+
+
+# Docker Desktop's two compose files publish the sign-in callback on the PC's
+# 127.0.0.1 alone, with the same number inside, so the browser's return reaches
+# the container's Server (the author, 2026-12-10). The LAN server's compose has
+# no callback: its browsers are on other PCs and sign in through the Mac helper.
+ROOT = Path(__file__).resolve().parents[3]
+DESKTOP_COMPOSE = (ROOT / "compose.yaml", ROOT / "deploy" / "docker-desktop" / "compose.yaml")
+LAN_COMPOSE = ROOT / "deploy" / "compose.yaml"
+CALLBACK = "${INKU_CHATGPT_CALLBACK_PORT:-18455}"
+
+
+def api_service(path: Path) -> str:
+    if not path.exists():
+        pytest.skip("the compose files are not part of this checkout")
+    text = path.read_text(encoding="utf-8")
+    return text.split("\n  api:\n", 1)[1].split("\n  web:\n", 1)[0]
+
+
+def published(block: str) -> list[str]:
+    ports = block.split("\n    ports:\n", 1)
+    if len(ports) == 1:
+        return []
+    return re.findall(r'^      - "?([^"\n]+)"?$', ports[1].split("\n    volumes:", 1)[0], re.M)
+
+
+@pytest.mark.parametrize("path", DESKTOP_COMPOSE, ids=["source", "published-images"])
+def test_docker_desktop_publishes_the_callback_on_the_pcs_loopback_only(path):
+    api = api_service(path)
+    assert f"INKU_CHATGPT_CALLBACK_PORT: {CALLBACK}" in api
+    assert 'INKU_CHATGPT_CALLBACK_BIND: "0.0.0.0"' in api
+    assert "INKU_CHATGPT_HELPER_TARGET" not in api
+    callbacks = [port for port in published(api) if "CALLBACK" in port]
+    assert callbacks == [f"127.0.0.1:{CALLBACK}:{CALLBACK}"]
+    assert all(port.startswith("127.0.0.1:") for port in callbacks)
+
+
+def test_the_lan_server_has_no_fixed_callback():
+    api = api_service(LAN_COMPOSE)
+    assert "INKU_CHATGPT_CALLBACK" not in api
+    assert not any("CALLBACK" in port or "18455" in port for port in published(api))

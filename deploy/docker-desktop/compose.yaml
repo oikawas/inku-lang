@@ -14,7 +14,12 @@
 # Optional settings go in .env next to this file:
 #   INKU_IMAGE_TAG                 the release to run (default latest)
 #   INKU_CHATGPT_PLAN_ENABLED=1    with INKU_CHATGPT_SELF_HOSTED=1, to paint with
-#   INKU_CHATGPT_SELF_HOSTED=1     a ChatGPT plan (docs/guide/chatgpt-plan.md)
+#   INKU_CHATGPT_SELF_HOSTED=1     a ChatGPT plan: Settings > ChatGPT > Sign in
+#                                  to ChatGPT, in a browser on this PC
+#                                  (docs/guide/chatgpt-plan.md)
+#   INKU_CHATGPT_CALLBACK_PORT     the port the sign-in returns to (default
+#                                  18455), on this PC's 127.0.0.1 only; change
+#                                  it when another program holds 18455
 #   OPENAI_API_KEY / ANTHROPIC_API_KEY  keys may also be entered in the settings
 #   INKU_WEB_PORT, INKU_ORIGIN     another port, e.g. 127.0.0.1:5180 and
 #                                  http://localhost:5180 together
@@ -31,7 +36,11 @@ services:
       INKU_CHATGPT_PLAN_ENABLED: ${INKU_CHATGPT_PLAN_ENABLED:-0}
       INKU_CHATGPT_SELF_HOSTED: ${INKU_CHATGPT_SELF_HOSTED:-0}
       INKU_CHATGPT_AUTH_DIR: /data/chatgpt
-      INKU_CHATGPT_HELPER_TARGET: container
+      # The browser on this PC returns from ChatGPT's sign-in to this port,
+      # published below on 127.0.0.1 with the same number, and the Server in
+      # this container receives it: no Mac helper and no command.
+      INKU_CHATGPT_CALLBACK_PORT: ${INKU_CHATGPT_CALLBACK_PORT:-18455}
+      INKU_CHATGPT_CALLBACK_BIND: "0.0.0.0"
       INKU_SESSION_COOKIE_SECURE: "0"
       INKU_BOOTSTRAP_ADMIN_USERNAME: ${INKU_BOOTSTRAP_ADMIN_USERNAME:-admin}
       INKU_BOOTSTRAP_ADMIN_EMAIL: ${INKU_BOOTSTRAP_ADMIN_EMAIL:-admin@localhost}
@@ -48,7 +57,11 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # The API is not published: the Web container reaches it as http://api:8100,
-    # and `docker compose exec api ...` reaches it from inside.
+    # and `docker compose exec api ...` reaches it from inside. Only the sign-in
+    # callback is, on this PC's loopback: the same number on both sides keeps
+    # the browser's address http://127.0.0.1:<port>, as the sign-in requires.
+    ports:
+      - "127.0.0.1:${INKU_CHATGPT_CALLBACK_PORT:-18455}:${INKU_CHATGPT_CALLBACK_PORT:-18455}"
     volumes:
       - inku-data:/data
     restart: unless-stopped

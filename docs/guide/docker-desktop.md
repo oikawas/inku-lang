@@ -4,7 +4,7 @@ This guide runs inku in containers on Docker Desktop on your own Mac (or Windows
 
 To run the published images without the source, use "Start with the published images" below. Step 1 onward builds from source.
 
-The containers are built from your local source with the repository's top-level `compose.yaml`, where single-user mode is the default. The same source is also used on the PC side for the ChatGPT sign-in. To run the GHCR release images with an API key instead, see [`deploy/README.md`](../../deploy/README.md); that setup uses ordinary account sign-in. If you are on a Mac and want a standalone app without running Docker or a web server, see the macOS app section in [`SETUP.md`](../../SETUP.md).
+The containers are built from your local source with the repository's top-level `compose.yaml`, where single-user mode is the default. Connecting ChatGPT is a button in the Web's settings: the Server inside the container receives the sign-in's return. To run the GHCR release images with an API key instead, see [`deploy/README.md`](../../deploy/README.md); that setup uses ordinary account sign-in. If you are on a Mac and want a standalone app without running Docker or a web server, see the macOS app section in [`SETUP.md`](../../SETUP.md).
 
 ## Start with the published images
 
@@ -19,7 +19,7 @@ docker compose up -d
 
 Replace `<version>` with a version number from [Releases](https://github.com/oikawas/inku-lang/releases), without the leading `v`. The second and third lines pin the settings file and the images to the same version. `deploy/docker-desktop/compose.yaml` exists from the version that added this route. Once started, open <http://localhost:5173> in your browser. The screens are walked through in the [Help](https://oikawas.github.io/inku-lang/help/).
 
-To paint with ChatGPT, add `INKU_CHATGPT_PLAN_ENABLED=1` and `INKU_CHATGPT_SELF_HOSTED=1` to `.env` before starting. The connection is step 4 below. Run the `docker compose exec` commands of 4-2 and 4-6 in this `inku` folder. This route does not publish the API on the PC, so look up your ID for 4-1 with `curl -s http://localhost:5173/api/auth/me`. Steps 4-3 to 4-5 still need the inku source, uv and Rust on the PC. Keep `recipient.json` and `sealed.json` in this `inku` folder and point their paths in those commands there.
+To paint with ChatGPT, add `INKU_CHATGPT_PLAN_ENABLED=1` and `INKU_CHATGPT_SELF_HOSTED=1` to `.env` before starting. The connection is "Connect with one button" in step 4 below, with no source, uv or Rust. This compose file opens the sign-in's return port, 18455, on this PC's `127.0.0.1` only.
 
 To update, get `compose.yaml` again from the new version's address, change `INKU_IMAGE_TAG` in `.env`, and run `docker compose pull` and `docker compose up -d`. Your works and the ChatGPT connection stay in the volume; `docker compose down -v` removes the volume too.
 
@@ -29,8 +29,8 @@ Mac:
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running
 - Git
-- [`uv`](https://docs.astral.sh/uv/) (`brew install uv` with Homebrew) and the Rust toolchain (`core/rust-toolchain.toml`), used in step 4-3 to build the local native wheel for the ChatGPT sign-in helper
-- Google Chrome or Brave. The ChatGPT sign-in page opens in this browser
+- A browser. The ChatGPT sign-in page opens in the browser where you opened the Web
+- Only for the other route at the end of step 4, which signs in on the PC side: [`uv`](https://docs.astral.sh/uv/) (`brew install uv` with Homebrew), the Rust toolchain (`core/rust-toolchain.toml`), and Google Chrome or Brave
 - A ChatGPT subscription. Whether your account can use the plan, and which models it offers, is confirmed by the model list after you authorize
 
 Windows:
@@ -39,7 +39,7 @@ Windows:
 - Enable that distribution under Docker Desktop's Resources → WSL integration
 - Run every command below in a WSL 2 terminal, with Git and `uv` installed inside WSL 2
 
-**The ChatGPT sign-in on Windows (step 4) has not been verified.** The sign-in tooling is written for macOS and Linux and does not run on Windows Python. The steps below run it inside WSL 2 and open the browser on the Windows side, but whether the Windows browser can reach the sign-in return address (`127.0.0.1` inside WSL 2) has not been checked. Steps 1–3 and 5 are the same as on a Mac.
+**The ChatGPT connection on Windows (step 4) has not been verified.** With one button, the Windows browser returns to the port Docker Desktop opens on Windows' `127.0.0.1:18455`, but this has not been checked. The other route's PC-side sign-in is written for macOS and Linux and does not run on Windows Python. Steps 1–3 and 5 are the same as on a Mac.
 
 The API container's memory limit defaults to 4 GB (`INKU_API_MEM_LIMIT`). If Docker Desktop has less memory than that, raise it under Docker Desktop's Resources settings.
 
@@ -82,9 +82,21 @@ Open <http://localhost:5173> in a browser. There is no login screen. The API ans
 
 ## 4. Connect ChatGPT
 
-The ChatGPT sign-in happens on the PC, and its result is handed to the container in a sealed file, because the container cannot receive the return from the sign-in page. After the handover, the container alone holds the sign-in.
+With the two lines of `.env` from step 2, the Server inside the container receives the ChatGPT sign-in's return itself. Use a browser on this PC, the one where you opened the Web.
 
-### 4-1. Look up your ID
+### Connect with one button
+
+1. In the web settings, open the "Sign in with ChatGPT" tab and press "Sign in to ChatGPT".
+2. ChatGPT's sign-in and consent open in a new browser tab. Sign in and agree.
+3. When "ChatGPT authorization completed" appears, close that tab and return to the inku tab. Once it says connected, go on to step 5.
+
+The return is `http://127.0.0.1:18455/auth/callback`; the compose file opens that port on this PC's `127.0.0.1` only. If another program holds 18455, `docker compose up` stops on the port clash: write `INKU_CHATGPT_CALLBACK_PORT=<a free port>` in `.env` and start again. Later sign-ins (signing in again with the same ChatGPT account) use the same button and keep the registration.
+
+### Another route: sign in on the PC and import it
+
+When the return port cannot be opened, you can sign in on the PC and hand the result to the container in a sealed file. After the handover, the container alone holds the sign-in. This route needs the inku source, uv and Rust on the PC. If you started with the published images, run the `docker compose exec` commands of 4-2 and 4-6 in that `inku` folder, and look up your ID for 4-1 with `curl -s http://localhost:5173/api/auth/me` (the API is not published on the PC).
+
+#### 4-1. Look up your ID
 
 ```sh
 curl -s http://localhost:8101/api/auth/me
@@ -92,7 +104,7 @@ curl -s http://localhost:8101/api/auth/me
 
 Note the value of `"id"` in the JSON (shaped like `xxxxxxxx-xxxx-…`). In single-user mode this works without signing in.
 
-### 4-2. Create the recipient file
+#### 4-2. Create the recipient file
 
 Have the container create the public information it needs to receive the sealed file (the recipient). Replace `<your-id>` with the value from 4-1.
 
@@ -104,7 +116,7 @@ docker compose exec -T --user 10001:10001 api \
 
 `recipient.json` expires after 30 minutes. Finish 4-3 to 4-6 within that time.
 
-### 4-3. Prepare the PC side (first time only)
+#### 4-3. Prepare the PC side (first time only)
 
 ```sh
 cd server
@@ -113,7 +125,7 @@ uv sync --frozen --inexact
 
 Then build and install the shared core's native wheel as described in [Server Setup](../../SETUP.md#server-setup) (rebuild it whenever `core/` changes).
 
-### 4-4. Sign in to ChatGPT and grant access
+#### 4-4. Sign in to ChatGPT and grant access
 
 Run this from the `server` directory. The container's sign-in is kept in its own store (`~/.config/inku-chatgpt-container`) so that it does not mix with any other sign-in on the PC.
 
@@ -128,7 +140,7 @@ Chrome opens the ChatGPT sign-in and consent page. Use `--browser brave` for Bra
 
 On Windows (WSL 2), pass `--no-browser` instead of `--browser chrome` and open the printed URL in a Windows browser (not verified).
 
-### 4-5. Seal the sign-in
+#### 4-5. Seal the sign-in
 
 ```sh
 INKU_CHATGPT_PLAN_ENABLED=1 INKU_DEVELOPER_MODE=1 \
@@ -140,7 +152,7 @@ cd ..
 
 Sealing removes the sign-in from the PC. From then on, only the container refreshes it.
 
-### 4-6. Import it into the container
+#### 4-6. Import it into the container
 
 ```sh
 docker compose exec -T --user 10001:10001 api inku-chatgpt import < sealed.json

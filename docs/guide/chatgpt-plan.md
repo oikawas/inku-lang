@@ -6,7 +6,7 @@ Draw using the allowance granted when you sign in to ChatGPT. Its credentials an
 
 Explicitly set `INKU_CHATGPT_PLAN_ENABLED=1` and use developer mode, single-user mode, or explicit `INKU_CHATGPT_SELF_HOSTED=1` with verified self-hosted startup. The last option supports released containers with ordinary account sign-in and no developer mode. Administrators also need their own connection and `chatgpt.tokens.use.direct` permission. In single-user mode, only the fixed account owns it. A visible screen does not mean OAuth is complete.
 
-Initial local support covered source installations with the Web, API and browser on one PC. Server/Web also supports Sign in with ChatGPT for colophons and demo instruction generation. Local callbacks inside Docker and model inspection remain outside scope. See the [Android specification](../../android/ANDROID_SPEC.md) for Android and the [Swift specification](../../apple/SWIFT_SPEC.md) for Apple (macOS, iPad, and iPhone).
+Initial local support covered source installations with the Web, API and browser on one PC. Server/Web also supports Sign in with ChatGPT for colophons and demo instruction generation. A Docker Desktop container publishes a fixed callback port on the PC's loopback, and the Server inside receives the return itself (see "Connect released or source-built containers" below). Model inspection remains outside scope. See the [Android specification](../../android/ANDROID_SPEC.md) for Android and the [Swift specification](../../apple/SWIFT_SPEC.md) for Apple (macOS, iPad, and iPhone).
 
 ## Publish a Vision model
 
@@ -67,11 +67,17 @@ Export removes the Mac's tokens and relinquishes renewal ownership before comple
 
 ## Connect released or source-built containers
 
+Docker Desktop's `deploy/docker-desktop/compose.yaml` and the source-build `compose.yaml` run the containers on the browser's own PC. With `INKU_CHATGPT_PLAN_ENABLED=1` and `INKU_CHATGPT_SELF_HOSTED=1` added to `.env` before starting, connecting is one button: Sign in to ChatGPT, under Sign in with ChatGPT in the Web's settings. No helper app, command or registration transfer is needed. Once OpenAI's sign-in and consent are done in that browser, the Server in the container receives the return and completes the authorization and storage itself. The screen shows Connected; then publish and choose models under "Registrations, models and usage" below.
+
+The return port is `INKU_CHATGPT_CALLBACK_PORT` (default 18455). Compose publishes it on the PC's `127.0.0.1` only, with the same number inside the container, where the Server listens on `INKU_CHATGPT_CALLBACK_BIND=0.0.0.0`. The callback is `http://127.0.0.1:18455/auth/callback`, unreachable from other PCs on the LAN. If another program holds the port when the containers start, Docker does not start them; set another `INKU_CHATGPT_CALLBACK_PORT` in `.env`. One sign-in listens on the port at a time; a new start while an earlier one holds it is refused with `chatgpt_attempt_busy`. A self-hosted installation without the port (such as the LAN server's `deploy/compose.yaml`) uses the other route below.
+
 Set `INKU_CHATGPT_PLAN_ENABLED=1` and `INKU_CHATGPT_SELF_HOSTED=1` in the selected Compose installation's `.env`. Released `deploy/compose.yaml` retains ordinary account sign-in and `INKU_DEVELOPER_MODE=0`. Source-build `compose.yaml` accepts the same ChatGPT settings. When both flags are enabled, the API image's `inku-server` uses the same verified entrypoint as `inku-chatgpt serve --self-hosted`, with one worker and no reload. Environment flags alone never enable direct uvicorn startup.
 
 Container storage is `/data/chatgpt` on the API's persistent volume. UID 10001 owns its 0700 directory and 0600 files; recreating the container retains its host ID and dedicated encryption key. Authorize anew for this container instead of copying another source installation's credential directory or key. Deleting the volume loses this identity and its credentials. A manually prepared directory on an existing volume must have the same owner and permissions.
 
-For the dedicated Mac helper, the launch link adds `target=container` only when the server returns the fixed `helper_target=container`. The operator must configure the helper's fixed container destination first. Links cannot select a host, path or command. The source installation's default link omits the target.
+### Another route: transfer through the Mac helper and the CLI
+
+On a LAN server, where the browser is on another PC, the return cannot reach the container. Sign in on a Mac and transfer the registration. For the dedicated Mac helper, the launch link adds `target=container` only when the server returns the fixed `helper_target=container`. The operator must configure the helper's fixed container destination first. Links cannot select a host, path or command. The source installation's default link omits the target.
 
 For a generic operator workflow, verify the owner ID and create a public recipient in the Compose directory on the container host:
 

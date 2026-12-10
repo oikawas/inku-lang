@@ -145,6 +145,7 @@ export const ja: LangPack = {
 		chatgpt_refused: 'ChatGPTが要求を拒否しました。記述を見直してください。',
 		chatgpt_revocation_unconfirmed: 'ローカル接続は解除しました。ChatGPT側の解除は未確認です。ChatGPT設定で確認してください。',
 		chatgpt_cancelled: '接続操作を中止しました。',
+		chatgpt_attempt_busy: 'ChatGPTの認証が進行中です。完了するか、中止してから始めてください。',
 		chatgpt_account_changed: '前と違うアカウントです。新しい登録でサインインしてください。',
 		chatgpt_disconnect_in_settings: 'ChatGPT の設定で inku の接続を外せます。外した後のサインインは、新しい登録になります。'
 	} as Record<string, string>)[code] ?? 'ChatGPT でサインインの接続を確認してください。',

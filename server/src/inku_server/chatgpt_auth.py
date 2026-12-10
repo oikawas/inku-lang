@@ -15,7 +15,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import errno
 import http
+import ipaddress
 import secrets
 import socket
 import threading
@@ -26,6 +28,7 @@ from datetime import datetime
 import httpx
 import jwt
 
+from . import chatgpt_runtime
 from .chatgpt_runtime import check_owner, check_session, guarded
 from .chatgpt_store import ChatGPTError, CredentialStore
 from .verified_model_catalog import sign_in, sign_in_service
@@ -68,8 +71,13 @@ def flow_failure(todo: dict) -> ChatGPTError:
     return ChatGPTError(todo["code"], failure=todo.get("failure"), action=todo.get("action"))
 
 
+# A fixed callback port still held is tried again this many times, this far apart (about 1 s).
+CALLBACK_TRIES = 6
+CALLBACK_RETRY_SECONDS = 0.2
+
+
 class Callback:
-    """The sign-in's loopback listener: the next request head, and its answer."""
+    """The sign-in's callback listener: the next request head, and its answer."""
 
     def __init__(self, host_id: str | None):
         self.host_id = host_id
@@ -78,7 +86,27 @@ class Callback:
         self.reply: bytes | None = None
 
     def listen(self) -> dict:
-        self.server = socket.create_server(("127.0.0.1", 0))
+        # Without a fixed callback, the OS picks a loopback port. With one
+        # (INKU_CHATGPT_CALLBACK_PORT), that port on its bind address: a
+        # container publishes it on the PC's 127.0.0.1 under the same number.
+        startup = chatgpt_runtime._startup
+        port = startup.callback_port if startup else None
+        bind = startup.callback_bind if startup and port else "127.0.0.1"
+        family = socket.AF_INET6 if ipaddress.ip_address(bind).version == 6 else socket.AF_INET
+        # A fixed port is held by one sign-in at a time. One just stopped lets
+        # go within its accept wait (0.2 s), so a few tries cover it; past them,
+        # another sign-in holds it.
+        tries = CALLBACK_TRIES if port else 1
+        for attempt in range(tries):
+            try:
+                self.server = socket.create_server((bind, port or 0), family=family)
+                break
+            except OSError as error:
+                if not port or error.errno != errno.EADDRINUSE:
+                    raise
+                if attempt + 1 == tries:
+                    raise ChatGPTError("chatgpt_attempt_busy") from None
+                time.sleep(CALLBACK_RETRY_SECONDS)
         self.server.settimeout(0.2)
         return {"port": self.server.getsockname()[1]}
 
@@ -455,14 +483,19 @@ class AuthorizationAttempts:
 
     def _finish(self, attempt: dict, procedure: Procedure, callback: Callback) -> None:
         # The procedure settles the attempt as it ends (`on_end`); a stop names its own cause.
+        # The listener closes before that settling waits for the lock: a sign-in that
+        # begins holds the lock while it takes a fixed callback port this one lets go.
+        code = None
         try:
             asyncio.run(procedure.until())
         except ChatGPTError as error:
-            self._settle(attempt, error.code)
+            code = error.code
         except Exception:
-            self._settle(attempt, "chatgpt_auth_unavailable")
+            code = "chatgpt_auth_unavailable"
         finally:
             callback.close()
+        if code is not None:
+            self._settle(attempt, code)
 
     def _settle(self, attempt: dict, code: str | None) -> None:
         with self.lock:

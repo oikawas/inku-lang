@@ -1,7 +1,9 @@
 import type { ApiFetch } from '../../transport/api-fetch';
 
 export type ChatGPTProfile = { id: string; label: string; email: string; state: string; generation: number; scopes: string[] };
-export type ChatGPTState = { available: boolean; reason: string | null; self_hosted: boolean; active_profile_id: string | null; profiles: ChatGPTProfile[]; pending_registrations?: { id: string; client_id: string }[] };
+// `local_helper`: a sign-in goes through the Mac helper (a self-hosted Server without a fixed
+// callback port). With one, the Server receives the browser's return itself, as off a self-hosted one.
+export type ChatGPTState = { available: boolean; reason: string | null; self_hosted: boolean; local_helper?: boolean; active_profile_id: string | null; profiles: ChatGPTProfile[]; pending_registrations?: { id: string; client_id: string }[] };
 
 // What the settings show is the shared core's answer (Sign in with ChatGPT step 2,
 // 2026-11-14): this screen keeps only the words and the windows. There is one

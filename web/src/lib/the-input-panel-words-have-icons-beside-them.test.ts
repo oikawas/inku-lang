@@ -46,11 +46,15 @@ const NAMES = [
 	// the phone apps' controls and the lineage's kinds of change (2026-12-09-extra-v6): in the table, not yet drawn on any Web screen
 	'btn-filter', 'btn-filter-active', 'btn-more', 'btn-export', 'btn-presentation', 'btn-caption',
 	'change-reinterpretation', 'change-language', 'change-canvas-fit', 'change-chunk-move', 'change-render-engine',
-	'change-seed', 'change-renga', 'change-variation', 'change-origin', 'change-unknown'
+	'change-seed', 'change-renga', 'change-variation', 'change-origin', 'change-unknown',
+	// the saijiki's category headings (2026-12-10-saijiki-v2); tezawari and ji reuse menu-tool and menu-ground
+	'saijiki-katachi', 'saijiki-katamuki', 'saijiki-tsuranari', 'saijiki-omote', 'saijiki-sabaki', 'saijiki-kime',
+	'saijiki-iro', 'saijiki-yuragi', 'saijiki-basho', 'saijiki-ugoki', 'saijiki-jun', 'saijiki-wariai',
+	'saijiki-futosa', 'saijiki-ookisa', 'saijiki-kotei', 'saijiki-aida'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 105);
+	assert.equal(NAMES.length, 121);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });

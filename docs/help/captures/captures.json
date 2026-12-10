@@ -4,7 +4,7 @@
 		{
 			"platform": "web",
 			"screen": "home",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -17,12 +17,12 @@
 				"ja": "制作の画面",
 				"en": "The drawing screen"
 			},
-			"shotAt": "2026-12-10T14:24:16Z"
+			"shotAt": "2026-12-10T23:07:02Z"
 		},
 		{
 			"platform": "web",
 			"screen": "first-work-input",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -35,12 +35,12 @@
 				"ja": "「記述」の欄に題材の文を入れた画面",
 				"en": "The subject typed into Description"
 			},
-			"shotAt": "2026-12-10T14:24:21Z"
+			"shotAt": "2026-12-10T23:07:08Z"
 		},
 		{
 			"platform": "web",
 			"screen": "model-select",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -53,12 +53,12 @@
 				"ja": "「モデル選択」の窓",
 				"en": "The Model selection dialog"
 			},
-			"shotAt": "2026-12-10T14:24:24Z"
+			"shotAt": "2026-12-10T23:07:11Z"
 		},
 		{
 			"platform": "web",
 			"screen": "first-work-result",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -71,12 +71,12 @@
 				"ja": "描き終わった作品",
 				"en": "The finished work"
 			},
-			"shotAt": "2026-12-10T14:24:30Z"
+			"shotAt": "2026-12-10T23:07:16Z"
 		},
 		{
 			"platform": "web",
 			"screen": "refine-menu",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -89,12 +89,12 @@
 				"ja": "「推敲する」で開いた「作品編集」のメニュー",
 				"en": "The Edit the work menu opened with Refine"
 			},
-			"shotAt": "2026-12-10T14:24:31Z"
+			"shotAt": "2026-12-10T23:07:17Z"
 		},
 		{
 			"platform": "web",
 			"screen": "color-arrangement",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -107,12 +107,12 @@
 				"ja": "「配色を変える」の窓",
 				"en": "The Change the color arrangement dialog"
 			},
-			"shotAt": "2026-12-10T14:24:36Z"
+			"shotAt": "2026-12-10T23:07:23Z"
 		},
 		{
 			"platform": "web",
 			"screen": "export-menu",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -125,12 +125,12 @@
 				"ja": "「書き出す」のメニュー",
 				"en": "The Export menu"
 			},
-			"shotAt": "2026-12-10T14:24:42Z"
+			"shotAt": "2026-12-10T23:07:30Z"
 		},
 		{
 			"platform": "web",
 			"screen": "settings-chatgpt",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -143,12 +143,12 @@
 				"ja": "設定の「ChatGPT」",
 				"en": "The ChatGPT page of Settings"
 			},
-			"shotAt": "2026-12-10T14:27:14Z"
+			"shotAt": "2026-12-10T23:09:36Z"
 		},
 		{
 			"platform": "web",
 			"screen": "settings-models",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -161,12 +161,12 @@
 				"ja": "設定の「モデル設定」で OpenAI API Platform を選んだ画面",
 				"en": "OpenAI API Platform chosen in Models"
 			},
-			"shotAt": "2026-12-10T14:24:54Z"
+			"shotAt": "2026-12-10T23:07:37Z"
 		},
 		{
 			"platform": "web",
 			"screen": "settings-share-card",
-			"version": "2.15.567",
+			"version": "2.15.570",
 			"langs": [
 				"ja",
 				"en"
@@ -179,7 +179,7 @@
 				"ja": "設定の「ファイル保存」の「共有カード」",
 				"en": "Share card in File saving"
 			},
-			"shotAt": "2026-12-10T14:25:00Z"
+			"shotAt": "2026-12-10T23:07:43Z"
 		}
 	]
 }

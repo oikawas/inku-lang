@@ -565,6 +565,50 @@ private val S: InkuStrings
 /** The pill colour follows the category key, independently of its position. */
 internal fun saijikiGroupColor(key: String): Color = saijikiGroupColors.getValue(key)
 
+/**
+ * The icon beside each saijiki category's name (the author, 2026-12-10): the
+ * icon design data 2026-12-10-saijiki-v2 `category_mapping`, as Web
+ * `icons/saijikiCategoryIcons.ts` has it -- the core's 17 categories and the
+ * server's `aida`. `tezawari` and `ji` reuse the refine menu's `menu-tool` and
+ * `menu-ground`. A category not here keeps its heading without an icon; see
+ * [saijikiCategoryIcon].
+ */
+internal val SAIJIKI_CATEGORY_ICON: Map<String, String> = mapOf(
+    "katachi" to "saijiki-katachi",
+    "katamuki" to "saijiki-katamuki",
+    "tezawari" to "menu-tool",
+    "tsuranari" to "saijiki-tsuranari",
+    "omote" to "saijiki-omote",
+    "sabaki" to "saijiki-sabaki",
+    "kime" to "saijiki-kime",
+    "ji" to "menu-ground",
+    "iro" to "saijiki-iro",
+    "yuragi" to "saijiki-yuragi",
+    "basho" to "saijiki-basho",
+    "ugoki" to "saijiki-ugoki",
+    "jun" to "saijiki-jun",
+    "wariai" to "saijiki-wariai",
+    "futosa" to "saijiki-futosa",
+    "ookisa" to "saijiki-ookisa",
+    "kotei" to "saijiki-kotei",
+    "aida" to "saijiki-aida",
+)
+
+internal fun saijikiCategoryIcon(key: String): String? = SAIJIKI_CATEGORY_ICON[key]
+
+/** A saijiki category's heading: its icon, if the table has one, on the left of the words. */
+@Composable
+private fun SaijikiCategoryHeading(key: String, text: String) {
+    val icon = saijikiCategoryIcon(key)
+    if (icon == null) {
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        IconBeside(icon) {
+            Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable
 fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val state by viewModel.state.collectAsState()
@@ -1474,10 +1518,9 @@ private fun DdlVocabularyBar(
                         Text(bundle.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         bundle.groups.forEach { group ->
                             Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                                Text(
+                                SaijikiCategoryHeading(
+                                    group.key,
                                     if (selectedWord?.group?.label == group.label) S.groupAlternatives(group.label) else group.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
                                     group.words.forEach { word ->
@@ -2077,7 +2120,7 @@ private fun SaijikiPanel(state: InkuUiState, viewModel: InkuViewModel) {
             Text(S.saijikiTapNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             saijikiGroups(uiLanguage).forEach { group ->
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                    Text("${group.label} / ${group.en}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SaijikiCategoryHeading(group.key, "${group.label} / ${group.en}")
                     WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
                         group.words.forEach { word ->
                             MiniPill(word, onClick = {

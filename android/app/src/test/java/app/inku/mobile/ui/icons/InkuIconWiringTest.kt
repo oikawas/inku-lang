@@ -2,10 +2,13 @@ package app.inku.mobile.ui.icons
 
 import app.inku.mobile.data.db.productFile
 import app.inku.mobile.data.model.DerivationKindRegistry
+import app.inku.mobile.pipeline.SaijikiGenerated
 import app.inku.mobile.ui.DERIVATION_KIND_ICON
+import app.inku.mobile.ui.SAIJIKI_CATEGORY_ICON
 import app.inku.mobile.ui.derivationKindIcon
 import app.inku.mobile.ui.i18n.InkuStringsEn
 import app.inku.mobile.ui.i18n.InkuStringsJa
+import app.inku.mobile.ui.saijikiCategoryIcon
 import app.inku.mobile.ui.SettingsPane
 import app.inku.mobile.ui.WORK_CONDITION_ICON
 import app.inku.mobile.ui.settingsPaneIcon
@@ -192,11 +195,38 @@ class InkuIconWiringTest {
         assertFalse(sheet.contains("subtitle = edge.derivationKind"))
     }
 
+    /**
+     * The saijiki's category headings (the author, 2026-12-10): the design data
+     * 2026-12-10-saijiki-v2 `category_mapping`, 18 categories, each drawing a
+     * 16 shape the table has; both lists draw the heading through one place.
+     */
+    @Test fun everySaijikiCategoryHeadingHasItsIcon() {
+        assertEquals(
+            mapOf(
+                "katachi" to "saijiki-katachi", "katamuki" to "saijiki-katamuki", "tezawari" to "menu-tool",
+                "tsuranari" to "saijiki-tsuranari", "omote" to "saijiki-omote", "sabaki" to "saijiki-sabaki",
+                "kime" to "saijiki-kime", "ji" to "menu-ground", "iro" to "saijiki-iro", "yuragi" to "saijiki-yuragi",
+                "basho" to "saijiki-basho", "ugoki" to "saijiki-ugoki", "jun" to "saijiki-jun", "wariai" to "saijiki-wariai",
+                "futosa" to "saijiki-futosa", "ookisa" to "saijiki-ookisa", "kotei" to "saijiki-kotei", "aida" to "saijiki-aida",
+            ),
+            SAIJIKI_CATEGORY_ICON,
+        )
+        val icons16 = JSONObject(File(checkNotNull(System.getProperty("inku.icons"))).readText()).getJSONObject("icons16")
+        SAIJIKI_CATEGORY_ICON.values.forEach { assertTrue(it, icons16.has(it)) }
+        // Every category Android lists, aida among them, has its icon; an unknown one has none.
+        assertEquals(SAIJIKI_CATEGORY_ICON.keys, SaijikiGenerated.CATEGORIES.map { it.key }.toSet())
+        assertEquals(null, saijikiCategoryIcon("a_category_from_a_newer_server"))
+        val heading = body(app, "private fun SaijikiCategoryHeading(", "\n}\n")
+        assertTrue(heading.contains("IconBeside(icon)"))
+        assertTrue(body(app, "private fun DdlVocabularyBar(", "\n}\n").contains("SaijikiCategoryHeading(\n"))
+        assertTrue(body(app, "private fun SaijikiPanel(", "\n}\n").contains("SaijikiCategoryHeading(group.key, "))
+    }
+
     /** Every icon name the screens pass is one the table has. */
     @Test fun everyNameUsedIsInTheTable() {
         val root = productFile("android/app/src/main/java/app/inku/mobile/ui")
         val literal = Regex(""""([a-z]+(?:-[a-z0-9]+)+)"""")
-        val prefixes = listOf("tab-", "label-", "btn-", "menu-", "lib-", "set-", "rail-", "history-", "nav-", "route-", "drawing-", "color-catalog", "lift-", "svg-", "change-")
+        val prefixes = listOf("tab-", "label-", "btn-", "menu-", "lib-", "set-", "rail-", "history-", "nav-", "route-", "drawing-", "color-catalog", "lift-", "svg-", "change-", "saijiki-")
         val used = root.walkTopDown().filter { it.extension == "kt" && it.name != "InkuIcon.kt" }.flatMap { file ->
             file.readLines().filter { line -> listOf("InkuIcon", "IconBeside", "icon", "Icon(", " -> \"", " to \"").any(line::contains) }
                 .flatMap { line -> literal.findAll(line).map { it.groupValues[1] } }

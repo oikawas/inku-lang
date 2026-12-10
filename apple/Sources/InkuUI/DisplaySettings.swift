@@ -326,3 +326,10 @@ private actor DisplayPreferencesFileWriter {
         }
     }
 }
+
+extension DisplaySettings {
+    /// Web `pngTemplateDescription(template, t().pngYAxisDescription)`: an automatic description in the display language.
+    func pngTemplateDescription(_ template: ExportTemplate) -> String {
+        template.pngDescription { webCopyFormat("pngYAxisDescription", "PNG / Y軸 %@px", $0) }
+    }
+}

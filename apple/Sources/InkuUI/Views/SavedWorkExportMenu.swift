@@ -44,7 +44,7 @@ struct SavedWorkExportMenu: View {
                 Section("PNG") {
                     ForEach(model.display.preferences.savedPNGTemplates) { template in
                         Button(template.name + "　\(template.pixelHeight)px") { onAction("export-png:\(template.pixelHeight)") }
-                            .help(template.description)
+                            .help(model.display.pngTemplateDescription(template))
                     }
                 }
                 Button(copy("historyCardExport", "共有カード")) { onAction("export-format:shareCard") }

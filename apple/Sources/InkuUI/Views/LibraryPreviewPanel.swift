@@ -106,7 +106,7 @@ struct LibraryPreviewPanel: View {
             Section("PNG") {
                 ForEach(model.display.preferences.savedPNGTemplates) { template in
                     Button(template.name + "　\(template.pixelHeight)px") { onWorkAction(work, "export-png:\(template.pixelHeight)") }
-                        .help(template.description)
+                        .help(display.pngTemplateDescription(template))
                 }
             }
             Button(display.localized("共有カード")) { onWorkAction(work, "export-format:shareCard") }

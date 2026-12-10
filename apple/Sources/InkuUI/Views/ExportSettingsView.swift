@@ -90,7 +90,8 @@ struct ExportSettingsView: View {
                 ForEach($templates) { $template in
                     VStack(alignment: .leading, spacing: 8) {
                         TextField(model.display.webCopy("settingsExportTemplateName", "テンプレート名"), text: $template.name)
-                        TextField(model.display.webCopy("settingsExportTemplateDescription", "説明"), text: $template.description)
+                        TextField(model.display.webCopy("settingsExportTemplateDescription", "説明"), text: descriptionField($template),
+                                  prompt: Text(model.display.webCopyFormat("pngYAxisDescription", "PNG / Y軸 %@px", template.pixelHeight)))
                         TextField(model.display.webCopy("settingsExportTemplateHeight", "Y軸の高さ"), value: $template.pixelHeight, format: .number)
                         HStack {
                             if templateIsDirty(template) {
@@ -223,6 +224,15 @@ struct ExportSettingsView: View {
         }
     }
 
+    /// Web `descriptionField`: an automatic description is not words to edit, so the field stays empty and its
+    /// placeholder shows it in the display language for the height being typed.
+    private func descriptionField(_ template: Binding<ExportTemplate>) -> Binding<String> {
+        Binding(get: {
+            let value = template.wrappedValue
+            let saved = savedTemplates.first(where: { $0.id == value.id && $0.description == value.description }) ?? value
+            return ExportTemplate.isAutoPNGDescription(saved.description, pixelHeight: saved.pixelHeight) ? "" : value.description
+        }, set: { template.wrappedValue.description = $0 })
+    }
     private func templateIsDirty(_ template: ExportTemplate) -> Bool {
         savedTemplates.first(where: { $0.id == template.id }) != template
     }
@@ -234,7 +244,7 @@ struct ExportSettingsView: View {
         if let validation = templateValidation(template) { templateError = validation; return }
         var next = ExportTemplate.normalized(model.display.preferences.exportTemplates)
         guard let index = next.firstIndex(where: { $0.id == template.id }) else { return }
-        next[index] = template
+        next[index] = next[index].edited(to: template)
         writeTemplates(next, savedID: template.id)
     }
     private func resetTemplate(_ id: String) {

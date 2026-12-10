@@ -206,7 +206,7 @@ enum InkuIconName: String, CaseIterable, Sendable {
         case .railSettings: #"<path d="M6.8 3h2.4l.4 1.3a3.8 3.8 0 0 1 1.1.6l1.3-.5 1.2 2.1-1 .9a3.8 3.8 0 0 1 0 1.2l1 .9-1.2 2.1-1.3-.5a3.8 3.8 0 0 1-1.1.6l-.4 1.3H6.8l-.4-1.3a3.8 3.8 0 0 1-1.1-.6l-1.3.5-1.2-2.1 1-.9a3.8 3.8 0 0 1 0-1.2l-1-.9 1.2-2.1 1.3.5a3.8 3.8 0 0 1 1.1-.6Z" /><circle cx="8" cy="8" r="1.8" />"#
         case .railThemeLight: #"<circle cx="8" cy="8" r="2.6" fill="currentColor" stroke="none" /><path d="M8 2.6v1.4M8 12v1.4M2.6 8H4M12 8h1.4M4.2 4.2l1 1M10.8 10.8l1 1M11.8 4.2l-1 1M5.2 10.8l-1 1" />"#
         case .railThemeDark: #"<path d="M12.7 9.3A4.8 4.8 0 0 1 6.7 3.3a4.8 4.8 0 1 0 6 6Z" />"#
-        case .railHelp: #"<path d="M4.25 2.8h7.4a1.2 1.2 0 0 1 1.2 1.2v8.0a1.2 1.2 0 0 1-1.2 1.2h-7.4a1.1 1.1 0 0 1-1.1-1.1V3.9a1.1 1.1 0 0 1 1.1-1.1Z" /><path d="M5.65 2.8v10.4" opacity="0.55" /><path d="M8.65 2.8v4.2l1.2-1.0 1.2 1.0V2.8" />"#
+        case .railHelp: #"<circle cx="8" cy="8" r="5.0" /><path d="M6.6 6.4a1.5 1.5 0 0 1 2.8.6c0 1.0-1.4 1.2-1.4 2.1" /><circle cx="8.0" cy="11.1" r="0.8" fill="currentColor" stroke="none" />"#
         case .historyExpand: #"<rect x="2.5" y="3" width="11" height="10" rx="1.4" /><path d="M2.5 10.5h11" /><path d="M6.3 7.6L8 5.8l1.7 1.8" />"#
         case .historyCollapse: #"<rect x="2.5" y="3" width="11" height="10" rx="1.4" /><path d="M2.5 9.2h11" /><path d="M6.3 5.5L8 7.2l1.7-1.7" />"#
         case .btnChooseImage: #"<path d="M12.5 8.5V4a1.2 1.2 0 0 0-1.2-1.2H3.7A1.2 1.2 0 0 0 2.5 4v7.6a1.2 1.2 0 0 0 1.2 1.2h4.8" /><path d="M2.8 10.6l2.6-2.6 2 2 1.2-1.2" /><circle cx="5.2" cy="5.6" r="0.85" fill="currentColor" stroke="none" /><path d="M11.7 9.6v3.6M9.9 11.4h3.6" />"#

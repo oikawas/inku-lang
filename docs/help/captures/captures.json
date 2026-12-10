@@ -1,4 +1,185 @@
 {
 	"about": "Screen captures used by the help. One entry per platform and screen: the app version it was shot on, the languages shot, the pages that show it, the capture script's step, and the alternative text. The picture is captures/<platform>/<screen>.<lang>.png. A screen without an entry is shown as text only.",
-	"captures": []
+	"captures": [
+		{
+			"platform": "web",
+			"screen": "home",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "home",
+			"alt": {
+				"ja": "制作の画面",
+				"en": "The drawing screen"
+			},
+			"shotAt": "2026-12-10T14:24:16Z"
+		},
+		{
+			"platform": "web",
+			"screen": "first-work-input",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "first-work-input",
+			"alt": {
+				"ja": "「記述」の欄に題材の文を入れた画面",
+				"en": "The subject typed into Description"
+			},
+			"shotAt": "2026-12-10T14:24:21Z"
+		},
+		{
+			"platform": "web",
+			"screen": "model-select",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "model-select",
+			"alt": {
+				"ja": "「モデル選択」の窓",
+				"en": "The Model selection dialog"
+			},
+			"shotAt": "2026-12-10T14:24:24Z"
+		},
+		{
+			"platform": "web",
+			"screen": "first-work-result",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "first-work-result",
+			"alt": {
+				"ja": "描き終わった作品",
+				"en": "The finished work"
+			},
+			"shotAt": "2026-12-10T14:24:30Z"
+		},
+		{
+			"platform": "web",
+			"screen": "refine-menu",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "refine-menu",
+			"alt": {
+				"ja": "「推敲する」で開いた「作品編集」のメニュー",
+				"en": "The Edit the work menu opened with Refine"
+			},
+			"shotAt": "2026-12-10T14:24:31Z"
+		},
+		{
+			"platform": "web",
+			"screen": "color-arrangement",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "color-arrangement",
+			"alt": {
+				"ja": "「配色を変える」の窓",
+				"en": "The Change the color arrangement dialog"
+			},
+			"shotAt": "2026-12-10T14:24:36Z"
+		},
+		{
+			"platform": "web",
+			"screen": "export-menu",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "export-menu",
+			"alt": {
+				"ja": "「書き出す」のメニュー",
+				"en": "The Export menu"
+			},
+			"shotAt": "2026-12-10T14:24:42Z"
+		},
+		{
+			"platform": "web",
+			"screen": "settings-chatgpt",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "settings-chatgpt",
+			"alt": {
+				"ja": "設定の「ChatGPT」",
+				"en": "The ChatGPT page of Settings"
+			},
+			"shotAt": "2026-12-10T14:27:14Z"
+		},
+		{
+			"platform": "web",
+			"screen": "settings-models",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "settings-models",
+			"alt": {
+				"ja": "設定の「モデル設定」で OpenAI API Platform を選んだ画面",
+				"en": "OpenAI API Platform chosen in Models"
+			},
+			"shotAt": "2026-12-10T14:24:54Z"
+		},
+		{
+			"platform": "web",
+			"screen": "settings-share-card",
+			"version": "2.15.567",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "settings-share-card",
+			"alt": {
+				"ja": "設定の「ファイル保存」の「共有カード」",
+				"en": "Share card in File saving"
+			},
+			"shotAt": "2026-12-10T14:25:00Z"
+		}
+	]
 }

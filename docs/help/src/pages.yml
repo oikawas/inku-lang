@@ -1,0 +1,41 @@
+# The pages of the user help and the sections each shows, in order.
+# A section "<folder>/<name>" is src/<folder>/<lang>/<name>.md, written in every language.
+# Read by tools/build.mjs, which accepts only block mappings, block lists,
+# plain or quoted values and # comments.
+
+platforms:
+  - id: web
+    status: ready
+    name:
+      ja: Web 版
+      en: Web
+  - id: macos
+    status: soon
+    name:
+      ja: macOS
+      en: macOS
+  - id: ios
+    status: soon
+    name:
+      ja: iPhone・iPad
+      en: iPhone and iPad
+  - id: android
+    status: soon
+    name:
+      ja: Android
+      en: Android
+
+pages:
+  - id: web
+    platform: web
+    title:
+      ja: inku-lang の使い方（Web 版）
+      en: Getting started with inku-lang (Web)
+    sections:
+      - web/requirements
+      - web/setup
+      - web/providers
+      - web/first-work
+      - web/refine
+      - web/share
+      - shared/next

@@ -1,0 +1,384 @@
+/* The one stylesheet of the user help. Dark by default, the Web app's dark theme tokens;
+   prefers-color-scheme: light switches to the app's light tokens. No web fonts, no scripts. */
+
+:root {
+	color-scheme: dark;
+	--bg: #171716;
+	--bg2: #20201f;
+	--panel: #242321;
+	--fg: #eee9df;
+	--fg2: #c8c0b3;
+	--fg3: #90877a;
+	--accent: #9ab7dc;
+	--accent-light: #253246;
+	--border: #38342f;
+	--border2: #514b43;
+	--warn: #e2bf82;
+	--warn-bg: rgba(188, 139, 62, 0.14);
+	--tip: #a7d88e;
+	--tip-bg: rgba(89, 142, 65, 0.14);
+	--r: 4px;
+}
+
+@media (prefers-color-scheme: light) {
+	:root {
+		color-scheme: light;
+		--bg: #f5f3ef;
+		--bg2: #eceae4;
+		--panel: #ffffff;
+		--fg: #1a1917;
+		--fg2: #5a5751;
+		--fg3: #78746e;
+		--accent: #2a4a72;
+		--accent-light: #e8eef5;
+		--border: #d4d0c8;
+		--border2: #c4c0b8;
+		--warn: #7a5410;
+		--warn-bg: #fbf3e2;
+		--tip: #3d6b28;
+		--tip-bg: #eef6e8;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'Meiryo', 'Segoe UI', sans-serif;
+	font-size: 16px;
+	line-height: 1.8;
+	overflow-wrap: anywhere;
+}
+
+a {
+	color: var(--accent);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 2px;
+}
+a:hover {
+	text-decoration-thickness: 2px;
+}
+a:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+.site-header {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 20px;
+	background: var(--bg);
+	border-bottom: 1px solid var(--border);
+}
+.brand {
+	color: var(--fg);
+	font-weight: 300;
+	font-size: 17px;
+	letter-spacing: 0.02em;
+	text-decoration: none;
+}
+.brand span {
+	margin-left: 6px;
+	color: var(--fg2);
+	font-size: 14px;
+}
+.lang-switch a {
+	display: inline-block;
+	padding: 3px 10px;
+	border: 1px solid var(--border2);
+	border-radius: var(--r);
+	background: var(--panel);
+	color: var(--fg2);
+	font-size: 13px;
+	text-decoration: none;
+}
+.lang-switch a:hover {
+	color: var(--fg);
+	background: var(--bg2);
+}
+
+main {
+	max-width: 760px;
+	margin: 0 auto;
+	padding: 28px 20px 48px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+	line-height: 1.4;
+	font-weight: 600;
+	scroll-margin-top: 64px;
+}
+h1 {
+	margin: 0 0 8px;
+	font-size: 28px;
+	font-weight: 400;
+}
+h1 .sub {
+	display: block;
+	margin-top: 4px;
+	color: var(--fg2);
+	font-size: 17px;
+}
+section h2 {
+	margin: 48px 0 12px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--border);
+	font-size: 22px;
+}
+h3 {
+	margin: 28px 0 8px;
+	font-size: 18px;
+}
+h4 {
+	margin: 20px 0 6px;
+	font-size: 16px;
+	color: var(--fg2);
+}
+p {
+	margin: 10px 0;
+}
+strong {
+	color: var(--fg);
+	font-weight: 600;
+}
+
+.screens-version {
+	margin: 0 0 16px;
+	color: var(--fg3);
+	font-size: 14px;
+}
+
+.toc {
+	margin: 20px 0 8px;
+	padding: 12px 18px;
+	border: 1px solid var(--border);
+	border-radius: var(--r);
+	background: var(--panel);
+}
+.toc h2 {
+	margin: 0 0 4px;
+	font-size: 14px;
+	color: var(--fg2);
+	font-weight: 600;
+}
+.toc ol {
+	margin: 0;
+	padding-left: 1.6em;
+}
+
+ul,
+ol {
+	margin: 10px 0;
+	padding-left: 1.6em;
+}
+li {
+	margin: 4px 0;
+}
+li > p {
+	margin: 4px 0;
+}
+li > ul,
+li > ol {
+	margin: 4px 0;
+}
+
+code {
+	padding: 1px 5px;
+	border: 1px solid var(--border);
+	border-radius: 3px;
+	background: var(--bg2);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.88em;
+	overflow-wrap: anywhere;
+}
+pre {
+	margin: 12px 0;
+	padding: 12px 14px;
+	border: 1px solid var(--border);
+	border-radius: var(--r);
+	background: var(--panel);
+	overflow-x: auto;
+	line-height: 1.55;
+}
+pre code {
+	padding: 0;
+	border: 0;
+	background: none;
+	font-size: 14px;
+	white-space: pre;
+	overflow-wrap: normal;
+}
+
+.table-wrap {
+	margin: 12px 0;
+	overflow-x: auto;
+}
+table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 15px;
+}
+th,
+td {
+	padding: 8px 10px;
+	border: 1px solid var(--border);
+	text-align: left;
+	vertical-align: top;
+}
+th {
+	background: var(--bg2);
+	font-weight: 600;
+}
+td {
+	background: var(--panel);
+}
+
+.callout {
+	margin: 14px 0;
+	padding: 10px 14px;
+	border: 1px solid var(--border);
+	border-left: 4px solid var(--accent);
+	border-radius: var(--r);
+	background: var(--accent-light);
+}
+.callout-warn {
+	border-left-color: var(--warn);
+	background: var(--warn-bg);
+}
+.callout-tip {
+	border-left-color: var(--tip);
+	background: var(--tip-bg);
+}
+.callout > :last-child {
+	margin-bottom: 0;
+}
+.callout-label {
+	margin: 0 0 2px;
+	font-weight: 600;
+	font-size: 14px;
+}
+.callout-warn .callout-label {
+	color: var(--warn);
+}
+.callout-tip .callout-label {
+	color: var(--tip);
+}
+
+.capture {
+	margin: 16px 0;
+}
+.capture img,
+main img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	border: 1px solid var(--border2);
+	border-radius: var(--r);
+}
+
+.site-footer {
+	max-width: 760px;
+	margin: 0 auto;
+	padding: 16px 20px 32px;
+	border-top: 1px solid var(--border);
+	color: var(--fg3);
+	font-size: 13px;
+}
+
+/* the entry page */
+.platforms {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 12px;
+	margin: 24px 0;
+	padding: 0;
+	list-style: none;
+}
+.platform {
+	margin: 0;
+	padding: 14px 16px;
+	border: 1px solid var(--border2);
+	border-radius: var(--r);
+	background: var(--panel);
+}
+.platform h2 {
+	margin: 0 0 10px;
+	font-size: 18px;
+}
+.platform h2 .sub {
+	color: var(--fg3);
+	font-size: 14px;
+	font-weight: 400;
+}
+.platform .choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+}
+.platform .choices a {
+	padding: 4px 12px;
+	border: 1px solid var(--border2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	color: var(--fg);
+	text-decoration: none;
+}
+.platform .choices a:hover {
+	border-color: var(--accent);
+}
+.platform.is-soon {
+	border-style: dashed;
+	background: transparent;
+}
+.platform .soon {
+	margin: 0;
+	color: var(--fg3);
+	font-size: 14px;
+}
+
+@media (max-width: 560px) {
+	body {
+		font-size: 15px;
+	}
+	main {
+		padding: 20px 14px 40px;
+	}
+	.site-header {
+		padding: 8px 14px;
+	}
+	h1 {
+		font-size: 23px;
+	}
+	section h2 {
+		font-size: 19px;
+	}
+	pre code {
+		font-size: 13px;
+	}
+	th,
+	td {
+		padding: 6px 8px;
+	}
+}

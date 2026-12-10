@@ -1,0 +1,298 @@
+// Run with: node --test docs/help/tools
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+	HELP_DIR,
+	LANGS,
+	REPO_ROOT,
+	HelpError,
+	build,
+	loadPages,
+	makeUiResolver,
+	parseYamlSubset,
+	render,
+	renderSection,
+	sectionFile
+} from './build.mjs';
+
+const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `inku-help-${name}-`));
+const SRC = path.join(HELP_DIR, 'src');
+const mdFiles = () =>
+	fs
+		.readdirSync(SRC, { recursive: true })
+		.filter((f) => f.endsWith('.md'))
+		.map((f) => path.join(SRC, f));
+
+function section(text, extra = {}) {
+	return renderSection(text, {
+		file: 'test.md',
+		id: 's',
+		lang: 'ja',
+		ui: makeUiResolver(REPO_ROOT),
+		capture: () => '',
+		asset: () => {},
+		assetHref: (s) => s,
+		readInclude: () => ({ file: 'fragment.md', text: 'a fragment' }),
+		...extra
+	});
+}
+
+const built = (() => {
+	const out = tmp('out');
+	const result = build({ outDir: out });
+	return { out, result };
+})();
+
+test('every {{ui:...}} key in every source file resolves in both languages', () => {
+	const ui = makeUiResolver(REPO_ROOT);
+	let count = 0;
+	for (const file of mdFiles()) {
+		const lang = path.basename(path.dirname(file));
+		assert.ok(LANGS.includes(lang), `${file} is not under a language folder`);
+		for (const m of fs.readFileSync(file, 'utf8').matchAll(/\{\{ui:([a-z]+):([^{}]+)\}\}/g)) {
+			const value = ui(m[1], m[2], lang, file);
+			assert.equal(typeof value, 'string');
+			assert.ok(value.length > 0, `${m[0]} is empty in ${lang}`);
+			count++;
+		}
+	}
+	assert.ok(count > 40, `only ${count} screen words were found`);
+});
+
+test('every section in pages.yml exists in every language, and every source file is used', () => {
+	const { pages } = loadPages();
+	const used = new Set();
+	for (const page of pages)
+		for (const s of page.sections)
+			for (const lang of LANGS) {
+				const file = sectionFile(HELP_DIR, s, lang);
+				assert.ok(fs.existsSync(file), `${s} is missing in ${lang}`);
+				used.add(file);
+			}
+	for (const r of built.result.rendered) for (const s of r.sections) for (const ref of s.includes) used.add(sectionFile(HELP_DIR, ref, r.lang));
+	assert.deepEqual(mdFiles().filter((f) => !used.has(f)), [], 'source files that no page uses');
+});
+
+test('Japanese and English pages have the same sections, headings, captures and fragments', () => {
+	for (const page of built.result.pages) {
+		const [ja, en] = LANGS.map((lang) => built.result.rendered.find((r) => r.page === page.id && r.lang === lang));
+		assert.equal(ja.sections.length, en.sections.length);
+		ja.sections.forEach((s, k) => {
+			const t = en.sections[k];
+			assert.equal(s.id, t.id);
+			assert.deepEqual(s.headings.map((h) => `${h.level}:${h.id}`), t.headings.map((h) => `${h.level}:${h.id}`), `headings of ${s.id}`);
+			assert.deepEqual(s.captures, t.captures, `captures of ${s.id}`);
+			assert.deepEqual(s.includes, t.includes, `fragments of ${s.id}`);
+		});
+	}
+});
+
+function htmlFiles(dir) {
+	return fs
+		.readdirSync(dir, { recursive: true })
+		.filter((f) => f.endsWith('.html'))
+		.map((f) => path.join(dir, f));
+}
+
+test('the built pages link to nothing missing: pages, images, stylesheet and in-page anchors', () => {
+	const files = htmlFiles(built.out);
+	assert.deepEqual(
+		files.map((f) => path.relative(built.out, f)).sort(),
+		['en/web.html', 'index.html', 'ja/web.html']
+	);
+	for (const file of files) {
+		const html = fs.readFileSync(file, 'utf8');
+		const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+		for (const m of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+			const target = m[1].replace(/&amp;/g, '&');
+			if (/^https:\/\/|^http:\/\/localhost/.test(target)) continue;
+			if (target.startsWith('#')) {
+				assert.ok(ids.has(target.slice(1)), `${path.relative(built.out, file)}: ${target} has no target`);
+				continue;
+			}
+			assert.doesNotMatch(target, /^[a-z]+:/, `${file}: unexpected scheme in ${target}`);
+			const resolved = path.resolve(path.dirname(file), target.split('#')[0]);
+			assert.ok(fs.existsSync(resolved), `${path.relative(built.out, file)}: ${target} is missing`);
+		}
+	}
+});
+
+test('the Japanese and English pages link to each other, and the entry page to both', () => {
+	const ja = fs.readFileSync(path.join(built.out, 'ja/web.html'), 'utf8');
+	const en = fs.readFileSync(path.join(built.out, 'en/web.html'), 'utf8');
+	const index = fs.readFileSync(path.join(built.out, 'index.html'), 'utf8');
+	assert.match(ja, /<html lang="ja">/);
+	assert.match(en, /<html lang="en">/);
+	assert.match(ja, /href="\.\.\/en\/web\.html" hreflang="en"/);
+	assert.match(en, /href="\.\.\/ja\/web\.html" hreflang="ja"/);
+	assert.match(index, /href="ja\/web\.html"/);
+	assert.match(index, /href="en\/web\.html"/);
+	// macOS, iOS and Android are listed as coming soon, with no page yet.
+	assert.equal((index.match(/準備中/g) || []).length, 3);
+});
+
+test('the pages load nothing from outside and carry no script', () => {
+	for (const file of [...htmlFiles(built.out), path.join(built.out, 'help.css')]) {
+		const text = fs.readFileSync(file, 'utf8');
+		assert.doesNotMatch(text, /<script|<iframe|@import|url\(\s*['"]?https?:/i, file);
+		assert.doesNotMatch(text, /<(?:link|img)[^>]+(?:href|src)="https?:/i, file);
+	}
+	const css = fs.readFileSync(path.join(built.out, 'help.css'), 'utf8');
+	assert.match(css, /:root \{\s*color-scheme: dark;/);
+	assert.match(css, /@media \(prefers-color-scheme: light\)/);
+});
+
+test('without pictures in the ledger the page shows no picture and no version line', () => {
+	const ja = fs.readFileSync(path.join(built.out, 'ja/web.html'), 'utf8');
+	assert.doesNotMatch(ja, /<img|screens-version/);
+	assert.ok(built.result.rendered.every((r) => r.versions.length === 0));
+	assert.ok(built.result.rendered.some((r) => r.sections.some((s) => s.captures.length)), 'the sections mark where pictures go');
+});
+
+test('a picture in the ledger is shown in its language with the version it was shot on', () => {
+	const helpDir = tmp('captures');
+	fs.cpSync(HELP_DIR, helpDir, { recursive: true });
+	fs.mkdirSync(path.join(helpDir, 'captures/web'), { recursive: true });
+	fs.writeFileSync(path.join(helpDir, 'captures/web/home.ja.png'), 'png');
+	const ledger = {
+		captures: [{ platform: 'web', screen: 'home', version: '2.15.600', langs: ['ja'], pages: ['web'], procedure: 'home', alt: { ja: '制作の画面' } }]
+	};
+	fs.writeFileSync(path.join(helpDir, 'captures/captures.json'), JSON.stringify(ledger));
+	const out = tmp('captures-out');
+	build({ outDir: out, helpDir });
+	const ja = fs.readFileSync(path.join(out, 'ja/web.html'), 'utf8');
+	const en = fs.readFileSync(path.join(out, 'en/web.html'), 'utf8');
+	assert.match(ja, /<img src="\.\.\/captures\/web\/home\.ja\.png" alt="制作の画面"/);
+	assert.match(ja, /<p class="screens-version">v2\.15\.600 の画面<\/p>/);
+	assert.doesNotMatch(en, /<img|screens-version/);
+	assert.ok(fs.existsSync(path.join(out, 'captures/web/home.ja.png')));
+
+	fs.rmSync(path.join(helpDir, 'captures/web/home.ja.png'));
+	assert.throws(() => render({ helpDir }), /home\.ja\.png is missing/);
+});
+
+test('Markdown outside the supported set stops the build', () => {
+	const bad = [
+		['## s\n\n*single emphasis*', /single \* emphasis/],
+		['## s\n\n<b>raw</b>', /raw HTML/],
+		['## s\n\nsee <https://example.com>', /raw HTML and <autolinks>/],
+		['## s\n\n---', /horizontal rules/],
+		['## s\n\nTitle\n===', /horizontal rules and underlined headings/],
+		['## s\n\n    indented code', /indented/],
+		['## s\n\n##### deep', /level 5 headings/],
+		['## s\n\n# top', /level 1 headings/],
+		['## s\n\n## twice', /only one "## " heading/],
+		['plain first', /starts with one "## " heading/],
+		['## s\n\n[a](../SETUP.md)', /not allowed/],
+		['## s\n\n[a](http://example.com)', /not allowed/],
+		['## s\n\n> quoted text', /callout/],
+		['## s\n\n> **Warning** text', /callout/],
+		['## s\n\n```sh\nunclosed', /unclosed ``` fence/],
+		['## s\n\n- item\ncontinued', /continuation line/],
+		['## s\n\n| a | b |\n| c | d |', /second row of a table/],
+		['## s\n\n| a | b |\n| --- | --- |\n| c |', /1 cells/],
+		['## s\n\ntext {{capture:home}}', /not a supported placeholder/],
+		['## s\n\n{{unknown:x}}', /not a supported placeholder/],
+		['## s\n\n`{{ui:web:submitBtn}}`', /inside a code span/],
+		['## s\n\n```\n{{ui:web:submitBtn}}\n```', /inside a code fence/],
+		['## s\n\n[jump](#nowhere)', null],
+		['## s\n\n![](assets/x.png)', /no alternative text/],
+		['## s\n\n![x](https://example.com/x.png)', /must be a file under docs\/help\/assets/],
+		['## s\n\nan \\* escape', /backslash escapes/]
+	];
+	for (const [text, pattern] of bad) {
+		if (pattern === null) {
+			// An anchor is checked against the whole page, not the section.
+			const r = section(text);
+			assert.deepEqual(r.anchors.map((a) => a.target), ['nowhere']);
+			continue;
+		}
+		assert.throws(() => section(text), (e) => e instanceof HelpError && pattern.test(e.message), `${JSON.stringify(text)} should fail with ${pattern}`);
+	}
+	assert.throws(
+		() => section('## s\n\n{{include:shared/x}}', { readInclude: () => ({ file: 'f.md', text: '## heading' }) }),
+		/has no "## " heading/
+	);
+	assert.throws(
+		() => section('## s\n\n{{include:shared/x}}', { readInclude: () => ({ file: 'f.md', text: '{{include:shared/y}}' }) }),
+		/may not include another/
+	);
+});
+
+test('the supported Markdown renders', () => {
+	const r = section(
+		[
+			'## 題 {{ui:web:submitBtn}}',
+			'',
+			'本文の **太字** と `code` と [リンク](https://example.com) と 「{{ui:web:settingsButton}}」。',
+			'',
+			'1. 一',
+			'2. 二',
+			'   - 入れ子',
+			'',
+			'   ```sh',
+			'   echo hi',
+			'   ```',
+			'',
+			'| 列 | 列 |',
+			'| --- | :---: |',
+			'| a | b |',
+			'',
+			'> **注意**',
+			'> 気を付ける。',
+			'',
+			'### 小見出し',
+			'',
+			'{{include:shared/x}}'
+		].join('\n')
+	);
+	assert.match(r.html, /<h2 id="s">題 描画する<\/h2>/);
+	assert.match(r.html, /<strong>太字<\/strong> と <code>code<\/code> と <a href="https:\/\/example\.com">リンク<\/a> と 「設定」/);
+	assert.match(r.html, /<ol><li>一<\/li><li><p>二<\/p>\n<ul><li>入れ子<\/li><\/ul>\n<pre><code class="language-sh">echo hi<\/code><\/pre><\/li><\/ol>/);
+	assert.match(r.html, /<th>列<\/th><th style="text-align:center">列<\/th>/);
+	assert.match(r.html, /<aside class="callout callout-warn"><p class="callout-label">注意<\/p><p>気を付ける。<\/p><\/aside>/);
+	assert.match(r.html, /<h3 id="s-1">小見出し<\/h3>\n<p>a fragment<\/p>/);
+	assert.deepEqual(r.includes, ['shared/x']);
+});
+
+test('a key that is missing, or whose value is not a plain string, stops the build', () => {
+	const ui = makeUiResolver(REPO_ROOT);
+	assert.throws(() => ui('web', 'noSuchKeyAnywhere', 'ja', 'x.md'), /is not in web\/src\/lib\/i18n\/ja\.ts/);
+	assert.throws(() => ui('web', 'settingsDbVacuumResult', 'ja', 'x.md'), /a function/);
+	assert.throws(() => ui('web', 'chatgpt_connected', 'en', 'x.md'), /is not in/); // nested, not top level
+	assert.throws(() => ui('ios', 'x', 'ja', 'x.md'), /unknown platform/);
+	assert.throws(() => section('## s\n\n{{ui:web:noSuchKeyAnywhere}}'), /noSuchKeyAnywhere/);
+});
+
+test('the Android and Apple screen words resolve too, for the later pages', () => {
+	const ui = makeUiResolver(REPO_ROOT);
+	assert.equal(ui('android', 'database_startup_retry', 'ja', 'x'), '再試行');
+	assert.equal(ui('android', 'database_startup_retry', 'en', 'x'), 'Try again');
+	assert.equal(ui('android', 'app_name', 'ja', 'x'), 'inku'); // translatable="false" falls back to values/
+	assert.throws(() => ui('android', 'no_such_string', 'ja', 'x'), /is not in android/);
+	assert.equal(ui('apple', '続きから描く', 'ja', 'x'), '続きから描く');
+	assert.equal(typeof ui('apple', '続きから描く', 'en', 'x'), 'string');
+	assert.notEqual(ui('apple', '続きから描く', 'en', 'x'), '続きから描く');
+	assert.equal(ui('apple', 'NSCameraUsageDescription', 'ja', 'x'), '撮った写真から作品を描きます。');
+	assert.throws(() => ui('apple', '存在しない語の鍵', 'ja', 'x'), /is not in apple/);
+});
+
+test('pages.yml is read with a strict YAML subset', () => {
+	assert.deepEqual(parseYamlSubset('a: 1\nb:\n  - x\n  - k: v\n    l: "q: r"\n'), { a: '1', b: ['x', { k: 'v', l: 'q: r' }] });
+	assert.throws(() => parseYamlSubset('a: [1, 2]'), /flow collections/);
+	assert.throws(() => parseYamlSubset('a:\n\t- x'), /not tabs/);
+	assert.throws(() => parseYamlSubset('a: 1\na: 2'), /appears twice/);
+	assert.throws(() => parseYamlSubset('a: b: c'), /may not contain ": "/);
+});
+
+test('the build clears only a folder it wrote', () => {
+	const foreign = tmp('foreign');
+	fs.writeFileSync(path.join(foreign, 'keep.txt'), 'mine');
+	assert.throws(() => build({ outDir: foreign }), /refusing to clear/);
+	assert.ok(fs.existsSync(path.join(foreign, 'keep.txt')));
+	build({ outDir: built.out }); // its own folder is replaced
+	assert.ok(fs.existsSync(path.join(built.out, 'ja/web.html')));
+});

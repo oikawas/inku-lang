@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: in English, the export menu's PNG templates showed their automatic description in Japanese, such as 「PNG / Y軸 512px」. A description of the shape "PNG / Y軸 <n>px" or "PNG / Y-axis <n>px" whose number is the template's own height is now read as the automatic one and shown in the current language, for added templates as well as the shared defaults; a description the user wrote is shown as written. A new template no longer stores 「PNG / Y軸 3000px」 but an empty description, and in the settings the description field of an automatic one stays empty with the automatic text in grey for the height being typed. Changing a template's height while its automatic description is left alone clears the description, so it does not keep naming the old height. Saved templates are not rewritten until they are edited.
+
 - Swift (macOS / iPhone): in the ChatGPT settings, the Japanese words for signing out are now 「サインアウト」 instead of 「接続を解除」, as on the Web and Android. The confirmation text and its button (「サインアウトする」) come from the Web copy; the bundled `ui-reference.json` was re-exported from the current Web. What signing out does is unchanged.
 - Android: in the ChatGPT settings, the Japanese words for signing out are now 「サインアウト」 instead of 「接続を解除」, as on the Web. The confirmation reads "This signs the registration out. Using it again needs another sign-in." without the registration's name, and its button is "Sign out" (Japanese 「サインアウトする」). What signing out does is unchanged: it revokes and drops the tokens and keeps the registration (`client_id`).
 

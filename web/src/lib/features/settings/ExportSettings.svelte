@@ -4,7 +4,7 @@
 	import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
 	import { exportSettings } from '$lib/features/export/settings.svelte';
 	import AnimationExportFields from '$lib/features/export/AnimationExportFields.svelte';
-	import type { ExportTemplate } from '$lib/exportTemplates';
+	import { isAutoPngDescription, type ExportTemplate } from '$lib/exportTemplates';
 	import type { AnimationExportSettings } from '$lib/animationExport';
 	import type { CardExportSettings } from '$lib/cardExport';
 	import './export-settings.css';
@@ -39,6 +39,14 @@
 
 	function draftFor(template: ExportTemplate): TemplateDraft {
 		return { ...template, ...templateDrafts[template.id] };
+	}
+
+	// An automatic description is not words to edit: the field stays empty and
+	// shows it, in the reader's language and for the height being typed.
+	function descriptionField(template: ExportTemplate): string {
+		const drafted = templateDrafts[template.id]?.description;
+		if (drafted !== undefined) return drafted;
+		return isAutoPngDescription(template.description, template.y_px) ? '' : template.description;
 	}
 
 	function updateTemplateDraft(template: ExportTemplate, patch: Partial<TemplateDraft>): void {
@@ -156,7 +164,8 @@
 								<label><span class="export-template-caption">{t().settingsExportTemplateDescription}</span>
 								<input
 									disabled={templatesSaving}
-									value={draft.description}
+									value={descriptionField(template)}
+									placeholder={t().pngYAxisDescription(draft.y_px)}
 									aria-label={t().settingsExportTemplateDescription}
 									oninput={(e) => updateTemplateDraft(template, { description: (e.currentTarget as HTMLInputElement).value })}
 								/>

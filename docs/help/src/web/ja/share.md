@@ -10,6 +10,8 @@ UI モードが「{{ui:web:uiModeSimple}}」のときは、同じ場所のボタ
 
 {{capture:export-menu}}
 
+{{capture:share-card}}
+
 ### カードに入れるものを選ぶ
 
 1. 左のレールの「{{ui:web:settingsButton}}」を押す。

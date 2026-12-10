@@ -182,6 +182,79 @@ test('a picture in the ledger is shown in its language with the version it was s
 	assert.throws(() => render({ helpDir }), /home\.ja\.png is missing/);
 });
 
+/** A file with just a PNG signature and IHDR: enough for the build to read the size. */
+function pngHeader(width, height) {
+	const b = Buffer.alloc(33);
+	Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+	b.writeUInt32BE(13, 8);
+	b.write('IHDR', 12, 'latin1');
+	b.writeUInt32BE(width, 16);
+	b.writeUInt32BE(height, 20);
+	return b;
+}
+
+function helpWithCaptures(name, captures) {
+	const helpDir = tmp(name);
+	fs.cpSync(HELP_DIR, helpDir, { recursive: true });
+	fs.rmSync(path.join(helpDir, 'captures/web'), { recursive: true, force: true });
+	fs.mkdirSync(path.join(helpDir, 'captures/web'), { recursive: true });
+	for (const c of captures) for (const l of c.langs) fs.writeFileSync(path.join(helpDir, `captures/web/${c.screen}.${l}.png`), pngHeader(...c.size));
+	const ledger = { captures: captures.map(({ size, ...c }) => ({ platform: 'web', version: '2.15.600', pages: ['web'], procedure: c.screen, ...c })) };
+	fs.writeFileSync(path.join(helpDir, 'captures/captures.json'), JSON.stringify(ledger));
+	return helpDir;
+}
+
+test('a picture opens large in the page with CSS only: a link to an overlay that links back', () => {
+	const helpDir = helpWithCaptures('lightbox', [
+		{ screen: 'home', langs: ['ja', 'en'], alt: { ja: '制作の画面', en: 'The drawing screen' }, size: [1200, 750] }
+	]);
+	const out = tmp('lightbox-out');
+	build({ outDir: out, helpDir });
+	for (const [lang, alt, close] of [['ja', '制作の画面', '閉じる'], ['en', 'The drawing screen', 'Close']]) {
+		const html = fs.readFileSync(path.join(out, `${lang}/web.html`), 'utf8');
+		const src = `\\.\\./captures/web/home\\.${lang}\\.png`;
+		// The picture in the text is a link to the overlay, so a keyboard reaches it; alt stays.
+		assert.match(html, new RegExp(`<figure class="capture" id="capture-home">\\n<a class="capture-open" href="#home"><img src="${src}" alt="${alt}" width="1200" height="750" loading="lazy"></a>`));
+		// The overlay shows the same picture with its alt, and both ways out link back to the figure.
+		assert.match(html, new RegExp(`<div class="lightbox" id="home"><a class="lightbox-backdrop" href="#capture-home" tabindex="-1" aria-hidden="true"></a><img src="${src}" alt="${alt}" width="1200" height="750" loading="lazy"><a class="lightbox-close" href="#capture-home" aria-label="${close}">×</a></div>`));
+		assert.doesNotMatch(html, /<script|\son[a-z]+=/i);
+	}
+	const css = fs.readFileSync(path.join(out, 'help.css'), 'utf8');
+	assert.match(css, /\.lightbox \{\s*display: none;/);
+	assert.match(css, /\.lightbox:target \{[^}]*position: fixed;[^}]*display: flex;/);
+	assert.match(css, /max-width: min\(100%, 1200px\);/);
+	assert.doesNotMatch(css, /<script|javascript:/i);
+});
+
+test('the share card is shown after the steps of sharing, narrower in the text when tall', () => {
+	for (const lang of LANGS) {
+		const text = fs.readFileSync(sectionFile(HELP_DIR, 'web/share', lang), 'utf8');
+		assert.match(text, /\{\{capture:export-menu\}\}\n\n\{\{capture:share-card\}\}\n/, `${lang}/share.md`);
+	}
+	const helpDir = helpWithCaptures('card', [
+		{ screen: 'share-card', langs: ['ja', 'en'], alt: { ja: '題・日付・モデルを入れて作った共有カード', en: 'A share card made with the title, date and model' }, size: [1080, 1210] }
+	]);
+	const out = tmp('card-out');
+	build({ outDir: out, helpDir });
+	const ja = fs.readFileSync(path.join(out, 'ja/web.html'), 'utf8');
+	assert.match(ja, /<figure class="capture capture-tall" id="capture-share-card">\n<a class="capture-open" href="#share-card"><img src="\.\.\/captures\/web\/share-card\.ja\.png" alt="題・日付・モデルを入れて作った共有カード" width="1080" height="1210"/);
+	assert.ok(ja.indexOf('id="capture-share-card"') > ja.indexOf('id="share"'), 'in the sharing section');
+	assert.ok(fs.existsSync(path.join(out, 'captures/web/share-card.en.png')));
+	assert.match(fs.readFileSync(path.join(out, 'help.css'), 'utf8'), /\.capture-tall img \{\s*max-width: min\(100%, 460px\);/);
+});
+
+test('a picture shown twice on a page gets its own overlay each time', () => {
+	const helpDir = helpWithCaptures('twice', [{ screen: 'home', langs: ['ja', 'en'], alt: { ja: 'a', en: 'a' }, size: [1200, 750] }]);
+	for (const lang of LANGS) {
+		const file = sectionFile(helpDir, 'web/share', lang);
+		fs.writeFileSync(file, `${fs.readFileSync(file, 'utf8')}\n{{capture:home}}\n`);
+	}
+	const { files } = render({ helpDir });
+	const ja = files.get('ja/web.html');
+	assert.match(ja, /id="home"/);
+	assert.match(ja, /<div class="lightbox" id="home-2">[^\n]*href="#capture-home-2"/);
+});
+
 test('Markdown outside the supported set stops the build', () => {
 	const bad = [
 		['## s\n\n*single emphasis*', /single \* emphasis/],

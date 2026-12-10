@@ -10,6 +10,8 @@ With the UI mode set to **{{ui:web:uiModeSimple}}**, the button in the same plac
 
 {{capture:export-menu}}
 
+{{capture:share-card}}
+
 ### Choose what the card carries
 
 1. Press **{{ui:web:settingsButton}}** in the rail on the left.

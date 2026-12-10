@@ -12,8 +12,10 @@
 // Body text names a screen word by its i18n key, {{ui:web:<key>}}, and the build writes the word
 // the app shows in that language; a key that is missing, or whose value is not a plain string,
 // stops the build. {{capture:<screen>}} on a line of its own becomes the screen's picture when the
-// ledger has it, and nothing when it does not. Anything outside the supported Markdown stops the
-// build rather than being drawn wrongly.
+// ledger has it, and nothing when it does not. The picture is a link to #<screen>, an overlay that
+// help.css shows with :target over a dark backdrop at the picture's own size; the backdrop and the
+// close button link back to the picture, and the browser's Back closes it too. No script. Anything
+// outside the supported Markdown stops the build rather than being drawn wrongly.
 //
 // Output: <out>/index.html, <out>/<lang>/<page>.html, <out>/help.css and <out>/captures/...
 // The output directory is cleared only when it holds the marker this script writes.
@@ -667,6 +669,7 @@ const CHROME = {
 		toc: '目次',
 		home: '端末と言語を選ぶ',
 		other: 'English',
+		close: '閉じる',
 		screens: (lo, hi) => (lo === hi ? `v${lo} の画面` : `v${lo}〜v${hi} の画面`),
 		source: 'このページの元',
 		edit: 'GitHub の docs/help'
@@ -676,11 +679,39 @@ const CHROME = {
 		toc: 'Contents',
 		home: 'Choose a platform and language',
 		other: '日本語',
+		close: 'Close',
 		screens: (lo, hi) => (lo === hi ? `Screens from v${lo}` : `Screens from v${lo} to v${hi}`),
 		source: 'Source of this page',
 		edit: 'docs/help on GitHub'
 	}
 };
+/** Width and height from a PNG's IHDR, or null when the file is not a PNG. */
+function pngSize(file) {
+	const head = Buffer.alloc(24);
+	const fd = fs.openSync(file, 'r');
+	try {
+		if (fs.readSync(fd, head, 0, 24, 0) < 24) return null;
+	} finally {
+		fs.closeSync(fd);
+	}
+	if (head.readUInt32BE(0) !== 0x89504e47 || head.toString('latin1', 12, 16) !== 'IHDR') return null;
+	return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
+}
+
+/**
+ * A screen picture in the text, and the overlay that shows it large. The overlay sits in the
+ * figure, hidden until its id is the URL's fragment. A picture taller than wide (a share card)
+ * is marked so help.css keeps it narrower in the text.
+ */
+export function captureHtml({ src, alt, overlayId, figureId, size, close }) {
+	const dims = size ? ` width="${size.width}" height="${size.height}"` : '';
+	const tall = size && size.height > size.width ? ' capture-tall' : '';
+	return `<figure class="capture${tall}" id="${figureId}">
+<a class="capture-open" href="#${overlayId}"><img src="${esc(src)}" alt="${esc(alt)}"${dims} loading="lazy"></a>
+<div class="lightbox" id="${overlayId}"><a class="lightbox-backdrop" href="#${figureId}" tabindex="-1" aria-hidden="true"></a><img src="${esc(src)}" alt="${esc(alt)}"${dims} loading="lazy"><a class="lightbox-close" href="#${figureId}" aria-label="${esc(close)}">×</a></div>
+</figure>`;
+}
+
 const SOURCE_URL = 'https://github.com/oikawas/inku-lang/tree/main/docs/help';
 
 function head(lang, title, css) {
@@ -767,6 +798,8 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 	for (const page of pages) {
 		for (const lang of LANGS) {
 			const versions = new Set();
+			const shownIds = new Map(); // screen -> how many times this page has shown it
+			const overlayIds = [];
 			const sections = page.sections.map((section) => {
 				const file = sectionFile(helpDir, section, lang);
 				const rel = path.relative(root, file);
@@ -797,12 +830,17 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 						files.set(out, { copy: abs });
 						versions.add(entry.version);
 						const alt = entry.alt?.[lang] ?? name;
-						return `<figure class="capture"><img src="../${out}" alt="${esc(alt)}" loading="lazy"></figure>`;
+						const n = (shownIds.get(name) ?? 0) + 1;
+						shownIds.set(name, n);
+						const overlayId = n === 1 ? name : `${name}-${n}`;
+						overlayIds.push({ overlayId, figureId: `capture-${overlayId}`, where });
+						return captureHtml({ src: `../${out}`, alt, overlayId, figureId: `capture-${overlayId}`, size: pngSize(abs), close: CHROME[lang].close });
 					}
 				});
 			});
 			const ids = new Set(sections.flatMap((s) => s.headings.map((h) => h.id)));
 			for (const s of sections) for (const a of s.anchors) if (!ids.has(a.target)) fail(a.where, `#${a.target} is not a heading on this page`);
+			for (const o of overlayIds) for (const id of [o.overlayId, o.figureId]) if (ids.has(id) || id === 'toc-title') fail(o.where, `the picture's id #${id} is also a heading's id on this page`);
 			const otherLang = LANGS.find((l) => l !== lang);
 			const out = `${lang}/${page.id}.html`;
 			files.set(out, pageHtml({ lang, page, otherLang, sections, versions }));

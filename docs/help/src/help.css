@@ -299,6 +299,8 @@ td {
 
 .capture {
 	margin: 16px 0;
+	/* Closing the large view returns here, below the sticky header. */
+	scroll-margin-top: 64px;
 }
 .capture img,
 main img {
@@ -307,6 +309,77 @@ main img {
 	height: auto;
 	border: 1px solid var(--border2);
 	border-radius: var(--r);
+}
+/* A picture taller than wide (a share card) stays narrower in the text; pressing it shows it whole. */
+.capture-tall img {
+	max-width: min(100%, 460px);
+}
+.capture-open {
+	display: block;
+	width: fit-content;
+	max-width: 100%;
+	cursor: zoom-in;
+}
+.capture-open:focus-visible {
+	outline-offset: 3px;
+}
+
+/* The large view: hidden until its id is the URL's fragment (the picture's link sets it; the
+   backdrop, the close button and the browser's Back take it away). CSS only, no script. */
+.lightbox {
+	display: none;
+}
+.lightbox:target {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 52px 16px 16px;
+	background: rgba(0, 0, 0, 0.86);
+}
+html:has(.lightbox:target) {
+	overflow: hidden;
+}
+.lightbox-backdrop {
+	position: absolute;
+	inset: 0;
+	cursor: zoom-out;
+}
+.capture .lightbox img {
+	position: relative;
+	width: auto;
+	height: auto;
+	max-width: min(100%, 1200px);
+	max-height: 100%;
+	border-color: #514b43;
+	background: #171716;
+	pointer-events: none;
+}
+.lightbox-close {
+	position: absolute;
+	top: 8px;
+	right: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	border: 1px solid #514b43;
+	border-radius: 50%;
+	background: #242321;
+	color: #eee9df;
+	font-size: 24px;
+	line-height: 1;
+	text-decoration: none;
+}
+.lightbox-close:hover {
+	background: #38342f;
+}
+.lightbox-close:focus-visible {
+	outline: 2px solid #9ab7dc;
+	outline-offset: 2px;
 }
 
 .site-footer {

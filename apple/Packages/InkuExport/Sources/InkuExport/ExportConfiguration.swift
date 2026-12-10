@@ -43,6 +43,28 @@ public struct ExportTemplate: Codable, Sendable, Equatable, Identifiable {
         self.id = id; self.name = name; self.description = description; self.pixelHeight = pixelHeight
     }
     enum CodingKeys: String, CodingKey { case id, name, description; case pixelHeight = "y_px" }
+    /// Web `isAutoPngDescription`: the description a PNG template has when nobody wrote one. Core's shared
+    /// defaults store it as Japanese "PNG / Y軸 <n>px", so a text of that shape (or its English form) whose number
+    /// is the template's own height is read as the automatic description, as is an empty one; anything else is words
+    /// the user wrote.
+    public static func isAutoPNGDescription(_ description: String, pixelHeight: Int) -> Bool {
+        let text = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return true }
+        guard let match = text.wholeMatch(of: /PNG \/ (?:Y軸|Y-axis) ([0-9]+)px/) else { return false }
+        return Int(match.1) == pixelHeight
+    }
+    /// Web `pngTemplateDescription`: an automatic description is written by `describe` in the reader's language.
+    public func pngDescription(_ describe: (Int) -> String) -> String {
+        Self.isAutoPNGDescription(description, pixelHeight: pixelHeight) ? describe(pixelHeight) : description
+    }
+    /// Web `patchExportTemplate`: an edit that changes the height and leaves an automatic description alone clears
+    /// the description, so it does not keep naming the old height.
+    public func edited(to next: Self) -> Self {
+        var result = next
+        if next.pixelHeight != pixelHeight, next.description == description,
+           Self.isAutoPNGDescription(description, pixelHeight: pixelHeight) { result.description = "" }
+        return result
+    }
     public static var defaults: [Self] {
         guard let templates = try? JSONDecoder().decode([Self].self, from: PipelineDefaults.settings["export_templates"].data) else {
             preconditionFailure("Core export template defaults unavailable")

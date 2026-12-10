@@ -10,7 +10,7 @@ Here you make a child with **{{ui:web:workActionColorArrangement}}**, which does
 {{capture:refine-menu}}
 
 3. The window that opens shows 8 color arrangements. To see others, press **{{ui:web:colorArrangementNext}}**.
-4. Choose the ones you like with the round button at the right of each. You may choose any number.
+4. Choose the ones you like with the round button (+) at the top right of each. You may choose any number.
 5. Press **{{ui:web:refineSaveAndClose}}**.
 
 {{capture:color-arrangement}}

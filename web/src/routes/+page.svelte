@@ -66,7 +66,7 @@
 	import { createSessionState, type UserItem, type UserModelSettings } from '$lib/features/session/state.svelte';
 	import { createWorkState } from '$lib/features/work/state.svelte';
 	import { createSettingsController } from '$lib/features/settings/state.svelte';
-	import { readExportTemplates, writeExportTemplates, type ExportTemplate } from '$lib/exportTemplates';
+	import { newPngTemplate, patchExportTemplate, readExportTemplates, writeExportTemplates, type ExportTemplate } from '$lib/exportTemplates';
 	import { loadSettingsDefaults, loadedSettingsDefaults } from '$lib/settings-defaults';
 	// Persisted settings: one feature, one file.  Adding a setting must not send
 	// every branch back into this file -- see lib/features/*/settings.svelte.ts.
@@ -761,13 +761,13 @@
 		const id = `png-${Date.now().toString(36)}`;
 		return saveExportTemplates([
 			...exportTemplates,
-			{ id, name: 'PNG 3000px', description: 'PNG / Y軸 3000px', y_px: 3000 }
+			newPngTemplate(id)
 		]);
 	}
 
 	function updateExportTemplate(id: string, patch: Partial<ExportTemplate>): Promise<boolean> {
 		return saveExportTemplates(exportTemplates.map((template) => (
-			template.id === id ? { ...template, ...patch } : template
+			template.id === id ? patchExportTemplate(template, patch) : template
 		)));
 	}
 

@@ -2,7 +2,7 @@
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import AnimationExportModal from '$lib/components/AnimationExportModal.svelte';
-	import type { ExportTemplate } from '$lib/exportTemplates';
+	import { pngTemplateDescription, type ExportTemplate } from '$lib/exportTemplates';
 	import { animationWarnings, type AnimationExportSettings } from '$lib/animationExport';
 	import type { SheetVariant } from '$lib/contactSheet';
 	import { svgImage } from '$lib/svgImage';
@@ -204,12 +204,6 @@
 		}
 	}
 
-	function pngTemplateDescription(template: ExportTemplate): string {
-		const builtIn = template.id === `png-${template.y_px}` && [1080, 2160, 4320].includes(template.y_px);
-		if (builtIn) return t().pngYAxisDescription(template.y_px);
-		return template.description || t().pngYAxisDescription(template.y_px);
-	}
-
 	async function runCard(target: SavedWorkExportSnapshot): Promise<ExportSaveResult> {
 		cardRunning = true;
 		try {
@@ -301,7 +295,7 @@
 					{#each pngTemplates as template (template.id)}
 						<button type="button" role="menuitem" disabled={busy} onclick={() => void run((target) => onDownloadPNG?.(template.y_px, target))}>
 							<span class="saved-work-export-name">{template.name}</span>
-							<span class="saved-work-export-sub">{pngTemplateDescription(template)}</span>
+							<span class="saved-work-export-sub">{pngTemplateDescription(template, t().pngYAxisDescription)}</span>
 						</button>
 					{/each}
 				</div>

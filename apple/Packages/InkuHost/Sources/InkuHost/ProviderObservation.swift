@@ -108,8 +108,9 @@ public struct ProviderThinkingSent: Codable, Sendable, Equatable {
 }
 
 /// A work's `provider_usage` by stage, made as the Server makes it (2026-12-07, I-761): every finished send
-/// in order through the core's `usage_add`, under the stage it is timed under. A cancelled send has no
-/// answer and is not counted, as on the Server; one that reported no usage counts apart.
+/// in order through the core's `usage_add`, under the stage it is timed under and, within it, under its
+/// action (2026-12-10). A cancelled send has no answer and is not counted, as on the Server; one that
+/// reported no usage counts apart.
 public enum ProviderUsageRecord {
     static func record(_ metrics: [ProviderAttemptMetric]) throws -> ExactJSON {
         var usage: ExactJSON = .object([:])
@@ -117,7 +118,7 @@ public enum ProviderUsageRecord {
             let answer = try SavedPerformance.core(.object(["action": .string("usage_add"), "provider_usage": usage,
                 "stage": .string(metric.stage.rawValue), "used": metric.usage?.used ?? .null,
                 "cut": .bool(metric.outputLimitCut == true), "reduced": .bool(metric.thinking == "reduced"),
-                "thinking_sent": metric.thinkingSent?.json ?? .null]))
+                "thinking_sent": metric.thinkingSent?.json ?? .null, "send_action": .string(metric.action)]))
             guard answer["provider_usage"].object != nil else { throw HostError("saved_work_invalid_response") }
             usage = answer["provider_usage"]
         }

@@ -223,6 +223,14 @@ fn provider_usage_matches_the_shared_fixture() {
             assert_eq!(&totals[key], expected, "{} {key}", case["name"]);
         }
     }
+    let unnamed = saved(
+        &json!({"action": "usage_add", "stage": "colors", "used": null,
+        "send_action": 7}),
+    );
+    assert_eq!(
+        (&unnamed["outcome"], &unnamed["code"]),
+        (&json!("refused"), &json!("invalid"))
+    );
     for case in fixture["prompt_cases"].as_array().expect("prompt cases") {
         assert_eq!(saved(&case["request"]), case["result"], "{}", case["name"]);
     }

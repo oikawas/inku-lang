@@ -6,7 +6,10 @@
 //! (null until a send reports it), plus `output_limit_cuts`, `reduced_sends` and
 //! `thinking_sent` only once a send made them. The Server, the Android host (since
 //! I-762) and the Swift host (since I-761, 2026-12-07) pass each send's tokens and
-//! `thinking_sent`.
+//! `thinking_sent`. A stage whose sends named their action (`send_action`, the
+//! send's tag, 2026-12-10) also holds `actions`, the same counts by action:
+//! `sends`, `unreported_sends` and the three token counts, which add up to the
+//! stage's own when every send named one.
 
 use inku_pipeline::prompts::LlmStage;
 use serde_json::{Map, Value, json};
@@ -115,30 +118,62 @@ fn count(value: &Value) -> Option<i64> {
         .or_else(|| value.as_f64().map(|float| float as i64))
 }
 
+fn new_entry() -> Value {
+    json!({"sends": 0, "unreported_sends": 0, "input_tokens": null,
+           "output_tokens": null, "cached_input_tokens": null})
+}
+
+fn bump(entry: &mut Map<String, Value>, key: &str) {
+    let next = entry.get(key).and_then(Value::as_i64).unwrap_or(0) + 1;
+    entry.insert(key.into(), json!(next));
+}
+
+/// One send's sends and counts: an unreported send is counted apart, and a
+/// count stays null until a send reports it.
+fn add_counts(entry: &mut Map<String, Value>, used: Option<&Map<String, Value>>) {
+    bump(entry, "sends");
+    match used {
+        None => bump(entry, "unreported_sends"),
+        Some(used) => {
+            for key in COUNTS {
+                if let Some(n) = used.get(key).filter(|v| !v.is_null()).and_then(count) {
+                    let before = entry.get(key).and_then(Value::as_i64).unwrap_or(0);
+                    entry.insert(key.into(), json!(before + n));
+                }
+            }
+        }
+    }
+}
+
 /// `usage_add`: one send added to its stage. `{"provider_usage", "stage", "used":
-/// {...}|null, "cut", "reduced", "thinking_sent": {...}|null}` to the new record.
-/// Every send counts, retries and cut answers included; one that reported no
-/// usage is counted apart so a total is known to be partial.
+/// {...}|null, "cut", "reduced", "thinking_sent": {...}|null, "send_action":
+/// "<tag>"|null}` to the new record. Every send counts, retries and cut answers
+/// included; one that reported no usage is counted apart so a total is known to
+/// be partial. A send that names its action is counted under the stage's
+/// `actions` too, by the same rule; one that names none adds no `actions`.
 pub(crate) fn add_answer(request: &Map<String, Value>) -> Result<Value, String> {
     let mut usage = usage_of(request)?;
     let stage = request
         .get("stage")
         .and_then(Value::as_str)
         .ok_or("stage")?;
+    let send_action = match request.get("send_action") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(name)) => Some(name.as_str()),
+        Some(_) => return Err("send_action".into()),
+    };
+    let used = match request.get("used") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(used)) => Some(used),
+        Some(_) => return Err("used".into()),
+    };
     let flag = |name: &str| request.get(name).and_then(Value::as_bool).unwrap_or(false);
     let entry = usage
         .entry(stage.to_owned())
-        .or_insert_with(|| {
-            json!({"sends": 0, "unreported_sends": 0, "input_tokens": null,
-                   "output_tokens": null, "cached_input_tokens": null})
-        })
+        .or_insert_with(new_entry)
         .as_object_mut()
         .ok_or("provider_usage entry")?;
-    let bump = |entry: &mut Map<String, Value>, key: &str| {
-        let next = entry.get(key).and_then(Value::as_i64).unwrap_or(0) + 1;
-        entry.insert(key.into(), json!(next));
-    };
-    bump(entry, "sends");
+    add_counts(entry, used);
     match request.get("thinking_sent") {
         None | Some(Value::Null) => {}
         Some(thinking) => {
@@ -160,17 +195,17 @@ pub(crate) fn add_answer(request: &Map<String, Value>) -> Result<Value, String> 
     if flag("reduced") {
         bump(entry, "reduced_sends");
     }
-    match request.get("used") {
-        None | Some(Value::Null) => bump(entry, "unreported_sends"),
-        Some(Value::Object(used)) => {
-            for key in COUNTS {
-                if let Some(n) = used.get(key).filter(|v| !v.is_null()).and_then(count) {
-                    let before = entry.get(key).and_then(Value::as_i64).unwrap_or(0);
-                    entry.insert(key.into(), json!(before + n));
-                }
-            }
-        }
-        Some(_) => return Err("used".into()),
+    if let Some(name) = send_action {
+        let by_action = entry
+            .entry("actions")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .ok_or("actions")?
+            .entry(name.to_owned())
+            .or_insert_with(new_entry)
+            .as_object_mut()
+            .ok_or("actions entry")?;
+        add_counts(by_action, used);
     }
     Ok(json!({"outcome": "ok", "provider_usage": usage}))
 }

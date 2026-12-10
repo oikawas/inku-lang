@@ -13,7 +13,8 @@ def test_usage_matches_shared_fixture():
         context = {}
         for step in case["steps"]:
             _add_provider_usage(context, step["stage"], step["used"], cut=step["cut"],
-                                reduced=step["reduced"], thinking_sent=step["thinking_sent"])
+                                reduced=step["reduced"], thinking_sent=step["thinking_sent"],
+                                send_action=step.get("send_action"))
         record = context.get("provider_usage", {})
         assert (record or None) == case["provider_usage"], case["name"]
         assert usage_result(record) == case["totals"], case["name"]

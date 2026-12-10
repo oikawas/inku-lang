@@ -10,7 +10,7 @@ final class ProviderUsageFixtureTests: XCTestCase {
         let fixture = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("fixtures/provider-usage-cases.json")))
         let prompts = try XCTUnwrap(fixture["prompt_cases"].array)
         let usageCases = try XCTUnwrap(fixture["cases"].array)
-        XCTAssertEqual(prompts.count, 20); XCTAssertEqual(usageCases.count, 12)
+        XCTAssertEqual(prompts.count, 20); XCTAssertEqual(usageCases.count, 16)
         for row in prompts {
             let answer = try ExactJSON(data: InkuCore.savedWork(row["request"].data))
             XCTAssertEqual(answer, row["result"], row["name"].string ?? "")

@@ -1,5 +1,5 @@
 {
- "comment": "Provider usage (K9 B1a). Expected values come from the Server's _add_provider_usage and usage_result before the core owned them. steps are applied in order to an empty record. prompt_cases are written by hand: every prompt stage keeps its message except stage1 and stage2 (the union of the Server's and Android's former sets).",
+ "comment": "Provider usage (K9 B1a). Expected values come from the Server's _add_provider_usage and usage_result before the core owned them. steps are applied in order to an empty record. prompt_cases are written by hand: every prompt stage keeps its message except stage1 and stage2 (the union of the Server's and Android's former sets). A step's send_action names the send's action (its tag); a stage that had one also counts that send under actions[<send_action>] (sends, unreported_sends and the three counts), and a stage none of whose sends named one has no actions.",
  "cases": [
   {
    "name": "nothing sent",
@@ -615,6 +615,416 @@
       "thinking_sent": [
        "thinking={\"type\":\"enabled\"}"
       ]
+     }
+    }
+   }
+  },
+  {
+   "name": "actions within one stage",
+   "steps": [
+    {
+     "stage": "read_and_draw",
+     "send_action": "compose_description",
+     "used": {
+      "input_tokens": 9000,
+      "output_tokens": 700,
+      "cached_input_tokens": 0
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "read_and_draw",
+     "send_action": "write_description_ddl",
+     "used": {
+      "input_tokens": 9100,
+      "output_tokens": 1500,
+      "cached_input_tokens": 8960
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "read_and_draw",
+     "send_action": "review_description_ddl",
+     "used": {
+      "input_tokens": 9800,
+      "output_tokens": 600,
+      "cached_input_tokens": 9088
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "read_and_draw": {
+     "sends": 3,
+     "unreported_sends": 0,
+     "input_tokens": 27900,
+     "output_tokens": 2800,
+     "cached_input_tokens": 18048,
+     "actions": {
+      "compose_description": {
+       "sends": 1,
+       "unreported_sends": 0,
+       "input_tokens": 9000,
+       "output_tokens": 700,
+       "cached_input_tokens": 0
+      },
+      "write_description_ddl": {
+       "sends": 1,
+       "unreported_sends": 0,
+       "input_tokens": 9100,
+       "output_tokens": 1500,
+       "cached_input_tokens": 8960
+      },
+      "review_description_ddl": {
+       "sends": 1,
+       "unreported_sends": 0,
+       "input_tokens": 9800,
+       "output_tokens": 600,
+       "cached_input_tokens": 9088
+      }
+     }
+    }
+   },
+   "totals": {
+    "tokens_in": 27900,
+    "tokens_out": 2800,
+    "tokens_in_stage1": 27900,
+    "tokens_out_stage1": 2800,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "read_and_draw": {
+      "sends": 3,
+      "unreported_sends": 0,
+      "input_tokens": 27900,
+      "output_tokens": 2800,
+      "cached_input_tokens": 18048,
+      "actions": {
+       "compose_description": {
+        "sends": 1,
+        "unreported_sends": 0,
+        "input_tokens": 9000,
+        "output_tokens": 700,
+        "cached_input_tokens": 0
+       },
+       "write_description_ddl": {
+        "sends": 1,
+        "unreported_sends": 0,
+        "input_tokens": 9100,
+        "output_tokens": 1500,
+        "cached_input_tokens": 8960
+       },
+       "review_description_ddl": {
+        "sends": 1,
+        "unreported_sends": 0,
+        "input_tokens": 9800,
+        "output_tokens": 600,
+        "cached_input_tokens": 9088
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "action sent again",
+   "steps": [
+    {
+     "stage": "colors",
+     "send_action": "choose_colors",
+     "used": {
+      "input_tokens": 5,
+      "output_tokens": 24576,
+      "cached_input_tokens": null
+     },
+     "cut": true,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "colors",
+     "send_action": "choose_colors",
+     "used": {
+      "input_tokens": 5,
+      "output_tokens": 900,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": true,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "colors": {
+     "sends": 2,
+     "unreported_sends": 0,
+     "input_tokens": 10,
+     "output_tokens": 25476,
+     "cached_input_tokens": null,
+     "output_limit_cuts": 1,
+     "reduced_sends": 1,
+     "actions": {
+      "choose_colors": {
+       "sends": 2,
+       "unreported_sends": 0,
+       "input_tokens": 10,
+       "output_tokens": 25476,
+       "cached_input_tokens": null
+      }
+     }
+    }
+   },
+   "totals": {
+    "tokens_in": 10,
+    "tokens_out": 25476,
+    "tokens_in_stage1": 10,
+    "tokens_out_stage1": 25476,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "colors": {
+      "sends": 2,
+      "unreported_sends": 0,
+      "input_tokens": 10,
+      "output_tokens": 25476,
+      "cached_input_tokens": null,
+      "output_limit_cuts": 1,
+      "reduced_sends": 1,
+      "actions": {
+       "choose_colors": {
+        "sends": 2,
+        "unreported_sends": 0,
+        "input_tokens": 10,
+        "output_tokens": 25476,
+        "cached_input_tokens": null
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "action without usage",
+   "steps": [
+    {
+     "stage": "read_and_draw",
+     "send_action": "read_description",
+     "used": null,
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "read_and_draw",
+     "send_action": "write_description_ddl",
+     "used": {
+      "input_tokens": 9100,
+      "output_tokens": 1500,
+      "cached_input_tokens": 0
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "colors",
+     "send_action": "choose_colors",
+     "used": null,
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "read_and_draw": {
+     "sends": 2,
+     "unreported_sends": 1,
+     "input_tokens": 9100,
+     "output_tokens": 1500,
+     "cached_input_tokens": 0,
+     "actions": {
+      "read_description": {
+       "sends": 1,
+       "unreported_sends": 1,
+       "input_tokens": null,
+       "output_tokens": null,
+       "cached_input_tokens": null
+      },
+      "write_description_ddl": {
+       "sends": 1,
+       "unreported_sends": 0,
+       "input_tokens": 9100,
+       "output_tokens": 1500,
+       "cached_input_tokens": 0
+      }
+     }
+    },
+    "colors": {
+     "sends": 1,
+     "unreported_sends": 1,
+     "input_tokens": null,
+     "output_tokens": null,
+     "cached_input_tokens": null,
+     "actions": {
+      "choose_colors": {
+       "sends": 1,
+       "unreported_sends": 1,
+       "input_tokens": null,
+       "output_tokens": null,
+       "cached_input_tokens": null
+      }
+     }
+    }
+   },
+   "totals": {
+    "tokens_in": 9100,
+    "tokens_out": 1500,
+    "tokens_in_stage1": 9100,
+    "tokens_out_stage1": 1500,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "read_and_draw": {
+      "sends": 2,
+      "unreported_sends": 1,
+      "input_tokens": 9100,
+      "output_tokens": 1500,
+      "cached_input_tokens": 0,
+      "actions": {
+       "read_description": {
+        "sends": 1,
+        "unreported_sends": 1,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null
+       },
+       "write_description_ddl": {
+        "sends": 1,
+        "unreported_sends": 0,
+        "input_tokens": 9100,
+        "output_tokens": 1500,
+        "cached_input_tokens": 0
+       }
+      }
+     },
+     "colors": {
+      "sends": 1,
+      "unreported_sends": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "actions": {
+       "choose_colors": {
+        "sends": 1,
+        "unreported_sends": 1,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "actions with unnamed sends",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": {
+      "input_tokens": 100,
+      "output_tokens": 40,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "stage1",
+     "send_action": "generate_normalized_ddl",
+     "used": {
+      "input_tokens": 120,
+      "output_tokens": 50,
+      "cached_input_tokens": 64
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "stage2",
+     "used": {
+      "input_tokens": 30,
+      "output_tokens": 10,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 2,
+     "unreported_sends": 0,
+     "input_tokens": 220,
+     "output_tokens": 90,
+     "cached_input_tokens": 64,
+     "actions": {
+      "generate_normalized_ddl": {
+       "sends": 1,
+       "unreported_sends": 0,
+       "input_tokens": 120,
+       "output_tokens": 50,
+       "cached_input_tokens": 64
+      }
+     }
+    },
+    "stage2": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 30,
+     "output_tokens": 10,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": 250,
+    "tokens_out": 100,
+    "tokens_in_stage1": 220,
+    "tokens_out_stage1": 90,
+    "tokens_in_stage2": 30,
+    "tokens_out_stage2": 10,
+    "provider_usage": {
+     "stage1": {
+      "sends": 2,
+      "unreported_sends": 0,
+      "input_tokens": 220,
+      "output_tokens": 90,
+      "cached_input_tokens": 64,
+      "actions": {
+       "generate_normalized_ddl": {
+        "sends": 1,
+        "unreported_sends": 0,
+        "input_tokens": 120,
+        "output_tokens": 50,
+        "cached_input_tokens": 64
+       }
+      }
+     },
+     "stage2": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 30,
+      "output_tokens": 10,
+      "cached_input_tokens": null
      }
     }
    }

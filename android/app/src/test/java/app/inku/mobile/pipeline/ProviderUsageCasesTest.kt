@@ -13,7 +13,7 @@ class ProviderUsageCasesTest {
     @Test
     fun usageAddAndTotalsFollowTheSharedCases() {
         val cases = fixture.getJSONArray("cases")
-        assertEquals(12, cases.length())
+        assertEquals(16, cases.length())
         for (index in 0 until cases.length()) {
             val case = cases.getJSONObject(index)
             val name = case.getString("name")

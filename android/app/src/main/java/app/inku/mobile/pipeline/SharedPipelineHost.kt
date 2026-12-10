@@ -607,7 +607,8 @@ class SharedPipelineHost(
      * One send, answered or failed, as the server keeps it (`pipeline_product.py`
      * `perform`, I-762): added to its stage in the run's host context
      * `provider_usage` by the core's `usage_add`, with the tokens the answer
-     * reported and the thinking the send carried, and kept as one entry of
+     * reported and the thinking the send carried, and under its action (the
+     * send's tag) within the stage (2026-12-10), and kept as one entry of
      * `provider_sends`, the run's record of each send. Neither is drawn from
      * the progress tracker, which counts the same sends for the running screen.
      */
@@ -629,6 +630,7 @@ class SharedPipelineHost(
             .put("cut", cut)
             .put("reduced", thinking == "reduced")
             .put("thinking_sent", thinkingSent ?: JSONObject.NULL)
+            .put("send_action", action.requiredString("tag"))
         val usage = SavedWorkCore.call(request).getJSONObject("provider_usage")
         val send = JSONObject()
             .put("action", action.requiredString("tag"))

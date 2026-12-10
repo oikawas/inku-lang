@@ -394,6 +394,16 @@ class HistoryPostBody(BaseModel):
     )
 
 
+class ProviderActionUsage(BaseModel):
+    """The tokens one action's sends used within its stage, counted as the stage counts them."""
+
+    sends: int = Field(description="The requests of this action, retries and answers cut at the output limit included.")
+    unreported_sends: int = Field(description="The requests of this action whose response reported no usage; their tokens are not in the counts.")
+    input_tokens: int | None = Field(default=None, description="The input tokens, cache reads and writes included. Null when no send of this action reported it.")
+    output_tokens: int | None = Field(default=None, description="The output tokens, thinking and reasoning included. Null when no send of this action reported it.")
+    cached_input_tokens: int | None = Field(default=None, description="The part of input_tokens read from the provider's cache. Null when no send of this action reported it.")
+
+
 class ProviderStageUsage(BaseModel):
     """The tokens one stage's sends used, counted alike for every provider."""
 
@@ -405,6 +415,7 @@ class ProviderStageUsage(BaseModel):
     output_limit_cuts: int | None = Field(default=None, exclude_if=lambda value: value is None, description="The sends whose answer was cut at the output limit. Absent when there were none.")
     reduced_sends: int | None = Field(default=None, exclude_if=lambda value: value is None, description="The sends the shared core marked for reduced thinking after a cut answer of the same stage. Absent when there were none.")
     thinking_sent: list[str] | None = Field(default=None, exclude_if=lambda value: value is None, description="Distinct thinking settings recorded for this stage's sends; absent when none were recorded.")
+    actions: dict[str, ProviderActionUsage] | None = Field(default=None, exclude_if=lambda value: value is None, description="The same counts by the action (the send's tag) within the stage, such as compose_description, write_description_ddl and review_description_ddl within read_and_draw. Each count adds up to the stage's own when every send named its action. Absent in a work saved before 2026-12-10 and for a stage none of whose sends named one.")
 
 
 class HistoryItem(HistoryPostBody):

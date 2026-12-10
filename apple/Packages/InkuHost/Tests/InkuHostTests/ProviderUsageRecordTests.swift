@@ -28,11 +28,13 @@ final class ProviderUsageRecordTests: XCTestCase {
         for _ in 0..<6 { root.deleteLastPathComponent() }
         let fixture = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("fixtures/provider-usage-cases.json")))
         let cases = try XCTUnwrap(fixture["cases"].array)
-        XCTAssertEqual(cases.count, 12)
+        XCTAssertEqual(cases.count, 16)
         for row in cases {
             let name = row["name"].string ?? ""
-            let metrics = try (row["steps"].array ?? []).enumerated().map { index, step in
-                var metric = try self.metric(step["stage"].string ?? "", index: index)
+            let steps = row["steps"].array ?? []
+            let metrics = try steps.enumerated().map { index, step in
+                var metric = try self.metric(step["stage"].string ?? "", index: index,
+                                             action: step["send_action"].string ?? "generate_normalized_ddl")
                 if step["used"].object != nil {
                     func count(_ key: String) -> UInt64? { step["used"][key].number.flatMap(UInt64.init) }
                     metric.usage = ProviderUsage(inputTokens: count("input_tokens"), outputTokens: count("output_tokens"),
@@ -45,7 +47,14 @@ final class ProviderUsageRecordTests: XCTestCase {
                 return try JSONDecoder().decode(ProviderAttemptMetric.self, from: JSONEncoder().encode(metric))
             }
             let record = try ProviderUsageRecord.record(metrics)
-            XCTAssertEqual(record, row["provider_usage"] == .null ? .object([:]) : row["provider_usage"], name)
+            let expected = row["provider_usage"] == .null ? .object([:]) : row["provider_usage"]
+            // Every send here names its action, so a case whose steps name none is compared without
+            // `actions` (2026-12-10); one whose steps all name it is compared whole.
+            if steps.allSatisfy({ $0["send_action"].string != nil }) {
+                XCTAssertEqual(record, expected, name)
+            } else {
+                XCTAssertEqual(withoutActions(record), withoutActions(expected), name)
+            }
             let totals = try ProviderUsageRecord.totals(record)
             XCTAssertEqual(totals.input.map { ExactJSON.integer($0) } ?? .null, row["totals"]["tokens_in"], name)
             XCTAssertEqual(totals.output.map { ExactJSON.integer($0) } ?? .null, row["totals"]["tokens_out"], name)
@@ -76,10 +85,19 @@ final class ProviderUsageRecordTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(ProviderAttemptMetric.self, from: JSONEncoder().encode(sent)).thinkingSent?.json, thinking)
     }
 
-    private func metric(_ stage: String, index: Int) throws -> ProviderAttemptMetric {
+    private func withoutActions(_ record: ExactJSON) -> ExactJSON {
+        guard case .object(let stages) = record else { return record }
+        return .object(stages.mapValues { entry in
+            guard case .object(var fields) = entry else { return entry }
+            fields["actions"] = nil
+            return .object(fields)
+        })
+    }
+
+    private func metric(_ stage: String, index: Int, action: String = "generate_normalized_ddl") throws -> ProviderAttemptMetric {
         let stage = try XCTUnwrap(ProviderObservationStage(rawValue: stage))
         return ProviderAttemptMetric(identity: ProviderActionIdentity(actionID: "a\(index)", attempt: 1, requestDigest: "r"),
-            action: "generate_normalized_ddl", stage: stage, requestedModelReference: "m", timeoutMS: 1000,
+            action: action, stage: stage, requestedModelReference: "m", timeoutMS: 1000,
             outcome: .completed, sent: true)
     }
 }

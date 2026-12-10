@@ -203,19 +203,21 @@ def _core_answer(request: dict) -> dict:
 
 
 def _add_provider_usage(context: dict, stage: str, used: dict | None, *, cut: bool = False,
-                        reduced: bool = False, thinking_sent: dict | None = None) -> None:
+                        reduced: bool = False, thinking_sent: dict | None = None,
+                        send_action: str | None = None) -> None:
     """Add one send to its stage's tokens, under the stage it is timed under.
 
     Every send counts, retries and cut answers included; one whose response
     reported no usage is counted apart, so a total is known to be partial.
     A send whose answer was cut at the output limit, and one the core sent
     with reduced thinking, are counted apart too, under keys a stage without
-    one does not carry (2026-11-27, for the generation information). The
-    core's `usage_add` holds the rule.
+    one does not carry (2026-11-27, for the generation information). A send
+    that names its action (its tag) is counted under the stage's `actions`
+    too (2026-12-10). The core's `usage_add` holds the rule.
     """
     answer = _core_answer({"action": "usage_add", "provider_usage": context.get("provider_usage"),
                            "stage": stage, "used": used, "cut": cut, "reduced": reduced,
-                           "thinking_sent": thinking_sent})
+                           "thinking_sent": thinking_sent, "send_action": send_action})
     context["provider_usage"] = answer["provider_usage"]
 
 
@@ -601,7 +603,7 @@ class ProductPipelineEffects:
             thinking_sent = getattr(transport, "thinking_sent", None)
             _add_provider_usage(context, recorded, getattr(transport, "usage", None),
                                 cut=result.get("read") is not None, reduced=action.get("thinking") == "reduced",
-                                thinking_sent=thinking_sent)
+                                thinking_sent=thinking_sent, send_action=action["tag"])
             used = getattr(transport, "usage", None) or {}
             send = {
                 "action": action["tag"], "attempt": int(action["identity"]["attempt"]),

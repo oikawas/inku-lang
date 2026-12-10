@@ -252,6 +252,12 @@ class ImageDdlPipelineTest {
         // Claude 5's default thinking, then the reduced retry's effort, without repeats.
         assertEquals(listOf("default:adaptive", "output_config.effort=low"),
             stage.getJSONArray("thinking_sent").let { list -> (0 until list.length()).map(list::getString) })
+        // Each send also counts under its tag within the stage (2026-12-10).
+        val actions = stage.getJSONObject("actions")
+        assertEquals(setOf("write_image_ddl", "review_image_ddl"), actions.keys().asSequence().toSet())
+        assertEquals(2, actions.getJSONObject("write_image_ddl").getInt("sends"))
+        assertEquals(30 + 12, actions.getJSONObject("write_image_ddl").getInt("input_tokens"))
+        assertEquals(1, actions.getJSONObject("review_image_ddl").getInt("sends"))
         assertEquals(54, metadata.getInt("tokens_in"))
         assertEquals(4010, metadata.getInt("tokens_out"))
         // The run's record of each send, as the server's `context.provider_sends`.

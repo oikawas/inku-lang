@@ -221,5 +221,11 @@ def test_a_saved_work_keeps_its_total_and_its_stages(host):
     assert (done["result"]["tokens_in_stage1"], done["result"]["tokens_out_stage1"]) == (4000, 900)
     item = db.get_items("owner", [done["result"]["history_id"]])[0]
     assert (item["tokens_in"], item["tokens_out"]) == (4000, 900)
+    # Each send also counts under its action within the stage (2026-12-10).
     assert item["provider_usage"] == {"read_and_draw": {
-        "sends": 2, "unreported_sends": 1, "input_tokens": 4000, "output_tokens": 900, "cached_input_tokens": 3000}}
+        "sends": 2, "unreported_sends": 1, "input_tokens": 4000, "output_tokens": 900, "cached_input_tokens": 3000,
+        "actions": {
+            "write_description_ddl": {"sends": 1, "unreported_sends": 0, "input_tokens": 4000,
+                                      "output_tokens": 900, "cached_input_tokens": 3000},
+            "review_description_ddl": {"sends": 1, "unreported_sends": 1, "input_tokens": None,
+                                       "output_tokens": None, "cached_input_tokens": None}}}}

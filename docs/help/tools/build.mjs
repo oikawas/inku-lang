@@ -505,13 +505,18 @@ function renderBlocks(lines, ctx, line0) {
 /** Renders one section file. The file opens with exactly one "## " heading; the rest use ### and ####.
  *  A line {{include:<folder>/<name>}} puts a shared fragment (a file without a "## " heading, in the
  *  same language) at that place, so a platform's section can carry text every platform shares. */
-export function renderSection(text, { file, id, lang, ui, capture, asset, assetHref, readInclude }) {
+export function renderSection(text, { file, id, lang, ui, capture, asset, assetHref, readInclude, version }) {
 	const headings = [];
 	const anchors = [];
 	const captures = [];
 	const includes = [];
 	let sub = 0;
-	const lines = text.replace(/\r\n/g, '\n').split('\n');
+	const withVersion = (body, where) => {
+		if (!body.includes('{{version}}')) return body;
+		if (!version) fail(where, '{{version}} needs the app version (web/APP_VERSION)');
+		return body.replaceAll('{{version}}', version);
+	};
+	const lines = withVersion(text, file).replace(/\r\n/g, '\n').split('\n');
 	const firstText = lines.findIndex((l) => l.trim());
 	if (firstText < 0) fail(file, 'empty section');
 	if (!/^## \S/.test(lines[firstText])) fail(`${file}:${firstText + 1}`, 'a section starts with one "## " heading');
@@ -531,7 +536,7 @@ export function renderSection(text, { file, id, lang, ui, capture, asset, assetH
 			ctx.file = fragment.file;
 			ctx.including = true;
 			try {
-				const lines = fragment.text.replace(/\r\n/g, '\n').split('\n');
+				const lines = withVersion(fragment.text, fragment.file).replace(/\r\n/g, '\n').split('\n');
 				if (!lines.some((l) => l.trim())) fail(fragment.file, 'empty fragment');
 				return renderBlocks(lines, ctx, 1);
 			} finally {
@@ -562,6 +567,17 @@ export function renderSection(text, { file, id, lang, ui, capture, asset, assetH
 	};
 	const html = renderBlocks(lines, ctx, 1);
 	return { id, html, headings, anchors, captures, includes };
+}
+
+/** web/APP_VERSION without its leading v: the release this help is built with. {{version}} in the
+ *  text becomes it, so a command can name the same release's files and images (a pinned version). */
+export function readAppVersion(root = REPO_ROOT) {
+	const file = path.join(root, 'web', 'APP_VERSION');
+	if (!fs.existsSync(file)) return null;
+	const raw = fs.readFileSync(file, 'utf8').trim();
+	const m = raw.match(/^v?(\d+\.\d+\.\d+)$/);
+	if (!m) throw new HelpError(`web/APP_VERSION: "${raw}" is not a version like v2.15.600`);
+	return m[1];
 }
 
 // ── pages and the captures ledger ───────────────────────────────────────────────────────────
@@ -745,6 +761,7 @@ function prepareOut(outDir) {
 export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedger(helpDir) } = {}) {
 	const { platforms, pages } = loadPages(helpDir);
 	const ui = makeUiResolver(root);
+	const version = readAppVersion(root);
 	const files = new Map(); // output path -> string or { copy: absolute path }
 	const rendered = [];
 	for (const page of pages) {
@@ -759,6 +776,7 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 					id: section.split('/')[1],
 					lang,
 					ui,
+					version,
 					asset(src, where) {
 						const abs = path.join(helpDir, src);
 						if (!fs.existsSync(abs)) fail(where, `the image docs/help/${src} is missing`);

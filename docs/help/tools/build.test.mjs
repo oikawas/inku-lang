@@ -15,7 +15,8 @@ import {
 	parseYamlSubset,
 	render,
 	renderSection,
-	sectionFile
+	sectionFile,
+	readAppVersion
 } from './build.mjs';
 
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `inku-help-${name}-`));
@@ -295,4 +296,23 @@ test('the build clears only a folder it wrote', () => {
 	assert.ok(fs.existsSync(path.join(foreign, 'keep.txt')));
 	build({ outDir: built.out }); // its own folder is replaced
 	assert.ok(fs.existsSync(path.join(built.out, 'ja/web.html')));
+});
+
+test('{{version}} becomes the release in web/APP_VERSION, and the setup pins the same release', () => {
+	const version = readAppVersion(REPO_ROOT);
+	assert.match(version, /^\d+\.\d+\.\d+$/);
+	assert.equal(section('## s\n\n```sh\necho {{version}}\n```', { version: '2.15.600' }).html.includes('echo 2.15.600'), true);
+	assert.throws(() => section('## s\n\nv{{version}}'), /needs the app version/);
+	for (const lang of LANGS) {
+		const html = fs.readFileSync(path.join(built.out, `${lang}/web.html`), 'utf8');
+		assert.ok(html.includes(`https://raw.githubusercontent.com/oikawas/inku-lang/v${version}/deploy/docker-desktop/compose.yaml`), lang);
+		assert.ok(html.includes(`INKU_IMAGE_TAG=${version}`), lang);
+		assert.doesNotMatch(html, /git clone|--build|inku ChatGPT/, lang);
+	}
+	const compose = fs.readFileSync(path.join(REPO_ROOT, 'deploy/docker-desktop/compose.yaml'), 'utf8');
+	assert.match(compose, /image: ghcr\.io\/oikawas\/inku-api:\$\{INKU_IMAGE_TAG:-latest\}/);
+	assert.match(compose, /image: ghcr\.io\/oikawas\/inku-web:\$\{INKU_IMAGE_TAG:-latest\}/);
+	assert.match(compose, /INKU_SINGLE_USER: "1"/);
+	assert.match(compose, /"\$\{INKU_WEB_PORT:-127\.0\.0\.1:5173\}:5173"/);
+	assert.doesNotMatch(compose, /^\s*build:/m);
 });

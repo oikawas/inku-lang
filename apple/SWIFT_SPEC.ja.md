@@ -133,7 +133,7 @@ Web の `SettingsModal.svelte`・`settings-modal.css`（Build 1595）と設定�
 - 左ナビ（Mac・iPad の `navigation`）：Web に当たる 13 のタブに 16 の形を文字の前に置く（間 5、文字の色で dim にしない。`SettingsSection.navIcon`）。表示と操作 `set-display`、描画デフォルト `btn-change`、バッチの再試行 `set-batch-retry`、デモ `set-demo`、画像 `tab-image`、ChatGPT `set-chatgpt`、ファイル保存 `set-file-save`、クリップボード `set-clipboard`、モデル設定 `drawing-model`、DB設定 `set-db`、制限値 `set-limits`、プラグイン `set-plugins`、未読語 `set-unread`。Web に形の無い「その他」「この端末」「inkuについて」（iOS）はアイコンの幅（16 × 文字の倍率）だけ空けて文字の左端を揃える（`SettingsNavigationLabel`）。Web の 0.09em の持ち上げは CSS の行の箱の補いで、SwiftUI の中央揃えには要らないので付けない（段 2 の直しと同じ）。
 - 左ナビの短い題：Web が左ナビにだけ使う `settingsNavDisplayOperation`・`settingsNavDrawDefaults`・`settingsNavChatgpt`・`settingsNavUnreadWords` を左ナビの文字に使う（`navigationTitle(_:)`。ja は「描画デフォルト」「ChatGPT」が変わり、en は Display・Drawing defaults・ChatGPT・Unread words）。大題・iPhone の一覧の行・区分の見出しは今までの題（`title(_:)`）のままで、見出しの線だけを出す判定（区分の題と 1 つだけのタブの題が同じ時）は変わらない。`settingsNavUsers` は Swift にユーザー管理が無いので使わない。
 - 大題：頁の題（Mac・iPad と iPhone の頁）の前に同じ名の 22 × 22 の形（`INKU_HEADING_ICON_SHAPES`、`InkuIcon(heading:)`、22 × 文字の倍率）を間 8 で置く（Web の `h2` の `gap: 8px`）。Web に形の無い 3 つの頁には付けない。
-- 共通ボタン（文字の前に、間 5、`InkuIconLabel`）：保存 `btn-save`（描くときのデフォルトの「もう一度保存」、PNG 保存テンプレートの「保存」、制限値の「変更を保存」、モデル設定のレート制限・接続先URL・APIキーの「保存」、サービスの編集とメモの「保存」（追加の時の「追加」には付けない）、モデルの選択の「保存」）、制限値の「既定値へ戻す」`btn-discard`、ChatGPT の「接続を解除」2 か所 `btn-unlink`、「モデル設定を開く」`drawing-model`、再読込 `btn-refresh`（プラグイン・未読語台帳・制限値の「再読込」と DB 設定の「状態を再読込」。文言は変えない）。
+- 共通ボタン（文字の前に、間 5、`InkuIconLabel`）：保存 `btn-save`（描くときのデフォルトの「もう一度保存」、PNG 保存テンプレートの「保存」、制限値の「変更を保存」、モデル設定のレート制限・接続先URL・APIキーの「保存」、サービスの編集とメモの「保存」（追加の時の「追加」には付けない）、モデルの選択の「保存」）、制限値の「既定値へ戻す」`btn-discard`、ChatGPT の「サインアウト」2 か所 `btn-unlink`、「モデル設定を開く」`drawing-model`、再読込 `btn-refresh`（プラグイン・未読語台帳・制限値の「再読込」と DB 設定の「状態を再読込」。文言は変えない）。
 - 変えない物：Web に当たりの無い Swift だけの保存（同時処理数・バックアップの時刻・設定の「もう一度保存」、エクスポートの「もう一度保存」、モデル設定の描画の既定値の「既定値を保存」）、エクスポートの「変更を戻す」「解除」、iPhone の設定の一覧の行（`List` の行で標準の部品）。
 - 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
 
@@ -464,7 +464,7 @@ binding／protocolの版は同梱Rust coreのversion report、描画層の版は
 作者の指示（2026-11-14「選択　再認証　接続解除　削除　の部分の挙動がゴミ」「アクションとして等価でも無いし、プロセスが繋がっているわけでもない。考え直して。」「複数登録ある前提がいらない。」）と、作者が選んだ「client_id を捨てない」。OpenAI の資料では登録を消す API が無く、inku が client_id を捨てて登録し直すたびに、OpenAI 側に消せない項目が増えていた。共通coreの`sign_in_connection_view`と手順の答えを使う。
 
 - 接続の頁：登録の一覧・「選択」「削除」「接続状態を確認」・未完了の登録の行・「新しい個人プロファイルを接続」をやめた。状態の文と名札、その状態の操作 1 つ（coreの`primary`：「ChatGPTにサインイン」「プラン利用を許可」「利用枠を確認して再試行」「新しい登録でサインイン」）、サインインの最中の操作、「利用枠を管理」を出す。状態の文は毎回coreの`status`から出し、前の操作の結果を持ち越さない。
-- サインアウト：離れた節に置き、押すと確かめの文と「接続を解除」「やめる」を出す（1 行に 1 つ）。失効を送って token を消し、client_id と公開モデルの設定は残す。その下に「ChatGPT の設定で inku の接続を外せます。外した後のサインインは、新しい登録になります。」を出す。
+- サインアウト：離れた節に置き、押すと確かめの文と「サインアウトする」「やめる」を出す（1 行に 1 つ）。失効を送って token を消し、client_id と公開モデルの設定は残す。その下に「ChatGPT の設定で inku の接続を外せます。外した後のサインインは、新しい登録になります。」を出す。
 - サインインは、coreが保管の 1 つの登録とその client_id でやり直す（profile id を渡さない）。前と違うアカウントの時は、状態「前と違うアカウントです。新しい登録でサインインしてください。」と「新しい登録でサインイン」（`new_registration`）。再認証の時は、coreが残した id token を`id_token_hint`に送る。認可の URL はログに出していない。
 - 起動の時に 1 度、coreの手順`tidy`で、選んでいる登録のほかの登録と、完了しなかった登録を片付ける。
 - 説明の文は、iOS では「保存作品はこの端末の同じライブラリに残ります。」（前は iOS でも「このMac」）。
@@ -496,7 +496,7 @@ binding／protocolの版は同梱Rust coreのversion report、描画層の版は
 - 接続の頁（`ChatGPTPlanSettingsView`・`ChatGPTPlanSettingsModel`）：上の状態の行・上の操作・試みの最中の操作・未完了の登録・登録ごとの状態の印と操作・接続済みの案内を、coreの答え（`SignInConnectionView`）から出す。上の状態の行は直前の失敗の印だけを`ChatGPTStatusCopy`で出し、自由文の知らせ（選んだ・再試行を許可した、など）はやめた。解除・削除の後は、失効を確かめられなかった時だけWebの「失効は未確認」の文を出す。
 - Macでは、試みの最中に「認証画面をもう一度開く」を出す（ブラウザで開き直す）。iOSはログインの画面がアプリの上にあり、閉じると止まるので出さない。
 - 未完了の登録は、登録の一覧の前に、client idを添えて出す。使用量の頁は、状態を読めていない時も上の操作に出す。
-- 接続の解除は、削除と同じく、押すと確かめの文と「接続を解除する」「やめる」を出し、確かめで実行する（作者の答え）。
+- サインアウトは、削除と同じく、押すと確かめの文と「サインアウトする」「やめる」を出し、確かめで実行する（作者の答え）。
 - 「ChatGPT でサインインを有効にする」のトグルと、登録8件で新しい接続のボタンを止める所を外した（作者の答え、Webに揃える）。サインインの操作が接続を有効にし、予約の`chatgpt`のサービスを足す。登録の上限の確かめ（`chatgpt_profile_limit`）は残る。
 - 公開の選び（`ChatGPTModelsSheet`）：選び・用途・未保存・取り直しを押せるか・保存を押せるか・保存の本文を、coreの答え（`SignInPublicationDraft`）から出す。用途を外して空になれば公開から外し、全選択は選べて用途のある物だけ、保存は変更が無くても押せ、保存の本文は一覧の順の公開と全てのモデルの用途（Webと同じ）。評価は、同梱のカタログから作り直さず、公開の行（coreの`sign_in_publication`。step 6 までは`chatgpt_publication`）だけから読む。
 - 確かめ：`InkuAppCheck --sign-in-only`が共通の試験データの48行と、Swiftが作る要求（見せ方・編集）をcoreで照らす。

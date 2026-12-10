@@ -60,16 +60,16 @@ public struct ChatGPTPlanSettingsView: View {
                 Section {
                     if let signOut = view?.signOut {
                         if confirmingSignOut {
-                            Text(app.display.localized("この接続を解除します。もう一度使うにはサインインが必要です。"))
+                            Text(app.display.webCopy("chatgptSignOutConfirmText", "この登録からサインアウトします。もう一度使うにはサインインが必要です。"))
                                 .inkuFont(12).foregroundStyle(.secondary)
                             Button(role: .destructive) {
                                 confirmingSignOut = false
                                 Task { await controller.signOut(app: app) }
-                            } label: { InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOut", "接続を解除")) }.disabled(!signOut.enabled)
+                            } label: { InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOutConfirm", "サインアウトする")) }.disabled(!signOut.enabled)
                             Button(app.display.webCopy("chatgptDeleteCancel", "やめる")) { confirmingSignOut = false }
                         } else {
                             Button(role: .destructive) { confirmingSignOut = true } label: {
-                                InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOut", "接続を解除"))
+                                InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOut", "サインアウト"))
                             }
                                 .disabled(!signOut.enabled)
                         }

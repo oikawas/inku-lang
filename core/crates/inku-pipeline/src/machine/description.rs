@@ -1378,6 +1378,54 @@ mod tests {
         assert_eq!(message(&again), message(&state));
     }
 
+    /// I-775: a run asked again for the lines to change also names the lines
+    /// its compile finds once the named lines are blanked, compiled as the
+    /// run compiles (69ba940e: the check names 2 lines, and 20 texts on 21
+    /// more lines stand behind them). The round and the retry event still
+    /// count the check's problems.
+    #[test]
+    fn a_run_asked_again_names_the_lines_behind_the_named_ones() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../tests/data/i775-hidden-lines-v1.json"))
+                .unwrap();
+        let ddl = fixture["works"][0]["ddl"].as_str().unwrap();
+        assert_eq!(fixture["works"][0]["work"], "69ba940e");
+        let state = start(false, SketchRequest::On).snapshot;
+        let state = answer_text(&state, &reading().to_string()).snapshot;
+        let returned = write(&state, ddl);
+        let state = returned.snapshot.clone();
+        let problems = message(&state)["compiler_feedback"]["problems"]
+            .as_array()
+            .unwrap()
+            .clone();
+        let places = problems
+            .iter()
+            .flat_map(|item| item["line_no"].as_array().cloned().unwrap())
+            .map(|place| place.as_u64().unwrap())
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(places.len(), 23);
+        let check = crate::image_ddl::check_image_document(
+            &inku_ddl::NormalizedDdlDocument::new(
+                declared(ddl),
+                ResolvedInstructionLanguage::Ja,
+                Vec::new(),
+            )
+            .unwrap(),
+            &[],
+            &a4_compiler(),
+        )
+        .unwrap();
+        assert!(problems.len() > check.problems.len());
+        assert_eq!(
+            rounds(&state),
+            [(LlmStage::WriteDescriptionDdl, false, check.problems.len())]
+        );
+        assert_eq!(
+            event(&returned, "retry_scheduled").unwrap()["problems"],
+            check.problems.len()
+        );
+    }
+
     /// 2026-12-06: the kotei gate of the config reaches the writing request.
     #[test]
     fn the_kotei_gate_of_the_config_reaches_the_writing_request() {

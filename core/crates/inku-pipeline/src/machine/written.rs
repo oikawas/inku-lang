@@ -596,6 +596,13 @@ impl PipelineSnapshot {
                         limits,
                     )
                 } else {
+                    // The lines behind the named ones are found by compiling
+                    // the candidate without them as the candidate was
+                    // compiled (I-775).
+                    let recheck = |source: &str| {
+                        let document = self.new_document(source.to_owned()).ok()?;
+                        self.check_written(&document).ok()
+                    };
                     with_description_ddl_feedback(
                         prompt,
                         &candidate.source,
@@ -604,6 +611,7 @@ impl PipelineSnapshot {
                         check.lines(),
                         read,
                         limits,
+                        Some(&recheck),
                     )
                 }
             }

@@ -23,7 +23,7 @@ use crate::core_boundary::ResolvedPaletteDto;
 use crate::description_composition::{self as composition, CompositionAnswer};
 use crate::description_laws::{ThingProblem, ThingSentence};
 use crate::image_ddl::{
-    ImageDdlLimits, ImageDdlProblem, answer_ddl, canvas_message, feedback_problems,
+    ImageDdlCheck, ImageDdlLimits, ImageDdlProblem, answer_ddl, canvas_message, feedback_problems,
     finish_image_prompt, known_hint, palette_words, validate_image, with_feedback, writing_tail,
 };
 use crate::prompts::{
@@ -269,6 +269,13 @@ pub fn build_description_ddl_review_prompt(
     Ok(hash_prompt(prompt, &schema_text))
 }
 
+/// The compile a request asked again for the lines to change makes once
+/// more (I-775): given the rejected DDL with the lines its problems name
+/// blanked, the check of that source compiled as the rejected DDL was (the
+/// run's definitions, palette, resources and language), or `None` when it
+/// cannot be compiled.
+pub type Recheck<'a> = &'a dyn Fn(&str) -> Option<ImageDdlCheck>;
+
 /// Ask once more with the compiler's findings, as the image tab does, in the
 /// words of a run with or without a reading. `unread` gives, in the order of
 /// `problems`, the words the compiler could not read on each line
@@ -282,7 +289,10 @@ pub fn build_description_ddl_review_prompt(
 /// `rejected_ddl` ([`crate::image_ddl::ImageDdlCheck::lines`]). When that
 /// request cannot be made, in English, and for the review, the request asks
 /// for the whole DDL as before: production gemma's review asked for the
-/// lines to change returned its problem lines unchanged.
+/// lines to change returned its problem lines unchanged. Only that request
+/// for the lines to change compiles once more through `recheck`, when given,
+/// to name the lines behind the named ones too (I-775, [`hidden_lines`]).
+#[allow(clippy::too_many_arguments)]
 pub fn with_description_ddl_feedback(
     prompt: LlmPrompt,
     rejected_ddl: &str,
@@ -291,11 +301,20 @@ pub fn with_description_ddl_feedback(
     lines: &[Vec<usize>],
     read: bool,
     limits: PromptLimits,
+    recheck: Option<Recheck<'_>>,
 ) -> Result<LlmPrompt, PromptError> {
     if prompt.instruction_language == ResolvedInstructionLanguage::Ja
         && prompt.stage == LlmStage::WriteDescriptionDdl
-        && let Some(again) =
-            with_line_edits_feedback(&prompt, rejected_ddl, problems, unread, lines, read, limits)?
+        && let Some(again) = with_line_edits_feedback(
+            &prompt,
+            rejected_ddl,
+            problems,
+            unread,
+            lines,
+            read,
+            limits,
+            recheck,
+        )?
     {
         return Ok(again);
     }
@@ -350,6 +369,10 @@ pub fn numbered_lines(
 /// section of its response schema exactly once, a problem's line is not
 /// among the numbered lines, or the feedback is over its limit. The caller
 /// then asks for the whole DDL, as a run would not ask again if this failed.
+/// With `recheck`, the problems found behind the named lines follow the
+/// named ones (I-775, [`hidden_lines`]), unless they would take the feedback
+/// over its limit.
+#[allow(clippy::too_many_arguments)]
 fn with_line_edits_feedback(
     prompt: &LlmPrompt,
     rejected_ddl: &str,
@@ -358,6 +381,7 @@ fn with_line_edits_feedback(
     lines: &[Vec<usize>],
     read: bool,
     limits: PromptLimits,
+    recheck: Option<Recheck<'_>>,
 ) -> Result<Option<LlmPrompt>, PromptError> {
     if problems.is_empty() {
         return Err(PromptError::EmptyField { field: "problems" });
@@ -399,17 +423,34 @@ fn with_line_edits_feedback(
         }
         numbers.push(places);
     }
-    let feedback = json!({
-        "rejected_lines": rejected_ddl
-            .split('\n')
-            .enumerate()
-            .map(|(place, text)| json!({"line_no": place, "text": text}))
-            .collect::<Vec<_>>(),
-        "problems": feedback_problems(problems, unread, &numbers, language, hint)
-            .into_iter()
-            .map(without_numbered_line)
-            .collect::<Vec<_>>(),
-    });
+    let named_items = feedback_problems(problems, unread, &numbers, language, hint);
+    let hidden_items = recheck
+        .and_then(|recheck| hidden_lines(rejected_ddl, &numbered, &numbers, recheck))
+        .map(|(problems, unread, numbers)| {
+            feedback_problems(&problems, &unread, &numbers, language, hint)
+        })
+        .unwrap_or_default();
+    let feedback_with = |hidden: &[Value]| {
+        json!({
+            "rejected_lines": rejected_ddl
+                .split('\n')
+                .enumerate()
+                .map(|(place, text)| json!({"line_no": place, "text": text}))
+                .collect::<Vec<_>>(),
+            "problems": named_items
+                .iter()
+                .chain(hidden)
+                .cloned()
+                .map(without_numbered_line)
+                .collect::<Vec<_>>(),
+        })
+    };
+    // The lines behind the named ones are left out of a feedback they would
+    // take over its limit, rather than the request asking for the whole DDL.
+    let mut feedback = feedback_with(&hidden_items);
+    if !hidden_items.is_empty() && feedback.to_string().len() > limits.max_response_bytes {
+        feedback = feedback_with(&[]);
+    }
     if feedback.to_string().len() > limits.max_response_bytes {
         return Ok(None);
     }
@@ -433,6 +474,76 @@ fn with_line_edits_feedback(
         FEEDBACK_EDITS_UNREAD_JA
     });
     Ok(Some(hash_prompt(again, &schema_text)))
+}
+
+/// Problems with, in their order, the words the compiler could not read on
+/// each line and the places of each one's lines.
+type HiddenProblems = (Vec<ImageDdlProblem>, Vec<Vec<String>>, Vec<Vec<usize>>);
+
+/// The problems found behind the named lines of a rejected DDL (I-775): the
+/// compiler names a sentence without a head only when nothing else in the
+/// work is wrong, so the lines a check names can hide bad lines behind them.
+/// The DDL is compiled once more through `recheck` with each named line
+/// (`numbers`, the places of the check's problems) blanked: the line is left
+/// empty, so every other line keeps its place, as the compiler reads a title
+/// line. A line that went on from a named one is compiled without it, as the
+/// model's answer may leave it. Each problem that compile finds on a line
+/// the check did not name comes back, in the order of that compile, with the
+/// words it could not read and its places among the numbered lines (the
+/// lines a span named, else every unnamed numbered line of the same words);
+/// a finding about the whole work, and a problem only on a named line, do
+/// not. `None` when no line was named or the compile failed.
+fn hidden_lines(
+    rejected_ddl: &str,
+    numbered: &[(usize, &str)],
+    numbers: &[Vec<usize>],
+    recheck: Recheck<'_>,
+) -> Option<HiddenProblems> {
+    let named: std::collections::BTreeSet<usize> = numbers.iter().flatten().copied().collect();
+    if named.is_empty() {
+        return None;
+    }
+    let blanked = rejected_ddl
+        .split('\n')
+        .enumerate()
+        .map(|(place, text)| if named.contains(&place) { "" } else { text })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let check = recheck(&blanked)?;
+    let mut found = (Vec::new(), Vec::new(), Vec::new());
+    for (index, problem) in check.problems.iter().enumerate() {
+        let line = problem.line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let unnamed = |place: &usize| {
+            !named.contains(place)
+                && numbered
+                    .iter()
+                    .any(|(at, text)| at == place && *text == line)
+        };
+        let mut places: Vec<usize> = check
+            .lines()
+            .get(index)
+            .map(|places| places.iter().copied().filter(unnamed).collect())
+            .unwrap_or_default();
+        if places.is_empty() {
+            places = numbered
+                .iter()
+                .map(|(place, _)| *place)
+                .filter(unnamed)
+                .collect();
+        }
+        if places.is_empty() {
+            continue;
+        }
+        found.0.push(problem.clone());
+        found
+            .1
+            .push(check.unread().get(index).cloned().unwrap_or_default());
+        found.2.push(places);
+    }
+    Some(found)
 }
 
 /// A problem item of a request asked again for the lines to change without
@@ -1947,6 +2058,7 @@ mod tests {
                     &[],
                     read,
                     limits(),
+                    None,
                 )
                 .unwrap();
                 for (stage, prompt) in [("write", write), ("review", review), ("again", again)] {
@@ -2409,6 +2521,7 @@ mod tests {
                     &[],
                     false,
                     limits(),
+                    None,
                 )
                 .unwrap()
             };
@@ -2518,6 +2631,7 @@ mod tests {
                         &places,
                         read,
                         limits(),
+                        None,
                     )
                     .unwrap();
                     let whole = with_feedback(
@@ -2638,6 +2752,7 @@ mod tests {
                         &[],
                         read,
                         limits(),
+                        None,
                     )
                     .unwrap();
                     let message: Value = serde_json::from_str(&again.message).unwrap();
@@ -2659,9 +2774,17 @@ mod tests {
         let write =
             build_description_ddl_prompt(&context, ResolvedInstructionLanguage::Ja, limits())
                 .unwrap();
-        let again =
-            with_description_ddl_feedback(write, rejected, &problems, &[], &[], true, limits())
-                .unwrap();
+        let again = with_description_ddl_feedback(
+            write,
+            rejected,
+            &problems,
+            &[],
+            &[],
+            true,
+            limits(),
+            None,
+        )
+        .unwrap();
         let message: Value = serde_json::from_str(&again.message).unwrap();
         assert_eq!(
             message["compiler_feedback"]["problems"][0]["line_no"],
@@ -2690,6 +2813,211 @@ mod tests {
         let message: Value = serde_json::from_str(&image_again.message).unwrap();
         assert!(message["compiler_feedback"].get("rejected_lines").is_none());
         assert_eq!(image_again.response_schema, image_prompt.response_schema);
+    }
+
+    /// The check of `source` as the tests compile a Japanese DDL.
+    fn checked(source: &str) -> Option<crate::image_ddl::ImageDdlCheck> {
+        let document = inku_ddl::NormalizedDdlDocument::new(
+            source,
+            ResolvedInstructionLanguage::Ja,
+            Vec::new(),
+        )
+        .ok()?;
+        crate::image_ddl::check_image_document(&document, &[], &a4_compiler()).ok()
+    }
+
+    /// The distinct line numbers the problems of a request asked again name.
+    fn named_places(message: &Value) -> std::collections::BTreeSet<u64> {
+        message["compiler_feedback"]["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|item| item["line_no"].as_array().cloned().unwrap_or_default())
+            .map(|place| place.as_u64().unwrap())
+            .collect()
+    }
+
+    /// I-775: a sentence without a head is named only when nothing else in
+    /// the work is wrong, so a check can name a few lines and leave the bad
+    /// lines behind them unnamed. A Japanese writing request asked again for
+    /// the lines to change compiles once more the DDL with the named lines
+    /// blanked, and names the lines that compile finds after the named ones,
+    /// in the same form. The named items, the rest of the message, the
+    /// system text and the schema are the request's without them, to the
+    /// byte.
+    #[test]
+    fn a_request_for_the_lines_to_change_names_the_lines_behind_the_named_ones() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/data/i775-hidden-lines-v1.json")).unwrap();
+        let palette = palette();
+        let reading = sample();
+        let context = DescriptionDdlContext {
+            description: POEM,
+            reading: Some(&reading),
+            canvas: CanvasRatio::reduced(1, 1).unwrap(),
+            palette: &palette,
+            limits: ImageDdlLimits::of(&a4_compiler()),
+            kotei: false,
+        };
+        let write =
+            build_description_ddl_prompt(&context, ResolvedInstructionLanguage::Ja, limits())
+                .unwrap();
+        // (work, lines the check names, lines named after the recheck): in
+        // 69ba940e two lines of the same words behind the named ones are one
+        // item with both numbers, so 20 texts stand on 21 lines.
+        for (work, named, all) in [("69ba940e", 2, 23), ("8134b81c", 10, 12)] {
+            let ddl = fixture["works"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["work"] == work)
+                .unwrap()["ddl"]
+                .as_str()
+                .unwrap();
+            let check = checked(ddl).unwrap();
+            let before = with_description_ddl_feedback(
+                write.clone(),
+                ddl,
+                &check.problems,
+                check.unread(),
+                check.lines(),
+                true,
+                limits(),
+                None,
+            )
+            .unwrap();
+            let rechecked = std::cell::RefCell::new(Vec::new());
+            let recheck = |source: &str| {
+                rechecked.borrow_mut().push(source.to_owned());
+                checked(source)
+            };
+            let again = with_description_ddl_feedback(
+                write.clone(),
+                ddl,
+                &check.problems,
+                check.unread(),
+                check.lines(),
+                true,
+                limits(),
+                Some(&recheck),
+            )
+            .unwrap();
+            let before_message: Value = serde_json::from_str(&before.message).unwrap();
+            let mut message: Value = serde_json::from_str(&again.message).unwrap();
+            let named_before = named_places(&before_message);
+            assert_eq!(named_before.len(), named, "{work}");
+            assert_eq!(named_places(&message).len(), all, "{work}");
+            // The DDL compiled once more is the rejected one with the named
+            // lines blanked, every line kept in its place.
+            let rechecked = rechecked.into_inner();
+            assert_eq!(rechecked.len(), 1, "{work}");
+            let blanked: Vec<&str> = rechecked[0].split('\n').collect();
+            let lines: Vec<&str> = ddl.split('\n').collect();
+            assert_eq!(blanked.len(), lines.len(), "{work}");
+            for (place, (blank, line)) in blanked.iter().zip(&lines).enumerate() {
+                if named_before.contains(&(place as u64)) {
+                    assert_eq!(*blank, "", "{work} {place}");
+                } else {
+                    assert_eq!(blank, line, "{work} {place}");
+                }
+            }
+            // The items added follow the named ones and name no line the
+            // check named; each is named by its number and kind, as the
+            // named ones are.
+            let items = message["compiler_feedback"]["problems"]
+                .as_array()
+                .unwrap()
+                .clone();
+            let count = check.problems.len();
+            assert!(items.len() > count, "{work}");
+            assert_eq!(
+                items[..count],
+                before_message["compiler_feedback"]["problems"]
+                    .as_array()
+                    .unwrap()[..],
+                "{work}"
+            );
+            for item in &items[count..] {
+                assert!(item.get("line").is_none(), "{work} {item}");
+                assert!(item["kind"].as_str().is_some_and(|kind| !kind.is_empty()));
+                for place in item["line_no"].as_array().unwrap() {
+                    assert!(!named_before.contains(&place.as_u64().unwrap()), "{work}");
+                }
+            }
+            // Without the items added the message is the request's without
+            // the recheck, to the byte; so are its system text and schema.
+            message["compiler_feedback"]["problems"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(count);
+            assert_eq!(message.to_string(), before.message, "{work}");
+            assert_eq!(again.system, before.system, "{work}");
+            assert_eq!(again.response_schema, before.response_schema, "{work}");
+            assert_eq!(again.prompt_id, before.prompt_id, "{work}");
+            assert_ne!(again.prompt_digest, before.prompt_digest, "{work}");
+        }
+    }
+
+    /// I-775: when the DDL with the named lines blanked finds nothing more,
+    /// the request asked again is the one without the recheck, to the byte;
+    /// an English request, a review request and the image tab's do not
+    /// compile again.
+    #[test]
+    fn a_request_without_lines_behind_the_named_ones_is_as_it_was() {
+        let rejected = "画面比3:4。\n背景を白で埋める。\n画面の横0.5、縦0.4の位置に、直径0.3の紫の塗りの円を1個置く。\n画面の横0.5、縦0.5の位置に、中くらいの赤い円を置く。";
+        let check = checked(rejected).unwrap();
+        assert_eq!(check.problems.len(), 1);
+        let palette = palette();
+        let reading = sample();
+        let image = drawing();
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ] {
+            for read in [true, false] {
+                let context = DescriptionDdlContext {
+                    description: POEM,
+                    reading: read.then_some(&reading),
+                    canvas: CanvasRatio::reduced(3, 4).unwrap(),
+                    palette: &palette,
+                    limits: ImageDdlLimits::of(&a4_compiler()),
+                    kotei: false,
+                };
+                let write = build_description_ddl_prompt(&context, language, limits()).unwrap();
+                let review = build_description_ddl_review_prompt(
+                    &context,
+                    &image,
+                    rejected,
+                    language,
+                    limits(),
+                )
+                .unwrap();
+                for first in [write, review] {
+                    let calls = std::cell::Cell::new(0);
+                    let recheck = |source: &str| {
+                        calls.set(calls.get() + 1);
+                        checked(source)
+                    };
+                    let ask = |recheck: Option<Recheck<'_>>| {
+                        with_description_ddl_feedback(
+                            first.clone(),
+                            rejected,
+                            &check.problems,
+                            check.unread(),
+                            check.lines(),
+                            read,
+                            limits(),
+                            recheck,
+                        )
+                        .unwrap()
+                    };
+                    assert_eq!(ask(Some(&recheck)), ask(None));
+                    let edits = language == ResolvedInstructionLanguage::Ja
+                        && first.stage == LlmStage::WriteDescriptionDdl;
+                    assert_eq!(calls.get(), usize::from(edits));
+                }
+            }
+        }
     }
 
     /// An answer of the lines to change is applied to the rejected DDL by its

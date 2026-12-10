@@ -219,8 +219,10 @@ def _history_replay(owner: str, key: str, data: dict[str, Any]) -> dict | None:
         "svg": item.get("svg") or "",
         "history_id": item["id"],
         "history_at": item.get("at"),
-        "elapsed_stage1_ms": 0,
-        "elapsed_stage2_ms": 0,
+        # The time of each stage the work kept when it was drawn; a work saved
+        # without it has none (2026-12-10).
+        "elapsed_stage1_ms": item.get("elapsed_stage1_ms"),
+        "elapsed_stage2_ms": item.get("elapsed_stage2_ms"),
         "elapsed_total_ms": item.get("elapsed_ms") or 0,
         **tokens,
     }

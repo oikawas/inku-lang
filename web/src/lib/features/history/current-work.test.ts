@@ -80,6 +80,18 @@ test('T-295: current-work projection preserves saved source, render identity, se
 	assert.equal(projection.result.derivation_kind, 'replay');
 	assert.equal(projection.result.elapsed_total_ms, 31);
 	assert.equal(projection.result.tokens_in_stage1, null);
+	// A work saved without its stage times does not know them (2026-12-10).
+	assert.equal(projection.result.elapsed_stage1_ms, null);
+	assert.equal(projection.result.elapsed_stage2_ms, null);
+});
+
+test('a work opened from the history keeps the stage times it was drawn in', () => {
+	const item = { input: '赤', source_text: '赤', elapsed_ms: 1900, elapsed_stage1_ms: 1200, elapsed_stage2_ms: 700,
+		ddl: '赤い円', svg: '<svg/>', score: { instructions: [] } } as unknown as HistoryItem;
+	const projected = projectHistoryCurrentWork(item);
+	assert.equal(projected.result.elapsed_stage1_ms, 1200);
+	assert.equal(projected.result.elapsed_stage2_ms, 700);
+	assert.equal(projected.result.elapsed_total_ms, 1900);
 });
 
 test('I-706: the single source is replayed and fixed-contract whitespace has no body', () => {

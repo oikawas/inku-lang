@@ -3183,7 +3183,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 							{#if resultLogSettings.open}
 								<div class="stats-detail">
 									<div class="stats-grid">
-										{#if work.elapsedStage1Ms > 0}
+										{#if work.elapsedStage1Ms != null && work.elapsedStage1Ms > 0}
 											<div class="stats-row">
 												<span class="stats-key">{t().statsInterp}</span>
 												<span class="stats-value">
@@ -3203,13 +3203,18 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 											<span class="stats-key">{t().composeFallbackBadge}</span>
 											<span class="stats-value"><span>{t().composeFallbackRecord(work.composeFallbackRecord)}{work.composeFallbackDrawnReason ? ` (${t().composeFallbackHint(work.composeFallbackDrawnReason)})` : ''}</span></span>
 										</div>
-										<div class="stats-row">
-											<span class="stats-key">{t().statsStruct}</span>
-											<span class="stats-value">
-												<span><span class="stats-metric-label">{t().statsElapsed}</span>{(work.elapsedStage2Ms / 1000).toFixed(1)}s</span>
-												<span><span class="stats-metric-label">{t().statsTokens}</span>{tokenPair(work.tokensInStage2, work.tokensOutStage2)}</span>
-											</span>
-										</div>
+										<!-- A time not known (a resent paint or a work from the history that kept none) is not shown. -->
+										{#if work.elapsedStage2Ms != null || work.tokensInStage2 != null || work.tokensOutStage2 != null}
+											<div class="stats-row">
+												<span class="stats-key">{t().statsStruct}</span>
+												<span class="stats-value">
+													{#if work.elapsedStage2Ms != null}
+														<span><span class="stats-metric-label">{t().statsElapsed}</span>{(work.elapsedStage2Ms / 1000).toFixed(1)}s</span>
+													{/if}
+													<span><span class="stats-metric-label">{t().statsTokens}</span>{tokenPair(work.tokensInStage2, work.tokensOutStage2)}</span>
+												</span>
+											</div>
+										{/if}
 										<div class="stats-row stats-total">
 											<span class="stats-key">{t().statsTotal}</span>
 											<span class="stats-value">

@@ -711,8 +711,11 @@ class ProductPipelineEffects:
         facts = built["row_facts"]
         pipeline_diagnostics = facts["pipeline_diagnostics"]
         # The context and row carry exactly the same diagnostics. Both builds
-        # happen before the database row is written.
-        built = store.build_history_context(snapshot=snapshot, context=context,
+        # happen before the database row is written. The linked context also
+        # keeps the time of each stage as the core counted it for this row, so
+        # a resend and a reading return the same (2026-12-10).
+        elapsed_stage = {"stage1_ms": facts["elapsed_stage1_ms"], "stage2_ms": facts["elapsed_stage2_ms"]}
+        built = store.build_history_context(snapshot=snapshot, context={**context, "elapsed_stage": elapsed_stage},
                                             pipeline_diagnostics=pipeline_diagnostics,
                                             render=render_context, row_input=row_input)
         result = {**facts, "description": context["committed_description"],

@@ -278,9 +278,11 @@ export function createWorkState(deps: WorkStateDeps) {
 	let lineageDetached = $state(false);
 
 	// ── Timer ───────────────────────────────────────────────
-	let elapsedStage1Ms = $state(0);
+	// Null when the time of the stage is not known: a resent paint or a work
+	// from the history that kept none (2026-12-10).
+	let elapsedStage1Ms = $state<number | null>(null);
 
-	let elapsedStage2Ms = $state(0);
+	let elapsedStage2Ms = $state<number | null>(null);
 
 	let elapsedTotalMs = $state(0);
 
@@ -377,8 +379,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		result = painted;
 		adoptSketch(painted.sketch_text ?? null, painted.sketch_grain, view.description, painted.sketch_state);
 		thinking = painted.thinking ?? null;
-		elapsedStage1Ms = painted.elapsed_stage1_ms;
-		elapsedStage2Ms = painted.elapsed_stage2_ms;
+		elapsedStage1Ms = painted.elapsed_stage1_ms ?? null;
+		elapsedStage2Ms = painted.elapsed_stage2_ms ?? null;
 		elapsedTotalMs = painted.elapsed_total_ms;
 		tokensInStage1 = painted.tokens_in_stage1;
 		tokensOutStage1 = painted.tokens_out_stage1;
@@ -899,8 +901,8 @@ export function createWorkState(deps: WorkStateDeps) {
 				result = painted;
 				deps.showCanvas();
 				canvasViewport.fit();
-				elapsedStage1Ms = painted.elapsed_stage1_ms;
-				elapsedStage2Ms = painted.elapsed_stage2_ms;
+				elapsedStage1Ms = painted.elapsed_stage1_ms ?? null;
+				elapsedStage2Ms = painted.elapsed_stage2_ms ?? null;
 				elapsedTotalMs = painted.elapsed_total_ms;
 				tokensInStage1 = painted.tokens_in_stage1;
 				tokensOutStage1 = painted.tokens_out_stage1;
@@ -996,7 +998,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		ddl = null; ddlGeneratedBaseline = null; thinking = null;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
-		elapsedStage1Ms = 0; elapsedStage2Ms = 0; elapsedTotalMs = 0;
+		elapsedStage1Ms = null; elapsedStage2Ms = null; elapsedTotalMs = 0;
 		tokensInStage1 = null; tokensOutStage1 = null; tokensInStage2 = null; tokensOutStage2 = null;
 		startTimer();
 
@@ -1050,7 +1052,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		ddl = null; ddlGeneratedBaseline = null; thinking = null;
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
-		elapsedStage1Ms = 0; elapsedStage2Ms = 0; elapsedTotalMs = 0;
+		elapsedStage1Ms = null; elapsedStage2Ms = null; elapsedTotalMs = 0;
 		tokensInStage1 = null; tokensOutStage1 = null; tokensInStage2 = null; tokensOutStage2 = null;
 		deps.showCanvas();
 		startTimer();
@@ -1248,7 +1250,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		displayedHistoryItem = null;
 		deps.history().clearSelection();
 		const replayInput = input;
-		elapsedStage1Ms = 0; elapsedStage2Ms = 0; elapsedTotalMs = 0;
+		elapsedStage1Ms = null; elapsedStage2Ms = null; elapsedTotalMs = 0;
 		tokensInStage1 = null; tokensOutStage1 = null; tokensInStage2 = null; tokensOutStage2 = null;
 		stageLabel = t().stageStructuring('');
 		startTimer();
@@ -1371,8 +1373,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		error = null;
 		reloadError = null;
 		deps.showCanvas();
-		elapsedStage1Ms = 0;
-		elapsedStage2Ms = 0;
+		elapsedStage1Ms = null;
+		elapsedStage2Ms = null;
 		elapsedTotalMs = 0;
 		tokensInStage1 = null;
 		tokensOutStage1 = null;

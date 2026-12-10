@@ -92,8 +92,11 @@ export type PaintResult = {
 	lineage_parent_node_id?: string | null;
 	derivation_kind?: DerivationKind | null;
 	derivation_metadata?: Record<string, unknown>;
-	elapsed_stage1_ms: number;
-	elapsed_stage2_ms: number;
+	// The time of each stage. A paint sent again with its Idempotency-Key and a
+	// work opened from the history give the time the work kept when it was
+	// drawn; null, or absent from /api/paint, when it kept none (2026-12-10).
+	elapsed_stage1_ms?: number | null;
+	elapsed_stage2_ms?: number | null;
 	elapsed_total_ms: number;
 	// Compatibility diagnostics returned for older saved work.
 	// Which render limits took effect and where they came from. The values say

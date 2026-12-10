@@ -55,8 +55,12 @@ LAWS_RECORD_KEYS = ("laws_layers", "laws_basis")
 # The snapshot's records a saved work keeps beside its config, each only when
 # the run made it. Read and draw's record (SPEC §12.6.7) joined them 2026-10-26.
 # The host's records a saved work keeps, each only when the run made it: the
-# tokens its sends used by stage (2026-10-26).
-_OPTIONAL_HOST_CONTEXT_KEYS = ("provider_usage", "chunk_plugin_offers")
+# tokens its sends used by stage (2026-10-26), and the time each stage took as
+# the drawing response gave it, `{"stage1_ms", "stage2_ms"}` (2026-12-10).
+_OPTIONAL_HOST_CONTEXT_KEYS = ("provider_usage", "chunk_plugin_offers", "elapsed_stage")
+# The host records a child saved from its parent without a run does not take:
+# the time of stages it did not run (2026-12-10). It keeps the parent's tokens.
+_HOST_RECORDS_NOT_INHERITED = ("elapsed_stage",)
 _U64_MAX = (1 << 64) - 1
 _ORIGINS = frozenset({"stage1_generated", "user_authored_ddl"})
 _AUTHORITIES = frozenset(
@@ -676,12 +680,18 @@ def history_link_facts(
     row: Mapping[str, Any],
 ) -> tuple[dict[str, object] | None, dict[str, object], str | None]:
     """The diagnostics and the optional records (read and draw's, the tokens by
-    stage) frozen on one history link, each record only when it was kept, and
+    stage, the time by stage as `elapsed_stage1_ms` and `elapsed_stage2_ms`)
+    frozen on one history link, each record only when it was kept, and
     the catalog mode the run resolved (`config.compiler.host.catalog_mode`,
     such as `auto_fallback_default` when an automatic choice fell back to the
     default; I-730). The mode is not a record: it only marks `draw_options`."""
     payload, pipeline_diagnostics, _ = _read_saved_context(row)
     records = {key: payload[key] for key in ("description_ddl", "catalog_reading", "provider_usage") if payload.get(key) is not None}
+    # The time each stage took, as the drawing response gave it (2026-12-10).
+    elapsed = payload.get("elapsed_stage")
+    if isinstance(elapsed, Mapping):
+        records["elapsed_stage1_ms"] = elapsed.get("stage1_ms")
+        records["elapsed_stage2_ms"] = elapsed.get("stage2_ms")
     from ..macro_catalog import plugin_offer_records
     offers = plugin_offer_records(payload["config"], payload.get("chunk_plugin_offers", []))
     if offers:
@@ -1058,6 +1068,10 @@ class VariationAuthorityStore:
             changes = {"diagnostics": dict(pipeline_diagnostics)}
             if render is not None:
                 changes["render"] = dict(render)
+            parent_host = json.loads(parent_context)["host"]
+            if any(key in parent_host for key in _HOST_RECORDS_NOT_INHERITED):
+                changes["host"] = {key: value for key, value in parent_host.items()
+                                   if key not in _HOST_RECORDS_NOT_INHERITED}
             request = {"action": "derive", "parent": parent_context.decode("utf-8"), "changes": changes}
         else:
             if render is None:

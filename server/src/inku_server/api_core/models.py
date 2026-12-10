@@ -534,6 +534,23 @@ class HistoryItem(HistoryPostBody):
             "that sent appear. Null when the work sent nothing or predates this record."
         ),
     )
+    # Read-only: the time of each stage as the drawing response gave it, kept
+    # in the saved context (2026-12-10). Never something a save states.
+    elapsed_stage1_ms: int | None = Field(
+        default=None,
+        description=(
+            "Read-only. The time Stage 1 took when the work was drawn (interpretation, with the sketch and the "
+            "catalog choice), in milliseconds, as the drawing response gave it. Null when the work was saved "
+            "without it: drawn before 2026-12-10, saved from its parent without a run, imported, or saved by a device."
+        ),
+    )
+    elapsed_stage2_ms: int | None = Field(
+        default=None,
+        description=(
+            "Read-only. The time Stage 2 (hole completion) took when the work was drawn, in milliseconds, as the "
+            "drawing response gave it. Null when elapsed_stage1_ms is null."
+        ),
+    )
     # The work's own weight in UTF-8 bytes, sent whether or not the picture is.
     # The listing that draws the strip asks for `include_svg=false`, so a client
     # cannot count this for itself: what arrives in `svg` is then an empty

@@ -30,8 +30,30 @@ test('the work keeps an unknown stage time as null, not as 0', () => {
 });
 
 test('the result log shows a stage time only when it is known', () => {
-	assert.match(PAGE, /\{#if work\.elapsedStage1Ms != null && work\.elapsedStage1Ms > 0\}/);
+	// The interpretation row also appears for tokens alone (a work saved before
+	// its times were kept); a row of nothing but zeros, as when no
+	// interpretation ran, stays hidden.
+	assert.match(PAGE, /\{#if \(work\.elapsedStage1Ms \?\? 0\) > 0 \|\| \(work\.tokensInStage1 \?\? 0\) > 0 \|\| \(work\.tokensOutStage1 \?\? 0\) > 0\}/);
+	const interpretation = PAGE.slice(PAGE.indexOf('{t().statsInterp}'), PAGE.indexOf('{t().interpretFallbackBadge}'));
+	assert.match(interpretation, /\{#if work\.elapsedStage1Ms != null\}[\s\S]*?\(work\.elapsedStage1Ms \/ 1000\)\.toFixed\(1\)[\s\S]*?\{\/if\}/);
+	assert.match(interpretation, /\{#if work\.tokensInStage1 != null \|\| work\.tokensOutStage1 != null\}/);
 	const row = PAGE.slice(PAGE.indexOf('{t().statsStruct}') - 400, PAGE.indexOf('{t().statsTotal}'));
 	assert.match(row, /\{#if work\.elapsedStage2Ms != null \|\| work\.tokensInStage2 != null \|\| work\.tokensOutStage2 != null\}/);
 	assert.match(row, /\{#if work\.elapsedStage2Ms != null\}[\s\S]*?\(work\.elapsedStage2Ms \/ 1000\)\.toFixed\(1\)[\s\S]*?\{\/if\}/);
+	assert.match(row, /\{#if work\.tokensInStage2 != null \|\| work\.tokensOutStage2 != null\}/);
+	const total = PAGE.slice(PAGE.indexOf('{t().statsTotal}'), PAGE.indexOf('{t().statsTotal}') + 800);
+	assert.match(total, /\{#if work\.tokensInStage1 != null \|\| work\.tokensOutStage1 != null \|\| work\.tokensInStage2 != null \|\| work\.tokensOutStage2 != null\}/);
+});
+
+test('every opening of a saved work puts its own numbers in the result log', () => {
+	// 2026-12-10, prediction 7. Every way the page opens a saved work (the strip,
+	// the library, the lineage, the pager, the saved child) goes through
+	// loadIterationItem, which takes the numbers of the work it opens; a work
+	// from the lineage graph (a history row without its saved context) takes
+	// them again once the listing holds it.
+	const load = PAGE.slice(PAGE.indexOf('function loadIterationItem('), PAGE.indexOf('async function fillCanvasSvg('));
+	assert.match(load, /work\.result = projection\.result;\s*work\.showSavedWorkNumbers\(projection\.result\);/);
+	assert.match(load, /adoptListedNumbers\(it, signal\)/);
+	assert.match(PAGE, /function adoptListedNumbers\([\s\S]*?work\.showSavedWorkNumbers\(projectHistoryCurrentWork\(listed\)\.result\)/);
+	assert.match(WORK, /function showSavedWorkNumbers\(saved: PaintResult\): void \{/);
 });

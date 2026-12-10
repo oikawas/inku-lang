@@ -204,13 +204,11 @@ def _history_replay(owner: str, key: str, data: dict[str, Any]) -> dict | None:
             },
         )
     # The same four token columns as the drawing that saved the work (SPEC
-    # §12.5); a work saved without its sends by stage has none of them.
-    tokens = dict.fromkeys(("tokens_in_stage1", "tokens_out_stage1", "tokens_in_stage2", "tokens_out_stage2"))
-    if item.get("provider_usage") is not None:
-        from .pipeline_product import usage_result
+    # §12.5), as the work's reading gives them from its provider_usage; a work
+    # saved without its sends by stage has none of them.
+    from .persistence.variation_authority import TOKEN_COLUMNS_BY_STAGE
 
-        totals = usage_result(item["provider_usage"])
-        tokens = {name: totals[name] for name in tokens}
+    tokens = {name: item.get(name) for name in TOKEN_COLUMNS_BY_STAGE}
     return {
         **item,
         "description": item.get("input", ""),

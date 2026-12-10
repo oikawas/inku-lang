@@ -94,6 +94,15 @@ test('a work opened from the history keeps the stage times it was drawn in', () 
 	assert.equal(projected.result.elapsed_total_ms, 1900);
 });
 
+test('a work opened from the history keeps its tokens by stage for the result log', () => {
+	const item = { input: '赤', source_text: '赤', tokens_in_stage1: 4000, tokens_out_stage1: 900,
+		tokens_in_stage2: 0, tokens_out_stage2: null,
+		ddl: '赤い円', svg: '<svg/>', score: { instructions: [] } } as unknown as HistoryItem;
+	const { result } = projectHistoryCurrentWork(item);
+	assert.deepEqual([result.tokens_in_stage1, result.tokens_out_stage1, result.tokens_in_stage2, result.tokens_out_stage2],
+		[4000, 900, 0, null]);
+});
+
 test('I-706: the single source is replayed and fixed-contract whitespace has no body', () => {
 	for (const value of [null, undefined, '', '\t\r\n \u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000']) {
 		assert.equal(hasDdlBody(value), false);

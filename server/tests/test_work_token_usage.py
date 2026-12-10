@@ -271,3 +271,32 @@ def test_a_resent_paint_of_a_work_without_stage_usage_has_no_tokens_by_stage(hos
                    next(pipeline_compat.paint_events("owner", data, "legacy-key"))):
         assert answer["history_id"] == "legacy"
         assert {name: answer[name] for name in TOKEN_COLUMNS} == dict.fromkeys(TOKEN_COLUMNS)
+
+
+def test_a_new_works_history_item_has_the_tokens_by_stage(host, monkeypatch):
+    # 2026-12-10: a work read from the history carries the four columns of the
+    # drawing that saved it, read from its provider_usage as a resend reads them.
+    from inku_server import pipeline_compat
+
+    _client, service = host
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
+    data = {"description": POEM, "stage1_model": "openai:fixture-vision", "route": "read_and_draw",
+            "save_artifacts": False, "save_history": True}
+    first = pipeline_compat.paint("owner", data, "listed-key")
+    item = db.get_items("owner", [first["history_id"]])[0]
+    assert {name: item[name] for name in TOKEN_COLUMNS} == {name: first[name] for name in TOKEN_COLUMNS}
+    assert tuple(item[name] for name in TOKEN_COLUMNS) == (4000, 900, 0, 0)
+    from inku_server.api_core.models import HistoryItem
+    shown = HistoryItem.model_validate(item).model_dump(exclude_none=True)
+    assert {name: shown[name] for name in TOKEN_COLUMNS} == {name: first[name] for name in TOKEN_COLUMNS}
+
+
+def test_a_history_item_without_stage_usage_has_no_tokens_by_stage(host):
+    from inku_server.persistence.schema import HistoryRow
+
+    with db.engine.begin() as connection:
+        connection.execute(HistoryRow.__table__.insert().values(
+            id="unstaged", user_id="owner", at=1, input=POEM, ddl=DDL, score="{}", svg="<svg/>", elapsed_ms=0,
+            tokens_in=500, tokens_out=60))
+    item = db.get_items("owner", ["unstaged"])[0]
+    assert {name: item.get(name) for name in TOKEN_COLUMNS} == dict.fromkeys(TOKEN_COLUMNS)

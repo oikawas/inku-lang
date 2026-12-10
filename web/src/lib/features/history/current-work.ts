@@ -67,10 +67,10 @@ export function projectHistoryCurrentWork(item: HistoryItem): HistoryCurrentWork
 			elapsed_stage1_ms: item.elapsed_stage1_ms ?? null,
 			elapsed_stage2_ms: item.elapsed_stage2_ms ?? null,
 			elapsed_total_ms: item.elapsed_ms ?? 0,
-			tokens_in_stage1: null,
-			tokens_out_stage1: null,
-			tokens_in_stage2: null,
-			tokens_out_stage2: null
+			tokens_in_stage1: item.tokens_in_stage1 ?? null,
+			tokens_out_stage1: item.tokens_out_stage1 ?? null,
+			tokens_in_stage2: item.tokens_in_stage2 ?? null,
+			tokens_out_stage2: item.tokens_out_stage2 ?? null
 		}
 	};
 }

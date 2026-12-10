@@ -686,6 +686,18 @@ export function createWorkState(deps: WorkStateDeps) {
 		}
 	}
 
+	/** The result log's numbers of a saved work being opened: its own, and null
+	 * for a number it did not keep, never those of the drawing before (2026-12-10). */
+	function showSavedWorkNumbers(saved: PaintResult): void {
+		elapsedStage1Ms = saved.elapsed_stage1_ms ?? null;
+		elapsedStage2Ms = saved.elapsed_stage2_ms ?? null;
+		elapsedTotalMs = saved.elapsed_total_ms;
+		tokensInStage1 = saved.tokens_in_stage1 ?? null;
+		tokensOutStage1 = saved.tokens_out_stage1 ?? null;
+		tokensInStage2 = saved.tokens_in_stage2 ?? null;
+		tokensOutStage2 = saved.tokens_out_stage2 ?? null;
+	}
+
 	function selectHistoryAuthority(historyId: string, variationId?: string | null, signal?: AbortSignal): Promise<boolean> {
 		return pipelineController.selectHistory(historyId, variationId, signal);
 	}
@@ -1530,6 +1542,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		authorDescription,
 		authorDdl,
 		selectHistoryAuthority,
+		showSavedWorkNumbers,
 		beginNewAuthoring,
 		forkPipelineDescription,
 		approvePipelinePatch,

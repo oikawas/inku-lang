@@ -31,6 +31,7 @@ const { batchSettings } = await import('../batch/settings.svelte.ts');
 const { createWorkState } = await import('./state.svelte.ts');
 const { pipelineAttentionReason } = await import('../pipeline/attention.ts');
 const { DRAW_OPTIONS } = await import('../draw-options.ts');
+const { projectHistoryCurrentWork } = await import('../history/current-work.ts');
 
 function imageWork(apiFetch: WorkStateDeps['apiFetch'], overrides: Partial<WorkStateDeps> = {}) {
 	return createWorkState({
@@ -628,4 +629,25 @@ test('description authoring sends core-trimmed text and compares sketch sources 
 	assert.equal(work.sketchTextFor('\u200b雪'), null);
 	await assert.rejects(work.authorDescription('\u0085\ufeff雪\u200b\ufeff', { sketchMode: 'off' }));
 	assert.equal(sent?.text, '雪\u200b');
+});
+
+test('a work opened from the history shows its own numbers, not those of the drawing before it', () => {
+	// 2026-12-10, prediction 7: the result log takes the opened work's times and
+	// tokens; a number the work did not keep is null, never the last drawing's.
+	const work = imageWork(async () => { throw new Error('no request expected'); });
+	work.elapsedStage1Ms = 9000; work.elapsedStage2Ms = 800; work.elapsedTotalMs = 9800;
+	work.tokensInStage1 = 70; work.tokensOutStage1 = 7; work.tokensInStage2 = 60; work.tokensOutStage2 = 6;
+	const kept = { id: 'kept', input: '赤', source_text: '赤', elapsed_ms: 1900, elapsed_stage1_ms: 1200,
+		elapsed_stage2_ms: 700, tokens_in_stage1: 4000, tokens_out_stage1: 900, tokens_in_stage2: 0, tokens_out_stage2: 0,
+		ddl: '赤い円', svg: '<svg/>', score: { instructions: [] } } as unknown as Parameters<typeof projectHistoryCurrentWork>[0];
+	work.showSavedWorkNumbers(projectHistoryCurrentWork(kept).result);
+	assert.deepEqual([work.elapsedStage1Ms, work.elapsedStage2Ms, work.elapsedTotalMs,
+		work.tokensInStage1, work.tokensOutStage1, work.tokensInStage2, work.tokensOutStage2],
+	[1200, 700, 1900, 4000, 900, 0, 0]);
+	const older = { id: 'older', input: '青', source_text: '青', elapsed_ms: 500,
+		ddl: '青い円', svg: '<svg/>', score: { instructions: [] } } as unknown as Parameters<typeof projectHistoryCurrentWork>[0];
+	work.showSavedWorkNumbers(projectHistoryCurrentWork(older).result);
+	assert.deepEqual([work.elapsedStage1Ms, work.elapsedStage2Ms, work.elapsedTotalMs,
+		work.tokensInStage1, work.tokensOutStage1, work.tokensInStage2, work.tokensOutStage2],
+	[null, null, 500, null, null, null, null]);
 });

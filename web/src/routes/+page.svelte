@@ -2100,6 +2100,17 @@ $effect(() => {
 		work.displayedHistoryItem = { ...it, description_ddl: listed.description_ddl, composition_inherited: listed.composition_inherited };
 	}
 
+	// A work opened from the lineage graph carries the graph's history row, which
+	// has no saved context: no stage times nor tokens by stage. Once the history
+	// listing holds the work, the result log takes the listed work's numbers
+	// (2026-12-10), unless the reader has moved on or a run has replaced them.
+	function adoptListedNumbers(it: Iteration, signal: AbortSignal): void {
+		if (signal.aborted || !it.id || work.displayedHistoryItem?.id !== it.id || work.result?.history_id !== it.id) return;
+		const listed = history.items.find((item) => item.id === it.id);
+		if (!listed || listed === it) return;
+		work.showSavedWorkNumbers(projectHistoryCurrentWork(listed).result);
+	}
+
 	function loadIterationItem(it: Iteration, options: { preserveAuthoring?: boolean } = {}) {
 		if (demoRunning) return;
 		openedWorkController?.abort();
@@ -2113,7 +2124,10 @@ $effect(() => {
 		const imageWork = !!it.image_ddl || it.image_provenance != null;
 		void adoptWorkOptions(it.draw_options, imageWork ? 'image' : 'describe', signal);
 		if (it.id) void work.selectHistoryAuthority(it.id, it.pipeline_variation_id, signal).catch((error) => { if (!signal.aborted) console.warn(error); });
-		void history.syncToItem(it, signal).then(() => adoptListedComposition(it, signal));
+		void history.syncToItem(it, signal).then(() => {
+			adoptListedComposition(it, signal);
+			adoptListedNumbers(it, signal);
+		});
 		work.lineageDetached = false;
 		if (!options.preserveAuthoring) {
 			if (work.inputMode !== 'batch') work.inputMode = imageWork ? 'image' : 'single';
@@ -2129,6 +2143,7 @@ $effect(() => {
 			work.adoptSketch(projection.sketchText, projection.sketchGrain, projection.sourceText, projection.sketchState);
 		}
 		work.result = projection.result;
+		work.showSavedWorkNumbers(projection.result);
 		work.error = null;
 		outputTab = preserveLineageTab ? 'lineage' : 'canvas';
 		if (preserveLineageTab && it.lineage_node_id) void lineageState.load(it.lineage_node_id, true);
@@ -3183,12 +3198,19 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 							{#if resultLogSettings.open}
 								<div class="stats-detail">
 									<div class="stats-grid">
-										{#if work.elapsedStage1Ms != null && work.elapsedStage1Ms > 0}
+										<!-- A number not known is not shown, and a row with none is left out. The
+										     interpretation row is also left out when all it knows is 0: no
+										     interpretation ran (2026-12-10). -->
+										{#if (work.elapsedStage1Ms ?? 0) > 0 || (work.tokensInStage1 ?? 0) > 0 || (work.tokensOutStage1 ?? 0) > 0}
 											<div class="stats-row">
 												<span class="stats-key">{t().statsInterp}</span>
 												<span class="stats-value">
-													<span><span class="stats-metric-label">{t().statsElapsed}</span>{(work.elapsedStage1Ms / 1000).toFixed(1)}s</span>
-													<span><span class="stats-metric-label">{t().statsTokens}</span>{tokenPair(work.tokensInStage1, work.tokensOutStage1)}</span>
+													{#if work.elapsedStage1Ms != null}
+														<span><span class="stats-metric-label">{t().statsElapsed}</span>{(work.elapsedStage1Ms / 1000).toFixed(1)}s</span>
+													{/if}
+													{#if work.tokensInStage1 != null || work.tokensOutStage1 != null}
+														<span><span class="stats-metric-label">{t().statsTokens}</span>{tokenPair(work.tokensInStage1, work.tokensOutStage1)}</span>
+													{/if}
 												</span>
 											</div>
 										{/if}
@@ -3211,7 +3233,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 													{#if work.elapsedStage2Ms != null}
 														<span><span class="stats-metric-label">{t().statsElapsed}</span>{(work.elapsedStage2Ms / 1000).toFixed(1)}s</span>
 													{/if}
-													<span><span class="stats-metric-label">{t().statsTokens}</span>{tokenPair(work.tokensInStage2, work.tokensOutStage2)}</span>
+													{#if work.tokensInStage2 != null || work.tokensOutStage2 != null}
+														<span><span class="stats-metric-label">{t().statsTokens}</span>{tokenPair(work.tokensInStage2, work.tokensOutStage2)}</span>
+													{/if}
 												</span>
 											</div>
 										{/if}
@@ -3219,7 +3243,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 											<span class="stats-key">{t().statsTotal}</span>
 											<span class="stats-value">
 												<span><span class="stats-metric-label">{t().statsElapsed}</span>{(work.elapsedTotalMs / 1000).toFixed(1)}s</span>
-												<span><span class="stats-metric-label">{t().statsTokens}</span>{totalTokenPair(work.tokensInStage1, work.tokensOutStage1, work.tokensInStage2, work.tokensOutStage2)}</span>
+												{#if work.tokensInStage1 != null || work.tokensOutStage1 != null || work.tokensInStage2 != null || work.tokensOutStage2 != null}
+													<span><span class="stats-metric-label">{t().statsTokens}</span>{totalTokenPair(work.tokensInStage1, work.tokensOutStage1, work.tokensInStage2, work.tokensOutStage2)}</span>
+												{/if}
 											</span>
 										</div>
 									</div>

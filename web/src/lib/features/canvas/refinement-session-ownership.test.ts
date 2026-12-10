@@ -36,7 +36,8 @@ test('T-312/T-313: page and panel share one typed refinement session owner', () 
 	assert.match(coordinator.slice(saveStart, returnStart), /work\.result = \{[^;]*composition_inherited: saved\.composition_inherited/);
 	// The child "save and close" opens comes from the lineage graph, whose rows have no
 	// composition; the listing's joins it once synced (step 3, seen on 5173 Build 1414).
-	assert.match(page, /history\.syncToItem\(it, signal\)\.then\(\(\) => adoptListedComposition\(it, signal\)\)/);
+	// Once the listing holds the work, it joins the composition and (2026-12-10) the result log's numbers.
+	assert.match(page, /history\.syncToItem\(it, signal\)\.then\(\(\) => \{\s*adoptListedComposition\(it, signal\);\s*adoptListedNumbers\(it, signal\);\s*\}\)/);
 	assert.match(page, /work\.displayedHistoryItem = \{ \.\.\.it, description_ddl: listed\.description_ddl, composition_inherited: listed\.composition_inherited \}/);
 
 	assert.match(panel, /refinementSession:\s*RefinementSession/);

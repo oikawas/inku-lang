@@ -534,6 +534,37 @@ class HistoryItem(HistoryPostBody):
             "that sent appear. Null when the work sent nothing or predates this record."
         ),
     )
+    # Read-only: the drawing response's four token columns, read from
+    # provider_usage (2026-12-10). Never something a save states.
+    tokens_in_stage1: int | None = Field(
+        default=None,
+        description=(
+            "Read-only. The input tokens of every send but hole completion, cache included, as the drawing "
+            "response gave them, read from provider_usage. 0 when none was sent. Null when no send reported "
+            "it, or when the work has no provider_usage."
+        ),
+    )
+    tokens_out_stage1: int | None = Field(
+        default=None,
+        description=(
+            "Read-only. The output tokens of every send but hole completion, thinking included, read from "
+            "provider_usage. 0 when none was sent. Null when no send reported it, or when the work has no provider_usage."
+        ),
+    )
+    tokens_in_stage2: int | None = Field(
+        default=None,
+        description=(
+            "Read-only. The input tokens of hole completion (Stage 2), cache included, read from provider_usage. "
+            "0 when none was sent. Null when no send reported it, or when the work has no provider_usage."
+        ),
+    )
+    tokens_out_stage2: int | None = Field(
+        default=None,
+        description=(
+            "Read-only. The output tokens of hole completion (Stage 2), thinking included, read from provider_usage. "
+            "0 when none was sent. Null when no send reported it, or when the work has no provider_usage."
+        ),
+    )
     # Read-only: the time of each stage as the drawing response gave it, kept
     # in the saved context (2026-12-10). Never something a save states.
     elapsed_stage1_ms: int | None = Field(

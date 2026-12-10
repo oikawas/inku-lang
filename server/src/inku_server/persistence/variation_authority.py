@@ -61,6 +61,8 @@ _OPTIONAL_HOST_CONTEXT_KEYS = ("provider_usage", "chunk_plugin_offers", "elapsed
 # The host records a child saved from its parent without a run does not take:
 # the time of stages it did not run (2026-12-10). It keeps the parent's tokens.
 _HOST_RECORDS_NOT_INHERITED = ("elapsed_stage",)
+# The drawing response's token columns a saved work's reading also carries.
+TOKEN_COLUMNS_BY_STAGE = ("tokens_in_stage1", "tokens_out_stage1", "tokens_in_stage2", "tokens_out_stage2")
 _U64_MAX = (1 << 64) - 1
 _ORIGINS = frozenset({"stage1_generated", "user_authored_ddl"})
 _AUTHORITIES = frozenset(
@@ -680,13 +682,21 @@ def history_link_facts(
     row: Mapping[str, Any],
 ) -> tuple[dict[str, object] | None, dict[str, object], str | None]:
     """The diagnostics and the optional records (read and draw's, the tokens by
-    stage, the time by stage as `elapsed_stage1_ms` and `elapsed_stage2_ms`)
+    stage with the drawing response's four token columns read from them, the
+    time by stage as `elapsed_stage1_ms` and `elapsed_stage2_ms`)
     frozen on one history link, each record only when it was kept, and
     the catalog mode the run resolved (`config.compiler.host.catalog_mode`,
     such as `auto_fallback_default` when an automatic choice fell back to the
     default; I-730). The mode is not a record: it only marks `draw_options`."""
     payload, pipeline_diagnostics, _ = _read_saved_context(row)
     records = {key: payload[key] for key in ("description_ddl", "catalog_reading", "provider_usage") if payload.get(key) is not None}
+    # The drawing response's four token columns, read from the tokens by stage
+    # as the core sums them for a drawing (SPEC §12.5, 2026-12-10).
+    if payload.get("provider_usage") is not None:
+        from ..pipeline_product import usage_result
+
+        totals = usage_result(payload["provider_usage"])
+        records.update({name: totals[name] for name in TOKEN_COLUMNS_BY_STAGE})
     # The time each stage took, as the drawing response gave it (2026-12-10).
     elapsed = payload.get("elapsed_stage")
     if isinstance(elapsed, Mapping):

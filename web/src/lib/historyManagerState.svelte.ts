@@ -91,6 +91,11 @@ export type HistoryItem = {
 	/** The time of each stage as the drawing gave it; absent on a work saved without it (2026-12-10). */
 	elapsed_stage1_ms?: number | null;
 	elapsed_stage2_ms?: number | null;
+	/** The drawing response's tokens by stage, read from provider_usage; absent without it (2026-12-10). */
+	tokens_in_stage1?: number | null;
+	tokens_out_stage1?: number | null;
+	tokens_in_stage2?: number | null;
+	tokens_out_stage2?: number | null;
 	catalog_id?: string | null;
 	// How the catalog was asked for (fixed / auto / random). Absent on works
 	// saved before the column, which means "older than the field".

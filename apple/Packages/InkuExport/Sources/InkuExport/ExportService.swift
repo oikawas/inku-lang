@@ -305,13 +305,21 @@ public enum ExportService {
         return formatter.string(from: Date(timeIntervalSince1970: seconds))
     }
 
-    private static let knownModelProviders: Set<String> = [
-        "anthropic", "azure", "bedrock", "cohere", "deepseek", "fireworks",
-        "gemini", "google", "groq", "local", "mistral", "mlx", "nvidia",
-        "ollama", "openai", "openrouter", "together", "vertex", "xai"
-    ]
+    /// Server history._KNOWN_MODEL_PROVIDERS: a model reference is "provider:model". The provider ids come from the
+    /// core catalog (built in, retired such as "ovms", and the "chatgpt" sign-in), so a provider added there is
+    /// stripped on the card too. The rest are vendor names the card stripped before it read the catalog; kept so
+    /// those cards do not change.
+    static let knownModelProviders: Set<String> = {
+        let builtin = ProviderCoreSettings.definitions.compactMap { $0["id"] as? String }
+        let retired = ((try? ProviderCoreSettings.call("retired_providers"))?["providers"] as? [[String: Any]] ?? [])
+            .compactMap { $0["id"] as? String }
+        return Set(builtin).union(retired).union([ProviderKind.chatGPTPlan.rawValue]).union([
+            "azure", "bedrock", "cohere", "deepseek", "fireworks", "google", "groq", "local", "mistral", "mlx",
+            "openrouter", "together", "vertex", "xai"
+        ])
+    }()
 
-    private static func cardModelLabel(_ work: SavedWork) -> String {
+    static func cardModelLabel(_ work: SavedWork) -> String {
         for candidate in [work.stage2Model, work.stage1Model] {
             let trimmed = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }

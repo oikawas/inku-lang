@@ -180,6 +180,24 @@
 				"en": "Share card in File saving"
 			},
 			"shotAt": "2026-12-10T23:07:43Z"
+		},
+		{
+			"platform": "web",
+			"screen": "share-card",
+			"version": "2.15.571",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"web"
+			],
+			"procedure": "share-card",
+			"alt": {
+				"ja": "題・日付・モデルを入れて作った共有カード",
+				"en": "A share card made with the title, date and model"
+			},
+			"shotAt": "2026-12-10T23:30:15Z"
 		}
 	]
 }

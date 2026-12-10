@@ -8,7 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Help: the user help for the Web edition now shows screenshots of each step (Japanese and English, dark theme, full UI), taken from the v2.15.567 release.
 - Swift (macOS / iPhone): in English, the tooltip of the PNG templates in the export menus showed the shared default description in Japanese, such as 「PNG / Y軸 1080px」. As on the Web, an empty description or one of the shape "PNG / Y軸 <n>px" or "PNG / Y-axis <n>px" whose number is the template's own height is now the automatic one and is shown in the current language with the Web's `pngYAxisDescription` text; a description the user wrote is shown as written. In the settings the description field of an automatic one stays empty with the automatic text as its placeholder, and saving a new height while the automatic description is left alone clears it. New templates already stored an empty description. Saved templates are not rewritten until they are edited.
 - Swift (macOS / iPhone): in the ChatGPT settings, the Japanese words for signing out are now 「サインアウト」 instead of 「接続を解除」, as on the Web and Android. The confirmation text and its button (「サインアウトする」) come from the Web copy; the bundled `ui-reference.json` was re-exported from the current Web. What signing out does is unchanged.
 - Android: in the ChatGPT settings, the Japanese words for signing out are now 「サインアウト」 instead of 「接続を解除」, as on the Web. The confirmation reads "This signs the registration out. Using it again needs another sign-in." without the registration's name, and its button is "Sign out" (Japanese 「サインアウトする」). What signing out does is unchanged: it revokes and drops the tokens and keeps the registration (`client_id`).
@@ -1070,6 +1069,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.569 (2026-12-10 / Build 1645)
+
+- Help: the user help for the Web edition now shows screenshots of each step (Japanese and English, dark theme, full UI), taken from the v2.15.567 release.
 
 ## v2.15.568 (2026-12-10 / Build 1644)
 

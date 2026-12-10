@@ -879,6 +879,56 @@ def test_a_compact_work_exports_through_the_shared_replay(monkeypatch):
     assert (payload["render_seed"], payload["composition_seed"], payload["wild"]) == (77, 5, True)
 
 
+@pytest.mark.parametrize("version", ["0.10.0", None])
+def test_a_watermarked_export_takes_its_render_turn_once(monkeypatch, version):
+    # I-776: POST /api/history/export-svg held the account's render turn and
+    # then called a renderer that takes the same turn again, so a non-display
+    # export waited on itself and answered 503 render_capacity_full after 30 s.
+    # Both branches must take the turn exactly once, and render inside it.
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from inku_server.api_core import state
+    from inku_server.api_core.routers import history as history_routes
+    from inku_server import pipeline_runtime
+    from inku_server.watermark import read_watermark
+    import inku_server.api  # noqa: F401  -- prepares the test database the plain render reads limits from
+
+    app = FastAPI()
+    app.include_router(history_routes.router)
+    app.dependency_overrides[history_routes._current_user] = lambda: {"id": "author"}
+    client = TestClient(app)
+    score = {"instructions": [{"primitive": "line", "from": [0.0, 0.5], "to": [1.0, 0.5]}]}
+    if version is not None:
+        score["version"] = version
+    work = {"id": "work", "score": score, "svg": "<svg/>", "render_seed": 77, "catalog_id": "default"}
+    monkeypatch.setattr(history_routes._db, "get_items", lambda owner, ids: [work])
+    # Waiting on itself would otherwise take the full 30 s before the 503.
+    monkeypatch.setattr(state, "_RENDER_TURN_WAIT_SECONDS", 0.2)
+    turns = []
+    acquire = state._render_turns.acquire
+
+    def counted(owner, timeout):
+        turns.append(owner)
+        return acquire(owner, timeout)
+
+    monkeypatch.setattr(state._render_turns, "acquire", counted)
+    held = []
+
+    def replay(owner_id, payload, row):
+        # The shared replay takes the turn itself, as pipeline_product does.
+        with state._render_capacity(owner_id):
+            held.append(owner_id in state._render_turns._rendering)
+            return {"svg": '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect/></svg>'}
+
+    monkeypatch.setattr(pipeline_runtime, "get_service", lambda: SimpleNamespace(replay_for=replay))
+    response = client.post("/api/history/export-svg", json={"id": "work", "profile": "compat"})
+    assert response.status_code == 200, response.text
+    assert read_watermark(svg=response.text)["found"] is True
+    assert turns == ["author"]
+    assert held == ([True] if version is not None else [])
+    assert "author" not in state._render_turns._rendering
+
+
 def test_a_compact_work_saves_through_the_shared_replay(monkeypatch):
     # Saving a refinement option of a compact work answered 422: the save drew
     # its Score through the plain render, which refuses InvalidCompactPerformance.

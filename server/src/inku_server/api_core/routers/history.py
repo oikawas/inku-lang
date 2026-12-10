@@ -739,33 +739,35 @@ def api_history_export_svg(
         else:
             score = item.get("score") or {}
             try:
-                with _render_capacity(actor["id"]):
-                    if score.get("version") in _COMPACT_SCORE_VERSIONS:
-                        from ...pipeline_runtime import get_service
+                # Each renderer takes the account's render turn itself (replay_for
+                # and _render_score_svg both enter _render_capacity), so holding it
+                # here as well made the inner call wait on this one (I-776).
+                if score.get("version") in _COMPACT_SCORE_VERSIONS:
+                    from ...pipeline_runtime import get_service
 
-                        svg = get_service().replay_for(
-                            actor["id"],
-                            {
-                                "score": score,
-                                "svg_profile": svg_profile,
-                                "catalog_id": item.get("catalog_id") or item.get("render_color_catalog_id"),
-                                "render_seed": item.get("render_seed"),
-                                "composition_seed": item.get("composition_seed"),
-                                "wild": bool(item.get("render_wild")),
-                            },
-                            item,
-                        )["svg"]
-                    else:
-                        svg, _, _, _ = _render_score_svg(
-                            score,
-                            owner=actor["id"],
-                            catalog_id=item.get("catalog_id") or item.get("render_color_catalog_id"),
-                            svg_profile=svg_profile,
-                            render_seed=item.get("render_seed"),
-                            composition_seed=item.get("composition_seed"),
-                            wild=bool(item.get("render_wild")),
-                            work=item,
-                        )
+                    svg = get_service().replay_for(
+                        actor["id"],
+                        {
+                            "score": score,
+                            "svg_profile": svg_profile,
+                            "catalog_id": item.get("catalog_id") or item.get("render_color_catalog_id"),
+                            "render_seed": item.get("render_seed"),
+                            "composition_seed": item.get("composition_seed"),
+                            "wild": bool(item.get("render_wild")),
+                        },
+                        item,
+                    )["svg"]
+                else:
+                    svg, _, _, _ = _render_score_svg(
+                        score,
+                        owner=actor["id"],
+                        catalog_id=item.get("catalog_id") or item.get("render_color_catalog_id"),
+                        svg_profile=svg_profile,
+                        render_seed=item.get("render_seed"),
+                        composition_seed=item.get("composition_seed"),
+                        wild=bool(item.get("render_wild")),
+                        work=item,
+                    )
             except HTTPException:
                 raise
             except ValueError as e:

@@ -176,7 +176,7 @@ def test_chatgpt_image_effect_uses_vision_admission_structured_request_and_decod
     assert result["tag"] == "image_ddl_reviewed" and result["response"] == call["arguments"]
     body = json.loads(seen[0])
     assert body["tool_choice"] == "required" and body["tools"][0]["type"] == "namespace"
-    assert body["input"][0]["content"] == [{"type": "input_text", "text": "write DDL"},
+    assert body["input"][1]["content"] == [{"type": "input_text", "text": "write DDL"},
                                            {"type": "input_image", "image_url": ORIGINAL},
                                            {"type": "input_image", "image_url": DRAWING}]
     canonical = provider_wire.chatgpt_request("sight", action["payload"]["prompt"], 16384,

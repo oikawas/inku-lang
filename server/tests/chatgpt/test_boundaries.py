@@ -618,10 +618,13 @@ def test_four_effect_tags_and_quota_blocks_fallback_http(isolated, monkeypatch):
         calls.append(request)
         assert str(request.url) == sign_in("auth_constants")["resource"] + "/responses"
         body = json.loads(request.content)
-        assert set(body) == {"model", "store", "stream", "instructions", "input", "tools", "tool_choice", "parallel_tool_calls",
+        assert set(body) == {"model", "store", "stream", "input", "tools", "tool_choice", "parallel_tool_calls",
                              "prompt_cache_key"}
-        assert body["store"] is False and body["stream"] is True and body["instructions"] == "Rust system"
+        assert body["store"] is False and body["stream"] is True
+        assert body["input"] == [{"role": "developer", "content": "Rust system"}, {"role": "user", "content": "Rust message"}]
         assert body["prompt_cache_key"].startswith("inku-")
+        # The plan reads its cache only for a request that names its session (2026-12-10).
+        assert request.headers["session-id"] == body["prompt_cache_key"]
         assert body["tools"][0]["tools"][0]["parameters"] == {"type": "object"}
         wire, _ = stream_bytes(failed=quota["value"])
         return httpx.Response(200, content=wire, headers={"content-type": "text/event-stream"})
@@ -727,8 +730,9 @@ def test_composition_effect_preserves_wire_and_separate_observation(isolated, tm
         assert result["tag"] == "composition_read"
         assert result["identity"] == action["identity"] and result["response"] == arguments
         assert len(sent) == 1
-        assert sent[0]["model"] == "model" and sent[0]["instructions"] == action["payload"]["prompt"]["system"]
-        assert sent[0]["input"] == [{"role": "user", "content": action["payload"]["prompt"]["message"]}]
+        assert sent[0]["model"] == "model" and "instructions" not in sent[0]
+        assert sent[0]["input"] == [{"role": "developer", "content": action["payload"]["prompt"]["system"]},
+                                    {"role": "user", "content": action["payload"]["prompt"]["message"]}]
         assert sent[0]["tools"][0]["tools"][0]["parameters"] == schema
         saved, = capture.read_execution("owner", "composition-execution")
         assert saved["stage"] == "composition" and saved["action_tag"] == "read_composition"

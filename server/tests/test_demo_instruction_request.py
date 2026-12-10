@@ -116,8 +116,9 @@ def test_chatgpt_demo_sends_text_with_pinned_registration_and_cleans_answer(monk
     assert len(sent) == 1
     body = json.loads(sent[0].content)
     assert body["model"] == "gpt-6.2-sol"
-    assert body["instructions"] == public._demo_instruction_system("en")
-    assert body["input"] == [{"role": "user", "content": "pond"}]
+    assert "instructions" not in body
+    assert body["input"] == [{"role": "developer", "content": public._demo_instruction_system("en")},
+                             {"role": "user", "content": "pond"}]
     assert body["store"] is False and body["stream"] is True
 
 

@@ -166,8 +166,10 @@ def test_every_shared_chatgpt_row_goes_through_servers_transport_as_it_did():
                 assert {key: built[key] for key in shown} == {key: expect[key] for key in shown}, row["why"]
                 if "headers" in expect:
                     # Prediction 3 (PLAN-STEP4 §6): the headers that went out before, and Accept.
+                    # And the session the plan's cache reads, the body's key (2026-12-10).
                     assert provider_wire.headers(built, "TOKEN") == {
-                        "Accept": "text/event-stream", "Content-Type": "application/json", "Authorization": "Bearer TOKEN"}, row["why"]
+                        "Accept": "text/event-stream", "Content-Type": "application/json",
+                        "session-id": json.loads(built["body"])["prompt_cache_key"], "Authorization": "Bearer TOKEN"}, row["why"]
         elif action == "transport":
             error = transport_error(request["kind"])
             assert (error.code, error.failure, error.action) == (expect["code"], expect["failure"], expect["action"]), row["why"]

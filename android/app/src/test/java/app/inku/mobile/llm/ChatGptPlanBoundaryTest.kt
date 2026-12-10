@@ -427,6 +427,7 @@ class ChatGptPlanBoundaryTest {
         val store = Store().apply { value.getJSONObject("profiles").put("a", profile("a")).put("b", profile("b")); value.put("active", "a") }
         val http = Http(); val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val manager = ChatGptPlanManager(store, scope, http) { now }
+        val cacheKeys = java.util.Collections.synchronizedList(mutableListOf<String>())
         try {
             http.handler = { url, token, body ->
                 assertEquals("access-a", token)
@@ -434,6 +435,7 @@ class ChatGptPlanBoundaryTest {
                     url.endsWith("/models") -> ChatGptHttpResponse(200, "{\"models\":[{\"slug\":\"hidden\",\"display_name\":\"Hidden\",\"visibility\":\"hide\"},{\"slug\":\"personal-model\",\"display_name\":\"Personal model\",\"visibility\":\"list\"}]}")
                     url.endsWith("/responses") -> {
                         val json = JSONObject(body!!)
+                        cacheKeys.add(json.getString("prompt_cache_key"))
                         assertFalse(json.getBoolean("store")); assertTrue(json.getBoolean("stream"))
                         assertEquals("required", json.getString("tool_choice")); assertFalse(json.has("temperature")); assertFalse(json.has("max_output_tokens"))
                         assertEquals("inku", json.getJSONArray("tools").getJSONObject(0).getString("name"))
@@ -462,9 +464,11 @@ class ChatGptPlanBoundaryTest {
             val responses = http.sends.first { it.url.endsWith("/responses") }
             val wire = SharedProviderWire.call(JSONObject().put("action", "sign_in_limits").put("service", CHATGPT_PROVIDER)
                 .put("answer_limit", MAX_PROVIDER_RESPONSE_BYTES)).getLong("wire_limit").toInt()
+            // 2026-12-10: and the session the plan's cache reads, the body's `prompt_cache_key`.
             assertEquals(ChatGptSend("$CHATGPT_RESOURCE/responses", "POST",
-                mapOf("Accept" to "text/event-stream", "Content-Type" to "application/json"), "Authorization", "Bearer ",
-                wire, 64 * 1024, "x-request-id"), responses)
+                mapOf("Accept" to "text/event-stream", "Content-Type" to "application/json", "session-id" to cacheKeys.first()),
+                "Authorization", "Bearer ", wire, 64 * 1024, "x-request-id"), responses)
+            assertTrue(cacheKeys.first().startsWith("inku-"))
             val calls = http.calls.size
             try { manager.generate(request(ref).copy(imageJpeg = byteArrayOf(1))); fail("Vision must not use this route") }
             catch (error: ChatGptException) { assertEquals("chatgpt_operation_not_supported", error.code) }

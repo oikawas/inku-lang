@@ -190,16 +190,20 @@ pub(super) fn limits_answer(answer_limit: usize) -> Value {
 /// Where a request goes (step 4): the resource and the path, the method, the
 /// headers that carry no secret, the header the token goes under and the text
 /// before it, how much of a failure's body is read, and the header that names
-/// the backend's request id.
-fn endpoint(name: &str) -> Vec<(String, Value)> {
+/// the backend's request id. A request that names its session carries the
+/// session's header after the descriptor's.
+fn endpoint(name: &str, session: Option<&str>) -> Vec<(String, Value)> {
     let send = &chatgpt()["send"];
     let place = &send[name];
-    let headers = place["headers"]
+    let mut headers: Vec<(String, Value)> = place["headers"]
         .as_object()
         .expect("the descriptor headers")
         .iter()
         .map(|(header, item)| (header.clone(), string(text(item))))
         .collect();
+    if let Some(session) = session {
+        headers.push((SESSION_HEADER.to_owned(), string(session)));
+    }
     vec![
         (
             "url".to_owned(),
@@ -229,7 +233,24 @@ fn endpoint(name: &str) -> Vec<(String, Value)> {
     ]
 }
 
-fn request_answer(body: &Value, limits: &Limits) -> Value {
+/// The header that names a request's session: the body's `prompt_cache_key`.
+/// Without it the plan read nothing from its cache; with it, and the system
+/// text first in the input as a developer's message, the same bodies read
+/// most of their shared front from it (agy's resend of 2026-12-09's bodies,
+/// 2026-12-10).
+const SESSION_HEADER: &str = "session-id";
+
+/// The developer message that leads a request's input: the system text whole.
+/// gpt-6.2 and later put a top-level `instructions` after the input and do not
+/// cache it.
+fn developer(system: &str) -> Value {
+    object(vec![
+        ("role", string("developer")),
+        ("content", string(system)),
+    ])
+}
+
+fn request_answer(body: &Value, limits: &Limits, session: &str) -> Value {
     let text = dumps(body);
     let canonical = canonical_json(&text).expect("a body this module wrote reads back");
     let mut members = vec![
@@ -246,14 +267,14 @@ fn request_answer(body: &Value, limits: &Limits) -> Value {
             super::integer(limits.event as i64),
         ),
     ];
-    members.extend(endpoint("responses"));
+    members.extend(endpoint("responses", Some(session)));
     Value::Object(members)
 }
 
 /// The answer to `chatgpt_models_request`: where the model list is asked for,
 /// and how much of its answer is read.
 pub(super) fn models_request_answer() -> Value {
-    let mut members = endpoint("models_list");
+    let mut members = endpoint("models_list", None);
     members.push((
         "answer_limit".to_owned(),
         super::integer(count(&chatgpt()["send"]["models_list"]["answer_limit"]) as i64),
@@ -340,6 +361,7 @@ pub(super) fn pipeline_request<T: AsRef<str>>(
     } else {
         responses_parts(message, images)
     };
+    let key = cache_key(front, schema);
     // No reasoning effort is sent: the plan answers at its default, medium.
     // `high` (v2.15.412) made gpt-6.2-sol think two to three times as much on
     // 10 descriptions without changing what it read or drew, and doubled a
@@ -348,13 +370,12 @@ pub(super) fn pipeline_request<T: AsRef<str>>(
         ("model", string(model)),
         ("store", Value::Bool(false)),
         ("stream", Value::Bool(true)),
-        ("instructions", string(system)),
         (
             "input",
-            Value::Array(vec![object(vec![
-                ("role", string("user")),
-                ("content", content),
-            ])]),
+            Value::Array(vec![
+                developer(system),
+                object(vec![("role", string("user")), ("content", content)]),
+            ]),
         ),
         (
             "tools",
@@ -379,13 +400,19 @@ pub(super) fn pipeline_request<T: AsRef<str>>(
         ),
         ("tool_choice", string("required")),
         ("parallel_tool_calls", Value::Bool(false)),
-        ("prompt_cache_key", string(&cache_key(front, schema))),
+        ("prompt_cache_key", string(&key)),
     ]);
-    Ok(request_answer(&body, &Limits::for_answer(answer_limit)))
+    Ok(request_answer(
+        &body,
+        &Limits::for_answer(answer_limit),
+        &key,
+    ))
 }
 
 /// `chatgpt_provider.vision_request_body`: text and images, no tools, no
-/// temperature, no output limit. Every image is a base64 `data:` URL.
+/// temperature, no output limit. Every image is a base64 `data:` URL. The
+/// cache routing hint is last, the key of the system text with no schema
+/// (`null`), so the Vision requests of one system text share it.
 pub(super) fn vision_request(
     model: &str,
     system: &str,
@@ -396,20 +423,28 @@ pub(super) fn vision_request(
     for image in images {
         image_parts(image)?;
     }
+    let key = cache_key(system, &Value::Null);
     let body = object(vec![
         ("model", string(model)),
         ("store", Value::Bool(false)),
         ("stream", Value::Bool(true)),
-        ("instructions", string(system)),
         (
             "input",
-            Value::Array(vec![object(vec![
-                ("role", string("user")),
-                ("content", responses_parts(text, images)),
-            ])]),
+            Value::Array(vec![
+                developer(system),
+                object(vec![
+                    ("role", string("user")),
+                    ("content", responses_parts(text, images)),
+                ]),
+            ]),
         ),
+        ("prompt_cache_key", string(&key)),
     ]);
-    Ok(request_answer(&body, &Limits::for_answer(answer_limit)))
+    Ok(request_answer(
+        &body,
+        &Limits::for_answer(answer_limit),
+        &key,
+    ))
 }
 
 // ---------------------------------------------------------------------------

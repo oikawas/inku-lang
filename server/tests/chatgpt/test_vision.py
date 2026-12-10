@@ -82,8 +82,13 @@ def test_pinned_vision_sends_images_without_tools_and_reads_only_completed_text(
     assert answer == "墨色が右へ寄った"
     assert len(sent) == 1 and str(sent[0].url) == "https://api.openai.com/v1/responses"
     assert sent[0].headers["authorization"] == "Bearer fixture-a-token"
-    assert json.loads(sent[0].content) == {
-        "model": "sight", "store": False, "stream": True, "instructions": "observe", "input": [
+    body = json.loads(sent[0].content)
+    # The cache routing hint is last, and the request names it as its session (2026-12-10).
+    assert list(body)[-1] == "prompt_cache_key" and body["prompt_cache_key"].startswith("inku-")
+    assert sent[0].headers["session-id"] == body.pop("prompt_cache_key")
+    assert body == {
+        "model": "sight", "store": False, "stream": True, "input": [
+            {"role": "developer", "content": "observe"},
             {"role": "user", "content": [{"type": "input_text", "text": "what changed?"},
                                           {"type": "input_image", "image_url": IMAGE},
                                           {"type": "input_image", "image_url": IMAGE}]}]}

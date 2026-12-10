@@ -3568,7 +3568,7 @@ mod tests {
             "answer_limit": 65536, "images": [url],
         })));
         assert_eq!(
-            chatgpt["input"][0]["content"],
+            chatgpt["input"][1]["content"],
             serde_json::json!([
                 {"type": "input_text", "text": "m"},
                 {"type": "input_image", "image_url": url},
@@ -3655,6 +3655,72 @@ mod tests {
             shared.starts_with("inku-") && shared.len() == 21,
             "{shared}"
         );
+    }
+
+    /// The plan reads its cache only when a request names its session and
+    /// the system text leads the input (agy's resend, 2026-12-10): the
+    /// `session-id` header is the body's `prompt_cache_key`, and the system
+    /// text is the first message, a developer's, whole.
+    #[test]
+    fn chatgpt_requests_name_their_session_and_lead_with_the_system_text() {
+        let pipeline = |system: &str, message: &str| {
+            ask(&serde_json::json!({
+                "action": "sign_in_request", "service": "chatgpt", "model": "m", "answer_limit": 65536,
+                "prompt": {"system": system, "message": message, "response_schema":
+                    {"type": "object", "properties": {"reason": {"type": "string"}}}},
+            }))
+        };
+        let vision = |system: &str, text: &str| {
+            ask(&serde_json::json!({
+                "action": "sign_in_vision_request", "service": "chatgpt", "model": "m",
+                "system": system, "text": text, "images": ["data:image/png;base64,iVBORw0KGgo="],
+                "answer_limit": 65536,
+            }))
+        };
+        let session = |answer: &serde_json::Value| {
+            let key = sent_body(answer)["prompt_cache_key"]
+                .as_str()
+                .unwrap_or_else(|| panic!("a prompt_cache_key in {answer}"))
+                .to_owned();
+            assert_eq!(answer["headers"]["session-id"], key.as_str(), "{answer}");
+            key
+        };
+        let system = "rules\nof the stage";
+        for (one, other, changed) in [
+            (
+                pipeline(system, "one work"),
+                pipeline(system, "another work"),
+                pipeline("other rules", "one work"),
+            ),
+            (
+                vision(system, "one picture"),
+                vision(system, "another picture"),
+                vision("other rules", "one picture"),
+            ),
+        ] {
+            let key = session(&one);
+            assert_eq!(key, session(&other));
+            assert_ne!(key, session(&changed));
+            assert!(key.starts_with("inku-") && key.len() == 21, "{key}");
+            let body = sent_body(&one);
+            assert!(body.get("instructions").is_none(), "{body}");
+            assert_eq!(
+                body["input"][0],
+                serde_json::json!({"role": "developer", "content": system})
+            );
+            assert_eq!(body["input"][1]["role"], "user");
+            assert_eq!(body["input"].as_array().unwrap().len(), 2);
+        }
+        // A writing stage's key is its front's, but the developer message is
+        // the whole system text.
+        let whole = "rules\n# response_schema\n{}\n\nmore";
+        let writing = ask(&serde_json::json!({
+            "action": "sign_in_request", "service": "chatgpt", "model": "m", "answer_limit": 65536,
+            "prompt": {"system": whole, "message": "m", "action_name": "write_description_ddl",
+                "response_schema": {"type": "object"}},
+        }));
+        session(&writing);
+        assert_eq!(sent_body(&writing)["input"][0]["content"], whole);
     }
 
     /// Prompt optimisation BI (2026-12-08): a writing or review stage's system

@@ -12,14 +12,12 @@ import org.junit.Test
 class HistoryDdlUnifiedMigrationTest {
     @Test
     fun actualV13MigrationKeepsProtectedValuesAndConstraintsAndAdmitsV13WithoutReset() {
-        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(13))
-        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(14))
-        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(15))
-        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(16))
-        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(17))
-        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(18))
-        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(19))
-        assertFalse(RoomV10ResetCoordinator.isNonDestructiveVersion(20))
+        // Every schema from 13 up to the current one is migrated without a reset;
+        // the next, not yet existing schema is not.
+        for (version in 13..InkuDatabase.SCHEMA_VERSION) {
+            assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(version))
+        }
+        assertFalse(RoomV10ResetCoordinator.isNonDestructiveVersion(InkuDatabase.SCHEMA_VERSION + 1))
         HostSqlite().use { host ->
             val entities = host.createSchema(13)
             val history = entities.single { it.getString("tableName") == "history_items" }

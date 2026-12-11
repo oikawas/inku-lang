@@ -355,6 +355,10 @@ class PipelineService:
         self._images = PendingImages(max_retained_runs)
         self._runs: OrderedDict[tuple[str, str], CandidateExecution] = OrderedDict()
         self._jobs: dict[tuple[str, str], Future] = {}
+        # Runs asked to work while their job was still finishing; the job's
+        # done callback schedules them again (see _schedule).
+        self._rerun: set[tuple[str, str]] = set()
+        self._closed = False
         self._starting = 0
         # Batch lines whose lease was checked and that are still preparing
         # outside the lock, keyed by (owner, batch_run_id).
@@ -364,6 +368,10 @@ class PipelineService:
 
     def close(self) -> None:
         from .chatgpt_runtime import stop
+        with self._lock:
+            # No finishing job schedules its run again after this.
+            self._closed = True
+            self._rerun.clear()
         stop()
         with self._lock:
             runs = list(self._runs.values())
@@ -543,6 +551,7 @@ class PipelineService:
                     run.image_data.clear()
                     self._runs.pop(key, None)
                     self._jobs.pop(key, None)
+                    self._rerun.discard(key)
             return result
 
     def discard_execution(self, owner: str, execution_id: str, revision: str | None = None) -> dict:
@@ -773,6 +782,7 @@ class PipelineService:
                 run.image_data.clear()
                 del self._runs[key]
                 self._jobs.pop(key, None)
+                self._rerun.discard(key)
                 return
         from .api_core.state import _increment_stage_stat
 
@@ -784,13 +794,46 @@ class PipelineService:
     def _schedule(self, key, run) -> None:
         current = self._jobs.get(key)
         if current is not None and not current.done():
+            # The job may already have read the run as idle and be returning,
+            # so work asked for now would wait for nobody (12-11 review 1).
+            # Remember it; _resume schedules again once the job is done. A run
+            # that is not busy (cancelled, failed, or stopped after a send was
+            # interrupted) forgets the request, so a stop always wins.
+            if run.busy:
+                self._rerun.add(key)
+            else:
+                self._rerun.discard(key)
             return
+        self._rerun.discard(key)
         if run.busy:
             from .chatgpt_runtime import begin_execution
             begin_execution(*key, chatgpt=bool(run.context.get("host_options", {}).get("chatgpt_profile")))
             job = self._pool.submit(self._drain, run)
             job.add_done_callback(lambda done, key=key: self._log_job_failure(key, done))
             self._jobs[key] = job
+            job.add_done_callback(lambda done, key=key: self._resume(key, done))
+
+    def _resume(self, key: tuple[str, str], job: Future) -> None:
+        """Run a job's done callback: start the work asked for while it finished."""
+        with self._lock:
+            if self._jobs.get(key) is not job or key not in self._rerun:
+                return
+            self._rerun.discard(key)
+            run = self._runs.get(key)
+            # A failed job is reported to the client as it was before; after
+            # close() nothing starts. _schedule reads run.busy, never
+            # run.view(): a drawing holds the run's lock.
+            if self._closed or run is None or job.cancelled() or job.exception() is not None:
+                return
+            try:
+                self._schedule(key, run)
+            except RuntimeError:
+                # The pool shut down (interpreter exit) after the check above.
+                _logger.warning("pipeline_resume_after_shutdown execution_id=%s", key[1])
+            except CandidateHostError:
+                # run.busy cannot read the snapshot back; _reserve_run retires
+                # such a run, and a callback has no client to answer.
+                _logger.warning("pipeline_resume_unreadable execution_id=%s", key[1])
 
     @staticmethod
     def _log_job_failure(key: tuple[str, str], job: Future) -> None:
@@ -1114,6 +1157,10 @@ class PipelineService:
     def _command(self, owner: str, execution_id: str, payload: dict) -> dict:
         if payload.get("tag") == "cancel":
             from .chatgpt_runtime import cancel_execution
+            # Forget a pending resume before the cancel event is set, so a
+            # resumed job cannot replace the event this cancel sets.
+            with self._lock:
+                self._rerun.discard((owner, execution_id))
             cancel_execution(owner, execution_id)
         run = self.execution(owner, execution_id)
         if payload.get("tag") == "perform":

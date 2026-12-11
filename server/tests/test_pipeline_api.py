@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import runpy
+import threading
 import time
 from copy import deepcopy
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
@@ -365,9 +368,8 @@ def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) 
         service.close()
 
 
-def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
-    tmp_path,
-) -> None:
+def _managed_pipeline(tmp_path) -> SimpleNamespace:
+    """The real binding with a temporary SQLite store and a synthetic provider."""
     from inku_server import db
     from inku_server.pipeline_defaults import default_manifest
     from inku_server.pipeline_settings import PipelineSettings
@@ -386,20 +388,6 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
     engine = create_engine(f"sqlite:///{tmp_path / 'pipeline-api.db'}")
     Base.metadata.create_all(engine)
     store = VariationAuthorityStore(engine, now_ms=lambda: 1_777_777_777)
-    legacy_values = {
-        "id": "legacy-1",
-        "user_id": "author-1",
-        "at": 1,
-        "input": "Old description",
-        "ddl": "place one black circle at center.",
-        "ddl_source_origin": "legacy_expanded",
-        "score": '{"instructions":[{"primitive":"circle"}]}',
-        "svg": "<svg>old</svg>",
-        "elapsed_ms": 0,
-    }
-    with engine.begin() as connection:
-        connection.execute(HistoryRow.__table__.insert().values(**legacy_values))
-
     provider_calls: list[dict] = []
 
     def provider(action: dict) -> dict:
@@ -464,9 +452,65 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
         application.include_router(pipeline_router(pipeline_service, _actor))
         return application
 
+    return SimpleNamespace(engine=engine, store=store, provider_calls=provider_calls, service=service, app=app)
+
+
+_DDL_EDIT = {
+    "expected_revision": "1",
+    "source": "place one red circle at center. many square.",
+    "options": {"derivation_kind": "ddl_edit"},
+}
+
+
+def _pause_after_idle(monkeypatch, *, fail: bool = False) -> tuple[threading.Event, threading.Event]:
+    """Hold the first job after its worker has read the run as idle, before the job is done.
+
+    This is the window of the 12-11 review's item 1: an edit accepted here used
+    to find the old job still registered and wait for nobody. With ``fail`` the
+    held job then ends with an exception that escapes ``_drain``.
+    """
+    seen_idle, release = threading.Event(), threading.Event()
+    drain = PipelineService._drain
+
+    def drain_then_pause(self, run):
+        drain(self, run)
+        if not seen_idle.is_set():
+            seen_idle.set()
+            assert release.wait(10)
+            if fail:
+                raise RuntimeError("the job failed after reading idle")
+
+    monkeypatch.setattr(PipelineService, "_drain", drain_then_pause)
+    return seen_idle, release
+
+
+@pytest.mark.parametrize("edit_meets_finishing_job", [False, True])
+def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
+    tmp_path, monkeypatch, edit_meets_finishing_job,
+) -> None:
+    pipeline = _managed_pipeline(tmp_path)
+    engine, store, provider_calls = pipeline.engine, pipeline.store, pipeline.provider_calls
+    service, app = pipeline.service, pipeline.app
+    legacy_values = {
+        "id": "legacy-1",
+        "user_id": "author-1",
+        "at": 1,
+        "input": "Old description",
+        "ddl": "place one black circle at center.",
+        "ddl_source_origin": "legacy_expanded",
+        "score": '{"instructions":[{"primitive":"circle"}]}',
+        "svg": "<svg>old</svg>",
+        "elapsed_ms": 0,
+    }
+    with engine.begin() as connection:
+        connection.execute(HistoryRow.__table__.insert().values(**legacy_values))
+    if edit_meets_finishing_job:
+        seen_idle, release = _pause_after_idle(monkeypatch)
+
     owner = {"X-Owner": "author-1"}
     another_owner = {"X-Owner": "author-2"}
-    with TestClient(app(service())) as client:
+    first_service = service()
+    with TestClient(app(first_service)) as client:
         created_response = client.post(
             "/api/pipeline/variations",
             headers=owner,
@@ -483,17 +527,21 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
             phase="score_ready",
         )
         assert ready["authority"]["revision"] == "1"
+        if edit_meets_finishing_job:
+            assert seen_idle.wait(10)
+            finishing_job = first_service._jobs[("author-1", execution_id)]
+            assert not finishing_job.done()
 
         edit_response = client.post(
             f"/api/pipeline/executions/{execution_id}/author-ddl",
             headers=owner,
-            json={
-                "expected_revision": "1",
-                "source": "place one red circle at center. many square.",
-                "options": {"derivation_kind": "ddl_edit"},
-            },
+            json=_DDL_EDIT,
         )
         assert edit_response.status_code == 200, edit_response.text
+        if edit_meets_finishing_job:
+            # The edit was accepted while the old job was still registered.
+            assert not finishing_job.done()
+            release.set()
         proposal = _wait_for(
             client,
             f"/api/pipeline/variations/{variation_id}",
@@ -672,6 +720,62 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
         legacy_values["svg"],
     )
     engine.dispose()
+
+
+@pytest.mark.parametrize("stop", ["cancel", "failure", "close", "pool_shutdown"])
+def test_an_edit_that_meets_a_finishing_job_is_not_resumed_after_a_stop(tmp_path, monkeypatch, caplog, stop) -> None:
+    # The resume of the 12-11 review's item 1 never outlives a stop: a cancel,
+    # a failed job, close() or a pool that has shut down starts no second job
+    # and sends nothing more.
+    pipeline = _managed_pipeline(tmp_path)
+    seen_idle, release = _pause_after_idle(monkeypatch, fail=stop == "failure")
+    service = pipeline.service()
+    owner = {"X-Owner": "author-1"}
+    with caplog.at_level(logging.WARNING), TestClient(pipeline.app(service)) as client:
+        created = client.post(
+            "/api/pipeline/variations", headers=owner,
+            json={"kind": "description", "text": "One quiet black circle"},
+        ).json()
+        variation_id, execution_id = created["variation_id"], created["execution_id"]
+        key = ("author-1", execution_id)
+        assert seen_idle.wait(10)
+        job = service._jobs[key]
+        callbacks_ran = threading.Event()
+        edit = client.post(f"/api/pipeline/executions/{execution_id}/author-ddl", headers=owner, json=_DDL_EDIT)
+        assert edit.status_code == 200, edit.text
+        assert edit.json()["busy"] and not job.done()
+        if stop == "cancel":
+            cancelled = client.post(f"/api/pipeline/executions/{execution_id}/commands", headers=owner, json={"tag": "cancel"})
+            assert cancelled.status_code == 200, cancelled.text
+        elif stop == "close":
+            closer = threading.Thread(target=service.close)
+            closer.start()
+            deadline = time.monotonic() + 5
+            while not service._closed and time.monotonic() < deadline:
+                time.sleep(0.005)
+            assert service._closed
+        elif stop == "pool_shutdown":
+            # As at interpreter exit: the pool refuses new work without close().
+            service._pool.shutdown(wait=False)
+        # Registered after the service's own callbacks, so it runs after them.
+        job.add_done_callback(lambda _job: callbacks_ran.set())
+        release.set()
+        assert callbacks_ran.wait(10)
+        if stop == "close":
+            closer.join(10)
+        assert service._jobs[key] is job
+        assert key not in service._rerun
+        assert [call["tag"] for call in pipeline.provider_calls] == ["generate_normalized_ddl"]
+        if stop == "cancel":
+            assert _wait_for(client, f"/api/pipeline/variations/{variation_id}", owner, phase="cancelled")["authority"]["revision"] == "1"
+        elif stop == "failure":
+            assert job.exception() is not None
+            failed = client.get(f"/api/pipeline/variations/{variation_id}", headers=owner)
+            assert failed.status_code == 503
+            assert failed.json()["detail"]["code"] == "pipeline_effect_failed"
+        elif stop == "pool_shutdown":
+            assert "pipeline_resume_after_shutdown" in caplog.text
+    assert "exception calling callback" not in caplog.text
 
 
 def test_a_job_that_stops_on_an_exception_leaves_it_in_the_log(caplog):

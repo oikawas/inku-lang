@@ -88,10 +88,10 @@ pages:
         - Paint
         - Refine
         - Share
-    # The public release this page's screens stand for, shown in the version line ("macOS 1.2.0 の画面").
+    # The public release this page's screens stand for, shown in the version line ("macOS 1.2.1 の画面").
     # The screens were shot on 1.1.675 / Build 696 (captures.json keeps that); change only this line when
     # the release that carries the same screens is named.
-    screensRelease: macOS 1.2.0
+    screensRelease: macOS 1.2.1
     sections:
       - section: macos/requirements
         eyebrow: Requirements

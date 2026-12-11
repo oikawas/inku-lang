@@ -1,0 +1,177 @@
+{
+  "schema": "inku.onpu.rhythms.v1",
+  "rhythms": [
+    {
+      "id": "west_african.standard_bell",
+      "tradition": "west_african",
+      "pulses": 12,
+      "onsets": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        11
+      ],
+      "accent": [
+        0,
+        7
+      ],
+      "note": {
+        "ja": "12 拍の鐘の型（Ewe などの「標準の鐘の型」）。ユークリッドの E(7,12) と同じ形（Godfried Toussaint『The Geometry of Musical Rhythm』2013）",
+        "en": "The 12-pulse standard bell pattern (Ewe and others); the same shape as the Euclidean E(7,12) (Godfried Toussaint, The Geometry of Musical Rhythm, 2013)"
+      }
+    },
+    {
+      "id": "afro_cuban.son_clave_3_2",
+      "tradition": "afro_cuban",
+      "pulses": 16,
+      "onsets": [
+        0,
+        3,
+        6,
+        10,
+        12
+      ],
+      "note": {
+        "ja": "ソンのクラーベ（3-2）。16 拍の中の 5 打（Toussaint 2013）",
+        "en": "The son clave (3-2): five strokes in 16 pulses (Toussaint 2013)"
+      }
+    },
+    {
+      "id": "turkish.aksak9",
+      "tradition": "turkish",
+      "pulses": 9,
+      "groups": [
+        2,
+        2,
+        2,
+        3
+      ],
+      "note": {
+        "ja": "トルコのアクサク（つまずく拍）の 9 拍。2+2+2+3 の分け方【推：9 拍の分け方は曲ごとに違い、これはよく使われる一つ】",
+        "en": "Turkish aksak ('limping') in 9, grouped 2+2+2+3. [Inferred: groupings vary by piece; this is a common one]"
+      }
+    },
+    {
+      "id": "carnatic.misra_chapu",
+      "tradition": "carnatic",
+      "pulses": 7,
+      "groups": [
+        3,
+        2,
+        2
+      ],
+      "note": {
+        "ja": "カルナータカ音楽のミシュラ・チャープ（7 拍、3+2+2）",
+        "en": "Carnatic misra chapu (7 beats, 3+2+2)"
+      }
+    },
+    {
+      "id": "hindustani.teental",
+      "tradition": "hindustani",
+      "pulses": 16,
+      "groups": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "accent": [
+        0,
+        4,
+        12
+      ],
+      "empty": [
+        8
+      ],
+      "note": {
+        "ja": "ヒンドゥスターニー音楽のティーンタール（16 拍、4+4+4+4）。サム（0）と拍手の拍（0・4・12）、空の拍（カーリー、8）",
+        "en": "Hindustani teentaal (16 beats, 4+4+4+4): sam (0), the clapped beats (0, 4, 12) and the empty beat (khali, 8)"
+      }
+    },
+    {
+      "id": "arab.maqsum",
+      "tradition": "arabic",
+      "pulses": 8,
+      "strokes": [
+        "D",
+        "T",
+        ".",
+        "T",
+        "D",
+        ".",
+        "T",
+        "."
+      ],
+      "note": {
+        "ja": "アラブのリズム型マクスーム（D=ドゥム、T=タク）。D T . T D . T . の形",
+        "en": "The Arabic rhythm maqsum (D = dum, T = tak): D T . T D . T ."
+      }
+    },
+    {
+      "id": "gamelan.colotomic16",
+      "tradition": "javanese",
+      "pulses": 16,
+      "layers": {
+        "gong": [
+          15
+        ],
+        "kenong": [
+          3,
+          7,
+          11,
+          15
+        ],
+        "kempul": [
+          5,
+          9,
+          13
+        ]
+      },
+      "note": {
+        "ja": "ジャワのガムランのランチャランの形の 16 拍の区切り（ゴングは 16 拍目、クノンは 4 拍ごと、クンプルはその間）。0 始まりで書いた【推：形式の名は一般の説明による】",
+        "en": "A 16-beat colotomic cycle of Javanese gamelan in lancaran form (gong on beat 16, kenong every 4 beats, kempul between), written 0-based. [Inferred: the form name follows common descriptions]"
+      }
+    },
+    {
+      "id": "bali.kotekan",
+      "tradition": "balinese",
+      "pulses": 8,
+      "interlock": [
+        [
+          0,
+          2,
+          3,
+          5,
+          7
+        ],
+        [
+          1,
+          3,
+          4,
+          6
+        ]
+      ],
+      "note": {
+        "ja": "バリのガムランのコテカン（2 つの声部が拍を分け合って一つの速い線を作る）を 8 拍で表した例【推：型は説明のための例で、特定の曲から取っていない】",
+        "en": "Balinese kotekan (two parts sharing the pulses to make one fast line), as an 8-pulse example. [Inferred: an illustrative pattern, not taken from a piece]"
+      }
+    },
+    {
+      "id": "korean.semachi",
+      "tradition": "korean",
+      "pulses": 9,
+      "groups": [
+        3,
+        3,
+        3
+      ],
+      "note": {
+        "ja": "朝鮮のチャンダン（拍の型）のセマチ（9 拍、3+3+3）【推：拍の分け方は文献で確かめていない】",
+        "en": "Korean jangdan semachi (9 pulses, 3+3+3). [Inferred: the grouping was not checked in a source]"
+      }
+    }
+  ]
+}

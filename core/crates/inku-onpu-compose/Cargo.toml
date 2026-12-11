@@ -1,0 +1,18 @@
+[package]
+name = "inku-onpu-compose"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Saved work to material to Onpu for inku: the mapping, scale and rhythm tables"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+inku-onpu.workspace = true
+inku-score.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

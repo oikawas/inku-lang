@@ -11,6 +11,8 @@ members = [
     "crates/inku-render-android",
     "crates/inku-render-python",
     "crates/inku-svg-raster",
+    "crates/inku-onpu",
+    "crates/inku-onpu-compose",
 ]
 resolver = "2"
 exclude = ["vendor/kurbo", "vendor/resvg", "vendor/svgtypes"]
@@ -36,6 +38,8 @@ inku-pipeline = { path = "crates/inku-pipeline" }
 inku-score = { path = "crates/inku-score" }
 inku-render = { path = "crates/inku-render" }
 inku-svg-raster = { path = "crates/inku-svg-raster" }
+inku-onpu = { path = "crates/inku-onpu" }
+inku-onpu-compose = { path = "crates/inku-onpu-compose" }
 jni = "=0.21.1"
 base64 = "0.23.1"
 flate2 = "1"

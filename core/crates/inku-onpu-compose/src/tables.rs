@@ -1,0 +1,311 @@
+//! The composer's tables: the mapping from Score values to musical quantities
+//! (`onpu-mapping-v1.json`), the scales (`onpu-scales-v1.json`) and the
+//! rhythm cycles (`onpu-rhythms-v1.json`).
+//!
+//! Each table is a build-time invariant: embedded, parsed once per process,
+//! and never replaced by an empty fallback. The mapping is keyed by the
+//! Score's enum values (not by Saijiki word ids); `tests/mapping_covers_enums.rs`
+//! checks that every value has a row (T-MAP-1).
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+pub const MAPPING_SCHEMA: &str = "inku.onpu.mapping.v1";
+pub const SCALES_SCHEMA: &str = "inku.onpu.scales.v1";
+pub const RHYTHMS_SCHEMA: &str = "inku.onpu.rhythms.v1";
+
+pub const MAPPING_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-mapping-v1.json");
+pub const SCALES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-scales-v1.json");
+pub const RHYTHMS_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-rhythms-v1.json");
+
+/// The traditions a scale or rhythm may name (more than the first table uses,
+/// so the rows added before S6 need no code change).
+pub const TRADITIONS: &[&str] = &[
+    "western",
+    "japanese",
+    "chinese",
+    "korean",
+    "javanese",
+    "balinese",
+    "thai",
+    "hindustani",
+    "carnatic",
+    "arabic",
+    "turkish",
+    "persian",
+    "ethiopian",
+    "shona",
+    "west_african",
+    "chopi",
+    "afro_cuban",
+];
+pub const REGIONS: &[&str] = &[
+    "europe",
+    "east_asia",
+    "southeast_asia",
+    "south_asia",
+    "middle_east",
+    "africa",
+    "americas",
+];
+/// `none`: a single line; `drone`: over a held tonic; `stacked`: chords.
+pub const HARMONIES: &[&str] = &["none", "drone", "stacked"];
+
+static MAPPING: OnceLock<MappingAsset> = OnceLock::new();
+static SCALES: OnceLock<ScalesAsset> = OnceLock::new();
+static RHYTHMS: OnceLock<RhythmsAsset> = OnceLock::new();
+static MAPPING_SHA256: OnceLock<String> = OnceLock::new();
+static SCALES_SHA256: OnceLock<String> = OnceLock::new();
+static RHYTHMS_SHA256: OnceLock<String> = OnceLock::new();
+static VOICES_SHA256: OnceLock<String> = OnceLock::new();
+
+pub fn mapping_asset() -> &'static MappingAsset {
+    MAPPING.get_or_init(|| {
+        serde_json::from_slice(MAPPING_ASSET_BYTES)
+            .expect("embedded inku.onpu.mapping.v1 asset must remain valid JSON")
+    })
+}
+
+pub fn scales_asset() -> &'static ScalesAsset {
+    SCALES.get_or_init(|| {
+        serde_json::from_slice(SCALES_ASSET_BYTES)
+            .expect("embedded inku.onpu.scales.v1 asset must remain valid JSON")
+    })
+}
+
+pub fn rhythms_asset() -> &'static RhythmsAsset {
+    RHYTHMS.get_or_init(|| {
+        serde_json::from_slice(RHYTHMS_ASSET_BYTES)
+            .expect("embedded inku.onpu.rhythms.v1 asset must remain valid JSON")
+    })
+}
+
+fn lowercase_sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// The lowercase SHA-256 of the exact embedded mapping bytes.
+pub fn mapping_asset_sha256_hex() -> &'static str {
+    MAPPING_SHA256.get_or_init(|| lowercase_sha256(MAPPING_ASSET_BYTES))
+}
+
+pub fn scales_asset_sha256_hex() -> &'static str {
+    SCALES_SHA256.get_or_init(|| lowercase_sha256(SCALES_ASSET_BYTES))
+}
+
+pub fn rhythms_asset_sha256_hex() -> &'static str {
+    RHYTHMS_SHA256.get_or_init(|| lowercase_sha256(RHYTHMS_ASSET_BYTES))
+}
+
+/// The voices table lives with the synthesizer (`inku-onpu`, which has no
+/// SHA-256); its digest for an Onpu's provenance is taken here.
+pub fn voices_asset_sha256_hex() -> &'static str {
+    VOICES_SHA256.get_or_init(|| lowercase_sha256(inku_onpu::VOICES_ASSET_BYTES))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Localized {
+    pub ja: String,
+    pub en: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScalesAsset {
+    pub schema: String,
+    pub scales: Vec<ScaleEntry>,
+}
+
+/// One scale and how it is used. Pitches are cents above the tonic, so no
+/// step is ever rounded to 12-tone equal temperament.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScaleEntry {
+    pub id: String,
+    pub tradition: String,
+    pub region: String,
+    pub name: Localized,
+    /// From 0, ascending, each below 1200.
+    pub degrees_cents: Vec<f64>,
+    /// Degrees for the drone and the bass (0-based).
+    pub stable_degrees: Vec<u8>,
+    /// The degrees that give the scale its character.
+    pub color_degrees: Vec<u8>,
+    /// The degree heard before the close.
+    pub cadence_degree: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub center_degrees: Option<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phrase_finals: Option<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ascending: Option<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub descending: Option<Vec<u8>>,
+    /// One of [`HARMONIES`].
+    pub harmony: String,
+    /// `false` when the cents are a representative value of a tuning that
+    /// varies by player, instrument or region.
+    pub exact: bool,
+    /// Degrees whose pitch moves within a range (cents).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inflections: Option<Vec<Inflection>>,
+    /// The beating of paired instruments (Balinese gamelan only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair_beat_hz: Option<f64>,
+    /// The source of the values; 【推】 marks what was not checked in one.
+    pub note: Localized,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inflection {
+    pub degree: u8,
+    pub range_cents: [i32; 2],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RhythmsAsset {
+    pub schema: String,
+    pub rhythms: Vec<RhythmEntry>,
+}
+
+/// One rhythm cycle of `pulses` equal pulses; positions are 0-based pulses.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RhythmEntry {
+    pub id: String,
+    pub tradition: String,
+    pub pulses: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub onsets: Option<Vec<u32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent: Option<Vec<u32>>,
+    /// Pulse groups whose sum is `pulses` (2+2+2+3…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Vec<u32>>,
+    /// The empty beat (khali).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty: Option<Vec<u32>>,
+    /// One stroke name per pulse (`D`, `T`, `.` for none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strokes: Option<Vec<String>>,
+    /// Instrument → pulses it strikes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers: Option<BTreeMap<String, Vec<u32>>>,
+    /// Two interlocking parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interlock: Option<Vec<Vec<u32>>>,
+    pub note: Localized,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MappingAsset {
+    pub schema: String,
+    /// Colour → representative wavelengths (nm). Purple, not in the spectrum,
+    /// sounds red and blue together.
+    pub light_wavelength_nm: BTreeMap<String, Vec<u32>>,
+    /// Colours with no pitch.
+    pub achromatic: Vec<String>,
+    pub tonic: TonicTable,
+    pub ground: GroundCoefficients,
+    /// Ground material → the material whose support it sounds as (plain → paper).
+    pub ground_alias: BTreeMap<String, String>,
+    /// `white`, `black`, `gray` and `chromatic` → the ground drone.
+    pub background_drone: BTreeMap<String, BackgroundDrone>,
+    pub weight_voice: BTreeMap<String, String>,
+    /// Tool → the tool a material records (the six older tools → their successors).
+    pub weight_alias: BTreeMap<String, String>,
+    /// Thinness (and `none`) → octaves.
+    pub thinness_octave: BTreeMap<String, i32>,
+    pub style_gate_milli: BTreeMap<String, Vec<u32>>,
+    pub primitive_rule: BTreeMap<String, String>,
+    pub texture_rule: BTreeMap<String, Option<String>>,
+    pub surface_direction_rule: BTreeMap<String, String>,
+    pub spacing_gradient_rule: BTreeMap<String, String>,
+    pub intensity_milli: BTreeMap<String, u32>,
+    pub layout_rule: BTreeMap<String, String>,
+    pub path_rule: BTreeMap<String, String>,
+    pub rhythm_spacing_rule: BTreeMap<String, String>,
+    pub fade_rule: BTreeMap<String, String>,
+    /// Arrangement density → notes per bar of the pulse grid.
+    pub density_subdivision: BTreeMap<String, u32>,
+    pub process_rule: BTreeMap<String, String>,
+    pub carve_depth_cdb: BTreeMap<String, i32>,
+    pub variation: VariationTable,
+    pub presence_voice: BTreeMap<String, Option<String>>,
+    pub presence_peak_milli: BTreeMap<String, u32>,
+    pub relation_rule: BTreeMap<String, String>,
+    pub technique_weights: TechniqueWeights,
+    pub selection: Selection,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TonicTable {
+    /// The low end of the visible-light octave (750 nm / 2^40), mHz; a work
+    /// without chromatic colours takes its tonic in this octave by its seed.
+    pub visible_low_millihz: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroundCoefficients {
+    pub lowpass_base_milli: u32,
+    pub lowpass_per_absorb_milli: u32,
+    pub lowpass_max_milli: u32,
+    pub send_base_milli: u32,
+    pub send_per_absorb_milli: u32,
+    pub tooth_noise_mdb_per_milli: u32,
+    pub tooth_noise_max_cdb: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackgroundDrone {
+    pub voice_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_cdb: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lowpass_hz: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_layer_interval_degrees: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VariationTable {
+    /// Amplitude → depth (cents).
+    pub depth_cents: BTreeMap<String, u32>,
+    /// Frequency → k of L/k.
+    pub cycles_per_loop: BTreeMap<String, u32>,
+    /// Quality → motion shape (`null` for none).
+    pub quality_shape: BTreeMap<String, Option<String>>,
+}
+
+/// The coefficients of the three technique scores (PLAN §7.4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TechniqueWeights {
+    /// The weight of each of a score's three terms, 1/1000.
+    pub term_milli: [u32; 3],
+    /// Added to each score before normalizing, 1/1000.
+    pub floor_milli: u32,
+    /// Above this weight one technique leads, 1/1000.
+    pub dominant_milli: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {
+    pub fit_threshold_cents: u32,
+    pub min_candidates: u32,
+}

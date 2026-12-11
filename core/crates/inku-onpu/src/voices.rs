@@ -1,0 +1,243 @@
+//! The voices table (`onpu-voices-v1.json`): each voice is the design of one
+//! instrument sound, made by one of ten synthesis methods. No recorded samples
+//! are kept; a new instrument is a new row of data.
+//!
+//! The table is a build-time invariant, embedded and parsed once per process
+//! (the same shape as the Saijiki asset in `inku-ddl`). `validate` checks every
+//! parameter against the ranges in [`VoiceAlgorithm::parameters`].
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub const VOICES_SCHEMA: &str = "inku.onpu.voices.v1";
+pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.json");
+
+static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
+
+/// The parsed embedded voices table, parsed once per process.
+pub fn voices_asset() -> &'static VoicesAsset {
+    VOICES_ASSET.get_or_init(|| {
+        serde_json::from_slice(VOICES_ASSET_BYTES)
+            .expect("embedded inku.onpu.voices.v1 asset must remain valid JSON")
+    })
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VoicesAsset {
+    pub schema: String,
+    pub voices: Vec<VoicePatch>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VoicePatch {
+    pub id: String,
+    pub algorithm: VoiceAlgorithm,
+    pub params: BTreeMap<String, Value>,
+    pub envelope: VoiceEnvelope,
+    /// The range this voice may play, in cents from the tonic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register_cents: Option<[i32; 2]>,
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VoiceEnvelope {
+    pub attack_ms: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decay_ms: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sustain_milli: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_ms: Option<u32>,
+}
+
+/// The ten synthesis methods.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VoiceAlgorithm {
+    /// Sines (recursive oscillators) summed into partials.
+    Additive,
+    /// Band-limited saw or square waves cut by a state-variable filter.
+    Subtractive,
+    /// One sine moving the frequency of another (metallic partials).
+    Fm2,
+    /// Noise circulating in a short delay line (a plucked string).
+    KarplusStrong,
+    /// A plucked string with the buzzing bridge of a shamisen, biwa or sitar.
+    Sawari,
+    /// A table of resonant modes and decays (struck wood, metal, gongs).
+    Modal,
+    /// Formant filters on a pulse (voices, choirs).
+    Formant,
+    /// Band-limited noise hits (ticks, shakers).
+    Noise,
+    /// A low struck membrane whose pitch falls after the hit.
+    Membrane,
+    /// Octave-spaced sines under a bell-shaped weight (an endless glide).
+    Shepard,
+}
+
+/// The allowed values of one parameter.
+#[derive(Clone, Copy, Debug)]
+pub enum ParameterRange {
+    /// An integer in `min..=max`.
+    Integer(i64, i64),
+    /// One of the names.
+    Choice(&'static [&'static str]),
+    /// A list of `count` (min..=max) rows of integers, each in its range.
+    Rows(usize, usize, &'static [(i64, i64)]),
+}
+
+impl VoiceAlgorithm {
+    pub const ALL: [Self; 10] = [
+        Self::Additive,
+        Self::Subtractive,
+        Self::Fm2,
+        Self::KarplusStrong,
+        Self::Sawari,
+        Self::Modal,
+        Self::Formant,
+        Self::Noise,
+        Self::Membrane,
+        Self::Shepard,
+    ];
+
+    /// Every parameter the method takes; a voice names each exactly once.
+    #[must_use]
+    pub const fn parameters(self) -> &'static [(&'static str, ParameterRange)] {
+        use ParameterRange::{Choice, Integer, Rows};
+        match self {
+            // [ratio × 1000, strength × 1000, offset mHz]
+            Self::Additive => &[(
+                "partials",
+                Rows(1, 16, &[(1, 32_000), (0, 1000), (-20_000, 20_000)]),
+            )],
+            Self::Subtractive => &[
+                ("waveform", Choice(&["saw", "square"])),
+                ("oscillators", Integer(1, 8)),
+                ("detune_cents_x100", Integer(0, 5000)),
+                ("cutoff_hz", Integer(20, 20_000)),
+                ("resonance_milli", Integer(0, 990)),
+                ("drive_milli", Integer(0, 4000)),
+            ],
+            Self::Fm2 => &[
+                ("ratio_milli", Integer(1, 32_000)),
+                ("index_milli", Integer(0, 20_000)),
+                ("index_decay_milli", Integer(0, 20_000)),
+                ("noise_milli", Integer(0, 1000)),
+            ],
+            Self::KarplusStrong => &[
+                ("damping_milli", Integer(0, 1000)),
+                ("brightness_milli", Integer(0, 1000)),
+                ("pick_position_milli", Integer(1, 999)),
+            ],
+            Self::Sawari => &[
+                ("damping_milli", Integer(0, 1000)),
+                ("brightness_milli", Integer(0, 1000)),
+                ("pick_position_milli", Integer(1, 999)),
+                ("buzz_milli", Integer(0, 1000)),
+            ],
+            // [ratio × 1000, strength × 1000, decay ms]
+            Self::Modal => &[("modes", Rows(1, 16, &[(1, 32_000), (0, 1000), (1, 20_000)]))],
+            Self::Formant => &[
+                ("vowel", Choice(&["a", "i", "u", "e", "o"])),
+                ("voices", Integer(1, 16)),
+                ("spread_cents_x100", Integer(0, 5000)),
+            ],
+            Self::Noise => &[
+                ("band_low_hz", Integer(20, 20_000)),
+                ("band_high_hz", Integer(20, 20_000)),
+                ("decay_ms", Integer(1, 10_000)),
+            ],
+            Self::Membrane => &[
+                ("pitch_drop_cents_x100", Integer(0, 120_000)),
+                ("drop_ms", Integer(1, 2000)),
+                ("decay_ms", Integer(1, 10_000)),
+            ],
+            Self::Shepard => &[
+                ("octaves", Integer(1, 10)),
+                ("weight_width_octave_x100", Integer(50, 1000)),
+            ],
+        }
+    }
+}
+
+impl VoicePatch {
+    /// Check every parameter against [`VoiceAlgorithm::parameters`] and the
+    /// envelope and register against their ranges.
+    pub fn validate(&self) -> Result<(), String> {
+        let expected = self.algorithm.parameters();
+        for key in self.params.keys() {
+            if !expected.iter().any(|(name, _)| name == key) {
+                return Err(format!("{}: unknown parameter {key}", self.id));
+            }
+        }
+        for (name, range) in expected {
+            let value = self
+                .params
+                .get(*name)
+                .ok_or_else(|| format!("{}: missing parameter {name}", self.id))?;
+            check(value, *range).map_err(|error| format!("{}: {name}: {error}", self.id))?;
+        }
+        let envelope = &self.envelope;
+        if envelope.attack_ms > 20_000
+            || envelope.decay_ms.is_some_and(|ms| ms > 60_000)
+            || envelope.sustain_milli.is_some_and(|milli| milli > 1000)
+            || envelope.release_ms.is_some_and(|ms| ms > 60_000)
+        {
+            return Err(format!("{}: envelope out of range", self.id));
+        }
+        if let Some([low, high]) = self.register_cents
+            && (!(-4800..=4800).contains(&low) || !(-4800..=4800).contains(&high) || low >= high)
+        {
+            return Err(format!("{}: register out of range", self.id));
+        }
+        Ok(())
+    }
+}
+
+fn check(value: &Value, range: ParameterRange) -> Result<(), String> {
+    match range {
+        ParameterRange::Integer(min, max) => {
+            let number = value.as_i64().ok_or("not an integer")?;
+            if !(min..=max).contains(&number) {
+                return Err(format!("{number} outside {min}..={max}"));
+            }
+        }
+        ParameterRange::Choice(names) => {
+            let name = value.as_str().ok_or("not a name")?;
+            if !names.contains(&name) {
+                return Err(format!("{name} not one of {names:?}"));
+            }
+        }
+        ParameterRange::Rows(min_rows, max_rows, columns) => {
+            let rows = value.as_array().ok_or("not a list")?;
+            if !(min_rows..=max_rows).contains(&rows.len()) {
+                return Err(format!(
+                    "{} rows outside {min_rows}..={max_rows}",
+                    rows.len()
+                ));
+            }
+            for row in rows {
+                let row = row.as_array().ok_or("row is not a list")?;
+                if row.len() != columns.len() {
+                    return Err(format!(
+                        "row of {} values, not {}",
+                        row.len(),
+                        columns.len()
+                    ));
+                }
+                for (cell, (min, max)) in row.iter().zip(columns) {
+                    check(cell, ParameterRange::Integer(*min, *max))?;
+                }
+            }
+        }
+    }
+    Ok(())
+}

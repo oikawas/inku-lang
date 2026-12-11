@@ -1,0 +1,634 @@
+{
+  "schema": "inku.onpu.scales.v1",
+  "scales": [
+    {
+      "id": "jp_miyakobushi",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "都節音階",
+        "en": "Miyako-bushi scale"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        500,
+        700,
+        800
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 1,
+      "harmony": "none",
+      "exact": false,
+      "note": {
+        "ja": "小泉文夫のテトラコルドの理論（『日本伝統音楽の研究』1958）の都節のテトラコルド 2 つを、12 平均律の半音で表した形。邦楽器の実際の高さは平均律ではない。音の並びは E F A B C の形",
+        "en": "Two miyako-bushi tetrachords of Koizumi Fumio's tetrachord theory (Nihon dento ongaku no kenkyu, 1958), written in 12-TET semitones. Japanese instruments do not play in equal temperament. Shape E F A B C."
+      }
+    },
+    {
+      "id": "jp_ritsu",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "律音階",
+        "en": "Ritsu scale"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        500,
+        700,
+        900
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        2,
+        4
+      ],
+      "cadence_degree": 1,
+      "harmony": "none",
+      "exact": false,
+      "note": {
+        "ja": "小泉文夫のテトラコルドの理論（『日本伝統音楽の研究』1958）の律のテトラコルド 2 つを、12 平均律の半音で表した形。邦楽器の実際の高さは平均律ではない。音の並びは D E G A B の形",
+        "en": "Two ritsu tetrachords of Koizumi Fumio's tetrachord theory (Nihon dento ongaku no kenkyu, 1958), written in 12-TET semitones. Japanese instruments do not play in equal temperament. Shape D E G A B."
+      }
+    },
+    {
+      "id": "jp_yo",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "陽旋法",
+        "en": "Yo scale"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        500,
+        700,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        2,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "note": {
+        "ja": "上原六四郎『俗楽旋律考』（1895）の陽旋法を、12 平均律の半音で D E G A C の形に表した値。小泉の民謡音階（0, 300, 500, 700, 1000）とは主音の置き方が違う【推：どの音を主音に置くかは文献ごとに違い、ここでは一般の英語の表記に従った】",
+        "en": "Uehara Rokushiro's yo scale (Zokugaku senritsu ko, 1895), written in 12-TET as D E G A C. Its tonic differs from Koizumi's minyo scale (0, 300, 500, 700, 1000). [Inferred: sources place the tonic differently; this follows the common English notation]"
+      }
+    },
+    {
+      "id": "jp_ryukyu",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "琉球音階",
+        "en": "Ryukyu scale"
+      },
+      "degrees_cents": [
+        0,
+        400,
+        500,
+        700,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "note": {
+        "ja": "小泉文夫のテトラコルドの理論（『日本伝統音楽の研究』1958）の琉球のテトラコルド 2 つを、12 平均律の半音で表した形。邦楽器の実際の高さは平均律ではない。音の並びは C E F G B の形",
+        "en": "Two Ryukyu tetrachords of Koizumi Fumio's tetrachord theory (Nihon dento ongaku no kenkyu, 1958), written in 12-TET semitones. Japanese instruments do not play in equal temperament. Shape C E F G B."
+      }
+    },
+    {
+      "id": "id_pelog",
+      "tradition": "javanese",
+      "region": "southeast_asia",
+      "name": {
+        "ja": "ペロッグ",
+        "en": "Pelog"
+      },
+      "degrees_cents": [
+        0,
+        135,
+        290,
+        675,
+        795,
+        940,
+        1085
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "none",
+      "exact": false,
+      "note": {
+        "ja": "ジャワのガムランのペロッグ（7 音）。調律はガムランの組ごとに違い、Jaap Kunst『Music in Java』（1949）は楽器ごとの測定が大きく散る事を示す。この値はその幅の中の代表値で、特定の組の測定ではない【推】",
+        "en": "Javanese gamelan pelog (7 tones). Each gamelan set has its own tuning; Jaap Kunst, Music in Java (1949), shows widely spread measurements. These are representative values inside that spread, not one set's measurement. [Inferred]"
+      }
+    },
+    {
+      "id": "id_slendro",
+      "tradition": "javanese",
+      "region": "southeast_asia",
+      "name": {
+        "ja": "スレンドロ",
+        "en": "Slendro"
+      },
+      "degrees_cents": [
+        0,
+        240,
+        480,
+        720,
+        960
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "note": {
+        "ja": "ジャワのガムランのスレンドロ（5 音）を、オクターブの 5 等分で表した理論の形。実際の調律は組ごとに違い、1 段の幅は等しくない（Jaap Kunst『Music in Java』1949）。等分の値は代表値【推】",
+        "en": "Javanese gamelan slendro (5 tones) as the theoretical equal fifth of the octave. Real sets differ and their steps are unequal (Jaap Kunst, Music in Java, 1949). The equal steps are representative. [Inferred]"
+      }
+    },
+    {
+      "id": "in_bhairav",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ラーガ・バイラヴ",
+        "en": "Raga Bhairav"
+      },
+      "degrees_cents": [
+        0,
+        112,
+        386,
+        498,
+        702,
+        814,
+        1088
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "inflections": [
+        {
+          "degree": 1,
+          "range_cents": [
+            -20,
+            0
+          ]
+        },
+        {
+          "degree": 5,
+          "range_cents": [
+            -20,
+            0
+          ]
+        }
+      ],
+      "note": {
+        "ja": "バートカンデのタートの体系の Bhairav タート（Sa re Ga ma Pa dha Ni）。セントは 5 限界の純正比（16/15・5/4・4/3・3/2・8/5・15/8）で表した理論値。演奏の実際の高さは揺れる【推：比の選び方は一般の説明による。文献の表とは照らしていない】",
+        "en": "The Bhairav thaat of Bhatkhande's thaat system (Sa re Ga ma Pa dha Ni). Cents are theoretical 5-limit just ratios (16/15, 5/4, 4/3, 3/2, 8/5, 15/8); performed pitches vary. [Inferred: the choice of ratios follows common descriptions and was not checked against a published table]"
+      }
+    },
+    {
+      "id": "in_yaman",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ラーガ・ヤマン",
+        "en": "Raga Yaman"
+      },
+      "degrees_cents": [
+        0,
+        204,
+        386,
+        590,
+        702,
+        906,
+        1088
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        3,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "note": {
+        "ja": "バートカンデのタートの体系の Kalyan タート（Sa Re Ga Ma(tivra) Pa Dha Ni。ヤマンはこのタートの代表のラーガ）。セントは 5 限界の純正比（9/8・5/4・45/32・3/2・27/16・15/8）で表した理論値。演奏の実際の高さは揺れる【推：比の選び方は一般の説明による。文献の表とは照らしていない】",
+        "en": "The Kalyan thaat of Bhatkhande's thaat system (Sa Re Ga Ma(tivra) Pa Dha Ni; Yaman is the raga of this thaat). Cents are theoretical 5-limit just ratios (9/8, 5/4, 45/32, 3/2, 27/16, 15/8); performed pitches vary. [Inferred: the choice of ratios follows common descriptions and was not checked against a published table]"
+      }
+    },
+    {
+      "id": "in_todi",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ラーガ・トーディ",
+        "en": "Raga Todi"
+      },
+      "degrees_cents": [
+        0,
+        112,
+        316,
+        590,
+        702,
+        814,
+        1088
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        3,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "note": {
+        "ja": "バートカンデのタートの体系の Todi タート（Sa re ga Ma(tivra) Pa dha Ni）。セントは 5 限界の純正比（16/15・6/5・45/32・3/2・8/5・15/8）で表した理論値。演奏の実際の高さは揺れる【推：比の選び方は一般の説明による。文献の表とは照らしていない】",
+        "en": "The Todi thaat of Bhatkhande's thaat system (Sa re ga Ma(tivra) Pa dha Ni). Cents are theoretical 5-limit just ratios (16/15, 6/5, 45/32, 3/2, 8/5, 15/8); performed pitches vary. [Inferred: the choice of ratios follows common descriptions and was not checked against a published table]"
+      }
+    },
+    {
+      "id": "me_hijaz",
+      "tradition": "arabic",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・ヒジャーズ",
+        "en": "Maqam Hijaz"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        400,
+        500,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3,
+        4
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "note": {
+        "ja": "マカームの ヒジャーズ（D E♭ F♯ G A B♭ C の形）。19 世紀のミハイル・ミシャーカ以来の、オクターブを 24 等分する表記（4 分の 1 音）で表した代表値。実際の中立の音程は地域と奏者で違う【推：代表値。地域ごとの測定とは照らしていない】。この値は 12 平均律に寄せた形で、実際の 2 段目と 3 段目の幅は奏者で違う【推】",
+        "en": "Maqam Hijaz (shape D Eb F# G A Bb C), in the 24-tone (quarter-tone) notation used since Mikhail Mishaqa in the 19th century. Representative values; neutral intervals differ by region and player. [Inferred: not checked against regional measurements] These values are rounded to 12-TET; the second and third steps vary by player. [Inferred]"
+      }
+    },
+    {
+      "id": "me_rast",
+      "tradition": "arabic",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・ラースト",
+        "en": "Maqam Rast"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        350,
+        500,
+        700,
+        900,
+        1050
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "inflections": [
+        {
+          "degree": 2,
+          "range_cents": [
+            -20,
+            10
+          ]
+        },
+        {
+          "degree": 6,
+          "range_cents": [
+            -20,
+            10
+          ]
+        }
+      ],
+      "note": {
+        "ja": "マカームの ラースト（C D E半♭ F G A B半♭ の形）。19 世紀のミハイル・ミシャーカ以来の、オクターブを 24 等分する表記（4 分の 1 音）で表した代表値。実際の中立の音程は地域と奏者で違う【推：代表値。地域ごとの測定とは照らしていない】",
+        "en": "Maqam Rast (shape C D E-half-flat F G A B-half-flat), in the 24-tone (quarter-tone) notation used since Mikhail Mishaqa in the 19th century. Representative values; neutral intervals differ by region and player. [Inferred: not checked against regional measurements]"
+      }
+    },
+    {
+      "id": "me_bayati",
+      "tradition": "arabic",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・バヤーティ",
+        "en": "Maqam Bayati"
+      },
+      "degrees_cents": [
+        0,
+        150,
+        300,
+        500,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3,
+        4
+      ],
+      "color_degrees": [
+        1,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "inflections": [
+        {
+          "degree": 1,
+          "range_cents": [
+            -20,
+            10
+          ]
+        }
+      ],
+      "note": {
+        "ja": "マカームの バヤーティ（D E半♭ F G A B♭ C の形）。19 世紀のミハイル・ミシャーカ以来の、オクターブを 24 等分する表記（4 分の 1 音）で表した代表値。実際の中立の音程は地域と奏者で違う【推：代表値。地域ごとの測定とは照らしていない】",
+        "en": "Maqam Bayati (shape D E-half-flat F G A Bb C), in the 24-tone (quarter-tone) notation used since Mikhail Mishaqa in the 19th century. Representative values; neutral intervals differ by region and player. [Inferred: not checked against regional measurements]"
+      }
+    },
+    {
+      "id": "af_nyamaropa",
+      "tradition": "shona",
+      "region": "africa",
+      "name": {
+        "ja": "ニャマロパ（ムビラ）",
+        "en": "Nyamaropa (mbira)"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        390,
+        500,
+        700,
+        900,
+        1090
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": false,
+      "note": {
+        "ja": "ジンバブエのショナのムビラ・ザヴァジムの調律ニャマロパ。調律は楽器と奏者ごとに違う（Paul Berliner『The Soul of Mbira』1978 が楽器ごとの違いを記す）。この値は代表値で、特定の楽器の測定ではない【推】",
+        "en": "Nyamaropa, a tuning of the Shona mbira dzavadzimu (Zimbabwe). Tunings differ by instrument and player (Paul Berliner, The Soul of Mbira, 1978). Representative values, not one instrument's measurement. [Inferred]"
+      }
+    },
+    {
+      "id": "af_west_pent",
+      "tradition": "west_african",
+      "region": "africa",
+      "name": {
+        "ja": "西アフリカの五音",
+        "en": "West African pentatonic"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        400,
+        700,
+        900
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        2,
+        4
+      ],
+      "cadence_degree": 1,
+      "harmony": "drone",
+      "exact": false,
+      "note": {
+        "ja": "半音を持たない 5 音（長 2 度と短 3 度だけの並び）の代表の形。西アフリカの歌と楽器に広く見られるとされる【推：特定の文献では確かめていない】。コラの調弦（Silaba・Hardino・Sauta・Tomora）は 7 音で、これはそのどれでもない",
+        "en": "A representative anhemitonic pentatonic (major seconds and minor thirds only), said to be widespread in West African song and instruments. [Inferred: not checked in a specific source] The kora's tunings (Silaba, Hardino, Sauta, Tomora) have 7 tones; this is none of them."
+      }
+    },
+    {
+      "id": "we_dorian",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "ドリア旋法",
+        "en": "Dorian mode"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        300,
+        500,
+        700,
+        900,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": true,
+      "note": {
+        "ja": "教会旋法・調性音楽のドリア旋法を、定義どおり 12 平均律の半音で表した値",
+        "en": "The Dorian mode, by definition, in 12-TET semitones"
+      }
+    },
+    {
+      "id": "we_lydian",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "リディア旋法",
+        "en": "Lydian mode"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        400,
+        600,
+        700,
+        900,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        3,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": true,
+      "note": {
+        "ja": "教会旋法・調性音楽のリディア旋法を、定義どおり 12 平均律の半音で表した値",
+        "en": "The Lydian mode, by definition, in 12-TET semitones"
+      }
+    },
+    {
+      "id": "we_phrygian",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "フリギア旋法",
+        "en": "Phrygian mode"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        300,
+        500,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        5
+      ],
+      "cadence_degree": 1,
+      "harmony": "stacked",
+      "exact": true,
+      "note": {
+        "ja": "教会旋法・調性音楽のフリギア旋法を、定義どおり 12 平均律の半音で表した値",
+        "en": "The Phrygian mode, by definition, in 12-TET semitones"
+      }
+    },
+    {
+      "id": "we_harmonic_minor",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "和声的短音階",
+        "en": "Harmonic minor"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        300,
+        500,
+        700,
+        800,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": true,
+      "note": {
+        "ja": "教会旋法・調性音楽の和声的短音階を、定義どおり 12 平均律の半音で表した値",
+        "en": "The harmonic minor scale, by definition, in 12-TET semitones"
+      }
+    }
+  ]
+}

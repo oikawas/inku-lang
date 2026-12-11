@@ -5,7 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.File
 import java.io.RandomAccessFile
-import app.inku.mobile.data.db.InkuDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,9 +33,11 @@ internal class WorkPack(
 
     override fun close() { stagedFile.delete() }
 
-    fun plan(existingWorks: JSONArray, nodeRoots: JSONObject, parents: JSONObject): JSONObject {
-        val request = JSONObject().put("action", "plan").put("counts", counts).put("records", entries)
-            .put("existing", JSONObject().put("works", existingWorks).put("node_roots", nodeRoots).put("parents", parents))
+    fun plan(existingWorks: JSONArray, nodeRoots: JSONObject, parents: JSONObject): JSONObject =
+        plan(JSONObject().put("works", existingWorks).put("node_roots", nodeRoots).put("parents", parents))
+
+    fun plan(existing: JSONObject): JSONObject {
+        val request = JSONObject().put("action", "plan").put("counts", counts).put("records", entries).put("existing", existing)
         val answer = JSONObject(NativePipelineBridge.workpackPlan(request.toString().encodeToByteArray()).decodeToString())
         require(answer.getString("outcome") == "ok") { "Invalid work pack: ${answer.optString("code")}" }
         return answer
@@ -110,7 +112,14 @@ internal object WorkPackEncoder {
     }
 }
 
-internal suspend fun WorkPack.planFor(database: InkuDatabase): JSONObject {
+/**
+ * The stored rows the core's plan weighs this pack against, read in chunks under
+ * SQLite's variable limit. A tombstone (the node a permanent deletion leaves)
+ * stays in `node_roots` and is named again in `tombstones`, so its work comes
+ * back; a trashed work stays in `works` and is named again in `trashed`, so it
+ * is still skipped but counted apart (2026-12-11).
+ */
+internal fun WorkPack.existingIn(db: SupportSQLiteDatabase): JSONObject {
     val workIds = linkedSetOf<String>()
     val nodeIds = linkedSetOf<String>()
     val childIds = linkedSetOf<String>()
@@ -130,15 +139,30 @@ internal suspend fun WorkPack.planFor(database: InkuDatabase): JSONObject {
             }
         }
     }
-    val existingWorks = JSONArray()
-    workIds.chunked(500).forEach { ids -> database.historyDao().existingIds(ids).forEach(existingWorks::put) }
+    fun each(ids: Collection<String>, select: String, row: (android.database.Cursor) -> Unit) = ids.chunked(500).forEach { chunk ->
+        db.query(select + chunk.joinToString(",", "(", ")") { "?" }, chunk.toTypedArray()).use { cursor ->
+            while (cursor.moveToNext()) row(cursor)
+        }
+    }
+    val works = JSONArray()
+    val trashed = JSONArray()
+    each(workIds, "SELECT id, trashed FROM history_items WHERE id IN ") {
+        works.put(it.getString(0))
+        if (it.getLong(1) != 0L) trashed.put(it.getString(0))
+    }
     val roots = JSONObject()
-    nodeIds.chunked(500).forEach { ids ->
-        database.lineageDao().getNodesByIds(ids).forEach { roots.put(it.id, it.rootNodeId ?: it.id) }
+    val tombstones = JSONArray()
+    each(nodeIds, "SELECT id, root_node_id, state FROM lineage_nodes WHERE id IN ") {
+        val id = it.getString(0)
+        roots.put(id, if (it.isNull(1)) id else it.getString(1))
+        if (it.getString(2) == "tombstone") tombstones.put(id)
     }
     val parents = JSONObject()
-    childIds.chunked(500).forEach { ids ->
-        database.lineageDao().getEdgesByChildIds(ids).forEach { parents.put(it.childNodeId, it.parentNodeId) }
+    each(childIds, "SELECT child_node_id, parent_node_id FROM lineage_edges WHERE child_node_id IN ") {
+        parents.put(it.getString(0), it.getString(1))
     }
-    return plan(existingWorks, roots, parents)
+    return JSONObject().put("works", works).put("node_roots", roots).put("parents", parents)
+        .put("tombstones", tombstones).put("trashed", trashed)
 }
+
+internal fun WorkPack.planFor(db: SupportSQLiteDatabase): JSONObject = plan(existingIn(db))

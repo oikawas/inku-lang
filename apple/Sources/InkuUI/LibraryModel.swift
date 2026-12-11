@@ -582,15 +582,12 @@ public final class LibraryModel {
                 if let existing = descriptionCache, existing.key == key {
                     cached = existing
                 } else {
-                    var all: [LibraryItem] = []
-                    var offset = 0
-                    while true {
-                        let next = try await database.libraryPage(query: requestedFilter, limit: 1000, offset: offset, includeSVG: includeListSVG)
-                        all.append(contentsOf: next.items)
-                        offset += next.items.count
-                        if offset >= next.total || next.items.isEmpty { break }
-                    }
-                    let summaries = try await host.savedAuthoringSummaries(workIDs: all.map(\.id))
+                    // A newer request or a cancel stops before the full read and again before core's grouping.
+                    guard refreshToken == token, !Task.isCancelled else { return }
+                    // One read transaction: a write between paged reads could repeat or skip a work.
+                    let read = try await host.libraryDescriptionSnapshot(query: requestedFilter, includeSVG: includeListSVG)
+                    guard refreshToken == token, !Task.isCancelled else { return }
+                    let all = read.items, summaries = read.summaries
                     let snapshot = all
                     let rows = try await Task.detached {
                         let items: [ExactJSON] = snapshot.map { item in
@@ -609,7 +606,10 @@ public final class LibraryModel {
                     }.value
                     guard refreshToken == token, !Task.isCancelled else { return }
                     LibraryPerformanceProbe.descriptionGroupBuild()
-                    cached = DescriptionCache(key: key, all: all, rows: rows, byID: Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }))
+                    let readKey = DescriptionCacheKey(generation: read.generation, dataVersion: read.dataVersion,
+                                                      filter: requestedFilter, minimum: requestedMinimum, include: include)
+                    cached = DescriptionCache(key: readKey, all: all, rows: rows,
+                                              byID: Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }))
                     descriptionCache = cached
                 }
                 let all = cached.all, rows = cached.rows, byID = cached.byID
@@ -639,8 +639,8 @@ public final class LibraryModel {
                 descriptionCompositions = compositions
                 groupMemberTotals = Dictionary(uniqueKeysWithValues: groupedItems.map { ($0.id, $0.itemCount) })
                 works = groupedItems.map(\.representative.work)
-                annotations = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0.annotation) })
-                svgSizes = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0.svgBytes) })
+                annotations = Dictionary(all.map { ($0.id, $0.annotation) }, uniquingKeysWith: { first, _ in first })
+                svgSizes = Dictionary(all.map { ($0.id, $0.svgBytes) }, uniquingKeysWith: { first, _ in first })
             } else if requestedGrouping {
                 // Web `fetchLineageGroups`: the opened work's lineage begins the first read of this grouping, and the
                 // thumbnail view keeps that lineage while the filter stands (Server `anchor_id`, `include_id`).

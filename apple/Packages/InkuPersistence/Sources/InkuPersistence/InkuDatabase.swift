@@ -460,6 +460,32 @@ public actor InkuDatabase {
         }
     }
 
+    /// The description grouping's whole input in one read transaction: every work under the filter (ordered as
+    /// `libraryPage`), their saved authoring summaries and the library version. Paged reads let a write from this or
+    /// another connection fall between pages and repeat or skip a work. `location` maps a work ID to its saved
+    /// execution and effect (the host's `WorkIdentity`).
+    public func libraryDescriptionSnapshot(query: LibraryQuery, includeSVG: Bool,
+                                           location: @Sendable (String) -> (executionID: String, effectID: String)) throws -> LibraryDescriptionSnapshot {
+        let generation = libraryWriteGeneration
+        return try queue.read { db in
+            let filter = try Self.libraryFilter(query)
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT \(Self.libraryProjection(includeSVG: includeSVG)), a.note AS library_note,
+                       coalesce(a.for_revision, 0) AS library_revision
+                \(Self.libraryJoin) WHERE \(filter.sql)
+                ORDER BY h.at \(query.order == .newest ? "DESC" : "ASC"), h.id ASC
+                """, arguments: filter.arguments)
+            let items = try rows.map(Self.libraryItem)
+            let locations = Set(items.map(\.id)).map { id in
+                let found = location(id)
+                return (workID: id, executionID: found.executionID, effectID: found.effectID)
+            }
+            let summaries = try Self.savedAuthoringSummaries(locations: locations, in: db)
+            let dataVersion = try Int.fetchOne(db, sql: "PRAGMA data_version") ?? 0
+            return LibraryDescriptionSnapshot(items: items, summaries: summaries, generation: generation, dataVersion: dataVersion)
+        }
+    }
+
     /// The model filter's counts (Server `HistoryModelCounter.model_counts`): the works outside the trash, whatever the
     /// other filters. Each value a work recorded in either step counts that work once, most works first, equal counts by
     /// value; "no record" counts the works whose two steps are both null or blank. The value is the filter's own SQL.
@@ -1231,46 +1257,49 @@ public actor InkuDatabase {
     /// Project menu eligibility without transferring each complete saved document.
     public func savedAuthoringSummaries(locations: [(workID: String, executionID: String, effectID: String)]) throws -> [String: SavedAuthoringSummary] {
         guard !locations.isEmpty else { return [:] }
-        return try queue.read { db in
-            var result: [String: SavedAuthoringSummary] = [:]
-            for start in stride(from: 0, to: locations.count, by: 250) {
-                let chunk = locations[start..<min(locations.count, start + 250)]
-                let values = chunk.map { _ in "(?, ?, ?)" }.joined(separator: ",")
-                let arguments = chunk.flatMap { [$0.workID, $0.executionID, $0.effectID] }
-                let rows = try Row.fetchAll(db, sql: """
-                    WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
-                    records AS (
-                        SELECT wanted.work_id, CASE
-                            WHEN json_valid(CAST(a.acknowledgement AS TEXT))
-                            THEN CAST(a.acknowledgement AS TEXT)
-                            WHEN imported.context IS NOT NULL
-                            THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))
-                            ELSE '{}' END AS document, a.acknowledgement IS NULL AS imported
-                        FROM wanted LEFT JOIN effect_acknowledgements a
-                        ON a.execution_id = wanted.execution_id AND a.effect_id = wanted.effect_id
-                        LEFT JOIN imported_performance_contexts imported ON imported.work_id = wanted.work_id
-                    )
-                    SELECT work_id, json_extract(document, '$.performance.authority.authority') AS authority,
-                           json_extract(document, '$.performance.authority.origin') AS origin,
-                           json_type(document, '$.performance.image_ddl') = 'object' AS is_image,
-                           json_extract(document, '$.performance.image_provenance') AS image_provenance
-                    FROM records
-                    WHERE json_extract(document, '$.work_id') = work_id
-                    AND json_extract(document, '$.performance.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
-                    AND json_type(document, '$.performance.config') = 'object'
-                    AND json_type(document, '$.performance.render') = 'object'
-                    AND json_type(document, '$.performance.authority') = 'object'
-                    AND json_type(document, '$.performance.authority.authority') = 'text'
-                    AND json_type(document, '$.performance.authority.origin') = 'text'
-                    AND json_type(document, '$.performance.authority.revision') = 'text'
-                    """, arguments: StatementArguments(arguments))
-                for row in rows {
-                    result[row["work_id"]] = SavedAuthoringSummary(authority: row["authority"], origin: row["origin"],
-                        isImage: (row["is_image"] as Bool?) ?? false, imageProvenance: row["image_provenance"])
-                }
+        return try queue.read { db in try Self.savedAuthoringSummaries(locations: locations, in: db) }
+    }
+
+    private static func savedAuthoringSummaries(locations: [(workID: String, executionID: String, effectID: String)],
+                                                in db: Database) throws -> [String: SavedAuthoringSummary] {
+        var result: [String: SavedAuthoringSummary] = [:]
+        for start in stride(from: 0, to: locations.count, by: 250) {
+            let chunk = locations[start..<min(locations.count, start + 250)]
+            let values = chunk.map { _ in "(?, ?, ?)" }.joined(separator: ",")
+            let arguments = chunk.flatMap { [$0.workID, $0.executionID, $0.effectID] }
+            let rows = try Row.fetchAll(db, sql: """
+                WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
+                records AS (
+                    SELECT wanted.work_id, CASE
+                        WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                        THEN CAST(a.acknowledgement AS TEXT)
+                        WHEN imported.context IS NOT NULL
+                        THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))
+                        ELSE '{}' END AS document, a.acknowledgement IS NULL AS imported
+                    FROM wanted LEFT JOIN effect_acknowledgements a
+                    ON a.execution_id = wanted.execution_id AND a.effect_id = wanted.effect_id
+                    LEFT JOIN imported_performance_contexts imported ON imported.work_id = wanted.work_id
+                )
+                SELECT work_id, json_extract(document, '$.performance.authority.authority') AS authority,
+                       json_extract(document, '$.performance.authority.origin') AS origin,
+                       json_type(document, '$.performance.image_ddl') = 'object' AS is_image,
+                       json_extract(document, '$.performance.image_provenance') AS image_provenance
+                FROM records
+                WHERE json_extract(document, '$.work_id') = work_id
+                AND json_extract(document, '$.performance.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
+                AND json_type(document, '$.performance.config') = 'object'
+                AND json_type(document, '$.performance.render') = 'object'
+                AND json_type(document, '$.performance.authority') = 'object'
+                AND json_type(document, '$.performance.authority.authority') = 'text'
+                AND json_type(document, '$.performance.authority.origin') = 'text'
+                AND json_type(document, '$.performance.authority.revision') = 'text'
+                """, arguments: StatementArguments(arguments))
+            for row in rows {
+                result[row["work_id"]] = SavedAuthoringSummary(authority: row["authority"], origin: row["origin"],
+                    isImage: (row["is_image"] as Bool?) ?? false, imageProvenance: row["image_provenance"])
             }
-            return result
         }
+        return result
     }
 
     /// Project only saved labels/line numbers; malformed or mismatched journals supply no label.

@@ -86,6 +86,14 @@ public struct LibraryPage: Sendable, Equatable {
     public let total: Int
 }
 
+/// Every work under a filter with its saved authoring summary and the library version, all from one read.
+public struct LibraryDescriptionSnapshot: Sendable {
+    public let items: [LibraryItem]
+    public let summaries: [String: SavedAuthoringSummary]
+    public let generation: Int
+    public let dataVersion: Int
+}
+
 public struct LibraryGroup: Sendable, Equatable, Identifiable {
     public let rootNodeID: String
     public let representative: LibraryItem

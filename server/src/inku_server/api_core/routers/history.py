@@ -1208,6 +1208,40 @@ def api_history_svg(
     return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers=headers)
 
 
+@router.get(
+    "/api/history/{item_id}/onpu",
+    summary="Get a work's Onpu",
+    responses={
+        200: {"description": "The Onpu JSON (schema inku.onpu.v1).", "content": {"application/json": {}}},
+        404: {"description": "The work is not found for the caller."},
+        422: {"description": "No Onpu can be made of the work; detail.reason names why "
+                             "(score_unreadable, input_budget_exceeded, invalid_onpu_input, ...)."},
+        429: {"description": "The caller's Onpu, or four in all, are being made (onpu_busy)."},
+        500: {"description": "Unexpected server failure"},
+    },
+)
+def api_history_onpu(item_id: Annotated[str, Path(description="Id of the work.")],
+                     actor: dict = Depends(_current_user)) -> Response:
+    """Return the Onpu (音譜) of one work: the music the shared core makes from its DDL and Score.
+
+    The Server only makes the Onpu; the client sounds it. The same work answers the same Onpu: it is made
+    from the work's Score, its DDL, its performance seed and its drawing's colors and canvas, and a work
+    without a performance seed is given none. Nothing is saved. Returns 404 when the work is not found for
+    the caller (the rule of the work's SVG), 422 `onpu_unavailable` with the reason when no Onpu can be
+    made of it (an unreadable Score, a DDL longer than 100,000 characters or a Score larger than 16 MiB),
+    and 429 `onpu_busy` with Retry-After while the caller's previous Onpu, or four in all, are being made.
+    Every answer is `Cache-Control: no-store`.
+    """
+    from ..onpu import make_onpu
+
+    try:
+        answer = make_onpu(actor["id"], item_id)
+    except HTTPException as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail,
+                            headers={**(error.headers or {}), "Cache-Control": "no-store"}) from None
+    return Response(content=answer, media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
 def _derived_sketch_state(body: HistoryPostBody) -> str:
     """Name the state for a client that saved a drawing without naming one.
 

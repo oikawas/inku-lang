@@ -134,7 +134,8 @@ PUBLIC = {  # every entry needs a reason
 #   library's model filter (2026-12-08).
 #   +3 for POST /api/history/export-svg, /watermark-chunks, and
 #   /watermark-read, the core-backed electronic watermark routes (2026-12-08).
-EXPECTED_ROUTE_COUNT = 165
+#   +1 for GET /api/history/{item_id}/onpu, the Onpu of a saved work (music-core S4, 2026-12-11).
+EXPECTED_ROUTE_COUNT = 166
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

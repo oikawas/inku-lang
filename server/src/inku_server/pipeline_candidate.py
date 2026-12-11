@@ -274,6 +274,8 @@ class PipelineBinding:
             self.image_input_policy = getattr(module, "pipeline_image_input_policy", None)
             self.image_canvas = getattr(module, "pipeline_image_canvas", None)
             self.image_review_svg = getattr(module, "pipeline_image_review_svg", None)
+            # The Onpu (音譜) of a saved work; older wheels have none.
+            self.onpu_from_work = getattr(module, "onpu_from_work", None)
         except (AttributeError, ImportError) as error:
             raise CandidateHostError("binding_unavailable") from error
         self.versions = json.loads(version_report())

@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 inku-ddl.workspace = true
+inku-onpu-compose.workspace = true
 inku-pipeline.workspace = true
 inku-score.workspace = true
 inku-render.workspace = true

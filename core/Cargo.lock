@@ -783,6 +783,7 @@ dependencies = [
  "base64",
  "flate2",
  "inku-ddl",
+ "inku-onpu-compose",
  "inku-pipeline",
  "inku-render",
  "inku-score",
@@ -844,7 +845,9 @@ dependencies = [
 name = "inku-onpu-compose"
 version = "0.1.0"
 dependencies = [
+ "inku-ddl",
  "inku-onpu",
+ "inku-render",
  "inku-score",
  "serde",
  "serde_json",

@@ -155,6 +155,20 @@ pub fn recompose(input_bytes: Vec<u8>) -> Vec<u8> {
     .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
 }
 
+/// The Onpu (音譜) of a saved work (music-core S2a): the input is the
+/// `render_saved` input with the work's `ddl` and `language` added
+/// (`inku_onpu_compose::OnpuFromWorkInput`); the answer is the Onpu JSON
+/// (`inku.onpu.v1`), or `{"error": "invalid_onpu_input" | "score_unreadable" |
+/// "internal_invariant", "message": …}`. A panic is `internal_invariant`. A
+/// failed geometry export does not fail the call: the Onpu is made from the
+/// Score alone and its diagnostics say so. No host calls it yet.
+pub fn onpu_from_work(input_bytes: Vec<u8>) -> Vec<u8> {
+    catch_unwind(AssertUnwindSafe(|| {
+        inku_onpu_compose::onpu_from_work_bytes(input_bytes)
+    }))
+    .unwrap_or_else(|_| br#"{"error":"internal_invariant","message":"panic"}"#.to_vec())
+}
+
 /// Another touch written into a work's visible instructions (the author,
 /// 2026-10-14): the request names the pipeline configuration, the source and the
 /// tool asked for each sentence by its instruction index. The answer carries the
@@ -803,6 +817,20 @@ pub fn render_saved_svg_limited(input_bytes: Vec<u8>, max_svg_bytes: u64) -> Nat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The shared boundary answers a saved work with its Onpu, and a broken
+    /// input with the compose crate's code.
+    #[test]
+    fn onpu_from_work_answers_an_onpu_or_a_code() {
+        let work = include_bytes!("../../inku-onpu-compose/tests/fixtures/reference/work.json");
+        let answer: serde_json::Value =
+            serde_json::from_slice(&onpu_from_work(work.to_vec())).expect("JSON answer");
+        assert_eq!(answer["schema"], "inku.onpu.v1");
+        assert_eq!(answer["seed"], "9451127562683659806");
+        let refused: serde_json::Value =
+            serde_json::from_slice(&onpu_from_work(b"[]".to_vec())).expect("JSON answer");
+        assert_eq!(refused["error"], "invalid_onpu_input");
+    }
 
     #[test]
     fn saved_render_refusal_codes_match_the_shared_fixture_and_the_source() {

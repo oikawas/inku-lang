@@ -1,0 +1,75 @@
+{
+  "schema": "inku.onpu.material.v1",
+  "score_digest": "163c84510d9fbf008045d8320b7d4e92a02674a8b4e450e01d5e39597c32dab1",
+  "render_engine_version": "108",
+  "seed": "9451127562683659806",
+  "ground": "paper",
+  "absorb_milli": 1000,
+  "tooth_milli": 1000,
+  "background": "white",
+  "canvas_ratio": [
+    1,
+    1
+  ],
+  "presence": null,
+  "instructions": [
+    {
+      "index": 0,
+      "chunk": null,
+      "geometry": "performed",
+      "primitive": "circle",
+      "arc_form": null,
+      "sides": null,
+      "weight": "pen",
+      "thinness": null,
+      "style": "solid",
+      "color": "black",
+      "color_cycle": [],
+      "filled": true,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 3,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 171,
+          "y_q": 512,
+          "size_q": 272,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 512,
+          "y_q": 512,
+          "size_q": 308,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 853,
+          "y_q": 512,
+          "size_q": 390,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        }
+      ]
+    }
+  ],
+  "mirrors": [],
+  "chunk_source": "ddl",
+  "diagnostics": []
+}

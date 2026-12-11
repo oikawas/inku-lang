@@ -1,0 +1,162 @@
+{
+  "schema": "inku.onpu.material.v1",
+  "score_digest": "f5ed2fa55430f1983f879f3cb66cfdf50f32973fc034d8007f7445bb2fcba58a",
+  "render_engine_version": "108",
+  "seed": "14374330116698682263",
+  "ground": "paper",
+  "absorb_milli": 1000,
+  "tooth_milli": 1000,
+  "background": "white",
+  "canvas_ratio": [
+    1,
+    1
+  ],
+  "presence": null,
+  "instructions": [
+    {
+      "index": 0,
+      "chunk": 0,
+      "geometry": "performed",
+      "primitive": "square",
+      "arc_form": null,
+      "sides": null,
+      "weight": "pen",
+      "thinness": null,
+      "style": "solid",
+      "color": "black",
+      "color_cycle": [],
+      "filled": true,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 8,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 64,
+          "y_q": 512,
+          "size_q": 552,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 192,
+          "y_q": 512,
+          "size_q": 463,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 320,
+          "y_q": 512,
+          "size_q": 528,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 448,
+          "y_q": 512,
+          "size_q": 418,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 576,
+          "y_q": 512,
+          "size_q": 387,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 704,
+          "y_q": 512,
+          "size_q": 308,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 832,
+          "y_q": 512,
+          "size_q": 428,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 960,
+          "y_q": 512,
+          "size_q": 471,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "chunk": 1,
+      "geometry": "performed",
+      "primitive": "line",
+      "arc_form": null,
+      "sides": null,
+      "weight": "etching",
+      "thinness": null,
+      "style": "solid",
+      "color": "green",
+      "color_cycle": [],
+      "filled": false,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 2,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 593,
+          "y_q": 528,
+          "size_q": 181,
+          "color": "green",
+          "lightness_milli": 475,
+          "chroma_milli": 100
+        },
+        {
+          "x_q": 632,
+          "y_q": 557,
+          "size_q": 167,
+          "color": "green",
+          "lightness_milli": 475,
+          "chroma_milli": 100
+        }
+      ]
+    }
+  ],
+  "mirrors": [],
+  "chunk_source": "ddl",
+  "diagnostics": []
+}

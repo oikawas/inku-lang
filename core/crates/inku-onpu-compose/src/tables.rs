@@ -265,6 +265,8 @@ pub struct GroundCoefficients {
     pub send_base_milli: u32,
     pub send_per_absorb_milli: u32,
     pub tooth_noise_mdb_per_milli: u32,
+    /// The paper-grain noise level with no tooth, 1/100 dB.
+    pub tooth_noise_base_cdb: i32,
     pub tooth_noise_max_cdb: i32,
 }
 

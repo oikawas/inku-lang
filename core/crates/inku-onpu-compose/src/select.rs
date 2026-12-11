@@ -271,3 +271,127 @@ pub fn chromatic_combinations(mapping: &MappingAsset) -> Vec<Vec<String>> {
     combinations.sort_by(|left, right| left.len().cmp(&right.len()).then(left.cmp(right)));
     combinations
 }
+
+/// The scale and tonic chosen for a material (PLAN §8.3).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    /// Index into the scales table.
+    pub scale: usize,
+    pub tonic_hz: f64,
+    /// `0`, `1` or `2` for |P| = 0, 1, ≥ 2.
+    pub path: u8,
+}
+
+/// The drawn colours' pitch classes, each weighted by the area of its marks
+/// (the square of a mark's box diagonal; purple splits over red and blue),
+/// with the audible pitch of each. Sorted by pitch class.
+#[must_use]
+pub fn material_pitches(
+    material: &crate::material::OnpuMaterial,
+    mapping: &MappingAsset,
+) -> Vec<(f64, f64, f64)> {
+    let mut pitches: Vec<(f64, f64, f64)> = Vec::new();
+    for instruction in &material.instructions {
+        for mark in &instruction.marks {
+            let Some(wavelengths) = mapping.light_wavelength_nm.get(&mark.color) else {
+                continue;
+            };
+            let area = f64::from(mark.size_q) * f64::from(mark.size_q);
+            let share = area.max(1.0) / wavelengths.len().max(1) as f64;
+            for &nm in wavelengths {
+                let hz = light_pitch_hz(nm);
+                let class = pitch_class_cents(hz);
+                match pitches
+                    .iter_mut()
+                    .find(|(pitch, _, _)| octave_distance(*pitch, class) < 1e-9)
+                {
+                    Some((_, weight, _)) => *weight += share,
+                    None => pitches.push((class, share, hz)),
+                }
+            }
+        }
+    }
+    pitches.sort_by(|left, right| left.0.total_cmp(&right.0));
+    pitches
+}
+
+/// PLAN §8.3: no chromatic colour → a tonic in the visible-light octave and a
+/// uniform scale, both by the seed; one pitch → that tonic and a uniform
+/// scale; two or more → the fitting (scale, tonic) pairs, one chosen
+/// uniformly by the seed.
+#[must_use]
+pub fn choose(
+    material: &crate::material::OnpuMaterial,
+    mapping: &MappingAsset,
+    scales: &[ScaleEntry],
+) -> Choice {
+    use crate::digest::{hash01, pick};
+    let seed = material.seed.0;
+    let pitches = material_pitches(material, mapping);
+    match pitches.len() {
+        0 => {
+            let low = f64::from(mapping.tonic.visible_low_millihz) / 1000.0;
+            // The offset in the octave, rounded to 1/100 cent.
+            let cents = (hash01(0, seed, "onpu:tonic") * 120_000.0).round() / 100.0;
+            Choice {
+                scale: pick(0, seed, "onpu:scale", scales.len()),
+                tonic_hz: low * 2.0_f64.dpowf(cents / 1200.0),
+                path: 0,
+            }
+        }
+        1 => Choice {
+            scale: pick(0, seed, "onpu:scale", scales.len()),
+            tonic_hz: pitches[0].2,
+            path: 1,
+        },
+        _ => {
+            // The two heaviest pitches; equal weights keep the lower pitch class first.
+            let mut by_weight = pitches.clone();
+            by_weight
+                .sort_by(|left, right| right.1.total_cmp(&left.1).then(left.0.total_cmp(&right.0)));
+            let tonics = [by_weight[0].0, by_weight[1].0];
+            let weighted: Vec<(f64, f64)> = pitches
+                .iter()
+                .map(|(class, weight, _)| (*class, *weight))
+                .collect();
+            let (kept, _) = candidates(
+                scales,
+                &tonics,
+                &weighted,
+                f64::from(mapping.selection.fit_threshold_cents),
+                mapping.selection.min_candidates as usize,
+            );
+            let chosen = kept[pick(0, seed, "onpu:scale", kept.len())];
+            let tonic_hz = by_weight
+                .iter()
+                .find(|(class, _, _)| octave_distance(*class, chosen.tonic_cents) < 1e-9)
+                .map_or(by_weight[0].2, |(_, _, hz)| *hz);
+            Choice {
+                scale: chosen.scale,
+                tonic_hz,
+                path: 2,
+            }
+        }
+    }
+}
+
+/// The scale degree (0..=n, n meaning the octave) nearest a colour's pitch
+/// above the tonic.
+#[must_use]
+pub fn nearest_degree(scale: &ScaleEntry, tonic_hz: f64, pitch_hz: f64) -> i32 {
+    let above = (pitch_class_cents(pitch_hz) - pitch_class_cents(tonic_hz)).rem_euclid(1200.0);
+    let mut best = (f64::INFINITY, 0_i32);
+    for (index, degree) in scale
+        .degrees_cents
+        .iter()
+        .copied()
+        .chain(std::iter::once(1200.0))
+        .enumerate()
+    {
+        let distance = (above - degree).abs();
+        if distance < best.0 {
+            best = (distance, index as i32);
+        }
+    }
+    best.1
+}

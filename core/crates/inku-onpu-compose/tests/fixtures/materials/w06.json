@@ -1,0 +1,119 @@
+{
+  "schema": "inku.onpu.material.v1",
+  "score_digest": "61f38e78c9b2c6ca826cb518cb51e67f4097d928689a1880bec200e068f59d27",
+  "render_engine_version": "108",
+  "seed": "16337485124055609719",
+  "ground": "paper",
+  "absorb_milli": 1000,
+  "tooth_milli": 1000,
+  "background": "white",
+  "canvas_ratio": [
+    8,
+    5
+  ],
+  "presence": null,
+  "instructions": [
+    {
+      "index": 0,
+      "chunk": null,
+      "geometry": "performed",
+      "primitive": "circle",
+      "arc_form": null,
+      "sides": null,
+      "weight": "pen",
+      "thinness": null,
+      "style": "solid",
+      "color": "red",
+      "color_cycle": [
+        "red",
+        "red",
+        "blue"
+      ],
+      "filled": true,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 8,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 64,
+          "y_q": 512,
+          "size_q": 279,
+          "color": "red",
+          "lightness_milli": 486,
+          "chroma_milli": 147
+        },
+        {
+          "x_q": 192,
+          "y_q": 512,
+          "size_q": 352,
+          "color": "red",
+          "lightness_milli": 486,
+          "chroma_milli": 147
+        },
+        {
+          "x_q": 320,
+          "y_q": 512,
+          "size_q": 396,
+          "color": "blue",
+          "lightness_milli": 400,
+          "chroma_milli": 138
+        },
+        {
+          "x_q": 448,
+          "y_q": 512,
+          "size_q": 359,
+          "color": "red",
+          "lightness_milli": 486,
+          "chroma_milli": 147
+        },
+        {
+          "x_q": 576,
+          "y_q": 512,
+          "size_q": 282,
+          "color": "red",
+          "lightness_milli": 486,
+          "chroma_milli": 147
+        },
+        {
+          "x_q": 704,
+          "y_q": 512,
+          "size_q": 367,
+          "color": "blue",
+          "lightness_milli": 400,
+          "chroma_milli": 138
+        },
+        {
+          "x_q": 832,
+          "y_q": 512,
+          "size_q": 356,
+          "color": "red",
+          "lightness_milli": 486,
+          "chroma_milli": 147
+        },
+        {
+          "x_q": 960,
+          "y_q": 512,
+          "size_q": 329,
+          "color": "red",
+          "lightness_milli": 486,
+          "chroma_milli": 147
+        }
+      ]
+    }
+  ],
+  "mirrors": [],
+  "chunk_source": "ddl",
+  "diagnostics": []
+}

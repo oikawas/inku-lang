@@ -347,6 +347,32 @@ pub fn export_geometry(
     budget: OperationalResourceBudget,
     maximum_marks: usize,
 ) -> Result<GeometryScene, String> {
+    export_scene(request, hard, budget, maximum_marks, true)
+}
+
+/// [`export_geometry`] without painting each mark: the same marks, shapes,
+/// transforms, colours and recoveries, with every `appearance` left `None`.
+///
+/// For readers of the drawn positions only (the Onpu material): an isolated
+/// SVG per mark costs about 24 µs and 5 KB, and past about 3,200 marks the
+/// 16 MiB appearance budget fails the whole scene. The other limits are the
+/// same as [`export_geometry`]'s.
+pub fn export_geometry_marks(
+    request: &RenderRequest,
+    hard: &HardResourcePolicy,
+    budget: OperationalResourceBudget,
+    maximum_marks: usize,
+) -> Result<GeometryScene, String> {
+    export_scene(request, hard, budget, maximum_marks, false)
+}
+
+fn export_scene(
+    request: &RenderRequest,
+    hard: &HardResourcePolicy,
+    budget: OperationalResourceBudget,
+    maximum_marks: usize,
+    with_appearance: bool,
+) -> Result<GeometryScene, String> {
     let paper = request.options.canvas;
     let paper_unit = paper.unit();
     if !paper_unit.is_finite() || paper_unit <= 0.0 {
@@ -717,7 +743,7 @@ pub fn export_geometry(
             if point_count > 524_288 {
                 return Err("geometry_budget_exceeded".into());
             }
-            let appearance = {
+            let appearance = if with_appearance {
                 // Geometry requests use Editable, but this isolated raster is
                 // the normal on-screen painter, including its material filters.
                 let profile = SvgProfile::Display;
@@ -740,11 +766,16 @@ pub fn export_geometry(
                     return Err("appearance_budget_exceeded".into());
                 }
                 Some(appearance)
+            } else {
+                None
             };
-            if instruction.variation.is_some() && appearance.is_none() {
+            // These name what a 3D view without the painted mark loses; the
+            // marks-only reader asked for no painting.
+            if with_appearance && instruction.variation.is_some() && appearance.is_none() {
                 scene.diagnostics.push("variation_approximated".into());
             }
-            if appearance.is_none()
+            if with_appearance
+                && appearance.is_none()
                 && (instruction.surface.is_some()
                     || instruction.ink_spread.is_some()
                     || instruction.weight != Weight::Rotring)
@@ -822,13 +853,15 @@ pub fn export_geometry(
         let mut contour = first.clone();
         contour.extend(boundary.into_iter().skip(1));
         let mut pair_appearance = None;
-        if let (
-            Some((first_instruction, first_context)),
-            Some((second_instruction, second_context)),
-        ) = (
-            arc_appearances.get(&(leader, scene.marks[first_index].instance_index)),
-            arc_appearances.get(&(follower, second.instance_index)),
-        ) {
+        if with_appearance
+            && let (
+                Some((first_instruction, first_context)),
+                Some((second_instruction, second_context)),
+            ) = (
+                arc_appearances.get(&(leader, scene.marks[first_index].instance_index)),
+                arc_appearances.get(&(follower, second.instance_index)),
+            )
+        {
             let display = |context| MarkContext {
                 profile: SvgProfile::Display,
                 use_filters: true,

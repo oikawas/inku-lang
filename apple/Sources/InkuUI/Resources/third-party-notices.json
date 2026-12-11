@@ -1,7 +1,7 @@
 {
  "schema": "inku.macos-third-party-notices.v1",
  "inputs": {
-  "core/Cargo.lock": "d7c36faa139b2f0759b3cd83340883865470a2671460250f3c914bd01fdfd4e2",
+  "core/Cargo.lock": "ab6fd06b82c612a779f6ea031d36f89c9866261794420d9aacb8ab7a06cd01af",
   "apple/Package.resolved": "23397c5afe667533ac1394c1e35f27136e80cb6a872ad93e6a789727d9162acb"
  },
  "components": [
@@ -1084,6 +1084,34 @@
    "license": "MIT",
    "source": "https://github.com/oikawas/inku-lang",
    "note": "From this repository, core/crates/inku-display-gpu.",
+   "texts": [
+    {
+     "label": "LICENSE",
+     "text": "e4eb0f25fa522c57"
+    }
+   ]
+  },
+  {
+   "group": "rust",
+   "name": "inku-onpu",
+   "version": "0.1.0",
+   "license": "MIT",
+   "source": "https://github.com/oikawas/inku-lang",
+   "note": "From this repository, core/crates/inku-onpu.",
+   "texts": [
+    {
+     "label": "LICENSE",
+     "text": "e4eb0f25fa522c57"
+    }
+   ]
+  },
+  {
+   "group": "rust",
+   "name": "inku-onpu-compose",
+   "version": "0.1.0",
+   "license": "MIT",
+   "source": "https://github.com/oikawas/inku-lang",
+   "note": "From this repository, core/crates/inku-onpu-compose.",
    "texts": [
     {
      "label": "LICENSE",

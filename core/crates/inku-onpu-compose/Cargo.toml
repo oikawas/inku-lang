@@ -11,7 +11,9 @@ publish = false
 path = "src/lib.rs"
 
 [dependencies]
+inku-ddl.workspace = true
 inku-onpu.workspace = true
+inku-render = { workspace = true, features = ["geometry-export"] }
 inku-score.workspace = true
 serde.workspace = true
 serde_json.workspace = true

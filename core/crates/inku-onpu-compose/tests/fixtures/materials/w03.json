@@ -1,0 +1,1109 @@
+{
+  "schema": "inku.onpu.material.v1",
+  "score_digest": "53d6e79eb278eaabcca5fc5c0bab8d120badc5c2547c7b7e96bab85df49f5e47",
+  "render_engine_version": "108",
+  "seed": "16221959623881371575",
+  "ground": "paper",
+  "absorb_milli": 1000,
+  "tooth_milli": 1000,
+  "background": "white",
+  "canvas_ratio": [
+    1,
+    1
+  ],
+  "presence": null,
+  "instructions": [
+    {
+      "index": 0,
+      "chunk": null,
+      "geometry": "performed",
+      "primitive": "point",
+      "arc_form": null,
+      "sides": null,
+      "weight": "pen",
+      "thinness": null,
+      "style": "solid",
+      "color": "red",
+      "color_cycle": [],
+      "filled": true,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 1,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 503,
+          "y_q": 626,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 375,
+          "y_q": 613,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 532,
+          "y_q": 549,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 387,
+          "y_q": 532,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 437,
+          "y_q": 474,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 344,
+          "y_q": 515,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 326,
+          "y_q": 543,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 332,
+          "y_q": 651,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 409,
+          "y_q": 649,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 303,
+          "y_q": 574,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 434,
+          "y_q": 677,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 323,
+          "y_q": 588,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 436,
+          "y_q": 463,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 420,
+          "y_q": 615,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 431,
+          "y_q": 646,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 372,
+          "y_q": 583,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 423,
+          "y_q": 496,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 343,
+          "y_q": 660,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 320,
+          "y_q": 550,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 410,
+          "y_q": 629,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 379,
+          "y_q": 638,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 367,
+          "y_q": 582,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 398,
+          "y_q": 626,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 480,
+          "y_q": 519,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 444,
+          "y_q": 561,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 517,
+          "y_q": 633,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 382,
+          "y_q": 479,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 377,
+          "y_q": 690,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 363,
+          "y_q": 641,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 331,
+          "y_q": 659,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 310,
+          "y_q": 549,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 454,
+          "y_q": 634,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 496,
+          "y_q": 518,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 489,
+          "y_q": 602,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 333,
+          "y_q": 654,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 362,
+          "y_q": 645,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 446,
+          "y_q": 656,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 375,
+          "y_q": 675,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 441,
+          "y_q": 497,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 345,
+          "y_q": 677,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 338,
+          "y_q": 589,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 338,
+          "y_q": 538,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 475,
+          "y_q": 645,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 388,
+          "y_q": 468,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 343,
+          "y_q": 558,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 431,
+          "y_q": 696,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 385,
+          "y_q": 559,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 492,
+          "y_q": 616,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 462,
+          "y_q": 626,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 520,
+          "y_q": 635,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 536,
+          "y_q": 545,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 415,
+          "y_q": 545,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 439,
+          "y_q": 603,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 464,
+          "y_q": 470,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 328,
+          "y_q": 528,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 504,
+          "y_q": 557,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 506,
+          "y_q": 641,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 464,
+          "y_q": 572,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 411,
+          "y_q": 502,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 305,
+          "y_q": 550,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 387,
+          "y_q": 596,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 497,
+          "y_q": 600,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 362,
+          "y_q": 550,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        },
+        {
+          "x_q": 332,
+          "y_q": 605,
+          "size_q": 17,
+          "color": "red",
+          "lightness_milli": 414,
+          "chroma_milli": 109
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "chunk": null,
+      "geometry": "performed",
+      "primitive": "circle",
+      "arc_form": null,
+      "sides": null,
+      "weight": "pen",
+      "thinness": null,
+      "style": "solid",
+      "color": "black",
+      "color_cycle": [],
+      "filled": true,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 200,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 587,
+          "y_q": 946,
+          "size_q": 376,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 79,
+          "y_q": 890,
+          "size_q": 283,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 113,
+          "y_q": 37,
+          "size_q": 295,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 775,
+          "y_q": 177,
+          "size_q": 410,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 970,
+          "y_q": 503,
+          "size_q": 449,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 358,
+          "y_q": 338,
+          "size_q": 397,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 115,
+          "y_q": 350,
+          "size_q": 251,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 113,
+          "y_q": 609,
+          "size_q": 364,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 865,
+          "y_q": 594,
+          "size_q": 277,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 369,
+          "y_q": 415,
+          "size_q": 388,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 147,
+          "y_q": 166,
+          "size_q": 259,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 917,
+          "y_q": 759,
+          "size_q": 248,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 707,
+          "y_q": 157,
+          "size_q": 446,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 786,
+          "y_q": 216,
+          "size_q": 311,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 40,
+          "y_q": 962,
+          "size_q": 319,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 509,
+          "y_q": 774,
+          "size_q": 364,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 945,
+          "y_q": 196,
+          "size_q": 384,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 89,
+          "y_q": 884,
+          "size_q": 447,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 779,
+          "y_q": 804,
+          "size_q": 272,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 972,
+          "y_q": 284,
+          "size_q": 373,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 323,
+          "y_q": 84,
+          "size_q": 241,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 498,
+          "y_q": 849,
+          "size_q": 359,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 663,
+          "y_q": 656,
+          "size_q": 337,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 27,
+          "y_q": 566,
+          "size_q": 304,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 397,
+          "y_q": 653,
+          "size_q": 433,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 91,
+          "y_q": 676,
+          "size_q": 384,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 578,
+          "y_q": 175,
+          "size_q": 248,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 338,
+          "y_q": 616,
+          "size_q": 460,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 820,
+          "y_q": 471,
+          "size_q": 328,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 367,
+          "y_q": 557,
+          "size_q": 380,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 378,
+          "y_q": 323,
+          "size_q": 332,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 666,
+          "y_q": 828,
+          "size_q": 245,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 522,
+          "y_q": 433,
+          "size_q": 440,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 775,
+          "y_q": 419,
+          "size_q": 428,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 678,
+          "y_q": 483,
+          "size_q": 394,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 387,
+          "y_q": 183,
+          "size_q": 253,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 410,
+          "y_q": 667,
+          "size_q": 432,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 72,
+          "y_q": 872,
+          "size_q": 319,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 563,
+          "y_q": 502,
+          "size_q": 468,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 130,
+          "y_q": 543,
+          "size_q": 359,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 744,
+          "y_q": 241,
+          "size_q": 299,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 903,
+          "y_q": 141,
+          "size_q": 327,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 909,
+          "y_q": 973,
+          "size_q": 376,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 599,
+          "y_q": 177,
+          "size_q": 272,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 962,
+          "y_q": 446,
+          "size_q": 245,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 857,
+          "y_q": 281,
+          "size_q": 323,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 601,
+          "y_q": 901,
+          "size_q": 444,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 560,
+          "y_q": 136,
+          "size_q": 327,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 603,
+          "y_q": 744,
+          "size_q": 299,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 700,
+          "y_q": 660,
+          "size_q": 261,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 721,
+          "y_q": 430,
+          "size_q": 256,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 321,
+          "y_q": 638,
+          "size_q": 301,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 955,
+          "y_q": 425,
+          "size_q": 302,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 742,
+          "y_q": 951,
+          "size_q": 457,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 922,
+          "y_q": 935,
+          "size_q": 270,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 204,
+          "y_q": 53,
+          "size_q": 354,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 712,
+          "y_q": 967,
+          "size_q": 412,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 582,
+          "y_q": 898,
+          "size_q": 246,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 860,
+          "y_q": 263,
+          "size_q": 277,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 247,
+          "y_q": 461,
+          "size_q": 320,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 402,
+          "y_q": 122,
+          "size_q": 316,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 428,
+          "y_q": 1008,
+          "size_q": 240,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 140,
+          "y_q": 241,
+          "size_q": 284,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 204,
+          "y_q": 516,
+          "size_q": 274,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        }
+      ]
+    }
+  ],
+  "mirrors": [],
+  "chunk_source": "ddl",
+  "diagnostics": [
+    "marks_thinned:0:315",
+    "marks_thinned:1:200"
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema": "inku.onpu.material.v1",
+  "score_digest": "cf42579c111a8f3af1ae188ae6cc8c6eccde962ece2e3f7883dd667d86d45e45",
+  "render_engine_version": "108",
+  "seed": "2368878810255779476",
+  "ground": "paper",
+  "absorb_milli": 1000,
+  "tooth_milli": 1000,
+  "background": "white",
+  "canvas_ratio": [
+    1,
+    1
+  ],
+  "presence": null,
+  "instructions": [
+    {
+      "index": 0,
+      "chunk": null,
+      "geometry": "performed",
+      "primitive": "circle",
+      "arc_form": null,
+      "sides": null,
+      "weight": "watercolor",
+      "thinness": null,
+      "style": "solid",
+      "color": "red",
+      "color_cycle": [],
+      "filled": true,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 1,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 434,
+          "y_q": 505,
+          "size_q": 579,
+          "color": "red",
+          "lightness_milli": 486,
+          "chroma_milli": 147
+        }
+      ]
+    }
+  ],
+  "mirrors": [],
+  "chunk_source": "ddl",
+  "diagnostics": []
+}

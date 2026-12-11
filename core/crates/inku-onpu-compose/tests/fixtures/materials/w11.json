@@ -1,0 +1,91 @@
+{
+  "schema": "inku.onpu.material.v1",
+  "score_digest": "45aeb76e002fd8ff7766e842185c5e91cd12b66aabc9567143c015e01a111b2a",
+  "render_engine_version": "108",
+  "seed": "4129131134892607819",
+  "ground": "canvas",
+  "absorb_milli": 500,
+  "tooth_milli": 2400,
+  "background": "white",
+  "canvas_ratio": [
+    7,
+    3
+  ],
+  "presence": null,
+  "instructions": [
+    {
+      "index": 0,
+      "chunk": null,
+      "geometry": "performed",
+      "primitive": "triangle",
+      "arc_form": null,
+      "sides": null,
+      "weight": "oil_paint",
+      "thinness": null,
+      "style": "solid",
+      "color": "black",
+      "color_cycle": [],
+      "filled": true,
+      "surface": null,
+      "intensity": "normal",
+      "process": null,
+      "carve": null,
+      "variation": null,
+      "ink_spread": false,
+      "layout": "horizontal",
+      "path": "none",
+      "rhythm_spacing": "none",
+      "fade": "none",
+      "density": "none",
+      "count": 5,
+      "rows": null,
+      "cols": null,
+      "relation": null,
+      "marks": [
+        {
+          "x_q": 480,
+          "y_q": 294,
+          "size_q": 288,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 698,
+          "y_q": 432,
+          "size_q": 254,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 482,
+          "y_q": 629,
+          "size_q": 473,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 200,
+          "y_q": 509,
+          "size_q": 236,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        },
+        {
+          "x_q": 640,
+          "y_q": 768,
+          "size_q": 409,
+          "color": "black",
+          "lightness_milli": 178,
+          "chroma_milli": 0
+        }
+      ]
+    }
+  ],
+  "mirrors": [],
+  "chunk_source": "ddl_mismatch",
+  "diagnostics": []
+}

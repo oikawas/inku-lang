@@ -198,6 +198,7 @@ object InkuStringsJa : InkuStrings {
     override val savedWorkExportWorkPack = "作品パックに書き出す"
     override fun historyWorkPackCounts(works: Int, skipped: Int, refinements: Int, nodes: Int, edges: Int) =
         "取り込む作品 $works 件、既存のため飛ばす作品 $skipped 件、推敲の記録 $refinements 件\n系譜の節 $nodes 件、辺 $edges 件"
+    override fun historyWorkPackTrashed(count: Int) = "ごみ箱にあるため取り込めない作品 $count 件（ごみ箱から戻してください）"
     override val seriesTitle = "系譜"
     override val studioSubtitle = "言葉を記して、描く"
     override val productionTools = "制作ツール"

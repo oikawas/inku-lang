@@ -1,6 +1,7 @@
 package app.inku.mobile.data.workpack
 
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.LineageEdgeEntity
@@ -18,10 +19,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class WorkPackImport(private val database: InkuDatabase) {
-    suspend fun preview(pack: WorkPack): JSONObject = pack.planFor(database)
+    suspend fun preview(pack: WorkPack): JSONObject = pack.planFor(database.openHelper.writableDatabase)
 
     suspend fun apply(pack: WorkPack): List<HistoryItemEntity> = database.withTransaction {
-        applyWorkPack(pack, pack.planFor(database), object : WorkPackSink {
+        applyWorkPack(pack, pack.planFor(database.openHelper.writableDatabase), object : WorkPackSink {
+            override suspend fun discardStaleLinks(historyIds: List<String>) =
+                SavedContextStorage.deleteHistoryLinks(database.openHelper.writableDatabase, historyIds)
             override suspend fun history(item: HistoryItemEntity) = database.historyDao().insert(item)
             override suspend fun authority(item: VariationAuthorityEntity) = database.sharedPipelineDao().insertAuthority(item)
             override suspend fun link(item: PipelineHistoryLinkEntity) {
@@ -31,17 +34,22 @@ internal class WorkPackImport(private val database: InkuDatabase) {
             }
             override suspend fun node(item: LineageNodeEntity) = database.lineageDao().insertNode(item)
             override suspend fun edge(item: LineageEdgeEntity) = database.lineageDao().insertEdge(item)
+            override suspend fun edgeMetadata(parentNodeId: String, childNodeId: String, metadataJson: String) =
+                restoreEdgeMetadata(database.openHelper.writableDatabase, parentNodeId, childNodeId, metadataJson)
             override suspend fun annotation(item: WorkAnnotationEntity) = database.workAnnotationDao().upsert(item)
         })
     }
 }
 
 internal interface WorkPackSink {
+    /** Drops what a permanent deletion on an older build left of these works' saved contexts. */
+    suspend fun discardStaleLinks(historyIds: List<String>) {}
     suspend fun history(item: HistoryItemEntity)
     suspend fun authority(item: VariationAuthorityEntity)
     suspend fun link(item: PipelineHistoryLinkEntity)
     suspend fun node(item: LineageNodeEntity)
     suspend fun edge(item: LineageEdgeEntity)
+    suspend fun edgeMetadata(parentNodeId: String, childNodeId: String, metadataJson: String) {}
     suspend fun annotation(item: WorkAnnotationEntity) {}
 }
 
@@ -49,6 +57,9 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
         val saved = mutableListOf<HistoryItemEntity>()
         val works = plan.getJSONArray("works")
         val refinements = plan.getJSONArray("refinements").strings().toSet()
+        // No work the plan accepts has a stored row, so a link kept under its ID is a leftover
+        // of a permanent deletion; written over, it would fail the whole import on its key.
+        sink.discardStaleLinks(works.strings())
         for (id in works.strings()) {
             val row = pack.row("history", id)
             val refinement = if (id in refinements) pack.row("refinement", id) else null
@@ -113,6 +124,8 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
             saved.add(item)
         }
         val roots = plan.getJSONObject("node_roots")
+        // A tombstone the core brings back is among them; insertNode replaces it whole with
+        // the pack's live row (state, work, hashes, no deleted_at) under its stored root.
         for (id in roots.keys()) {
             val row = pack.row("lineage_node", id)
             sink.node(LineageNodeEntity(id = id, historyId = row.text("history_id"),
@@ -123,6 +136,12 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
             val row = pack.row("lineage_edge", id)
             sink.edge(LineageEdgeEntity(id, row.getString("parent_node_id"), row.getString("child_node_id"),
                 row.getString("derivation_kind"), row.getString("metadata_json"), row.getLong("at")))
+        }
+        // The permanent deletion emptied the metadata of the stored edges touching the node;
+        // the lineage itself stays as stored.
+        plan.optJSONArray("restored_edges")?.strings()?.forEach { id ->
+            val row = pack.row("lineage_edge", id)
+            sink.edgeMetadata(row.getString("parent_node_id"), row.getString("child_node_id"), row.getString("metadata_json"))
         }
         plan.optJSONArray("annotations")?.strings()?.forEach { id ->
             val row = pack.row("annotation", id)
@@ -141,6 +160,10 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
         }
         return saved
 }
+
+internal fun restoreEdgeMetadata(db: SupportSQLiteDatabase, parentNodeId: String, childNodeId: String, metadataJson: String) =
+    db.execSQL("UPDATE lineage_edges SET metadata_json = ? WHERE parent_node_id = ? AND child_node_id = ?",
+        arrayOf(metadataJson, parentNodeId, childNodeId))
 
 internal fun clipPolicy() = JSONObject().put("tolerance_pixels", 0.1).put("max_nodes", "50000")
     .put("max_path_elements", "200000").put("max_flattened_points", "200000")

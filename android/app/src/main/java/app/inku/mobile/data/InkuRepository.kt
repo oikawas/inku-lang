@@ -26,6 +26,7 @@ import app.inku.mobile.data.db.ModelAssetEntity
 import app.inku.mobile.data.db.PluginSettingEntity
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.db.RoomSharedPipelineStore
+import app.inku.mobile.data.db.SavedContextStorage
 import app.inku.mobile.data.lineage.DescriptionLock
 import app.inku.mobile.data.lineage.LineageDeclaration
 import app.inku.mobile.data.lineage.LineageGraph
@@ -1975,6 +1976,9 @@ class InkuRepository(
             }
             database.workAnnotationDao().delete(id)
             history.deletePermanently(id)
+            // As the server: the link exists only so the work can be forked, and the work is going.
+            // Left behind, it kept the work's fork inputs and failed a later import of the same work.
+            SavedContextStorage.deleteHistoryLinks(database.openHelper.writableDatabase, listOf(id))
             if (existed && allowDraftCleanup && link != null) {
                 sharedPipelineStore.discardUnlinkedDraftInTransaction(link.ownerId, link.variationId,
                     revision = link.revision, excludedHistoryId = id)

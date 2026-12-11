@@ -221,6 +221,8 @@ interface InkuStrings {
     val historyWorkPackAccept: String
     val savedWorkExportWorkPack: String
     fun historyWorkPackCounts(works: Int, skipped: Int, refinements: Int, nodes: Int, edges: Int): String
+    /** Web `historyWorkPackTrashed`: shown under the counts only when the pack has works in the trash. */
+    fun historyWorkPackTrashed(count: Int): String
     val seriesTitle: String
     val studioSubtitle: String
     val productionTools: String

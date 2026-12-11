@@ -1,5 +1,17 @@
 # inku Android Implementation Notes
 
+## 2026-12-11 Work packs: importing permanently deleted works again, and the trash count
+
+Following the author's decision (12-11), aligned with the core, Apple and the Server (Web). A permanently deleted work can be imported again. A trashed work is still skipped, and the number skipped because they are in the trash is reported apart.
+
+- Stored lookup (`WorkPack.existingIn`): works, nodes and edges are read with SQL, and the core plan's `existing` gains `tombstones` (nodes with `lineage_nodes.state='tombstone'`, still also in `node_roots`) and `trashed` (works with `history_items.trashed`, still also in `works`).
+- Revived nodes: the core gives a tombstone in the output `node_roots` under its stored root. `insertNode` is REPLACE, so the pack's live row (`state`, `history_id`, hashes, `at`, no `deleted_at`) replaces it whole. No foreign key points at `lineage_nodes`, so the replacement removes nothing in other tables.
+- Edges: the lineage stays as stored. For the core's `restored_edges`, the stored edge with the same parent and child gets its `metadata_json` back from the pack (the permanent deletion had set it to `{}`).
+- Refinement records (`pipeline_history_links` and `saved_context_body_refs`): a permanent deletion now removes the work's links and refs as well, as the Server's `HistoryPermanentDeleteWriter` does (by work ID, for every owner). A body (`saved_context_bodies`) is removed only when no ref is left, so a body shared with another work stays. An import removes, in the same transaction and before writing, any link and refs already stored under the ID of a work it accepts (left by a permanent deletion before this change; an accepted work has no stored row, so a link under its ID is a leftover). Before, writing the link failed on its primary key and the whole import rolled back.
+- Reporting: in the dialog before the import, "already present" is `skipped − skipped_trashed`, and only when the trash count is 1 or more, "In the trash, not imported: K (restore them from the trash)" is shown under the counts (the Web's `historyWorkPackTrashed` text). No count is shown after the import, as on the Web.
+- Android has no colophon table, so there is no colophon overwrite.
+- Checks: `WorkPackReimportTest` (the real Room 20 tables in a host SQLite: a trashed work is skipped and counted, a permanently deleted work comes back on a live node with its edge metadata, deleting and re-importing a work with a refinement record, and re-importing over a link left by an earlier deletion), `WorkPackTest`.
+
 ## 2026-12-07 The work strip, and the mark of a failed automatic color catalog choice (I-730)
 
 Android gains the Web's work strip (`CanvasPanel`'s `render-meta-strip`), and the strip and the generation information say when a work's automatic color catalog choice failed and the default was used (the author chose "build the strip on Android too").
@@ -3859,4 +3871,4 @@ While the selected content URI is readable, the app copies it into app-owned cac
 
 Cancelling Photo Picker or receiving a null result restores the pre-run Compose state without starting local Vision, NIM, rendering, or saving. Unreadable, empty, unsupported, or undecodable content fails during image preparation with no remote call or save. The app deletes only its owned temporary copy after success, failure, Cancel, system Back, a stale run, or ViewModel shutdown and never modifies or deletes the original. Existing `input_provenance.origin` records `camera` for a capture and `photo_picker` for Photo Picker; Provenance displays the latter as Existing photo. This milestone adds no Room schema, migration, backfill, new column, per-stage resume, background recovery, custom reduce-motion setting, E4B, or CameraX.
 
-From Works, select a work pack, review it, and import it in one transaction. The open work can be exported as a work pack. Input is limited to 256 MiB total and 64 MiB per line. Existing IDs, annotations, and colophons are skipped; thumbnails are regenerated afterwards.
+From Works, select a work pack, review it, and import it in one transaction. The open work can be exported as a work pack. Input is limited to 256 MiB total and 64 MiB per line. Existing IDs, annotations, and colophons are skipped (a permanently deleted work is imported again; see 2026-12-11); thumbnails are regenerated afterwards.

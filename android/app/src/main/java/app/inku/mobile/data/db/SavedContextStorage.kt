@@ -42,6 +42,24 @@ internal object SavedContextStorage {
     fun usableBytes(answer: JSONObject, link: PipelineHistoryLinkEntity): String =
         if (answer.has("bytes")) answer.getString("bytes") else link.forkContextBytes.decodeToString()
 
+    /**
+     * Removes these works' links to their authoring revisions, with every owner's,
+     * and their body refs, as the server's permanent deletion does
+     * (`HistoryPermanentDeleteWriter`). A body goes only when no ref is left, so
+     * another work that shares it keeps it. The refs are deleted by hand as well
+     * as by the cascade, so the result does not hang on `PRAGMA foreign_keys`.
+     */
+    fun deleteHistoryLinks(db: SupportSQLiteDatabase, historyIds: Collection<String>) {
+        if (historyIds.isEmpty()) return
+        historyIds.chunked(500).forEach { chunk ->
+            val marks = chunk.joinToString(",", "(", ")") { "?" }
+            val args = chunk.toTypedArray()
+            db.execSQL("DELETE FROM saved_context_body_refs WHERE history_id IN $marks", args)
+            db.execSQL("DELETE FROM pipeline_history_links WHERE history_id IN $marks", args)
+        }
+        deleteUnreferencedBodies(db)
+    }
+
     fun deleteUnreferencedBodies(db: SupportSQLiteDatabase) {
         db.execSQL("DELETE FROM saved_context_bodies WHERE NOT EXISTS (SELECT 1 FROM saved_context_body_refs r WHERE r.sha256=saved_context_bodies.sha256)")
     }

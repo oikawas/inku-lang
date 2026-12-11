@@ -93,6 +93,9 @@ struct AppCheck {
         if CommandLine.arguments.contains("--library-paging-perf-only") {
             try await runLibraryPagingPerformance(arguments: CommandLine.arguments); return
         }
+        if CommandLine.arguments.contains("--library-description-perf-only") {
+            try await runLibraryDescriptionPerformance(arguments: CommandLine.arguments); return
+        }
         if let index = CommandLine.arguments.firstIndex(of: "--library-pagination-benchmark") {
             guard CommandLine.arguments.indices.contains(index + 1) else { throw CheckFailure.message("Expected a disposable identity-check.sqlite copy") }
             try await runLibraryPaginationBenchmark(url: URL(fileURLWithPath: CommandLine.arguments[index + 1])); return

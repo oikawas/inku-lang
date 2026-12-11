@@ -395,9 +395,10 @@ private actor PaginationLineageReader: LineageReading {
     func readOverview(focusNodeID: String) async throws -> LineageGraph? { try await read(focusNodeID: focusNodeID, depth: 200, pathOnly: false) }
 }
 
-/// Use a disposable Backup API copy, never the author's live canonical database.
-@MainActor
-func runLibraryPaginationBenchmark(url: URL) async throws {
+/// A database copy the measurements may open and write: never the fixed app's database or one inside Application
+/// Support, and only in a folder whose name marks it disposable (or, with `allowTemporaryRoot`, under the temporary
+/// folder). `named` also fixes the file's name.
+func disposableDatabaseCopy(_ url: URL, named name: String? = nil, allowTemporaryRoot: Bool = false) throws -> URL {
     let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
     let path = resolved.path
     let temporaryRoots = [FileManager.default.temporaryDirectory, URL(fileURLWithPath: "/private/tmp", isDirectory: true)]
@@ -414,11 +415,18 @@ func runLibraryPaginationBenchmark(url: URL) async throws {
         let name = component.lowercased()
         return ["disposable", "rehearsal", "scratch", "test-copy"].contains { name.contains($0) }
     }
-    guard url.isFileURL, !inApplicationSupport, !isFixedAppDatabase, resolved.lastPathComponent == "identity-check.sqlite",
-          temporaryRoots.contains(where: { path.hasPrefix($0) }) || markedCopy,
+    guard url.isFileURL, !inApplicationSupport, !isFixedAppDatabase, name.map({ resolved.lastPathComponent == $0 }) ?? true,
+          (allowTemporaryRoot && temporaryRoots.contains(where: { path.hasPrefix($0) })) || markedCopy,
           FileManager.default.fileExists(atPath: path) else {
-        throw CheckFailure.message("Use an existing disposable identity-check.sqlite copy")
+        throw CheckFailure.message("Use an existing disposable \(name ?? "database") copy in a folder named scratch, disposable, rehearsal or test-copy")
     }
+    return resolved
+}
+
+/// Use a disposable Backup API copy, never the author's live canonical database.
+@MainActor
+func runLibraryPaginationBenchmark(url: URL) async throws {
+    let resolved = try disposableDatabaseCopy(url, named: "identity-check.sqlite", allowTemporaryRoot: true)
     let database = try InkuDatabase(url: resolved)
     let store = try ThumbnailStore(url: ThumbnailStore.url(besideDatabase: resolved))
     let host = PipelineHost(database: database)

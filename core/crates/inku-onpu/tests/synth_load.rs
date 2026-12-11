@@ -48,6 +48,47 @@ fn the_synthesizer_refuses_an_onpu_outside_its_limits() {
     assert_eq!(invalid(|o| o.cycle.bars += 1), refused);
     // The last key change returns to the tonic.
     assert_eq!(invalid(|o| o.tonic_shifts[1].cents_x100 = 100), refused);
+    // S3b: a key change's ramp ends before the next one starts.
+    assert_eq!(
+        invalid(|o| o.tonic_shifts[0].ramp_samples = 200_000),
+        refused
+    );
+    let s3b = |change: fn(&mut inku_onpu::Onpu)| {
+        let mut value = onpu("all_voices");
+        change(&mut value);
+        Synth::new(&value).err().map(|error| error.code)
+    };
+    assert_eq!(s3b(|_| {}), None);
+    // A notch only lowers, and a layer carries at most eight.
+    assert_eq!(s3b(|o| o.layers[0].notches[0].depth_cdb = 100), refused);
+    assert_eq!(
+        s3b(|o| {
+            let notch = o.layers[0].notches[0].clone();
+            o.layers[0].notches = vec![notch; 9];
+        }),
+        refused
+    );
+    // The tape delay stays within 4 s and a feedback of 0.9.
+    assert_eq!(
+        s3b(|o| o.space.delay.as_mut().unwrap().feedback_milli = 950),
+        refused
+    );
+    assert_eq!(
+        s3b(|o| o.space.delay.as_mut().unwrap().time_samples = 1),
+        refused
+    );
+    // Grains last 2 ms to 1 s.
+    assert_eq!(
+        s3b(|o| {
+            let grain = o.layers.len() - 2;
+            if let Some(inku_onpu::Procedural::Grain { grain_samples, .. }) =
+                &mut o.layers[grain].procedural
+            {
+                *grain_samples = 10;
+            }
+        }),
+        refused
+    );
 }
 
 /// T-CLIP-1 with the loudness bound: over a whole turn and the seam into

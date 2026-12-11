@@ -39,6 +39,16 @@
 //! chunks their own windows (`form.chunks`): the parts of each chunk share
 //! one window instead of each part having its own. None of the twelve has a
 //! relation or a mirror, so the S2d relations change none of them.
+//!
+//! All twelve changed again on 2026-12-12 (S3b, every voice and the
+//! listening fixes): the voices table changed (its digest is in every
+//! Onpu's provenance), and so did the mapping table (`quick_voice`, the
+//! paper grain's level, silverpoint → `pluck.harp`, gouache →
+//! `keys.soft`). The held pads of `form.min_layers` (w01, w05, w06, w08,
+//! w09) are now soft bowed strings (`strings.soft`); the figures of a
+//! slow pad voice take the soft keys (`keys.soft`: w02's watercolor
+//! back-and-forth, w08's gouache); the paper grain is brown noise in
+//! 250–2500 Hz, 6 dB quieter.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -47,62 +57,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "6aaf1b9c34645b5771e1731bdf0fb62d6492747d841cc55a5337c7f35d4e26c0",
+        "94919b6fd2585517bdad553facf9617670139c4eabb97d6d203dc376e730bc2d",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "2f96485d6045498b855051c4568393e8c322fe8b76ede9fb06cd3b1ad3d490eb",
+        "1204af47f97e730105ff37bfdfd4ccf884afdbff019524b503757ee80ab2af34",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "4ddb67ad6a6ab0c1150bf1b30d78787536772e2cd127b5b2013f82ccd1b9fd22",
+        "e2f845937a712dda5fa1c0aaef925db96f2619f411ff5273a773ff4cf022b1e3",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "d993c4d242ebf33d023e9896d45f8837d08b5d4bffaed0944ca74834323b3b91",
+        "455cb822e1ee72383cf0881c48c43a750e53756eb3534da305c776bc5a38967b",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "db92be2dd98c8403f56332c381c2484fd93ab24d9bab2e35317dc0935d2a2e7b",
+        "142f70ce9bb8bef169642555498940d201dc8c728cfdbaac05e51f9ed2c5feba",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "9af52ffeb42c22803b3d5039977114e972d4f6d88cd858f117169240cd7563b6",
+        "5e7495813faf6ea5783c72f3fe152a3845e14569a739af8dd76b2222e9ec9081",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "044171591c7584534c706116eeac63f1b74e07e2e22133bfc9c630ac3738001a",
+        "42cb221a96a8b10fb3451df2d2948199aa098e710b01852e250a40f34e5bc3da",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "60690783f11416951627afef6e767700aecdd62363c786185e7d245558e9b425",
+        "2113b18f417f4d2068d6222b4313b715347835477053fb19608597efa8375bdf",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "7d19db569613a706cc38a7d8f182eec0832cd0fc97ade8020639d4f1d652d7f9",
+        "23ab30e3678ea2e75ebf6e0140ac373a3406c07eca119120f5248b2d77188d46",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "6d8b77a3a5bf18514c19e76eb75d97ca0d0e5d837cfb6eb132e8f8f6b70155e0",
+        "5a35d5ee760742b20329aa01e6afae02fb865395b2a0744d5af2f2f104c590dd",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "160ddbe7aa6a722c3afcb44797b5efbd9ca9b14690d2fdd6b6a698fbf4739596",
+        "cff45df6b60c2d92dea369e60e7b73e89bfa2181ab8f2d9ecb388aa0fbc8e185",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "c36efb72ceff278e3658649b1cfa1763eb5ba82d5610d434bb843d1d2ea574b8",
+        "dd78705097036eac496832d088d0ee85f76d0029f7122072a50adbd5a494128b",
     ),
 ];
 

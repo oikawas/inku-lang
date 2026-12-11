@@ -11,10 +11,14 @@ use sha2::{Digest, Sha256};
 pub const WORKS: [&str; 12] = [
     "w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08", "w09", "w10", "w11", "w12",
 ];
-/// The hand-made 12-second loops: notes held over the seam, and hits with a
-/// key change.
-pub const SEAMS: [&str; 2] = ["seam_sustain", "seam_hits"];
-/// 48 notes of eight partials held at once, with the reverb.
+/// The hand-made 12-second loops: notes held over the seam; hits with a
+/// key change; every voice of the table with a notch, a reversed attack, a
+/// pitch motion on a plucked string, grains, a Shepard glide, a tape delay
+/// and a key change the held drone follows (S3b).
+pub const SEAMS: [&str; 3] = ["seam_sustain", "seam_hits", "all_voices"];
+/// 48 notes held at once, with the reverb, the tape delay and a Shepard
+/// glide; `worst_methods.json` names the voice of each method it is played
+/// with for T-RT-2.
 pub const WORST: &str = "worst_48";
 
 pub fn fixture_path(name: &str) -> PathBuf {

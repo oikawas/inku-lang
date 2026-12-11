@@ -1,7 +1,9 @@
 // T-DET-3 and T-RT-2 on wasm32: the synthesizer built for the browser gives
 // the samples whose SHA-256 is frozen in
 // inku-onpu/tests/fixtures/onpu/pcm_sha256.json (the same file the native
-// test reads), and renders the worst case faster than real time.
+// test reads), and renders the worst case faster than real time, played by
+// the heaviest voice of each of the ten methods (worst_methods.json, as the
+// native T-RT-2).
 //
 //   cargo build --locked -p inku-onpu-wasm --release --target wasm32-unknown-unknown
 //   node crates/inku-onpu-wasm/tests/node/run.mjs target/wasm32-unknown-unknown/release/inku_onpu_wasm.wasm
@@ -34,8 +36,7 @@ function lastError() {
   return text;
 }
 
-function synth(name) {
-  const json = readFileSync(join(fixtures, `${name}.json`));
+function synth(name, json = readFileSync(join(fixtures, `${name}.json`))) {
   const pointer = abi.onpu_alloc(json.length);
   memory().set(json, pointer);
   const handle = abi.onpu_synth_new(pointer, json.length);
@@ -68,13 +69,20 @@ for (const golden of goldens) {
 }
 
 const seconds = 60;
-const handle = synth("worst_48");
-const started = performance.now();
-render(handle, seconds * 48000, null);
-const factor = seconds / ((performance.now() - started) / 1000);
-abi.onpu_synth_free(handle);
-console.log(`worst_48: ${factor.toFixed(1)}x real time (threshold ${WORST_FACTOR}x)`);
-if (factor <= WORST_FACTOR) failed += 1;
+const worst = JSON.parse(readFileSync(join(fixtures, "worst_48.json"), "utf8"));
+const methods = JSON.parse(readFileSync(join(fixtures, "worst_methods.json"), "utf8"));
+for (const method of methods) {
+  for (const layer of worst.layers) {
+    if (layer.procedural === null) layer.voice_id = method.voice;
+  }
+  const handle = synth("worst_48", Buffer.from(JSON.stringify(worst)));
+  const started = performance.now();
+  render(handle, seconds * 48000, null);
+  const factor = seconds / ((performance.now() - started) / 1000);
+  abi.onpu_synth_free(handle);
+  console.log(`worst_48 as ${method.algorithm} (${method.voice}): ${factor.toFixed(1)}x real time (threshold ${WORST_FACTOR}x)`);
+  if (factor <= WORST_FACTOR) failed += 1;
+}
 
 if (failed > 0) {
   console.error(`${failed} failure(s)`);

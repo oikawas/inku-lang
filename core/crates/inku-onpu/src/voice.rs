@@ -1,24 +1,52 @@
 //! A voice of the table made ready to play: its synthesis engine and its
 //! envelope in samples.
 //!
-//! S3a plays three of the ten methods as themselves (additive, Karplus–Strong
-//! and noise). The other seven are played by an additive stand-in built from
-//! their parameters, so every voice of the table sounds; S3b replaces each
-//! stand-in with its own method and rewrites the PCM goldens.
+//! Each of the ten methods plays as itself (S3b). Membrane hits are a modal
+//! engine whose modes fall in pitch after the strike; a Shepard voice played
+//! as notes is octave-spaced partials under a bell (the endless glide is the
+//! procedural Shepard layer, `synth.rs`).
 
 use serde_json::Value;
 
-use crate::dsp::{SAMPLE_RATE_HZ, SvfCoefficients};
+use crate::dsp::{ColorFilter, NoiseColor, SAMPLE_RATE_HZ, Svf, SvfCoefficients};
 use crate::voices::{VoiceAlgorithm, VoiceEnvelope, VoicePatch};
 
-/// Partials an additive voice may have.
+/// Partials (or oscillators, or modes) a voice may have.
 pub const MAX_PARTIALS: usize = 16;
 /// Every note is cut this long after its end at the latest (PLAN §6.4).
 pub const MAX_RELEASE_SAMPLES: u32 = 12 * 48_000;
-/// The shortest release (5 ms) and the shortest attack of a sustained voice
-/// (1 ms), so no note starts or stops with a click.
+/// The shortest release (5 ms), so no note stops with a click.
 const MIN_RELEASE_SAMPLES: u32 = 240;
-const MIN_ATTACK_SAMPLES: u32 = 48;
+/// The shortest attack of a sustained voice (additive without a decay,
+/// subtractive, formant): 30 ms, so a held tone never starts with a hard
+/// edge (S5: the author found the hard sine onsets tiring).
+pub const SOFT_ATTACK_SAMPLES: u32 = 1440;
+/// The shortest attack of an FM voice (2 ms) and of a noise hit (1 ms).
+const FM_ATTACK_SAMPLES: u32 = 96;
+const NOISE_ATTACK_SAMPLES: u32 = 48;
+/// Additive and Shepard partials roll off above this, 12 dB an octave
+/// (S5: rounding the highs; the ear's most sensitive band is 3–6 kHz).
+pub const VOICE_CEILING_HZ: f64 = 5000.0;
+/// The formants of the five vowels (PLAN_gemini §1.5), Hz, with the
+/// bandwidths and gains used here (the third formant kept low: it sits in
+/// the band the ear finds sharpest).
+pub const VOWELS: [(&str, [f64; 3]); 5] = [
+    ("a", [730.0, 1090.0, 2440.0]),
+    ("e", [530.0, 1840.0, 2480.0]),
+    ("i", [270.0, 2290.0, 3010.0]),
+    ("o", [570.0, 840.0, 2410.0]),
+    ("u", [300.0, 870.0, 2240.0]),
+];
+const FORMANT_BANDWIDTH_HZ: [f64; 3] = [90.0, 110.0, 160.0];
+const FORMANT_GAIN: [f64; 3] = [1.0, 0.5, 0.2];
+/// The circular membrane's first modes (ratios to the fundamental), their
+/// strengths and how much faster than the fundamental they die away.
+const MEMBRANE_MODES: [(f64, f64, f64); 3] =
+    [(1.0, 1.0, 1.0), (1.593, 0.45, 0.6), (2.136, 0.2, 0.4)];
+/// The beater's noise on a membrane, and the strike noise of a noisy FM
+/// bell: pink noise in a soft band, dying in 20 or 30 ms.
+const MEMBRANE_STRIKE: (f32, f64, f64, f64) = (0.12, 150.0, 1500.0, 0.02);
+const FM_STRIKE_BAND: (f64, f64, f64) = (800.0, 4000.0, 0.03);
 
 /// One partial: frequency `ratio · f + offset_hz`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,13 +58,55 @@ pub struct PartialSpec {
     pub decay_s: f64,
 }
 
+/// A modal voice whose modes fall in pitch after the strike (a membrane):
+/// the frequency is `f · (1 + depth · e^(−t/τ))`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sweep {
+    pub depth: f64,
+    pub tau_s: f64,
+}
+
+/// A burst of band noise at the strike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Strike {
+    pub level: f32,
+    pub filter: SvfCoefficients,
+    /// The largest output of the pink noise through the band.
+    pub l1: f64,
+    pub decay_s: f64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Engine {
+    /// Sines from recursive oscillators; each partial's pitch drifts by up to
+    /// `chorus_cents` (a slow chorus, phase-modulated from the loop position).
     Additive {
         partials: Vec<PartialSpec>,
-        /// A stand-in's low-pass on its partials (a subtractive voice's cutoff).
-        lowpass_hz: Option<f64>,
+        chorus_cents: f64,
     },
+    /// Band-limited (PolyBLEP) saws or squares, detuned, through a soft
+    /// saturation and a state-variable low-pass.
+    Subtractive {
+        square: bool,
+        oscillators: usize,
+        detune_cents: f64,
+        cutoff_hz: f64,
+        q: f64,
+        /// The saturation's gain (1 for none).
+        drive: f32,
+        /// The low-pass's largest output for an input in [-1, 1].
+        l1: f64,
+    },
+    /// Two operators: a sine moving the phase of another, the index dying
+    /// away (`index_rate` per second); a noise burst at the strike.
+    Fm {
+        ratio: f64,
+        index: f64,
+        index_rate: f64,
+        strike: Option<Strike>,
+    },
+    /// Karplus–Strong; `buzz` > 0 is a sawari bridge: a one-sided barrier in
+    /// the loop that the string strikes while it swings wide.
     Karplus {
         /// The loop gain per pass, ≤ 1.
         damping: f32,
@@ -45,10 +115,29 @@ pub enum Engine {
         /// The one-pole coefficient of the excitation noise.
         excitation: f32,
         pick_milli: u32,
+        buzz: f32,
     },
+    /// Resonators (one per mode) struck by a soft mallet; a membrane adds a
+    /// falling pitch and a beater noise.
+    Modal {
+        modes: Vec<PartialSpec>,
+        sweep: Option<Sweep>,
+        strike: Option<Strike>,
+    },
+    /// Detuned saws through three band-passes at a vowel's formants.
+    Formant {
+        bands: [SvfCoefficients; 3],
+        gains: [f32; 3],
+        voices: usize,
+        spread_cents: f64,
+        /// The three bands' largest summed output for an input in [-1, 1].
+        l1: f64,
+    },
+    /// Coloured noise through a band, dying away.
     Noise {
+        color: NoiseColor,
         filter: SvfCoefficients,
-        /// The band-pass's largest output for an input in [-1, 1].
+        /// The colour filter and the band's largest output for white noise in [-1, 1].
         l1: f64,
         /// Seconds to fall 60 dB.
         decay_s: f64,
@@ -70,28 +159,88 @@ pub struct PreparedVoice {
     pub engine: Engine,
     pub envelope: EnvelopeSamples,
     pub register_cents: Option<[i32; 2]>,
-    /// The method the table names is played by an additive stand-in.
-    pub stand_in: bool,
+    /// A Shepard voice's octaves and bell width (octaves), for the procedural
+    /// glide; `None` for the other methods.
+    pub shepard: Option<(u32, f64)>,
 }
+
+/// The largest absolute value of a linear filter's response to an input in
+/// [-1, 1]: the sum of its absolute impulse response over `samples`, with a
+/// margin for the rest.
+#[must_use]
+pub fn impulse_l1(samples: usize, mut filter: impl FnMut(f32) -> f32) -> f64 {
+    let mut sum = 0.0_f64;
+    for n in 0..samples {
+        let input = if n == 0 { 1.0 } else { 0.0 };
+        sum += f64::from(filter(input).abs());
+    }
+    sum * 1.01
+}
+
+/// PolyBLEP saws and squares stay within this of ±1.
+pub const BLEP_PEAK: f64 = 1.05;
 
 impl PreparedVoice {
     /// The largest absolute output of the engine before the envelope.
     #[must_use]
     pub fn peak(&self) -> f64 {
         match &self.engine {
-            Engine::Additive { .. } | Engine::Karplus { .. } => 1.0,
+            Engine::Additive { .. }
+            | Engine::Karplus { .. }
+            | Engine::Modal { strike: None, .. } => 1.0,
+            Engine::Modal {
+                strike: Some(strike),
+                ..
+            }
+            | Engine::Fm {
+                strike: Some(strike),
+                ..
+            } => 1.0 + f64::from(strike.level) * strike.l1,
+            Engine::Fm { strike: None, .. } => 1.0,
+            Engine::Subtractive { l1, .. } | Engine::Formant { l1, .. } => BLEP_PEAK * l1,
             Engine::Noise { l1, .. } => *l1,
+        }
+    }
+
+    /// Whether the voice is held (no fixed decay of its own).
+    #[must_use]
+    pub fn sustains(&self) -> bool {
+        match self.engine {
+            Engine::Additive { .. } | Engine::Subtractive { .. } | Engine::Formant { .. } => {
+                self.envelope.decay.is_none() || self.envelope.sustain_milli > 0
+            }
+            _ => false,
+        }
+    }
+
+    /// Seconds in which the engine itself falls 60 dB (the slowest mode of a
+    /// modal voice, a noise hit), whatever the envelope does.
+    fn engine_decay_s(&self) -> Option<f64> {
+        match &self.engine {
+            Engine::Modal { modes, strike, .. } => {
+                let modes = modes.iter().map(|mode| mode.decay_s).fold(0.0, f64::max);
+                let strike = strike.map_or(0.0, |strike| strike.decay_s);
+                (modes > 0.0).then_some(modes.max(strike))
+            }
+            Engine::Noise { decay_s, .. } => (*decay_s > 0.0).then_some(*decay_s),
+            _ => None,
         }
     }
 
     /// Steps `(from, factor)` of an upper bound of the voice's level over a
     /// note's life (engine × envelope, before velocity), from `(0, 1)` down by
-    /// halves to 1/4096: the envelope's decay towards its sustain, and the
-    /// Karplus–Strong loop, whose largest value falls by the loop gain every
-    /// pass. A note's release only ramps down from where it is.
+    /// halves to 1/4096 (none for a reversed attack, which holds its engine
+    /// while it swells): the envelope's decay towards its sustain, the Karplus–Strong loop,
+    /// whose largest value falls by the loop gain every pass, and a modal or
+    /// noise engine's own decay. A note's release only ramps down from where
+    /// it is.
     #[must_use]
-    pub fn decay_steps(&self, frequency: f64) -> Vec<(u64, f64)> {
+    pub fn decay_steps(&self, frequency: f64, reverse: bool) -> Vec<(u64, f64)> {
         let mut steps = vec![(0_u64, 1.0_f64)];
+        // A reversed attack holds the engine (no decay) while the note swells.
+        if reverse {
+            return steps;
+        }
         let envelope = &self.envelope;
         let sustain = f64::from(envelope.sustain_milli) / 1000.0;
         let envelope_decay = envelope
@@ -106,6 +255,9 @@ impl PreparedVoice {
             }
             _ => None,
         };
+        let engine_decay = self
+            .engine_decay_s()
+            .map(|seconds| f64::from(decay_factor(seconds)));
         for halving in 1..=12 {
             let level = libm::ldexp(1.0, -halving);
             let by_envelope = match envelope_decay {
@@ -122,12 +274,20 @@ impl PreparedVoice {
                     pass * libm::ceil(libm::log(level) / libm::log(damping)).max(0.0) as u64
                 })
             });
-            let at = match (by_envelope, by_loop) {
-                (Some(a), Some(b)) => a.min(b),
-                (Some(a), None) | (None, Some(a)) => a,
-                (None, None) => break,
-            };
-            steps.push((at, level));
+            // The strike (≤ a few ms) is over before the engine starts falling.
+            let by_engine = engine_decay.and_then(|factor| {
+                (factor > 0.0 && factor < 1.0).then(|| {
+                    STRIKE_SAMPLES_MAX + libm::ceil(libm::log(level) / libm::log(factor)) as u64
+                })
+            });
+            let at = [by_envelope, by_loop, by_engine]
+                .into_iter()
+                .flatten()
+                .min();
+            match at {
+                Some(at) => steps.push((at, level)),
+                None => break,
+            }
         }
         steps
     }
@@ -141,10 +301,17 @@ impl PreparedVoice {
                 .and_then(Value::as_i64)
                 .unwrap_or_default()
         };
-        let rows = |name: &str| -> Vec<[i64; 3]> {
+        let name = |key: &str| -> &str {
             patch
                 .params
-                .get(name)
+                .get(key)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+        };
+        let rows = |key: &str| -> Vec<[i64; 3]> {
+            patch
+                .params
+                .get(key)
                 .and_then(Value::as_array)
                 .map(|rows| {
                     rows.iter()
@@ -160,153 +327,204 @@ impl PreparedVoice {
                 })
                 .unwrap_or_default()
         };
-        let partial = |ratio: f64, strength: f64, decay_s: f64| PartialSpec {
-            ratio,
-            offset_hz: 0.0,
-            strength,
-            decay_s,
-        };
-        let harmonics = |odd_only: bool| -> Vec<PartialSpec> {
-            (1..=16)
-                .filter(|n| !odd_only || n % 2 == 1)
-                .take(8)
-                .map(|n| partial(f64::from(n), 1.0 / f64::from(n), 0.0))
-                .collect()
-        };
-        let (engine, stand_in) = match patch.algorithm {
-            VoiceAlgorithm::Additive => (
-                Engine::Additive {
-                    partials: rows("partials")
-                        .into_iter()
-                        .map(|[ratio, strength, offset]| PartialSpec {
-                            ratio: ratio as f64 / 1000.0,
-                            offset_hz: offset as f64 / 1000.0,
-                            strength: strength as f64 / 1000.0,
-                            decay_s: 0.0,
-                        })
-                        .collect(),
-                    lowpass_hz: None,
-                },
-                false,
-            ),
+        let mut shepard = None;
+        let engine = match patch.algorithm {
+            VoiceAlgorithm::Additive => Engine::Additive {
+                partials: rows("partials")
+                    .into_iter()
+                    .map(|[ratio, strength, offset]| PartialSpec {
+                        ratio: ratio as f64 / 1000.0,
+                        offset_hz: offset as f64 / 1000.0,
+                        strength: strength as f64 / 1000.0,
+                        decay_s: 0.0,
+                    })
+                    .collect(),
+                chorus_cents: int("chorus_cents_x100") as f64 / 100.0,
+            },
+            VoiceAlgorithm::Subtractive => {
+                let q = 0.6 + 0.6 * int("resonance_milli") as f64 / 1000.0;
+                let cutoff_hz = int("cutoff_hz") as f64;
+                let coefficients = SvfCoefficients::new(cutoff_hz, q);
+                let mut filter = Svf::default();
+                Engine::Subtractive {
+                    square: name("waveform") == "square",
+                    oscillators: int("oscillators").clamp(1, 8) as usize,
+                    detune_cents: int("detune_cents_x100") as f64 / 100.0,
+                    cutoff_hz,
+                    q,
+                    drive: 1.0 + int("drive_milli") as f32 / 1000.0,
+                    l1: impulse_l1(16_384, |x| filter.low(&coefficients, x)),
+                }
+            }
+            VoiceAlgorithm::Fm2 => {
+                let noise = int("noise_milli") as f32 / 1000.0;
+                Engine::Fm {
+                    ratio: int("ratio_milli") as f64 / 1000.0,
+                    index: int("index_milli") as f64 / 1000.0,
+                    index_rate: int("index_decay_milli") as f64 / 1000.0,
+                    strike: (noise > 0.0).then(|| {
+                        strike(noise, FM_STRIKE_BAND.0, FM_STRIKE_BAND.1, FM_STRIKE_BAND.2)
+                    }),
+                }
+            }
             VoiceAlgorithm::KarplusStrong | VoiceAlgorithm::Sawari => {
                 let brightness = int("brightness_milli") as f32 / 1000.0;
-                (
-                    Engine::Karplus {
-                        damping: int("damping_milli") as f32 / 1000.0,
-                        smoothing: 0.5 * (1.0 - brightness),
-                        excitation: 0.1 + 0.9 * brightness,
-                        pick_milli: int("pick_position_milli") as u32,
-                    },
-                    patch.algorithm == VoiceAlgorithm::Sawari,
-                )
-            }
-            VoiceAlgorithm::Noise => {
-                let filter =
-                    SvfCoefficients::band(int("band_low_hz") as f64, int("band_high_hz") as f64);
-                (
-                    Engine::Noise {
-                        l1: filter.band_l1(),
-                        filter,
-                        decay_s: int("decay_ms") as f64 / 1000.0,
-                    },
-                    false,
-                )
-            }
-            // Stand-ins: the carrier and its first sidebands, fading with the index.
-            VoiceAlgorithm::Fm2 => {
-                let ratio = int("ratio_milli") as f64 / 1000.0;
-                let index = int("index_milli") as f64 / 1000.0;
-                let decay = 6.9 * 1000.0 / (int("index_decay_milli").max(1) as f64);
-                let side = (index / 2.0).min(1.0);
-                let mut partials = vec![
-                    partial(1.0, 1.0, 0.0),
-                    partial(1.0 + ratio, side, decay),
-                    partial(
-                        1.0 + 2.0 * ratio,
-                        (index * index / 8.0).min(1.0),
-                        decay / 2.0,
-                    ),
-                ];
-                if (ratio - 1.0).abs() > 0.05 {
-                    partials.push(partial((ratio - 1.0).abs(), side, decay));
+                Engine::Karplus {
+                    damping: int("damping_milli") as f32 / 1000.0,
+                    smoothing: 0.5 * (1.0 - brightness),
+                    excitation: 0.1 + 0.9 * brightness,
+                    pick_milli: int("pick_position_milli") as u32,
+                    buzz: int("buzz_milli") as f32 / 1000.0,
                 }
-                (
-                    Engine::Additive {
-                        partials,
-                        lowpass_hz: None,
-                    },
-                    true,
-                )
             }
-            VoiceAlgorithm::Subtractive => {
-                let square = patch.params.get("waveform").and_then(Value::as_str) == Some("square");
-                (
-                    Engine::Additive {
-                        partials: harmonics(square),
-                        lowpass_hz: Some(int("cutoff_hz") as f64),
-                    },
-                    true,
-                )
-            }
-            VoiceAlgorithm::Modal => (
-                Engine::Additive {
-                    partials: rows("modes")
-                        .into_iter()
-                        .map(|[ratio, strength, decay_ms]| {
-                            partial(
-                                ratio as f64 / 1000.0,
-                                strength as f64 / 1000.0,
-                                decay_ms as f64 / 1000.0,
-                            )
-                        })
-                        .collect(),
-                    lowpass_hz: None,
-                },
-                true,
-            ),
-            VoiceAlgorithm::Formant => (
-                Engine::Additive {
-                    partials: harmonics(false).into_iter().take(6).collect(),
-                    lowpass_hz: Some(1200.0),
-                },
-                true,
-            ),
+            VoiceAlgorithm::Modal => Engine::Modal {
+                modes: rows("modes")
+                    .into_iter()
+                    .map(|[ratio, strength, decay_ms]| PartialSpec {
+                        ratio: ratio as f64 / 1000.0,
+                        offset_hz: 0.0,
+                        strength: strength as f64 / 1000.0,
+                        decay_s: decay_ms as f64 / 1000.0,
+                    })
+                    .collect(),
+                sweep: None,
+                strike: None,
+            },
             VoiceAlgorithm::Membrane => {
                 let decay = int("decay_ms") as f64 / 1000.0;
-                (
-                    Engine::Additive {
-                        partials: vec![partial(1.0, 1.0, decay), partial(1.5, 0.3, decay / 2.0)],
-                        lowpass_hz: None,
-                    },
-                    true,
-                )
-            }
-            VoiceAlgorithm::Shepard => (
-                Engine::Additive {
-                    partials: [0.5, 1.0, 2.0, 4.0]
-                        .into_iter()
-                        .map(|ratio| partial(ratio, 0.5, 0.0))
+                Engine::Modal {
+                    modes: MEMBRANE_MODES
+                        .iter()
+                        .map(|&(ratio, strength, decay_scale)| PartialSpec {
+                            ratio,
+                            offset_hz: 0.0,
+                            strength,
+                            decay_s: decay * decay_scale,
+                        })
                         .collect(),
-                    lowpass_hz: None,
-                },
-                true,
-            ),
+                    sweep: Some(Sweep {
+                        depth: libm::exp2(int("pitch_drop_cents_x100") as f64 / 120_000.0) - 1.0,
+                        tau_s: int("drop_ms") as f64 / 3000.0,
+                    }),
+                    strike: Some(strike(
+                        MEMBRANE_STRIKE.0,
+                        MEMBRANE_STRIKE.1,
+                        MEMBRANE_STRIKE.2,
+                        MEMBRANE_STRIKE.3,
+                    )),
+                }
+            }
+            VoiceAlgorithm::Formant => {
+                let vowel = VOWELS
+                    .iter()
+                    .find(|(id, _)| *id == name("vowel"))
+                    .map_or(VOWELS[0].1, |(_, formants)| *formants);
+                let bands: [SvfCoefficients; 3] = std::array::from_fn(|band| {
+                    SvfCoefficients::new(vowel[band], vowel[band] / FORMANT_BANDWIDTH_HZ[band])
+                });
+                let gains = FORMANT_GAIN.map(|gain| gain as f32);
+                let mut filters = [Svf::default(); 3];
+                Engine::Formant {
+                    bands,
+                    gains,
+                    voices: int("voices").clamp(1, 16) as usize,
+                    spread_cents: int("spread_cents_x100") as f64 / 100.0,
+                    l1: impulse_l1(16_384, |x| {
+                        (0..3)
+                            .map(|band| gains[band] * filters[band].band(&bands[band], x))
+                            .sum()
+                    }),
+                }
+            }
+            VoiceAlgorithm::Noise => {
+                let color = if name("color") == "brown" {
+                    NoiseColor::Brown
+                } else {
+                    NoiseColor::Pink
+                };
+                let filter =
+                    SvfCoefficients::band(int("band_low_hz") as f64, int("band_high_hz") as f64);
+                Engine::Noise {
+                    color,
+                    l1: colored_band_l1(color, &filter),
+                    filter,
+                    decay_s: int("decay_ms") as f64 / 1000.0,
+                }
+            }
+            VoiceAlgorithm::Shepard => {
+                let octaves = int("octaves").clamp(1, 10) as u32;
+                let width = int("weight_width_octave_x100") as f64 / 100.0;
+                shepard = Some((octaves, width));
+                // As notes: the octaves around the note under the bell.
+                let low = -(i64::from(octaves) / 2);
+                Engine::Additive {
+                    partials: (low..low + i64::from(octaves))
+                        .map(|octave| {
+                            let x = octave as f64 + 0.5;
+                            PartialSpec {
+                                ratio: libm::ldexp(1.0, octave as i32),
+                                offset_hz: 0.0,
+                                strength: libm::exp(-0.5 * (x / width) * (x / width)),
+                                decay_s: 0.0,
+                            }
+                        })
+                        .filter(|partial| partial.ratio >= 0.001)
+                        .collect(),
+                    chorus_cents: 0.0,
+                }
+            }
         };
-        if let Engine::Additive { partials, .. } = &engine
-            && (partials.is_empty() || partials.len() > MAX_PARTIALS)
-        {
-            return Err(format!("{}: {} partials", patch.id, partials.len()));
+        let count = match &engine {
+            Engine::Additive { partials, .. } => partials.len(),
+            Engine::Modal { modes, .. } => modes.len(),
+            _ => 1,
+        };
+        if count == 0 || count > MAX_PARTIALS {
+            return Err(format!("{}: {count} partials", patch.id));
         }
-        let sustains = matches!(engine, Engine::Additive { .. });
-        Ok(Self {
+        let mut voice = Self {
             id: patch.id.clone(),
-            envelope: envelope_samples(&patch.envelope, sustains),
+            envelope: EnvelopeSamples {
+                attack: 0,
+                decay: None,
+                sustain_milli: 1000,
+                release: MIN_RELEASE_SAMPLES,
+            },
             engine,
             register_cents: patch.register_cents,
-            stand_in,
-        })
+            shepard,
+        };
+        voice.envelope = envelope_samples(&patch.envelope, &voice);
+        Ok(voice)
     }
+}
+
+/// The longest strike of a modal voice's mallet (samples).
+pub const STRIKE_SAMPLES_MAX: u64 = 96;
+
+/// The mallet's width for a fundamental: a quarter of its period, between
+/// 0.25 and 2 ms (a soft mallet: the upper modes sound, but muted).
+#[must_use]
+pub fn mallet_samples(frequency: f64) -> u32 {
+    libm::round(0.25 * SAMPLE_RATE_HZ / frequency).clamp(12.0, STRIKE_SAMPLES_MAX as f64) as u32
+}
+
+fn strike(level: f32, low_hz: f64, high_hz: f64, decay_s: f64) -> Strike {
+    let filter = SvfCoefficients::band(low_hz, high_hz);
+    Strike {
+        level,
+        l1: colored_band_l1(NoiseColor::Pink, &filter),
+        filter,
+        decay_s,
+    }
+}
+
+/// The largest output of coloured noise through a band, for white noise in [-1, 1].
+#[must_use]
+pub fn colored_band_l1(color: NoiseColor, filter: &SvfCoefficients) -> f64 {
+    let mut colour = ColorFilter::default();
+    let mut band = Svf::default();
+    impulse_l1(32_768, |x| band.band(filter, colour.tick(color, x)))
 }
 
 /// The Karplus–Strong delay for a frequency: whole samples and the fraction
@@ -326,19 +544,25 @@ fn ms_to_samples(ms: u32) -> u32 {
     ms.saturating_mul(48)
 }
 
-fn envelope_samples(envelope: &VoiceEnvelope, sustains: bool) -> EnvelopeSamples {
+fn envelope_samples(envelope: &VoiceEnvelope, voice: &PreparedVoice) -> EnvelopeSamples {
+    let decay = envelope.decay_ms.map(|ms| ms_to_samples(ms).max(1));
+    let sustain_milli = envelope
+        .sustain_milli
+        .unwrap_or(if envelope.decay_ms.is_some() { 0 } else { 1000 })
+        .min(1000);
     let attack = ms_to_samples(envelope.attack_ms);
+    let held = decay.is_none() || sustain_milli > 0;
+    let shortest = match voice.engine {
+        Engine::Subtractive { .. } | Engine::Formant { .. } => SOFT_ATTACK_SAMPLES,
+        Engine::Additive { .. } if held => SOFT_ATTACK_SAMPLES,
+        Engine::Additive { .. } | Engine::Fm { .. } => FM_ATTACK_SAMPLES,
+        Engine::Noise { .. } => NOISE_ATTACK_SAMPLES,
+        Engine::Karplus { .. } | Engine::Modal { .. } => 0,
+    };
     EnvelopeSamples {
-        attack: if sustains {
-            attack.max(MIN_ATTACK_SAMPLES)
-        } else {
-            attack
-        },
-        decay: envelope.decay_ms.map(|ms| ms_to_samples(ms).max(1)),
-        sustain_milli: envelope
-            .sustain_milli
-            .unwrap_or(if envelope.decay_ms.is_some() { 0 } else { 1000 })
-            .min(1000),
+        attack: attack.max(shortest),
+        decay,
+        sustain_milli,
         release: ms_to_samples(envelope.release_ms.unwrap_or(0))
             .clamp(MIN_RELEASE_SAMPLES, MAX_RELEASE_SAMPLES),
     }
@@ -363,11 +587,14 @@ pub enum Stage {
     Release,
 }
 
-/// An ADSR envelope stepped once a sample; its peak is 1.
+/// An ADSR envelope stepped once a sample; its peak is 1. A curved envelope
+/// (a reversed attack) gives the square of its attack ramp, so it swells
+/// slowly and rises fastest at its end, as a struck sound played backwards.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Envelope {
     pub level: f32,
     pub stage: Stage,
+    curved: bool,
     attack_step: f32,
     decay_factor: f32,
     sustain: f32,
@@ -376,12 +603,27 @@ pub struct Envelope {
 }
 
 impl Envelope {
+    /// A reversed attack: the note swells over its whole length `samples`
+    /// and stops over `release`.
+    #[must_use]
+    pub fn reversed(samples: u32, release: u32) -> Self {
+        let mut envelope = Self::start(&EnvelopeSamples {
+            attack: samples.max(1),
+            decay: None,
+            sustain_milli: 1000,
+            release,
+        });
+        envelope.curved = true;
+        envelope
+    }
+
     #[must_use]
     pub fn start(shape: &EnvelopeSamples) -> Self {
         let sustain = shape.sustain_milli as f32 / 1000.0;
         let mut envelope = Self {
             level: 0.0,
             stage: Stage::Attack,
+            curved: false,
             attack_step: if shape.attack == 0 {
                 1.0
             } else {
@@ -409,13 +651,20 @@ impl Envelope {
         if matches!(self.stage, Stage::Release | Stage::Done) {
             return;
         }
+        if self.curved && self.stage == Stage::Attack {
+            self.level *= self.level;
+        }
         self.stage = Stage::Release;
         self.release_step = self.level / self.release_samples as f32;
     }
 
     #[inline]
     pub fn step(&mut self) -> f32 {
-        let level = self.level;
+        let level = if self.curved && self.stage == Stage::Attack {
+            self.level * self.level
+        } else {
+            self.level
+        };
         match self.stage {
             Stage::Attack => {
                 self.level += self.attack_step;

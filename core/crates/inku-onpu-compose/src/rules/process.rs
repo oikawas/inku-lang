@@ -1,9 +1,10 @@
 //! The processes and carving (PLAN §6.5 S2b): `process.restated`,
-//! `process.reserved`, `process.scraped` and `carve.*`.
+//! `process.reserved`, `process.scraped` (a flag set in `compose.rs`) and
+//! `carve.*`.
 
-use inku_onpu::{Layer, LayerRole, OnpuDiagnostic};
+use inku_onpu::{Layer, LayerRole, Notch};
 
-use super::{Pattern, RuleContext, origin, wrap};
+use super::{MotifBase, Pattern, RuleContext, origin, wrap};
 use crate::material::MaterialInstruction;
 
 /// The echoes of a restated figure: (delay in sixteenths of a beat,
@@ -51,6 +52,8 @@ pub fn process_reserved(
         events: Vec::new(),
         motion: None,
         procedural: None,
+        reverse_attack: false,
+        notches: Vec::new(),
     }
 }
 
@@ -95,27 +98,19 @@ pub fn hocket(layers: &mut [Layer]) -> usize {
     taken
 }
 
-/// `process.scraped`: a reversed attack is a voice parameter
-/// (`reverse_attack`) the Onpu and the synthesizer do not have yet (S3b);
-/// the rule records that it is deferred.
-#[must_use]
-pub fn process_scraped(instruction: &MaterialInstruction) -> OnpuDiagnostic {
-    OnpuDiagnostic {
-        code: "rule_deferred".into(),
-        layer: None,
-        detail: format!("process.scraped:{}", instruction.index),
-    }
-}
+/// The notches a ground drone carries at most (`carve.*`).
+pub const MAX_NOTCHES: usize = 8;
 
-/// `carve.light`, `carve.half`, `carve.bright`: a notch in the ground drone
-/// (`notch_hz`, `notch_cdb`) is a voice parameter the Onpu and the
-/// synthesizer do not have yet (S3b); the rule records that it is deferred,
-/// with its depth.
+/// `carve.light`, `carve.half`, `carve.bright`: the carved instruction's
+/// pitch class is cut out of the ground drone by the depth (−3, −6 or
+/// −12 dB), so the carved figure sounds as a gap in the ground. The
+/// synthesizer lowers the drone's partials within a semitone of it.
+/// (`process.scraped` is a flag on the instruction's layers,
+/// `Layer::reverse_attack`, set by the composer.)
 #[must_use]
-pub fn carve(instruction: &MaterialInstruction, depth: &str, depth_cdb: i32) -> OnpuDiagnostic {
-    OnpuDiagnostic {
-        code: "rule_deferred".into(),
-        layer: None,
-        detail: format!("carve.{depth}:{}:{depth_cdb}", instruction.index),
+pub fn carve(base: &MotifBase, depth_cdb: i32) -> Notch {
+    Notch {
+        degree: base.center.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+        depth_cdb: depth_cdb.clamp(-6000, 0) as i16,
     }
 }

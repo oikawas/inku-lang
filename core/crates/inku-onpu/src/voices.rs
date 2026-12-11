@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "3af2a1375b13772481dffd5c9318ba061941a53335c6620b9e9c61d2e82c452e";
+    "1ca39c515dd931ce2ab4032c61ca289d8d21823be4d920507202d90253ff5a77";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -80,7 +80,7 @@ pub enum VoiceAlgorithm {
     Modal,
     /// Formant filters on a pulse (voices, choirs).
     Formant,
-    /// Band-limited noise hits (ticks, shakers).
+    /// Band-limited coloured noise hits (ticks, shakers).
     Noise,
     /// A low struck membrane whose pitch falls after the hit.
     Membrane,
@@ -118,11 +118,15 @@ impl VoiceAlgorithm {
     pub const fn parameters(self) -> &'static [(&'static str, ParameterRange)] {
         use ParameterRange::{Choice, Integer, Rows};
         match self {
-            // [ratio × 1000, strength × 1000, offset mHz]
-            Self::Additive => &[(
-                "partials",
-                Rows(1, 16, &[(1, 32_000), (0, 1000), (-20_000, 20_000)]),
-            )],
+            // [ratio × 1000, strength × 1000, offset mHz]; each partial's
+            // pitch drifts slowly by up to `chorus_cents_x100` (a chorus).
+            Self::Additive => &[
+                (
+                    "partials",
+                    Rows(1, 16, &[(1, 32_000), (0, 1000), (-20_000, 20_000)]),
+                ),
+                ("chorus_cents_x100", Integer(0, 5000)),
+            ],
             Self::Subtractive => &[
                 ("waveform", Choice(&["saw", "square"])),
                 ("oscillators", Integer(1, 8)),
@@ -155,7 +159,9 @@ impl VoiceAlgorithm {
                 ("voices", Integer(1, 16)),
                 ("spread_cents_x100", Integer(0, 5000)),
             ],
+            // Coloured noise only: white noise tires the ear (S5).
             Self::Noise => &[
+                ("color", Choice(&["pink", "brown"])),
                 ("band_low_hz", Integer(20, 20_000)),
                 ("band_high_hz", Integer(20, 20_000)),
                 ("decay_ms", Integer(1, 10_000)),

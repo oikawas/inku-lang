@@ -178,6 +178,8 @@ pub fn shepard(instruction: &MaterialInstruction, tonic_millihz: u32) -> Layer {
             center_octave_x100: 200,
             base_millihz: tonic_millihz / 4,
         }),
+        reverse_attack: false,
+        notches: Vec::new(),
     }
 }
 
@@ -198,6 +200,8 @@ pub fn braam(instruction: &MaterialInstruction) -> Layer {
         events: Vec::new(),
         motion: None,
         procedural: None,
+        reverse_attack: false,
+        notches: Vec::new(),
     }
 }
 

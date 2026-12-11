@@ -1,4 +1,4 @@
-//! Material → Onpu with the S2a and S2b rules.
+//! Material → Onpu with the S2a, S2b and S2c rules.
 
 use inku_onpu::{
     DecimalSeed, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, ONPU_ENGINE_VERSION,
@@ -21,6 +21,7 @@ use crate::rules::{
 };
 use crate::select::{choose, light_pitch_hz, nearest_degree};
 use crate::tables::{MappingAsset, ScaleEntry};
+use crate::techniques::{self, TECHNIQUES, build, phase_loops, sequenced_scales};
 use crate::{
     ComposeError, mapping_asset_sha256_hex, rhythms_asset_sha256_hex, scales_asset_sha256_hex,
     voices_asset_sha256_hex,
@@ -109,7 +110,7 @@ fn center_degree(
     color + octave * degrees
 }
 
-/// PLAN §5 and §6.5 (S2a, S2b): the material → an Onpu.
+/// PLAN §5 and §6.5 (S2a, S2b, S2c): the material → an Onpu.
 pub fn onpu_from_material(
     material: &OnpuMaterial,
     mapping: &MappingAsset,
@@ -183,6 +184,7 @@ pub fn onpu_from_material(
     let mut parts: Vec<Vec<Layer>> = Vec::new();
     let mut surfaces: Vec<Vec<Layer>> = Vec::new();
     let mut figures: Vec<(&MaterialInstruction, MotifBase, Pattern)> = Vec::new();
+    let mut bases: Vec<(&MaterialInstruction, MotifBase)> = Vec::new();
     let mut extra_send: u16 = 0;
     let mut applied: Vec<String> = Vec::new();
     let mut ordinal = 0;
@@ -208,6 +210,7 @@ pub fn onpu_from_material(
                 .unwrap_or(16),
         };
         ordinal += 1;
+        bases.push((instruction, base.clone()));
         let mut part = Vec::new();
         if instruction.primitive == "cloudform" {
             part.push(motif_cloud(&context, instruction, &base));
@@ -262,6 +265,108 @@ pub fn onpu_from_material(
         }
     }
     parts.append(&mut surfaces);
+
+    // The three techniques (PLAN §7, §6.5 S2c): each rule's layers are one
+    // part, after the surfaces and before form.min_layers.
+    let plan = techniques::plan(material, weights, mapping.technique_weights.dominant_milli);
+    let tonic_millihz = (choice.tonic_hz * 1000.0).round() as u32;
+    // The instruction a rule reads: the first whose material strengthens
+    // it, else the first that sounds.
+    let source = |rule: &str| {
+        bases
+            .iter()
+            .find(|(instruction, _)| techniques::strengthens(instruction, rule))
+            .or_else(|| bases.first())
+    };
+    let mut delay = None;
+    for &rule in &plan.rules {
+        let Some((instruction, base)) = source(rule) else {
+            continue;
+        };
+        let instruction = *instruction;
+        let pattern_part = |patterns: Vec<Pattern>| -> Vec<Layer> {
+            patterns
+                .iter()
+                .map(|pattern| expand(&context, Some(instruction), pattern))
+                .collect()
+        };
+        match rule {
+            "tech.phase_loops" => {
+                let used: Vec<u32> = parts
+                    .iter()
+                    .flatten()
+                    .map(|layer| layer.cycles_per_loop)
+                    .collect();
+                let loops = if plan.main == 0 { 2 } else { 1 };
+                for pattern in
+                    phase_loops::phase_loops(&context, base, instruction.count, loops, &used)
+                {
+                    parts.push(pattern_part(vec![pattern]));
+                }
+            }
+            "tech.tape_delay" => delay = Some(phase_loops::tape_delay(&context)),
+            "tech.ostinato_build" => {
+                let stack = if plan.main == 1 {
+                    build::MAXIMUM_STACK
+                } else {
+                    1
+                };
+                parts.push(pattern_part(build::ostinato_build(&context, base, stack)));
+            }
+            "tech.pedal_chords" => parts.push(pattern_part(vec![build::pedal_chords(
+                &context,
+                base,
+                &scale.harmony,
+            )])),
+            "tech.shepard" => parts.push(vec![build::shepard(instruction, tonic_millihz)]),
+            "tech.braam" => parts.push(vec![build::braam(instruction)]),
+            "tech.clock" => parts.push(pattern_part(vec![build::clock(&context, base)])),
+            "tech.drums" => parts.push(pattern_part(vec![build::drums(&context, base)])),
+            "tech.sequenced_scales" => {
+                let voice = if material
+                    .instructions
+                    .iter()
+                    .any(|instruction| instruction.weight == "computer")
+                {
+                    "seq.square"
+                } else {
+                    "fm.metallophone"
+                };
+                parts.push(pattern_part(vec![sequenced_scales::sequenced_scales(
+                    &context,
+                    instruction,
+                    base,
+                    voice,
+                )]));
+            }
+            "tech.layered_vocal" => {
+                if let Some(voice) = material
+                    .presence
+                    .as_ref()
+                    .and_then(|presence| mapping.presence_voice.get(&presence.kind))
+                    .cloned()
+                    .flatten()
+                {
+                    parts.push(pattern_part(vec![sequenced_scales::layered_vocal(
+                        &context, base, &voice,
+                    )]));
+                }
+            }
+            // tech.slow_envelopes and tech.step_modulation work on the
+            // layers and the form below.
+            _ => {}
+        }
+    }
+    diagnostics.push(OnpuDiagnostic {
+        code: "techniques".into(),
+        layer: None,
+        detail: format!(
+            "main={};dominant={};rules={}",
+            TECHNIQUES[plan.main],
+            plan.dominant,
+            plan.rules.join(",")
+        ),
+    });
     if !applied.is_empty() {
         diagnostics.push(OnpuDiagnostic {
             code: "rules_applied".into(),
@@ -334,14 +439,41 @@ pub fn onpu_from_material(
     let count = kept.len();
     let fade = u32::try_from(u64::from(cycle.beat_samples) * 2).unwrap_or(u32::MAX);
     let mut layers: Vec<Layer> = Vec::new();
+    let bar_samples = context.bar_samples();
     for (index, part) in kept.into_iter().enumerate() {
         let window = window(kind, index, count, weights[0], &cycle);
+        let mut stacked = 0;
         for mut layer in part {
             layer.window = window;
             layer.window_fade_samples = fade;
+            // tech.ostinato_build: the stacked layers enter one by one,
+            // four bars apart, while at least two bars of the window remain.
+            if layer.origin.rule == "tech.ostinato_build" {
+                let enter = window[0] + stacked * build::STACK_ENTRY_BARS * bar_samples;
+                if enter + 2 * bar_samples <= window[1] {
+                    layer.window[0] = enter;
+                }
+                stacked += 1;
+            }
+            if layer.origin.rule == "tech.braam"
+                && let Some((_, base)) = layer
+                    .origin
+                    .instruction_index
+                    .and_then(|index| bases.iter().find(|(i, _)| i.index == index))
+            {
+                build::place_braam(&context, base, &mut layer);
+            }
             layers.push(layer);
         }
     }
+    if plan.has("tech.slow_envelopes") {
+        phase_loops::slow_envelopes(&mut layers);
+    }
+    let tonic_shifts = if plan.has("tech.step_modulation") {
+        sequenced_scales::step_modulation(&context, &cycle, kind).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let taken = hocket(&mut layers);
     if taken > 0 {
         diagnostics.push(OnpuDiagnostic {
@@ -419,7 +551,7 @@ pub fn onpu_from_material(
                 .pair_beat_hz
                 .map_or(0, |hz| (hz * 1000.0).round() as u32),
         },
-        tonic_shifts: Vec::new(),
+        tonic_shifts,
         space: Space {
             ground: material.ground.clone(),
             absorb_milli: absorb,
@@ -433,7 +565,7 @@ pub fn onpu_from_material(
                 + u32::from(extra_send))
             .min(1000) as u16,
             tooth_noise_cdb,
-            delay: None,
+            delay,
         },
         layers: all,
         swell: swell(kind, peak, weights[0]),

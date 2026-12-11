@@ -17,6 +17,18 @@
 //! canon a quarter period later) and no longer adds the variation copy (the
 //! variation is the figure's motion); and the materials of w04, w07, w10 and w12 gained the ends of
 //! their lines and arcs (`ends_q`), which changes their material digests.
+//!
+//! All twelve changed again on 2026-12-11 (S2c): the weights of the three
+//! techniques now choose rules that add layers (PLAN §7). The main technique
+//! of w01, w03, w05, w06, w08, w10 and w12 is the sequenced scales
+//! (`tech.sequenced_scales`; w10 also `tech.pedal_chords` for its squares,
+//! w12 also `tech.step_modulation` for its vertical canvas, the only key
+//! change of the twelve), of w02, w04 and w09 the phase loops
+//! (`tech.phase_loops`; w02 also `tech.slow_envelopes`), and of w07 and w11
+//! the build (`tech.ostinato_build`, three layers stacked; w03, w08 and w11
+//! also take the central rule of their second technique, which weighs a
+//! third or more). The added layers count towards `form.min_layers`, which
+//! then adds fewer copies, and every window moves with the number of parts.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -25,62 +37,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "0ed64828bc2ece391b11ec7f9fdd51698487ced8f3b2d5cdd2af233d35aea99d",
+        "87b5030595dd52fb7150ee74d75a2927e037abd5bfb2e41953da36891fb5bd7e",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "0b8fa2f54d261c8fde515c991bd45d4defea865089844766fe98e591aa569e1b",
+        "d750019c20eeb363129b238175aa78179d16b862bc86005a75c96191f72d283c",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "5b47a67dcd509bdaa97ae01801ff9690be484e55fbcf18b5d55ecbcdcc4f2621",
+        "325cebaff44e621cea58ad502c0fba30b6ca0d6937c863933016d027e8f32f4a",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "a655a8fec1b5ffc05fe822da2a267347b255739960ed45286774fbdfa318f2c4",
+        "987def956afaa0cda33469f170573f69408c7d916128dbfec464d008f9466985",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "88589f64ff2e13ff28a6adf408d59f744ba2325389a8f6851ed68fed71078841",
+        "f9d05057b4140000e2526ba092049a9cc9c38c44022b430b3e65b8368a57976b",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "a59daeff117c0532a673b839e05fdc02fa8297b89cb6cba00718414cd937bf53",
+        "21ae7b0091053443e7c04ae39a9f649c9a623e94ee32e74b030fe8011af3fc9b",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "2e67d00ad8ff02c3b56bd9779beec4ebab52de76944d9065a91fc1c78b01bd12",
+        "6c72c51fa42d01dc73a4b2d3c3d0d456ce71ec6b85f818ac4a8c53186cca1fa8",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "6be779d89251942f8d42e0a8fc22253ff3b1e91624e38ce6caf7d7d5769e216e",
+        "9763033f16be7705f04c69113c7af52ff1efce10dcd7aa3b590ede3ab89e51a7",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "f23f5993c16c76c6388a8f5bc9839bb9e84ae3dfe6622b277e36f7b0f95e0763",
+        "ddee017078c6b74d252769be4068bda396a4b7b5a08048decca2ef373ea56188",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "c453f3fd2ea57312ad8a8168b815c7bfc86b8a41b7bc36b46ffa77d5b46e6440",
+        "6e908152d49e70b70d930fe6f2c10da35d94e334ae1e0bf05c75bbaca14f3ed9",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "7267fd7f00617dd80c899ecd515534a294ebc8948ae386bfa41866601bee145b",
+        "dd5217467c9d0f1a88d7ad4966ab63cbe1b053b2aca66c2954923101b701b5e7",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "fc903efa38ddbda9435fbde956f3adfaf16c39c84913fdae1483bdcd04a36c0f",
+        "445020bf1f26073318651d98e31bee573d29bdf75329a8f3a30457101d2c0ccb",
     ),
 ];
 

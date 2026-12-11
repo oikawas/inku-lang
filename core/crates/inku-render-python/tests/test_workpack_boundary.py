@@ -33,7 +33,7 @@ def test_workpack_byte_facades_share_record_identity_and_order():
     }).encode())
     assert json.loads(plan) == {
         "outcome": "ok", "works": [], "edges": [], "annotations": [], "colophons": [],
-        "node_roots": {}, "refinements": [], "skipped": 0,
+        "node_roots": {}, "refinements": [], "skipped": 0, "skipped_trashed": 0, "restored_edges": [],
     }
 
 

@@ -503,6 +503,12 @@ struct Existing {
     node_roots: HashMap<String, String>,
     #[serde(default)]
     parents: HashMap<String, String>,
+    /// Permanently deleted nodes. Only ids also in `node_roots` count.
+    #[serde(default)]
+    tombstones: HashSet<String>,
+    /// Works in the trash. Only ids also in `works` count.
+    #[serde(default)]
+    trashed: HashSet<String>,
 }
 
 #[derive(Deserialize)]
@@ -618,6 +624,10 @@ fn decide(
     let mut works = Vec::new();
     let mut accepted = HashSet::new();
     let mut imported = HashSet::new();
+    // A permanently deleted work left its node as a tombstone. The work comes
+    // back on that node, under its old root, and the stored edges stay as they are.
+    let mut revived = HashSet::new();
+    let mut skipped_trashed = 0;
     for record in records {
         if let Entry::History { id, node_id } = &record.entry {
             if let Some(node) = node_id
@@ -625,12 +635,17 @@ fn decide(
             {
                 return Err(invalid("work and node do not match"));
             }
-            if existing.works.contains(id)
-                || node_id
-                    .as_ref()
-                    .is_some_and(|node| existing.node_roots.contains_key(node))
-            {
+            if existing.works.contains(id) {
+                skipped_trashed += usize::from(existing.trashed.contains(id));
                 continue;
+            }
+            if let Some(node) = node_id
+                && existing.node_roots.contains_key(node)
+            {
+                if !existing.tombstones.contains(node) {
+                    continue;
+                }
+                revived.insert(node.as_str());
             }
             works.push(id.as_str());
             accepted.insert(id.as_str());
@@ -638,6 +653,7 @@ fn decide(
         }
     }
     let mut edges = Vec::new();
+    let mut restored_edges = Vec::new();
     let mut parents: HashMap<&str, &str> = existing
         .parents
         .iter()
@@ -648,6 +664,15 @@ fn decide(
             if parent == child {
                 return Err(invalid("self edge"));
             }
+            if revived.contains(child.as_str()) || revived.contains(parent.as_str()) {
+                // Edges touching a tombstone were kept with empty metadata.
+                if existing.parents.get(child) == Some(parent) {
+                    restored_edges.push(id.as_str());
+                }
+                if revived.contains(child.as_str()) {
+                    continue;
+                }
+            }
             if imported.contains(child.as_str())
                 && !parents.contains_key(child.as_str())
                 && (imported.contains(parent.as_str()) || existing.node_roots.contains_key(parent))
@@ -657,7 +682,10 @@ fn decide(
             }
         }
     }
-    let mut roots = BTreeMap::new();
+    let mut roots: BTreeMap<&str, &str> = revived
+        .iter()
+        .map(|&node| (node, existing.node_roots[node].as_str()))
+        .collect();
     for record in records {
         let Entry::LineageNode { id, .. } = &record.entry else {
             continue;
@@ -711,7 +739,8 @@ fn decide(
     }
     Ok(
         json!({"outcome":"ok","works":works,"node_roots":roots,"edges":edges,"annotations":annotations,
-              "colophons":colophons,"refinements":refinements,"skipped":history_count-works.len()}),
+              "colophons":colophons,"refinements":refinements,"skipped":history_count-works.len(),
+              "skipped_trashed":skipped_trashed,"restored_edges":restored_edges}),
     )
 }
 

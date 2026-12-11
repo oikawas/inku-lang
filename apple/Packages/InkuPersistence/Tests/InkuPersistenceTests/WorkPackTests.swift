@@ -182,6 +182,21 @@ final class WorkPackTests: XCTestCase {
         XCTAssertEqual(subsetResult.nodeRoots, ["node-1": "node-1", "node-2": "node-1"])
         XCTAssertEqual(subsetResult.edgeIDs, ["edge-2"])
     }
+    func testFailedOverwriteKeepsThePreviousPack() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-overwrite-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let db = try InkuDatabase(url: directory.appendingPathComponent("test.sqlite"))
+        _ = try await db.importWorkPack(WorkPackReader(url: fixture()))
+        let output = directory.appendingPathComponent("out.inkupack")
+        let previous = Data("previous pack\n".utf8)
+        try previous.write(to: output)
+        do {
+            try await db.exportWorkPack(ids: ["work-0", "work-1", "work-2"], to: output, host: "test", appVersion: "1", build: 1, byteLimit: 64)
+            XCTFail("the export should have exceeded the byte limit")
+        } catch WorkPackError.tooLarge {}
+        XCTAssertEqual(try? Data(contentsOf: output), previous)
+    }
     func testTrashedWorkIsSkippedAndCounted() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-trashed-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }

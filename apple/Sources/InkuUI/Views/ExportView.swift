@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct ExportView: View {
+    /// `ExportService.validate`'s bound on one export.
+    static let maximumWorks = 1000
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkuPhoneLayout) private var phone
@@ -291,6 +293,11 @@ struct ExportView: View {
             error = model.display.localized("作品が復元されたため、書き出し画面を開き直してください。")
             return
         }
+        // Refused before the works are read in full.
+        guard selection.count <= Self.maximumWorks else {
+            error = model.display.label("1〜1000作品を選択してください。", "Select 1 to 1000 works.")
+            return
+        }
         if directFormat {
             guard !directExportStarted else { return }
             directExportStarted = true
@@ -310,7 +317,7 @@ struct ExportView: View {
                 let sources = try await model.prepareExportSources(works: capturedWorks, profile: profile, requiresPluginDefinitions: capturedOptions.format == .ddl,
                                                                    lineAnimation: capturedWorks.count == 1 && (capturedOptions.format == .apng || capturedOptions.format == .gif))
                 try Task.checkCancellation()
-                try ExportService.validate(sources: sources, options: capturedOptions)
+                try await Self.validate(sources: sources, options: capturedOptions)
                 let names = ExportService.artifactNames(sources: sources, options: capturedOptions)
                 try Task.checkCancellation()
                 guard let destination = try await destination(names: names, format: capturedOptions.format, configuration: capturedDestination) else {
@@ -342,6 +349,16 @@ struct ExportView: View {
                 status = ""
             }
         }
+    }
+
+    /// `ExportService.validate` parses every chosen SVG and Score. Off the main actor the screen keeps responding,
+    /// and 中止 reaches the check before it and between works; a cancel never goes on to ask for a destination.
+    private static func validate(sources: [ExportSource], options: ExportOptions) async throws {
+        let worker = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            try ExportService.validate(sources: sources, options: options)
+        }
+        try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
     }
 
     private func destination(names: [String], format: SavedExportFormat, configuration: ExportConfiguration) async throws -> URL? {

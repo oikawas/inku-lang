@@ -2547,7 +2547,8 @@ public final class AppModel {
         colorArrangementCursors.removeAll()
         await library.resetAfterRestore()
         await thumbnails.synchronize()
-        try await reloadWorks()
+        // The import is committed: a failed reload is reported, not thrown, so the count and the close still follow.
+        await refreshWorks()
         status = display.label("\(result.workIDs.count) 作品を取り込み、\(result.skipped) 作品を飛ばしました", "Imported \(result.workIDs.count) works; skipped \(result.skipped)")
         if result.skippedTrashed > 0 {
             status += display.label("（うち \(result.skippedTrashed) 作品はごみ箱にあります）", " (\(result.skippedTrashed) in the trash)")

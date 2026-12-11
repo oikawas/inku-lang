@@ -33,6 +33,26 @@ import XCTest
         XCTAssertEqual(library.total, 4)
         XCTAssertEqual(LibraryPerformanceProbe.descriptionGroupBuilds, 2)
     }
+    func testDescriptionGroupsHoldEveryWorkOnceBeyondAThousand() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-description-1001-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        for index in 1...1001 {
+            let id = "work-\(index)", node = "node-\(index)"
+            let work = SavedWork(id: id, at: Int64(index), input: "description \(index % 7)", score: "{}", svg: "<svg/>",
+                                 lineageNodeID: node)
+            try await db.save(work, node: LineageNode(id: node, historyID: id, at: Int64(index)))
+        }
+        let library = LibraryModel()
+        library.layout = .list
+        library.pageSize = 10
+        library.grouping = .description
+        await library.connect(database: db)
+        XCTAssertEqual(library.total, 7)
+        let members = library.groupMembers.values.flatMap { $0.map(\.id) }
+        XCTAssertEqual(members.count, 1001)
+        XCTAssertEqual(Set(members), Set((1...1001).map { "work-\($0)" }))
+    }
     func testPreviewRetryLoadsFullWorkAfterAnnotationFailure() async {
         enum ReadFailure: Error { case temporary }
         let preview = LibraryPreviewModel()

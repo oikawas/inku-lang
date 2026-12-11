@@ -390,6 +390,14 @@ public actor PipelineHost {
         return try await database.savedAuthoringSummaries(locations: locations)
     }
 
+    /// Every work under the filter with its authoring summary, read in one transaction (the description grouping).
+    public func libraryDescriptionSnapshot(query: LibraryQuery, includeSVG: Bool) async throws -> LibraryDescriptionSnapshot {
+        try await database.libraryDescriptionSnapshot(query: query, includeSVG: includeSVG) { id in
+            let location = try? WorkIdentity.location(id)
+            return (executionID: location?.executionID ?? "", effectID: location?.effectID ?? "")
+        }
+    }
+
     /// Read only persisted display provenance, without decoding each complete performance.
     public func savedDisplayLabels(workIDs: [String]) async throws -> [String: String] {
         let locations = Set(workIDs).map { id in

@@ -90,6 +90,13 @@ public struct InkuCommands: Commands {
             actionButton("描画ログ", action: .drawingLogs)
                 .keyboardShortcut("l", modifiers: [.command, .shift])
         }
+        #if os(macOS)
+        // The rail's Help button (AppRail.svelte:174-181): the user help in the default browser, in place of the
+        // system's "inku Help", which has no help book.
+        CommandGroup(replacing: .help) {
+            Button(display.webCopy("railHelpLabel", "使い方")) { UserHelp.open(language: display.preferences.language) }
+        }
+        #endif
     }
 
     private func actionButton(_ title: String, action: InkuCommandAction) -> some View {

@@ -53,6 +53,16 @@ struct AboutInkuView: View {
                                    value: "\(reference.version) (\(copy.text("appInfoBuildLabel")) \(reference.build))")
                         versionRow(model.display.preferences.language == "en" ? "Reference exported" : "参照資料の生成日時",
                                    value: buildDate(reference.buildDate))
+                        // +page.svelte:3648-3651: the help row sits between the versions and the repository. macOS
+                        // only: the page it opens is the macOS one, and the iPad and iPhone have no help entry yet.
+                        #if os(macOS)
+                        HStack(spacing: 8) {
+                            Text(copy.text("appInfoHelpLabel")).foregroundStyle(.secondary)
+                            Link(copy.text("appInfoHelpLink"),
+                                 destination: UserHelp.macOSURL(language: model.display.preferences.language))
+                                .inkuOwnTapInFormRow()
+                        }.inkuFont(12)
+                        #endif
                         HStack(spacing: 8) {
                             Text(copy.text("appInfoRepositoryLabel")).foregroundStyle(.secondary)
                             Link("https://github.com/oikawas/inku-lang", destination: URL(string: "https://github.com/oikawas/inku-lang")!)

@@ -36,6 +36,17 @@ struct AppRailView: View {
                 } icon: {
                     InkuIcon(name: display.preferences.showTooltips ? .railTooltipsOn : .railTooltipsOff)
                 }
+                // AppRail.svelte:174-181: the user help, between the tooltips switch and the settings, opened in the
+                // default browser in the display language. macOS only: the iPad and iPhone rails have no help yet.
+                #if os(macOS)
+                railButton(display.webCopy("railHelpLabel", "使い方"),
+                           help: display.tooltip("使い方を新しいタブで開く", serverKey: "tooltipAppRailHelp"),
+                           active: false) {
+                    UserHelp.open(language: display.preferences.language)
+                } icon: {
+                    InkuIcon(name: .railHelp)
+                }
+                #endif
                 railButton(display.webCopy("settingsTitle", "設定"),
                            help: display.tooltip("設定を開く", serverKey: "tooltipAppRailSettings"),
                            active: settingsOpen, action: onOpenSettings) { InkuIcon(name: .railSettings) }

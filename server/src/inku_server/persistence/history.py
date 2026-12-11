@@ -621,23 +621,60 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
                 min_item_count, include_item_id=include_item_id if min_item_count > 1 else None,
                 model_filter=model_filter,
             )
-            page = groups[offset:offset + limit]
-            representatives = self._items(session, actor, [group.member_ids[0] for group in page], include_svg)
-            representative_by_id = {item["id"]: item for item in representatives}
-            listed = []
-            for group in page:
-                representative = representative_by_id.get(group.member_ids[0])
-                if representative is None:
-                    continue
-                listed.append({
-                    "key": group.key,
-                    "representative": representative,
-                    "item_count": len(group.member_ids),
-                    "starred_count": group.starred_count,
-                    "for_revision_count": group.for_revision_count,
-                    "latest_at": group.latest_at,
-                })
-            return listed, len(groups)
+            return self._listed(session, actor, groups[offset:offset + limit], include_svg), len(groups)
+
+    def list_description_groups_at_anchor(
+        self,
+        user_id: str,
+        anchor_item_id: str,
+        offset: int = 0,
+        limit: int = 12,
+        trashed: bool = False,
+        query_text: str = "",
+        starred: bool = False,
+        for_revision: bool = False,
+        for_share: bool = False,
+        min_item_count: int = 1,
+        include_svg: bool = True,
+        model_filter: ModelFilter | None = None,
+    ) -> tuple[list[dict], int, int]:
+        """One page of groups, moved to the anchor's group when it is listed.
+
+        The groups are built once, so the position, the total and the page
+        come from the same rows. The anchor's group is listed under
+        min_item_count; when the anchor is not among the groups, offset stays.
+        Returns the page, the total and the offset used.
+        """
+        actor = self.actor_of_fn(user_id)
+        with self.session_factory() as session:
+            groups = self._groups(
+                session, actor, trashed, query_text, starred, for_revision, for_share,
+                min_item_count, include_item_id=anchor_item_id if min_item_count > 1 else None,
+                model_filter=model_filter,
+            )
+            offset = next(
+                (position for position, group in enumerate(groups) if anchor_item_id in group.member_ids),
+                offset,
+            )
+            return self._listed(session, actor, groups[offset:offset + limit], include_svg), len(groups), offset
+
+    def _listed(self, session, actor, page: list[_DescriptionGroup], include_svg: bool) -> list[dict]:
+        representatives = self._items(session, actor, [group.member_ids[0] for group in page], include_svg)
+        representative_by_id = {item["id"]: item for item in representatives}
+        listed = []
+        for group in page:
+            representative = representative_by_id.get(group.member_ids[0])
+            if representative is None:
+                continue
+            listed.append({
+                "key": group.key,
+                "representative": representative,
+                "item_count": len(group.member_ids),
+                "starred_count": group.starred_count,
+                "for_revision_count": group.for_revision_count,
+                "latest_at": group.latest_at,
+            })
+        return listed
 
     def list_description_group_items(
         self,

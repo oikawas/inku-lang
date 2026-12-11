@@ -20,7 +20,10 @@ def test_persistence_history_owns_description_reader_and_db_delegates(
     with pytest.raises(FrozenInstanceError):
         reader(None, None, None, None, None).session_factory = None
 
-    for name in ("list_description_groups", "list_description_group_items", "description_group_position"):
+    for name in (
+        "list_description_groups", "list_description_groups_at_anchor", "list_description_group_items",
+        "description_group_position",
+    ):
         facade = ast.parse(inspect.getsource(getattr(db, name))).body[0]
         assert isinstance(facade, ast.FunctionDef)
         assert len(facade.body) == 1 and isinstance(facade.body[0], ast.Return)
@@ -51,10 +54,12 @@ def test_persistence_history_owns_description_reader_and_db_delegates(
         monkeypatch.setattr(db, name, dependency)
 
     assert db.list_description_groups("user", 1, 2, True, "q", True, True, True, 3) == "sentinel"
+    assert db.list_description_groups_at_anchor("user", "item", 1, 2, True, "q", True, True, True, 3) == "sentinel"
     assert db.list_description_group_items("user", "dg1:key", 4, 5, True, "q", True, True, True) == "sentinel"
     assert db.description_group_position("user", "item", True, "q", True, True, True, 2) == "sentinel"
     assert calls == [
         (dependencies, "list_description_groups", ("user", 1, 2, True, "q", True, True, True, 3, True)),
+        (dependencies, "list_description_groups_at_anchor", ("user", "item", 1, 2, True, "q", True, True, True, 3, True)),
         (dependencies, "list_description_group_items", ("user", "dg1:key", 4, 5, True, "q", True, True, True, True)),
         (dependencies, "description_group_position", ("user", "item", True, "q", True, True, True, 2)),
     ]
@@ -141,6 +146,8 @@ def test_description_reader_propagates_dependency_exceptions() -> None:
     )
     with pytest.raises(ActorError, match="actor failed"):
         service.list_description_groups("user")
+    with pytest.raises(ActorError, match="actor failed"):
+        service.list_description_groups_at_anchor("user", "item")
     with pytest.raises(ActorError, match="actor failed"):
         service.list_description_group_items("user", "dg1:key")
     with pytest.raises(ActorError, match="actor failed"):

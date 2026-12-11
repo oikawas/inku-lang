@@ -1,5 +1,5 @@
 {
-	"about": "Screen captures used by the help. One entry per platform and screen: the app version it was shot on, the languages shot, the pages that show it, the capture script's step, and the alternative text. The picture is captures/<platform>/<screen>.<lang>.png. A screen without an entry is shown as text only.",
+	"about": "Screen captures used by the help. One entry per platform and screen: the app version it was shot on (and its build, a string of digits, where the version alone does not name it, as on macOS), the languages shot, the pages that show it, the capture script's step, and the alternative text. The picture is captures/<platform>/<screen>.<lang>.png. A screen without an entry is shown as text only.",
 	"captures": [
 		{
 			"platform": "web",

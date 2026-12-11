@@ -22,10 +22,10 @@ macOSの版情報・概念説明・用語表・作者情報は、画面上部の
 
 ## macOS版の導入
 
-配布版は[GitHub Releases](https://github.com/oikawas/inku-lang/releases)の`Inku-macOS-<版>.dmg`です。同じ場所の`.sha256`と照合してから開いてください。
+配布版は[GitHub Releases](https://github.com/oikawas/inku-lang/releases)のmacOS版のリリース（タグ`macos-v<版>`）の`Inku-macOS-<版>.dmg`です。同じ場所の`SHA256SUMS`と、両方を置いたフォルダで照合してから開いてください。`SHA256SUMS`には第三者通知のファイルも載っており、`--ignore-missing`はダウンロードしていないファイルを飛ばします。
 
 ```sh
-shasum -a 256 Inku-macOS-1.0.0.dmg
+shasum -a 256 --ignore-missing -c SHA256SUMS
 ```
 
 dmgを開き、Inkuを「アプリケーション」へドラッグします。macOS 15以降のApple SiliconとIntelで動くUniversalアプリで、Developer IDで署名し、Appleの公証を受けています。Intel実機とmacOS 15実機での動作は未確認です。

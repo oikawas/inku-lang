@@ -10,13 +10,18 @@
 //   src/help.js                   the one small script every page loads (defer, no dependencies)
 //   captures/captures.json        the ledger of screen captures (empty until the screens are shot)
 //   web/src/lib/icons/inkuIconShapes.ts   the inku logo (rail-logo-inku), read as the app draws it
+//   the app's screen words: web/src/lib/i18n, android/.../strings.xml, apple/.../*.strings,
+//   apple/Sources/InkuUI/Resources/ui-reference.json and apple/Sources/InkuUI/ServerTips.swift
 //
 // Body text names a screen word by its i18n key, {{ui:web:<key>}}, and the build writes the word
 // the app shows in that language as a framed chip, <span class="ui">; a key that is missing, or
 // whose value is not a plain string, stops the build, and so does a chip written inside 「」 or
 // ** (the chip is the mark; a second mark around it is not written). {{ui:"<words>"}} is the same
 // chip with the words written out: for a screen word no Web i18n key holds (a page that core
-// serves, a provider's name, the seal on a card) and for the platform-neutral shared/ sections. {{capture:<screen>}} on a line of its own becomes the screen's picture when the
+// serves, a provider's name, the seal on a card) and for the platform-neutral shared/ sections.
+// {{ui:apple:<key>}} is read the way the Apple app reads its words: a .strings key (the app's
+// Japanese sentence), or a Web i18n key the app shows from ui-reference.json through webCopy
+// (apple/Sources/InkuUI/ServerTips.swift). {{capture:<screen>}} on a line of its own becomes the screen's picture when the
 // ledger has it, and nothing when it does not. The picture is a link to #<screen>, an overlay that
 // help.css shows with :target over a dark backdrop at the picture's own size; the backdrop and the
 // close button link back to the picture, and the browser's Back closes it too; the ledger's alt is
@@ -241,6 +246,105 @@ export function parseAppleStrings(text) {
 	return out;
 }
 
+export const APPLE_REFERENCE = 'apple/Sources/InkuUI/Resources/ui-reference.json';
+export const APPLE_SERVER_TIPS = 'apple/Sources/InkuUI/ServerTips.swift';
+
+/** The string literals of `static let <name>: <type> = [ ... ]` in a Swift file: a Set or Array of
+ *  strings, or a [String: String] dictionary read as [key, value] pairs. Anything else in the
+ *  literal stops the build, so a change in its form is not read wrongly. */
+export function readSwiftStringCollection(text, name, where) {
+	const m = text.match(new RegExp(`static let ${name}: ([^=\\n]+)= \\[`));
+	if (!m) fail(where, `${name} is not found as "static let ${name}: ... = [" (the help build reads it to show the words the app shows)`);
+	const isDictionary = /^\[\s*String\s*:\s*String\s*\]\s*$/.test(m[1]);
+	const items = [];
+	let colons = 0;
+	let i = m.index + m[0].length;
+	while (i < text.length) {
+		const c = text[i];
+		if (c === '"') {
+			let j = i + 1;
+			while (j < text.length && text[j] !== '"' && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
+			if (text[j] !== '"') fail(where, `${name}: a string does not end on its line`);
+			const literal = text.slice(i, j + 1);
+			if (/\\[^"\\nt]/.test(literal)) fail(where, `${name}: the escape in ${literal} is not read by the help build`);
+			items.push(JSON.parse(literal));
+			i = j + 1;
+		} else if (c === ']') {
+			if (!isDictionary) return items;
+			if (items.length % 2 || colons !== items.length / 2) fail(where, `${name}: expected "key": "value" pairs`);
+			const pairs = [];
+			for (let k = 0; k < items.length; k += 2) pairs.push([items[k], items[k + 1]]);
+			return pairs;
+		} else if (c === ':' && isDictionary) {
+			colons++;
+			i++;
+		} else if (c === ',' || /\s/.test(c)) i++;
+		else if (text.startsWith('//', i)) i = text.indexOf('\n', i) < 0 ? text.length : text.indexOf('\n', i);
+		else fail(where, `${name}: holds something other than string literals (${JSON.stringify(text.slice(i, i + 20))})`);
+	}
+	fail(where, `${name}: the literal does not end`);
+}
+
+const graphemes = (() => {
+	const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
+	return (s) => [...segmenter.segment(s)].length;
+})();
+
+/**
+ * What the Apple app shows for its Web copy, read the way the app reads it (ServerTips.swift):
+ * `webCopy(key, fallback)` shows `ServerTips.text(key)`, which is nil for `excludedKeys`, the
+ * native sentence for `adaptedKeys` and otherwise ui-reference.json's `copy.<lang>.texts[key]`.
+ * In English, `InkuLocalization.string` shows `ServerTips.localizedCopy` (the Web's English for a
+ * Japanese sentence the Web copy holds once) before the .strings value.
+ */
+export function makeAppleWebCopy(referenceText, serverTipsText) {
+	let reference;
+	try {
+		reference = JSON.parse(referenceText);
+	} catch (error) {
+		fail(APPLE_REFERENCE, error.message);
+	}
+	const copy = reference?.copy;
+	if (!copy?.ja?.texts || !copy?.en?.texts) fail(APPLE_REFERENCE, 'expected copy.ja.texts and copy.en.texts');
+	const excluded = new Set(readSwiftStringCollection(serverTipsText, 'excludedKeys', APPLE_SERVER_TIPS));
+	const adapted = new Map(readSwiftStringCollection(serverTipsText, 'adaptedKeys', APPLE_SERVER_TIPS));
+	const sharedLabels = new Set(readSwiftStringCollection(serverTipsText, 'sharedLabels', APPLE_SERVER_TIPS));
+	// ServerTips.englishCopy
+	const japanese = copy.ja.texts;
+	const english = copy.en.texts;
+	const groups = new Map();
+	for (const [key, value] of Object.entries(japanese)) {
+		if (excluded.has(key) || adapted.has(key) || !value) continue;
+		if (graphemes(value) < 8 && !sharedLabels.has(value)) continue;
+		if (!groups.has(value)) groups.set(value, []);
+		groups.get(value).push(key);
+	}
+	const englishCopy = new Map();
+	for (const [value, keys] of groups) {
+		const values = new Set(keys.filter((k) => Object.hasOwn(english, k)).map((k) => english[k]));
+		if (values.size === 1) englishCopy.set(value, [...values][0]);
+	}
+	const localized = (lang) => copy[lang] ?? copy.ja;
+	return {
+		/** Whether the key names Web copy (a plain text, or a text that takes arguments). */
+		has: (key) => Object.hasOwn(japanese, key) || Object.hasOwn(copy.ja.dynamicTexts ?? {}, key) || (copy.ja.dynamicKeys ?? []).includes(key),
+		/** { value } or { error }, or { adapted: <the native sentence to look up in .strings> }. */
+		text(key, lang) {
+			const c = localized(lang);
+			if (excluded.has(key)) return { error: `the app shows its own words for it (excludedKeys in ${APPLE_SERVER_TIPS}); name its .strings key instead` };
+			if (adapted.has(key)) return { adapted: adapted.get(key) };
+			if (Object.hasOwn(c.texts, key)) {
+				if (/%(\d+\$)?(@|l{0,2}[duxf]|s)/.test(c.texts[key])) return { error: 'the value takes arguments' };
+				return { value: c.texts[key] };
+			}
+			if (Object.hasOwn(c.dynamicTexts ?? {}, key) || (c.dynamicKeys ?? []).includes(key)) return { error: 'the value takes arguments (a function in the Web copy)' };
+			return null;
+		},
+		/** ServerTips.localizedCopy: the English the app shows for a Japanese sentence, when it has one. */
+		englishFor: (sentence) => englishCopy.get(sentence)
+	};
+}
+
 export function makeUiResolver(root = REPO_ROOT) {
 	const cache = new Map();
 	const once = (name, load) => {
@@ -280,9 +384,19 @@ export function makeUiResolver(root = REPO_ROOT) {
 							.sort()
 							.map((f) => ({ name: `${dir}/${f}`, table: parseAppleStrings(fs.readFileSync(path.join(abs, f), 'utf8')) }));
 					})
-				)
+				),
+				webCopy: once(APPLE_REFERENCE, () => makeAppleWebCopy(readRel(APPLE_REFERENCE), readRel(APPLE_SERVER_TIPS)))
 			};
 		}
+	};
+	/** A .strings key (the app's Japanese sentence) as the app shows it in `lang`. */
+	const appleStrings = (s, key, lang, where) => {
+		const found = s.tables.filter((t) => t.table.has(key));
+		const values = new Set(found.map((t) => JSON.stringify(t.table.get(key))));
+		if (values.size > 1) fail(where, `{{ui:apple:${key}}} has different values in ${found.map((t) => t.name).join(', ')}`);
+		const hit = found[0]?.table.get(key);
+		const shared = lang === 'en' ? s.webCopy.englishFor(key) : undefined;
+		return shared !== undefined ? { value: shared } : hit;
 	};
 	return function resolve(platform, key, lang, where) {
 		const source = sources[platform];
@@ -290,10 +404,21 @@ export function makeUiResolver(root = REPO_ROOT) {
 		const s = source(lang);
 		let hit;
 		if (platform === 'apple') {
-			const found = s.tables.filter((t) => t.table.has(key));
-			const values = new Set(found.map((t) => JSON.stringify(t.table.get(key))));
-			if (values.size > 1) fail(where, `{{ui:apple:${key}}} has different values in ${found.map((t) => t.name).join(', ')}`);
-			hit = found[0]?.table.get(key);
+			// A key is either a .strings key (a Japanese sentence) or a Web i18n key the app reads from
+			// ui-reference.json with webCopy("key", ...); a key that is both would be ambiguous.
+			const inStrings = sources.apple('ja').tables.some((t) => t.table.has(key)) || s.tables.some((t) => t.table.has(key));
+			if (inStrings && s.webCopy.has(key)) fail(where, `{{ui:apple:${key}}} is both a .strings key and a Web copy key in ${APPLE_REFERENCE}`);
+			if (inStrings) hit = appleStrings(s, key, lang, where);
+			else {
+				hit = s.webCopy.text(key, lang);
+				if (hit?.error) fail(where, `{{ui:apple:${key}}} in ${APPLE_REFERENCE} cannot be used: ${hit.error}`);
+				if (hit?.adapted !== undefined) {
+					const native = appleStrings(s, hit.adapted, lang, where);
+					// InkuLocalization.string falls back to the sentence itself.
+					hit = native ?? { value: hit.adapted };
+				}
+			}
+			if (!hit) fail(where, `{{ui:apple:${key}}} is not in ${s.name} or ${APPLE_REFERENCE}`);
 		} else {
 			hit = s.table.get(key);
 			if (!hit && s.fallback?.get(key)?.translatable === false) hit = s.fallback.get(key);
@@ -528,7 +653,7 @@ function renderBlocks(lines, ctx, line0) {
 /** Renders one section file. The file opens with exactly one "## " heading; the rest use ### and ####.
  *  A line {{include:<folder>/<name>}} puts a shared fragment (a file without a "## " heading, in the
  *  same language) at that place, so a platform's section can carry text every platform shares. */
-export function renderSection(text, { file, id, lang, ui, capture, asset, assetHref, readInclude, version }) {
+export function renderSection(text, { file, id, lang, ui, capture, asset, assetHref, readInclude, version, versionFor = 'web' }) {
 	const headings = [];
 	const anchors = [];
 	const captures = [];
@@ -536,6 +661,7 @@ export function renderSection(text, { file, id, lang, ui, capture, asset, assetH
 	let sub = 0;
 	const withVersion = (body, where) => {
 		if (!body.includes('{{version}}')) return body;
+		if (versionFor !== 'web') fail(where, `{{version}} is the Web release (web/APP_VERSION); the ${versionFor} page does not use it`);
 		if (!version) fail(where, '{{version}} needs the app version (web/APP_VERSION)');
 		return body.replaceAll('{{version}}', version);
 	};
@@ -685,6 +811,8 @@ export function loadLedger(helpDir = HELP_DIR) {
 		if (seen.has(`${c.platform}/${c.screen}`)) fail(w, 'appears twice');
 		seen.add(`${c.platform}/${c.screen}`);
 		if (typeof c.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(c.version)) fail(w, 'version is the app version the screen was shot on, like 2.15.600');
+		// The build number, for an app whose version alone does not name the build (macOS: 1.1.675 / Build 696).
+		if (c.build !== undefined && (typeof c.build !== 'string' || !/^\d+$/.test(c.build))) fail(w, 'build, when given, is the build number the screen was shot on, like "696"');
 		if (!Array.isArray(c.langs) || !c.langs.length || c.langs.some((l) => !LANGS.includes(l))) fail(w, `langs lists ${LANGS.join(' and/or ')}`);
 		for (const l of LANGS) if (c.alt !== undefined && c.langs.includes(l) && typeof c.alt?.[l] !== 'string') fail(w, `alt.${l} is missing`);
 	}
@@ -698,6 +826,14 @@ const compareVersions = (a, b) => {
 	return 0;
 };
 
+/** A screen's version as "<version>" or "<version>+<build>"; sorted by the version, then the build. */
+const shotKey = (entry) => (entry.build === undefined ? entry.version : `${entry.version}+${entry.build}`);
+const compareShots = (a, b) => {
+	const [va, ba] = a.split('+');
+	const [vb, bb] = b.split('+');
+	return compareVersions(va, vb) || Number(ba ?? -1) - Number(bb ?? -1);
+};
+
 // ── HTML ────────────────────────────────────────────────────────────────────────────────────
 
 const CHROME = {
@@ -709,7 +845,8 @@ const CHROME = {
 		close: '閉じる',
 		top: '先頭へ',
 		chips: '画面の語は、アプリの表示のまま<span class="ui">このような札</span>で書く。',
-		screens: (lo, hi) => (lo === hi ? `v${lo} の画面` : `v${lo}〜v${hi} の画面`),
+		shot: (version, build) => (build === undefined ? `v${version}` : `v${version} / Build ${build}`),
+		screens: (lo, hi) => (lo === hi ? `${lo} の画面` : `${lo}〜${hi} の画面`),
 		source: 'このページの元',
 		edit: 'GitHub の docs/help'
 	},
@@ -721,7 +858,8 @@ const CHROME = {
 		close: 'Close',
 		top: 'Back to top',
 		chips: 'Words on the screen are written as the app shows them, <span class="ui">like this</span>.',
-		screens: (lo, hi) => (lo === hi ? `Screens from v${lo}` : `Screens from v${lo} to v${hi}`),
+		shot: (version, build) => (build === undefined ? `v${version}` : `v${version} / Build ${build}`),
+		screens: (lo, hi) => (lo === hi ? `Screens from ${lo}` : `Screens from ${lo} to ${hi}`),
 		source: 'Source of this page',
 		edit: 'docs/help on GitHub'
 	}
@@ -791,8 +929,9 @@ const twoDigits = (k) => String(k + 1).padStart(2, '0');
 function pageHtml({ lang, page, otherLang, sections, versions, logo }) {
 	const c = CHROME[lang];
 	const title = page.title[lang];
-	const sorted = [...versions].sort(compareVersions);
-	const versionLine = sorted.length ? `<p class="screens-version">${esc(c.screens(sorted[0], sorted[sorted.length - 1]))}</p>` : '';
+	const sorted = [...versions].sort(compareShots);
+	const label = (key) => c.shot(...key.split('+'));
+	const versionLine = sorted.length ? `<p class="screens-version">${esc(c.screens(label(sorted[0]), label(sorted[sorted.length - 1])))}</p>` : '';
 	const en = lang === 'en' ? '' : ' lang="en"';
 	const toc = sections
 		.map((s, k) => `<li><a href="#${s.id}"><span class="nav-num" aria-hidden="true">${twoDigits(k)}</span><span>${s.headings[0].html}</span></a></li>`)
@@ -907,7 +1046,9 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 					id: section.split('/')[1],
 					lang,
 					ui,
-					version,
+					// {{version}} is the Web release; another platform's page has its own releases.
+					version: page.platform === 'web' ? version : null,
+					versionFor: page.platform,
 					asset(src, where) {
 						const abs = path.join(helpDir, src);
 						if (!fs.existsSync(abs)) fail(where, `the image docs/help/${src} is missing`);
@@ -926,7 +1067,7 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 						const abs = path.join(helpDir, out);
 						if (!fs.existsSync(abs)) fail(where, `captures.json lists ${page.platform}/${name} in ${lang} but docs/help/${out} is missing`);
 						files.set(out, { copy: abs });
-						versions.add(entry.version);
+						versions.add(shotKey(entry));
 						const alt = entry.alt?.[lang] ?? name;
 						const n = (shownIds.get(name) ?? 0) + 1;
 						shownIds.set(name, n);
@@ -943,7 +1084,7 @@ export function render({ root = REPO_ROOT, helpDir = HELP_DIR, ledger = loadLedg
 			const otherLang = LANGS.find((l) => l !== lang);
 			const out = `${lang}/${page.id}.html`;
 			files.set(out, pageHtml({ lang, page, otherLang, sections, versions, logo }));
-			rendered.push({ page: page.id, platform: page.platform, lang, out, sections, versions: [...versions] });
+			rendered.push({ page: page.id, platform: page.platform, lang, out, sections, versions: [...new Set([...versions].map((v) => v.split('+')[0]))] });
 		}
 	}
 	files.set('index.html', indexHtml(platforms, pages, logo));

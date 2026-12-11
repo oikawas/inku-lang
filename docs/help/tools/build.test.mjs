@@ -18,7 +18,9 @@ import {
 	sectionFile,
 	readAppVersion,
 	readLogoShape,
-	LOGO_SOURCE
+	LOGO_SOURCE,
+	APPLE_REFERENCE,
+	readSwiftStringCollection
 } from './build.mjs';
 
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `inku-help-${name}-`));
@@ -526,4 +528,201 @@ test('{{ui:"<words>"}} is the same chip with the words written out, for words no
 		const en = file.replace(`${path.sep}ja${path.sep}`, `${path.sep}en${path.sep}`);
 		assert.equal(chips(file), chips(en), path.relative(SRC, file));
 	}
+});
+
+/** A repository root with only the Apple screen words: .strings, ui-reference.json and ServerTips.swift. */
+function appleRoot(name, { serverTips } = {}) {
+	const root = tmp(name);
+	const write = (rel, text) => {
+		fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+		fs.writeFileSync(path.join(root, rel), text);
+	};
+	const strings = (pairs) => Object.entries(pairs).map(([k, v]) => `"${k}" = "${v}";`).join('\n');
+	write(
+		'apple/Sources/InkuUI/Resources/Localization/ja.lproj/Localizable.strings',
+		`/* the app's sentences */\n${strings({ 続きから描く: '続きから描く', モデル一覧を更新: 'モデル一覧を更新', 合計: '合計', 保存: '保存', 'このMacに保存します。': 'このMacに保存します。', 'Y軸 %@px': 'Y軸 %@px' })}`
+	);
+	write(
+		'apple/Sources/InkuUI/Resources/Localization/en.lproj/Localizable.strings',
+		strings({ 続きから描く: 'Continue painting', モデル一覧を更新: 'Refresh model list', 合計: 'Sum', 保存: 'Keep', 'このMacに保存します。': 'Saved on this Mac.', 'Y軸 %@px': 'Y %@px' })
+	);
+	write('apple/Resources/iOS/Localization/ja.lproj/InfoPlist.strings', strings({ NSCameraUsageDescription: '撮った写真から描きます。' }));
+	write('apple/Resources/iOS/Localization/en.lproj/InfoPlist.strings', strings({ NSCameraUsageDescription: 'Draws from a photo.' }));
+	const copy = (lang, texts, dynamicTexts) => ({ texts, dynamicTexts, dynamicKeys: Object.keys(dynamicTexts) });
+	write(
+		APPLE_REFERENCE,
+		JSON.stringify({
+			schema: 'inku.apple-ui-reference.v1',
+			copy: {
+				ja: copy(
+					'ja',
+					{ settingsButton: '設定', settingsModelRefresh: 'モデル一覧を更新', totalLabel: '合計', saveButton: '保存', settingsServerHint: 'サーバーの設定です。', settingsModelsHint: 'モデルを管理します。', pluginNote: 'プラグイン %@ は無効です。' },
+					{ imageFolderRun: '描く（%@ 枚）' }
+				),
+				en: copy(
+					'en',
+					{ settingsButton: 'Settings', settingsModelRefresh: 'Refresh models', totalLabel: 'Total', saveButton: 'Save', settingsServerHint: 'Server settings.', settingsModelsHint: 'Manages models.', pluginNote: 'Plugin %@ is off.' },
+					{ imageFolderRun: 'Paint (%@)' }
+				)
+			}
+		})
+	);
+	write(
+		'apple/Sources/InkuUI/ServerTips.swift',
+		serverTips ??
+			[
+				'public enum ServerTips {',
+				'    private static let excludedKeys: Set<String> = [',
+				'        "settingsServerHint", // a server control',
+				'    ]',
+				'    private static let adaptedKeys: [String: String] = [',
+				'        "settingsModelsHint": "このMacに保存します。",',
+				'    ]',
+				'    private static let sharedLabels: Set<String> = [',
+				'        "指示書を編集", "合計",',
+				'    ]',
+				'}'
+			].join('\n')
+	);
+	return root;
+}
+
+test('{{ui:apple:<key>}} reads a .strings sentence, or a Web copy key from ui-reference.json, as the app does', () => {
+	const ui = makeUiResolver(appleRoot('apple-words'));
+	// A .strings key: the app's own sentence.
+	assert.equal(ui('apple', '続きから描く', 'ja', 'x'), '続きから描く');
+	assert.equal(ui('apple', '続きから描く', 'en', 'x'), 'Continue painting');
+	assert.equal(ui('apple', 'NSCameraUsageDescription', 'en', 'x'), 'Draws from a photo.');
+	// A Web copy key the app shows with webCopy("key", ...): ui-reference.json's texts.
+	assert.equal(ui('apple', 'settingsButton', 'ja', 'x'), '設定');
+	assert.equal(ui('apple', 'settingsButton', 'en', 'x'), 'Settings');
+	// In English, a sentence the Web copy holds once shows the Web's English (ServerTips.localizedCopy):
+	// 8 characters or more, or one of sharedLabels; a short word keeps its .strings English.
+	assert.equal(ui('apple', 'モデル一覧を更新', 'en', 'x'), 'Refresh models');
+	assert.equal(ui('apple', '合計', 'en', 'x'), 'Total');
+	assert.equal(ui('apple', '保存', 'en', 'x'), 'Keep');
+	// adaptedKeys: the app shows its own sentence for the key.
+	assert.equal(ui('apple', 'settingsModelsHint', 'ja', 'x'), 'このMacに保存します。');
+	assert.equal(ui('apple', 'settingsModelsHint', 'en', 'x'), 'Saved on this Mac.');
+	// Not usable: excludedKeys, values with arguments in either source, and a missing key.
+	for (const [key, pattern] of [
+		['settingsServerHint', /shows its own words for it \(excludedKeys/],
+		['pluginNote', /ui-reference\.json cannot be used: the value takes arguments/],
+		['imageFolderRun', /ui-reference\.json cannot be used: the value takes arguments \(a function/],
+		['Y軸 %@px', /Localization\/ja\.lproj.* cannot be used: the value takes arguments/],
+		['存在しない語の鍵', /is not in apple\/.*\.lproj or apple\/Sources\/InkuUI\/Resources\/ui-reference\.json/]
+	])
+		assert.throws(() => ui('apple', key, 'ja', 'x.md'), (e) => e instanceof HelpError && pattern.test(e.message), key);
+});
+
+test('{{ui:apple:<key>}} stops on a key in both sources, and on a ServerTips.swift it cannot read', () => {
+	const both = appleRoot('apple-both');
+	const file = path.join(both, APPLE_REFERENCE);
+	const ref = JSON.parse(fs.readFileSync(file, 'utf8'));
+	ref.copy.ja.texts['続きから描く'] = '続きから描く';
+	ref.copy.en.texts['続きから描く'] = 'Continue';
+	fs.writeFileSync(file, JSON.stringify(ref));
+	assert.throws(() => makeUiResolver(both)('apple', '続きから描く', 'ja', 'x'), /both a \.strings key and a Web copy key/);
+	const broken = appleRoot('apple-tips', { serverTips: 'public enum ServerTips {}' });
+	assert.throws(() => makeUiResolver(broken)('apple', 'settingsButton', 'ja', 'x'), /excludedKeys is not found/);
+	assert.throws(() => readSwiftStringCollection('static let xs: Set<String> = [\n  "a", other,\n]', 'xs', 'f'), /other than string literals/);
+	assert.deepEqual(readSwiftStringCollection('static let m: [String: String] = [\n  "a": "b", // note\n  "c": "d",\n]', 'm', 'f'), [['a', 'b'], ['c', 'd']]);
+});
+
+test('the real Apple sources resolve both kinds of key, as ui-reference.json and the .strings hold them', () => {
+	const ui = makeUiResolver(REPO_ROOT);
+	const ref = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, APPLE_REFERENCE), 'utf8'));
+	for (const lang of LANGS) {
+		assert.equal(ui('apple', 'settingsButton', lang, 'x'), ref.copy[lang].texts.settingsButton);
+		assert.equal(ui('apple', 'submitBtn', lang, 'x'), ref.copy[lang].texts.submitBtn);
+	}
+	assert.throws(() => ui('apple', 'settingsDbVacuumResult', 'ja', 'x'), /takes arguments/);
+	assert.throws(() => ui('apple', 'noSuchKeyAnywhere', 'en', 'x'), /is not in apple/);
+	// The help is rebuilt when the words it reads from the Apple app change.
+	const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/help-pages.yml'), 'utf8');
+	for (const rel of [APPLE_REFERENCE, 'apple/Sources/InkuUI/ServerTips.swift']) assert.ok(workflow.includes(`- "${rel}"`), rel);
+	// The Web image builds the same pages, so its build stage keeps the Apple files at their places.
+	const dockerfile = fs.readFileSync(path.join(REPO_ROOT, 'web/Dockerfile'), 'utf8');
+	for (const rel of ['apple/Sources/InkuUI/Resources/Localization', 'apple/Resources/iOS/Localization', APPLE_REFERENCE, 'apple/Sources/InkuUI/ServerTips.swift'])
+		assert.ok(dockerfile.includes(`\nCOPY ${rel} /repo/${rel}\n`), `web/Dockerfile: ${rel}`);
+});
+
+/** A copy of the help with a ready macOS page of one section that shows the home screen. */
+function helpWithMacPage(name, captures) {
+	const helpDir = tmp(name);
+	fs.cpSync(HELP_DIR, helpDir, { recursive: true });
+	const yml = path.join(helpDir, 'src/pages.yml');
+	const page = [
+		'  - id: macos',
+		'    platform: macos',
+		'    title:',
+		'      ja: macOS 版',
+		'      en: macOS',
+		'    eyebrow:',
+		'      ja: macOS',
+		'      en: macOS',
+		'    lead:',
+		'      ja: 導入の手順。',
+		'      en: How to set it up.',
+		'    flow:',
+		'      ja:',
+		'        - 描く',
+		'      en:',
+		'        - Paint',
+		'    sections:',
+		'      - section: macos/start',
+		'        eyebrow: Start',
+		''
+	].join('\n');
+	const text = fs.readFileSync(yml, 'utf8').replace('  - id: macos\n    status: soon', '  - id: macos\n    status: ready');
+	fs.writeFileSync(yml, `${text}${page}`);
+	for (const [lang, body] of [['ja', '## 始める\n\n{{ui:apple:settingsButton}}を開く。\n\n{{capture:home}}\n'], ['en', '## Start\n\nOpen {{ui:apple:settingsButton}}.\n\n{{capture:home}}\n']]) {
+		fs.mkdirSync(path.join(helpDir, `src/macos/${lang}`), { recursive: true });
+		fs.writeFileSync(path.join(helpDir, `src/macos/${lang}/start.md`), body);
+	}
+	fs.mkdirSync(path.join(helpDir, 'captures/macos'), { recursive: true });
+	for (const c of captures) for (const l of c.langs) fs.writeFileSync(path.join(helpDir, `captures/macos/${c.screen}.${l}.png`), pngHeader(1320, 880));
+	const ledger = JSON.parse(fs.readFileSync(path.join(helpDir, 'captures/captures.json'), 'utf8'));
+	ledger.captures.push(...captures.map((c) => ({ platform: 'macos', pages: ['macos'], procedure: c.screen, ...c })));
+	fs.writeFileSync(path.join(helpDir, 'captures/captures.json'), JSON.stringify(ledger));
+	return helpDir;
+}
+
+test('a macOS page shows its pictures with the macOS version and build they were shot on', () => {
+	const helpDir = helpWithMacPage('mac', [
+		{ screen: 'home', version: '1.1.675', build: '696', langs: ['ja', 'en'], alt: { ja: '制作の画面', en: 'The drawing screen' } },
+		{ screen: 'settings', version: '1.1.676', build: '697', langs: ['ja'], alt: { ja: '設定' } }
+	]);
+	const out = tmp('mac-out');
+	const result = build({ outDir: out, helpDir });
+	const ja = fs.readFileSync(path.join(out, 'ja/macos.html'), 'utf8');
+	const en = fs.readFileSync(path.join(out, 'en/macos.html'), 'utf8');
+	assert.match(ja, /<img src="\.\.\/captures\/macos\/home\.ja\.png" alt="制作の画面" width="1320" height="880"/);
+	// Only the pictures the page shows count; the Web page keeps its own line.
+	assert.match(ja, /<p class="screens-version">v1\.1\.675 \/ Build 696 の画面<\/p>/);
+	assert.match(en, /<p class="screens-version">Screens from v1\.1\.675 \/ Build 696<\/p>/);
+	assert.match(ja, /<span class="ui">設定<\/span>を開く。/);
+	assert.match(en, /Open <span class="ui">Settings<\/span>\./);
+	assert.deepEqual(result.rendered.find((r) => r.page === 'macos' && r.lang === 'ja').versions, ['1.1.675']);
+	const web = fs.readFileSync(path.join(out, 'ja/web.html'), 'utf8');
+	assert.match(web, /<p class="screens-version">v2\.15\.\d+(〜v2\.15\.\d+)? の画面<\/p>/);
+	assert.ok(fs.existsSync(path.join(out, 'captures/macos/home.en.png')));
+	assert.match(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), /href="ja\/macos\.html"/);
+
+	// Two builds on the page: the line spans them, sorted by version and then build.
+	for (const lang of LANGS) {
+		const file = path.join(helpDir, `src/macos/${lang}/start.md`);
+		fs.writeFileSync(file, `${fs.readFileSync(file, 'utf8')}\n{{capture:settings}}\n`);
+	}
+	const { files } = render({ helpDir });
+	assert.match(files.get('ja/macos.html'), /<p class="screens-version">v1\.1\.675 \/ Build 696〜v1\.1\.676 \/ Build 697 の画面<\/p>/);
+	assert.match(files.get('en/macos.html'), /<p class="screens-version">Screens from v1\.1\.675 \/ Build 696<\/p>/);
+});
+
+test('the ledger takes a build only as digits, and {{version}} stays on the Web page', () => {
+	const bad = helpWithMacPage('mac-bad', [{ screen: 'home', version: '1.1.675', build: 696, langs: ['ja', 'en'], alt: { ja: 'a', en: 'a' } }]);
+	assert.throws(() => render({ helpDir: bad }), /\(macos\/home\): build, when given, is the build number/);
+	const helpDir = helpWithMacPage('mac-version', []);
+	fs.writeFileSync(path.join(helpDir, 'src/macos/ja/start.md'), '## 始める\n\nv{{version}} を入れる。\n');
+	assert.throws(() => render({ helpDir }), /\{\{version\}\} is the Web release \(web\/APP_VERSION\); the macos page does not use it/);
 });

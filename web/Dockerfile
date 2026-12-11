@@ -8,14 +8,19 @@
 # platform, which is where the node binary that actually ships comes from.
 #
 # `npm run build` first builds the user help (docs/help) into static/help, and the help build
-# reads the screen words from web/src/lib/i18n. So the build stage keeps web/ and docs/help at
-# their places in the repository: /repo/web and /repo/docs/help.
+# reads the screen words from web/src/lib/i18n, and for the macOS page from the Apple app's
+# .strings, ui-reference.json and ServerTips.swift. So the build stage keeps web/, docs/help and
+# those Apple files at their places in the repository: /repo/web, /repo/docs/help, /repo/apple/...
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
 WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
 COPY docs/help /repo/docs/help
+COPY apple/Sources/InkuUI/Resources/Localization /repo/apple/Sources/InkuUI/Resources/Localization
+COPY apple/Resources/iOS/Localization /repo/apple/Resources/iOS/Localization
+COPY apple/Sources/InkuUI/Resources/ui-reference.json /repo/apple/Sources/InkuUI/Resources/ui-reference.json
+COPY apple/Sources/InkuUI/ServerTips.swift /repo/apple/Sources/InkuUI/ServerTips.swift
 RUN npm run build \
     && node scripts/verify-license-notices.mjs
 

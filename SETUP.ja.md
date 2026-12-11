@@ -34,11 +34,11 @@ macOS アプリは Rust の共有コアを同梱したスタンドアロンア�
 
 ### インストールと初回起動
 
-1. [GitHub Releases](https://github.com/oikawas/inku-lang/releases) から最新の `Inku-macOS-<版>.dmg` と、同じ場所にある `.sha256` ファイルをダウンロードします。
-2. ターミナルでハッシュを照合します（ファイル名はダウンロードした版に合わせてください）。
+1. [GitHub Releases](https://github.com/oikawas/inku-lang/releases) で最新の macOS 版のリリース（タグが `macos-v` で始まるもの）を開き、`Inku-macOS-<版>.dmg` と `SHA256SUMS` を同じフォルダへダウンロードします。
+2. そのフォルダでターミナルからハッシュを照合します。`SHA256SUMS` には第三者ライセンス通知のファイルも載っています。`--ignore-missing` はダウンロードしていないファイルを飛ばします。`Inku-macOS-<版>.dmg: OK` と出れば一致です。
 
 ```sh
-shasum -a 256 Inku-macOS-1.0.0.dmg
+shasum -a 256 --ignore-missing -c SHA256SUMS
 ```
 
 3. `.dmg` を開き、`Inku.app` を「アプリケーション」フォルダへドラッグしてコピーします。

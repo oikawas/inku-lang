@@ -34,11 +34,11 @@ The macOS app bundles the shared Rust core as a standalone desktop application. 
 
 ### Install and First Launch
 
-1. Download the latest `Inku-macOS-<version>.dmg` and its matching `.sha256` file from [GitHub Releases](https://github.com/oikawas/inku-lang/releases).
-2. Verify the checksum in Terminal (adjust the filename to the version you downloaded):
+1. On [GitHub Releases](https://github.com/oikawas/inku-lang/releases), open the latest macOS release (its tag starts with `macos-v`) and download `Inku-macOS-<version>.dmg` and `SHA256SUMS` into the same folder.
+2. Verify the checksum in Terminal, in that folder. `SHA256SUMS` also lists the third-party notices file; `--ignore-missing` skips the files you did not download. It prints `Inku-macOS-<version>.dmg: OK`.
 
 ```sh
-shasum -a 256 Inku-macOS-1.0.0.dmg
+shasum -a 256 --ignore-missing -c SHA256SUMS
 ```
 
 3. Open the `.dmg` and drag `Inku.app` into your `Applications` folder.

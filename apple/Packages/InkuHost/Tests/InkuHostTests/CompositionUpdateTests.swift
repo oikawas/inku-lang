@@ -133,6 +133,33 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(batched[edit.id]?.own?["answer"]["form"].string, "bands")
     }
 
+    /// A broken saved context costs only its own work the record: a `description_ddl` that is not an object gives none,
+    /// and an acknowledgement naming another work is passed over for the work's imported context.
+    func testBrokenSavedContextLeavesOnlyThatWorkWithoutARecord() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-broken-context-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("works.sqlite")
+        let db = try InkuDatabase(url: url), host = PipelineHost(database: db)
+        let grid: ExactJSON = .object(["answer": .object(["form": .string("grid")])])
+        let good = try await saved(db, id: "good", nodeID: "g", composition: grid)
+        let broken = try await saved(db, id: "broken", nodeID: "b", composition: grid)
+        let moved = try await saved(db, id: "moved", nodeID: "m", composition: grid)
+        var handle: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        let sql = """
+            UPDATE effect_acknowledgements SET acknowledgement = CAST(json_set(CAST(acknowledgement AS TEXT), '$.performance.description_ddl', 'words') AS BLOB) WHERE execution_id = 'broken';
+            INSERT INTO imported_performance_contexts(work_id, context) SELECT 'moved_0', CAST(json_set(json_extract(CAST(acknowledgement AS TEXT), '$.performance'), '$.description_ddl.composition.answer.form', 'bands') AS BLOB) FROM effect_acknowledgements WHERE execution_id = 'moved';
+            UPDATE effect_acknowledgements SET acknowledgement = CAST(json_set(CAST(acknowledgement AS TEXT), '$.work_id', 'other_0') AS BLOB) WHERE execution_id = 'moved';
+            """
+        XCTAssertEqual(sqlite3_exec(handle, sql, nil, nil, nil), SQLITE_OK)
+        let records = try await host.compositionRecords(works: [good, broken, moved])
+        XCTAssertEqual(records[good.id]?.own?["answer"]["form"].string, "grid")
+        XCTAssertNotNil(records[broken.id])
+        XCTAssertNil(records[broken.id]?.own)
+        XCTAssertEqual(records[moved.id]?.own?["answer"]["form"].string, "bands")
+    }
+
     /// A description draw takes no image record from its parent (the Server's `start`), whatever its kind.
     func testDescriptionDrawTakesNoInheritedImage() throws {
         let inherit: ExactJSON = .object(["image_ddl": .object(["schema": .string("x")]), "image_provenance": .string("photo")])

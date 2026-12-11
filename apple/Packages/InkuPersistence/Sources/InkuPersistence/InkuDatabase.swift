@@ -341,45 +341,30 @@ public actor InkuDatabase {
     /// A page's ancestry and authoring records from one read snapshot, sharing common ancestors.
     public func compositionNodes(starts: [String], unlinkedWorkIDs: [String]) throws -> (nodes: [String: CompositionStoredNode], unlinked: [String: Data]) {
         try queue.read { db in
-            var result: [String: CompositionStoredNode] = [:]
+            var walked: [String: (node: LineageNode, edge: LineageEdge?, ddl: String?, readable: Bool)] = [:]
             var missing = Set<String>()
-            func descriptionDDL(_ workID: String) throws -> Data? {
-                guard let context = try Self.performanceContext(workID: workID, in: db) else { return nil }
-                let json = try String.fetchOne(db, sql: """
-                    WITH record AS (
-                        SELECT json_object('performance', json(CAST(? AS TEXT))) AS document
-                    )
-                    SELECT json_extract(document, '$.performance.description_ddl') FROM record
-                    WHERE json_type(document, '$.performance.description_ddl') = 'object'
-                      AND json_extract(document, '$.performance.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
-                      AND json_type(document, '$.performance.config') = 'object'
-                      AND json_type(document, '$.performance.render') = 'object'
-                      AND json_type(document, '$.performance.authority.authority') = 'text'
-                      AND json_type(document, '$.performance.authority.origin') = 'text'
-                      AND json_type(document, '$.performance.authority.revision') = 'text'
-                    """, arguments: [context])
-                return json.map { Data($0.utf8) }
-            }
             for start in Set(starts) {
                 var current: String? = start
                 var seen = Set<String>()
-                while let id = current, seen.insert(id).inserted, result[id] == nil, !missing.contains(id) {
+                while let id = current, seen.insert(id).inserted, walked[id] == nil, !missing.contains(id) {
                     guard let node = try LineageNode.fetchOne(db, key: id) else { missing.insert(id); break }
                     let edge = try LineageEdge.fetchOne(db, sql: "SELECT * FROM lineage_edges WHERE child_node_id = ?", arguments: [id])
-                    var ddl: String?, readable = false, description: Data?
-                    if let workID = node.historyID {
-                        if let row = try Row.fetchOne(db, sql: "SELECT ddl, trashed FROM history WHERE id = ?", arguments: [workID]) {
-                            ddl = row["ddl"]; readable = (row["trashed"] as Bool? == false) && node.state == "active"
-                        }
-                        description = try descriptionDDL(workID)
+                    var ddl: String?, readable = false
+                    if let workID = node.historyID,
+                       let row = try Row.fetchOne(db, sql: "SELECT ddl, trashed FROM history WHERE id = ?", arguments: [workID]) {
+                        ddl = row["ddl"]; readable = (row["trashed"] as Bool? == false) && node.state == "active"
                     }
-                    result[id] = CompositionStoredNode(node: node, edge: edge, ddl: ddl, readable: readable, descriptionDDL: description)
+                    walked[id] = (node, edge, ddl, readable)
                     current = edge?.parentNodeID
                 }
             }
-            var unlinked: [String: Data] = [:]
-            for id in Set(unlinkedWorkIDs) { unlinked[id] = try descriptionDDL(id) }
-            return (result, unlinked)
+            let unlinkedIDs = Set(unlinkedWorkIDs)
+            let descriptions = try Self.descriptionDDLs(workIDs: walked.values.compactMap(\.node.historyID) + unlinkedIDs, in: db)
+            let nodes = walked.mapValues { row in
+                CompositionStoredNode(node: row.node, edge: row.edge, ddl: row.ddl, readable: row.readable,
+                                      descriptionDDL: row.node.historyID.flatMap { descriptions[$0] })
+            }
+            return (nodes, descriptions.filter { unlinkedIDs.contains($0.key) })
         }
     }
 
@@ -1253,22 +1238,76 @@ public actor InkuDatabase {
     }
 
     static func performanceContext(workID: String, in db: Database) throws -> Data? {
-        if let separator = workID.lastIndex(of: "_"), separator != workID.startIndex {
-            let sequence = workID[workID.index(after: separator)...]
-            if !sequence.isEmpty, sequence.utf8.allSatisfy({ (48...57).contains($0) }),
-               let text = try String.fetchOne(db, sql: """
-                    SELECT json_extract(document, '$.performance')
-                    FROM (SELECT CASE WHEN json_valid(CAST(acknowledgement AS TEXT))
-                        THEN CAST(acknowledgement AS TEXT) END AS document FROM effect_acknowledgements
-                        WHERE execution_id = ? AND effect_id = ?)
-                    WHERE json_extract(document, '$.work_id') = ? AND json_type(document, '$.performance') = 'object'
-                    """, arguments: [String(workID[..<separator]), "save-render:" + sequence, workID]) {
-                return try SavedContextBodies.read(Data(text.utf8), workID: workID,
-                    executionID: String(workID[..<separator]), effectID: "save-render:" + sequence, in: db)
-            }
+        if let location = saveLocation(workID: workID),
+           let text = try String.fetchOne(db, sql: """
+                SELECT json_extract(document, '$.performance')
+                FROM (SELECT CASE WHEN json_valid(CAST(acknowledgement AS TEXT))
+                    THEN CAST(acknowledgement AS TEXT) END AS document FROM effect_acknowledgements
+                    WHERE execution_id = ? AND effect_id = ?)
+                WHERE json_extract(document, '$.work_id') = ? AND json_type(document, '$.performance') = 'object'
+                """, arguments: [location.executionID, location.effectID, workID]) {
+            return try SavedContextBodies.read(Data(text.utf8), workID: workID,
+                executionID: location.executionID, effectID: location.effectID, in: db)
         }
         guard let bytes = try Data.fetchOne(db, sql: "SELECT context FROM imported_performance_contexts WHERE work_id = ?", arguments: [workID]) else { return nil }
         return try SavedContextBodies.read(bytes, workID: workID, executionID: nil, effectID: nil, in: db)
+    }
+
+    /// The save acknowledgement a work id names: the execution before its last `_`, and `save-render:` with the
+    /// sequence after it (digits only).
+    private static func saveLocation(workID: String) -> (executionID: String, effectID: String)? {
+        guard let separator = workID.lastIndex(of: "_"), separator != workID.startIndex else { return nil }
+        let sequence = workID[workID.index(after: separator)...]
+        guard !sequence.isEmpty, sequence.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return (String(workID[..<separator]), "save-render:" + sequence)
+    }
+
+    /// Fields of each work's saved context, found as `performanceContext` finds it (an acknowledgement naming the
+    /// work, otherwise its imported context) and read in place. Definition bodies are not joined: they hold only
+    /// `config.definitions`, so a stored (v2) context is neither expanded nor checked here, and a context that is not
+    /// JSON, or fails `condition`, gives that work no row instead of failing the read.
+    private static func savedContextFields(workIDs: [String], fields: String, condition: String,
+                                           in db: Database) throws -> [Row] {
+        let ids = Array(Set(workIDs))
+        var rows: [Row] = []
+        for start in stride(from: 0, to: ids.count, by: 250) {
+            let chunk = ids[start..<min(ids.count, start + 250)]
+            let values = chunk.map { _ in "(?, ?, ?)" }.joined(separator: ",")
+            let arguments = chunk.flatMap { id -> [(any DatabaseValueConvertible)?] in
+                let location = saveLocation(workID: id)
+                return [id, location?.executionID, location?.effectID]
+            }
+            rows += try Row.fetchAll(db, sql: """
+                WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
+                contexts AS (
+                    SELECT wanted.work_id, COALESCE(
+                        CASE WHEN json_valid(CAST(a.acknowledgement AS TEXT)) THEN CASE
+                            WHEN json_extract(CAST(a.acknowledgement AS TEXT), '$.work_id') = wanted.work_id
+                             AND json_type(CAST(a.acknowledgement AS TEXT), '$.performance') = 'object'
+                            THEN json_extract(CAST(a.acknowledgement AS TEXT), '$.performance') END END,
+                        CASE WHEN json_valid(CAST(imported.context AS TEXT)) THEN CAST(imported.context AS TEXT) END) AS context
+                    FROM wanted LEFT JOIN effect_acknowledgements a
+                    ON a.execution_id = wanted.execution_id AND a.effect_id = wanted.effect_id
+                    LEFT JOIN imported_performance_contexts imported ON imported.work_id = wanted.work_id
+                )
+                SELECT work_id, \(fields) FROM contexts WHERE context IS NOT NULL AND \(condition)
+                """, arguments: StatementArguments(arguments))
+        }
+        return rows
+    }
+
+    /// Each work's `description_ddl`, under the checks the complete context's reading applied.
+    private static func descriptionDDLs(workIDs: [String], in db: Database) throws -> [String: Data] {
+        let rows = try savedContextFields(workIDs: workIDs, fields: "json_extract(context, '$.description_ddl') AS description_ddl", condition: """
+            json_type(context, '$.description_ddl') = 'object'
+            AND json_extract(context, '$.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
+            AND json_type(context, '$.config') = 'object'
+            AND json_type(context, '$.render') = 'object'
+            AND json_type(context, '$.authority.authority') = 'text'
+            AND json_type(context, '$.authority.origin') = 'text'
+            AND json_type(context, '$.authority.revision') = 'text'
+            """, in: db)
+        return Dictionary(rows.map { ($0["work_id"], Data(($0["description_ddl"] as String).utf8)) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Project menu eligibility without transferring each complete saved document.

@@ -1,5 +1,19 @@
-//! The S2a rules (PLAN §6.5): `ground.drone`, `ground.tooth`, `motif.points`
-//! and the extra layers of `form.min_layers`.
+//! The rules of PLAN §6.5, one function for each rule id.
+//!
+//! S2a: `ground.drone`, `ground.tooth`, `motif.points` and the extra layers
+//! of `form.min_layers` (here). S2b: the figures of the shapes
+//! ([`motif`]), the surfaces ([`texture`]), the arrangement, rhythm, fade,
+//! articulation and motion ([`arrange`]) and the processes ([`process`]).
+//!
+//! Most rules make or change a [`Pattern`]: the notes of one period of a
+//! layer, positions in samples from the period's start. [`expand`] writes a
+//! pattern out over the loop as the layer's events, so every rule that works
+//! on one period keeps the layer periodic (PLAN §6.2).
+
+pub mod arrange;
+pub mod motif;
+pub mod process;
+pub mod texture;
 
 use inku_onpu::{
     Event, Layer, LayerOrigin, LayerRole, Motion, MotionShape, MotionTarget, Procedural,
@@ -15,14 +29,117 @@ pub const FREE_CYCLES: [u32; 8] = [7, 9, 11, 13, 16, 17, 19, 23];
 pub const MINIMUM_NOTE_SAMPLES: u64 = 960;
 
 /// What every rule reads.
+#[derive(Clone, Debug)]
 pub struct RuleContext {
     pub seed: u64,
     pub length: u64,
     /// The number of scale degrees in an octave.
     pub degrees: i32,
+    pub beat_samples: u64,
+    pub beats_per_bar: u64,
+    pub bars: u64,
+    /// The scale's degrees above the tonic, 1/100 cents.
+    pub scale_cents_x100: Vec<i32>,
 }
 
-fn origin(instruction: Option<&MaterialInstruction>, rule: &str) -> LayerOrigin {
+impl RuleContext {
+    #[must_use]
+    pub fn bar_samples(&self) -> u64 {
+        self.beat_samples * self.beats_per_bar
+    }
+
+    /// The bars of a beat-grid period of about `wanted` bars: the largest
+    /// divisor of the loop's bars that is `wanted` or less, so k = bars /
+    /// period divides the bars (PLAN §6.2 rule 6).
+    #[must_use]
+    pub fn grid_period_bars(&self, wanted: u64) -> u64 {
+        (1..=wanted.max(1))
+            .rev()
+            .find(|period| self.bars.is_multiple_of(*period))
+            .unwrap_or(1)
+    }
+
+    /// k of a beat-grid period of `period_bars` bars.
+    #[must_use]
+    pub fn grid_cycles(&self, period_bars: u64) -> u32 {
+        u32::try_from(self.bars / period_bars.max(1))
+            .unwrap_or(1)
+            .max(1)
+    }
+
+    /// The pitch of a degree above the tonic, 1/100 cents.
+    #[must_use]
+    pub fn cents_x100(&self, degree: i32) -> i64 {
+        let steps = self.degrees.max(1);
+        let index = degree.rem_euclid(steps) as usize;
+        i64::from(self.scale_cents_x100.get(index).copied().unwrap_or(0))
+            + 120_000 * i64::from(degree.div_euclid(steps))
+    }
+
+    /// The highest degree an instruction's figure keeps (an octave and a
+    /// half above the tonic); a figure above it moves down by octaves.
+    #[must_use]
+    pub fn ceiling(&self) -> i32 {
+        self.degrees + self.degrees / 2
+    }
+
+    /// The degrees a position `y` (0 top, 1 bottom) moves a figure:
+    /// `round((0.5 − y)·2n)`, two octaves over the canvas's height.
+    #[must_use]
+    pub fn y_degrees(&self, y: f64) -> i32 {
+        ((0.5 - y) * 2.0 * f64::from(self.degrees)).round() as i32
+    }
+}
+
+/// One note of a pattern: `at` and `dur` in samples from the period's start.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    pub at: f64,
+    pub dur: f64,
+    pub degree: i32,
+    pub detune_cents_x100: i32,
+    /// 0..=1000.
+    pub velocity_milli: f64,
+    /// The mark (index into the instruction's marks) the note was read from.
+    pub mark: Option<usize>,
+}
+
+/// The notes of one period of a layer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pattern {
+    pub rule: String,
+    pub role: LayerRole,
+    pub voice_id: String,
+    /// k of L/k.
+    pub cycles: u32,
+    /// On the beat grid: the first period starts at the loop's start. Off
+    /// it, a free layer starts at a drawn offset.
+    pub grid: bool,
+    pub notes: Vec<Note>,
+    pub motion: Option<Motion>,
+}
+
+impl Pattern {
+    #[must_use]
+    pub fn period(&self, context: &RuleContext) -> f64 {
+        context.length as f64 / f64::from(self.cycles.max(1))
+    }
+}
+
+/// What an instruction's figure starts from.
+#[derive(Clone, Debug)]
+pub struct MotifBase {
+    pub voice_id: String,
+    /// The instruction's centre degree (colour and thinness).
+    pub center: i32,
+    pub intensity_milli: u32,
+    /// k of a free layer of this instruction.
+    pub free_cycles: u32,
+    /// Grid steps in a bar of four beats (`density.*`: 8, 16 or 32).
+    pub subdivision: u32,
+}
+
+pub(crate) fn origin(instruction: Option<&MaterialInstruction>, rule: &str) -> LayerOrigin {
     LayerOrigin {
         instruction_index: instruction.map(|instruction| instruction.index),
         chunk: instruction.and_then(|instruction| instruction.chunk),
@@ -32,6 +149,112 @@ fn origin(instruction: Option<&MaterialInstruction>, rule: &str) -> LayerOrigin 
 
 fn degree(value: i64) -> i16 {
     value.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16
+}
+
+/// `x`, `y` and the size `s = min(size / 0.25 short side, 1)` of a mark.
+#[must_use]
+pub fn mark_values(mark: &MaterialMark) -> (f64, f64, f64) {
+    (
+        f64::from(mark.x_q) / 1024.0,
+        f64::from(mark.y_q) / 1024.0,
+        (f64::from(mark.size_q) / 1024.0 / 0.25).min(1.0),
+    )
+}
+
+/// `(400 + 600s)·intensity`, the strength of a mark of size `s`.
+#[must_use]
+pub fn mark_velocity(s: f64, intensity_milli: u32) -> f64 {
+    (400.0 + 600.0 * s) * f64::from(intensity_milli) / 1000.0
+}
+
+/// The mean position and size of an instruction's marks.
+#[must_use]
+pub fn mean_mark(instruction: &MaterialInstruction) -> (f64, f64, f64) {
+    if instruction.marks.is_empty() {
+        return (0.5, 0.5, 0.0);
+    }
+    let count = instruction.marks.len() as f64;
+    let (x, y, s) = instruction
+        .marks
+        .iter()
+        .map(mark_values)
+        .fold((0.0, 0.0, 0.0), |(x, y, s), (a, b, c)| {
+            (x + a, y + b, s + c)
+        });
+    (x / count, y / count, s / count)
+}
+
+/// `at` wrapped into `[0, period)`.
+#[must_use]
+pub fn wrap(at: f64, period: f64) -> f64 {
+    let wrapped = at % period;
+    if wrapped < 0.0 {
+        wrapped + period
+    } else {
+        wrapped
+    }
+}
+
+/// Writes a pattern out over the loop as a layer: each note in each of the
+/// `cycles` periods, at `offset + j·P + at` (offset 0 on the beat grid, a
+/// drawn share of P off it). A figure above [`RuleContext::ceiling`] moves
+/// down by whole octaves first, keeping its shape.
+#[must_use]
+pub fn expand(
+    context: &RuleContext,
+    instruction: Option<&MaterialInstruction>,
+    pattern: &Pattern,
+) -> Layer {
+    let length = context.length as f64;
+    let period = pattern.period(context);
+    let offset = match (pattern.grid, instruction) {
+        (false, Some(instruction)) => {
+            hash01(i64::from(instruction.index), context.seed, "onpu:offset") * period
+        }
+        _ => 0.0,
+    };
+    let n = context.degrees.max(1);
+    let highest = pattern.notes.iter().map(|note| note.degree).max();
+    let shift = match highest {
+        Some(highest) if highest > context.ceiling() => {
+            -n * (highest - context.ceiling() + n - 1).div_euclid(n)
+        }
+        _ => 0,
+    };
+    let mut events = Vec::with_capacity(pattern.notes.len() * pattern.cycles as usize);
+    for repeat in 0..pattern.cycles {
+        for note in &pattern.notes {
+            let at = (offset + f64::from(repeat) * period + note.at).round() as u64
+                % context.length.max(1);
+            let dur = note
+                .dur
+                .round()
+                .clamp(MINIMUM_NOTE_SAMPLES as f64, period.floor().min(length))
+                as u64;
+            events.push(Event {
+                at,
+                dur,
+                degree: degree(i64::from(note.degree) + i64::from(shift)),
+                detune_cents_x100: note.detune_cents_x100,
+                velocity_milli: note.velocity_milli.round().clamp(0.0, 1000.0) as u16,
+            });
+        }
+    }
+    events.sort_by_key(|event| (event.at, event.degree, event.detune_cents_x100));
+    Layer {
+        id: 0,
+        origin: origin(instruction, &pattern.rule),
+        role: pattern.role,
+        voice_id: pattern.voice_id.clone(),
+        cycles_per_loop: pattern.cycles,
+        window: [0, context.length],
+        window_fade_samples: 0,
+        gain_cdb: 0,
+        pan_milli: 0,
+        events,
+        motion: pattern.motion.clone(),
+        procedural: None,
+    }
 }
 
 /// `ground.drone`: one note two octaves below the tonic for the whole loop,
@@ -89,108 +312,44 @@ pub fn ground_tooth(context: &RuleContext, gain_cdb: i16) -> Layer {
     }
 }
 
-/// One `motif.points` layer's choices.
-#[derive(Clone, Copy, Debug)]
-pub struct Motif<'a> {
-    pub voice_id: &'a str,
-    /// The instruction's centre degree (colour and thinness).
-    pub center: i32,
-    pub intensity_milli: u32,
-    /// k of L/k.
-    pub cycles: u32,
-    /// Whole octaves added to every note.
-    pub octave: i32,
-    pub rule: &'a str,
-}
-
-/// `x`, `y` and the size `s = min(size / 0.25 short side, 1)` of a mark.
-fn mark_values(mark: &MaterialMark) -> (f64, f64, f64) {
-    (
-        f64::from(mark.x_q) / 1024.0,
-        f64::from(mark.y_q) / 1024.0,
-        (f64::from(mark.size_q) / 1024.0 / 0.25).min(1.0),
-    )
-}
-
-/// `motif.points` (S2a's provisional figure for every shape): each mark is a
-/// note in each of the layer's `cycles` periods, at `offset + x·P`, the
-/// degree `center + round((0.5 − y)·2n)`, as long as `P·(0.1 + 0.8s)` and
-/// as strong as `(400 + 600s)·intensity`. `octave` raises every note by
-/// whole octaves (the `form.min_layers` copies).
+/// `motif.points` (the point's figure; S2a's figure for every shape): each
+/// mark is a note at `x·P`, the degree `center + round((0.5 − y)·2n)`, as
+/// long as `P·(0.1 + 0.8s)` and as strong as `(400 + 600s)·intensity`.
 #[must_use]
 pub fn motif_points(
     context: &RuleContext,
     instruction: &MaterialInstruction,
-    motif: &Motif<'_>,
-) -> Layer {
-    let Motif {
-        voice_id,
-        center,
-        intensity_milli,
-        cycles,
-        octave,
-        rule,
-    } = *motif;
-    let length = context.length as f64;
-    let period = length / f64::from(cycles);
-    let offset = hash01(i64::from(instruction.index), context.seed, "onpu:offset") * period;
-    let n = f64::from(context.degrees);
-    let mut events = Vec::with_capacity(instruction.marks.len() * cycles as usize);
-    for repeat in 0..cycles {
-        for mark in &instruction.marks {
+    base: &MotifBase,
+) -> Pattern {
+    let cycles = base.free_cycles;
+    let period = context.length as f64 / f64::from(cycles);
+    let notes = instruction
+        .marks
+        .iter()
+        .enumerate()
+        .map(|(index, mark)| {
             let (x, y, s) = mark_values(mark);
-            let at =
-                (offset + f64::from(repeat) * period + x * period).round() as u64 % context.length;
-            let dur = (period * (0.1 + 0.8 * s))
-                .round()
-                .clamp(MINIMUM_NOTE_SAMPLES as f64, period.floor()) as u64;
-            let velocity = ((400.0 + 600.0 * s) * f64::from(intensity_milli) / 1000.0).round();
-            events.push(Event {
-                at,
-                dur,
-                degree: degree(
-                    i64::from(center)
-                        + ((0.5 - y) * 2.0 * n).round() as i64
-                        + i64::from(octave) * i64::from(context.degrees),
-                ),
+            Note {
+                at: x * period,
+                dur: (period * (0.1 + 0.8 * s))
+                    .round()
+                    .clamp(MINIMUM_NOTE_SAMPLES as f64, period.floor()),
+                degree: base.center + context.y_degrees(y),
                 detune_cents_x100: 0,
-                velocity_milli: velocity.clamp(0.0, 1000.0) as u16,
-            });
-        }
-    }
-    events.sort_by_key(|event| (event.at, event.degree));
-    Layer {
-        id: 0,
-        origin: origin(Some(instruction), rule),
+                velocity_milli: mark_velocity(s, base.intensity_milli).clamp(0.0, 1000.0),
+                mark: Some(index),
+            }
+        })
+        .collect();
+    Pattern {
+        rule: "motif.points".into(),
         role: LayerRole::Melody,
-        voice_id: voice_id.into(),
-        cycles_per_loop: cycles,
-        window: [0, context.length],
-        window_fade_samples: 0,
-        gain_cdb: 0,
-        pan_milli: 0,
-        events,
+        voice_id: base.voice_id.clone(),
+        cycles,
+        grid: false,
+        notes,
         motion: None,
-        procedural: None,
     }
-}
-
-/// `form.min_layers` ①: a surface held as a pad, one note in each quarter.
-#[must_use]
-pub fn surface_layer(
-    context: &RuleContext,
-    instruction: &MaterialInstruction,
-    center: i32,
-    intensity_milli: u32,
-) -> Layer {
-    held_layer(
-        context,
-        instruction,
-        center,
-        4,
-        (intensity_milli * 3 / 4) as u16,
-        "form.min_layers.surface",
-    )
 }
 
 /// `form.min_layers` ②: a filled shape held, an octave below, in two halves.
@@ -200,66 +359,52 @@ pub fn sustain_layer(
     instruction: &MaterialInstruction,
     center: i32,
 ) -> Layer {
-    held_layer(
+    let pattern = held_pattern(
         context,
-        instruction,
         center - context.degrees,
         2,
-        500,
+        500.0,
         "form.min_layers.sustain",
-    )
+    );
+    expand(context, Some(instruction), &pattern)
 }
 
-fn held_layer(
+/// A pad held for 9/10 of each of `cycles` periods (`texture.pad` and the
+/// filled shape of `form.min_layers`).
+#[must_use]
+pub fn held_pattern(
     context: &RuleContext,
-    instruction: &MaterialInstruction,
     center: i32,
     cycles: u32,
-    velocity_milli: u16,
+    velocity_milli: f64,
     rule: &str,
-) -> Layer {
-    let period = context.length / u64::from(cycles);
-    Layer {
-        id: 0,
-        origin: origin(Some(instruction), rule),
+) -> Pattern {
+    let period = (context.length / u64::from(cycles.max(1))) as f64;
+    Pattern {
+        rule: rule.into(),
         role: LayerRole::Texture,
         voice_id: "pad.slow".into(),
-        cycles_per_loop: cycles,
-        window: [0, context.length],
-        window_fade_samples: 0,
-        gain_cdb: 0,
-        pan_milli: 0,
-        events: (0..u64::from(cycles))
-            .map(|repeat| Event {
-                at: repeat * period,
-                dur: period * 9 / 10,
-                degree: degree(i64::from(center)),
-                detune_cents_x100: 0,
-                velocity_milli,
-            })
-            .collect(),
+        cycles,
+        grid: true,
+        notes: vec![Note {
+            at: 0.0,
+            dur: (period * 9.0 / 10.0).floor(),
+            degree: center,
+            detune_cents_x100: 0,
+            velocity_milli,
+            mark: None,
+        }],
         motion: None,
-        procedural: None,
     }
 }
 
-/// The pitch motion of a varied instruction (`form.min_layers` ③), or `None`
-/// for a quality without a shape.
-#[must_use]
-pub fn pitch_motion(depth_cents: u32, cycles: u32, shape: &str) -> Option<Motion> {
-    let shape = match shape {
-        "Sine" => MotionShape::Sine,
-        "Smooth" => MotionShape::Smooth,
-        "Pink" => MotionShape::Pink,
-        "Jitter" => MotionShape::Jitter,
-        _ => return None,
-    };
-    Some(Motion {
-        target: MotionTarget::Pitch,
-        shape,
-        depth_milli: 1000,
-        depth_cents_x100: (depth_cents * 100).min(u32::from(u16::MAX)) as u16,
-        cycles_per_loop: cycles.max(1),
-        phase_milli: 0,
-    })
+/// The motion shape a mapping name stands for (`Sine`, `Smooth`, `Pink`, `Jitter`).
+pub(crate) fn motion_shape(shape: &str) -> Option<MotionShape> {
+    match shape {
+        "Sine" => Some(MotionShape::Sine),
+        "Smooth" => Some(MotionShape::Smooth),
+        "Pink" => Some(MotionShape::Pink),
+        "Jitter" => Some(MotionShape::Jitter),
+        _ => None,
+    }
 }

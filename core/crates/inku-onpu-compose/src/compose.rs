@@ -1,8 +1,8 @@
-//! Material → Onpu with the S2a rules.
+//! Material → Onpu with the S2a and S2b rules.
 
 use inku_onpu::{
-    DecimalSeed, FormRecord, Layer, MAX_EVENTS, MAX_LAYERS, ONPU_ENGINE_VERSION, ONPU_SCHEMA, Onpu,
-    OnpuDiagnostic, Provenance, Space, Tuning,
+    DecimalSeed, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, ONPU_ENGINE_VERSION,
+    ONPU_SCHEMA, Onpu, OnpuDiagnostic, Provenance, Space, Tuning,
 };
 
 use crate::digest::material_digest;
@@ -11,9 +11,13 @@ use crate::form::{
     window,
 };
 use crate::material::{MaterialInstruction, OnpuMaterial};
+use crate::rules::arrange::arrange;
+use crate::rules::motif::{motif_cloud, motif_patterns};
+use crate::rules::process::{carve, hocket, process_reserved, process_restated, process_scraped};
+use crate::rules::texture::{Texture, WET_SEND_MILLI, texture};
 use crate::rules::{
-    FREE_CYCLES, Motif, RuleContext, ground_drone, ground_tooth, motif_points, pitch_motion,
-    surface_layer, sustain_layer,
+    FREE_CYCLES, MotifBase, Pattern, RuleContext, expand, ground_drone, ground_tooth,
+    sustain_layer, wrap,
 };
 use crate::select::{choose, light_pitch_hz, nearest_degree};
 use crate::tables::{MappingAsset, ScaleEntry};
@@ -24,6 +28,64 @@ use crate::{
 
 /// Layers besides the ground that `form.min_layers` makes sure of.
 pub const MINIMUM_LAYERS: usize = 4;
+/// The closest two onsets of an octave copy may come when it plays its
+/// figure faster (0.25 s); closer, the copy keeps the figure's period.
+pub const MINIMUM_COPY_GAP: f64 = 12_000.0;
+
+/// `form.min_layers` ④, round `round` (from 1): the figure one octave lower
+/// on odd rounds and two on even ones, at 2^round times its rate when the
+/// beat grid allows it and its onsets stay [`MINIMUM_COPY_GAP`] apart.
+/// Otherwise it keeps the figure's rate and follows it as a canon,
+/// `round/4` of a period later (on a beat for a beat-grid figure), so no two
+/// copies are the same.
+#[must_use]
+pub fn octave_copy(context: &RuleContext, pattern: &Pattern, round: u32) -> Pattern {
+    let mut copy = pattern.clone();
+    copy.rule = "form.min_layers.octave".into();
+    let factor = 1_u32 << round.min(8);
+    let faster = copy.cycles.saturating_mul(factor);
+    let period = context.length as f64 / f64::from(faster);
+    let mut onsets: Vec<f64> = copy
+        .notes
+        .iter()
+        .map(|note| note.at / f64::from(factor))
+        .collect();
+    onsets.sort_by(f64::total_cmp);
+    onsets.dedup();
+    let closest = onsets
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .chain(
+            onsets
+                .first()
+                .zip(onsets.last())
+                .map(|(first, last)| first + period - last),
+        )
+        .fold(f64::INFINITY, f64::min);
+    let fits_grid = !copy.grid || context.bars.is_multiple_of(u64::from(faster));
+    if fits_grid && closest >= MINIMUM_COPY_GAP {
+        copy.cycles = faster;
+        for note in &mut copy.notes {
+            note.at /= f64::from(factor);
+            note.dur /= f64::from(factor);
+        }
+    } else {
+        let period = copy.period(context);
+        let mut delay = period * f64::from(round % 4) / 4.0;
+        if copy.grid {
+            let beat = context.beat_samples as f64;
+            delay = (delay / beat).round() * beat;
+        }
+        for note in &mut copy.notes {
+            note.at = wrap(note.at + delay, period);
+        }
+    }
+    let octaves = if round % 2 == 1 { 1 } else { 2 };
+    for note in &mut copy.notes {
+        note.degree -= octaves * context.degrees;
+    }
+    copy
+}
 
 /// The instruction's centre degree: the scale degree nearest its colour's
 /// pitch (0 for an achromatic colour), plus its thinness in octaves.
@@ -47,7 +109,7 @@ fn center_degree(
     color + octave * degrees
 }
 
-/// PLAN §5 and §6.5 (S2a): the material → an Onpu.
+/// PLAN §5 and §6.5 (S2a, S2b): the material → an Onpu.
 pub fn onpu_from_material(
     material: &OnpuMaterial,
     mapping: &MappingAsset,
@@ -90,24 +152,16 @@ pub fn onpu_from_material(
         seed,
         length,
         degrees,
+        beat_samples: u64::from(cycle.beat_samples),
+        beats_per_bar: u64::from(cycle.beats_per_bar),
+        bars: u64::from(cycle.bars),
+        scale_cents_x100: scale
+            .degrees_cents
+            .iter()
+            .map(|cents| (cents * 100.0).round() as i32)
+            .collect(),
     };
 
-    // The layers of the instructions: motif.points, then form.min_layers.
-    let drawn: Vec<&MaterialInstruction> = material
-        .instructions
-        .iter()
-        .filter(|instruction| {
-            let reserved = instruction.geometry == "reserved";
-            if reserved {
-                diagnostics.push(OnpuDiagnostic {
-                    code: "rule_deferred".into(),
-                    layer: None,
-                    detail: format!("process.reserved:{}", instruction.index),
-                });
-            }
-            !reserved && !instruction.marks.is_empty()
-        })
-        .collect();
     let voice_of = |instruction: &MaterialInstruction| {
         mapping
             .weight_voice
@@ -122,149 +176,179 @@ pub fn onpu_from_material(
             .copied()
             .unwrap_or(800)
     };
-    let motifs: Vec<(&MaterialInstruction, Motif<'_>, String)> = drawn
-        .iter()
-        .enumerate()
-        .map(|(ordinal, instruction)| {
-            let motif = Motif {
-                voice_id: "",
-                center: center_degree(instruction, mapping, scale, choice.tonic_hz),
-                intensity_milli: intensity_of(instruction),
-                cycles: FREE_CYCLES[ordinal % FREE_CYCLES.len()],
-                octave: 0,
-                rule: "motif.points",
-            };
-            (*instruction, motif, voice_of(instruction))
-        })
-        .collect();
-    let mut layers: Vec<Layer> = motifs
-        .iter()
-        .map(|(instruction, motif, voice)| {
-            motif_points(
-                &context,
-                instruction,
-                &Motif {
-                    voice_id: voice,
-                    ..*motif
-                },
-            )
-        })
-        .collect();
 
-    // ① surfaces, ② filled shapes, ③ variations, ④ octave copies.
-    for (instruction, motif, _) in &motifs {
-        if layers.len() >= MINIMUM_LAYERS {
-            break;
+    // The parts: each part's layers share one window. First the figures of
+    // the instructions in order (a figure's echoes with it, a reserve's
+    // rest), then the surfaces, then what form.min_layers adds.
+    let mut parts: Vec<Vec<Layer>> = Vec::new();
+    let mut surfaces: Vec<Vec<Layer>> = Vec::new();
+    let mut figures: Vec<(&MaterialInstruction, MotifBase, Pattern)> = Vec::new();
+    let mut extra_send: u16 = 0;
+    let mut applied: Vec<String> = Vec::new();
+    let mut ordinal = 0;
+    for instruction in &material.instructions {
+        let voice = voice_of(instruction);
+        if instruction.geometry == "reserved" || instruction.process.as_deref() == Some("reserved")
+        {
+            parts.push(vec![process_reserved(&context, instruction, &voice)]);
+            continue;
         }
-        if instruction
+        if instruction.marks.is_empty() {
+            continue;
+        }
+        let base = MotifBase {
+            voice_id: voice,
+            center: center_degree(instruction, mapping, scale, choice.tonic_hz),
+            intensity_milli: intensity_of(instruction),
+            free_cycles: FREE_CYCLES[ordinal % FREE_CYCLES.len()],
+            subdivision: mapping
+                .density_subdivision
+                .get(instruction.density.as_deref().unwrap_or("none"))
+                .copied()
+                .unwrap_or(16),
+        };
+        ordinal += 1;
+        let mut part = Vec::new();
+        if instruction.primitive == "cloudform" {
+            part.push(motif_cloud(&context, instruction, &base));
+        } else {
+            let mut echoes = Vec::new();
+            for mut pattern in motif_patterns(&context, instruction, &base, &mut diagnostics) {
+                for id in arrange(&context, instruction, mapping, &mut pattern) {
+                    applied.push(format!("{id}:{}", instruction.index));
+                }
+                if instruction.process.as_deref() == Some("restated") {
+                    echoes.extend(process_restated(&context, &pattern));
+                }
+                part.push(expand(&context, Some(instruction), &pattern));
+                if figures
+                    .iter()
+                    .all(|(known, _, _)| known.index != instruction.index)
+                {
+                    figures.push((instruction, base.clone(), pattern));
+                }
+            }
+            part.extend(
+                echoes
+                    .iter()
+                    .map(|echo| expand(&context, Some(instruction), echo)),
+            );
+        }
+        parts.push(part);
+        if instruction.process.as_deref() == Some("scraped") {
+            diagnostics.push(process_scraped(instruction));
+        }
+        if let Some(depth) = &instruction.carve {
+            let cdb = mapping.carve_depth_cdb.get(depth).copied().unwrap_or(-600);
+            diagnostics.push(carve(instruction, depth, cdb));
+        }
+        if let Some(rule) = instruction
             .surface
             .as_ref()
-            .is_some_and(|surface| surface.texture != "none")
+            .and_then(|surface| mapping.texture_rule.get(&surface.texture))
+            .cloned()
+            .flatten()
         {
-            layers.push(surface_layer(
-                &context,
-                instruction,
-                motif.center,
-                motif.intensity_milli,
-            ));
+            if rule == "texture.pad_wet" {
+                extra_send = WET_SEND_MILLI;
+            }
+            match texture(&context, instruction, &base, &rule) {
+                Some(Texture::Pattern(pattern)) => {
+                    surfaces.push(vec![expand(&context, Some(instruction), &pattern)]);
+                }
+                Some(Texture::Layer(layer)) => surfaces.push(vec![layer]),
+                None => {}
+            }
         }
     }
-    for (instruction, motif, _) in &motifs {
-        if layers.len() >= MINIMUM_LAYERS {
+    parts.append(&mut surfaces);
+    if !applied.is_empty() {
+        diagnostics.push(OnpuDiagnostic {
+            code: "rules_applied".into(),
+            layer: None,
+            detail: applied.join(","),
+        });
+    }
+
+    // form.min_layers: ② filled shapes held, ④ the figures again an octave
+    // lower (one and two octaves in turn: lower rather than higher, to spare
+    // the ear), twice as often where the grid allows and the notes stay at
+    // least [`MINIMUM_COPY_GAP`] apart.
+    let sounding = |parts: &[Vec<Layer>]| {
+        parts
+            .iter()
+            .flatten()
+            .filter(|layer| layer.role != LayerRole::Rest)
+            .count()
+    };
+    for (instruction, base, _) in &figures {
+        if sounding(&parts) >= MINIMUM_LAYERS {
             break;
         }
         if instruction.filled {
-            layers.push(sustain_layer(&context, instruction, motif.center));
-        }
-    }
-    for (instruction, motif, voice) in &motifs {
-        if layers.len() >= MINIMUM_LAYERS {
-            break;
-        }
-        let Some(variation) = &instruction.variation else {
-            continue;
-        };
-        let depth = mapping
-            .variation
-            .depth_cents
-            .get(&variation.amplitude)
-            .copied();
-        let cycles = mapping
-            .variation
-            .cycles_per_loop
-            .get(&variation.frequency)
-            .copied();
-        let shape = mapping
-            .variation
-            .quality_shape
-            .get(&variation.quality)
-            .cloned()
-            .flatten();
-        if let (Some(depth), Some(cycles), Some(shape)) = (depth, cycles, shape)
-            && let Some(motion) = pitch_motion(depth, cycles, &shape)
-        {
-            let mut layer = motif_points(
-                &context,
-                instruction,
-                &Motif {
-                    voice_id: voice,
-                    rule: "form.min_layers.motion",
-                    ..*motif
-                },
-            );
-            layer.motion = Some(motion);
-            layers.push(layer);
+            parts.push(vec![sustain_layer(&context, instruction, base.center)]);
         }
     }
     let mut round = 1;
-    while layers.len() < MINIMUM_LAYERS && !motifs.is_empty() {
-        for (instruction, motif, voice) in &motifs {
-            if layers.len() >= MINIMUM_LAYERS {
+    while sounding(&parts) < MINIMUM_LAYERS && !figures.is_empty() {
+        for (instruction, _, pattern) in &figures {
+            if sounding(&parts) >= MINIMUM_LAYERS {
                 break;
             }
-            layers.push(motif_points(
+            parts.push(vec![expand(
                 &context,
-                instruction,
-                &Motif {
-                    voice_id: voice,
-                    cycles: motif.cycles << round,
-                    octave: round,
-                    rule: "form.min_layers.octave",
-                    ..*motif
-                },
-            ));
+                Some(instruction),
+                &octave_copy(&context, pattern, round),
+            )]);
         }
         round += 1;
     }
 
-    // Limits: whole trailing layers go (PLAN §5.1).
+    // Limits: whole trailing parts go (PLAN §5.1).
     let mut events = 0;
-    let mut kept = Vec::new();
-    for layer in layers {
-        if kept.len() + 2 >= MAX_LAYERS || events + layer.events.len() > MAX_EVENTS {
-            diagnostics.push(OnpuDiagnostic {
-                code: "layer_dropped_for_limit".into(),
-                layer: None,
-                detail: format!(
-                    "{}:{}",
-                    layer.origin.rule,
-                    layer.origin.instruction_index.unwrap_or(0)
-                ),
-            });
+    let mut layer_count = 0;
+    let mut kept: Vec<Vec<Layer>> = Vec::new();
+    for part in parts {
+        let part_events: usize = part.iter().map(|layer| layer.events.len()).sum();
+        if layer_count + part.len() + 2 > MAX_LAYERS - 1 || events + part_events > MAX_EVENTS {
+            for layer in &part {
+                diagnostics.push(OnpuDiagnostic {
+                    code: "layer_dropped_for_limit".into(),
+                    layer: None,
+                    detail: format!(
+                        "{}:{}",
+                        layer.origin.rule,
+                        layer.origin.instruction_index.unwrap_or(0)
+                    ),
+                });
+            }
             continue;
         }
-        events += layer.events.len();
-        kept.push(layer);
+        events += part_events;
+        layer_count += part.len();
+        kept.push(part);
     }
-    let mut layers = kept;
 
     // form.window and form.swell.
     let kind = form_kind(weights, material);
-    let count = layers.len();
+    let count = kept.len();
     let fade = u32::try_from(u64::from(cycle.beat_samples) * 2).unwrap_or(u32::MAX);
-    for (index, layer) in layers.iter_mut().enumerate() {
-        layer.window = window(kind, index, count, weights[0], &cycle);
-        layer.window_fade_samples = fade;
+    let mut layers: Vec<Layer> = Vec::new();
+    for (index, part) in kept.into_iter().enumerate() {
+        let window = window(kind, index, count, weights[0], &cycle);
+        for mut layer in part {
+            layer.window = window;
+            layer.window_fade_samples = fade;
+            layers.push(layer);
+        }
+    }
+    let taken = hocket(&mut layers);
+    if taken > 0 {
+        diagnostics.push(OnpuDiagnostic {
+            code: "hocket".into(),
+            layer: None,
+            detail: taken.to_string(),
+        });
     }
     let peak = material
         .presence
@@ -290,8 +374,12 @@ pub fn onpu_from_material(
     ];
     all.append(&mut layers);
 
-    // form.gain_pan.
-    let windows: Vec<[u64; 2]> = all.iter().map(|layer| layer.window).collect();
+    // form.gain_pan (a rest layer sounds nothing and is not counted).
+    let windows: Vec<[u64; 2]> = all
+        .iter()
+        .filter(|layer| layer.role != LayerRole::Rest)
+        .map(|layer| layer.window)
+        .collect();
     let gain = gain_cdb(most_at_once(&windows, length));
     for (id, layer) in all.iter_mut().enumerate() {
         layer.id = id as u16;
@@ -311,7 +399,6 @@ pub fn onpu_from_material(
             layer.pan_milli = ((mean - 0.5) * 1600.0).round().clamp(-1000.0, 1000.0) as i16;
         }
     }
-
     let material_digest =
         material_digest(material).map_err(|error| ComposeError::internal(error.to_string()))?;
     Ok(Onpu {
@@ -342,8 +429,9 @@ pub fn onpu_from_material(
                 .clamp(ground.lowpass_base_milli, ground.lowpass_max_milli)
                 as u16,
             reverb_send_milli: (ground.send_base_milli
-                + ground.send_per_absorb_milli * absorb / 1000)
-                .min(1000) as u16,
+                + ground.send_per_absorb_milli * absorb / 1000
+                + u32::from(extra_send))
+            .min(1000) as u16,
             tooth_noise_cdb,
             delay: None,
         },

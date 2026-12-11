@@ -155,6 +155,15 @@ pub struct MaterialMark {
     /// OKLab lightness and chroma × 1000 of the drawn colour (0 when unknown).
     pub lightness_milli: u16,
     pub chroma_milli: u16,
+    /// The first and last points `[x0, y0, x1, y1]` of an open drawn path
+    /// (a line, an arc, a free line) on the same grid as `x_q`/`y_q`, in the
+    /// order it was drawn. Absent for closed shapes and Score-only marks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends_q: Option<[u16; 4]>,
+    /// The two axes of a drawn ellipse (horizontal radius axis first) in
+    /// short-side units × 1024, written only when they differ on that grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axes_q: Option<[u16; 2]>,
 }
 
 /// The name a Score stores for an enum value.

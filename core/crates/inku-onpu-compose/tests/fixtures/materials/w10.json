@@ -143,7 +143,13 @@
           "size_q": 181,
           "color": "green",
           "lightness_milli": 475,
-          "chroma_milli": 100
+          "chroma_milli": 100,
+          "ends_q": [
+            503,
+            528,
+            683,
+            528
+          ]
         },
         {
           "x_q": 632,
@@ -151,7 +157,13 @@
           "size_q": 167,
           "color": "green",
           "lightness_milli": 475,
-          "chroma_milli": 100
+          "chroma_milli": 100,
+          "ends_q": [
+            548,
+            557,
+            715,
+            557
+          ]
         }
       ]
     }

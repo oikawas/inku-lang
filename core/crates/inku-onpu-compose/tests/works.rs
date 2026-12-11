@@ -228,7 +228,21 @@ fn t_loop_1_loop_rules() {
             "{key}"
         );
         // Every repeating layer is the same one period later, across the seam
-        // too (a note of the last period continues as one of the first).
+        // too (a note of the last period continues as one of the first). In
+        // a rest layer's window (`process.reserved`, S2b) the hocket takes
+        // out every second note on purpose; those positions are not checked.
+        // The rest windows keep off the seam margins, so the seam is checked.
+        let rests: Vec<[u64; 2]> = onpu
+            .layers
+            .iter()
+            .filter(|layer| layer.role == LayerRole::Rest)
+            .map(|layer| layer.window)
+            .collect();
+        let in_rest = |at: u64| {
+            rests
+                .iter()
+                .any(|&[enter, leave]| (enter..=leave).contains(&at))
+        };
         for layer in &onpu.layers {
             if layer.cycles_per_loop < 2 || layer.events.is_empty() {
                 continue;
@@ -236,6 +250,9 @@ fn t_loop_1_loop_rules() {
             let period = length as f64 / f64::from(layer.cycles_per_loop);
             for event in &layer.events {
                 let next = (event.at as f64 + period).round() as u64 % length;
+                if in_rest(event.at) || in_rest(next) {
+                    continue;
+                }
                 assert!(
                     layer.events.iter().any(|other| {
                         let gap = next.abs_diff(other.at);

@@ -48,7 +48,13 @@
           "size_q": 214,
           "color": "blue",
           "lightness_milli": 400,
-          "chroma_milli": 138
+          "chroma_milli": 138,
+          "ends_q": [
+            371,
+            552,
+            585,
+            552
+          ]
         },
         {
           "x_q": 404,
@@ -56,7 +62,13 @@
           "size_q": 257,
           "color": "blue",
           "lightness_milli": 400,
-          "chroma_milli": 138
+          "chroma_milli": 138,
+          "ends_q": [
+            276,
+            560,
+            533,
+            560
+          ]
         },
         {
           "x_q": 454,
@@ -64,7 +76,13 @@
           "size_q": 294,
           "color": "blue",
           "lightness_milli": 400,
-          "chroma_milli": 138
+          "chroma_milli": 138,
+          "ends_q": [
+            307,
+            564,
+            602,
+            564
+          ]
         }
       ]
     }

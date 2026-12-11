@@ -6,6 +6,17 @@
 //!
 //! w06 and w12 changed on 2026-12-11 (S2a, the parent's ruling): their
 //! polymeter now closes by the tempo instead of an unaligned bar count.
+//!
+//! All twelve changed on 2026-12-11 (S2b): each shape now plays its own
+//! figure (`motif.ostinato.closed` for w01, w02, w05, w06, w09 and w03's and
+//! w08's circles, `motif.group.n` for w10's squares and w11's triangles,
+//! `motif.sustain` for the lines of w04, w07 and w10, `motif.arch` for w12)
+//! instead of S2a's `motif.points` for every shape; w08's reserve became a
+//! rest layer with its hocket; `form.min_layers` copies the figures one or
+//! two octaves lower (faster where the notes stay 0.25 s apart, else as a
+//! canon a quarter period later) and no longer adds the variation copy (the
+//! variation is the figure's motion); and the materials of w04, w07, w10 and w12 gained the ends of
+//! their lines and arcs (`ends_q`), which changes their material digests.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -14,62 +25,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "6b23fa84bf3fc1a3f52da197d8231cff17b53a99b387465bc266863b7ea69556",
+        "0ed64828bc2ece391b11ec7f9fdd51698487ced8f3b2d5cdd2af233d35aea99d",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "e2c6aec7df79455b38bf71ec2b4b1f7aeab21ba04d7243125abffb4e637b015a",
+        "0b8fa2f54d261c8fde515c991bd45d4defea865089844766fe98e591aa569e1b",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "3a3233e5a192948c1232c885c18ecc649e76f46f8f66e7b7431e3c6957bef31e",
+        "5b47a67dcd509bdaa97ae01801ff9690be484e55fbcf18b5d55ecbcdcc4f2621",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "b946dd2e06e1d87b27bf962d466b870b6bdaf169459d08d9938e82343e8eb581",
+        "a655a8fec1b5ffc05fe822da2a267347b255739960ed45286774fbdfa318f2c4",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "6cf14dc4ab19d68c844e081a42581228676a9ff7878da0ffde06b9594ed266d9",
+        "88589f64ff2e13ff28a6adf408d59f744ba2325389a8f6851ed68fed71078841",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "60ff0dba27994c0e97c198147a9b1ae275eb593986e0d5c007308a103190bf77",
+        "a59daeff117c0532a673b839e05fdc02fa8297b89cb6cba00718414cd937bf53",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "e0d86721d148d471eb4057bc37c1dfef67263ad93e8986a1cdaef66e7a30d1ec",
+        "2e67d00ad8ff02c3b56bd9779beec4ebab52de76944d9065a91fc1c78b01bd12",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "e4899d4b08655f883eeaf5580dbde71510400171f37655d735dbe5977cc9e56d",
+        "6be779d89251942f8d42e0a8fc22253ff3b1e91624e38ce6caf7d7d5769e216e",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "4b98307926902892dae1db057fc13cb732a5cf7fbeb15fac330a609e0f69f3ea",
+        "f23f5993c16c76c6388a8f5bc9839bb9e84ae3dfe6622b277e36f7b0f95e0763",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "cf553f4d2ded81e0c916bb7e7aad7e901e9f183bc19b1ccfb0a3491d9b47f418",
+        "c453f3fd2ea57312ad8a8168b815c7bfc86b8a41b7bc36b46ffa77d5b46e6440",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "2fcbd80c213b972f137e71fefc2e972f123b93f1be9231fd444112d9952ec6ae",
+        "7267fd7f00617dd80c899ecd515534a294ebc8948ae386bfa41866601bee145b",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "e75542b3f1ea7164a560c0e83ca94118ee07761a0596fea2e7c9b8f6b7c9851a",
+        "fc903efa38ddbda9435fbde956f3adfaf16c39c84913fdae1483bdcd04a36c0f",
     ),
 ];
 

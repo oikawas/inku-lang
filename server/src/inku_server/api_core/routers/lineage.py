@@ -232,19 +232,20 @@ def api_history_description_groups(
     visible works, so it grows with the number of works.
     """
     if anchor_id:
-        position = _db.description_group_position(
-            actor["id"], anchor_id, trashed=trashed, query_text=q, starred=starred,
-            for_revision=for_revision, for_share=for_share, min_item_count=min_items,
+        # One build of the groups gives the anchor's position and the page.
+        groups, total, offset = _db.list_description_groups_at_anchor(
+            actor["id"], anchor_id, offset=offset, limit=limit, trashed=trashed, query_text=q,
+            starred=starred, for_revision=for_revision, for_share=for_share, min_item_count=min_items,
+            include_svg=include_svg,
             **({"model_filter": model_filter} if model_filter is not None else {}),
         )
-        if position is not None:
-            offset = position
-    groups, total = _db.list_description_groups(
-        actor["id"], offset=offset, limit=limit, trashed=trashed, query_text=q, starred=starred,
-        for_revision=for_revision, for_share=for_share, min_item_count=min_items, include_svg=include_svg,
-        **({"include_item_id": anchor_id or include_id} if include_id or anchor_id else {}),
-        **({"model_filter": model_filter} if model_filter is not None else {}),
-    )
+    else:
+        groups, total = _db.list_description_groups(
+            actor["id"], offset=offset, limit=limit, trashed=trashed, query_text=q, starred=starred,
+            for_revision=for_revision, for_share=for_share, min_item_count=min_items, include_svg=include_svg,
+            **({"include_item_id": include_id} if include_id else {}),
+            **({"model_filter": model_filter} if model_filter is not None else {}),
+        )
     return HistoryDescriptionGroupListResponse(groups=groups, total=total, offset=offset, limit=limit)
 
 

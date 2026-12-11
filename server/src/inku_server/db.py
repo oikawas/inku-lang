@@ -1927,6 +1927,36 @@ def list_description_groups(
     )
 
 
+def list_description_groups_at_anchor(
+    user_id: str,
+    anchor_item_id: str,
+    offset: int = 0,
+    limit: int = 12,
+    trashed: bool = False,
+    query_text: str = "",
+    starred: bool = False,
+    for_revision: bool = False,
+    for_share: bool = False,
+    min_item_count: int = 1,
+    include_svg: bool = True,
+    model_filter: ModelFilter | None = None,
+) -> tuple[list[dict], int, int]:
+    return _history_description_group_reader().list_description_groups_at_anchor(
+        user_id,
+        anchor_item_id,
+        offset,
+        limit,
+        trashed,
+        query_text,
+        starred,
+        for_revision,
+        for_share,
+        min_item_count,
+        include_svg,
+        **({"model_filter": model_filter} if model_filter is not None else {}),
+    )
+
+
 def description_group_position(
     user_id: str, item_id: str, trashed: bool = False, query_text: str = "",
     starred: bool = False, for_revision: bool = False, for_share: bool = False,

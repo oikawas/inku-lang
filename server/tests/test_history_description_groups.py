@@ -7,6 +7,8 @@ import pathlib
 import uuid
 
 from fastapi.testclient import TestClient
+import inku_render
+import pytest
 
 from inku_server import db
 from inku_server.api import app
@@ -174,3 +176,93 @@ def test_description_groups_need_a_session_and_show_only_readable_works():
     finally:
         _cleanup(owner, owner_token, owner_group)
         _cleanup(viewer, viewer_token, viewer_group)
+
+
+def _count_core_builds(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Wrap the shared core's grouping; each entry is one build's work count."""
+    builds: list[int] = []
+    original = inku_render.pipeline_description_groups
+
+    def counted(request: bytes) -> bytes:
+        builds.append(len(json.loads(request)["items"]))
+        return original(request)
+
+    monkeypatch.setattr(inku_render, "pipeline_description_groups", counted)
+    return builds
+
+
+def test_moving_to_the_anchor_builds_the_groups_once(monkeypatch: pytest.MonkeyPatch):
+    user, headers, token, group_id = _user("description-anchor")
+    owner, _owner_headers, owner_token, owner_group = _user("description-anchor-owner")
+    try:
+        # 240 works in 24 groups of 10, saved in turn: group g's newest work
+        # is the 216 + g-th, so the groups run from 23 down to 0.
+        works = [
+            db.add_item(_item(user["id"], 1000 + index, f"記述その{index % 24} 山の端に月がのぼる"))
+            for index in range(240)
+        ]
+        lone = db.add_item(_item(user["id"], 500, "ひとりで描いた記述"))
+        picture = db.add_item(_item(
+            user["id"], 9000, "記述その4 山の端に月がのぼる",
+            image_provenance="photo.png", image_ddl={"instructions": []},
+        ))
+        unreadable = db.add_item(_item(owner["id"], 9000, "記述その4 山の端に月がのぼる"))
+        anchor = works[4 + 24 * 3]
+        representative = works[4 + 24 * 9]
+        builds = _count_core_builds(monkeypatch)
+
+        def listed(query: str) -> dict:
+            builds.clear()
+            response = client.get(f"/api/history/description-groups?include_svg=false&{query}", headers=headers)
+            assert response.status_code == 200, response.text
+            assert len(builds) == 1, (query, builds)
+            return response.json()
+
+        anchored = listed(f"limit=1&anchor_id={anchor['id']}")
+        # Every visible work (the 240 and the lone one) goes to the core once.
+        assert builds == [len(works) + 1]
+        assert (anchored["total"], anchored["offset"], anchored["limit"]) == (25, 19, 1)
+        assert anchored["groups"][0]["representative"]["id"] == representative["id"]
+        assert anchored["groups"][0]["item_count"] == 10
+        assert db.description_group_position(user["id"], anchor["id"]) == 19
+        # The same page the separate position and listing gave before.
+        assert anchored == listed(f"limit=1&offset=19&include_id={anchor['id']}")
+
+        # The anchor's lone group is listed under min_items, at the end.
+        assert listed("min_items=2")["total"] == 24
+        lone_anchored = listed(f"min_items=2&limit=1&anchor_id={lone['id']}")
+        assert (lone_anchored["total"], lone_anchored["offset"]) == (25, 24)
+        assert lone_anchored["groups"][0]["representative"]["id"] == lone["id"]
+        assert lone_anchored == listed(f"min_items=2&limit=1&offset=24&include_id={lone['id']}")
+        only = listed(f"min_items=11&anchor_id={anchor['id']}")
+        assert (only["total"], only["offset"]) == (1, 0)
+        assert only["groups"][0]["representative"]["id"] == representative["id"]
+
+        # anchor_id wins over include_id: the include_id's lone group is not listed.
+        both = listed(f"min_items=2&limit=1&anchor_id={anchor['id']}&include_id={lone['id']}")
+        assert (both["total"], both["offset"]) == (24, 19)
+        assert listed(f"min_items=2&include_id={lone['id']}")["total"] == 25
+
+        # An anchor outside the groups keeps the offset sent: a work painted
+        # from a picture, another user's work, a work the narrowing leaves
+        # out, and an id no work has.
+        hidden_anchors = [
+            ("", picture["id"], 25),
+            ("", unreadable["id"], 25),
+            ("q=記述その1&", anchor["id"], 11),
+            ("starred=true&", anchor["id"], 0),
+            ("", "no-such-work", 25),
+        ]
+        for narrowing, anchor_id, total in hidden_anchors:
+            hidden = listed(f"{narrowing}offset=5&limit=2&anchor_id={anchor_id}")
+            assert (hidden["total"], hidden["offset"]) == (total, 5), (narrowing, anchor_id)
+            assert hidden == listed(f"{narrowing}offset=5&limit=2&include_id={anchor_id}")
+
+        # Narrowing to the anchor's own words keeps it in view.
+        db.set_item_starred(user["id"], anchor["id"], True)
+        starred = listed(f"starred=true&offset=5&anchor_id={anchor['id']}")
+        assert (starred["total"], starred["offset"]) == (1, 0)
+        assert starred["groups"][0]["representative"]["id"] == anchor["id"]
+    finally:
+        _cleanup(user, token, group_id)
+        _cleanup(owner, owner_token, owner_group)

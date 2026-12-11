@@ -1,0 +1,260 @@
+//! The synthesizer's filters, reverb and output stages.
+//!
+//! Every stage computes in f32 with the four operators and `libm`, so the
+//! same input gives the same bits on every host. Filter, reverb and delay
+//! states below 1e-20 are set to 0: denormal numbers are slow on x86 and
+//! wasm32, and the comparison and assignment are themselves exact.
+
+use std::f64::consts::PI;
+
+use crate::types::SAMPLE_RATE;
+
+pub const SAMPLE_RATE_HZ: f64 = SAMPLE_RATE as f64;
+/// States whose magnitude falls below this become 0.
+pub const DENORMAL_FLOOR: f32 = 1e-20;
+
+/// The state-variable filter's cutoff stays inside `[20 Hz, 0.42 · fs]`,
+/// where it neither oscillates nor diverges at 44.1, 48 or 96 kHz.
+pub const SVF_MIN_CUTOFF_HZ: f64 = 20.0;
+pub const SVF_MAX_CUTOFF_RATIO: f64 = 0.42;
+
+/// The DC blocker: a first-order high-pass at 20 Hz.
+pub const DC_BLOCK_HZ: f64 = 20.0;
+const DC_POLE: f32 = (1.0 - 2.0 * PI * DC_BLOCK_HZ / SAMPLE_RATE_HZ) as f32;
+
+/// The soft limiter passes samples up to the threshold unchanged and bends
+/// the rest below the ceiling (a tanh knee). A normal Onpu never reaches it:
+/// the master gain comes from the loudness bound (`loudness.rs`).
+pub const LIMIT_THRESHOLD: f32 = 0.88;
+pub const LIMIT_CEILING: f32 = 0.96;
+
+/// The FDN reverb's eight delay lines, in samples at 48 kHz (primes, 32–77 ms).
+pub const FDN_LINES: [usize; 8] = [1559, 1871, 2161, 2473, 2797, 3089, 3371, 3709];
+/// The upper bound of each line's feedback gain. The gains come from the
+/// reverb time; with the Householder mix (orthogonal) and gains below 1 the
+/// loop cannot grow.
+pub const FDN_FEEDBACK_MAX: f32 = 0.95;
+/// The longest reverb time: 60 dB down within 8 seconds.
+pub const REVERB_TIME_MAX_S: f64 = 8.0;
+const FDN_OUTPUT_GAIN: f32 = 0.25;
+
+#[inline]
+#[must_use]
+pub fn flush(value: f32) -> f32 {
+    if value.abs() < DENORMAL_FLOOR {
+        0.0
+    } else {
+        value
+    }
+}
+
+/// Coefficients of a topology-preserving state-variable filter (the trapezoid
+/// form), band-pass output normalized to unity gain at the centre.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SvfCoefficients {
+    a1: f32,
+    a2: f32,
+    a3: f32,
+    k: f32,
+}
+
+impl SvfCoefficients {
+    /// `cutoff_hz` is clamped to `[20 Hz, 0.42 · fs]`; `q` to at least 0.1.
+    #[must_use]
+    pub fn new(cutoff_hz: f64, q: f64) -> Self {
+        let cutoff = cutoff_hz.clamp(SVF_MIN_CUTOFF_HZ, SVF_MAX_CUTOFF_RATIO * SAMPLE_RATE_HZ);
+        let g = libm::tan(PI * cutoff / SAMPLE_RATE_HZ);
+        let k = 1.0 / q.max(0.1);
+        let a1 = 1.0 / (1.0 + g * (g + k));
+        let a2 = g * a1;
+        let a3 = g * a2;
+        Self {
+            a1: a1 as f32,
+            a2: a2 as f32,
+            a3: a3 as f32,
+            k: k as f32,
+        }
+    }
+
+    /// The band `[low, high]` Hz as a centre and a Q.
+    #[must_use]
+    pub fn band(low_hz: f64, high_hz: f64) -> Self {
+        let low = low_hz.max(SVF_MIN_CUTOFF_HZ);
+        let high = high_hz.max(low + 1.0);
+        let centre = libm::sqrt(low * high);
+        Self::new(centre, (centre / (high - low)).clamp(0.1, 20.0))
+    }
+
+    /// The sum of the absolute impulse response (8192 samples): no input in
+    /// `[-1, 1]` drives the band-pass output past it.
+    #[must_use]
+    pub fn band_l1(&self) -> f64 {
+        let mut filter = Svf::default();
+        let mut sum = 0.0_f64;
+        for n in 0..8192 {
+            let input = if n == 0 { 1.0 } else { 0.0 };
+            sum += f64::from(filter.band(self, input).abs());
+        }
+        // The response beyond 8192 samples is far below this margin.
+        sum * 1.01
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Svf {
+    ic1: f32,
+    ic2: f32,
+}
+
+impl Svf {
+    /// One sample through the band-pass, unity gain at the centre.
+    #[inline]
+    pub fn band(&mut self, c: &SvfCoefficients, input: f32) -> f32 {
+        let v3 = input - self.ic2;
+        let v1 = c.a1 * self.ic1 + c.a2 * v3;
+        let v2 = self.ic2 + c.a2 * self.ic1 + c.a3 * v3;
+        self.ic1 = flush(2.0 * v1 - self.ic1);
+        self.ic2 = flush(2.0 * v2 - self.ic2);
+        c.k * v1
+    }
+}
+
+/// The first-order 20 Hz high-pass on the output.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DcBlocker {
+    x1: f32,
+    y1: f32,
+}
+
+impl DcBlocker {
+    #[inline]
+    pub fn tick(&mut self, x: f32) -> f32 {
+        let y = flush(x - self.x1 + DC_POLE * self.y1);
+        self.x1 = x;
+        self.y1 = y;
+        y
+    }
+}
+
+/// The soft limiter; the flag tells whether the sample was bent.
+#[inline]
+#[must_use]
+pub fn soft_limit(x: f32) -> (f32, bool) {
+    let magnitude = x.abs();
+    if magnitude <= LIMIT_THRESHOLD {
+        return (x, false);
+    }
+    let knee = LIMIT_CEILING - LIMIT_THRESHOLD;
+    let bent = LIMIT_THRESHOLD + knee * libm::tanhf((magnitude - LIMIT_THRESHOLD) / knee);
+    (if x < 0.0 { -bent } else { bent }, true)
+}
+
+/// The reverb time (60 dB down) from the ground's absorbency: a more
+/// absorbent ground is a drier room.
+#[must_use]
+pub fn reverb_time_s(absorb_milli: u32) -> f64 {
+    (3.2 - 1.6 * f64::from(absorb_milli) / 1000.0).clamp(1.2, REVERB_TIME_MAX_S)
+}
+
+/// A feedback delay network: eight delay lines mixed by a Householder matrix,
+/// a one-pole low-pass in each line's feedback (the ground's damping).
+#[derive(Clone, Debug)]
+pub struct Fdn {
+    buffer: Vec<f32>,
+    starts: [usize; 8],
+    index: [usize; 8],
+    gain: [f32; 8],
+    lowpass: [f32; 8],
+    lowpass_coefficient: f32,
+}
+
+impl Fdn {
+    /// `lowpass_milli` is the one-pole coefficient × 1000 (≈ 2 kHz at 270).
+    #[must_use]
+    pub fn new(reverb_time_s: f64, lowpass_milli: u16) -> Self {
+        let mut starts = [0_usize; 8];
+        let mut total = 0;
+        for (start, length) in starts.iter_mut().zip(FDN_LINES) {
+            *start = total;
+            total += length;
+        }
+        let time = reverb_time_s.clamp(0.1, REVERB_TIME_MAX_S);
+        let gain = FDN_LINES.map(|length| {
+            let gain = libm::exp(-3.0 * libm::log(10.0) * length as f64 / (SAMPLE_RATE_HZ * time));
+            (gain as f32).min(FDN_FEEDBACK_MAX)
+        });
+        Self {
+            buffer: vec![0.0; total],
+            starts,
+            index: [0; 8],
+            gain,
+            lowpass: [0.0; 8],
+            lowpass_coefficient: (f32::from(lowpass_milli) / 1000.0).clamp(0.01, 1.0),
+        }
+    }
+
+    /// The feedback gains (for the tests of the upper bound).
+    #[must_use]
+    pub fn feedback_gains(&self) -> [f32; 8] {
+        self.gain
+    }
+
+    #[inline]
+    pub fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let out: [f32; 8] =
+            std::array::from_fn(|line| self.buffer[self.starts[line] + self.index[line]]);
+        let sum = out[0] + out[1] + out[2] + out[3] + out[4] + out[5] + out[6] + out[7];
+        let householder = sum * 0.25;
+        for line in 0..8 {
+            let feedback = (out[line] - householder) * self.gain[line];
+            let state = &mut self.lowpass[line];
+            *state = flush(*state + self.lowpass_coefficient * (feedback - *state));
+            let input = if line % 2 == 0 { left } else { right };
+            self.buffer[self.starts[line] + self.index[line]] = flush(*state + input);
+            self.index[line] += 1;
+            if self.index[line] == FDN_LINES[line] {
+                self.index[line] = 0;
+            }
+        }
+        (
+            (out[0] + out[2] + out[4] + out[6]) * FDN_OUTPUT_GAIN,
+            (out[1] + out[3] + out[5] + out[7]) * FDN_OUTPUT_GAIN,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_safety_stages_hold_their_limits() {
+        // The SVF never takes a cutoff above 0.42 fs.
+        assert_eq!(
+            SvfCoefficients::new(30_000.0, 0.7),
+            SvfCoefficients::new(SVF_MAX_CUTOFF_RATIO * SAMPLE_RATE_HZ, 0.7)
+        );
+        assert_eq!(
+            SvfCoefficients::new(1.0, 0.7),
+            SvfCoefficients::new(SVF_MIN_CUTOFF_HZ, 0.7)
+        );
+        // The FDN's gains stay below the cap even for the longest time.
+        let fdn = Fdn::new(1000.0, 300);
+        assert!(
+            fdn.feedback_gains()
+                .iter()
+                .all(|gain| *gain <= FDN_FEEDBACK_MAX)
+        );
+        // The DC blocker removes a constant.
+        let mut blocker = DcBlocker::default();
+        let mut last = 1.0;
+        for _ in 0..48_000 {
+            last = blocker.tick(1.0);
+        }
+        assert!(last.abs() < 1e-6);
+        // The limiter passes the threshold and bends below the ceiling.
+        assert_eq!(soft_limit(0.5), (0.5, false));
+        let (bent, limited) = soft_limit(10.0);
+        assert!(limited && bent <= LIMIT_CEILING && bent > LIMIT_THRESHOLD);
+    }
+}

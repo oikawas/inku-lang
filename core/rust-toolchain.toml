@@ -2,3 +2,5 @@
 channel = "1.99.1"
 profile = "minimal"
 components = ["clippy", "rustfmt"]
+# The Onpu synthesizer runs in the browser (inku-onpu-wasm).
+targets = ["wasm32-unknown-unknown"]

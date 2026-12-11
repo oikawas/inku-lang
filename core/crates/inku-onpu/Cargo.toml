@@ -14,3 +14,6 @@ path = "src/lib.rs"
 libm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true

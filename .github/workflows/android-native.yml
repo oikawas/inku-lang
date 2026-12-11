@@ -54,7 +54,7 @@ jobs:
         run: >-
           rustup toolchain install 1.99.1 --profile minimal
           --component rustfmt --component clippy
-          --target aarch64-linux-android
+          --target aarch64-linux-android --target wasm32-unknown-unknown
       - name: Install pinned NDK
         run: >-
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
@@ -79,6 +79,15 @@ jobs:
       - name: Rust lint
         working-directory: core
         run: rustup run 1.99.1 cargo-clippy clippy --locked --workspace --all-targets -- -D warnings
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Onpu synthesizer on wasm32
+        working-directory: core
+        run: |
+          rustup run 1.99.1 cargo build --locked -p inku-onpu-wasm --release --target wasm32-unknown-unknown
+          node crates/inku-onpu-wasm/tests/node/run.mjs target/wasm32-unknown-unknown/release/inku_onpu_wasm.wasm
       - name: Android arm64 native packaging input
         working-directory: android
         run: ./gradlew :app:checkRustNative

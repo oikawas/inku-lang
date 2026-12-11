@@ -1,7 +1,7 @@
 {
  "schema": "inku.macos-third-party-notices.v1",
  "inputs": {
-  "core/Cargo.lock": "ab6fd06b82c612a779f6ea031d36f89c9866261794420d9aacb8ab7a06cd01af",
+  "core/Cargo.lock": "d3e8bdd1972d8f7a6b192533dcd7c2eb69ca9bf66954ca937098e00f05671f9b",
   "apple/Package.resolved": "23397c5afe667533ac1394c1e35f27136e80cb6a872ad93e6a789727d9162acb"
  },
  "components": [

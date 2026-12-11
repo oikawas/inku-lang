@@ -13,6 +13,7 @@ members = [
     "crates/inku-svg-raster",
     "crates/inku-onpu",
     "crates/inku-onpu-compose",
+    "crates/inku-onpu-wasm",
 ]
 resolver = "2"
 exclude = ["vendor/kurbo", "vendor/resvg", "vendor/svgtypes"]
@@ -76,6 +77,11 @@ codegen-units = 1
 opt-level = 3
 
 [profile.test.package.usvg]
+opt-level = 3
+
+# The synthesizer's tests render minutes of audio (every loop of the twelve
+# works, the seam fixtures); unoptimized they would take minutes.
+[profile.test.package.inku-onpu]
 opt-level = 3
 
 [profile.test.package.tiny-skia]

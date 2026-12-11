@@ -145,3 +145,13 @@ fn mapping_names_only_voices_of_the_voices_table() {
         assert!(voices.contains(voice), "{voice}");
     }
 }
+
+/// The synthesizer's copy of the voices table digest (it has no SHA-256) is
+/// the digest of the embedded bytes; an edit of the table must update it.
+#[test]
+fn the_synthesizer_knows_the_voices_table_digest() {
+    assert_eq!(
+        inku_onpu::VOICES_ASSET_SHA256,
+        inku_onpu_compose::voices_asset_sha256_hex()
+    );
+}

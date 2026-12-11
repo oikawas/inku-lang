@@ -856,14 +856,11 @@ public struct ContentView: View {
         guard canUseWork, !request.workIDs.isEmpty else { return }
         Task {
             do {
-                let database = try model.auxiliaryDatabase()
-                var works: [SavedWork] = []
-                for id in request.workIDs {
-                    guard let work = try await database.work(id: id), !work.trashed else {
-                        throw PersistenceError.invalidRecord("selection is no longer exportable")
-                    }
-                    works.append(work)
+                guard request.workIDs.count <= ExportView.maximumWorks else {
+                    model.errorText = model.display.label("1〜1000作品を選択してください。", "Select 1 to 1000 works."); return
                 }
+                // Without SVG and Score: exporting reads each work in full.
+                let works = try await model.auxiliaryDatabase().exportCandidates(ids: request.workIDs, includeHidden: true)
                 guard canUseWork, !works.isEmpty else { return }
                 dialog = .export(ExportSession(works: works, preserveOrder: request.preserveOrder))
             } catch { model.errorText = error.localizedDescription }
@@ -876,6 +873,10 @@ public struct ContentView: View {
         do {
             let works: [SavedWork]
             if fromLibrary && !model.library.selectedIDs.isEmpty {
+                // Refused before reading: the selection may span pages without a bound.
+                guard model.library.selectedIDs.count <= ExportView.maximumWorks else {
+                    model.errorText = model.display.label("1〜1000作品を選択してください。", "Select 1 to 1000 works."); return
+                }
                 works = try await model.library.selectedWorks()
             } else if fromLibrary {
                 works = try await libraryPreview.exportWorks(app: model)

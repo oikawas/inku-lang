@@ -813,9 +813,10 @@ public final class LibraryModel {
         selectedIDs.formUnion(visible)
     }
 
+    /// The selection for the export screen, without SVG and Score (exporting reads each work in full).
     public func selectedWorks() async throws -> [SavedWork] {
         guard let database else { return [] }
-        let result = try await database.exportWorks(ids: selectedIDs.sorted())
+        let result = try await database.exportCandidates(ids: selectedIDs.sorted())
         return result.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
     }
 

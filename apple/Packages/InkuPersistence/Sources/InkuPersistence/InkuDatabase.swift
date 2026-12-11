@@ -265,15 +265,17 @@ public actor InkuDatabase {
     /// Recent entries including trash, without SVG or score payloads.
     public func recentMetadata(limit: Int = 100) throws -> [SavedWork] {
         guard (1...1000).contains(limit) else { throw PersistenceError.invalidRecord("invalid page") }
-        let columns: String = SavedWork.CodingKeys.allCases.map { column -> String in
-            if column == .svg { return "'' AS svg" }
-            if column == .score { return "'{}' AS score" }
-            return "h.\(column.rawValue)"
-        }.joined(separator: ", ")
         return try queue.read { db in
-            try SavedWork.fetchAll(db, sql: "SELECT \(columns) FROM history h ORDER BY h.at DESC, h.id ASC LIMIT ?", arguments: [limit])
+            try SavedWork.fetchAll(db, sql: "SELECT \(Self.metadataColumns) FROM history h ORDER BY h.at DESC, h.id ASC LIMIT ?", arguments: [limit])
         }
     }
+
+    /// Every history column but the SVG and the Score, which read as `''` and `'{}'`.
+    private static let metadataColumns: String = SavedWork.CodingKeys.allCases.map { column -> String in
+        if column == .svg { return "'' AS svg" }
+        if column == .score { return "'{}' AS score" }
+        return "h.\(column.rawValue)"
+    }.joined(separator: ", ")
 
     /// Every stored work, trashed ones included, with the render hash of the SVG it holds (Server
     /// `history_render_hashes`). The thumbnail store compares these without reading any SVG.
@@ -637,6 +639,21 @@ public actor InkuDatabase {
     public func trashCount() throws -> Int {
         try queue.read {
             try Int.fetchOne($0, sql: "SELECT count(*) FROM history WHERE trashed = 1 AND history_visibility = 'normal'") ?? 0
+        }
+    }
+
+    /// The export screen's works without their SVG and Score (`metadataColumns`); exporting reads each in full.
+    /// Preserves caller order and rejects deleted or trashed works, and hidden ones unless `includeHidden` (a lineage
+    /// keeps its hidden works).
+    public func exportCandidates(ids: [String], includeHidden: Bool = false) throws -> [SavedWork] {
+        try queue.read { db in
+            try ids.map { id in
+                guard let work = try SavedWork.fetchOne(db, sql: "SELECT \(Self.metadataColumns) FROM history h WHERE h.id = ?", arguments: [id]),
+                      !work.trashed, includeHidden || work.historyVisibility == "normal" else {
+                    throw PersistenceError.invalidRecord("selection is no longer exportable")
+                }
+                return work
+            }
         }
     }
 

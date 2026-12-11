@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct ExportView: View {
+    /// `ExportService.validate`'s bound on one export.
+    static let maximumWorks = 1000
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkuPhoneLayout) private var phone

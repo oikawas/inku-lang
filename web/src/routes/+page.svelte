@@ -4061,6 +4061,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	.ui-hide-work-tools :global(.canvas-share-btn),
 	.ui-hide-work-tools :global(.canvas-replay-btn),
 	.ui-hide-work-tools :global(.canvas-saijiki-btn),
+	/* Listen (Onpu) is a work tool: a simple UI does not show it. */
+	.ui-hide-work-tools :global(.canvas-listen-btn),
+	.ui-hide-work-tools :global(.canvas-listen-seam-btn),
 	/* .canvas-export is deliberately absent. Hiding it took the share card with
 	   SVG and PNG when the three merged into one door, and the card is not a
 	   work tool -- it is how a work leaves for someone else. The button stays

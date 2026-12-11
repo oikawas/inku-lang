@@ -557,6 +557,24 @@ export interface LangPack {
 	ddl3dDetails: string;
 	ddl3dRetry: string;
 	ddl3dReturn: string;
+	// Onpu (音譜): Listen on the canvas (music-core S5).
+	canvasListen: string;
+	canvasListenStop: string;
+	tooltipCanvasListen: string;
+	tooltipCanvasListenStop: string;
+	tooltipCanvasListenUnsaved: string;
+	tooltipCanvasListenDrawing: string;
+	tooltipCanvasListenTrashed: string;
+	onpuPreparing: string;
+	onpuPlaying: string;
+	onpuStopped: string;
+	onpuInterrupted: string;
+	onpuLoadFailed: string;
+	onpuUnavailable: string;
+	onpuBusy: string;
+	onpuReloadPage: string;
+	onpuAudioUnavailable: string;
+	onpuSeekBeforeSeam: string;
 	tabPrompts: string;
 	tabScore: string;
 

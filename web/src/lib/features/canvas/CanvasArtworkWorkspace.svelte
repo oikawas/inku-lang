@@ -16,6 +16,8 @@
 	import { measureCaption, type CaptionRect } from '$lib/captionLayout';
 
 	type Props = {
+		/** Listen / Stop (Onpu), first on the right row; absent in a build without it. */
+		listenControl?: Snippet;
 		leadingCornerControls?: Snippet;
 		/** The work's actions, over the canvas's top right above the fallback badges. */
 		topRightControls?: Snippet;
@@ -78,6 +80,7 @@
 	};
 
 	let {
+		listenControl,
 		leadingCornerControls,
 		topRightControls,
 		artworkContent,
@@ -350,6 +353,7 @@
 				     work being looked at; the fullscreen button stays last, at the
 				     corner, so it keeps the position it has always had. -->
 				<div class="canvas-corner-controls canvas-corner-right" bind:clientHeight={rightControlsHeight} onpointerdown={(event) => event.stopPropagation()}>
+					{@render listenControl?.()}
 					{@render leadingCornerControls?.()}
 					{#if copyableWorkId}
 						<Tooltip placement="top-left" text={copiedWorkId === copyableWorkId ? t().historyHashCopied : t().historyIdCopyTitle}>

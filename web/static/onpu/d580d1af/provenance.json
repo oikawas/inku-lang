@@ -1,0 +1,24 @@
+{
+  "source_sha256": "d580d1af456030a2b4cf2c0f915656d293b1cbee51964908acd92c5ec92f5482",
+  "source_files": 48,
+  "source_paths": [
+    "core/crates/inku-onpu",
+    "core/crates/inku-onpu-wasm",
+    "core/Cargo.lock",
+    "core/rust-toolchain.toml",
+    "web/scripts/build-onpu-wasm.mjs",
+    "web/scripts/onpu-worker.js"
+  ],
+  "toolchain": "1.99.1",
+  "schema": "inku.onpu.v1",
+  "engine_version": 1,
+  "voices_asset_sha256": "3af2a1375b13772481dffd5c9318ba061941a53335c6620b9e9c61d2e82c452e",
+  "sample_rate": 48000,
+  "wasm_bytes": 376415,
+  "wasm_bytes_before_name_removal": 440492,
+  "files": {
+    "inku_onpu.wasm": "29cda2b3b94715a7d3db5cef2f988658f5677b464525e430b6e19421779e148f",
+    "onpu-worker.js": "f8fe060d964920018e7504dcb9d370c7b5fa89fbe285a84bf0513501d146fe22",
+    "THIRD_PARTY_NOTICES.txt": "0ccfb949c711188bb14823d4a316d943181236c14eb745303cae0b6ab247d245"
+  }
+}

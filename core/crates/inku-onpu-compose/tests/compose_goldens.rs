@@ -3,6 +3,9 @@
 //! hand from now on, even when the drawing engine moves the marks) compose to
 //! these Onpu digests. A rule change that changes the music changes this
 //! table on purpose, with the reason in the changelog.
+//!
+//! w06 and w12 changed on 2026-12-11 (S2a, the parent's ruling): their
+//! polymeter now closes by the tempo instead of an unaligned bar count.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -36,7 +39,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "5da2f6860a5f74b1561316a1b361da198c46a3822514cf3e29cd85cf24c13c43",
+        "60ff0dba27994c0e97c198147a9b1ae275eb593986e0d5c007308a103190bf77",
     ),
     (
         "w07",
@@ -66,7 +69,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "b301d6f5271dc21ad401dcaf6c87e501da9911371eb791132e30d2b1f2cb42b0",
+        "e75542b3f1ea7164a560c0e83ca94118ee07761a0596fea2e7c9b8f6b7c9851a",
     ),
 ];
 

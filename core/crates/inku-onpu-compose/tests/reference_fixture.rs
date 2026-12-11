@@ -5,6 +5,12 @@
 //! PLAN §4 rules before the composer existed; `expected.json` holds its
 //! digest. S2a's first test compares the composer's material with these
 //! files. This test only checks that the frozen files agree with each other.
+//!
+//! A mark's colour name is defined by the drawing's colour assignment
+//! (`work_color_assignment`, read back from the drawn hex), as the composer
+//! reads it (the parent's ruling, 2026-12-11). The S1 derivation looked the
+//! hex up among the colour map's nine names instead; for this work both give
+//! `black`, so the frozen values stand unchanged.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};

@@ -74,34 +74,11 @@ pub fn polymeter(material: &OnpuMaterial) -> Option<[u8; 2]> {
     (a != b).then_some([a as u8, b as u8])
 }
 
-/// PLAN §6.1: the tempo nearest the techniques' target, the bar length from
-/// the polymeter, and the number of bars whose loop is nearest 180 s within
-/// 165–195 s, a multiple of the polymeter's product.
-#[must_use]
-pub fn cycle(weights: [f64; 3], polymeter: Option<[u8; 2]>) -> (Cycle, u32, bool) {
-    let target = 60.0 * weights[0] + 84.0 * weights[1] + 112.0 * weights[2];
-    let bpm = TEMPO_CANDIDATES
-        .iter()
-        .copied()
-        .min_by(|left, right| {
-            (f64::from(*left) - target)
-                .abs()
-                .total_cmp(&(f64::from(*right) - target).abs())
-                .then(left.cmp(right))
-        })
-        .expect("tempo candidates");
-    let beats_per_bar: u8 = match polymeter {
-        Some(pair) if pair.contains(&3) => 3,
-        Some(pair) if pair.contains(&5) => 5,
-        Some(pair) if pair.contains(&7) => 7,
-        _ => 4,
-    };
+/// The loop of one tempo: the bars, a multiple of `multiple`, whose loop is
+/// nearest 180 s within 165–195 s, or `None` when no multiple is in range.
+fn bars_within_range(bpm: u32, beats_per_bar: u8, multiple: u32) -> Option<(f64, u32)> {
     let beat_samples = 2_880_000 / bpm;
     let bar_seconds = f64::from(beat_samples) * f64::from(beats_per_bar) / f64::from(SAMPLE_RATE);
-    let multiple = polymeter
-        .map_or(1, |[a, b]| u32::from(a) * u32::from(b))
-        .max(1);
-    let start = (LOOP_SECONDS / bar_seconds).round().max(1.0) as u32;
     let mut best: Option<(f64, u32)> = None;
     let mut k = 1;
     while f64::from(k * multiple) * bar_seconds <= LOOP_SECONDS_RANGE.1 {
@@ -115,22 +92,76 @@ pub fn cycle(weights: [f64; 3], polymeter: Option<[u8; 2]>) -> (Cycle, u32, bool
         }
         k += 1;
     }
-    let aligned = best.is_some();
-    let bars = best
-        .map_or(start, |(_, bars)| bars)
-        .min(u32::from(u16::MAX)) as u16;
-    let length_samples = u64::from(beat_samples) * u64::from(beats_per_bar) * u64::from(bars);
-    (
-        Cycle {
+    best
+}
+
+fn beats_per_bar(polymeter: Option<[u8; 2]>) -> u8 {
+    match polymeter {
+        Some(pair) if pair.contains(&3) => 3,
+        Some(pair) if pair.contains(&5) => 5,
+        Some(pair) if pair.contains(&7) => 7,
+        _ => 4,
+    }
+}
+
+/// The loop's form (PLAN §6.1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LoopForm {
+    pub cycle: Cycle,
+    pub bpm: u32,
+    /// The polymeter kept, `None` for 1:1 or when it was dropped.
+    pub polymeter: Option<[u8; 2]>,
+    /// The canvas asked for a polymeter no tempo could close in 165–195 s.
+    pub polymeter_dropped: bool,
+}
+
+/// PLAN §6.1 with the parent's ruling of 2026-12-11: the loop closes every
+/// period, so its bars are always a multiple of the polymeter's product and
+/// the loop stays within 165–195 s. The tempo is the candidate nearest the
+/// techniques' target among those whose loop can close so; when none can,
+/// the polymeter is dropped (1:1, four beats) and the nearest tempo is used.
+#[must_use]
+pub fn loop_form(weights: [f64; 3], polymeter: Option<[u8; 2]>) -> LoopForm {
+    let target = 60.0 * weights[0] + 84.0 * weights[1] + 112.0 * weights[2];
+    let by_nearness = |left: &u32, right: &u32| {
+        (f64::from(*left) - target)
+            .abs()
+            .total_cmp(&(f64::from(*right) - target).abs())
+            .then(left.cmp(right))
+    };
+    let mut tempi = TEMPO_CANDIDATES;
+    tempi.sort_by(by_nearness);
+    let fit = |polymeter: Option<[u8; 2]>| {
+        let beats = beats_per_bar(polymeter);
+        let multiple = polymeter
+            .map_or(1, |[a, b]| u32::from(a) * u32::from(b))
+            .max(1);
+        tempi.iter().find_map(|&bpm| {
+            bars_within_range(bpm, beats, multiple).map(|(_, bars)| (bpm, beats, bars))
+        })
+    };
+    let (kept, dropped, (bpm, beats, bars)) = match fit(polymeter) {
+        Some(found) => (polymeter, false, found),
+        None => (
+            None,
+            polymeter.is_some(),
+            fit(None).expect("four beats at a candidate tempo always close in 165–195 s"),
+        ),
+    };
+    let beat_samples = 2_880_000 / bpm;
+    let bars = bars.min(u32::from(u16::MAX)) as u16;
+    LoopForm {
+        cycle: Cycle {
             sample_rate: SAMPLE_RATE,
             beat_samples,
-            beats_per_bar,
+            beats_per_bar: beats,
             bars,
-            length_samples,
+            length_samples: u64::from(beat_samples) * u64::from(beats) * u64::from(bars),
         },
         bpm,
-        aligned,
-    )
+        polymeter: kept,
+        polymeter_dropped: dropped,
+    }
 }
 
 /// Jo-ha-kyu when the build technique weighs 0.40 or more or the presence is

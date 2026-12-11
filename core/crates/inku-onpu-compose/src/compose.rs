@@ -7,7 +7,8 @@ use inku_onpu::{
 
 use crate::digest::material_digest;
 use crate::form::{
-    cycle, form_kind, gain_cdb, most_at_once, polymeter, swell, technique_weights, window,
+    LoopForm, form_kind, gain_cdb, loop_form, most_at_once, polymeter, swell, technique_weights,
+    window,
 };
 use crate::material::{MaterialInstruction, OnpuMaterial};
 use crate::rules::{
@@ -67,13 +68,17 @@ pub fn onpu_from_material(
         .collect();
 
     let weights = technique_weights(material, mapping);
-    let polymeter = polymeter(material);
-    let (cycle, bpm, aligned) = cycle(weights, polymeter);
-    if !aligned {
+    let LoopForm {
+        cycle,
+        bpm,
+        polymeter,
+        polymeter_dropped,
+    } = loop_form(weights, polymeter(material));
+    if polymeter_dropped {
         diagnostics.push(OnpuDiagnostic {
-            code: "polymeter_bars_unaligned".into(),
+            code: "polymeter_dropped".into(),
             layer: None,
-            detail: format!("{} bars", cycle.bars),
+            detail: format!("{:?}", material.canvas_ratio),
         });
     }
     let length = cycle.length_samples;

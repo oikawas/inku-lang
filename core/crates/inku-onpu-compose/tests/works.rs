@@ -212,6 +212,41 @@ fn t_loop_1_loop_rules() {
                 );
             }
         }
+        // The polymeter closes in the loop: its product divides the bars, so
+        // both meters are at their start again at the seam.
+        if let Some([a, b]) = onpu.form.polymeter {
+            assert_eq!(
+                u32::from(onpu.cycle.bars) % (u32::from(a) * u32::from(b)),
+                0,
+                "{key}"
+            );
+        }
+        assert!(
+            onpu.diagnostics
+                .iter()
+                .all(|diagnostic| diagnostic.code != "polymeter_bars_unaligned"),
+            "{key}"
+        );
+        // Every repeating layer is the same one period later, across the seam
+        // too (a note of the last period continues as one of the first).
+        for layer in &onpu.layers {
+            if layer.cycles_per_loop < 2 || layer.events.is_empty() {
+                continue;
+            }
+            let period = length as f64 / f64::from(layer.cycles_per_loop);
+            for event in &layer.events {
+                let next = (event.at as f64 + period).round() as u64 % length;
+                assert!(
+                    layer.events.iter().any(|other| {
+                        let gap = next.abs_diff(other.at);
+                        gap.min(length - gap) <= 1 && other.degree == event.degree
+                    }),
+                    "{key}: layer {} at {}",
+                    layer.id,
+                    event.at
+                );
+            }
+        }
         let swell = &onpu.swell;
         assert_eq!(swell.first().unwrap().at_milli, 0, "{key}");
         assert_eq!(swell.last().unwrap().at_milli, 1000, "{key}");
@@ -224,6 +259,35 @@ fn t_loop_1_loop_rules() {
             assert_eq!(last.cents_x100, 0, "{key}");
         }
     }
+}
+
+/// The parent's ruling on the polymeter: golden (8:5) and vertical (4:7)
+/// keep their polymeter by moving the tempo, and the loop closes it.
+#[test]
+fn t_loop_1_polymeter_closes_by_the_tempo() {
+    for (key, product) in [("w06", 40), ("w12", 28), ("w09", 6), ("w11", 21)] {
+        let onpu = onpu_from_material(&material_of(key)).unwrap();
+        let [a, b] = onpu
+            .form
+            .polymeter
+            .unwrap_or_else(|| panic!("{key} dropped its polymeter"));
+        assert_eq!(u32::from(a) * u32::from(b), product, "{key}");
+        assert_eq!(u32::from(onpu.cycle.bars) % product, 0, "{key}");
+        let seconds = onpu.cycle.length_samples as f64 / 48_000.0;
+        assert!((165.0..=195.0).contains(&seconds), "{key}: {seconds}");
+    }
+}
+
+/// A polymeter no candidate tempo can close in 165–195 s (9:7: 63 bars of
+/// seven beats need 136–160 BPM) is dropped, never left unaligned.
+#[test]
+fn t_loop_1_a_polymeter_that_cannot_close_is_dropped() {
+    let form = inku_onpu_compose::form::loop_form([1.0 / 3.0; 3], Some([9, 7]));
+    assert!(form.polymeter_dropped);
+    assert_eq!(form.polymeter, None);
+    assert_eq!(form.cycle.beats_per_bar, 4);
+    let seconds = form.cycle.length_samples as f64 / 48_000.0;
+    assert!((165.0..=195.0).contains(&seconds), "{seconds}");
 }
 
 /// T-MINL-1: a work of one instruction still has four layers besides the ground.

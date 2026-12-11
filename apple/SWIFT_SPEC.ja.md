@@ -1654,6 +1654,8 @@ ChatGPT プランの操作判定が共有 core に揃い、言葉で描く4操�
 
 1作品のAPNG／GIFは保存条件からDDLの行ごとに再描画し、完成画から始める。DDLの併記、間隔、繰り返し方と高さを選べる。保存画との差や描けなかった指示は書き出し画面に知らせる。複数作品は従来どおり作品間を切り替える。
 
+1作品の行ごとのアニメーションは、Serverの`_layer_max_frames`と同じ式（`AnimationEncoder.layerMaxFrames`：用紙の幅は切り捨て・高さは切り上げで書き出しの高さに合わせた幅、`上限 ÷ (幅 × 高さ)`、reverseは÷2・ほかは−1、最小1）で入るフレームの数を求めてcoreの`max_frames`に渡し、coreが`too_many_frames`で断ったら描く前に画素の上限の文で断る（2026-12-11）。描いた後の上限の確かめも残す。
+
 単作品animationのlayer進行／restart・reverse・once、複数作品のcut・crossfade・fade_white・slide、保存日時順と明示系譜path順を区別する。日本語文字はServerと同じNoto Serif JPをlicenseと共に同梱する。保存先folderのbookmarkとPNG templateを保持し、複数出力は新規folderへ保存する。Finder表示とOS共有へ接続する。
 
 書出し対象は開いている画面で決める。制作は表示中の保存作品、libraryはcheckboxの選択作品（未選択なら表示作品）、系譜はfocusへ至るpathをsnapshotとして渡す。別画面のcheckboxを制作や系譜の対象へ混ぜない。未保存previewは保存作品の書出しへ含めない。書出しdialogもDDL作品の表示名をlibraryと揃える。

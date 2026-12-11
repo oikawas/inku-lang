@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS, iPad and iPhone: a one-work line-by-line animation (GIF or APNG) whose resolution and frame count passed the limit (600 million pixels on macOS, 150 million on iPad and iPhone) was refused only after every frame had been drawn and prepared. As on the Server, the number of frames that fit is now worked out from the export height and the canvas ratio and passed to the core, which refuses before drawing, with the same message. Exports within the limit are unchanged.
 - macOS, iPad and iPhone: exporting many saved works froze the screen before the destination was asked, and Cancel could not be pressed, because every chosen drawing was checked on the screen's thread. The check now runs in the background and Cancel stops it. Opening the export screen from a library selection or a lineage now reads only each work's date, title and text (the drawing is read when exporting), and a choice of more than 1,000 works is refused when the screen opens.
 - macOS: when an export to a work pack that replaced an existing file failed partway (for example over the 256 MiB limit), the existing pack was lost too. The pack is now written to a temporary file in the same folder and put in place only when complete, so a failure leaves the existing pack as it was.
 - macOS, iPad and iPhone: fixed a rare crash in the library's "By description" view with more than 1,000 matching works, when a save, deletion or import fell between its reads (all works are now read at once).

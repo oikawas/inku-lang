@@ -9,20 +9,41 @@ import OSLog
 enum AnimationEncoder {
     private static let logger = Logger(subsystem: "app.inku", category: "export")
 
-    static func checkCoreResponse(_ result: ExactJSON, workID: String) throws {
+    static func checkCoreResponse(_ result: ExactJSON, workID: String, limit: Int = ExportService.maximumAnimationPixels) throws {
         guard let error = result["error"].string else { return }
         let detail = result["message"].string
         // Escape line breaks so a core response remains one log entry on one line.
         let logDetail = (detail ?? "").replacingOccurrences(of: "\n", with: "\\n").replacingOccurrences(of: "\r", with: "\\r")
         logger.error("Line animation refused work=\(workID, privacy: .public) error=\(error, privacy: .public) message=\(logDetail, privacy: .public)")
+        // Refused before drawing (`max_frames`), with the answer the check after drawing would give.
+        if error == "too_many_frames" { throw pixelBudgetFailure(limit: limit) }
         throw ExportFailure(error, detail: detail)
     }
 
     static var fontURL: URL? { Bundle.module.url(forResource: "NotoSerifJP-Variable", withExtension: "ttf") }
     static func checkPixelBudget(width: Int, height: Int, count: Int, limit: Int) throws {
-        guard width * height <= limit / count else {
-            throw ExportFailure("この解像度とフレーム数はアニメーションの上限（\(ExportService.animationPixelLimitPhrase(limit))）を超えます。")
-        }
+        guard width * height <= limit / count else { throw pixelBudgetFailure(limit: limit) }
+    }
+
+    private static func pixelBudgetFailure(limit: Int) -> ExportFailure {
+        ExportFailure("この解像度とフレーム数はアニメーションの上限（\(ExportService.animationPixelLimitPhrase(limit))）を超えます。")
+    }
+
+    /// The most core frames whose encoded pixels stay within `limit` (Server `_layer_max_frames`, 12-11), or nil
+    /// when the request's canvas cannot be read. The check after drawing takes the width of the core's last frame
+    /// at `height`: the canvas of `options.canvas`, widened by the DDL panel when it is shown. `height × floor(w) ÷
+    /// ceil(h)` rounded down is never wider than that, so the core refuses only an animation that check would refuse;
+    /// the check stays for the rest. Encoded frames are the core's frames and the completed picture shown first
+    /// (F + 1), and on reverse the way back without its two ends (2F); at least one frame is allowed, so an animation
+    /// whose two frames do not fit still gets the check's refusal.
+    static func layerMaxFrames(request: ExactJSON, height: Int, replay: String, limit: Int) -> Int? {
+        let canvas = request["options"]["canvas"]
+        guard let width = canvas["width"].number.flatMap(Double.init), let tall = canvas["height"].number.flatMap(Double.init),
+              width.isFinite, tall.isFinite, width < Double(Int32.max), tall < Double(Int32.max), height > 0 else { return nil }
+        let canvasWidth = Int(width.rounded(.down)), canvasHeight = Int(tall.rounded(.up))
+        guard canvasWidth >= 1, canvasHeight >= 1 else { return nil }
+        let encoded = limit / (max(1, height * canvasWidth / canvasHeight) * height)
+        return max(1, replay == "reverse" ? encoded / 2 : encoded - 1)
     }
 
     static func order(frameCount: Int, replay: String) -> [Int] {
@@ -42,6 +63,10 @@ enum AnimationEncoder {
             request["show_ddl"] = .bool(options.showDDL)
             request["font_family"] = .string("Noto Serif JP")
             request["font_files"] = .array([.string(font.path)])
+            if let maxFrames = layerMaxFrames(request: request, height: options.pixelHeight, replay: options.layerReplay,
+                                              limit: ExportService.maximumAnimationPixels) {
+                request["max_frames"] = .integer(maxFrames)
+            }
             let result = try ExactJSON(data: InkuCore.lineAnimation(request.data))
             try checkCoreResponse(result, workID: sources[0].work.id)
             guard let frames = result["frames"].array, !frames.isEmpty,

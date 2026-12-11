@@ -1654,6 +1654,8 @@ Core operation decisions also let the ChatGPT plan send the four draw-in-words e
 
 Single-work APNG/GIF redraws the saved DDL line by line from its saved context, starting with the completed picture. DDL display, interval, replay, and height are configurable. The export sheet reports differences from the saved picture and incomplete instructions. Multiple works retain the existing transitions.
 
+A one-work line-by-line animation works out how many frames fit with the Server's `_layer_max_frames` rule (`AnimationEncoder.layerMaxFrames`: the width at the export height from the canvas width rounded down and its height rounded up, `limit ÷ (width × height)`, halved on reverse and one less otherwise, at least 1) and passes it to the core as `max_frames`; when the core refuses with `too_many_frames`, the export is refused before drawing with the pixel-limit message (2026-12-11). The check after drawing stays.
+
 Single-work animation supports layer progression and restart/reverse/once; multiple works support cut/crossfade/fade_white/slide. Chronological order and explicit lineage-path order remain distinct. The Server's Noto Serif JP and license are bundled. Destination bookmarks and PNG templates persist; multiple outputs use a new folder, with Finder and OS sharing actions.
 
 The active screen determines export candidates: creation uses the displayed saved work, library uses checked works or the displayed work when none are checked, and lineage uses the path to its focus. An immutable snapshot prevents another screen's checkboxes from changing creation or lineage candidates. Unsaved previews are excluded from saved-work export. The export dialog shares the library's DDL display titles.

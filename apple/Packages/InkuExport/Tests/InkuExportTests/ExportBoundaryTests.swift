@@ -55,6 +55,33 @@ final class ExportBoundaryTests: XCTestCase, @unchecked Sendable {
         }
     }
 
+    // Failure: the frame count given to the core differs from Server `_layer_max_frames` (canvas width rounded down,
+    // height up; F + 1 encoded frames, 2F on reverse; at least 1), or an unreadable canvas still sends one.
+    func testLayerMaxFramesFollowsServer() throws {
+        let request = try ExactJSON(data: Data(#"{"options":{"canvas":{"width":1600.9,"height":899.1}}}"#.utf8))
+        let mac = ExportService.animationPixelLimit(isIOS: false), ios = ExportService.animationPixelLimit(isIOS: true)
+        // 1080 × 1600 ÷ 900 = 1920 wide; 600 million ÷ (1920 × 1080) = 289 encoded frames.
+        XCTAssertEqual(AnimationEncoder.layerMaxFrames(request: request, height: 1080, replay: "restart", limit: mac), 288)
+        XCTAssertEqual(AnimationEncoder.layerMaxFrames(request: request, height: 1080, replay: "reverse", limit: mac), 144)
+        XCTAssertEqual(AnimationEncoder.layerMaxFrames(request: request, height: 1080, replay: "once", limit: ios), 71)
+        XCTAssertEqual(AnimationEncoder.layerMaxFrames(request: request, height: 12000, replay: "restart", limit: ios), 1)
+        for unreadable in [#"{}"#, #"{"options":{"canvas":{"width":"wide","height":900}}}"#, #"{"options":{"canvas":{"width":0.5,"height":900}}}"#] {
+            XCTAssertNil(AnimationEncoder.layerMaxFrames(request: try ExactJSON(data: Data(unreadable.utf8)), height: 1080, replay: "restart", limit: mac))
+        }
+    }
+
+    // Failure: the core's refusal before drawing shows its code instead of the pixel limit the check after drawing gives.
+    func testTooManyFramesRefusalGivesThePixelLimit() throws {
+        let response = try ExactJSON(data: Data(#"{"error":"too_many_frames","message":"the animation has 9 frames, more than max_frames 3"}"#.utf8))
+        XCTAssertThrowsError(try AnimationEncoder.checkCoreResponse(response, workID: "work", limit: ExportService.animationPixelLimit(isIOS: true))) { error in
+            XCTAssertEqual((error as? ExportFailure)?.message, "この解像度とフレーム数はアニメーションの上限（1億5000万画素）を超えます。")
+            XCTAssertNil((error as? ExportFailure)?.detail)
+        }
+        XCTAssertThrowsError(try AnimationEncoder.checkCoreResponse(response, workID: "work", limit: ExportService.animationPixelLimit(isIOS: false))) { error in
+            XCTAssertEqual((error as? ExportFailure)?.message, "この解像度とフレーム数はアニメーションの上限（6億画素）を超えます。")
+        }
+    }
+
     func testLineAnimationRefusalPreservesCodeAndReason() throws {
         let response = try ExactJSON(data: Data(#"{"error":"render_refused","message":"render identity mismatch: ResolvedCatalog"}"#.utf8))
         XCTAssertThrowsError(try AnimationEncoder.checkCoreResponse(response, workID: "work")) { error in

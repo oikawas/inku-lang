@@ -1,8 +1,8 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.567",
-  "build": "1643",
-  "buildDate": "2026-12-10T13:00:22.318Z",
+  "version": "v2.15.573",
+  "build": "1649",
+  "buildDate": "2026-12-11T01:04:27.390Z",
   "versions": {
     "ddlSpec": "32",
     "ddlEngine": "80",
@@ -1726,6 +1726,7 @@
         "animationExportFailed": "アニメーションを書き出せませんでした。%@",
         "userCountLabel": "%@件",
         "historyWorkPackCounts": "取り込む作品 %@ 件、既存のため飛ばす作品 %@ 件、推敲の記録 %@ 件",
+        "historyWorkPackTrashed": "ごみ箱にあるため取り込めない作品 %@ 件（ごみ箱から戻してください）",
         "historyMutationFailed": "作品を変更できませんでした。%@",
         "historyDescriptionChildOf": "%@の子",
         "historySelectItem": "作品の選択を解除",
@@ -1887,6 +1888,7 @@
         "animationExportFailed",
         "userCountLabel",
         "historyWorkPackCounts",
+        "historyWorkPackTrashed",
         "historyMutationFailed",
         "historySelectionCount",
         "historySelectionCleared",
@@ -3631,6 +3633,7 @@
         "animationExportFailed": "The animation could not be exported. %@",
         "userCountLabel": "%@ users",
         "historyWorkPackCounts": "Works to import: %@, already present: %@, refinement records: %@",
+        "historyWorkPackTrashed": "In the trash, not imported: %@ (restore them from the trash)",
         "historyMutationFailed": "The works could not be changed. %@",
         "historyDescriptionChildOf": "%@ child",
         "historySelectItem": "deselect work",
@@ -3792,6 +3795,7 @@
         "animationExportFailed",
         "userCountLabel",
         "historyWorkPackCounts",
+        "historyWorkPackTrashed",
         "historyMutationFailed",
         "historySelectionCount",
         "historySelectionCleared",
@@ -4710,20 +4714,20 @@
     }
   },
   "source": {
-    "commit": "d064e735f56e86630d01d46fe577b905d87e94c8",
+    "commit": "4cb149b729f8cbb335dea81c1910c2479720cc17",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
-      "web/src/routes/+page.svelte": "7f6417fc02cc86d672a30ccc8682cbbb1586ad40c7371e3e3f0ec3e58d33701c",
+      "web/src/routes/+page.svelte": "f09a1e26c638a37116028c1831f685af89c4ff4cf1707970319e69eaa6a12cd2",
       "web/src/lib/saijiki-surface.ts": "b6c2f8b1cec882c8dba65c279dbd8e868de46a18a98fd4b5563c4918d2ab95df",
       "web/src/lib/instructionLang.ts": "871891775120d2dbddabb516c2a18765e7ff5c44612a6d2fca3473fa3f3e46cb",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "58ee0493f947944183d3965fb5a4d2128617e6b56315cd4238552fe4c3368bac",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "8a79fa8eb24811684acc786552a5d2c7a29da0cf535aab968370665160f005c7",
-      "web/BUILD_NUMBER": "f89affeaaef9ca2437ac6bce175ccf0254f13c68a2dc0b2a469ee362d395be3e",
+      "web/APP_VERSION": "2ad5e10dfe954b386f64f896fd025582a50a0e395c23d972005d63e73827fc89",
+      "web/BUILD_NUMBER": "57849e65a6b4ba920a27f18dff4c476126aea391befcd3638511bf3387ff0645",
       "server/src/inku_server/layer_versions.py": "dacc7d53811593480d57fb5329146b05b0cf0f1f929286eac6afba737bdc4c28",
       "core/crates/inku-render/src/lib.rs": "3fb4499a73173a53774022efc44a5db2729cdd4988f9e9a222cdfb81b9fd31c9",
-      "web/src/lib/i18n/ja.ts": "a5bbcd2c0e87c7f157ede458e203f4044c8dbe95dfef3a6bbdb3eeb7012e40ba",
-      "web/src/lib/i18n/en.ts": "158065f0987b5c5c258022d087d752bdd3920037344eeaf3d9d587344aacde60"
+      "web/src/lib/i18n/ja.ts": "68bd5028056c6821d260ff505f89dab20656dc9a588d74554a59bc16ddf738a8",
+      "web/src/lib/i18n/en.ts": "d4d79a1ad9ddc5af5ae8d94b5dbd858e0f7277b4d4f138c0fdc1d84a3b2ffad1"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

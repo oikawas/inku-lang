@@ -125,6 +125,28 @@ pub struct Layer {
     pub events: Vec<Event>,
     pub motion: Option<Motion>,
     pub procedural: Option<Procedural>,
+    /// Every note swells to its end and stops (a reversed attack,
+    /// `process.scraped`). Left out of the JSON when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reverse_attack: bool,
+    /// Bands cut out of this layer's additive partials (`carve.*`, put on the
+    /// ground drone). Left out of the JSON when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notches: Vec<Notch>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// A notch: the partials of a scale degree's pitch class (in every octave,
+/// within a semitone) are lowered by up to `depth_cdb` (1/100 dB, ≤ 0).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Notch {
+    pub degree: i16,
+    pub depth_cdb: i16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

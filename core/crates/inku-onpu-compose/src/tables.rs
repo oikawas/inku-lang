@@ -222,6 +222,9 @@ pub struct MappingAsset {
     /// `white`, `black`, `gray` and `chromatic` → the ground drone.
     pub background_drone: BTreeMap<String, BackgroundDrone>,
     pub weight_voice: BTreeMap<String, String>,
+    /// A slow-attack voice → the voice its quick figures (notes shorter
+    /// than its attack) take instead, so they do not blur (S3b).
+    pub quick_voice: BTreeMap<String, String>,
     /// Tool → the tool a material records (the six older tools → their successors).
     pub weight_alias: BTreeMap<String, String>,
     /// Thinness (and `none`) → octaves.

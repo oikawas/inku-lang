@@ -265,6 +265,8 @@ pub fn expand(
         events,
         motion: pattern.motion.clone(),
         procedural: None,
+        reverse_attack: false,
+        notches: Vec::new(),
     }
 }
 
@@ -298,8 +300,14 @@ pub fn ground_drone(context: &RuleContext, voice_id: &str) -> Layer {
             phase_milli: 0,
         }),
         procedural: None,
+        reverse_attack: false,
+        notches: Vec::new(),
     }
 }
+
+/// The paper grain's band (Hz): low and wide, brown noise from the
+/// `noise.grain` voice (S3b; S3a's white 2–8 kHz hiss tired the ear).
+pub const TOOTH_BAND_HZ: (u16, u16) = (250, 2500);
 
 /// `ground.tooth`: the paper grain, band-limited noise for the whole loop.
 #[must_use]
@@ -317,9 +325,11 @@ pub fn ground_tooth(context: &RuleContext, gain_cdb: i16) -> Layer {
         events: Vec::new(),
         motion: None,
         procedural: Some(Procedural::Noise {
-            band_low_hz: 2000,
-            band_high_hz: 8000,
+            band_low_hz: TOOTH_BAND_HZ.0,
+            band_high_hz: TOOTH_BAND_HZ.1,
         }),
+        reverse_attack: false,
+        notches: Vec::new(),
     }
 }
 
@@ -380,6 +390,10 @@ pub fn sustain_layer(
     expand(context, Some(instruction), &pattern)
 }
 
+/// The voice of a held pad: soft bowed strings (S3b; S3a held a sine pad,
+/// which the author found tiring).
+pub const HELD_VOICE: &str = "strings.soft";
+
 /// A pad held for 9/10 of each of `cycles` periods (`texture.pad` and the
 /// filled shape of `form.min_layers`).
 #[must_use]
@@ -394,7 +408,7 @@ pub fn held_pattern(
     Pattern {
         rule: rule.into(),
         role: LayerRole::Texture,
-        voice_id: "pad.slow".into(),
+        voice_id: HELD_VOICE.into(),
         cycles,
         grid: true,
         notes: vec![Note {

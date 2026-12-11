@@ -1,0 +1,42 @@
+[
+ {
+  "algorithm": "additive",
+  "voice": "drone.open"
+ },
+ {
+  "algorithm": "subtractive",
+  "voice": "braam"
+ },
+ {
+  "algorithm": "fm2",
+  "voice": "keys.soft"
+ },
+ {
+  "algorithm": "karplus_strong",
+  "voice": "pluck.harp"
+ },
+ {
+  "algorithm": "sawari",
+  "voice": "pluck.sawari"
+ },
+ {
+  "algorithm": "modal",
+  "voice": "modal.wood"
+ },
+ {
+  "algorithm": "formant",
+  "voice": "formant.choir"
+ },
+ {
+  "algorithm": "noise",
+  "voice": "noise.tick"
+ },
+ {
+  "algorithm": "membrane",
+  "voice": "membrane.low"
+ },
+ {
+  "algorithm": "shepard",
+  "voice": "shepard.sine"
+ }
+]

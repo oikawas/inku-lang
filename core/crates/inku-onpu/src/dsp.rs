@@ -110,12 +110,136 @@ impl Svf {
     /// One sample through the band-pass, unity gain at the centre.
     #[inline]
     pub fn band(&mut self, c: &SvfCoefficients, input: f32) -> f32 {
+        let (v1, _) = self.tick(c, input);
+        c.k * v1
+    }
+
+    /// One sample through the low-pass (unity gain at 0 Hz).
+    #[inline]
+    pub fn low(&mut self, c: &SvfCoefficients, input: f32) -> f32 {
+        self.tick(c, input).1
+    }
+
+    #[inline]
+    fn tick(&mut self, c: &SvfCoefficients, input: f32) -> (f32, f32) {
         let v3 = input - self.ic2;
         let v1 = c.a1 * self.ic1 + c.a2 * v3;
         let v2 = self.ic2 + c.a2 * self.ic1 + c.a3 * v3;
         self.ic1 = flush(2.0 * v1 - self.ic1);
         self.ic2 = flush(2.0 * v2 - self.ic2);
-        c.k * v1
+        (v1, v2)
+    }
+}
+
+/// The colour of a noise: pink falls 3 dB an octave, brown 6 dB (white
+/// noise is not offered: it tires the ear, S5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoiseColor {
+    Pink,
+    Brown,
+}
+
+/// White noise → pink (three one-pole filters summed, the common
+/// economy filter) or brown (a leaky integrator, corner about 38 Hz).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ColorFilter {
+    b: [f32; 3],
+}
+
+impl ColorFilter {
+    #[inline]
+    pub fn tick(&mut self, color: NoiseColor, white: f32) -> f32 {
+        match color {
+            NoiseColor::Pink => {
+                self.b[0] = flush(0.997_65 * self.b[0] + white * 0.099_046);
+                self.b[1] = flush(0.963 * self.b[1] + white * 0.296_516_4);
+                self.b[2] = flush(0.57 * self.b[2] + white * 1.052_691_3);
+                (self.b[0] + self.b[1] + self.b[2] + white * 0.1848) * 0.25
+            }
+            NoiseColor::Brown => {
+                self.b[0] = flush(0.995 * self.b[0] + white * 0.1);
+                self.b[0]
+            }
+        }
+    }
+}
+
+/// `sin(2π·x)` for `x` in cycles, from the four operators only (no libm, so
+/// it is cheap enough to call every sample and the same bits on every
+/// host): the argument is folded into a quarter turn and a degree-9 Taylor
+/// polynomial gives the sine within 4e-6.
+#[inline]
+#[must_use]
+pub fn sin_cycles(x: f32) -> f32 {
+    let mut r = x - (x + 0.5).floor();
+    if r > 0.25 {
+        r = 0.5 - r;
+    } else if r < -0.25 {
+        r = -0.5 - r;
+    }
+    let t = r * std::f32::consts::TAU;
+    let t2 = t * t;
+    t * (1.0
+        + t2 * (-1.0 / 6.0 + t2 * (1.0 / 120.0 + t2 * (-1.0 / 5040.0 + t2 * (1.0 / 362_880.0)))))
+}
+
+/// The master low-pass that rounds the highs: critically damped (Q 0.5, no
+/// overshoot: its impulse response is positive, so it never raises a peak),
+/// −2 dB at 5 kHz and −3 dB at 6 kHz.
+pub const MASTER_LOWPASS_HZ: f64 = 8000.0;
+pub const MASTER_LOWPASS_Q: f64 = 0.5;
+/// A gentle presence dip on the output: −3 dB at 4.5 kHz (Q 0.7), where
+/// the ear is most sensitive and the plucked strings are brightest.
+pub const PRESENCE_DIP_HZ: f64 = 4500.0;
+pub const PRESENCE_DIP_Q: f64 = 0.7;
+pub const PRESENCE_DIP_CUT: f32 = 0.292;
+
+/// A tape delay: two lines in ping-pong (the left line feeds the right and
+/// back), a one-pole low-pass in the feedback, the read point wobbling
+/// slowly (its offset is given per sample by the caller from the loop
+/// position). The lines hold the longest delay and wobble.
+#[derive(Clone, Debug)]
+pub struct TapeDelayLine {
+    lines: [Vec<f32>; 2],
+    write: usize,
+    feedback: f32,
+    lowpass_coefficient: f32,
+    lowpass: [f32; 2],
+}
+
+impl TapeDelayLine {
+    #[must_use]
+    pub fn new(capacity: usize, feedback: f32, lowpass_coefficient: f32) -> Self {
+        Self {
+            lines: [vec![0.0; capacity], vec![0.0; capacity]],
+            write: 0,
+            feedback,
+            lowpass_coefficient: lowpass_coefficient.clamp(0.01, 1.0),
+            lowpass: [0.0; 2],
+        }
+    }
+
+    /// One sample in (mono), the two echoes out; `delay` in samples
+    /// (fractional, at least 2, below the capacity).
+    #[inline]
+    pub fn tick(&mut self, input: f32, delay: f32) -> (f32, f32) {
+        let capacity = self.lines[0].len();
+        let whole = delay.floor();
+        let fraction = delay - whole;
+        let read = (self.write + 2 * capacity - whole as usize) % capacity;
+        let before = (read + capacity - 1) % capacity;
+        let out: [f32; 2] = std::array::from_fn(|line| {
+            let samples = &self.lines[line];
+            samples[read] + fraction * (samples[before] - samples[read])
+        });
+        for (state, echo) in self.lowpass.iter_mut().zip(out) {
+            *state = flush(*state + self.lowpass_coefficient * (echo - *state));
+        }
+        // Ping-pong: the input enters the left line; each line is fed by the other.
+        self.lines[0][self.write] = flush(input + self.feedback * self.lowpass[1]);
+        self.lines[1][self.write] = flush(self.feedback * self.lowpass[0]);
+        self.write = (self.write + 1) % capacity;
+        (out[0], out[1])
     }
 }
 

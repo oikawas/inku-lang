@@ -1,8 +1,8 @@
 //! Material → Onpu with the S2a, S2b, S2c and S2d rules.
 
 use inku_onpu::{
-    DecimalSeed, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, ONPU_ENGINE_VERSION,
-    ONPU_SCHEMA, Onpu, OnpuDiagnostic, Provenance, Space, Tuning,
+    DecimalSeed, Event, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, Notch,
+    ONPU_ENGINE_VERSION, ONPU_SCHEMA, Onpu, OnpuDiagnostic, Provenance, Space, Tuning,
 };
 
 use crate::digest::material_digest;
@@ -14,7 +14,7 @@ use crate::material::{MaterialInstruction, OnpuMaterial};
 use crate::relations::{self, PATTERN_RELATIONS, Voice};
 use crate::rules::arrange::arrange;
 use crate::rules::motif::{motif_cloud, motif_patterns};
-use crate::rules::process::{carve, hocket, process_reserved, process_restated, process_scraped};
+use crate::rules::process::{MAX_NOTCHES, carve, hocket, process_reserved, process_restated};
 use crate::rules::texture::{Texture, WET_SEND_MILLI, texture};
 use crate::rules::{
     FREE_CYCLES, MotifBase, Pattern, RuleContext, expand, ground_drone, ground_tooth,
@@ -22,6 +22,7 @@ use crate::rules::{
 };
 use crate::select::{choose, light_pitch_hz, nearest_degree};
 use crate::tables::{MappingAsset, ScaleEntry};
+use crate::techniques::phase_loops::quick_voices;
 use crate::techniques::{self, TECHNIQUES, build, phase_loops, sequenced_scales};
 use crate::{
     ComposeError, mapping_asset_sha256_hex, rhythms_asset_sha256_hex, scales_asset_sha256_hex,
@@ -41,6 +42,49 @@ pub const MINIMUM_COPY_GAP: f64 = 12_000.0;
 /// `round/4` of a period later (on a beat for a beat-grid figure), so no two
 /// copies are the same.
 #[must_use]
+/// `form.window` (S3b, the parent's ruling 3): a layer none of whose notes
+/// starts inside its window would never sound (the synthesizer starts only
+/// the notes inside the window; w08's held pad had notes at 0 and L/2 and a
+/// window between them). Its note sounding at the window's head (else the
+/// last to start before it) enters at the head instead, as long as it had
+/// left to sound and at most the window's length; the notes outside go.
+/// The layer then holds that one note a loop (`cycles_per_loop` 1), so it
+/// stays the same one loop later. Returns whether the layer changed.
+pub fn enter_window(layer: &mut Layer, length: u64) -> bool {
+    let [enter, leave] = layer.window;
+    let span = (leave + length - enter) % length;
+    if span == 0
+        || layer.events.is_empty()
+        || layer.procedural.is_some()
+        || layer.role == LayerRole::Rest
+        || layer
+            .events
+            .iter()
+            .any(|event| (event.at + length - enter) % length < span)
+    {
+        return false;
+    }
+    // How long before the head each note starts (0 < before ≤ L).
+    let before = |at: u64| (enter + length - at) % length;
+    let Some(note) = layer
+        .events
+        .iter()
+        .min_by_key(|event| (before(event.at), event.at))
+        .cloned()
+    else {
+        return false;
+    };
+    let left = note.dur.saturating_sub(before(note.at));
+    let dur = if left > 0 { left } else { note.dur }.min(span);
+    layer.events = vec![Event {
+        at: enter,
+        dur: dur.max(1),
+        ..note
+    }];
+    layer.cycles_per_loop = 1;
+    true
+}
+
 pub fn octave_copy(context: &RuleContext, pattern: &Pattern, round: u32) -> Pattern {
     let mut copy = pattern.clone();
     copy.rule = "form.min_layers.octave".into();
@@ -205,6 +249,8 @@ pub fn onpu_from_material(
     let mut bases: Vec<(&MaterialInstruction, MotifBase)> = Vec::new();
     let mut extra_send: u16 = 0;
     let mut applied: Vec<String> = Vec::new();
+    let mut scraped: Vec<u32> = Vec::new();
+    let mut notches: Vec<Notch> = Vec::new();
     let mut ordinal = 0;
     for instruction in &material.instructions {
         let voice = voice_of(instruction);
@@ -248,11 +294,13 @@ pub fn onpu_from_material(
             entries.push(Entry::Figure(instruction, base.clone(), patterns));
         }
         if instruction.process.as_deref() == Some("scraped") {
-            diagnostics.push(process_scraped(instruction));
+            scraped.push(instruction.index);
+            applied.push(format!("process.scraped:{}", instruction.index));
         }
         if let Some(depth) = &instruction.carve {
             let cdb = mapping.carve_depth_cdb.get(depth).copied().unwrap_or(-600);
-            diagnostics.push(carve(instruction, depth, cdb));
+            notches.push(carve(&base, cdb));
+            applied.push(format!("carve.{depth}:{}", instruction.index));
         }
         if let Some(rule) = instruction
             .surface
@@ -662,6 +710,7 @@ pub fn onpu_from_material(
     let fade = u32::try_from(u64::from(cycle.beat_samples) * 2).unwrap_or(u32::MAX);
     let mut layers: Vec<Layer> = Vec::new();
     let mut owners: Vec<Option<u32>> = Vec::new();
+    let mut entered: Vec<String> = Vec::new();
     for (index, part) in kept.into_iter().enumerate() {
         let window = windows[index];
         let owner = own_of(index);
@@ -686,9 +735,23 @@ pub fn onpu_from_material(
             {
                 build::place_braam(&context, base, &mut layer);
             }
+            if enter_window(&mut layer, length) {
+                entered.push(format!(
+                    "{}:{}",
+                    layer.origin.rule,
+                    layer.origin.instruction_index.unwrap_or(0)
+                ));
+            }
             layers.push(layer);
             owners.push(owner);
         }
+    }
+    if !entered.is_empty() {
+        diagnostics.push(OnpuDiagnostic {
+            code: "form.window_entered".into(),
+            layer: None,
+            detail: entered.join(","),
+        });
     }
     // rel.cutting: b's notes end at a's onsets where a sounds.
     for (a, target) in relation_to("cutting") {
@@ -726,6 +789,15 @@ pub fn onpu_from_material(
     if plan.has("tech.slow_envelopes") {
         phase_loops::slow_envelopes(&mut layers);
     }
+    quick_voices(&mut layers, &mapping.quick_voice);
+    // process.scraped: every layer of the instruction's own part swells
+    // to each note's end (a reversed attack).
+    for (layer, owner) in layers.iter_mut().zip(&owners) {
+        if owner.is_some_and(|owner| scraped.contains(&owner)) {
+            layer.reverse_attack = true;
+        }
+    }
+
     let tonic_shifts = if plan.has("tech.step_modulation") {
         sequenced_scales::step_modulation(&context, &cycle, kind).unwrap_or_default()
     } else {
@@ -764,10 +836,11 @@ pub fn onpu_from_material(
     let tooth_noise_cdb = (i64::from(ground.tooth_noise_base_cdb)
         + i64::from(material.tooth_milli) * i64::from(ground.tooth_noise_mdb_per_milli) / 10)
         .min(i64::from(ground.tooth_noise_max_cdb)) as i16;
-    let mut all = vec![
-        ground_drone(&context, &drone_voice),
-        ground_tooth(&context, tooth_noise_cdb),
-    ];
+    let mut drone = ground_drone(&context, &drone_voice);
+    // carve.*: the carved instructions' pitches cut out of the ground drone.
+    notches.truncate(MAX_NOTCHES);
+    drone.notches = notches;
+    let mut all = vec![drone, ground_tooth(&context, tooth_noise_cdb)];
     all.append(&mut layers);
 
     // form.gain_pan (a rest layer sounds nothing and is not counted).

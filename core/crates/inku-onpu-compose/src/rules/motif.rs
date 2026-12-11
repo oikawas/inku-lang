@@ -479,5 +479,7 @@ pub fn grain_layer(
             degree_high: clamp(high),
             salt: instruction.index,
         }),
+        reverse_attack: false,
+        notches: Vec::new(),
     }
 }

@@ -519,9 +519,30 @@ fn every_s2b_rule_makes_its_layer() {
     ] {
         assert!(rules.contains(rule), "{rule}: {rules:?}");
     }
-    assert_eq!(
-        deferred,
-        BTreeSet::from(["carve.bright".to_owned(), "process.scraped".to_owned()])
+    // S3b: no rule is deferred any more. process.scraped reverses the
+    // attack of its instruction's layers (only theirs); carve.bright cuts
+    // the carved figure's pitch out of the ground drone by 12 dB.
+    assert!(deferred.is_empty(), "{deferred:?}");
+    let onpu = compose(&figures);
+    let scraped: Vec<&inku_onpu::Layer> = onpu
+        .layers
+        .iter()
+        .filter(|layer| layer.reverse_attack)
+        .collect();
+    assert!(!scraped.is_empty());
+    assert!(
+        scraped
+            .iter()
+            .all(|layer| layer.origin.instruction_index == Some(13))
+    );
+    let drone = &onpu.layers[0];
+    assert_eq!(drone.origin.rule, "ground.drone");
+    assert_eq!(drone.notches.len(), 1);
+    assert_eq!(drone.notches[0].depth_cdb, -1200);
+    assert!(
+        onpu.layers[1..]
+            .iter()
+            .all(|layer| layer.notches.is_empty())
     );
 }
 

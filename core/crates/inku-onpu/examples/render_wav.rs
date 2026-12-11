@@ -54,7 +54,7 @@ fn main() {
     let loudness = synth.loudness();
     let stats = synth.stats();
     eprintln!(
-        "{}: loop {:.2} s, rendered {:.1} s in {:.2} s ({:.0}x real time); dry bound {:.4}, master {:.4}, peak dry {:.4}, peak out {:.4}, limited {}, steals {}, stand-ins {:?}",
+        "{}: loop {:.2} s, rendered {:.1} s in {:.2} s ({:.0}x real time); dry bound {:.4}, master {:.4}, peak dry {:.4}, peak out {:.4}, limited {}, steals {}, voices {:?}",
         arguments[1],
         length as f64 / 48_000.0,
         rendered,
@@ -66,7 +66,7 @@ fn main() {
         stats.peak_output,
         stats.limited_samples,
         stats.steals,
-        synth.stand_in_voices(),
+        synth.voices(),
     );
     write_wav(&arguments[2], &samples);
 }

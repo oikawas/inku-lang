@@ -3,6 +3,8 @@
 //! (`tech.slow_envelopes`) and a tape delay fed back through a low-pass
 //! (`tech.tape_delay`).
 
+use std::collections::BTreeMap;
+
 use inku_onpu::{Layer, LayerRole, TapeDelay};
 
 use crate::rules::{FREE_CYCLES, MotifBase, Note, Pattern, RuleContext};
@@ -106,4 +108,29 @@ pub fn tape_delay(context: &RuleContext) -> TapeDelay {
         wobble_cents_x100: 300,
         wobble_cycles_per_loop: 9,
     }
+}
+
+/// The voice-assignment fix of S3b: a layer whose voice is slow to rise
+/// (`mapping.quick_voice`: `pad.slow`, a four-second attack) takes the
+/// quick voice instead (a soft key) when it is a figure (an ostinato or a
+/// pulse) or has a note shorter than [`HELD_NOTE_SAMPLES`], so its notes
+/// do not blur into a smear (S2b: watercolor's back-and-forth figure of
+/// 2.3-second notes). Held melodies and pads keep the slow voice.
+pub fn quick_voices(layers: &mut [Layer], quick: &BTreeMap<String, String>) -> usize {
+    let mut changed = 0;
+    for layer in layers {
+        let Some(voice) = quick.get(&layer.voice_id) else {
+            continue;
+        };
+        if matches!(layer.role, LayerRole::Ostinato | LayerRole::Pulse)
+            || layer
+                .events
+                .iter()
+                .any(|event| event.dur < HELD_NOTE_SAMPLES)
+        {
+            layer.voice_id.clone_from(voice);
+            changed += 1;
+        }
+    }
+    changed
 }

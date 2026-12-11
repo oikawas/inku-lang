@@ -174,17 +174,21 @@ fn the_current_core_draws_the_public_ddl_inside_the_table() {
             work,
             work["ddl"].as_str().unwrap(),
         );
+        // Render engine 105 (adf7aa410, 2026-12-04) writes the ink spread's
+        // noise without `stitchTiles`, with the frequency 104's stitch gave;
+        // saved SVGs of 104 and before still carry it (see
+        // `a_saved_ink_spread_with_stitch_tiles_stays_inside_the_table`).
         if id == "p02" || id == "p03" {
+            assert!(svg.contains("<feTurbulence"), "{id}: ink spread missing");
             assert!(
-                svg.contains("stitchTiles=\"stitch\""),
-                "{id}: ink spread missing"
+                !svg.contains("stitchTiles"),
+                "{id}: the ink spread writes stitchTiles again"
             );
         }
         for (case, needle) in [
             ("pattern href", "<pattern "),
             ("use href", "<use href="),
             ("alpha mask", "mask-type:alpha"),
-            ("stitchTiles", "stitchTiles=\"stitch\""),
             ("ellipse", "<ellipse "),
         ] {
             if svg.contains(needle) {
@@ -221,13 +225,7 @@ fn the_current_core_draws_the_public_ddl_inside_the_table() {
     totals.ellipse += display.rewrites.ellipse;
     totals.seed += display.rewrites.seed;
     // The material still reaches every case the table and the rewrites are for.
-    for case in [
-        "pattern href",
-        "use href",
-        "alpha mask",
-        "stitchTiles",
-        "ellipse",
-    ] {
+    for case in ["pattern href", "use href", "alpha mask", "ellipse"] {
         assert!(
             written.get(case).is_some_and(|works| *works > 0),
             "no public work writes {case}: {written:?}"
@@ -277,6 +275,17 @@ fn the_current_core_draws_every_ground_inside_the_table() {
     assert_eq!(compared, 7);
     // The canvas ground still writes the case the table holds it for.
     assert!(dash_offsets > 0, "no ground writes stroke-dashoffset");
+}
+
+/// No public work writes `stitchTiles` since render engine 105, but SVGs saved
+/// before it do, and the table (`check.rs`) still lets them through: an ink
+/// spread drawn by render engine 104 (`tests/data/compat/ink-spread-engine-104.svg`)
+/// is displayed.
+#[test]
+fn a_saved_ink_spread_with_stitch_tiles_stays_inside_the_table() {
+    let svg = compat("ink-spread-engine-104");
+    assert!(svg.contains("stitchTiles=\"stitch\""));
+    display_svg(&svg).unwrap_or_else(|error| panic!("engine 104 ink spread: {error}"));
 }
 
 /// A dot of a saved Score's burin (a tool Saijiki v3 keeps for saved Scores only),

@@ -37,6 +37,8 @@
 // 2026-12-08 (Web Build 1608, 1c8aed426): the Work tab's button that folds the title and thesis lines
 // (`CanvasPanel.svelte:819`, `.work-header-toggle`): 209 sites. The CanvasPanel `web:` lines, HistoryStrip's
 // `text.full` line and the two model filter rows are product 575c5e968's lines.
+// 2026-12-10 (Web Build 1642, 627b108ce): the rail's Help link (`AppRail.svelte:177`), macOS only in Swift: 210 sites. Only this
+// row carries that commit's line.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -55,6 +57,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "AppRail.svelte:112", excluded: "単一利用者アプリに利用者メニュー・プロフィールが無い"),
     .init(web: "AppRail.svelte:136", swift: "Views/AppRailView.swift", marker: "serverKey: \"uiModeLabel\""),
     .init(web: "AppRail.svelte:160", swift: "Views/AppRailView.swift", marker: "\"tooltipsHide\" : \"tooltipsShow\""),
+    .init(web: "AppRail.svelte:177", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailHelp\""),
     .init(web: "AppRail.svelte:175", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailSettings\""),
     .init(web: "AppRail.svelte:183", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailTheme\""),
     .init(web: "AppRail.svelte:192", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailLang\") + \": \" + name"),

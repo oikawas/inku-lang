@@ -21,7 +21,7 @@
 //!   clock. A note's pitch is fixed at its start, including a key change in
 //!   progress.
 //! - **Output.** Dry mix → FDN reverb → master gain (from the loudness bound,
-//!   `loudness.rs`) → 20 Hz DC blocker → soft limiter → fades.
+//!   `loudness.rs`: loud Onpu down, quiet ones up) → 20 Hz DC blocker → soft limiter → fades.
 //! - `render` allocates nothing; `new` allocates every buffer.
 
 use std::f64::consts::TAU;

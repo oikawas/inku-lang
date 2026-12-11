@@ -10,12 +10,17 @@
 //! most `slots` notes sound at once, so at each position only the largest
 //! `slots` bounds are summed. Procedural layers sound everywhere.
 //!
-//! The master gain is `min(1, DRY_CEILING / bound)`: the dry mix never passes
-//! half of full scale and the reverb has the rest, so a normal Onpu never
-//! reaches the soft limiter.
+//! The master gain is `DRY_CEILING / bound`, at most `MASTER_GAIN_MAX`: a
+//! loud Onpu is turned down and a quiet one up, so the dry mix can reach but
+//! never pass half of full scale and the reverb has the rest; a normal Onpu
+//! never reaches the soft limiter.
 
 /// The dry mix stays at or below this (−6 dBFS) after the master gain.
 pub const DRY_CEILING: f64 = 0.5;
+/// The largest master gain (+18 dB). The twelve S3a works need at most 4.34
+/// (+12.8 dB); the cap keeps an almost empty Onpu (a tiny bound) from being
+/// raised without end.
+pub const MASTER_GAIN_MAX: f64 = 8.0;
 
 /// One note's span on the loop and its bound in each channel.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,8 +103,8 @@ pub fn peak_bound(loop_length: u64, spans: &[NoteSpan], everywhere: [f64; 2], sl
 /// The master gain for a bound.
 #[must_use]
 pub fn master_gain(bound: f64) -> f64 {
-    if bound <= DRY_CEILING {
-        1.0
+    if bound * MASTER_GAIN_MAX <= DRY_CEILING {
+        MASTER_GAIN_MAX
     } else {
         DRY_CEILING / bound
     }
@@ -125,7 +130,9 @@ mod tests {
         assert_eq!(peak_bound(100, &spans, [0.0, 0.0], 1), 0.5);
         // A note longer than the loop covers it twice.
         assert_eq!(peak_bound(100, &[span(0, 150, 0.25)], [0.1, 0.0], 64), 0.6);
-        assert_eq!(master_gain(0.25), 1.0);
+        assert_eq!(master_gain(0.25), 2.0);
         assert_eq!(master_gain(2.0), 0.25);
+        assert_eq!(master_gain(0.01), MASTER_GAIN_MAX);
+        assert_eq!(master_gain(0.0), MASTER_GAIN_MAX);
     }
 }

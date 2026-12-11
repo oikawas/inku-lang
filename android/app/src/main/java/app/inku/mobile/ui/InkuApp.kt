@@ -4033,9 +4033,16 @@ private fun HistoryScreen(
         AlertDialog(
             onDismissRequest = { if (!packBusy) { pendingPack = null; packPlan = null } },
             title = { Text(S.historyWorkPackPreview) },
-            text = { Text(S.historyWorkPackCounts(currentPlan.getJSONArray("works").length(), currentPlan.getInt("skipped"),
-                currentPack.refinementCount(currentPlan), currentPlan.getJSONObject("node_roots").length(),
-                currentPlan.getJSONArray("edges").length())) },
+            text = {
+                // A trashed work is skipped too, but is not "already present": it is counted apart (2026-12-11).
+                val inTrash = currentPlan.optInt("skipped_trashed")
+                Column {
+                    Text(S.historyWorkPackCounts(currentPlan.getJSONArray("works").length(), currentPlan.getInt("skipped") - inTrash,
+                        currentPack.refinementCount(currentPlan), currentPlan.getJSONObject("node_roots").length(),
+                        currentPlan.getJSONArray("edges").length()))
+                    if (inTrash > 0) Text(S.historyWorkPackTrashed(inTrash))
+                }
+            },
             confirmButton = {
                 TextButton(enabled = !packBusy, onClick = {
                     scope.launch {

@@ -205,6 +205,7 @@ object InkuStringsEn : InkuStrings {
     override val savedWorkExportWorkPack = "Export work pack"
     override fun historyWorkPackCounts(works: Int, skipped: Int, refinements: Int, nodes: Int, edges: Int) =
         "Works to import: $works, already present: $skipped, refinement records: $refinements\nLineage nodes: $nodes, edges: $edges"
+    override fun historyWorkPackTrashed(count: Int) = "In the trash, not imported: $count (restore them from the trash)"
     override val seriesTitle = "Lineage"
     override val studioSubtitle = "Write, then draw"
     override val productionTools = "Studio tools"

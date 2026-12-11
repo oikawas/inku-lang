@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import app.inku.mobile.InkuApplication
@@ -38,6 +39,7 @@ import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.pipeline.SaijikiGenerated
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
+import app.inku.mobile.ui.SaijikiCategoryHeading
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.theme.Dimens
@@ -170,9 +172,11 @@ internal fun SaijikiAndUnreadPanel(
                                 modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
                                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                             ) {
-                                Text(
+                                SaijikiCategoryHeading(
+                                    cat.key,
                                     if (isEn) "${cat.nameEn} (${matched.size})" else "${cat.nameJa}（${matched.size}）",
                                     style = MaterialTheme.typography.titleSmall,
+                                    color = Color.Unspecified,
                                     fontWeight = FontWeight.Medium,
                                 )
                                 matched.take(12).forEach { idx ->

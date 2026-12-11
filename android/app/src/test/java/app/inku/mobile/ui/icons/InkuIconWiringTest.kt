@@ -198,7 +198,8 @@ class InkuIconWiringTest {
     /**
      * The saijiki's category headings (the author, 2026-12-10): the design data
      * 2026-12-10-saijiki-v2 `category_mapping`, 18 categories, each drawing a
-     * 16 shape the table has; both lists draw the heading through one place.
+     * 16 shape the table has; both lists, and the settings page's Saijiki tab
+     * (2026-12-11), draw the heading through one place.
      */
     @Test fun everySaijikiCategoryHeadingHasItsIcon() {
         assertEquals(
@@ -216,10 +217,14 @@ class InkuIconWiringTest {
         // Every category Android lists, aida among them, has its icon; an unknown one has none.
         assertEquals(SAIJIKI_CATEGORY_ICON.keys, SaijikiGenerated.CATEGORIES.map { it.key }.toSet())
         assertEquals(null, saijikiCategoryIcon("a_category_from_a_newer_server"))
-        val heading = body(app, "private fun SaijikiCategoryHeading(", "\n}\n")
+        val heading = body(app, "internal fun SaijikiCategoryHeading(", "\n}\n")
         assertTrue(heading.contains("IconBeside(icon)"))
         assertTrue(body(app, "private fun DdlVocabularyBar(", "\n}\n").contains("SaijikiCategoryHeading(\n"))
         assertTrue(body(app, "private fun SaijikiPanel(", "\n}\n").contains("SaijikiCategoryHeading(group.key, "))
+        // The settings page's Saijiki tab keeps its card heading's type, the name and count in one line.
+        val settingsTab = body(source("settings/ManagementPanels.kt"), "internal fun SaijikiAndUnreadPanel(", "\n}\n")
+        assertTrue(settingsTab.contains("SaijikiCategoryHeading(\n                                    cat.key,\n"))
+        assertTrue(settingsTab.contains("style = MaterialTheme.typography.titleSmall,\n                                    color = Color.Unspecified,\n                                    fontWeight = FontWeight.Medium,"))
     }
 
     /** Every icon name the screens pass is one the table has. */

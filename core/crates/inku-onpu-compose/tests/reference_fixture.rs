@@ -37,7 +37,17 @@ fn reference_material_is_canonical_and_matches_its_digest_score_and_seed() {
         MATERIAL.len() as u64,
         expected["material_bytes"].as_u64().unwrap()
     );
-    assert_eq!(hex(&Sha256::digest(MATERIAL)), expected["material_digest"]);
+    // Domain-separated as `canonical_score_digest`: the ASCII domain, one NUL
+    // byte, the canonical length as a big-endian u64, then the bytes.
+    let mut material_hasher = Sha256::new();
+    material_hasher.update(b"inku.onpu.material.v1");
+    material_hasher.update([0]);
+    material_hasher.update((MATERIAL.len() as u64).to_be_bytes());
+    material_hasher.update(MATERIAL);
+    assert_eq!(
+        hex(&material_hasher.finalize()),
+        expected["material_digest"]
+    );
 
     // The material names the work's Score.
     let work: Value = serde_json::from_str(WORK).unwrap();

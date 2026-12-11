@@ -240,7 +240,9 @@ pub struct FormRecord {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Provenance {
-    /// SHA-256 of the material's canonical JSON.
+    /// The material digest: SHA-256 of the domain `inku.onpu.material.v1`, one
+    /// NUL byte, the canonical JSON length (big-endian u64) and the canonical
+    /// JSON, the same form as `inku_score::canonical_score_digest`.
     pub material_digest: String,
     pub score_digest: String,
     /// The drawing engine version that made the material.

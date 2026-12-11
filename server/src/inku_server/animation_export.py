@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from io import BytesIO
 from typing import Literal
 
@@ -24,6 +25,29 @@ TRANSITION_STEPS = {"1k": 6, "4k": 4, "8k": 2}
 # author ruling). macOS keeps its own 600 million (ExportService.swift).
 MAX_ENCODED_PIXELS = 150_000_000
 _TOO_MANY_LAYER_FRAMES = "this resolution and replay setting produce too many frames"
+_TOO_MANY_SEQUENCE_FRAMES = "this resolution and transition pattern produce too many frames"
+
+# The root start tag of a saved SVG, read without an XML parser (see
+# _sequence_least_width). Only the forms below are read; anything else -- a
+# DOCTYPE or comment before the root, a prefixed or namespace-less root, an
+# entity or character reference, a duplicate attribute, a unit other than px --
+# leaves the width unknown.
+_ROOT_HEAD_CHARS = 4096
+_XML_SPACE = r"[ \t\r\n]"
+_ROOT_OPEN = re.compile(rf"(?:<\?xml{_XML_SPACE}[^<>]*\?>)?{_XML_SPACE}*<svg(?={_XML_SPACE}|/|>)")
+_ROOT_ATTRIBUTE = re.compile(
+    rf"{_XML_SPACE}+([A-Za-z_][-A-Za-z0-9_.:]*){_XML_SPACE}*={_XML_SPACE}*(?:\"([^\"<&]*)\"|'([^'<&]*)')"
+)
+_ROOT_CLOSE = re.compile(rf"{_XML_SPACE}*/?>")
+_SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+_NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
+_ROOT_LENGTH = re.compile(rf"({_NUMBER})(?:px)?")
+_SEPARATOR = rf"(?:{_XML_SPACE}*,{_XML_SPACE}*|{_XML_SPACE}+)"
+_ROOT_VIEW_BOX = re.compile(
+    rf"{_XML_SPACE}*-?{_NUMBER}{_SEPARATOR}-?{_NUMBER}{_SEPARATOR}({_NUMBER}){_SEPARATOR}({_NUMBER}){_XML_SPACE}*"
+)
+# Whole numbers up to 2**24 are exact in f32, the type usvg sizes a picture in.
+_F32_EXACT = 1 << 24
 
 
 def _fit_frame(svg: str, width: int, height: int) -> Image.Image:
@@ -114,6 +138,82 @@ def _encode_frames(
     return output.getvalue()
 
 
+def _svg_root_size(svg: str) -> tuple[float, float] | None:
+    """The root's width and height in px, or None when they are not plain.
+
+    usvg (``resolve_svg_size``) takes the size from the root's ``width`` and
+    ``height`` when both are lengths, and from the ``viewBox`` when neither is
+    given; CSS cannot set them (it sets only presentation attributes). Saved
+    SVGs always write both as numbers, as ``<svg xmlns=... width="1618"
+    height="1000" viewBox="0 0 1618 1000">`` (the renderer's ``Document::new``;
+    all 7,448 works of the 11-26 production copy). Only those two forms are
+    read here, with numbers in plain or px, and only from the root start tag at
+    the head of the text. A regular expression rather than ``xml.etree`` so that
+    nothing before the root -- a DOCTYPE, its entities -- is ever processed,
+    and only the tag is read, not the whole drawing; whatever it does not
+    recognise is None, and the export goes on as before.
+    """
+    head = svg[:_ROOT_HEAD_CHARS]
+    opened = _ROOT_OPEN.match(head)
+    if opened is None:
+        return None
+    attributes: dict[str, str] = {}
+    position = opened.end()
+    while _ROOT_CLOSE.match(head, position) is None:
+        attribute = _ROOT_ATTRIBUTE.match(head, position)
+        if attribute is None or attribute.group(1) in attributes:
+            return None
+        value = attribute.group(2) if attribute.group(2) is not None else attribute.group(3)
+        attributes[attribute.group(1)] = value
+        position = attribute.end()
+    if attributes.get("xmlns") != _SVG_NAMESPACE:
+        return None
+    width, height = attributes.get("width"), attributes.get("height")
+    if width is not None and height is not None:
+        width_match = _ROOT_LENGTH.fullmatch(width)
+        height_match = _ROOT_LENGTH.fullmatch(height)
+        if width_match is None or height_match is None:
+            return None
+        return float(width_match.group(1)), float(height_match.group(1))
+    if width is None and height is None and "viewBox" in attributes:
+        view_box = _ROOT_VIEW_BOX.fullmatch(attributes["viewBox"])
+        if view_box is None:
+            return None
+        return float(view_box.group(1)), float(view_box.group(2))
+    return None
+
+
+def _sequence_least_width(svg: str, height: int) -> int | None:
+    """A width the first frame's PNG at ``height`` is never narrower than.
+
+    The check after rasterizing takes the width of that PNG. The core's
+    ``png_of`` rounds usvg's f32 size to whole pixels (``Size::to_int_size``:
+    ``max(1, round(w))`` by ``max(1, round(h))``) and scales that to ``height``
+    with ``IntSize::scale_to_height``, which rounds the width up:
+    ``ceil(height * W / H)`` in f32. ``floor(w)`` is at most ``W`` and
+    ``ceil(h)`` at least ``H`` (both are whole numbers exact in f32 below
+    2**24), so ``height * floor(w) // ceil(h)`` is at most ``height * W / H``
+    rounded down. The f32 product and quotient stay within a relative 2**-23
+    of the exact ratio, which keeps the rounded-up result from falling below
+    that whole number while the ratio is under 2**23 pixels. So the estimate is
+    never wider than the PNG, and a sequence refused on it is one the check
+    after rasterizing refuses too. (A frame of 2**23 pixels' width or more is
+    refused either way: by that check, or by the rasterizer's own 600 million
+    pixel limit, whose words this refusal now replaces.) None when the root's
+    size is not read (``_svg_root_size``).
+    """
+    size = _svg_root_size(svg)
+    if size is None:
+        return None
+    svg_width, svg_height = size
+    if not (0 < svg_width <= _F32_EXACT and 0 < svg_height <= _F32_EXACT):
+        return None
+    least_width = math.floor(svg_width)
+    if least_width < 1:
+        return None
+    return height * least_width // math.ceil(svg_height)
+
+
 def build_animation(
     svgs: list[str],
     *,
@@ -130,13 +230,22 @@ def build_animation(
     if height_px is not None and not 64 <= height <= 12000:
         raise ValueError("animation height must be between 64 and 12000 pixels")
     transition_steps = TRANSITION_STEPS[resolution] if height_px is None else (6 if height <= 1080 else 4 if height <= 2160 else 2)
-    first_png = Image.open(BytesIO(svg_to_png(svgs[0], height=height))).convert("RGBA")
-    width = first_png.width
     transition_count = 0 if pattern == "cut" else transition_steps
     encoded_frame_count = len(svgs) + (len(svgs) - 1) * transition_count
+    # Refuse before rasterizing when the first SVG's root already shows the
+    # frames will not fit: rasterizing takes 13 to 16 bytes a pixel, so one
+    # frame of a refused export at height 12,000 could take gigabytes. The
+    # estimate is never wider than the PNG, so this refuses only what the check
+    # below refuses; the boundary is left to that check, which stays for the
+    # roots this does not read (review 8, 12-11).
+    least_width = _sequence_least_width(svgs[0], height)
+    if least_width is not None and least_width * height * encoded_frame_count > MAX_ENCODED_PIXELS:
+        raise ValueError(_TOO_MANY_SEQUENCE_FRAMES)
+    first_png = Image.open(BytesIO(svg_to_png(svgs[0], height=height))).convert("RGBA")
+    width = first_png.width
     if width * height * encoded_frame_count > MAX_ENCODED_PIXELS:
         first_png.close()
-        raise ValueError("this resolution and transition pattern produce too many frames")
+        raise ValueError(_TOO_MANY_SEQUENCE_FRAMES)
     first_frame = Image.new("RGBA", (width, height), "white")
     first_frame.alpha_composite(first_png, ((width - first_png.width) // 2, (height - first_png.height) // 2))
     frames = [first_frame, *[_fit_frame(svg, width, height) for svg in svgs[1:]]]

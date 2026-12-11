@@ -1,4 +1,5 @@
 from io import BytesIO
+import math
 
 from PIL import Image
 import pytest
@@ -403,3 +404,161 @@ def test_line_animation_frame_limit_never_refuses_what_the_check_after_drawing_a
                 if width == height * canvas_width // canvas_height:
                     assert width * height * encoded(max_frames) <= animation_export.MAX_ENCODED_PIXELS
     assert animation_export._layer_max_frames({"options": {"canvas": {"width": 12000, "height": 1000}}}, 12000, "restart") == 1
+
+
+# The two root forms of the saved SVGs in the 11-26 production copy: the
+# current renderer's (`Document::new`) and the older one's.
+def _root(width: str, height: str, body: str = "") -> str:
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}"><rect width="{width}" height="{height}" fill="white"/>{body}</svg>'
+    )
+
+
+def _old_root(width: str, height: str) -> str:
+    return (
+        f'<svg baseProfile="full" height="{height}" version="1.1" viewBox="0 0 {width} {height}" width="{width}" '
+        'xmlns="http://www.w3.org/2000/svg" xmlns:ev="http://www.w3.org/2001/xml-events" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink"><rect width="10" height="10"/></svg>'
+    )
+
+
+def _counting_rasterizer(monkeypatch, width: int) -> list[str]:
+    calls: list[str] = []
+
+    def rasterize(svg, height):
+        calls.append(svg)
+        return _png("red" if "first" in svg else "blue", width=width, height=height)
+
+    monkeypatch.setattr(animation_export, "svg_to_png", rasterize)
+    return calls
+
+
+@pytest.mark.parametrize("format", ["apng", "gif"])
+@pytest.mark.parametrize("pattern", ["cut", "crossfade"])
+def test_sequence_over_the_limit_by_its_root_is_refused_before_rasterizing(monkeypatch, format, pattern):
+    # 16:9 at height 12,000: one frame is 21,333 x 12,000, 256 million pixels,
+    # more than the whole limit, and used to be rasterized before the refusal.
+    calls = _counting_rasterizer(monkeypatch, width=1)
+    svgs = [_root("1778", "1000", '<g id="first"/>'), _root("1778", "1000")]
+    with pytest.raises(ValueError) as error:
+        animation_export.build_animation(
+            svgs, output_format=format, pattern=pattern, hold_seconds=1, resolution="1k", height_px=12000,
+        )
+    assert str(error.value) == "this resolution and transition pattern produce too many frames"
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [("1000", "1000"), ("1618", "1000"), ("562", "1000"), ("1617.5", "999.5"), ("2350", "1000")],
+)
+def test_root_estimate_accepts_its_boundary_and_refuses_one_pixel_over(monkeypatch, width, height):
+    """Widths of other aspects, whole and fractional, rounded as the estimate says."""
+    export_height = 333
+    least_width = export_height * math.floor(float(width)) // math.ceil(float(height))
+    assert least_width == animation_export._sequence_least_width(_root(width, height), export_height)
+    # 2 works, 3 transition frames between them: 5 encoded frames.
+    monkeypatch.setitem(animation_export.TRANSITION_STEPS, "1k", 3)
+    monkeypatch.setitem(animation_export.RESOLUTION_HEIGHTS, "1k", export_height)
+    boundary = least_width * export_height * 5
+    calls = _counting_rasterizer(monkeypatch, width=least_width)
+    svgs = [_root(width, height, '<g id="first"/>'), _root(width, height)]
+
+    monkeypatch.setattr(animation_export, "MAX_ENCODED_PIXELS", boundary)
+    payload = animation_export.build_animation(
+        svgs, output_format="gif", pattern="crossfade", hold_seconds=1, resolution="1k",
+    )
+    assert Image.open(BytesIO(payload)).n_frames == 5
+    assert len(calls) == 2
+
+    calls.clear()
+    monkeypatch.setattr(animation_export, "MAX_ENCODED_PIXELS", boundary - 1)
+    with pytest.raises(ValueError) as error:
+        animation_export.build_animation(
+            svgs, output_format="gif", pattern="crossfade", hold_seconds=1, resolution="1k",
+        )
+    assert str(error.value) == "this resolution and transition pattern produce too many frames"
+    assert calls == []
+
+
+def test_root_sizes_read_and_left_unread():
+    svg = "http://www.w3.org/2000/svg"
+    assert animation_export._svg_root_size(_root("1618", "1000")) == (1618.0, 1000.0)
+    assert animation_export._svg_root_size(_old_root("562", "1000")) == (562.0, 1000.0)
+    assert animation_export._svg_root_size(f"<?xml version='1.0' encoding='UTF-8'?>\n<svg xmlns='{svg}' width='12.5px' height='4'/>") == (12.5, 4.0)
+    # Without width and height, usvg takes the viewBox's.
+    assert animation_export._svg_root_size(f'<svg xmlns="{svg}" viewBox="-5,0 , 300 200"></svg>') == (300.0, 200.0)
+    for unread in (
+        "red",
+        "",
+        f'<svg xmlns="{svg}"></svg>',
+        f'<svg xmlns="{svg}" width="100%" height="100%" viewBox="0 0 10 10"/>',
+        f'<svg xmlns="{svg}" width="10cm" height="10cm"/>',
+        f'<svg xmlns="{svg}" width="1e3" height="1000"/>',
+        f'<svg xmlns="{svg}" width="1000" viewBox="0 0 10 10"/>',
+        f'<svg xmlns="{svg}" width="1000" height=" 1000"/>',
+        f'<svg xmlns="{svg}" width="&#49;000" height="1000"/>',
+        f'<svg xmlns="{svg}" width="1000" height="1000" width="2"/>',
+        '<svg width="1000" height="1000"/>',
+        f'<svg:svg xmlns:svg="{svg}" width="1000" height="1000"/>',
+        f'<!DOCTYPE svg [<!ENTITY w "1000">]><svg xmlns="{svg}" width="1000" height="1000"/>',
+        f'<!-- a note --><svg xmlns="{svg}" width="1000" height="1000"/>',
+        f'﻿<svg xmlns="{svg}" width="1000" height="1000"/>',
+        f'<svgx xmlns="{svg}" width="1000" height="1000"/>',
+        f'<svg xmlns="{svg}" width="0.5" height="1000"/>',
+        f'<svg xmlns="{svg}" width="1000" height="0"/>',
+        f'<svg xmlns="{svg}" width="{"9" * 400}" height="1000"/>',
+    ):
+        assert animation_export._sequence_least_width(unread, 1080) is None, unread
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        "first",
+        '<svg xmlns="http://www.w3.org/2000/svg"><g id="first"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><g id="first"/></svg>',
+    ],
+)
+def test_unread_root_rasterizes_and_checks_as_before(monkeypatch, first):
+    calls = _counting_rasterizer(monkeypatch, width=10)
+    monkeypatch.setitem(animation_export.RESOLUTION_HEIGHTS, "1k", 10)
+    monkeypatch.setattr(animation_export, "MAX_ENCODED_PIXELS", 199)
+    with pytest.raises(ValueError) as error:
+        animation_export.build_animation(
+            [first, "second"], output_format="apng", pattern="cut", hold_seconds=1, resolution="1k",
+        )
+    assert str(error.value) == "this resolution and transition pattern produce too many frames"
+    # Only the first frame, as before: its PNG's width is what the check reads.
+    assert calls == [first]
+
+
+def test_sequence_root_estimate_is_never_wider_than_the_rasterized_frame():
+    """The root estimate refuses only what the pixel check after rasterizing refuses."""
+    import json
+    import inku_render
+
+    from inku_analysis.rasterizer import svg_to_png
+    from inku_server.renderer import render
+    from inku_server.schema import Score
+
+    formats = json.loads(inku_render.pipeline_canvas_registry())["registry"]["formats"]
+    assert formats
+    svgs = []
+    for entry in formats:
+        score = Score.model_validate({
+            "canvas": {"aspect": entry["id"]},
+            "instructions": [{"weight": "pen", "primitive": "line", "from": [0.1, 0.5], "to": [0.9, 0.5]}],
+        })
+        svgs.append((entry["id"], render(score, render_seed=12345)))
+    for width, height in (("1617.5", "999.5"), ("1000.4", "1000.6"), ("562.49", "1000.49"), ("7", "3")):
+        svgs.append((f"{width}x{height}", _root(width, height)))
+        svgs.append((f"old {width}x{height}", _old_root(width, height)))
+    for name, svg in svgs:
+        for height in (64, 333, 1001, 1080, 2160):
+            least_width = animation_export._sequence_least_width(svg, height)
+            # Saved SVGs are read: the estimate exists for every one of them.
+            assert least_width is not None, name
+            width = Image.open(BytesIO(svg_to_png(svg, height=height))).width
+            assert least_width <= width, (name, height, least_width, width)

@@ -83,6 +83,17 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
     The works are read and written a few at a time, so their rows are not all
     held while the pack is built: a 105 MiB pack of production's works peaked
     at 517 MB before (11-28 review D7).
+
+    Every row comes from one read transaction (12-11 review item 2). pysqlite
+    opens no transaction for a SELECT, so each SELECT saw the latest commit: a
+    title and its lineage time changed together in one commit reached the pack
+    half old and half new, and a work trashed just before the bodies were read
+    went out with `trashed: 1`. A deferred `BEGIN` reserves no write lock; the
+    snapshot is taken at the first SELECT and released when the session closes,
+    before the response is sent. This leans on WAL, which the canonical store
+    always uses (`CANONICAL_SQLITE_PRAGMAS`): there a writer commits while the
+    pack is read and only the checkpoint waits. Without WAL the open read would
+    hold every writer back until `database is locked`.
     """
     from inku_render import pipeline_workpack_encode_line
 
@@ -92,6 +103,9 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
 
     readable = access._readable_by(actor, HistoryRow.user_id, HistoryRow.id)
     with session_factory() as session:
+        connection = session.connection()
+        if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
+            connection.exec_driver_sql("BEGIN")
         found = session.query(HistoryRow.id, HistoryRow.user_id, HistoryRow.lineage_node_id).filter(
             readable, HistoryRow.id.in_(ids), HistoryRow.trashed == 0,
         ).all()
@@ -153,13 +167,17 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
                 write("lineage_edge", {name: getattr(edge_by_child[node_id], name) for name in _EDGE_FIELDS})
         for record in annotations:
             write("annotation", record)
+        # Sorted into their nodes once, each node's list keeping the SQL's
+        # (at, id) order (12-11 review item 7: not every colophon per node).
+        colophons_by_node: dict[str, list[OkugakiRow]] = {}
+        for row in colophons:
+            colophons_by_node.setdefault(row.target_node_id, []).append(row)
         for node_id in node_ids:
-            for row in colophons:
-                if row.target_node_id == node_id:
-                    write("colophon", {
-                        "id": row.id, "target_node_id": row.target_node_id, "branch_snapshot": row.branch_snapshot_json,
-                        "model": row.model, "at": row.at, "language": row.language, "body": row.body,
-                        "warnings_json": row.warnings_json, "fact_sheet_json": row.fact_sheet_json})
+            for row in colophons_by_node.get(node_id, ()):
+                write("colophon", {
+                    "id": row.id, "target_node_id": row.target_node_id, "branch_snapshot": row.branch_snapshot_json,
+                    "model": row.model, "at": row.at, "language": row.language, "body": row.body,
+                    "warnings_json": row.warnings_json, "fact_sheet_json": row.fact_sheet_json})
         for record in refinements:
             write("refinement", record)
     if not counts["refinement"]:

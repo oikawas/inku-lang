@@ -7,11 +7,20 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class LineAnimationRequestTests: XCTestCase {
+    /// Drawing DDL asks no model, but the work records one: choose a local provider that is never called.
+    private func chooseLocalDrawingModel(_ app: AppModel) async throws {
+        let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
+                                        models: [ProviderModelSettings(id: "m")])
+        try await app.updateHostSettings(HostSettings(providers: [provider]))
+        try await app.selectSharedDrawingModel("check:m")
+    }
+
     func testPreviewLimitsFramesButExportDoesNot() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-preview-limit-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }
         let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
         await app.initialize()
+        try await chooseLocalDrawingModel(app)
         let drawn = await app.drawNewDDL("place one red circle at center.")
         XCTAssertTrue(drawn, app.errorText ?? "")
         let work = try XCTUnwrap(app.selectedWork)
@@ -28,6 +37,7 @@ import XCTest
         defer { try? FileManager.default.removeItem(at: directory) }
         let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
         await app.initialize()
+        try await chooseLocalDrawingModel(app)
         app.seedText = "42"
         let drawn = await app.drawNewDDL("place one red circle at center.")
         XCTAssertTrue(drawn, app.errorText ?? "")
@@ -53,11 +63,7 @@ import XCTest
         defer { try? FileManager.default.removeItem(at: directory) }
         let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
         await app.initialize()
-        // Drawing DDL asks no model, but the work records one: a local provider that is never called.
-        let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
-                                        models: [ProviderModelSettings(id: "m")])
-        try await app.updateHostSettings(HostSettings(providers: [provider]))
-        try await app.selectSharedDrawingModel("check:m")
+        try await chooseLocalDrawingModel(app)
         app.seedText = "42"
         let drawn = await app.drawNewDDL("place one red circle at center.")
         XCTAssertTrue(drawn, app.errorText ?? "")

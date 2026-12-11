@@ -1084,7 +1084,7 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 ## macOS 1.2.1 (2026-12-11)
 
-The Server reference is v2.15.574 / Build 1650. Since macOS 1.1.6 this release adds composition records and their refinement (the composition form, thesis and places), work titles with automatic naming, Sign in with ChatGPT as one connection, portable work pack import and export, share cards, electronic watermarking of exports and line animation export. The library, lineage and tooltips follow the Web, the buttons use the Web's icons, the saijiki moves to v4 with category icons, and the user help opens from the rail, the Help menu and the About window. The work database migrates up to v19 after a verified backup and records the device and build that drew each work; startup and library browsing reread less. The shared drawing engine is render engine 108. macOS 15 or later is required.
+The Server reference is v2.15.573 / Build 1649. Since macOS 1.1.6 this release adds composition records and their refinement (the composition form, thesis and places), work titles with automatic naming, Sign in with ChatGPT as one connection, portable work pack import and export, share cards, electronic watermarking of exports and line animation export. The library, lineage and tooltips follow the Web, the buttons use the Web's icons, the saijiki moves to v4 with category icons, and the user help opens from the rail, the Help menu and the About window. The work database migrates up to v19 after a verified backup and records the device and build that drew each work; startup and library browsing reread less. The shared drawing engine is render engine 108. macOS 15 or later is required.
 
 ## v2.15.573 (2026-12-11 / Build 1649)
 

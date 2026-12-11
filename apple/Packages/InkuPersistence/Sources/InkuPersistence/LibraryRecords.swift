@@ -1,16 +1,29 @@
 import Foundation
 
+/// The columns of a saved work a description lock reads, without its drawing or score.
+public struct DescriptionLockWork: Sendable {
+    public let lineageNodeID: String?
+    public let ddl: String?
+    public let ddlSourceOrigin: String?
+}
+
+/// A saved context's facts a description lock reads: a v1 or v2 context with a text variation authority.
+public struct DescriptionLockContextFacts: Sendable {
+    public let authority: String
+    public let isImage: Bool
+}
+
 public struct DescriptionLockStoredNode: Sendable {
     public let node: LineageNode
     public let edge: LineageEdge?
-    public let work: SavedWork?
-    public let context: Data?
+    public let work: DescriptionLockWork?
+    public let facts: DescriptionLockContextFacts?
 }
 
 public struct DescriptionLockStoredBatch: Sendable {
-    public let starts: [String: SavedWork]
+    public let starts: [String: DescriptionLockWork]
     public let nodes: [String: DescriptionLockStoredNode]
-    public let unlinkedContexts: [String: Data]
+    public let unlinkedFacts: [String: DescriptionLockContextFacts]
 }
 
 public struct CompositionStoredNode: Sendable {

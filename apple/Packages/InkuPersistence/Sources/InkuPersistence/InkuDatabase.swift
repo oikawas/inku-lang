@@ -315,26 +315,31 @@ public actor InkuDatabase {
     /// One snapshot for a page and all of its shared ancestors.
     public func descriptionLockNodes(workIDs: [String]) throws -> DescriptionLockStoredBatch {
         try queue.read { db in
-            var starts: [String: SavedWork] = [:], nodes: [String: DescriptionLockStoredNode] = [:]
-            var unlinked: [String: Data] = [:], missing = Set<String>()
-            for workID in Set(workIDs) {
-                guard let work = try SavedWork.fetchOne(db, key: workID) else { continue }
-                starts[workID] = work
-                guard let start = work.lineageNodeID else {
-                    unlinked[workID] = try Self.performanceContext(workID: workID, in: db)
-                    continue
+            func work(_ id: String) throws -> DescriptionLockWork? {
+                try Row.fetchOne(db, sql: "SELECT lineage_node_id, ddl, ddl_source_origin FROM history WHERE id = ?", arguments: [id]).map {
+                    DescriptionLockWork(lineageNodeID: $0["lineage_node_id"], ddl: $0["ddl"], ddlSourceOrigin: $0["ddl_source_origin"])
                 }
-                var current: String? = start, seen = Set<String>()
-                while let id = current, seen.insert(id).inserted, nodes[id] == nil, !missing.contains(id) {
+            }
+            var starts: [String: DescriptionLockWork] = [:]
+            var walked: [String: (node: LineageNode, edge: LineageEdge?, work: DescriptionLockWork?)] = [:]
+            var unlinked = Set<String>(), missing = Set<String>()
+            for workID in Set(workIDs) {
+                guard let start = try work(workID) else { continue }
+                starts[workID] = start
+                guard let startNode = start.lineageNodeID else { unlinked.insert(workID); continue }
+                var current: String? = startNode, seen = Set<String>()
+                while let id = current, seen.insert(id).inserted, walked[id] == nil, !missing.contains(id) {
                     guard let node = try LineageNode.fetchOne(db, key: id) else { missing.insert(id); break }
                     let edge = try LineageEdge.fetchOne(db, sql: "SELECT * FROM lineage_edges WHERE child_node_id = ?", arguments: [id])
-                    let parentWork = try node.historyID.flatMap { try SavedWork.fetchOne(db, key: $0) }
-                    let context = try node.historyID.flatMap { try Self.performanceContext(workID: $0, in: db) }
-                    nodes[id] = DescriptionLockStoredNode(node: node, edge: edge, work: parentWork, context: context)
+                    walked[id] = (node, edge, try node.historyID.flatMap(work))
                     current = edge?.parentNodeID
                 }
             }
-            return DescriptionLockStoredBatch(starts: starts, nodes: nodes, unlinkedContexts: unlinked)
+            let facts = try Self.descriptionLockFacts(workIDs: walked.values.compactMap(\.node.historyID) + unlinked, in: db)
+            let nodes = walked.mapValues { row in
+                DescriptionLockStoredNode(node: row.node, edge: row.edge, work: row.work, facts: row.node.historyID.flatMap { facts[$0] })
+            }
+            return DescriptionLockStoredBatch(starts: starts, nodes: nodes, unlinkedFacts: facts.filter { unlinked.contains($0.key) })
         }
     }
 
@@ -1308,6 +1313,19 @@ public actor InkuDatabase {
             AND json_type(context, '$.authority.revision') = 'text'
             """, in: db)
         return Dictionary(rows.map { ($0["work_id"], Data(($0["description_ddl"] as String).utf8)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Each work's variation authority and whether its context holds an image DDL, from a v1 or v2 context whose
+    /// authority is text; nothing else of the context is checked.
+    private static func descriptionLockFacts(workIDs: [String], in db: Database) throws -> [String: DescriptionLockContextFacts] {
+        let rows = try savedContextFields(workIDs: workIDs, fields: """
+            json_extract(context, '$.authority.authority') AS authority, json_type(context, '$.image_ddl') = 'object' AS is_image
+            """, condition: """
+            json_extract(context, '$.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
+            AND json_type(context, '$.authority.authority') = 'text'
+            """, in: db)
+        return Dictionary(rows.map { ($0["work_id"], DescriptionLockContextFacts(authority: $0["authority"], isImage: $0["is_image"] as Bool? ?? false)) },
+                          uniquingKeysWith: { first, _ in first })
     }
 
     /// Project menu eligibility without transferring each complete saved document.

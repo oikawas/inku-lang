@@ -26,12 +26,17 @@ struct DdlEditorPane: View {
     /// Web DdlEditorDialog: an invalid range or an IME composition holds the draw back.
     var onRangeBlocked: ((Bool) -> Void)?
     var onRangePreview: ((CompositionRanges.Preview?) -> Void)?
+    /// iPhone: whether the editor holds the focus with the keyboard up (`DdlEditorKeyboardLayout`).
+    @Binding var keyboardEditing: Bool
+    private var keyboardLayout: DdlEditorKeyboardLayout { DdlEditorKeyboardLayout(phone: phone, keyboardEditing: keyboardEditing) }
     private var invalidSource: Bool { rangeStatus.invalid || CompositionRanges.scan(text).contains { $0.bounds == nil } }
     private var highlighter: DdlHighlighter { model.ddlHighlighter.withCalls(pluginSource == text ? pluginCalls : []) }
 
     init(model: AppModel, pluginWorkID: String? = nil, text: Binding<String>, disabled: Bool = false, insertion: Binding<InkuEditorInsertion?>,
-         onRangeBlocked: ((Bool) -> Void)? = nil, onRangePreview: ((CompositionRanges.Preview?) -> Void)? = nil) {
+         onRangeBlocked: ((Bool) -> Void)? = nil, onRangePreview: ((CompositionRanges.Preview?) -> Void)? = nil,
+         keyboardEditing: Binding<Bool> = .constant(false)) {
         self.onRangeBlocked = onRangeBlocked
+        _keyboardEditing = keyboardEditing
         self.onRangePreview = onRangePreview
         self.model = model
         self.pluginWorkID = pluginWorkID
@@ -47,11 +52,16 @@ struct DdlEditorPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if phone {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        toolbar
-                        editorSection(minimumEditorHeight: 180, supportHeight: 150)
-                        vocabulary
+                // With the keyboard up the content is the viewport's height, and the editor takes what the toolbar leaves.
+                GeometryReader { viewport in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 10) {
+                            toolbar
+                            editorSection(minimumEditorHeight: keyboardLayout.fillsEditor ? 72 : 180, supportHeight: 150,
+                                          fillsHeight: keyboardLayout.fillsEditor)
+                            vocabulary
+                        }
+                        .frame(height: keyboardLayout.fillsEditor ? viewport.size.height : nil, alignment: .top)
                     }
                 }
             } else {
@@ -72,9 +82,9 @@ struct DdlEditorPane: View {
         .onChange(of: display.preferences.language) { _, _ in instructionLanguage = model.instructionLanguage(for: text) }
     }
 
-    private func editorSection(minimumEditorHeight: CGFloat, supportHeight: CGFloat) -> some View {
+    private func editorSection(minimumEditorHeight: CGFloat, supportHeight: CGFloat, fillsHeight: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            editor.frame(minHeight: minimumEditorHeight)
+            editor.frame(minHeight: minimumEditorHeight, maxHeight: fillsHeight ? .infinity : nil)
             if completionSource == text { CompletionRangeSummary(display: display, states: completionStates) }
             if invalidSource {
                 Text(display.localized("横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です"))
@@ -85,7 +95,7 @@ struct DdlEditorPane: View {
     }
 
     @ViewBuilder private var vocabulary: some View {
-        if showVocabulary {
+        if showVocabulary && !keyboardLayout.hidesVocabulary {
             SaijikiView(model: model, onInsertWord: { insertion = InkuEditorInsertion(text: $0) },
                         wordLanguage: instructionLanguage, inline: true)
                 .disabled(disabled)
@@ -127,6 +137,9 @@ struct DdlEditorPane: View {
                                onRangePreview?(status.preview)
                            },
                            completions: model.ddlCompletions, onCharacterHover: { index, _ in hover.index = index })
+                .environment(\.inkuEditorKeyboardEditing, { editing in
+                    if keyboardEditing != editing { keyboardEditing = editing }
+                })
             if text.isEmpty && !rangeStatus.composing {
                 Text(display.webCopy("ddlEditPlaceholder", "背景を白で埋める。青い細い線を左下から右上へ三本引く。赤い小さな円を余白を残して配置する。"))
                     .inkuFont(14).foregroundStyle(.tertiary).lineSpacing(14 * 0.7)

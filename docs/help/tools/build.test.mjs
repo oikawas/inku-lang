@@ -106,7 +106,7 @@ test('the built pages link to nothing missing: pages, images, stylesheet and in-
 	const files = htmlFiles(built.out);
 	assert.deepEqual(
 		files.map((f) => path.relative(built.out, f)).sort(),
-		['en/web.html', 'index.html', 'ja/web.html']
+		['en/macos.html', 'en/web.html', 'index.html', 'ja/macos.html', 'ja/web.html']
 	);
 	for (const file of files) {
 		const html = fs.readFileSync(file, 'utf8');
@@ -126,17 +126,19 @@ test('the built pages link to nothing missing: pages, images, stylesheet and in-
 });
 
 test('the Japanese and English pages link to each other, and the entry page to both', () => {
-	const ja = fs.readFileSync(path.join(built.out, 'ja/web.html'), 'utf8');
-	const en = fs.readFileSync(path.join(built.out, 'en/web.html'), 'utf8');
 	const index = fs.readFileSync(path.join(built.out, 'index.html'), 'utf8');
-	assert.match(ja, /<html lang="ja">/);
-	assert.match(en, /<html lang="en">/);
-	assert.match(ja, /href="\.\.\/en\/web\.html" hreflang="en"/);
-	assert.match(en, /href="\.\.\/ja\/web\.html" hreflang="ja"/);
-	assert.match(index, /href="ja\/web\.html"/);
-	assert.match(index, /href="en\/web\.html"/);
-	// macOS, iOS and Android are listed as coming soon, with no page yet.
-	assert.equal((index.match(/準備中/g) || []).length, 3);
+	for (const page of ['web', 'macos']) {
+		const ja = fs.readFileSync(path.join(built.out, `ja/${page}.html`), 'utf8');
+		const en = fs.readFileSync(path.join(built.out, `en/${page}.html`), 'utf8');
+		assert.match(ja, /<html lang="ja">/);
+		assert.match(en, /<html lang="en">/);
+		assert.ok(ja.includes(`href="../en/${page}.html" hreflang="en"`), page);
+		assert.ok(en.includes(`href="../ja/${page}.html" hreflang="ja"`), page);
+		assert.ok(index.includes(`href="ja/${page}.html"`), page);
+		assert.ok(index.includes(`href="en/${page}.html"`), page);
+	}
+	// iOS and Android are listed as coming soon, with no page yet.
+	assert.equal((index.match(/準備中/g) || []).length, 2);
 });
 
 test('the pages load nothing from outside, and their one script is the help\'s own help.js', () => {
@@ -651,7 +653,16 @@ test('the real Apple sources resolve both kinds of key, as ui-reference.json and
 function helpWithMacPage(name, captures) {
 	const helpDir = tmp(name);
 	fs.cpSync(HELP_DIR, helpDir, { recursive: true });
+	// Without the real macOS page, its sections and its pictures: the test page takes their place.
+	fs.rmSync(path.join(helpDir, 'src/macos'), { recursive: true, force: true });
+	fs.rmSync(path.join(helpDir, 'captures/macos'), { recursive: true, force: true });
+	const realLedger = JSON.parse(fs.readFileSync(path.join(helpDir, 'captures/captures.json'), 'utf8'));
+	realLedger.captures = realLedger.captures.filter((c) => c.platform !== 'macos');
+	fs.writeFileSync(path.join(helpDir, 'captures/captures.json'), JSON.stringify(realLedger));
 	const yml = path.join(helpDir, 'src/pages.yml');
+	const real = fs.readFileSync(yml, 'utf8');
+	const cut = real.indexOf('  - id: macos\n    platform: macos\n');
+	if (cut >= 0) fs.writeFileSync(yml, real.slice(0, cut));
 	const page = [
 		'  - id: macos',
 		'    platform: macos',
@@ -725,4 +736,44 @@ test('the ledger takes a build only as digits, and {{version}} stays on the Web 
 	const helpDir = helpWithMacPage('mac-version', []);
 	fs.writeFileSync(path.join(helpDir, 'src/macos/ja/start.md'), '## 始める\n\nv{{version}} を入れる。\n');
 	assert.throws(() => render({ helpDir }), /\{\{version\}\} is the Web release \(web\/APP_VERSION\); the macos page does not use it/);
+});
+
+test('a page that names its public release shows it in the version line, and the ledger keeps the shot version and build', () => {
+	const helpDir = helpWithMacPage('mac-release', [{ screen: 'home', version: '1.1.675', build: '696', langs: ['ja', 'en'], alt: { ja: '制作の画面', en: 'The drawing screen' } }]);
+	const yml = path.join(helpDir, 'src/pages.yml');
+	const plain = fs.readFileSync(yml, 'utf8');
+	fs.writeFileSync(yml, plain.replace('    sections:\n      - section: macos/start', '    screensRelease: macOS 1.2.0\n    sections:\n      - section: macos/start'));
+	const { files, rendered } = render({ helpDir });
+	assert.match(files.get('ja/macos.html'), /<p class="screens-version">macOS 1\.2\.0 の画面<\/p>/);
+	assert.match(files.get('en/macos.html'), /<p class="screens-version">Screens from macOS 1\.2\.0<\/p>/);
+	assert.doesNotMatch(files.get('ja/macos.html'), /Build 696/);
+	assert.deepEqual(rendered.find((r) => r.page === 'macos' && r.lang === 'ja').versions, ['1.1.675']);
+	assert.equal(JSON.parse(fs.readFileSync(path.join(helpDir, 'captures/captures.json'), 'utf8')).captures.find((c) => c.platform === 'macos').build, '696');
+	// The Web page keeps the versions its screens were shot on.
+	assert.match(files.get('ja/web.html'), /<p class="screens-version">v2\.15\.\d+(〜v2\.15\.\d+)? の画面<\/p>/);
+
+	// Without pictures there is no version line, release or not.
+	const empty = path.join(helpDir, 'captures/captures.json');
+	const ledger = JSON.parse(fs.readFileSync(empty, 'utf8'));
+	fs.writeFileSync(empty, JSON.stringify({ captures: ledger.captures.filter((c) => c.platform !== 'macos') }));
+	assert.doesNotMatch(render({ helpDir }).files.get('ja/macos.html'), /screens-version/);
+
+	for (const bad of ['1.2.0', 'macOS 1.2', 'macOS  1.2.0', 'macOS 1.2.0 beta']) {
+		fs.writeFileSync(yml, plain.replace('    sections:\n      - section: macos/start', `    screensRelease: ${bad}\n    sections:\n      - section: macos/start`));
+		assert.throws(() => loadPages(helpDir), (e) => e instanceof HelpError && /screensRelease is a name and a version/.test(e.message), bad);
+	}
+});
+
+test('the real macOS page names its release once, in pages.yml, over pictures shot on 1.1.675 / Build 696', () => {
+	const page = loadPages().pages.find((p) => p.id === 'macos');
+	assert.match(page.screensRelease, /^macOS \d+\.\d+\.\d+$/);
+	for (const lang of LANGS) {
+		const html = fs.readFileSync(path.join(built.out, `${lang}/macos.html`), 'utf8');
+		const line = lang === 'ja' ? `${page.screensRelease} の画面` : `Screens from ${page.screensRelease}`;
+		assert.ok(html.includes(`<p class="screens-version">${line}</p>`), lang);
+		assert.doesNotMatch(html, /Build \d+/);
+	}
+	const shots = JSON.parse(fs.readFileSync(path.join(HELP_DIR, 'captures/captures.json'), 'utf8')).captures.filter((c) => c.platform === 'macos');
+	assert.ok(shots.length);
+	for (const c of shots) assert.deepEqual([c.version, c.build], ['1.1.675', '696'], c.screen);
 });

@@ -10,7 +10,7 @@ platforms:
       ja: Web 版
       en: Web
   - id: macos
-    status: soon
+    status: ready
     name:
       ja: macOS
       en: macOS
@@ -65,4 +65,45 @@ pages:
       - section: web/share
         eyebrow: Share
       - section: shared/next
+        eyebrow: Next steps
+  - id: macos
+    platform: macos
+    title:
+      ja: inku-lang の使い方（macOS 版）
+      en: Getting started with inku-lang (macOS)
+    eyebrow:
+      ja: macOS · アプリ
+      en: macOS · App
+    lead:
+      ja: 短い文で表したいものを書くと、LLM が描き方を組み立て、inku がそれを絵にする。Mac にアプリを入れて、初めの 1 枚を描き、推敲し、共有するまでの手順。
+      en: Write what you want to express in a short sentence; an LLM composes how to draw it and inku paints it. This guide installs the app on your Mac and takes you from the first work to refining and sharing it.
+    flow:
+      ja:
+        - 記述
+        - 描く
+        - 推敲
+        - 共有
+      en:
+        - Describe
+        - Paint
+        - Refine
+        - Share
+    # The public release this page's screens stand for, shown in the version line ("macOS 1.2.0 の画面").
+    # The screens were shot on 1.1.675 / Build 696 (captures.json keeps that); change only this line when
+    # the release that carries the same screens is named.
+    screensRelease: macOS 1.2.0
+    sections:
+      - section: macos/requirements
+        eyebrow: Requirements
+      - section: macos/setup
+        eyebrow: Setup
+      - section: macos/providers
+        eyebrow: Providers
+      - section: macos/first-work
+        eyebrow: First work
+      - section: macos/refine
+        eyebrow: Refine
+      - section: macos/share
+        eyebrow: Share
+      - section: macos/next
         eyebrow: Next steps

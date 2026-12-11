@@ -771,6 +771,10 @@ export function loadPages(helpDir = HELP_DIR) {
 		if (!page.flow || typeof page.flow !== 'object' || LANGS.some((l) => !Array.isArray(page.flow[l]) || !page.flow[l].length || page.flow[l].some((x) => typeof x !== 'string' || !x)))
 			fail(w, `flow needs a list of steps in ${LANGS.join(' and ')}`);
 		if (new Set(LANGS.map((l) => page.flow[l].length)).size !== 1) fail(w, 'flow has a different number of steps in each language');
+		// The public release the page's screens stand for ("macOS 1.2.0"), when it is not the version they were shot on:
+		// the version line names it, and captures.json keeps the version and build each screen was shot on.
+		if (page.screensRelease !== undefined && (typeof page.screensRelease !== 'string' || !/^(\S+ )+\d+\.\d+\.\d+$/.test(page.screensRelease)))
+			fail(w, `screensRelease is a name and a version, like "macOS 1.2.0": ${JSON.stringify(page.screensRelease)}`);
 		if (!Array.isArray(page.sections) || !page.sections.length) fail(w, 'sections: must list the sections');
 		// Each section is { section: <folder>/<name>, eyebrow: <the small English line above its heading> };
 		// the page keeps the section names in `sections` and the lines in `eyebrows`, in the same order.
@@ -931,7 +935,9 @@ function pageHtml({ lang, page, otherLang, sections, versions, logo }) {
 	const title = page.title[lang];
 	const sorted = [...versions].sort(compareShots);
 	const label = (key) => c.shot(...key.split('+'));
-	const versionLine = sorted.length ? `<p class="screens-version">${esc(c.screens(label(sorted[0]), label(sorted[sorted.length - 1])))}</p>` : '';
+	// A page that names its public release (pages.yml screensRelease) shows it instead of the versions the screens were shot on.
+	const [lo, hi] = page.screensRelease ? [page.screensRelease, page.screensRelease] : [sorted[0], sorted[sorted.length - 1]].map((key) => key && label(key));
+	const versionLine = sorted.length ? `<p class="screens-version">${esc(c.screens(lo, hi))}</p>` : '';
 	const en = lang === 'en' ? '' : ' lang="en"';
 	const toc = sections
 		.map((s, k) => `<li><a href="#${s.id}"><span class="nav-num" aria-hidden="true">${twoDigits(k)}</span><span>${s.headings[0].html}</span></a></li>`)

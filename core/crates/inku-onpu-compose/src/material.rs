@@ -13,12 +13,13 @@ use inku_render::support::support_for_ground;
 use inku_render::types::RenderRequest;
 use inku_score::{
     Canvas, CarveDepth, GroundMaterial, HardResourcePolicy, Instruction, InstructionMode,
-    MirrorBodyRef, OperationalResourceBudget, Process,
+    MirrorBodyRef, OperationalResourceBudget, Process, Relation, RelationType,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::ComposeError;
+use crate::chunks::{WorkChunks, work_chunks};
 use crate::digest::onpu_seed;
 use crate::geometry::{color_names_by_hex, material_mark, score_only_marks};
 use crate::tables::MappingAsset;
@@ -46,6 +47,22 @@ pub struct OnpuFromWorkInput {
     /// `ja` or `en`; read from the DDL's script when absent.
     #[serde(default)]
     pub language: Option<String>,
+    /// The Macro definitions the work was drawn with (its saved config's
+    /// `definitions`), for compiling the DDL again to read its chunks.
+    #[serde(default)]
+    pub macro_definitions: Vec<Value>,
+    /// The DDL document's Macro locks (its saved `macro_locks`).
+    #[serde(default)]
+    pub macro_locks: Vec<MacroLockInput>,
+}
+
+/// One Macro lock of the DDL document. A saved lock may carry more (its
+/// aliases); only the identity is read.
+#[derive(Clone, Debug, Deserialize)]
+pub struct MacroLockInput {
+    pub qualified_name: String,
+    pub version: String,
+    pub digest: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,7 +83,7 @@ pub struct OnpuMaterial {
     pub instructions: Vec<MaterialInstruction>,
     /// Mirror pairs `[target, follower]` between instructions.
     pub mirrors: Vec<[u32; 2]>,
-    /// `ddl`, `ddl_mismatch` or `no_ddl`.
+    /// `ddl`, `no_title`, `ddl_mismatch` or `no_ddl` ([`crate::chunks`]).
     pub chunk_source: String,
     pub diagnostics: Vec<String>,
 }
@@ -208,70 +225,6 @@ pub fn small_ratio(width: f64, height: f64) -> [u32; 2] {
     best
 }
 
-/// The language of the DDL: the input's, else Japanese when it has kana or kanji.
-fn ddl_language(ddl: &str, language: Option<&str>) -> inku_ddl::ResolvedInstructionLanguage {
-    use inku_ddl::ResolvedInstructionLanguage as Language;
-    match language {
-        Some("ja") => Language::Ja,
-        Some("en") => Language::En,
-        _ if ddl.chars().any(|c| ('\u{3040}'..='\u{9fff}').contains(&c)) => Language::Ja,
-        _ => Language::En,
-    }
-}
-
-/// The chunk (title line) name of each instruction, read by compiling the DDL
-/// again as the 3D view does; `None` when it does not compile to as many
-/// instructions as the saved Score has.
-fn score_chunks(input: &OnpuFromWorkInput, ddl: &str) -> Option<Vec<Option<String>>> {
-    let limits = inku_ddl::MacroExpansionLimits {
-        max_invocations: 4096,
-        max_depth: 32,
-        max_evaluation_steps: 1_000_000,
-        max_nodes_per_invocation: 4096,
-        max_total_nodes: 65_536,
-    };
-    let result = inku_ddl::compile_ddl_to_score_with_resources(
-        inku_ddl::NormalizedDdlDocument::new(
-            ddl,
-            ddl_language(ddl, input.language.as_deref()),
-            Vec::new(),
-        )
-        .ok()?,
-        &[],
-        input
-            .request
-            .options
-            .composition_seed
-            .and_then(|seed| u64::try_from(seed).ok()),
-        limits,
-        inku_ddl::ScoreLoweringContext::resolve("square", inku_score::Color::White).ok()?,
-        inku_ddl::ScoreErrorPolicy::OmitAndContinue,
-        input.hard_policy.clone(),
-        input.operational_budget,
-    );
-    inku_ddl::score_instruction_chunks(&result)
-        .filter(|names| names.len() == input.request.score.instructions.len())
-}
-
-/// Chunk names → chunk numbers in order of first appearance; no title → `None`.
-fn chunk_numbers(names: &[Option<String>]) -> Vec<Option<u16>> {
-    let mut seen: Vec<&str> = Vec::new();
-    names
-        .iter()
-        .map(|name| {
-            let name = name.as_deref()?;
-            let number = seen
-                .iter()
-                .position(|known| *known == name)
-                .unwrap_or_else(|| {
-                    seen.push(name);
-                    seen.len() - 1
-                });
-            u16::try_from(number).ok()
-        })
-        .collect()
-}
-
 /// The geometry error's code (the text before any `:`).
 fn error_code(error: &str) -> &str {
     error.split(':').next().unwrap_or(error).trim()
@@ -324,13 +277,14 @@ pub fn material_from_work_with_limit(
         }
     };
 
-    let (chunks, chunk_source) = match input.ddl.as_deref() {
-        None => (vec![None; score.instructions.len()], "no_ddl"),
-        Some(ddl) => match score_chunks(input, ddl) {
-            Some(names) => (chunk_numbers(&names), "ddl"),
-            None => (vec![None; score.instructions.len()], "ddl_mismatch"),
-        },
-    };
+    let WorkChunks {
+        chunks,
+        source: chunk_source,
+        mismatch,
+    } = work_chunks(input);
+    if let Some(reason) = mismatch {
+        diagnostics.push(format!("chunk_mismatch:{reason}"));
+    }
 
     let names_by_hex = color_names_by_hex(
         &options.resolved_color_map,
@@ -436,6 +390,22 @@ fn drawn_marks(
         .collect()
 }
 
+/// The instruction a relation is to: the Score's target, else, without an
+/// anchor, the shape before it (two before for `between`), as the drawing
+/// reads an older Score's relation (`legacy_target`).
+fn relation_target(index: usize, relation: &Relation) -> Option<usize> {
+    relation.target_instruction_index.or_else(|| {
+        if relation.target_anchor_index.is_some() {
+            return None;
+        }
+        index.checked_sub(if relation.kind == RelationType::Between {
+            2
+        } else {
+            1
+        })
+    })
+}
+
 fn material_instruction(
     index: usize,
     chunk: Option<u16>,
@@ -500,9 +470,7 @@ fn material_instruction(
             .as_ref()
             .map(|relation| MaterialRelation {
                 kind: name_of(&relation.kind),
-                target: relation
-                    .target_instruction_index
-                    .map(|target| target as u32),
+                target: relation_target(index, relation).map(|target| target as u32),
             }),
         marks,
     })

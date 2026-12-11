@@ -199,3 +199,76 @@ def test_the_admission_counts_each_account_and_the_whole():
     admission.leave("b")
     admission.leave("c")
     assert admission.active == 0 and admission.try_enter("a")
+
+
+def test_a_linked_work_gives_its_saved_macros_for_the_chunks(people, monkeypatch):
+    """A linked work's Onpu compiles its DDL again with the Macro definitions
+    and locks of its saved context (the one the redraw reads), so the chunks
+    of its title lines are read even where a Macro wrote the instructions
+    (music-core S2d). Without them the Macro cannot be expanded and the
+    chunks are not used."""
+    from inku_server.api_core import common
+    from inku_server import pipeline_product
+    from inku_server.color_catalogs import render_color_map_for_catalog
+    from inku_server.limits import DEFAULT_LIMITS, limits_as_dict
+    from inku_server.persistence.variation_authority import VariationAuthorityStore
+    from inku_server.pipeline_candidate import CandidateExecution, PipelineBinding
+    from inku_server.pipeline_defaults import default_manifest
+    from inku_server.pipeline_product import ProductPipelineEffects
+
+    headers, user = people("linked")
+    binding = PipelineBinding()
+    effects = ProductPipelineEffects(binding, default_manifest(binding))
+    source = "「葉」\n｛青葉｝。\n「円」\n黒い円を三つ並べる。"
+    with monkeypatch.context() as preparation:
+        preparation.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
+        config, context = effects.prepare(user["id"], "direct_ddl", source,
+                                          {"instruction_lang": "ja", "catalog_id": "default", "render_seed": 0}, None)
+    store = VariationAuthorityStore(db.engine)
+    execution = CandidateExecution(binding, store, owner_id=user["id"], config=config, context=context,
+                                   provider=lambda _action: pytest.fail("the work called a provider"))
+    execution.start_new({"tag": "direct_ddl", "source": source})
+    execution.run_effect()
+    snapshot = execution.snapshot()
+    assert snapshot["phase"]["tag"] == "score_ready"
+    score = snapshot["delivery"]["score"]
+    assert len(score["instructions"]) > 2
+    item = db.add_item({
+        "id": str(uuid.uuid4()), "user_id": user["id"], "at": 1, "input": "linked leaves",
+        "ddl": source, "score": score, "svg": "<svg/>", "render_seed": 0, "composition_seed": 17,
+        "instruction_lang_resolved": "ja", "render_canvas_aspect_id": "square",
+        "render_canvas_aspect_ratio": 1.0, "render_color_map": render_color_map_for_catalog("default"),
+        "render_color_catalog_id": "default", "render_limits": limits_as_dict(DEFAULT_LIMITS),
+    })
+    store.link_history(user["id"], item["id"], snapshot["variation_id"], snapshot["authority"]["revision"],
+                       snapshot["delivery"]["source_digest"], snapshot=snapshot, context=context,
+                       pipeline_diagnostics={
+                           **{key: snapshot["delivery"][key] for key in (
+                               "upstream_diagnostics", "downstream_diagnostics", "resource_omissions",
+                               "relation_omissions")},
+                           "render_diagnostics": None, "resource_execution": None})
+    service = get_service()
+    native = service.binding.onpu_from_work
+    sent = []
+
+    def recording(payload):
+        sent.append(json.loads(payload))
+        return native(payload)
+
+    monkeypatch.setattr(service.binding, "onpu_from_work", recording)
+    answer = _onpu(headers, item["id"])
+    assert answer.status_code == 200, answer.text
+    # The definitions and locks are the saved context's, as the redraw reads it.
+    saved = json.loads(store.read_linked_history(user["id"], item["id"]).usable_context_bytes)
+    assert sent[-1]["macro_definitions"] == saved["config"]["definitions"] != []
+    assert sent[-1]["macro_locks"] == saved["document"]["macro_locks"] != []
+    chunks = {layer["origin"]["chunk"] for layer in answer.json()["layers"]
+              if layer["origin"]["instruction_index"] is not None}
+    assert chunks == {0, 1}
+
+    monkeypatch.setattr(pipeline_product, "_saved_macro_catalog", lambda _bytes: ([], []))
+    without = _onpu(headers, item["id"])
+    assert without.status_code == 200, without.text
+    assert "macro_definitions" not in sent[-1]
+    assert {layer["origin"]["chunk"] for layer in without.json()["layers"]} == {None}
+    assert any(diagnostic["detail"] == "chunk_mismatch:count" for diagnostic in without.json()["diagnostics"])

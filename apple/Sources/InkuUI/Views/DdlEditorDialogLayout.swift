@@ -133,6 +133,12 @@ struct DdlEditorKeyboardLayout: Equatable {
         hidesVocabulary = writing
         fillsEditor = writing
     }
+
+    /// With the keyboard up, the area under the editor (unknown names, the quick guide) takes its content's height, at
+    /// most a third of the visible height, and scrolls beyond it; nil keeps the usual area (at most 150 points).
+    func supportHeight(content: CGFloat, viewport: CGFloat) -> CGFloat? {
+        fillsEditor ? min(content, viewport / 3) : nil
+    }
 }
 
 private struct InkuEditorKeyboardEditingKey: EnvironmentKey {

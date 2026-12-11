@@ -23,6 +23,8 @@ struct DdlEditorPane: View {
     @Environment(\.inkuPhoneLayout) private var phone
     @Environment(\.inkuTooltipsCovered) private var tooltipsCovered
     @State private var rangeStatus = RangeEditorStatus()
+    /// The support area's own height, measured inside its scroll view while the keyboard is up (iPhone).
+    @State private var supportContentHeight: CGFloat = 0
     /// Web DdlEditorDialog: an invalid range or an IME composition holds the draw back.
     var onRangeBlocked: ((Bool) -> Void)?
     var onRangePreview: ((CompositionRanges.Preview?) -> Void)?
@@ -58,7 +60,7 @@ struct DdlEditorPane: View {
                         VStack(alignment: .leading, spacing: 10) {
                             toolbar
                             editorSection(minimumEditorHeight: keyboardLayout.fillsEditor ? 72 : 180, supportHeight: 150,
-                                          fillsHeight: keyboardLayout.fillsEditor)
+                                          fillsHeight: keyboardLayout.fillsEditor, viewportHeight: viewport.size.height)
                             vocabulary
                         }
                         .frame(height: keyboardLayout.fillsEditor ? viewport.size.height : nil, alignment: .top)
@@ -82,7 +84,8 @@ struct DdlEditorPane: View {
         .onChange(of: display.preferences.language) { _, _ in instructionLanguage = model.instructionLanguage(for: text) }
     }
 
-    private func editorSection(minimumEditorHeight: CGFloat, supportHeight: CGFloat, fillsHeight: Bool = false) -> some View {
+    private func editorSection(minimumEditorHeight: CGFloat, supportHeight: CGFloat, fillsHeight: Bool = false,
+                               viewportHeight: CGFloat = 0) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             editor.frame(minHeight: minimumEditorHeight, maxHeight: fillsHeight ? .infinity : nil)
             if completionSource == text { CompletionRangeSummary(display: display, states: completionStates) }
@@ -90,7 +93,18 @@ struct DdlEditorPane: View {
                 Text(display.localized("横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です"))
                     .inkuFont(12).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
-            if !unknownNames.isEmpty || showGuide { support.frame(maxHeight: supportHeight) }
+            if !unknownNames.isEmpty || showGuide {
+                if let height = keyboardLayout.supportHeight(content: supportContentHeight, viewport: viewportHeight) {
+                    // iPhone with the keyboard up: the content's height, no reserved space; the editor takes the rest.
+                    ScrollView {
+                        support(guideScrolls: false)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { supportContentHeight = $0 }
+                    }
+                    .frame(height: height)
+                } else {
+                    support(guideScrolls: true).frame(maxHeight: supportHeight)
+                }
+            }
         }
     }
 
@@ -169,7 +183,9 @@ struct DdlEditorPane: View {
     }
 
     /// `.ddl-editor-support`: unknown names in amber with what each would fire as, then the guide.
-    private var support: some View {
+    /// `guideScrolls`: the guide scrolls in its own box (at most 180 points); off inside the scrolling area of the
+    /// keyboard layout, which scrolls the guide with the names.
+    private func support(guideScrolls: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if !unknownNames.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -187,15 +203,23 @@ struct DdlEditorPane: View {
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Self.unknownColor.opacity(0.42)))
             }
             if showGuide {
-                ScrollView {
-                    Text(display.webCopy("ddlSyntaxGuide", "指示書（DDL）簡易ガイド")).inkuFont(12).foregroundStyle(.secondary)
-                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if guideScrolls {
+                        ScrollView { guideText }.frame(maxHeight: 180)
+                    } else {
+                        guideText
+                    }
                 }
-                .frame(maxHeight: 180)
                 .padding(10)
                 .background(InkuColor.bg2, in: RoundedRectangle(cornerRadius: 4))
             }
         }
+    }
+
+    private var guideText: some View {
+        Text(display.webCopy("ddlSyntaxGuide", "指示書（DDL）簡易ガイド")).inkuFont(12).foregroundStyle(.secondary)
+            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private static let unknownColor = Color(red: 0xbf / 255, green: 0x88 / 255, blue: 0x20 / 255)

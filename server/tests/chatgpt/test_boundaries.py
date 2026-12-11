@@ -857,6 +857,8 @@ def test_runtime_cancel_closes_blocked_stream_and_releases_slot(isolated, monkey
     from inku_server.pipeline_api import PipelineService
     service = PipelineService.__new__(PipelineService)
     service._jobs = {}
+    # _schedule's resume of a request that meets a finishing job reads these.
+    service._rerun, service._runs, service._closed, service._lock = set(), {}, False, threading.RLock()
     service._drain = lambda _run: asyncio.run(request("owner", value["id"], 1, "model", action, time.monotonic() + 5, 1024,
                                                      runtime.execution_cancel("owner", "execution")))
     with ThreadPoolExecutor(max_workers=1) as pool:

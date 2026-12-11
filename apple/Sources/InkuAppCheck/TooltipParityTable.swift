@@ -39,6 +39,8 @@
 // `text.full` line and the two model filter rows are product 575c5e968's lines.
 // 2026-12-10 (Web Build 1642, 627b108ce): the rail's Help link (`AppRail.svelte:177`), macOS only in Swift: 210 sites. Only this
 // row carries that commit's line.
+// 2026-12-11: the macOS help bubble says "使い方をブラウザで開く" (author), adapted from tooltipAppRailHelp in
+// ServerTips.adaptedKeys like tooltipSketchToggle; the row keeps its key and its count: 210 sites, 199 equal.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -57,6 +59,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "AppRail.svelte:112", excluded: "単一利用者アプリに利用者メニュー・プロフィールが無い"),
     .init(web: "AppRail.svelte:136", swift: "Views/AppRailView.swift", marker: "serverKey: \"uiModeLabel\""),
     .init(web: "AppRail.svelte:160", swift: "Views/AppRailView.swift", marker: "\"tooltipsHide\" : \"tooltipsShow\""),
+    // The key is shared; the macOS text is adapted (the browser, not a new tab).
     .init(web: "AppRail.svelte:177", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailHelp\""),
     .init(web: "AppRail.svelte:175", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailSettings\""),
     .init(web: "AppRail.svelte:183", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailTheme\""),

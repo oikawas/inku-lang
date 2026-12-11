@@ -55,10 +55,11 @@ struct AboutInkuView: View {
                                    value: buildDate(reference.buildDate))
                         // +page.svelte:3648-3651: the help row sits between the versions and the repository. macOS
                         // only: the page it opens is the macOS one, and the iPad and iPhone have no help entry yet.
+                        // The link says the browser, not the Web's appInfoHelpLink "new tab".
                         #if os(macOS)
                         HStack(spacing: 8) {
                             Text(copy.text("appInfoHelpLabel")).foregroundStyle(.secondary)
-                            Link(copy.text("appInfoHelpLink"),
+                            Link(model.display.localized("ブラウザで開く"),
                                  destination: UserHelp.macOSURL(language: model.display.preferences.language))
                                 .inkuOwnTapInFormRow()
                         }.inkuFont(12)

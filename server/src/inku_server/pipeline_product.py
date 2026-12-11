@@ -9,7 +9,7 @@ import secrets
 import time
 import uuid
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, ValidationError
@@ -312,6 +312,28 @@ class SavedRenderInput:
     snapshot_colors: dict | None
     seed: object
     composition_seed: object
+    # The Macro definitions and the DDL document's locks of a linked work,
+    # read from the same saved context the redraw reads (empty otherwise).
+    # The redraw does not compile; the Onpu compiles the DDL again for its
+    # chunks (music-core S2d).
+    macro_definitions: list = dataclass_field(default_factory=list)
+    macro_locks: list = dataclass_field(default_factory=list)
+
+
+def _saved_macro_catalog(context_bytes: bytes) -> tuple[list, list]:
+    """The definitions (`config.definitions`) and the document's locks
+    (`document.macro_locks`) of a usable saved context, objects only."""
+    try:
+        context = json.loads(context_bytes)
+    except (TypeError, ValueError):
+        return [], []
+    if not isinstance(context, dict):
+        return [], []
+    config, document = context.get("config"), context.get("document")
+    definitions = config.get("definitions") if isinstance(config, dict) else None
+    locks = document.get("macro_locks") if isinstance(document, dict) else None
+    return ([item for item in definitions if isinstance(item, dict)] if isinstance(definitions, list) else [],
+            [item for item in locks if isinstance(item, dict)] if isinstance(locks, list) else [])
 
 
 class ProductPipelineEffects:
@@ -884,6 +906,8 @@ class ProductPipelineEffects:
                        error_policy="omit_and_continue")
         payload = {"request": {"score": score, "options": options}, "hard_policy": policy["hard_policy"],
                    "operational_budget": policy["operational_budget"], "clip": self.manifest["render"]["clip"]}
+        macro_definitions: list = []
+        macro_locks: list = []
         if work and work.get("pipeline_variation_id"):
             from .saved_work import saved_work
             context_bytes = linked_context()
@@ -903,16 +927,20 @@ class ProductPipelineEffects:
             payload["hard_policy"] = policy["hard_policy"]
             payload["operational_budget"] = policy["operational_budget"]
             options = payload["request"]["options"]
+            macro_definitions, macro_locks = _saved_macro_catalog(context_bytes)
         return SavedRenderInput(payload=payload, options=options, policy=policy, four_limits=four_limits,
                                 limits_source=limits_source, canvas=canvas, entry=entry, catalog_id=catalog_id,
                                 catalog=catalog, colors=colors, snapshot_colors=snapshot_colors, seed=seed,
-                                composition_seed=composition_seed)
+                                composition_seed=composition_seed, macro_definitions=macro_definitions,
+                                macro_locks=macro_locks)
 
     def onpu(self, owner: str, work: dict, linked_context) -> bytes:
         """The Onpu (音譜) of a saved work: the core's answer, the Onpu JSON or `{"error": …}`.
 
         The input is the one a redraw of the work takes (`saved_render_input`)
-        with the work's DDL and its language. A work without a performance
+        with the work's DDL and its language, and, for a linked work, the
+        Macro definitions and locks of its saved context, with which the core
+        compiles the DDL again for its chunks. A work without a performance
         seed keeps none: no seed is made for it (PLAN §10.1).
         """
         onpu_from_work = getattr(self.binding, "onpu_from_work", None)
@@ -924,6 +952,10 @@ class ProductPipelineEffects:
                    "wild": bool(work.get("render_wild"))}
         built = self.saved_render_input(owner, request, work, work.get("render_seed"), linked_context)
         payload = {**built.payload, "ddl": work.get("ddl")}
+        if built.macro_definitions:
+            payload["macro_definitions"] = built.macro_definitions
+        if built.macro_locks:
+            payload["macro_locks"] = built.macro_locks
         if work.get("instruction_lang_resolved") in ("ja", "en"):
             payload["language"] = work["instruction_lang_resolved"]
         return onpu_from_work(_bytes(payload))

@@ -1,4 +1,4 @@
-//! Material → Onpu with the S2a, S2b and S2c rules.
+//! Material → Onpu with the S2a, S2b, S2c and S2d rules.
 
 use inku_onpu::{
     DecimalSeed, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, ONPU_ENGINE_VERSION,
@@ -7,10 +7,11 @@ use inku_onpu::{
 
 use crate::digest::material_digest;
 use crate::form::{
-    LoopForm, form_kind, gain_cdb, loop_form, most_at_once, polymeter, swell, technique_weights,
-    window,
+    LoopForm, SEAM_MARGIN, form_kind, gain_cdb, loop_form, most_at_once, polymeter, swell,
+    technique_weights, window,
 };
 use crate::material::{MaterialInstruction, OnpuMaterial};
+use crate::relations::{self, PATTERN_RELATIONS, Voice};
 use crate::rules::arrange::arrange;
 use crate::rules::motif::{motif_cloud, motif_patterns};
 use crate::rules::process::{carve, hocket, process_reserved, process_restated, process_scraped};
@@ -88,6 +89,23 @@ pub fn octave_copy(context: &RuleContext, pattern: &Pattern, round: u32) -> Patt
     copy
 }
 
+/// An instruction's own part before it is written out: a rest or a cloud
+/// layer, or the patterns of its figure, which the relations may change.
+enum Entry<'m> {
+    Part(&'m MaterialInstruction, Vec<Layer>),
+    Figure(&'m MaterialInstruction, MotifBase, Vec<Pattern>),
+}
+
+/// The figure of instruction `index`: its centre degree and patterns.
+fn figure(entries: &[Entry], index: u32) -> Option<(u32, i32, Vec<Pattern>)> {
+    entries.iter().find_map(|entry| match entry {
+        Entry::Figure(instruction, base, patterns) if instruction.index == index => {
+            Some((index, base.center, patterns.clone()))
+        }
+        _ => None,
+    })
+}
+
 /// The instruction's centre degree: the scale degree nearest its colour's
 /// pitch (0 for an achromatic colour), plus its thinness in octaves.
 fn center_degree(
@@ -110,7 +128,7 @@ fn center_degree(
     color + octave * degrees
 }
 
-/// PLAN §5 and §6.5 (S2a, S2b, S2c): the material → an Onpu.
+/// PLAN §5 and §6.5 (S2a, S2b, S2c, S2d): the material → an Onpu.
 pub fn onpu_from_material(
     material: &OnpuMaterial,
     mapping: &MappingAsset,
@@ -180,10 +198,10 @@ pub fn onpu_from_material(
 
     // The parts: each part's layers share one window. First the figures of
     // the instructions in order (a figure's echoes with it, a reserve's
-    // rest), then the surfaces, then what form.min_layers adds.
-    let mut parts: Vec<Vec<Layer>> = Vec::new();
+    // rest), then the surfaces, then what form.min_layers adds. The figures
+    // are kept as patterns until the relations (S2d) have changed them.
+    let mut entries: Vec<Entry> = Vec::new();
     let mut surfaces: Vec<Vec<Layer>> = Vec::new();
-    let mut figures: Vec<(&MaterialInstruction, MotifBase, Pattern)> = Vec::new();
     let mut bases: Vec<(&MaterialInstruction, MotifBase)> = Vec::new();
     let mut extra_send: u16 = 0;
     let mut applied: Vec<String> = Vec::new();
@@ -192,7 +210,10 @@ pub fn onpu_from_material(
         let voice = voice_of(instruction);
         if instruction.geometry == "reserved" || instruction.process.as_deref() == Some("reserved")
         {
-            parts.push(vec![process_reserved(&context, instruction, &voice)]);
+            entries.push(Entry::Part(
+                instruction,
+                vec![process_reserved(&context, instruction, &voice)],
+            ));
             continue;
         }
         if instruction.marks.is_empty() {
@@ -211,33 +232,21 @@ pub fn onpu_from_material(
         };
         ordinal += 1;
         bases.push((instruction, base.clone()));
-        let mut part = Vec::new();
         if instruction.primitive == "cloudform" {
-            part.push(motif_cloud(&context, instruction, &base));
+            entries.push(Entry::Part(
+                instruction,
+                vec![motif_cloud(&context, instruction, &base)],
+            ));
         } else {
-            let mut echoes = Vec::new();
+            let mut patterns = Vec::new();
             for mut pattern in motif_patterns(&context, instruction, &base, &mut diagnostics) {
                 for id in arrange(&context, instruction, mapping, &mut pattern) {
                     applied.push(format!("{id}:{}", instruction.index));
                 }
-                if instruction.process.as_deref() == Some("restated") {
-                    echoes.extend(process_restated(&context, &pattern));
-                }
-                part.push(expand(&context, Some(instruction), &pattern));
-                if figures
-                    .iter()
-                    .all(|(known, _, _)| known.index != instruction.index)
-                {
-                    figures.push((instruction, base.clone(), pattern));
-                }
+                patterns.push(pattern);
             }
-            part.extend(
-                echoes
-                    .iter()
-                    .map(|echo| expand(&context, Some(instruction), echo)),
-            );
+            entries.push(Entry::Figure(instruction, base.clone(), patterns));
         }
-        parts.push(part);
         if instruction.process.as_deref() == Some("scraped") {
             diagnostics.push(process_scraped(instruction));
         }
@@ -261,6 +270,133 @@ pub fn onpu_from_material(
                 }
                 Some(Texture::Layer(layer)) => surfaces.push(vec![layer]),
                 None => {}
+            }
+        }
+    }
+
+    // The relations and the mirror that change a figure (PLAN §6.5 S2d), in
+    // the order of the instructions, each reading its target's figure as it
+    // stands then.
+    let mut related: Vec<String> = Vec::new();
+    let skipped = |kind: &str, index: u32, diagnostics: &mut Vec<OnpuDiagnostic>| {
+        diagnostics.push(OnpuDiagnostic {
+            code: "relation_skipped".into(),
+            layer: None,
+            detail: format!("{kind}:{index}"),
+        });
+    };
+    for position in 0..entries.len() {
+        let Entry::Figure(instruction, _, _) = &entries[position] else {
+            continue;
+        };
+        let instruction = *instruction;
+        let Some(relation) = &instruction.relation else {
+            continue;
+        };
+        let kind = relation.kind.as_str();
+        if !PATTERN_RELATIONS.contains(&kind) {
+            continue;
+        }
+        let target = relation
+            .target
+            .filter(|&target| target != instruction.index)
+            .and_then(|target| figure(&entries, target));
+        let Some((b_index, b_center, b_patterns)) = target else {
+            skipped(kind, instruction.index, &mut diagnostics);
+            continue;
+        };
+        // rel.between's second voice: the nearest figure before a, not b.
+        let other = (0..position)
+            .rev()
+            .find_map(|earlier| match &entries[earlier] {
+                Entry::Figure(other, base, patterns) if other.index != b_index => {
+                    Some((other.index, base.center, patterns.clone()))
+                }
+                _ => None,
+            });
+        let b = Voice {
+            index: b_index,
+            center: b_center,
+            patterns: &b_patterns,
+        };
+        let other = other.as_ref().map(|(index, center, patterns)| Voice {
+            index: *index,
+            center: *center,
+            patterns,
+        });
+        let Entry::Figure(_, _, patterns) = &mut entries[position] else {
+            continue;
+        };
+        if relations::relate(
+            &context,
+            kind,
+            instruction.index,
+            patterns,
+            &b,
+            other.as_ref(),
+        ) {
+            related.push(format!("rel.{kind}:{}", instruction.index));
+        } else {
+            skipped(kind, instruction.index, &mut diagnostics);
+        }
+    }
+    for &[target, follower] in &material.mirrors {
+        let Some(position) = entries.iter().position(
+            |entry| matches!(entry, Entry::Figure(instruction, _, _) if instruction.index == follower),
+        ) else {
+            skipped("mirror", follower, &mut diagnostics);
+            continue;
+        };
+        let Some((index, center, patterns)) =
+            figure(&entries, target).filter(|_| target != follower)
+        else {
+            skipped("mirror", follower, &mut diagnostics);
+            continue;
+        };
+        let target = Voice {
+            index,
+            center,
+            patterns: &patterns,
+        };
+        let Entry::Figure(_, _, follower_patterns) = &mut entries[position] else {
+            continue;
+        };
+        if relations::mirror(&context, follower, follower_patterns, &target) {
+            related.push(format!("rel.mirror:{follower}"));
+        } else {
+            skipped("mirror", follower, &mut diagnostics);
+        }
+    }
+
+    // The figures written out: each instruction's own part.
+    let mut parts: Vec<Vec<Layer>> = Vec::new();
+    let mut own_parts: Vec<(usize, u32)> = Vec::new();
+    let mut figures: Vec<(&MaterialInstruction, MotifBase, Pattern)> = Vec::new();
+    for entry in entries {
+        match entry {
+            Entry::Part(instruction, part) => {
+                own_parts.push((parts.len(), instruction.index));
+                parts.push(part);
+            }
+            Entry::Figure(instruction, base, patterns) => {
+                let mut part = Vec::new();
+                let mut echoes = Vec::new();
+                for pattern in &patterns {
+                    if instruction.process.as_deref() == Some("restated") {
+                        echoes.extend(process_restated(&context, pattern));
+                    }
+                    part.push(expand(&context, Some(instruction), pattern));
+                }
+                part.extend(
+                    echoes
+                        .iter()
+                        .map(|echo| expand(&context, Some(instruction), echo)),
+                );
+                if let Some(first) = patterns.into_iter().next() {
+                    figures.push((instruction, base, first));
+                }
+                own_parts.push((parts.len(), instruction.index));
+                parts.push(part);
             }
         }
     }
@@ -413,7 +549,8 @@ pub fn onpu_from_material(
     let mut events = 0;
     let mut layer_count = 0;
     let mut kept: Vec<Vec<Layer>> = Vec::new();
-    for part in parts {
+    let mut kept_from: Vec<usize> = Vec::new();
+    for (from, part) in parts.into_iter().enumerate() {
         let part_events: usize = part.iter().map(|layer| layer.events.len()).sum();
         if layer_count + part.len() + 2 > MAX_LAYERS - 1 || events + part_events > MAX_EVENTS {
             for layer in &part {
@@ -432,16 +569,102 @@ pub fn onpu_from_material(
         events += part_events;
         layer_count += part.len();
         kept.push(part);
+        kept_from.push(from);
     }
 
-    // form.window and form.swell.
+    // form.window, form.chunks and form.swell: the parts of one chunk share
+    // the chunk's window; without chunks each part has its own (R11).
     let kind = form_kind(weights, material);
-    let count = kept.len();
+    let chunked = material.chunk_source == "ddl";
+    let mut slots: Vec<(bool, usize)> = Vec::new();
+    let slot_of: Vec<usize> = kept
+        .iter()
+        .enumerate()
+        .map(|(index, part)| {
+            let key = match part
+                .first()
+                .and_then(|layer| layer.origin.chunk)
+                .filter(|_| chunked)
+            {
+                Some(chunk) => (true, usize::from(chunk)),
+                None => (false, index),
+            };
+            slots
+                .iter()
+                .position(|known| *known == key)
+                .unwrap_or_else(|| {
+                    slots.push(key);
+                    slots.len() - 1
+                })
+        })
+        .collect();
+    let mut windows: Vec<[u64; 2]> = slot_of
+        .iter()
+        .map(|&slot| window(kind, slot, slots.len(), weights[0], &cycle))
+        .collect();
+    let chunk_count = slots.iter().filter(|(chunk, _)| *chunk).count();
+    if chunk_count > 0 {
+        diagnostics.push(OnpuDiagnostic {
+            code: "form.chunks".into(),
+            layer: None,
+            detail: chunk_count.to_string(),
+        });
+    }
+    let own_of = |kept_index: usize| {
+        own_parts
+            .iter()
+            .find(|(part, _)| *part == kept_from[kept_index])
+            .map(|(_, instruction)| *instruction)
+    };
+    let kept_part_of = |instruction: u32| (0..kept.len()).find(|&k| own_of(k) == Some(instruction));
+    let bar_samples = context.bar_samples();
+    let last_bar = ((1.0 - SEAM_MARGIN) * f64::from(cycle.bars)).floor() as u64 * bar_samples;
+    // rel.connected: a's window starts where b's ends. Two parts of one
+    // chunk share its window, which already joins them; they are left so.
+    let relation_to = |kind: &str| {
+        material
+            .instructions
+            .iter()
+            .filter(|instruction| {
+                instruction
+                    .relation
+                    .as_ref()
+                    .is_some_and(|relation| relation.kind == kind)
+            })
+            .map(|instruction| {
+                (
+                    instruction.index,
+                    instruction
+                        .relation
+                        .as_ref()
+                        .and_then(|relation| relation.target),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    for (a, target) in relation_to("connected") {
+        let parts =
+            kept_part_of(a).zip(target.filter(|&target| target != a).and_then(kept_part_of));
+        if parts.is_some_and(|(own, theirs)| slot_of[own] == slot_of[theirs]) {
+            continue;
+        }
+        match parts.and_then(|(own, theirs)| {
+            relations::connect(windows[own], windows[theirs], bar_samples, last_bar)
+                .map(|window| (own, window))
+        }) {
+            Some((own, window)) => {
+                windows[own] = window;
+                related.push(format!("rel.connected:{a}"));
+            }
+            None => skipped("connected", a, &mut diagnostics),
+        }
+    }
     let fade = u32::try_from(u64::from(cycle.beat_samples) * 2).unwrap_or(u32::MAX);
     let mut layers: Vec<Layer> = Vec::new();
-    let bar_samples = context.bar_samples();
+    let mut owners: Vec<Option<u32>> = Vec::new();
     for (index, part) in kept.into_iter().enumerate() {
-        let window = window(kind, index, count, weights[0], &cycle);
+        let window = windows[index];
+        let owner = own_of(index);
         let mut stacked = 0;
         for mut layer in part {
             layer.window = window;
@@ -464,7 +687,41 @@ pub fn onpu_from_material(
                 build::place_braam(&context, base, &mut layer);
             }
             layers.push(layer);
+            owners.push(owner);
         }
+    }
+    // rel.cutting: b's notes end at a's onsets where a sounds.
+    for (a, target) in relation_to("cutting") {
+        let Some(target) = target.filter(|&target| target != a) else {
+            skipped("cutting", a, &mut diagnostics);
+            continue;
+        };
+        let mut onsets: Vec<u64> = layers
+            .iter()
+            .zip(&owners)
+            .filter(|(_, owner)| **owner == Some(a))
+            .flat_map(|(layer, _)| {
+                let [enter, leave] = layer.window;
+                layer
+                    .events
+                    .iter()
+                    .map(|event| event.at)
+                    .filter(move |&at| enter <= at && at < leave)
+            })
+            .collect();
+        onsets.sort_unstable();
+        onsets.dedup();
+        let theirs = owners.contains(&Some(target));
+        if onsets.is_empty() || !theirs {
+            skipped("cutting", a, &mut diagnostics);
+            continue;
+        }
+        for (layer, owner) in layers.iter_mut().zip(&owners) {
+            if *owner == Some(target) {
+                relations::cut(&mut layer.events, &onsets, length);
+            }
+        }
+        related.push(format!("rel.cutting:{a}"));
     }
     if plan.has("tech.slow_envelopes") {
         phase_loops::slow_envelopes(&mut layers);
@@ -480,6 +737,13 @@ pub fn onpu_from_material(
             code: "hocket".into(),
             layer: None,
             detail: taken.to_string(),
+        });
+    }
+    if !related.is_empty() {
+        diagnostics.push(OnpuDiagnostic {
+            code: "relations".into(),
+            layer: None,
+            detail: related.join(","),
         });
     }
     let peak = material

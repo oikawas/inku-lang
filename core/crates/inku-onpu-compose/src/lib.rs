@@ -8,11 +8,13 @@
 
 #![forbid(unsafe_code)]
 
+pub mod chunks;
 pub mod compose;
 pub mod digest;
 pub mod form;
 pub mod geometry;
 pub mod material;
+pub mod relations;
 pub mod rules;
 pub mod select;
 pub mod tables;

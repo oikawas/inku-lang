@@ -1,6 +1,7 @@
 //! S2a's first test: the composer's material of the reference work equals the
 //! material frozen in S1 before the composer was written
 //! (`tests/fixtures/reference/`), byte for byte, with the same digest.
+//! Its `chunk_source` became `no_title` in S2d (see `reference_fixture.rs`).
 
 use inku_onpu_compose::digest::{canonical_json_bytes, material_digest};
 use inku_onpu_compose::{onpu_material_from_work, read_input};

@@ -195,6 +195,18 @@ pub fn wrap(at: f64, period: f64) -> f64 {
     }
 }
 
+/// Where the first period of a pattern starts in the loop: 0 on the beat
+/// grid, else a drawn share of the period for the instruction's layer.
+#[must_use]
+pub fn pattern_offset(context: &RuleContext, instruction: Option<u32>, pattern: &Pattern) -> f64 {
+    match (pattern.grid, instruction) {
+        (false, Some(index)) => {
+            hash01(i64::from(index), context.seed, "onpu:offset") * pattern.period(context)
+        }
+        _ => 0.0,
+    }
+}
+
 /// Writes a pattern out over the loop as a layer: each note in each of the
 /// `cycles` periods, at `offset + j·P + at` (offset 0 on the beat grid, a
 /// drawn share of P off it). A figure above [`RuleContext::ceiling`] moves
@@ -207,12 +219,11 @@ pub fn expand(
 ) -> Layer {
     let length = context.length as f64;
     let period = pattern.period(context);
-    let offset = match (pattern.grid, instruction) {
-        (false, Some(instruction)) => {
-            hash01(i64::from(instruction.index), context.seed, "onpu:offset") * period
-        }
-        _ => 0.0,
-    };
+    let offset = pattern_offset(
+        context,
+        instruction.map(|instruction| instruction.index),
+        pattern,
+    );
     let n = context.degrees.max(1);
     let highest = pattern.notes.iter().map(|note| note.degree).max();
     let shift = match highest {

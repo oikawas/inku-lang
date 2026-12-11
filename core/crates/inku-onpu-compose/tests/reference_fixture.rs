@@ -11,6 +11,12 @@
 //! reads it (the parent's ruling, 2026-12-11). The S1 derivation looked the
 //! hex up among the colour map's nine names instead; for this work both give
 //! `black`, so the frozen values stand unchanged.
+//!
+//! The one change since S1 (2026-12-11, S2d, the author's ruling A on the
+//! chunks): a DDL without a title line is no longer compiled for its chunks,
+//! so the material's `chunk_source` is `no_title` instead of `ddl`. This
+//! work's DDL has no title, so that field, the length (1070 → 1075 bytes)
+//! and the digest changed; nothing else did.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};

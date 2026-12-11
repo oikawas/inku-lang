@@ -20,6 +20,8 @@ on:
       - "android/app/src/main/res/values-ja/strings.xml"
       - "apple/Sources/InkuUI/Resources/Localization/**"
       - "apple/Resources/iOS/Localization/**"
+      - "apple/Sources/InkuUI/Resources/ui-reference.json"
+      - "apple/Sources/InkuUI/ServerTips.swift"
       - ".github/workflows/help-pages.yml"
   workflow_dispatch:
 

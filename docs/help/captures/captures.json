@@ -1,5 +1,5 @@
 {
-	"about": "Screen captures used by the help. One entry per platform and screen: the app version it was shot on, the languages shot, the pages that show it, the capture script's step, and the alternative text. The picture is captures/<platform>/<screen>.<lang>.png. A screen without an entry is shown as text only.",
+	"about": "Screen captures used by the help. One entry per platform and screen: the app version it was shot on (and its build, a string of digits, where the version alone does not name it, as on macOS), the languages shot, the pages that show it, the capture script's step, and the alternative text. The picture is captures/<platform>/<screen>.<lang>.png. A screen without an entry is shown as text only.",
 	"captures": [
 		{
 			"platform": "web",
@@ -198,6 +198,215 @@
 				"en": "A share card made with the title, date and model"
 			},
 			"shotAt": "2026-12-10T23:30:15Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "home",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "home",
+			"alt": {
+				"ja": "制作の画面",
+				"en": "The drawing screen"
+			},
+			"shotAt": "2026-12-11T01:36:56Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "first-work-input",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "first-work-input",
+			"alt": {
+				"ja": "「記述」の欄に題材の文を入れた画面",
+				"en": "The subject typed into Description"
+			},
+			"shotAt": "2026-12-11T01:37:17Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "model-select",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "model-select",
+			"alt": {
+				"ja": "「モデル選択」の窓",
+				"en": "The Select models window"
+			},
+			"shotAt": "2026-12-11T01:37:22Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "first-work-result",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "first-work-result",
+			"alt": {
+				"ja": "描き終わった作品",
+				"en": "The finished work"
+			},
+			"shotAt": "2026-12-11T01:39:02Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "refine-menu",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "refine-menu",
+			"alt": {
+				"ja": "「推敲する」で開いた「作品編集」のメニュー",
+				"en": "The Edit the work menu opened with Refine"
+			},
+			"shotAt": "2026-12-11T01:39:07Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "color-arrangement",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "color-arrangement",
+			"alt": {
+				"ja": "「配色を変える」の窓",
+				"en": "The Change the color arrangement window"
+			},
+			"shotAt": "2026-12-11T01:39:21Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "export-menu",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "export-menu",
+			"alt": {
+				"ja": "「書き出す」のメニュー",
+				"en": "The Export menu"
+			},
+			"shotAt": "2026-12-11T02:48:20Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "settings-chatgpt",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "settings-chatgpt",
+			"alt": {
+				"ja": "設定の「ChatGPT」",
+				"en": "The ChatGPT page of Settings"
+			},
+			"shotAt": "2026-12-11T02:49:40Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "settings-models",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "settings-models",
+			"alt": {
+				"ja": "設定の「モデル設定」で OpenAI API Platform の「接続設定」を開いた画面",
+				"en": "Connection settings of OpenAI API Platform in Model settings"
+			},
+			"shotAt": "2026-12-11T01:44:03Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "settings-share-card",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "settings-share-card",
+			"alt": {
+				"ja": "設定の「ファイル保存」の「共有カード」",
+				"en": "Share card in File saving"
+			},
+			"shotAt": "2026-12-11T02:44:38Z"
+		},
+		{
+			"platform": "macos",
+			"screen": "share-card",
+			"version": "1.1.675",
+			"build": "696",
+			"langs": [
+				"ja",
+				"en"
+			],
+			"pages": [
+				"macos"
+			],
+			"procedure": "share-card",
+			"alt": {
+				"ja": "題・日付・モデルを入れて作った共有カード",
+				"en": "A share card made with the title, date and model"
+			},
+			"shotAt": "2026-12-11T02:43:41Z"
 		}
 	]
 }

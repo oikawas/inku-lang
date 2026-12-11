@@ -22,10 +22,10 @@ On macOS, open the app menu → About inku to read version information, concept 
 
 ## Installing the macOS app
 
-The distribution is `Inku-macOS-<version>.dmg` on [GitHub Releases](https://github.com/oikawas/inku-lang/releases). Compare it with the `.sha256` file published beside it before opening it.
+The distribution is `Inku-macOS-<version>.dmg` in a macOS release (tag `macos-v<version>`) on [GitHub Releases](https://github.com/oikawas/inku-lang/releases). Before opening it, check it against the `SHA256SUMS` published beside it, in the folder holding both. `SHA256SUMS` also lists the third-party notices file; `--ignore-missing` skips the files not downloaded.
 
 ```sh
-shasum -a 256 Inku-macOS-1.0.0.dmg
+shasum -a 256 --ignore-missing -c SHA256SUMS
 ```
 
 Open the dmg and drag Inku to Applications. It is a Universal app for Apple silicon and Intel on macOS 15 or later, signed with Developer ID and notarized by Apple. It has not been run on Intel hardware or on macOS 15.

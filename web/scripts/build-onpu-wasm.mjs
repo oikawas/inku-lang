@@ -16,8 +16,15 @@
 //
 // The directory is named by the hash of the sources that make the wasm, so a
 // browser never plays an old cached synthesizer against a new Onpu. The hash
-// covers only the Onpu crates, the lock file, the toolchain and this build's
-// own two files -- not the whole of core, which other roles change daily.
+// covers only the Onpu crates, the toolchain, this build's own two files, and
+// of core/Cargo.lock only the [[package]] entries of the crates in the wasm's
+// dependency tree -- not the whole of core, which other roles change daily,
+// nor the rest of the lock file. The build finds that tree with `cargo
+// metadata` (inku-onpu-wasm on wasm32; normal and build dependencies, proc
+// macros included, since they shape the code) and records it in
+// provenance.json as `lock_packages`; the check reads it back from there, so
+// it needs no Rust. A crate that joins or leaves the tree changes the entry of
+// the crate that depends on it, or an Onpu crate's Cargo.toml, so it is seen.
 //
 // --check-current fails when those sources no longer match provenance.json,
 // when a file under the directory is not the one provenance.json names, or
@@ -39,17 +46,33 @@ const TARGET_DIR = join(PRODUCT, 'core/target/onpu-web');
 const SOURCES = [
 	'core/crates/inku-onpu',
 	'core/crates/inku-onpu-wasm',
-	'core/Cargo.lock',
 	'core/rust-toolchain.toml',
 	'web/scripts/build-onpu-wasm.mjs',
 	'web/scripts/onpu-worker.js'
 ];
+const LOCK = join(PRODUCT, 'core/Cargo.lock');
 const FILES = ['inku_onpu.wasm', 'onpu-worker.js', 'THIRD_PARTY_NOTICES.txt'];
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const git = (...args) => execFileSync('git', ['-C', PRODUCT, ...args], { encoding: 'utf8' });
 
-function sourceHash() {
+/** Cargo.lock's [[package]] entries by `name@version`, each its exact text. */
+export function lockEntries(lockText) {
+	const entries = new Map();
+	for (const block of lockText.split(/^\[\[package\]\]\n/m).slice(1)) {
+		const name = block.match(/^name = "([^"]+)"$/m)?.[1];
+		const version = block.match(/^version = "([^"]+)"$/m)?.[1];
+		if (name && version) entries.set(`${name}@${version}`, block.trimEnd());
+	}
+	return entries;
+}
+
+/**
+ * The SHA-256 of the sources: the files under SOURCES, then the lock entries
+ * of `lockPackages` (`name@version`). A listed package missing from the lock
+ * is a change of the tree, and throws.
+ */
+export function sourceHash(lockPackages, lockText = readFileSync(LOCK, 'utf8')) {
 	const paths = git('ls-files', '--cached', '--others', '--exclude-standard', '--', ...SOURCES)
 		.split('\n')
 		.filter(Boolean)
@@ -61,7 +84,15 @@ function sourceHash() {
 		hash.update(readFileSync(join(PRODUCT, path)));
 		hash.update('\0');
 	}
-	return { sha256: hash.digest('hex'), files: paths.length };
+	const entries = lockEntries(lockText);
+	for (const key of [...lockPackages].sort()) {
+		const entry = entries.get(key);
+		if (entry === undefined) throw new Error(`core/Cargo.lock has no ${key}: the wasm's dependencies changed`);
+		hash.update(`core/Cargo.lock#${key}\0`);
+		hash.update(entry);
+		hash.update('\0');
+	}
+	return { sha256: hash.digest('hex'), files: paths.length, lockPackages: lockPackages.length };
 }
 
 /** The values the synthesizer checks an Onpu against (`Synth::new`). */
@@ -138,9 +169,31 @@ function rust(args, env = {}) {
 	});
 }
 
+function wasmMetadata() {
+	return JSON.parse(rust(['metadata', '--locked', '--offline', '--format-version', '1', '--filter-platform', TARGET]));
+}
+
+/** `name@version` of every crate that goes into building the wasm (not dev). */
+function wasmLockPackages(metadata) {
+	const packages = new Map(metadata.packages.map((pkg) => [pkg.id, pkg]));
+	const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
+	const root = metadata.packages.find((pkg) => pkg.name === 'inku-onpu-wasm' && !pkg.source);
+	if (!root) throw new Error('inku-onpu-wasm is not in the workspace');
+	const seen = new Set();
+	const queue = [root.id];
+	while (queue.length > 0) {
+		const id = queue.shift();
+		if (seen.has(id)) continue;
+		seen.add(id);
+		for (const dep of nodes.get(id)?.deps ?? []) {
+			if (dep.dep_kinds.some((kind) => kind.kind !== 'dev')) queue.push(dep.pkg);
+		}
+	}
+	return [...seen].map((id) => `${packages.get(id).name}@${packages.get(id).version}`).sort();
+}
+
 /** The licence texts of every non-workspace crate linked into the wasm. */
-function notices() {
-	const metadata = JSON.parse(rust(['metadata', '--locked', '--offline', '--format-version', '1', '--filter-platform', TARGET]));
+function notices(metadata) {
 	const packages = new Map(metadata.packages.map((pkg) => [pkg.id, pkg]));
 	const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
 	const root = metadata.packages.find((pkg) => pkg.name === 'inku-onpu-wasm' && !pkg.source);
@@ -175,7 +228,9 @@ function notices() {
 }
 
 function build() {
-	const source = sourceHash();
+	const metadata = wasmMetadata();
+	const lockPackages = wasmLockPackages(metadata);
+	const source = sourceHash(lockPackages);
 	const version = synthesizerVersion();
 	const cargoHome = process.env.CARGO_HOME || join(homedir(), '.cargo');
 	const rustupHome = process.env.RUSTUP_HOME || join(homedir(), '.rustup');
@@ -200,12 +255,13 @@ function build() {
 	mkdirSync(out, { recursive: true });
 	writeFileSync(join(out, 'inku_onpu.wasm'), wasm);
 	copyFileSync(WORKER_SOURCE, join(out, 'onpu-worker.js'));
-	writeFileSync(join(out, 'THIRD_PARTY_NOTICES.txt'), notices());
+	writeFileSync(join(out, 'THIRD_PARTY_NOTICES.txt'), notices(metadata));
 	const toolchain = readFileSync(join(PRODUCT, 'core/rust-toolchain.toml'), 'utf8').match(/channel\s*=\s*"([^"]+)"/)?.[1] ?? null;
 	const provenance = {
 		source_sha256: source.sha256,
 		source_files: source.files,
 		source_paths: SOURCES,
+		lock_packages: lockPackages,
 		toolchain,
 		...Object.fromEntries(Object.entries(version).map(([key, value]) => [key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), value])),
 		wasm_bytes: wasm.length,
@@ -218,18 +274,28 @@ function build() {
 	console.log(`wrote ${relative(PRODUCT, out)} (wasm ${wasm.length} bytes, ${built.length} before the name section went)`);
 }
 
-function check() {
+/** What is out of date, in words; empty when the served build is current. */
+export function checkProblems(lockText = readFileSync(LOCK, 'utf8')) {
 	const problems = [];
-	const source = sourceHash();
+	const present = existsSync(STATIC_ROOT) ? readdirSync(STATIC_ROOT) : [];
+	if (present.length !== 1) {
+		problems.push(`web/static/onpu/ holds ${present.length} builds, not one`);
+		return problems;
+	}
+	const provenancePath = join(STATIC_ROOT, present[0], 'provenance.json');
+	if (!existsSync(provenancePath)) return [`web/static/onpu/${present[0]}/provenance.json is missing`];
+	const provenance = JSON.parse(readFileSync(provenancePath, 'utf8'));
+	let source;
+	try {
+		source = sourceHash(provenance.lock_packages ?? [], lockText);
+	} catch (error) {
+		return [error.message];
+	}
 	const directory = source.sha256.slice(0, 8);
 	const out = join(STATIC_ROOT, directory);
-	const present = existsSync(STATIC_ROOT) ? readdirSync(STATIC_ROOT) : [];
-	for (const name of present) if (name !== directory) problems.push(`web/static/onpu/${name} is not the current build`);
-	if (!existsSync(join(out, 'provenance.json'))) {
-		problems.push(`web/static/onpu/${directory}/ is missing: the Onpu sources changed since the last build`);
+	if (present[0] !== directory || provenance.source_sha256 !== source.sha256) {
+		problems.push(`web/static/onpu/${present[0]} was built from other sources (now ${directory})`);
 	} else {
-		const provenance = JSON.parse(readFileSync(join(out, 'provenance.json'), 'utf8'));
-		if (provenance.source_sha256 !== source.sha256) problems.push('provenance.json names other sources');
 		for (const name of FILES) {
 			const path = join(out, name);
 			if (!existsSync(path)) problems.push(`${name} is missing`);
@@ -241,12 +307,17 @@ function check() {
 	if (!existsSync(GENERATED) || readFileSync(GENERATED, 'utf8') !== expected) {
 		problems.push(`${relative(PRODUCT, GENERATED)} does not name the current build`);
 	}
+	return problems;
+}
+
+function check() {
+	const problems = checkProblems();
 	if (problems.length > 0) {
 		for (const problem of problems) console.error(`onpu wasm: ${problem}`);
 		console.error('Rebuild with: node web/scripts/build-onpu-wasm.mjs');
 		process.exit(1);
 	}
-	console.log(`onpu wasm is current (web/static/onpu/${directory}, ${source.files} source files)`);
+	console.log(`onpu wasm is current (web/static/onpu/${readdirSync(STATIC_ROOT)[0]})`);
 }
 
 if (resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1] ?? '')) {

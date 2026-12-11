@@ -1,13 +1,28 @@
 {
-  "source_sha256": "d580d1af456030a2b4cf2c0f915656d293b1cbee51964908acd92c5ec92f5482",
-  "source_files": 48,
+  "source_sha256": "d241dccbf6828378c4fa0e9464871cca587a972df082f4485a55176fdbf7c7d6",
+  "source_files": 47,
   "source_paths": [
     "core/crates/inku-onpu",
     "core/crates/inku-onpu-wasm",
-    "core/Cargo.lock",
     "core/rust-toolchain.toml",
     "web/scripts/build-onpu-wasm.mjs",
     "web/scripts/onpu-worker.js"
+  ],
+  "lock_packages": [
+    "inku-onpu-wasm@0.1.0",
+    "inku-onpu@0.1.0",
+    "itoa@1.0.18",
+    "libm@0.2.16",
+    "memchr@2.8.3",
+    "proc-macro2@1.0.107",
+    "quote@1.0.47",
+    "serde@1.0.229",
+    "serde_core@1.0.229",
+    "serde_derive@1.0.229",
+    "serde_json@1.0.151",
+    "syn@3.0.3",
+    "unicode-ident@1.0.24",
+    "zmij@1.0.23"
   ],
   "toolchain": "1.99.1",
   "schema": "inku.onpu.v1",

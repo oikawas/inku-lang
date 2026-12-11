@@ -1,5 +1,6 @@
 //! A saved work (the `onpu_from_work` input JSON) on stdin → its Onpu JSON on
-//! stdout, or `{"error": …}`. With `--material`, the material instead.
+//! stdout, or `{"error": …}`. With `--material`, the material instead; with
+//! `--from-material`, stdin is a material and the output its Onpu.
 //!
 //! ```text
 //! cargo run -p inku-onpu-compose --example compose < tests/fixtures/works/w01_black_pen_circles.json
@@ -35,7 +36,15 @@ fn main() {
         );
         return;
     }
-    let output = if arguments.iter().any(|argument| argument == "--material") {
+    let output = if arguments
+        .iter()
+        .any(|argument| argument == "--from-material")
+    {
+        let material: inku_onpu_compose::OnpuMaterial =
+            serde_json::from_slice(&input).expect("a material JSON");
+        let onpu = inku_onpu_compose::onpu_from_material(&material).expect("an Onpu");
+        serde_json::to_vec_pretty(&onpu).expect("Onpu JSON")
+    } else if arguments.iter().any(|argument| argument == "--material") {
         match inku_onpu_compose::read_input(&input)
             .and_then(|input| inku_onpu_compose::onpu_material_from_work(&input))
         {

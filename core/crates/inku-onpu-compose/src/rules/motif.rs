@@ -1,0 +1,483 @@
+//! The figures of the shapes (PLAN §6.5, S2b): `motif.ostinato.closed`
+//! (circle), `motif.ostinato.pair` (ellipse), `motif.group.n` (triangle,
+//! square, polygon), `motif.sustain` and `motif.gliss` (line),
+//! `motif.arch` and `motif.half_arch` (arc), `motif.walk` (free line),
+//! `motif.points` (point) and `motif.cloud` (cloudform).
+
+use inku_onpu::{Layer, LayerRole, OnpuDiagnostic, Procedural};
+use inku_score::math::DetFloat;
+
+use super::{
+    MotifBase, Note, Pattern, RuleContext, mark_values, mark_velocity, mean_mark, motif_points,
+    origin,
+};
+use crate::digest::hash01;
+use crate::material::{MaterialInstruction, MaterialMark};
+
+/// The closed figure's degrees above its base: the scale's 1st, 3rd and 5th
+/// steps up and back.
+pub const CLOSED_STEPS: [i32; 4] = [0, 2, 4, 2];
+/// A glide step is at least this long (0.4 s), and there are at most 32.
+pub const GLIDE_STEP_SAMPLES: f64 = 19_200.0;
+pub const GLIDE_STEPS_MAX: f64 = 32.0;
+/// Notes of a free line's walk in one mark's share of the period.
+pub const WALK_NOTES: usize = 16;
+
+/// The figures of one drawn instruction, by its primitive. `cloudform` is
+/// not a pattern; see [`motif_cloud`].
+pub fn motif_patterns(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+    diagnostics: &mut Vec<OnpuDiagnostic>,
+) -> Vec<Pattern> {
+    match instruction.primitive.as_str() {
+        "circle" => vec![motif_ostinato_closed(context, instruction, base)],
+        "ellipse" => motif_ostinato_pair(context, instruction, base, diagnostics),
+        "triangle" => vec![motif_group(context, instruction, base, 3)],
+        "square" => vec![motif_group(context, instruction, base, 4)],
+        "polygon" => vec![motif_group(
+            context,
+            instruction,
+            base,
+            instruction.sides.unwrap_or(5).clamp(3, 12),
+        )],
+        "line" => vec![motif_line(context, instruction, base)],
+        "arc" if instruction.arc_form.as_deref() == Some("crescent") => {
+            vec![motif_half_arch(context, instruction, base)]
+        }
+        "arc" => vec![motif_arch(context, instruction, base)],
+        "free_line" => vec![motif_walk(context, instruction, base)],
+        _ => vec![motif_points(context, instruction, base)],
+    }
+}
+
+/// Grid steps in a beat for the instruction's density (`density.*`:
+/// 8ths, 16ths or 32nds of a bar of four).
+fn steps_per_beat(base: &MotifBase) -> u64 {
+    u64::from(base.subdivision / 4).max(1)
+}
+
+fn closed_pattern(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+    period_bars: u64,
+    shift: i32,
+    rule: &str,
+) -> Pattern {
+    let per_beat = steps_per_beat(base);
+    let steps = period_bars * context.beats_per_bar * per_beat;
+    let step = context.beat_samples as f64 / per_beat as f64;
+    let count = instruction.marks.len().clamp(3, 8) as u64;
+    let (_, y, s) = mean_mark(instruction);
+    let low = base.center + context.y_degrees(y) + shift;
+    let velocity = mark_velocity(s, base.intensity_milli);
+    let onsets: Vec<u64> = (0..count)
+        .map(|j| (j * steps + count / 2) / count)
+        .collect();
+    let period = (period_bars * context.bar_samples()) as f64;
+    let notes = onsets
+        .iter()
+        .enumerate()
+        .map(|(j, &onset)| {
+            let at = onset as f64 * step;
+            let next = onsets.get(j + 1).map_or(period, |&next| next as f64 * step);
+            let last = j + 1 == onsets.len();
+            Note {
+                at,
+                dur: next - at,
+                degree: low + if last { 0 } else { CLOSED_STEPS[j % 4] },
+                detune_cents_x100: 0,
+                velocity_milli: velocity * if j == 0 { 1.0 } else { 0.85 },
+                mark: None,
+            }
+        })
+        .collect();
+    Pattern {
+        rule: rule.into(),
+        role: LayerRole::Ostinato,
+        voice_id: base.voice_id.clone(),
+        cycles: context.grid_cycles(period_bars),
+        grid: true,
+        notes,
+        motion: None,
+    }
+}
+
+/// `motif.ostinato.closed` (circle): on the beat grid with a period of two
+/// bars, `m` notes (the marks, 3 to 8) evenly on the density's grid, up and
+/// back the scale's 1st, 3rd and 5th steps, the last back on the first.
+#[must_use]
+pub fn motif_ostinato_closed(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+) -> Pattern {
+    let bars = context.grid_period_bars(2);
+    closed_pattern(context, instruction, base, bars, 0, "motif.ostinato.closed")
+}
+
+/// The ellipse's width : height (or height : width), at least 1; 1.5 when
+/// the marks hold no axes.
+fn ellipse_ratio(marks: &[MaterialMark]) -> f64 {
+    marks
+        .iter()
+        .find_map(|mark| mark.axes_q)
+        .map_or(1.5, |[a, b]| {
+            let (long, short) = (a.max(b), a.min(b).max(1));
+            f64::from(long) / f64::from(short)
+        })
+}
+
+/// `motif.ostinato.pair` (ellipse): two closed figures whose periods (in
+/// bars) stand as 2:3 or 3:4, whichever is nearer the ellipse's axes; the
+/// second an octave below. A ratio the loop's bars cannot hold falls back
+/// to the other, then 1:2, then 1:1, with a diagnostic.
+pub fn motif_ostinato_pair(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+    diagnostics: &mut Vec<OnpuDiagnostic>,
+) -> Vec<Pattern> {
+    let ratio = ellipse_ratio(&instruction.marks);
+    let mut candidates = if (ratio - 1.5).abs() <= (ratio - 4.0 / 3.0).abs() {
+        vec![(2, 3), (3, 4)]
+    } else {
+        vec![(3, 4), (2, 3)]
+    };
+    let wanted = candidates[0];
+    candidates.extend([(1, 2), (1, 1)]);
+    let (first, second) = candidates
+        .into_iter()
+        .find(|&(a, b)| context.bars.is_multiple_of(a) && context.bars.is_multiple_of(b))
+        .unwrap_or((1, 1));
+    if (first, second) != wanted {
+        diagnostics.push(OnpuDiagnostic {
+            code: "ostinato_pair_ratio".into(),
+            layer: None,
+            detail: format!("{}:{first}:{second}", instruction.index),
+        });
+    }
+    vec![
+        closed_pattern(context, instruction, base, first, 0, "motif.ostinato.pair"),
+        closed_pattern(
+            context,
+            instruction,
+            base,
+            second,
+            -context.degrees,
+            "motif.ostinato.pair",
+        ),
+    ]
+}
+
+/// Whether pulse `index` of `pulses` is an onset of the Euclidean rhythm
+/// E(`onsets`, `pulses`): the onsets spread as evenly as they can, the
+/// first on pulse 0.
+#[must_use]
+pub fn euclid(onsets: u64, pulses: u64, index: u64) -> bool {
+    pulses > 0 && (index * onsets) % pulses < onsets
+}
+
+/// `motif.group.n` (triangle 3, square 4, polygon its sides): the Euclidean
+/// rhythm E(m, 2n) of `m` onsets (the marks, 1 to 2n − 1) over a period of
+/// two bars; each pulse's vertex (pulse mod n) is a degree, the n vertices
+/// spread evenly round the octave.
+#[must_use]
+pub fn motif_group(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+    sides: u32,
+) -> Pattern {
+    let period_bars = context.grid_period_bars(2);
+    let period = (period_bars * context.bar_samples()) as f64;
+    let pulses = u64::from(sides) * 2;
+    let onsets = (instruction.marks.len() as u64).clamp(1, pulses - 1);
+    let pulse = period / pulses as f64;
+    let (_, y, s) = mean_mark(instruction);
+    let low = base.center + context.y_degrees(y);
+    let velocity = mark_velocity(s, base.intensity_milli);
+    let hits: Vec<u64> = (0..pulses)
+        .filter(|&index| euclid(onsets, pulses, index))
+        .collect();
+    let notes = hits
+        .iter()
+        .enumerate()
+        .map(|(j, &hit)| {
+            let next = hits.get(j + 1).copied().unwrap_or(pulses);
+            let vertex = (hit % u64::from(sides)) as f64;
+            Note {
+                at: hit as f64 * pulse,
+                dur: (next - hit) as f64 * pulse,
+                degree: low
+                    + (vertex * f64::from(context.degrees) / f64::from(sides)).round() as i32,
+                detune_cents_x100: 0,
+                velocity_milli: velocity * if j == 0 { 1.0 } else { 0.85 },
+                mark: None,
+            }
+        })
+        .collect();
+    Pattern {
+        rule: "motif.group.n".into(),
+        role: LayerRole::Pulse,
+        voice_id: base.voice_id.clone(),
+        cycles: context.grid_cycles(period_bars),
+        grid: true,
+        notes,
+        motion: None,
+    }
+}
+
+/// The start and end `y` of a mark: its drawn ends, else its centre.
+fn mark_ends_y(mark: &MaterialMark) -> (f64, f64) {
+    mark.ends_q.map_or_else(
+        || {
+            let y = f64::from(mark.y_q) / 1024.0;
+            (y, y)
+        },
+        |[_, y0, _, y1]| (f64::from(y0) / 1024.0, f64::from(y1) / 1024.0),
+    )
+}
+
+fn free_pattern(base: &MotifBase, rule: &str, notes: Vec<Note>) -> Pattern {
+    Pattern {
+        rule: rule.into(),
+        role: LayerRole::Melody,
+        voice_id: base.voice_id.clone(),
+        cycles: base.free_cycles,
+        grid: false,
+        notes,
+        motion: None,
+    }
+}
+
+/// The share of the period each mark of an instruction plays in.
+fn mark_slot(context: &RuleContext, base: &MotifBase, marks: usize) -> f64 {
+    context.length as f64 / f64::from(base.free_cycles) / marks.max(1) as f64
+}
+
+/// `motif.sustain` and `motif.gliss` (line): each mark holds one note for
+/// 80% of its share of the period at the degree of its start. A mark whose
+/// end lies on another degree glides there instead: the note in steps of at
+/// least 0.4 s (at most 32), each step's detune moving from the start's
+/// pitch to the end's. The layer is `motif.gliss` when any mark glides.
+#[must_use]
+pub fn motif_line(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+) -> Pattern {
+    let slot = mark_slot(context, base, instruction.marks.len());
+    let held = 0.8 * slot;
+    let mut glides = false;
+    let mut notes = Vec::new();
+    for (index, mark) in instruction.marks.iter().enumerate() {
+        let (_, _, s) = mark_values(mark);
+        let (y0, y1) = mark_ends_y(mark);
+        let from = base.center + context.y_degrees(y0);
+        let to = base.center + context.y_degrees(y1);
+        let velocity = mark_velocity(s, base.intensity_milli);
+        let start = index as f64 * slot;
+        if from == to {
+            notes.push(Note {
+                at: start,
+                dur: held,
+                degree: from,
+                detune_cents_x100: 0,
+                velocity_milli: velocity,
+                mark: Some(index),
+            });
+            continue;
+        }
+        glides = true;
+        let steps = (held / GLIDE_STEP_SAMPLES)
+            .floor()
+            .clamp(2.0, GLIDE_STEPS_MAX) as usize;
+        let span = (context.cents_x100(to) - context.cents_x100(from)) as f64;
+        let step = held / steps as f64;
+        for i in 0..steps {
+            notes.push(Note {
+                at: start + i as f64 * step,
+                dur: step,
+                degree: from,
+                detune_cents_x100: (span * i as f64 / (steps - 1) as f64).round() as i32,
+                velocity_milli: velocity,
+                mark: Some(index),
+            });
+        }
+    }
+    let rule = if glides {
+        "motif.gliss"
+    } else {
+        "motif.sustain"
+    };
+    free_pattern(base, rule, notes)
+}
+
+/// `round(3·sin(π·t))`, the arch's rise at `t` in [0, 1].
+fn arch_step(t: f64) -> i32 {
+    (3.0 * (std::f64::consts::PI * t).dsin()).round() as i32
+}
+
+fn arch_notes(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+    notes_per_mark: usize,
+) -> Vec<Note> {
+    let slot = mark_slot(context, base, instruction.marks.len());
+    let step = slot / notes_per_mark as f64;
+    let mut notes = Vec::new();
+    for (index, mark) in instruction.marks.iter().enumerate() {
+        let (_, y, s) = mark_values(mark);
+        let low = base.center + context.y_degrees(y);
+        let velocity = mark_velocity(s, base.intensity_milli);
+        for i in 0..notes_per_mark {
+            notes.push(Note {
+                at: index as f64 * slot + i as f64 * step,
+                dur: step,
+                degree: low + arch_step(i as f64 / 6.0),
+                detune_cents_x100: 0,
+                velocity_milli: velocity,
+                mark: Some(index),
+            });
+        }
+    }
+    notes
+}
+
+/// `motif.arch` (arc): in each mark's share of the period, 7 notes rising
+/// and falling `round(3·sin(π·t))` degrees from the mark's height.
+#[must_use]
+pub fn motif_arch(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+) -> Pattern {
+    free_pattern(
+        base,
+        "motif.arch",
+        arch_notes(context, instruction, base, 7),
+    )
+}
+
+/// `motif.half_arch` (arc with the crescent form): the arch's first half,
+/// its 4 rising notes.
+#[must_use]
+pub fn motif_half_arch(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+) -> Pattern {
+    free_pattern(
+        base,
+        "motif.half_arch",
+        arch_notes(context, instruction, base, 4),
+    )
+}
+
+/// `motif.walk` (free line): in each mark's share of the period, 16 notes
+/// from the degree of the line's start, each a step up or down (drawn from
+/// the seed, turned back toward the start beyond 3 steps), the last two
+/// closing in on the start so the next period begins where this one did.
+#[must_use]
+pub fn motif_walk(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+) -> Pattern {
+    let slot = mark_slot(context, base, instruction.marks.len());
+    let step = slot / WALK_NOTES as f64;
+    let salt = format!("onpu:walk:{}", instruction.index);
+    let mut notes = Vec::new();
+    for (index, mark) in instruction.marks.iter().enumerate() {
+        let (_, _, s) = mark_values(mark);
+        let (y0, _) = mark_ends_y(mark);
+        let start = base.center + context.y_degrees(y0);
+        let velocity = mark_velocity(s, base.intensity_milli);
+        let mut offset = 0_i32;
+        let mut offsets = Vec::with_capacity(WALK_NOTES);
+        for i in 0..WALK_NOTES {
+            if i == WALK_NOTES - 2 {
+                offset = (f64::from(offset) * 2.0 / 3.0).round() as i32;
+            } else if i == WALK_NOTES - 1 {
+                offset = (f64::from(offsets[i - 2]) / 3.0).round() as i32;
+            } else if i > 0 {
+                let draw = hash01((index * WALK_NOTES + i) as i64, context.seed, &salt);
+                offset += if offset >= 3 {
+                    -1
+                } else if offset <= -3 || draw >= 0.5 {
+                    1
+                } else {
+                    -1
+                };
+            }
+            offsets.push(offset);
+        }
+        for (i, offset) in offsets.into_iter().enumerate() {
+            notes.push(Note {
+                at: index as f64 * slot + i as f64 * step,
+                dur: step,
+                degree: start + offset,
+                detune_cents_x100: 0,
+                velocity_milli: velocity,
+                mark: Some(index),
+            });
+        }
+    }
+    free_pattern(base, "motif.walk", notes)
+}
+
+/// `motif.cloud` (cloudform): a grain cloud of `marks·250` grains a
+/// thousand beats, 60 ms grains, degrees within an octave of the centre.
+/// (The synthesizer sounds grain layers from S3b.)
+#[must_use]
+pub fn motif_cloud(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+) -> Layer {
+    grain_layer(
+        context,
+        instruction,
+        &base.voice_id,
+        "motif.cloud",
+        instruction.marks.len().max(1) as u32 * 250,
+        [base.center - context.degrees, base.center + context.degrees],
+    )
+}
+
+/// A procedural grain layer (`motif.cloud`, `texture.grain`).
+#[must_use]
+pub fn grain_layer(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    voice_id: &str,
+    rule: &str,
+    grains_per_beat_milli: u32,
+    [low, high]: [i32; 2],
+) -> Layer {
+    let clamp = |degree: i32| degree.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
+    Layer {
+        id: 0,
+        origin: origin(Some(instruction), rule),
+        role: LayerRole::Grain,
+        voice_id: voice_id.into(),
+        cycles_per_loop: 1,
+        window: [0, context.length],
+        window_fade_samples: 0,
+        gain_cdb: 0,
+        pan_milli: 0,
+        events: Vec::new(),
+        motion: None,
+        procedural: Some(Procedural::Grain {
+            grains_per_beat_milli,
+            grain_samples: 2880,
+            degree_low: clamp(low),
+            degree_high: clamp(high),
+            salt: instruction.index,
+        }),
+    }
+}

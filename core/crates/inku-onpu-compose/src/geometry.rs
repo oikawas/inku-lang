@@ -105,6 +105,33 @@ pub fn material_mark(
 ) -> MaterialMark {
     let ([x, y], diagonal) = mark_center_and_diagonal(mark);
     let (lightness_milli, chroma_milli) = lightness_chroma_milli(&mark.color);
+    let [a, b, c, d, e, f] = mark.transform;
+    let apply = |[x, y]: [f64; 2]| [a * x + c * y + e, b * x + d * y + f];
+    let ends_q = match &mark.shape {
+        GeometryShape::Path { points } => match (points.first(), points.last()) {
+            (Some(&first), Some(&last)) => {
+                let ([x0, y0], [x1, y1]) = (apply(first), apply(last));
+                Some([
+                    grid(x0 / canvas[0]),
+                    grid(y0 / canvas[1]),
+                    grid(x1 / canvas[0]),
+                    grid(y1 / canvas[1]),
+                ])
+            }
+            _ => None,
+        },
+        _ => None,
+    };
+    let axes_q = match &mark.shape {
+        GeometryShape::Round { radii, .. } => {
+            let axes = [
+                size_grid(2.0 * radii[0] * (a * a + b * b).sqrt()),
+                size_grid(2.0 * radii[1] * (c * c + d * d).sqrt()),
+            ];
+            (axes[0] != axes[1]).then_some(axes)
+        }
+        _ => None,
+    };
     MaterialMark {
         x_q: grid(x / canvas[0]),
         y_q: grid(y / canvas[1]),
@@ -115,6 +142,8 @@ pub fn material_mark(
             .unwrap_or_else(|| fallback_color.to_owned()),
         lightness_milli,
         chroma_milli,
+        ends_q,
+        axes_q,
     }
 }
 
@@ -158,6 +187,8 @@ pub fn score_only_marks(
             color,
             lightness_milli,
             chroma_milli,
+            ends_q: None,
+            axes_q: None,
         };
         count
     ]

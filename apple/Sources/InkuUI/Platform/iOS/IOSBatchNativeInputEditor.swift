@@ -65,11 +65,15 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             bar.sizeToFit()
             editor.inputAccessoryView = bar
         }
+        editor.onKeyboardEditingChanged = context.environment.inkuEditorKeyboardEditing
         context.coordinator.attach(editor)
         context.coordinator.update(from: self)
         return editor
     }
-    func updateUIView(_ view: BatchIOSTextView, context: Context) { context.coordinator.update(from: self) }
+    func updateUIView(_ view: BatchIOSTextView, context: Context) {
+        view.onKeyboardEditingChanged = context.environment.inkuEditorKeyboardEditing
+        context.coordinator.update(from: self)
+    }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: BatchIOSTextView, context: Context) -> CGSize? {
         guard growsToFit, let width = proposal.width else { return nil }
         let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
@@ -144,6 +148,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             editor?.layoutManager.delegate = nil
             editor?.onCompositionEnded = nil
             editor?.onFocusChanged = nil
+            editor?.onKeyboardEditingChanged = nil
             editor?.completionList.onPick = nil
             editor?.completionList.dismiss()
             editor = nil
@@ -256,6 +261,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         func textViewDidChange(_ textView: UITextView) {
             guard !programmaticEdit else { return }
             textChanged()
+            editor?.followCaret()
         }
 
         /// The IME committed its marked text without changing it: offer completions as for typed text.
@@ -570,6 +576,10 @@ final class BatchIOSTextView: UITextView {
     var lineHeight: CGFloat = 0
     var onCompositionEnded: (() -> Void)?
     var onFocusChanged: (() -> Void)?
+    /// Told whether this editor holds the focus with the software keyboard up (`inkuEditorKeyboardEditing`).
+    var onKeyboardEditingChanged: (@MainActor (Bool) -> Void)?
+    private var keyboardEditing = false
+    private var followedHeight: CGFloat = 0
     /// Set once the author focuses the editor; until then a chosen word goes at the end.
     private(set) var used = false
     let completionList = IOSCompletionList()
@@ -602,12 +612,12 @@ final class BatchIOSTextView: UITextView {
     }
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
-        if became { used = true; DispatchQueue.main.async { [weak self] in self?.onFocusChanged?() } }
+        if became { used = true; DispatchQueue.main.async { [weak self] in self?.onFocusChanged?(); self?.reportKeyboardEditing() } }
         return became
     }
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
-        if resigned { DispatchQueue.main.async { [weak self] in self?.onFocusChanged?() } }
+        if resigned { DispatchQueue.main.async { [weak self] in self?.onFocusChanged?(); self?.reportKeyboardEditing() } }
         return resigned
     }
 
@@ -620,6 +630,33 @@ final class BatchIOSTextView: UITextView {
         }
         positionCompletions()
         bringSubviewToFront(completionList)
+        // The editor grew or shrank (the keyboard came or went, the layout around it changed): keep the caret in view.
+        if bounds.height != followedHeight {
+            followedHeight = bounds.height
+            DispatchQueue.main.async { [weak self] in self?.followCaret() }
+        }
+    }
+
+    /// The caret's line, with any text the IME is composing, is scrolled into view. Only a scrolling editor that holds
+    /// the focus follows it; an editor that grows to fit its text has nothing to scroll (2026-12-11 iPhone keyboard).
+    func followCaret() {
+        guard isScrollEnabled, isFirstResponder else { return }
+        scrollRangeToVisible(selectedRange)
+    }
+
+    /// The software keyboard is up when its frame shows more of the screen than the ✓ bar alone, which a hardware
+    /// keyboard leaves (with room for a candidate bar).
+    private var softwareKeyboardShown: Bool {
+        guard let keyboardFrame, let screen = window?.windowScene?.screen else { return false }
+        let shown = screen.bounds.intersection(keyboardFrame).height
+        return shown > (inputAccessoryView?.bounds.height ?? 0) + 80
+    }
+
+    private func reportKeyboardEditing() {
+        let editing = isFirstResponder && softwareKeyboardShown
+        guard editing != keyboardEditing else { return }
+        keyboardEditing = editing
+        onKeyboardEditingChanged?(editing)
     }
 
     /// The Mac ruler's width (at least 34, the widest number plus 18) left of the style's inset; no gutter without
@@ -670,10 +707,12 @@ final class BatchIOSTextView: UITextView {
     @objc private func keyboardChanged(_ note: Notification) {
         keyboardFrame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
         setNeedsLayout()
+        reportKeyboardEditing()
     }
     @objc private func keyboardHidden(_ note: Notification) {
         keyboardFrame = nil
         setNeedsLayout()
+        reportKeyboardEditing()
     }
 
     // Hardware keyboard: up and down move in the list, Return or Tab take the chosen item, Escape closes it.

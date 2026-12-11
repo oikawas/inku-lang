@@ -18,6 +18,8 @@ struct DdlEditorDialogLayout<Footer: View>: View {
     @ViewBuilder let footer: () -> Footer
     @Environment(\.inkuPhoneLayout) private var phone
     @State private var preview: CompositionRanges.Preview?
+    @State private var keyboardEditing = false
+    private var keyboardLayout: DdlEditorKeyboardLayout { DdlEditorKeyboardLayout(phone: phone, keyboardEditing: keyboardEditing) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,21 +44,17 @@ struct DdlEditorDialogLayout<Footer: View>: View {
                     VStack(alignment: .leading, spacing: 8) {
                         editor
                         if phone {
-                            HStack(alignment: .top, spacing: 10) {
-                                previewImage(width: min(100, geometry.size.width * 0.25), height: 72)
-                                previewHint
-                            }
-                            .inkuFont(12).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 80, alignment: .topLeading)
+                            if !keyboardLayout.hidesPreview { phonePreview(width: geometry.size.width) }
                         } else {
                             artworkPreview(compact: true).frame(height: 80)
                         }
                     }
                 }
             }.padding(.horizontal, 18).padding(.vertical, 14)
-            Divider()
-            footer().padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 14)
+            if !keyboardLayout.hidesFooter {
+                Divider()
+                footer().padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 14)
+            }
         }
         .background(InkuColor.panel)
         .canvasFitConfirmation(model: model, presentation: .editor)
@@ -65,7 +63,18 @@ struct DdlEditorDialogLayout<Footer: View>: View {
 
     private var editor: some View {
         DdlEditorPane(model: model, pluginWorkID: pluginWorkID, text: $text, disabled: disabled, insertion: $insertion,
-            onRangeBlocked: onRangeBlocked, onRangePreview: { preview = $0 })
+            onRangeBlocked: onRangeBlocked, onRangePreview: { preview = $0 }, keyboardEditing: $keyboardEditing)
+    }
+
+    /// The iPhone's row under the editor: a small preview beside the hint.
+    private func phonePreview(width: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            previewImage(width: min(100, width * 0.25), height: 72)
+            previewHint
+        }
+        .inkuFont(12).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: 80, alignment: .topLeading)
     }
 
     private func artworkPreview(compact: Bool) -> some View {
@@ -105,6 +114,43 @@ struct DdlEditorDialogLayout<Footer: View>: View {
         } else {
             Text(model.display.webCopy("ddlEditorNoArtwork", "描画後に作品が表示されます"))
         }
+    }
+}
+
+/// iPhone, while the keyboard is up over the DDL editor (2026-12-11): only what is being written stays. The title, the
+/// toolbar and 「N 行・N 文字」 stay; the preview row, the fixed footer and the saijiki go, and the editor takes the
+/// height they leave. The ✓ key closes the keyboard and brings them back. An iPad and the Mac keep their layout.
+struct DdlEditorKeyboardLayout: Equatable {
+    var hidesPreview = false
+    var hidesFooter = false
+    var hidesVocabulary = false
+    var fillsEditor = false
+
+    init(phone: Bool, keyboardEditing: Bool) {
+        let writing = phone && keyboardEditing
+        hidesPreview = writing
+        hidesFooter = writing
+        hidesVocabulary = writing
+        fillsEditor = writing
+    }
+
+    /// With the keyboard up, the area under the editor (unknown names, the quick guide) takes its content's height, at
+    /// most a third of the visible height, and scrolls beyond it; nil keeps the usual area (at most 150 points).
+    func supportHeight(content: CGFloat, viewport: CGFloat) -> CGFloat? {
+        fillsEditor ? min(content, viewport / 3) : nil
+    }
+}
+
+private struct InkuEditorKeyboardEditingKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (Bool) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Told whether the editor below holds the focus with the software keyboard up (iOS `BatchIOSTextView`).
+    /// Set only around the DDL editor, so other editors report nothing; the Mac editor does not read it.
+    var inkuEditorKeyboardEditing: (@MainActor (Bool) -> Void)? {
+        get { self[InkuEditorKeyboardEditingKey.self] }
+        set { self[InkuEditorKeyboardEditingKey.self] = newValue }
     }
 }
 

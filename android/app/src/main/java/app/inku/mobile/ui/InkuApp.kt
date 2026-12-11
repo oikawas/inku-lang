@@ -229,6 +229,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
@@ -596,15 +597,24 @@ internal val SAIJIKI_CATEGORY_ICON: Map<String, String> = mapOf(
 
 internal fun saijikiCategoryIcon(key: String): String? = SAIJIKI_CATEGORY_ICON[key]
 
-/** A saijiki category's heading: its icon, if the table has one, on the left of the words. */
+/**
+ * A saijiki category's heading: its icon, if the table has one, on the left of the words.
+ * The settings page's Saijiki tab keeps its own card heading's type through [style] and [fontWeight].
+ */
 @Composable
-private fun SaijikiCategoryHeading(key: String, text: String) {
+internal fun SaijikiCategoryHeading(
+    key: String,
+    text: String,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight: FontWeight? = null,
+) {
     val icon = saijikiCategoryIcon(key)
     if (icon == null) {
-        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = style, color = color, fontWeight = fontWeight)
     } else {
         IconBeside(icon) {
-            Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text, style = style, color = color, fontWeight = fontWeight)
         }
     }
 }

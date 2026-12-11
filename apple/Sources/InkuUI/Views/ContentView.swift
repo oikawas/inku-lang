@@ -940,8 +940,9 @@ public struct ContentView: View {
                 let present = session.decision.skipped - session.decision.skippedTrashed
                 Text(model.display.label("\(present) 作品は既にあります", "\(present) works already exist"))
                 if session.decision.skippedTrashed > 0 {
-                    Text(model.display.label("\(session.decision.skippedTrashed) 作品はごみ箱にあるため取り込めません（ごみ箱から戻してください）",
-                                             "\(session.decision.skippedTrashed) works are in the trash and are not imported (restore them from the trash)"))
+                    Text(model.display.webCopyFormat("historyWorkPackTrashed", model.display.label("ごみ箱にあるため取り込めない作品 %@ 件（ごみ箱から戻してください）",
+                                                                                                 "In the trash, not imported: %@ (restore them from the trash)"),
+                                                 session.decision.skippedTrashed))
                 }
                 ScrollView(.horizontal) {
                     HStack {

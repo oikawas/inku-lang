@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: on the write screen, the heading line of the instructions (the DDL) squeezed the Saijiki button and cut its word short when "New instructions" was shown beside it. The line now wraps as on the Web and the iPhone: when it is too narrow, "New instructions" and Saijiki move together to a second line under the heading, at the right end, and no word is cut.
 - macOS: the left rail's "Help" tooltip now reads "Open the help in your browser", and the link in the About inku-lang window reads "Open in your browser", in place of the Web's "new tab" wording, because the app opens the help in the default browser. The Web's keys and text are unchanged.
 - macOS: a "Help" button on the left rail, between the tooltips switch and the settings as on the Web, a "Help" item in the Help menu, and a Help row in the About inku-lang window (between the versions and GitHub, as on the Web) open the user help in the default browser: `https://oikawas.github.io/inku-lang/help/ja/macos.html` when the display language is Japanese and `.../help/en/macos.html` otherwise, the rule of the Web's `help.ts`. The page is not published yet. iPad and iPhone are unchanged.
 - macOS, iPad and iPhone: the work pack import confirmation now words the trashed works the same as Web: "In the trash, not imported: K (restore them from the trash)".

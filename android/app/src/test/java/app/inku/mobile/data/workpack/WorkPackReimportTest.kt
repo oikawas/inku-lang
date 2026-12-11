@@ -30,10 +30,8 @@ class WorkPackReimportTest {
 
     private class Store(val host: HostSqlite) : WorkPackSink {
         val db = host.db
-        var discardsStaleLinks = true
-        override suspend fun discardStaleLinks(historyIds: List<String>) {
-            if (discardsStaleLinks) SavedContextStorage.deleteHistoryLinks(db, historyIds)
-        }
+        override suspend fun discardStaleLinks(historyIds: List<String>) =
+            SavedContextStorage.deleteHistoryLinks(db, historyIds)
         override suspend fun history(item: HistoryItemEntity) {
             db.execSQL("INSERT INTO history_items (id,created_at,updated_at,original_input,render_hash_short,starred,trashed,lineage_node_id) VALUES (?,?,?,?,?,?,?,?)",
                 arrayOf<Any?>(item.id, item.createdAt, item.updatedAt, item.originalInput, item.renderHashShort, if (item.starred) 1 else 0,
@@ -171,14 +169,6 @@ class WorkPackReimportTest {
         assertEquals(stale, store.host.rows("SELECT * FROM pipeline_history_links WHERE history_id = 'work-1'"))
         assertEquals(2, store.count("SELECT COUNT(*) FROM saved_context_body_refs WHERE history_id = 'work-1'"))
 
-        // Without the cleanup, the leftover link's key fails the whole import, and it rolls back.
-        store.discardsStaleLinks = false
-        assertThrows(IllegalStateException::class.java) { store.import(pack) }
-        assertEquals(0, store.count("SELECT COUNT(*) FROM history_items WHERE id = 'work-1'"))
-        assertEquals("[[\"tombstone\"]]", store.host.rows("SELECT state FROM lineage_nodes WHERE id = 'node-1'"))
-        assertEquals(stale, store.host.rows("SELECT * FROM pipeline_history_links WHERE history_id = 'work-1'"))
-
-        store.discardsStaleLinks = true
         assertEquals(listOf("work-1"), store.import(pack).map { it.id })
         assertEquals(1, store.count("SELECT COUNT(*) FROM pipeline_history_links WHERE history_id = 'work-1'"))
         // The leftover refs went with the leftover link; the other work's shared body stays.

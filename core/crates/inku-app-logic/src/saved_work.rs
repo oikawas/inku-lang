@@ -69,6 +69,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::shipping_defaults::INPUT_MAX_CHARACTERS;
+
 pub const SAVED_WORK_CONTEXT_SCHEMA: &str = "inku.saved-work-context.v1";
 pub(crate) const STORED_WORK_CONTEXT_SCHEMA: &str = "inku.saved-work-context.v2";
 const AUTHORITY_PROTOCOL: &str = "inku.variation-authority.v1";
@@ -1675,6 +1677,19 @@ fn migrate_edition(document: &Value, definitions: &Value, edition: &str) -> Chec
         SAIJIKI_V3_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v3,
         _ => return Err(refuse("edition_unknown", edition.to_owned())),
     };
+    // The migration reads the whole DDL twice and more, about 5 s for 4 MiB; no work is
+    // drawn from more than the input limit, so a longer one (only a work pack made by
+    // hand has one) is not migrated. Characters are code points, as the input limit
+    // counts them.
+    let characters = document["source"]
+        .as_str()
+        .map_or(0, |ddl| ddl.chars().count());
+    if !i64::try_from(characters).is_ok_and(|count| count <= INPUT_MAX_CHARACTERS) {
+        return Err(refuse(
+            "ddl_too_long",
+            format!("ddl: {characters} characters, at most {INPUT_MAX_CHARACTERS}"),
+        ));
+    }
     let input = json!({"document": document, "definitions": definitions});
     let output: Value = serde_json::from_slice(&migrate(
         serde_json::to_vec(&input).expect("migration input serializes"),

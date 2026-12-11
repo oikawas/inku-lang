@@ -81,8 +81,8 @@ With `row_input`, `build` requires `host_options`, `performance_options`, and `r
   - `definitions`: `config.definitions` when the edition moved.
 
   Rules:
-  - A retired Saijiki edition is moved to the current one with the core's migrations.
-  - When no context can be made (no refinement, no edition, an edition that does not move, no DDL, or a record that does not read), the answer has `context: null` and `context_skipped`, and the work is imported without refinement records.
+  - A retired Saijiki edition is moved to the current one with the core's migrations. A DDL past the input limit (`INPUT_MAX_CHARACTERS`, 100,000 characters, counted as code points) is not moved, and `context_skipped` is `ddl_too_long`: the migration takes time in proportion to the DDL (about 5 s for 4 MiB), and no work is drawn from a DDL past the limit.
+  - When no context can be made (no refinement, no edition, an edition that does not move, a DDL too long to move, no DDL, or a record that does not read), the answer has `context: null` and `context_skipped`, and the work is imported without refinement records.
   - When `render_color_map` is absent, null or empty text and the work's `render_color_catalog_id` (else `catalog_id`) is in `color_maps`, that map is returned as canonical JSON text. A redraw request refuses a work without this column, so works from older packs can then be redrawn. Nothing is returned without the maps or when the catalog is not among them.
   - The four history fields are used as recorded when present. Only when one is absent is it decided as follows:
 

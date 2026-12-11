@@ -81,8 +81,8 @@ core の各 action が使う形は従来どおり v1 で、定義の本体を含
   - `definitions`：版を移した時の `config.definitions`。
 
   決まり：
-  - 歳時記が今の版でなければ、core の移し替えで今の版へ移す。
-  - 文脈を作れない時（refinement が無い、版が無い、版を移せない、DDL が無い、型として読めない）は、`context: null` と `context_skipped` を返す。作品は推敲の記録なしで入る。
+  - 歳時記が今の版でなければ、core の移し替えで今の版へ移す。DDL が入力の上限（`INPUT_MAX_CHARACTERS`、100,000 字。code point で数える）を越える時は移さず、`context_skipped` を `ddl_too_long` にする。移し替えは DDL の長さに比例して時間がかかり（4 MiB で約 5 秒）、上限を越える DDL から描いた作品は無い。
+  - 文脈を作れない時（refinement が無い、版が無い、版を移せない、移す DDL が長すぎる、DDL が無い、型として読めない）は、`context: null` と `context_skipped` を返す。作品は推敲の記録なしで入る。
   - `render_color_map` が無い・null・空の文字列で、作品の `render_color_catalog_id`（無ければ `catalog_id`）が `color_maps` にある時は、その表を正規の JSON の文字列にして返す。描き直しの要求はこの列が無い作品を断るので、古いパックの作品はこれで描き直せる。表が無い時・色カタログが表に無い時は返さない。
   - history の 4 つの欄は、行にあればそのまま使う。無い時だけ次の表で決める。
 

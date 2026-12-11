@@ -73,10 +73,15 @@ extension InkuDatabase {
         }
 
         var existing = WorkPackExisting()
-        try lookup(workIDs, prefix: "SELECT id FROM history WHERE id IN ") { existing.works.append($0[0]) }
-        try lookup(nodeIDs, prefix: "SELECT id,root_node_id FROM lineage_nodes WHERE id IN ") {
+        try lookup(workIDs, prefix: "SELECT id,trashed FROM history WHERE id IN ") {
+            let id: String = $0[0]
+            existing.works.append(id)
+            if $0[1] as Bool { existing.trashed.append(id) }
+        }
+        try lookup(nodeIDs, prefix: "SELECT id,root_node_id,state FROM lineage_nodes WHERE id IN ") {
             let id: String = $0[0]
             existing.nodeRoots[id] = ($0[1] as String?) ?? id
+            if $0[2] as String == "tombstone" { existing.tombstones.append(id) }
         }
         try lookup(childIDs, prefix: "SELECT child_node_id,parent_node_id FROM lineage_edges WHERE child_node_id IN ") {
             existing.parents[$0[0] as String] = $0[1] as String
@@ -95,7 +100,7 @@ extension InkuDatabase {
         let result = try queue.write { db in
             var plan = try packDecision(reader, db: db)
             func insert(_ object: [String: Any], columns: [String], table: String,
-                        overrides: [String: DatabaseValue] = [:]) throws {
+                        overrides: [String: DatabaseValue] = [:], upsert: Bool = false) throws {
                 let present = columns.filter { object[$0] != nil || overrides[$0] != nil }
                 let values: [DatabaseValue] = try present.map { column in
                     if let override = overrides[column] { return override }
@@ -110,7 +115,12 @@ extension InkuDatabase {
                 }
                 let names = present.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: ",")
                 let marks = Array(repeating: "?", count: present.count).joined(separator: ",")
-                try db.execute(sql: "INSERT INTO \(table) (\(names)) VALUES (\(marks))", arguments: StatementArguments(values))
+                // A tombstone left by a permanent deletion keeps its ID; the core names it only to bring it back.
+                let update = upsert ? " ON CONFLICT(id) DO UPDATE SET " + present.filter { $0 != "id" }.map {
+                    let name = "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+                    return name + "=excluded." + name
+                }.joined(separator: ",") : ""
+                try db.execute(sql: "INSERT INTO \(table) (\(names)) VALUES (\(marks))" + update, arguments: StatementArguments(values))
             }
 
             let historyColumns = try workPackColumns("history", in: db)
@@ -169,13 +179,21 @@ extension InkuDatabase {
             // The reply's node_roots is an object; preserve the file order from the validated identity rows.
             let nodeIDs = reader.records.filter { $0.kind == "lineage_node" && plan.nodeRoots[$0.key] != nil }.map(\.key)
             try reader.forEach(kind: "lineage_node", keys: nodeIDs) {
-                try insert($0, columns: nodeColumns, table: "lineage_nodes", overrides: ["root_node_id": .null])
+                // The core never names a live stored node, so this overwrites only a tombstone, as a live node.
+                try insert($0, columns: nodeColumns, table: "lineage_nodes", overrides: ["root_node_id": .null], upsert: true)
             }
             for id in nodeIDs {
                 try db.execute(sql: "UPDATE lineage_nodes SET root_node_id = ? WHERE id = ?", arguments: [plan.nodeRoots[id], id])
             }
             try reader.forEach(kind: "lineage_edge", keys: plan.edgeIDs) {
                 try insert($0, columns: edgeColumns, table: "lineage_edges")
+            }
+            // A permanent deletion emptied the metadata of the edges it touched; the lineage itself stays as stored.
+            try reader.forEach(kind: "lineage_edge", keys: plan.restoredEdgeIDs) { row in
+                guard let parent = row["parent_node_id"] as? String, let child = row["child_node_id"] as? String,
+                      let metadata = row["metadata_json"] as? String else { throw WorkPackError.invalid("lineage_edge") }
+                try db.execute(sql: "UPDATE lineage_edges SET metadata_json = ? WHERE parent_node_id = ? AND child_node_id = ?",
+                               arguments: [metadata, parent, child])
             }
             try reader.forEach(kind: "annotation", keys: plan.annotationIDs) { row in
                 guard let id = row["history_id"] as? String, let forRevision = row["for_revision"] as? NSNumber else {
@@ -198,7 +216,16 @@ extension InkuDatabase {
                 formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = TimeZone(identifier: "Asia/Tokyo")
                 let date = formatter.string(from: Date(timeIntervalSince1970: Double(at) / 1000))
                 let signature = row["signature"] as? String ?? (language == "en" ? "Reader: \(model) / \(date)" : "読み手: \(model) / \(date)")
-                try db.execute(sql: "INSERT INTO auxiliary_colophons (id,target_node_id,branch_snapshot,model,at,language,generated_body,adopted_body,signature,warnings_json,fact_sheet_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)", arguments: [colophonID, target, branchSnapshot, model, at, language, generatedBody, row["adopted_body"] as? String, signature, warnings, factSheet])
+                // A colophon kept on a revived tombstone is overwritten. The same ID on another node is
+                // a collision, as before: the import fails and rolls back.
+                try db.execute(sql: """
+                    INSERT INTO auxiliary_colophons (id,target_node_id,branch_snapshot,model,at,language,generated_body,adopted_body,signature,warnings_json,fact_sheet_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                    ON CONFLICT(id) DO UPDATE SET branch_snapshot=excluded.branch_snapshot, model=excluded.model, at=excluded.at,
+                        language=excluded.language, generated_body=excluded.generated_body, adopted_body=excluded.adopted_body,
+                        signature=excluded.signature, warnings_json=excluded.warnings_json, fact_sheet_json=excluded.fact_sheet_json
+                    WHERE auxiliary_colophons.target_node_id = excluded.target_node_id
+                    """, arguments: [colophonID, target, branchSnapshot, model, at, language, generatedBody, row["adopted_body"] as? String, signature, warnings, factSheet])
+                guard db.changesCount == 1 else { throw WorkPackError.invalid("colophon") }
             }
             return plan
         }

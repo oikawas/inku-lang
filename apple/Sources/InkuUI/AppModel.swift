@@ -2549,6 +2549,9 @@ public final class AppModel {
         await thumbnails.synchronize()
         try await reloadWorks()
         status = display.label("\(result.workIDs.count) 作品を取り込み、\(result.skipped) 作品を飛ばしました", "Imported \(result.workIDs.count) works; skipped \(result.skipped)")
+        if result.skippedTrashed > 0 {
+            status += display.label("（うち \(result.skippedTrashed) 作品はごみ箱にあります）", " (\(result.skippedTrashed) in the trash)")
+        }
         if result.refinementContextsSkipped > 0 {
             status += display.label("。推敲の文脈を復元できなかった作品は \(result.refinementContextsSkipped) 件です。",
                                     ". Refinement data was unavailable for \(result.refinementContextsSkipped) imported works.")

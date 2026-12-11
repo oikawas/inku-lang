@@ -937,7 +937,12 @@ public struct ContentView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(model.display.label("\(session.decision.workIDs.count) 作品を取り込みます", "Import \(session.decision.workIDs.count) works"))
                     .font(.headline)
-                Text(model.display.label("\(session.decision.skipped) 作品は既にあります", "\(session.decision.skipped) works already exist"))
+                let present = session.decision.skipped - session.decision.skippedTrashed
+                Text(model.display.label("\(present) 作品は既にあります", "\(present) works already exist"))
+                if session.decision.skippedTrashed > 0 {
+                    Text(model.display.label("\(session.decision.skippedTrashed) 作品はごみ箱にあるため取り込めません（ごみ箱から戻してください）",
+                                             "\(session.decision.skippedTrashed) works are in the trash and are not imported (restore them from the trash)"))
+                }
                 ScrollView(.horizontal) {
                     HStack {
                         ForEach(session.previews, id: \.id) { preview in

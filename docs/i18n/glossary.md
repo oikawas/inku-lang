@@ -170,6 +170,9 @@ composition / color catalog と食い違って見える（→ §8）。
 | ChatGPT でサインイン | **Sign in with ChatGPT** | 固有名詞（作者の正式名、2026-11-14）。利用者が自分の ChatGPT の口座でサインインし、そのサブスクの利用枠でモデルを使う接続の名。名札は共通 core の `sign-in-services.json` が持つ。識別子 `chatgpt` は替えない | ~~ChatGPTプラン~~・~~ChatGPT plan~~（接続の名としては廃止）。利用者のプランそのもの（「ChatGPTプランの利用枠」など）は今のまま |
 | Sign in with ChatGPT | **Sign in with ChatGPT** | 上の項の英語の正式名。文の中でも冠詞を付けず固有名詞として置く（"Sign in with ChatGPT is disabled."） | ~~ChatGPT sign-in~~ |
 | SIWC | **SIWC** | 「ChatGPT でサインイン」の略称。履歴の帯のモデルの略称の頭（「SIWC GPT6.1So」）。共通 core の `provider_abbreviation` | ~~Ch~~（名札の頭の 2 字。2026-11-14 まで） |
+| 音譜（おんぷ） | **Onpu** | 固有名詞・大文字（2026-12-11 作者の裁定）。作品から作る音の譜（`inku.onpu.v1` の JSON）と、それを鳴らした音。絵とは別の、音の演奏 | ~~score~~（JSON Score と紛れる）、~~music~~ 単独、~~soundtrack~~ |
+| 聴く | **Listen** | 作品の右下の丸いボタン。押すと音譜を鳴らし、同じボタンが「止める」に替わる | ~~Play~~（再生の操作の列を思わせる） |
+| 止める | **Stop** | 鳴っている音譜を止めるボタン（「聴く」が替わった形） | ~~Pause~~（続きから鳴らす操作は無い） |
 
 ## 5. 文書・調査の語
 

@@ -96,6 +96,10 @@ jobs:
         run: npm run check
       - name: Unit tests
         run: make test-web
+      # The Onpu synthesizer under web/static/onpu/ is built from the Onpu
+      # crates; this fails when they changed and the wasm was not rebuilt.
+      - name: Onpu synthesizer is current
+        run: node web/scripts/build-onpu-wasm.mjs --check-current
       # The display strings are Japanese-canonical; this reads the English side
       # against the glossary. It does not look at manual/.
       - name: English display strings

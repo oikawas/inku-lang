@@ -1,0 +1,462 @@
+// Run with: npm run test:unit  (node:test, no test dependency)
+//
+// The Onpu player (music-core S5) with stand-ins for Web Audio, the Worker
+// and the Server. The browser itself is checked on 5173 after deployment
+// (S5/RESULT.md); these pin the decisions:
+//
+// P-1: idle → loading → playing → stopping → idle, and the live region's words.
+// P-2: a failed fetch, a 422 and a 429 end in error with their own problem.
+// P-3: an Onpu of another version asks for a reload, and the Synth's own
+//      version refusal from the Worker does too.
+// P-4: four seconds read ahead, A → B: A's sources stop and leave the output
+//      at once, and a chunk of A's generation that was already in flight is
+//      never laid on it (adopted from the codex plan §6).
+// P-5: an unsaved candidate (no work) stops the parent's sound.
+// P-6: no 48 kHz context: the default-rate context plays, 44.1 kHz buffers,
+//      continuous across chunks.
+// P-7: the system interrupting the context stops and says so.
+// P-8: leaving the screen (signing out unmounts it) stops without a fade.
+// P-9: developer mode's seek lands ten seconds before the seam, with what was
+//      scheduled taken off the output first.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+	CHUNK_FRAMES,
+	FADE_OUT_SECONDS,
+	OnpuPlayer,
+	SEAM_LEAD_FRAMES,
+	type AudioBufferLike,
+	type AudioContextLike,
+	type BufferSourceLike,
+	type GainNodeLike,
+	type OnpuPlayerDeps,
+	type OnpuResponse,
+	type WorkerLike
+} from './player.ts';
+import type { OnpuWorkerReply, OnpuWorkerRequest } from './protocol.ts';
+import { StreamResampler } from './resample.ts';
+
+const EXPECTED = { schema: 'inku.onpu.v1', engineVersion: 1, voicesAssetSha256: 'a'.repeat(64) };
+const CYCLE = 8_640_000; // 180 s
+
+function onpuJson(overrides: Record<string, unknown> = {}): string {
+	return JSON.stringify({
+		schema: 'inku.onpu.v1',
+		engine_version: 1,
+		cycle: { sample_rate: 48000, length_samples: CYCLE },
+		provenance: { voices_asset_sha256: 'a'.repeat(64) },
+		...overrides
+	});
+}
+
+class FakeParam {
+	value = 1;
+	events: string[] = [];
+	setValueAtTime(value: number, time: number) {
+		this.events.push(`set ${value}@${time.toFixed(3)}`);
+		this.value = value;
+	}
+	linearRampToValueAtTime(value: number, time: number) {
+		this.events.push(`ramp ${value}@${time.toFixed(3)}`);
+	}
+	cancelScheduledValues(time: number) {
+		this.events.push(`cancel@${time}`);
+	}
+}
+
+class FakeNode {
+	connectedTo: unknown = null;
+	connect(destination: unknown) {
+		this.connectedTo = destination;
+		return destination;
+	}
+	disconnect() {
+		this.connectedTo = null;
+	}
+}
+
+class FakeGain extends FakeNode implements GainNodeLike {
+	readonly gain = new FakeParam();
+}
+
+class FakeBuffer implements AudioBufferLike {
+	readonly length: number;
+	readonly sampleRate: number;
+	readonly channels: Float32Array[] = [];
+	constructor(length: number, sampleRate: number) {
+		this.length = length;
+		this.sampleRate = sampleRate;
+	}
+	copyToChannel(source: Float32Array, channel: number) {
+		this.channels[channel] = Float32Array.from(source);
+	}
+}
+
+class FakeSource extends FakeNode implements BufferSourceLike {
+	buffer: FakeBuffer | null = null;
+	onended: (() => void) | null = null;
+	startedAt: number | null = null;
+	stopped = false;
+	start(when: number) {
+		this.startedAt = when;
+	}
+	stop() {
+		this.stopped = true;
+	}
+}
+
+class FakeContext implements AudioContextLike {
+	readonly sampleRate: number;
+	currentTime = 0;
+	state = 'suspended';
+	readonly destination = { name: 'speakers' };
+	onstatechange: (() => void) | null = null;
+	readonly sources: FakeSource[] = [];
+	readonly gains: FakeGain[] = [];
+	closed = false;
+	constructor(sampleRate: number) {
+		this.sampleRate = sampleRate;
+	}
+	createGain() {
+		const gain = new FakeGain();
+		this.gains.push(gain);
+		return gain;
+	}
+	createBuffer(_channels: number, length: number, sampleRate: number) {
+		return new FakeBuffer(length, sampleRate);
+	}
+	createBufferSource() {
+		const source = new FakeSource();
+		this.sources.push(source);
+		return source;
+	}
+	resume() {
+		this.become('running');
+		return Promise.resolve();
+	}
+	close() {
+		this.closed = true;
+		this.state = 'closed';
+		return Promise.resolve();
+	}
+	become(state: string) {
+		this.state = state;
+		this.onstatechange?.();
+	}
+	/** The sources still feeding the speakers. */
+	audible(): FakeSource[] {
+		return this.sources.filter((source) => !source.stopped && source.connectedTo !== null);
+	}
+}
+
+class FakeWorker implements WorkerLike {
+	readonly sent: OnpuWorkerRequest[] = [];
+	onmessage: ((event: { data: OnpuWorkerReply }) => void) | null = null;
+	onerror: ((event: unknown) => void) | null = null;
+	terminated = false;
+	postMessage(message: OnpuWorkerRequest) {
+		this.sent.push(message);
+	}
+	terminate() {
+		this.terminated = true;
+	}
+	get gen(): number {
+		const start = this.sent.find((message) => message.type === 'start');
+		return start && start.type === 'start' ? start.gen : -1;
+	}
+	reply(data: OnpuWorkerReply) {
+		this.onmessage?.({ data });
+	}
+	/** A chunk whose every sample is `value`, so its origin can be read back off the output. */
+	chunk(gen: number, value: number, cyclePosition = 0): OnpuWorkerReply {
+		return { type: 'chunk', gen, cyclePosition, frames: CHUNK_FRAMES, pcm: new Float32Array(2 * CHUNK_FRAMES).fill(value) };
+	}
+}
+
+type Harness = {
+	player: OnpuPlayer;
+	contexts: FakeContext[];
+	workers: FakeWorker[];
+	fetched: string[];
+	timers: Array<() => void>;
+	respond: (workId: string, response: OnpuResponse | Error) => void;
+};
+
+function harness(options: { refuse48k?: boolean; deviceRate?: number } = {}): Harness {
+	const contexts: FakeContext[] = [];
+	const workers: FakeWorker[] = [];
+	const fetched: string[] = [];
+	const timers: Array<() => void> = [];
+	const pending = new Map<string, { resolve: (r: OnpuResponse) => void; reject: (e: Error) => void }>();
+	const deps: OnpuPlayerDeps = {
+		createContext(contextOptions) {
+			if (contextOptions && options.refuse48k) throw new DOMException('rate', 'NotSupportedError');
+			const context = new FakeContext(contextOptions?.sampleRate ?? options.deviceRate ?? 48000);
+			contexts.push(context);
+			return context;
+		},
+		createWorker() {
+			const worker = new FakeWorker();
+			workers.push(worker);
+			return worker;
+		},
+		fetchOnpu(workId, signal) {
+			fetched.push(workId);
+			return new Promise((resolve, reject) => {
+				pending.set(workId, { resolve, reject });
+				signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+			});
+		},
+		wasmUrl: '/onpu/test/inku_onpu.wasm',
+		expected: EXPECTED,
+		setTimer(action) {
+			timers.push(action);
+			return timers.length;
+		},
+		clearTimer() {}
+	};
+	return {
+		player: new OnpuPlayer(deps),
+		contexts,
+		workers,
+		fetched,
+		timers,
+		respond(workId, response) {
+			const waiting = pending.get(workId);
+			assert.ok(waiting, `nothing asked for ${workId}`);
+			if (response instanceof Error) waiting.reject(response);
+			else waiting.resolve(response);
+		}
+	};
+}
+
+const ok = (text: string): OnpuResponse => ({ ok: true, status: 200, text: () => Promise.resolve(text) });
+const status = (code: number): OnpuResponse => ({ ok: false, status: code, text: () => Promise.resolve('{}') });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Play `workId` until the Worker has been started. */
+async function started(h: Harness, workId: string): Promise<{ context: FakeContext; worker: FakeWorker }> {
+	h.player.play(workId);
+	h.respond(workId, ok(onpuJson()));
+	await settle();
+	const context = h.contexts.at(-1)!;
+	const worker = h.workers.at(-1)!;
+	assert.equal(worker.sent[0]?.type, 'start');
+	return { context, worker };
+}
+
+test('P-1: Listen loads, plays, and Stop fades to idle', async () => {
+	const h = harness();
+	const seen: string[] = [];
+	h.player.subscribe((snapshot) => {
+		const step = `${snapshot.status}:${snapshot.notice}`;
+		if (seen.at(-1) !== step) seen.push(step);
+	});
+	h.player.play('work-a');
+	assert.equal(h.player.snapshot.status, 'loading');
+	assert.equal(h.contexts[0].state, 'running', 'the context is resumed inside the press');
+	assert.equal(h.contexts[0].sampleRate, 48000);
+	assert.deepEqual(h.fetched, ['work-a']);
+	h.respond('work-a', ok(onpuJson()));
+	await settle();
+	const worker = h.workers[0];
+	const startMessage = worker.sent[0];
+	assert.ok(startMessage.type === 'start');
+	assert.equal(startMessage.cycleLength, CYCLE);
+	assert.equal(startMessage.wasmUrl, '/onpu/test/inku_onpu.wasm');
+
+	worker.reply({ type: 'ready', gen: worker.gen });
+	worker.reply(worker.chunk(worker.gen, 0.25));
+	assert.equal(h.player.snapshot.status, 'playing');
+	const context = h.contexts[0];
+	assert.equal(context.sources.length, 1);
+	assert.equal(context.sources[0].startedAt, 0.1);
+	const gain = context.gains[0];
+	assert.ok(gain.gain.events.includes('ramp 1@2.100'), 'a two-second fade in from the first frame');
+	const ack = worker.sent.at(-1);
+	assert.ok(ack?.type === 'ack' && Math.abs(ack.ahead - 0.6) < 1e-9, 'the Worker hears how far ahead the page is');
+
+	context.currentTime = 1;
+	h.player.stop();
+	assert.equal(h.player.snapshot.status, 'stopping');
+	assert.ok(gain.gain.events.includes(`ramp 0@${(1 + FADE_OUT_SECONDS).toFixed(3)}`), 'a 1.5 s fade out');
+	assert.equal(worker.sent.at(-1)?.type, 'stop');
+	assert.equal(context.closed, false, 'the context stays while the fade sounds');
+	h.timers.at(-1)!();
+	assert.equal(h.player.snapshot.status, 'idle');
+	assert.equal(context.closed, true);
+	assert.equal(worker.terminated, true);
+	assert.deepEqual(seen, ['loading:loading', 'playing:playing', 'stopping:null', 'idle:stopped']);
+});
+
+test('P-2: a failed fetch, a 422 and a 429 end in error with their own problem', async () => {
+	for (const [response, problem] of [
+		[status(422), 'unavailable'],
+		[status(429), 'busy'],
+		[status(500), 'failed'],
+		[new Error('offline'), 'failed']
+	] as const) {
+		const h = harness();
+		h.player.play('work-a');
+		h.respond('work-a', response);
+		await settle();
+		assert.equal(h.player.snapshot.status, 'error');
+		assert.equal(h.player.snapshot.problem, problem);
+		assert.equal(h.contexts[0].closed, true, `${problem}: the context is let go`);
+		assert.equal(h.workers.length, 0);
+	}
+});
+
+test('P-3: an Onpu of another version asks for a reload', async () => {
+	for (const changed of [{ engine_version: 2 }, { schema: 'inku.onpu.v2' }, { provenance: { voices_asset_sha256: 'b'.repeat(64) } }]) {
+		const h = harness();
+		h.player.play('work-a');
+		h.respond('work-a', ok(onpuJson(changed)));
+		await settle();
+		assert.equal(h.player.snapshot.problem, 'reload', JSON.stringify(changed));
+		assert.equal(h.workers.length, 0);
+	}
+	const h = harness();
+	const { worker } = await started(h, 'work-a');
+	worker.reply({ type: 'error', gen: worker.gen, code: 'synth', message: 'engine_version: engine 2 is not 1' });
+	assert.equal(h.player.snapshot.problem, 'reload');
+	assert.equal(worker.terminated, true);
+});
+
+test('P-4: four seconds ahead, A → B: A is silenced at once and its late chunk is never laid', async () => {
+	const h = harness();
+	const a = await started(h, 'work-a');
+	// Capture A's handler as a reply already queued would reach it.
+	const lateA = a.worker.onmessage!;
+	for (let i = 0; i < 8; i += 1) a.worker.reply(a.worker.chunk(a.worker.gen, 0.5));
+	const ack = a.worker.sent.at(-1);
+	assert.ok(ack?.type === 'ack' && ack.ahead >= 4, 'four seconds are scheduled');
+	assert.equal(a.context.audible().length, 8);
+
+	a.context.currentTime = 1.2;
+	h.player.follow('work-b');
+	assert.equal(h.player.snapshot.status, 'idle', 'another work stops the sound (Q7)');
+	assert.equal(a.context.audible().length, 0, 'every scheduled chunk of A is stopped and off the output');
+	assert.ok(a.context.gains[0].gain.events.includes('set 0@1.200'), 'the output is silenced at the moment of the switch');
+	assert.equal(a.worker.terminated, true);
+	assert.equal(a.context.closed, true);
+
+	const b = await started(h, 'work-b');
+	assert.notEqual(b.worker.gen, a.worker.gen);
+	lateA({ data: a.worker.chunk(a.worker.gen, 0.5) });
+	b.worker.reply(b.worker.chunk(b.worker.gen, -0.25));
+	assert.equal(a.context.sources.length, 8, "A's late chunk made no source on A's output");
+	const laid = b.context.sources.map((source) => source.buffer?.channels[0][0]);
+	assert.deepEqual(laid, [-0.25], "only B's samples reach B's output");
+	assert.equal(h.player.snapshot.workId, 'work-b');
+});
+
+test('P-5: an unsaved candidate on screen stops the parent work', async () => {
+	const h = harness();
+	const { context, worker } = await started(h, 'parent');
+	worker.reply(worker.chunk(worker.gen, 0.5));
+	h.player.follow('parent');
+	assert.equal(h.player.snapshot.status, 'playing', 'the same work keeps playing');
+	h.player.follow(null);
+	assert.equal(h.player.snapshot.status, 'idle');
+	assert.equal(context.audible().length, 0);
+});
+
+test('P-6: without a 48 kHz context the device rate plays, continuous across chunks', async () => {
+	const h = harness({ refuse48k: true, deviceRate: 44100 });
+	const { context, worker } = await started(h, 'work-a');
+	assert.equal(context.sampleRate, 44100);
+	assert.equal(h.player.snapshot.outputRate, 44100);
+	// A slow ramp across three chunks: 48 kHz in, its value at each frame.
+	const total = 3 * CHUNK_FRAMES;
+	for (let c = 0; c < 3; c += 1) {
+		const pcm = new Float32Array(2 * CHUNK_FRAMES);
+		for (let i = 0; i < CHUNK_FRAMES; i += 1) pcm[2 * i] = pcm[2 * i + 1] = (c * CHUNK_FRAMES + i) / total;
+		worker.reply({ type: 'chunk', gen: worker.gen, cyclePosition: c * CHUNK_FRAMES, frames: CHUNK_FRAMES, pcm });
+	}
+	const buffers = context.sources.map((source) => source.buffer!);
+	assert.ok(buffers.every((buffer) => buffer.sampleRate === 44100));
+	const out = buffers.flatMap((buffer) => [...buffer.channels[0]]);
+	assert.ok(Math.abs(out.length - total * 44100 / 48000) <= 2, `${out.length} frames at 44.1 kHz`);
+	for (let i = 1; i < out.length; i += 1) {
+		const step = out[i] - out[i - 1];
+		assert.ok(Math.abs(step - 48000 / 44100 / total) < 1e-6, `frame ${i}: a step of ${step} breaks the ramp`);
+	}
+	// Each chunk starts where the previous ended, on the output's own clock.
+	for (let i = 1; i < context.sources.length; i += 1) {
+		const previous = context.sources[i - 1];
+		const expected = previous.startedAt! + previous.buffer!.length / 44100;
+		assert.ok(Math.abs(context.sources[i].startedAt! - expected) < 1e-9);
+	}
+});
+
+test('P-6: the converter is exact at 48 kHz and keeps its place across any chunking', () => {
+	const same = new StreamResampler(48000, 48000);
+	const [left, right] = same.push(Float32Array.from([0.1, 0.2, 0.3, 0.4]));
+	assert.deepEqual([...left].map((v) => +v.toFixed(6)), [0.1, 0.3]);
+	assert.deepEqual([...right].map((v) => +v.toFixed(6)), [0.2, 0.4]);
+	const signal = Float32Array.from({ length: 2 * 1000 }, (_, i) => Math.sin(Math.floor(i / 2) / 7));
+	const whole = new StreamResampler(48000, 44100).push(signal)[0];
+	const pieces: number[] = [];
+	const chunked = new StreamResampler(48000, 44100);
+	for (const [from, to] of [[0, 333], [333, 334], [334, 1000]]) pieces.push(...chunked.push(signal.subarray(2 * from, 2 * to))[0]);
+	assert.equal(pieces.length, whole.length);
+	pieces.forEach((value, i) => assert.ok(Math.abs(value - whole[i]) < 1e-6, `frame ${i}`));
+});
+
+test('P-7: the system interrupting the audio stops and says so', async () => {
+	for (const state of ['interrupted', 'suspended']) {
+		const h = harness();
+		const { context, worker } = await started(h, 'work-a');
+		worker.reply(worker.chunk(worker.gen, 0.5));
+		context.become(state);
+		assert.equal(h.player.snapshot.status, 'idle', state);
+		assert.equal(h.player.snapshot.notice, 'interrupted');
+		assert.equal(context.audible().length, 0);
+	}
+});
+
+test('P-8: leaving the screen stops without a fade, and a late reply changes nothing', async () => {
+	const h = harness();
+	const { context, worker } = await started(h, 'work-a');
+	const late = worker.onmessage!;
+	worker.reply(worker.chunk(worker.gen, 0.5));
+	h.player.dispose();
+	assert.equal(context.audible().length, 0);
+	assert.equal(context.closed, true);
+	late({ data: worker.chunk(worker.gen, 0.5) });
+	assert.equal(context.sources.length, 1);
+	assert.equal(h.player.snapshot.status, 'idle');
+
+	// Signing out while the Onpu is still being fetched: the request is aborted.
+	const h2 = harness();
+	h2.player.play('work-b');
+	h2.player.dispose();
+	await settle();
+	assert.equal(h2.workers.length, 0);
+	assert.equal(h2.player.snapshot.status, 'idle');
+});
+
+test('P-9: developer mode seeks to ten seconds before the seam', async () => {
+	const h = harness();
+	const { context, worker } = await started(h, 'work-a');
+	worker.reply(worker.chunk(worker.gen, 0.5));
+	worker.reply(worker.chunk(worker.gen, 0.5, CHUNK_FRAMES));
+	const before = worker.gen;
+	context.currentTime = 0.3;
+	h.player.skipToSeam();
+	const seek = worker.sent.at(-1);
+	assert.ok(seek?.type === 'seek');
+	assert.equal(seek.target, CYCLE - SEAM_LEAD_FRAMES);
+	assert.notEqual(seek.gen, before);
+	assert.equal(context.audible().length, 0, 'what was scheduled leaves the output');
+	assert.equal(h.player.snapshot.status, 'loading');
+	worker.onmessage!({ data: worker.chunk(before, 0.5) });
+	assert.equal(context.sources.length, 2, 'a chunk from before the seek is dropped');
+	worker.reply(worker.chunk(seek.gen, 0.75, CYCLE - SEAM_LEAD_FRAMES));
+	assert.equal(h.player.snapshot.status, 'playing');
+	assert.equal(context.sources.at(-1)?.startedAt, 0.4);
+	context.currentTime = 1.4;
+	const fraction = h.player.position()!;
+	assert.ok(Math.abs(fraction - (CYCLE - SEAM_LEAD_FRAMES + 48000) / CYCLE) < 1e-9, 'the ring reads the new place');
+});

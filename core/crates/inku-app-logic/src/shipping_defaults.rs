@@ -87,7 +87,8 @@ const SVG_MAX_MIB: i128 = 32;
 
 /// The longest description, DDL or sketch text a work is drawn from, counted
 /// in characters (the Server's `RunOptions.sketch_text` and Android's limit).
-const INPUT_MAX_CHARACTERS: i64 = 100_000;
+/// A work pack's retired-edition DDL past it is not migrated (`saved_work` `import_work`).
+pub(crate) const INPUT_MAX_CHARACTERS: i64 = 100_000;
 
 const DEFAULT_RETRY_ATTEMPTS: i128 = 4;
 const DEFAULT_RETRY_BASE_DELAY_SECONDS: f64 = 2.0;

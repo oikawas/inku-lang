@@ -294,6 +294,45 @@ fn derived_facts_follow_the_drawing_rules() {
 }
 
 #[test]
+fn a_retired_edition_past_the_input_limit_is_not_migrated() {
+    // The Mac pack work as a v3 work, its DDL filled out to a number of characters: each
+    // added line is ten characters and twenty-eight bytes, so the bytes are far past the
+    // limit while the characters reach it.
+    let with_ddl = |characters: usize| {
+        let mut import = request("import-mac-b409");
+        import["refinement"]["saijiki"] = json!(inku_ddl::SAIJIKI_V3_ASSET_ID);
+        let mut ddl = import["history"]["ddl"].as_str().unwrap().to_owned();
+        while ddl.chars().count() + 10 <= characters {
+            ddl.push_str("\n背景を灰で埋める。");
+        }
+        while ddl.chars().count() < characters {
+            ddl.push('\n');
+        }
+        assert_eq!(ddl.chars().count(), characters);
+        assert!(ddl.len() > 200_000);
+        import["history"]["ddl"] = json!(ddl);
+        call(&import)
+    };
+    let at_limit = with_ddl(100_000);
+    assert!(
+        ok(&at_limit)["context"]["bytes"].is_string(),
+        "{}",
+        at_limit["context_skipped"]
+    );
+    assert_eq!(at_limit["context_skipped"], Value::Null);
+    let past = with_ddl(100_001);
+    assert_eq!(ok(&past)["context_skipped"], "ddl_too_long");
+    assert_eq!(
+        past["context_skipped_reason"],
+        "ddl: 100001 characters, at most 100000"
+    );
+    assert_eq!(past["context"], Value::Null);
+    assert_eq!(past["variation"], Value::Null);
+    // The work itself comes in, as for an edition that does not move.
+    assert!(past["history"].is_object());
+}
+
+#[test]
 fn upgrades_read_back_with_the_same_refinement_inputs() {
     let mut contexts = Vec::new();
     for name in [

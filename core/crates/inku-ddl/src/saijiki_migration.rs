@@ -7,7 +7,7 @@
 //! migration applies to a document known to be written in v1: a current document can hold a
 //! word that v1 read otherwise (`large` as an amplitude), so it must not be migrated again.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -512,6 +512,20 @@ fn rebuild(
     (rebuilt, rebuilt_spans)
 }
 
+/// Each token's index by its span in a rebuilt source, so a span the association gives finds
+/// its token at once. Where zero-width spans fall on one place (a word taken out beside
+/// another), the first token is kept, as a search from the front finds it; a span that is
+/// no token's is not there.
+fn token_indices(spans: &[SourceSpan]) -> HashMap<(usize, usize), usize> {
+    let mut indices = HashMap::with_capacity(spans.len());
+    for (index, span) in spans.iter().enumerate() {
+        indices
+            .entry((span.start_byte, span.end_byte))
+            .or_insert(index);
+    }
+    indices
+}
+
 /// A span of a source rebuilt from `source`, in `source`. A bound inside a replaced token
 /// widens to that token; text outside the tokens was copied as it was.
 fn span_before_rebuild(
@@ -723,13 +737,35 @@ fn migrate_document_to_current(
         let entities = associate_semantic_entities(&provisional_document)
             .map(|association| association.ast.entities)
             .unwrap_or_default();
-        let token_at = |span: SourceSpan| provisional_spans.iter().position(|each| *each == span);
+        // The tables are of this provisional document: the replacements written below do
+        // not move its spans, and the arc stage rebuilds its own.
+        let tokens = token_indices(&provisional_spans);
+        let token_at = |span: SourceSpan| tokens.get(&(span.start_byte, span.end_byte)).copied();
+        // The first mark whose sweep is each token, and the first whose tool is.
+        let mut sweep_marks = HashMap::new();
+        let mut tool_marks = HashMap::new();
+        for entity in &entities {
+            if let Some(index) = entity
+                .surface
+                .quality
+                .as_ref()
+                .and_then(|quality| token_at(quality.provenance.source.span))
+            {
+                sweep_marks.entry(index).or_insert(entity);
+            }
+            if let Some(index) = entity
+                .touch
+                .as_ref()
+                .and_then(|touch| token_at(touch.provenance.source.span))
+            {
+                tool_marks.entry(index).or_insert(entity);
+            }
+        }
         for &wash in &washes {
-            let intensity = entities.iter().find_map(|entity| {
-                let quality = entity.surface.quality.as_ref()?;
-                (token_at(quality.provenance.source.span) == Some(wash))
-                    .then_some(entity.surface.intensity.as_ref())
-            });
+            // None: no mark has this sweep. Some(None): its mark carries no intensity.
+            let intensity = sweep_marks
+                .get(&wash)
+                .map(|entity| entity.surface.intensity.as_ref());
             match intensity {
                 Some(Some(term)) => {
                     let Some(index) = token_at(term.provenance.source.span) else {
@@ -772,13 +808,7 @@ fn migrate_document_to_current(
             if !tool.moves_thinness() {
                 continue;
             }
-            let entity = entities.iter().find(|entity| {
-                entity
-                    .touch
-                    .as_ref()
-                    .is_some_and(|touch| token_at(touch.provenance.source.span) == Some(index))
-            });
-            let Some(entity) = entity else {
+            let Some(entity) = tool_marks.get(&index).copied() else {
                 unassociated_tools.insert(index);
                 continue;
             };
@@ -842,20 +872,31 @@ fn migrate_document_to_current(
         let entities = associate_semantic_entities(&provisional_document)
             .map(|association| association.ast.entities)
             .unwrap_or_default();
-        let token_at = |span: SourceSpan| provisional_spans.iter().position(|each| *each == span);
+        // The tables of this stage's provisional document, which the sweeps and tools
+        // above may have rewritten.
+        let tokens = token_indices(&provisional_spans);
+        let token_at = |span: SourceSpan| tokens.get(&(span.start_byte, span.end_byte)).copied();
+        // The first mark whose arc form is each token.
+        let mut arc_marks = HashMap::new();
+        for entity in &entities {
+            if let Some(index) = entity
+                .proportion
+                .arc_form
+                .as_ref()
+                .and_then(|arc_form| token_at(arc_form.provenance.source.span))
+            {
+                arc_marks.entry(index).or_insert(entity);
+            }
+        }
         for (index, degrees) in arc_turns {
             // Where the turn cannot be written beside the mark's own (an arc form the
             // association does not give a mark, as in a list of cloud forms, or a mark that
             // already turns by a word or a number), v3 drew no turn either: the word becomes
             // the bare semicircle and is reported as moved to a near word (the author's
             // choice, 2026-11-17).
-            let placement = entities
-                .iter()
-                .find(|entity| {
-                    entity.proportion.arc_form.as_ref().is_some_and(|arc_form| {
-                        token_at(arc_form.provenance.source.span) == Some(index)
-                    })
-                })
+            let placement = arc_marks
+                .get(&index)
+                .copied()
                 .filter(|entity| entity.angle.is_none() && entity.numeric_angle.is_none())
                 .and_then(|entity| match language {
                     ResolvedInstructionLanguage::Ja => entity_word_spans(entity)
@@ -1447,6 +1488,44 @@ fn migrate_macro_definition_to_current(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_token_is_found_by_its_span_as_a_search_from_the_front_finds_it() {
+        // "ab" and "cd" with two words taken out between them, then a word after a third:
+        // the zero-width spans at 3 fall on one place, and the one at 5 on the end of "cd".
+        let spans =
+            [(0, 2), (3, 3), (3, 3), (3, 5), (5, 5), (6, 8)].map(|(start_byte, end_byte)| {
+                SourceSpan {
+                    start_byte,
+                    end_byte,
+                }
+            });
+        let tokens = token_indices(&spans);
+        let span = |start_byte, end_byte| SourceSpan {
+            start_byte,
+            end_byte,
+        };
+        // Every span the token search was asked for, and spans that are no token's: one
+        // across two tokens, one inside a token and one past the end.
+        for asked in [
+            span(0, 2),
+            span(3, 3),
+            span(3, 5),
+            span(5, 5),
+            span(6, 8),
+            span(0, 5),
+            span(1, 2),
+            span(8, 8),
+        ] {
+            assert_eq!(
+                tokens.get(&(asked.start_byte, asked.end_byte)).copied(),
+                spans.iter().position(|each| *each == asked),
+                "{asked:?}"
+            );
+        }
+        assert_eq!(tokens.get(&(3, 3)), Some(&1));
+        assert_eq!(tokens.get(&(0, 5)), None);
+    }
 
     #[test]
     fn a_span_of_a_rebuilt_source_is_found_in_the_source_it_was_rebuilt_from() {

@@ -788,6 +788,8 @@ PNG 書き出しの選択肢は、設定モーダルのエクスポートタブ�
 
 省略可能な `frame_limit` に2以上の整数を渡すと、N命令の全N+1コマから最大その数を等間隔に選ぶ。番号は `k * N / (count - 1)` の整数除算（`count = min(N+1, frame_limit)`、コマが1つなら0）で、最初と最後を含む。各コマは全コマを求めた時の同じ番号と同じ内容である。省略時は全コマを返し、2未満は `invalid_animation_input` で断る。
 
+省略可能な `max_frames` に1以上の整数を渡すと、返すコマの数（`frame_limit` を当てた後の数）がそれを越える時、コマを描く前に `too_many_frames`（`error` と `message` を持つ、ほかの断りと同じ形）で断る。省略時は今までどおり上限なしで全コマを描く。0・負の数・整数でない値・`null` は `invalid_animation_input` で断る。Server の1作品の書き出しは、書き出しの高さとキャンバスの比から、符号化する画素数の上限に入るコマの数を先に求めて渡す。core がこれで断った時は、全コマを描いた後の画素数の確かめと同じ 400 の応答（`this resolution and replay setting produce too many frames`）を返す。描いた後の確かめは残す。
+
 `saved_score` に保存 Score の JSON を渡すと、保存したコンパイラ設定で求めた命令の出所を使い、保存 Score 自体を描く。コンパイル結果と保存 Score の正準ダイジェストおよび命令数を照合し、異なれば `saved_score_mismatch` を返す。描画の用紙形式と縦横比を確認し、保存された描画・クリップ条件とコンパイラの資源方針を適用する。この経路の成功応答には `source: "saved_score"` が入る。最後の絵が保存 SVG と違う場合も `matches_saved_svg: false` として返す。欄を省く場合は従来のコンパイル・描画経路と従来の応答を使う。
 
 UniFFI の `prepare_raster_fonts(font_files)` は、指定された字体ファイルだけを読み込んだ字体の表（`RasterFonts`）を返し、読めないファイルは `font_file_unreadable` で断る。その `prepare_scene(svg)` が、この字体だけを使って SVG を画像化用に準備する。複数コマでは同じ `RasterFonts` を使い回して各 scene を準備する。字体を渡さない既定の `prepare_raster_scene` は字体を読み込まない。

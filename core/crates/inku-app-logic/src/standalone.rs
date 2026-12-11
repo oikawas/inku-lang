@@ -31,6 +31,10 @@ struct AnimationInput {
     show_ddl: bool,
     #[serde(default, deserialize_with = "present_frame_limit")]
     frame_limit: Option<usize>,
+    /// Refuse before drawing when the animation would have more frames: the
+    /// Server knows from its export size how many it can encode (S2, 12-11).
+    #[serde(default, deserialize_with = "present_frame_limit")]
+    max_frames: Option<usize>,
     font_family: String,
     #[serde(default)]
     font_files: Vec<String>,
@@ -246,6 +250,12 @@ pub fn line_animation_bytes(input_bytes: &[u8]) -> Vec<u8> {
                 "frame_limit must be at least 2",
             ));
         }
+        if input.max_frames == Some(0) {
+            return Err(refusal(
+                "invalid_animation_input",
+                "max_frames must be at least 1",
+            ));
+        }
         let document = input
             .document
             .document()
@@ -284,6 +294,12 @@ pub fn line_animation_bytes(input_bytes: &[u8]) -> Vec<u8> {
             .frame_limit
             .unwrap_or(ranges.len() + 1)
             .min(ranges.len() + 1);
+        if let Some(max_frames) = input.max_frames.filter(|&max_frames| count > max_frames) {
+            return Err(refusal(
+                "too_many_frames",
+                &format!("the animation has {count} frames, more than max_frames {max_frames}"),
+            ));
+        }
         let mut frames = Vec::with_capacity(count);
         let mut matches_saved = false;
         for frame in 0..count {
@@ -327,11 +343,15 @@ pub fn line_animation_bytes(input_bytes: &[u8]) -> Vec<u8> {
                 )?,
                 None => output.svg,
             };
-            frames.push(
-                serde_json::json!({"instruction_count": index, "lines": selected, "svg": svg}),
-            );
+            // The SVG and the frame list move into the answer rather than
+            // being copied again by `json!` (REVIEW 04, 12-11).
+            let mut item =
+                serde_json::json!({"instruction_count": index, "lines": selected, "svg": null});
+            item["svg"] = serde_json::Value::String(svg);
+            frames.push(item);
         }
-        let mut result = serde_json::json!({"frames": frames, "matches_saved_svg": matches_saved, "font_files": input.font_files, "outcome": delivery.outcome, "upstream_diagnostics": delivery.upstream_diagnostics, "downstream_diagnostics": delivery.downstream_diagnostics, "resource_omissions": delivery.resource_omissions, "relation_omissions": delivery.relation_omissions});
+        let mut result = serde_json::json!({"frames": null, "matches_saved_svg": matches_saved, "font_files": input.font_files, "outcome": delivery.outcome, "upstream_diagnostics": delivery.upstream_diagnostics, "downstream_diagnostics": delivery.downstream_diagnostics, "resource_omissions": delivery.resource_omissions, "relation_omissions": delivery.relation_omissions});
+        result["frames"] = serde_json::Value::Array(frames);
         if using_saved_score {
             result["source"] = serde_json::json!("saved_score");
         }
@@ -423,6 +443,63 @@ mod line_animation_tests {
                 serde_json::from_slice(&line_animation_bytes(&serde_json::to_vec(&input).unwrap()))
                     .unwrap();
             assert_eq!(result["error"], "invalid_animation_input");
+        }
+    }
+
+    #[test]
+    fn max_frames_refuses_before_drawing_and_otherwise_changes_nothing() {
+        let bytes =
+            |input: &serde_json::Value| line_animation_bytes(&serde_json::to_vec(input).unwrap());
+        let call = |input: &serde_json::Value| -> serde_json::Value {
+            serde_json::from_slice(&bytes(input)).unwrap()
+        };
+        let mut input = animation_input();
+        // Five instructions make six frames.
+        input["document"]["source"] = std::iter::repeat_n("Place a circle.", 5)
+            .collect::<Vec<_>>()
+            .join("\n")
+            .into();
+        let full = call(&input);
+        assert_eq!(full["frames"].as_array().expect("full animation").len(), 6);
+        // Exactly the frame count draws the same answer as no limit.
+        let mut exact = input.clone();
+        exact["max_frames"] = 6.into();
+        assert_eq!(bytes(&exact), bytes(&input));
+        // One fewer than the frame count is refused, without frames.
+        let mut over = input.clone();
+        over["max_frames"] = 5.into();
+        let refused = call(&over);
+        assert_eq!(refused["error"], "too_many_frames", "{refused}");
+        assert!(refused.get("frames").is_none());
+        assert_eq!(
+            refused["message"],
+            "the animation has 6 frames, more than max_frames 5"
+        );
+        // The limit counts the frames frame_limit leaves.
+        let mut limited = input.clone();
+        limited["frame_limit"] = 4.into();
+        let selected = bytes(&limited);
+        let parsed: serde_json::Value = serde_json::from_slice(&selected).unwrap();
+        assert_eq!(parsed["frames"].as_array().unwrap().len(), 4);
+        limited["max_frames"] = 4.into();
+        assert_eq!(bytes(&limited), selected);
+        limited["max_frames"] = 3.into();
+        assert_eq!(call(&limited)["error"], "too_many_frames");
+        // A value that is not a positive integer is refused as frame_limit is.
+        for invalid in [
+            serde_json::json!(0),
+            serde_json::json!(-1),
+            serde_json::json!(1.5),
+            serde_json::json!("6"),
+            serde_json::Value::Null,
+        ] {
+            let mut bad = input.clone();
+            bad["max_frames"] = invalid.clone();
+            let result = call(&bad);
+            assert_eq!(
+                result["error"], "invalid_animation_input",
+                "{invalid}: {result}"
+            );
         }
     }
 

@@ -1204,6 +1204,34 @@ class VariationAuthorityStore:
             bodies = bodies_for_links(connection, [(owner_id, history_id)])
             return _linked_history_from_context({**row, "bodies": bodies[(owner_id, history_id)]}, history)
 
+    def read_history_link_context(
+        self, owner_id: str, history_id: str, source: str | None
+    ) -> tuple[str, bytes] | None:
+        """The variation and the usable saved context of one linked work, or None.
+
+        Reads the link and its context bodies only, not the work's row: the
+        caller has the work's DDL (`source`) already, and the row holds its SVG.
+        The same checks as `read_linked_history`: the context's digests, and
+        the DDL against the committed revision.
+        """
+        with self.engine.connect() as connection:
+            row = connection.execute(
+                select(pipeline_history_links).where(
+                    pipeline_history_links.c.owner_id == owner_id,
+                    pipeline_history_links.c.history_id == history_id,
+                )
+            ).mappings().one_or_none()
+            if row is None:
+                return None
+            from .saved_context_bodies import bodies_for_links
+            bodies = bodies_for_links(connection, [(owner_id, history_id)])
+        _, _, usable_bytes = _read_saved_context({**row, "bodies": bodies[(owner_id, history_id)]})
+        if hashlib.sha256((source or "").encode("utf-8")).hexdigest() != row["ddl_digest"]:
+            raise VariationAuthorityAdapterError(
+                "history source does not match its committed revision"
+            )
+        return str(row["variation_id"]), usable_bytes
+
     def create_execution(
         self,
         owner_id: str,

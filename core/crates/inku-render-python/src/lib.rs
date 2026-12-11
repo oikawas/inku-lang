@@ -348,6 +348,22 @@ fn pipeline_render_saved_with_svg_limit<'py>(
     })
 }
 
+/// The Onpu (音譜) of a saved work: the `render_saved` input with the work's
+/// `ddl` and `language` → the Onpu JSON, or `{"error": code, "message": …}`.
+#[pyfunction]
+fn onpu_from_work<'py>(
+    py: Python<'py>,
+    input_bytes: &Bound<'py, PyBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    catch_python_panic(|| {
+        Ok({
+            let input = input_bytes.as_bytes().to_vec();
+            let output = py.detach(|| inku_app_logic::onpu_from_work(input));
+            PyBytes::new(py, &output)
+        })
+    })
+}
+
 /// Migrate one saved Saijiki v1 unit (a document and its definitions) for a one-time host migration.
 #[pyfunction]
 fn pipeline_migrate_saijiki_v1<'py>(
@@ -1009,6 +1025,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         pipeline_render_saved_with_svg_limit,
         module
     )?)?;
+    module.add_function(wrap_pyfunction!(onpu_from_work, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v1, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v2, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v3, module)?)?;

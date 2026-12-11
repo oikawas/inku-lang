@@ -158,10 +158,11 @@ pub fn recompose(input_bytes: Vec<u8>) -> Vec<u8> {
 /// The Onpu (音譜) of a saved work (music-core S2a): the input is the
 /// `render_saved` input with the work's `ddl` and `language` added
 /// (`inku_onpu_compose::OnpuFromWorkInput`); the answer is the Onpu JSON
-/// (`inku.onpu.v1`), or `{"error": "invalid_onpu_input" | "score_unreadable" |
-/// "internal_invariant", "message": …}`. A panic is `internal_invariant`. A
-/// failed geometry export does not fail the call: the Onpu is made from the
-/// Score alone and its diagnostics say so. No host calls it yet.
+/// (`inku.onpu.v1`), or `{"error": "invalid_onpu_input" |
+/// "input_budget_exceeded" | "score_unreadable" | "internal_invariant",
+/// "message": …}`. A panic is `internal_invariant`. A failed geometry export
+/// does not fail the call: the Onpu is made from the Score alone and its
+/// diagnostics say so. The Server calls it for `GET /api/history/{id}/onpu`.
 pub fn onpu_from_work(input_bytes: Vec<u8>) -> Vec<u8> {
     catch_unwind(AssertUnwindSafe(|| {
         inku_onpu_compose::onpu_from_work_bytes(input_bytes)

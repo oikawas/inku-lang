@@ -388,3 +388,29 @@ fn the_boundary_names_what_failed() {
     work["surplus"] = serde_json::json!(1);
     assert_eq!(code(work.to_string().as_bytes()), "invalid_onpu_input");
 }
+
+/// S4: the input's nesting and its number of tokens are bounded before it is
+/// parsed (`input_budget_exceeded`); a saved work is far inside both.
+#[test]
+fn the_boundary_bounds_the_nesting_and_the_tokens() {
+    use inku_onpu_compose::{MAX_INPUT_DEPTH, MAX_INPUT_TOKENS};
+    let code = |bytes: Vec<u8>| -> String {
+        let answer: serde_json::Value =
+            serde_json::from_slice(&onpu_from_work_bytes(bytes)).unwrap();
+        answer["error"].as_str().unwrap_or("").to_owned()
+    };
+    let mut work: serde_json::Value = serde_json::from_str(WORKS[0].1).unwrap();
+    let mut deep = serde_json::json!(0);
+    for _ in 0..MAX_INPUT_DEPTH {
+        deep = serde_json::json!([deep]);
+    }
+    work["surplus"] = deep;
+    assert_eq!(code(work.to_string().into_bytes()), "input_budget_exceeded");
+    // A bracket inside a string is not nesting.
+    let mut work: serde_json::Value = serde_json::from_str(WORKS[0].1).unwrap();
+    work["ddl"] = serde_json::json!("[".repeat(MAX_INPUT_DEPTH * 2));
+    assert!(code(work.to_string().into_bytes()).is_empty());
+    let mut work: serde_json::Value = serde_json::from_str(WORKS[0].1).unwrap();
+    work["surplus"] = serde_json::json!(vec![0; MAX_INPUT_TOKENS]);
+    assert_eq!(code(work.to_string().into_bytes()), "input_budget_exceeded");
+}

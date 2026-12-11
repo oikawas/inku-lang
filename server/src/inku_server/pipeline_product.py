@@ -9,6 +9,7 @@ import secrets
 import time
 import uuid
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, ValidationError
@@ -292,6 +293,25 @@ def system_prompts_view(context: dict) -> dict:
         "stages": list(context.get("system_prompt_stages", _EARLIER_STAGES)),
         **{stage: prompts.get(stage) for stage in _SYSTEM_PROMPT_STAGE_NAMES},
     }
+
+
+@dataclass(frozen=True)
+class SavedRenderInput:
+    """The `render_saved` input of a saved work (`payload`) and the values it was made of."""
+
+    payload: dict
+    options: dict
+    policy: dict
+    four_limits: dict
+    limits_source: str
+    canvas: str
+    entry: dict
+    catalog_id: str
+    catalog: dict | None
+    colors: dict
+    snapshot_colors: dict | None
+    seed: object
+    composition_seed: object
 
 
 class ProductPipelineEffects:
@@ -810,21 +830,19 @@ class ProductPipelineEffects:
                 submit_thumbnail_build(item)
         return result
 
-    def replay(self, owner: str, request: dict, work: dict | None) -> dict:
-        """Perform raw compact Score; the route has already authorized work access."""
-        from . import db
-        from .api_core.common import _build_number
-        from .api_core.rendering import (
-            _limits_for_render, _render_warnings, _SRGB_COLOR_PROFILE,
-            _generated_svg_limit_bytes, _generated_svg_refusal, _svg_limit_binding_unavailable,
-        )
-        from .render_engines import new_render_seed
-        from .api_core.state import _render_capacity
-        from .layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
+    def saved_render_input(self, owner: str, request: dict, work: dict | None, seed,
+                           linked_context) -> SavedRenderInput:
+        """The `render_saved` input of a saved Score, and what it was made of.
+
+        `seed` is the performance seed as given: None stays None, so a caller
+        that must not invent one (the Onpu, PLAN §10.1) does not. A work
+        linked to the shared pipeline (`pipeline_variation_id`) is read with
+        its saved context; `linked_context()` answers that context's bytes, or
+        None when it cannot be read.
+        """
+        from .api_core.rendering import _limits_for_render
         from .limits import LIMIT_FIELD_NAMES
 
-        if self.binding.render_saved is None:
-            raise CandidateHostError("binding_saved_performance_unavailable")
         # Only a server-owned history link attests a stored policy. Arbitrary
         # request Score and manually imported history cannot grant themselves
         # a larger resource budget.
@@ -856,8 +874,6 @@ class ProductPipelineEffects:
         if not snapshot_colors and catalog is None:
             raise CandidateHostError("unknown_color_catalog")
         colors = deepcopy(snapshot_colors) if snapshot_colors else render_color_map_for_catalog(catalog_id)
-        seed = request.get("render_seed")
-        seed = new_render_seed() if seed is None else seed
         composition_seed = request.get("composition_seed")
         options = deepcopy(self.manifest["render"]["options"])
         height = options["canvas"]["height"]
@@ -870,15 +886,15 @@ class ProductPipelineEffects:
                    "operational_budget": policy["operational_budget"], "clip": self.manifest["render"]["clip"]}
         if work and work.get("pipeline_variation_id"):
             from .saved_work import saved_work
-            linked = VariationAuthorityStore(db.engine).read_linked_history(work.get("user_id") or owner, work["id"])
-            if linked is None:
+            context_bytes = linked_context()
+            if context_bytes is None:
                 raise CandidateHostError("linked_history_context_unavailable")
             history = {**work, "score": score}
             overrides = {"render_seed": seed, "composition_seed": composition_seed,
                          "wild": request.get("wild", False), "svg_profile": request.get("svg_profile", "display"),
                          "catalog_id": catalog_id, "color_map": colors,
                          "canvas_aspect_id": canvas, "canvas_height": height}
-            answer = saved_work({"action": "render_request", "bytes": linked.usable_context_bytes.decode("utf-8"),
+            answer = saved_work({"action": "render_request", "bytes": context_bytes.decode("utf-8"),
                                  "history": history, "overrides": overrides})
             if answer.get("outcome") != "ok":
                 raise CandidateHostError("linked_history_context_unavailable")
@@ -887,6 +903,57 @@ class ProductPipelineEffects:
             payload["hard_policy"] = policy["hard_policy"]
             payload["operational_budget"] = policy["operational_budget"]
             options = payload["request"]["options"]
+        return SavedRenderInput(payload=payload, options=options, policy=policy, four_limits=four_limits,
+                                limits_source=limits_source, canvas=canvas, entry=entry, catalog_id=catalog_id,
+                                catalog=catalog, colors=colors, snapshot_colors=snapshot_colors, seed=seed,
+                                composition_seed=composition_seed)
+
+    def onpu(self, owner: str, work: dict, linked_context) -> bytes:
+        """The Onpu (音譜) of a saved work: the core's answer, the Onpu JSON or `{"error": …}`.
+
+        The input is the one a redraw of the work takes (`saved_render_input`)
+        with the work's DDL and its language. A work without a performance
+        seed keeps none: no seed is made for it (PLAN §10.1).
+        """
+        onpu_from_work = getattr(self.binding, "onpu_from_work", None)
+        if onpu_from_work is None:
+            raise CandidateHostError("binding_onpu_unavailable")
+        request = {"score": work["score"], "svg_profile": "display",
+                   "catalog_id": work.get("catalog_id") or work.get("render_color_catalog_id"),
+                   "render_seed": work.get("render_seed"), "composition_seed": work.get("composition_seed"),
+                   "wild": bool(work.get("render_wild"))}
+        built = self.saved_render_input(owner, request, work, work.get("render_seed"), linked_context)
+        payload = {**built.payload, "ddl": work.get("ddl")}
+        if work.get("instruction_lang_resolved") in ("ja", "en"):
+            payload["language"] = work["instruction_lang_resolved"]
+        return onpu_from_work(_bytes(payload))
+
+    def replay(self, owner: str, request: dict, work: dict | None) -> dict:
+        """Perform raw compact Score; the route has already authorized work access."""
+        from . import db
+        from .api_core.common import _build_number
+        from .api_core.rendering import (
+            _render_warnings, _SRGB_COLOR_PROFILE,
+            _generated_svg_limit_bytes, _generated_svg_refusal, _svg_limit_binding_unavailable,
+        )
+        from .render_engines import new_render_seed
+        from .api_core.state import _render_capacity
+        from .layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
+
+        if self.binding.render_saved is None:
+            raise CandidateHostError("binding_saved_performance_unavailable")
+        seed = request.get("render_seed")
+        seed = new_render_seed() if seed is None else seed
+
+        def linked_context() -> bytes | None:
+            linked = VariationAuthorityStore(db.engine).read_linked_history(work.get("user_id") or owner, work["id"])
+            return None if linked is None else linked.usable_context_bytes
+
+        built = self.saved_render_input(owner, request, work, seed, linked_context)
+        score = request["score"]
+        payload, options, colors, snapshot_colors = built.payload, built.options, built.colors, built.snapshot_colors
+        catalog_id, catalog, canvas, entry = built.catalog_id, built.catalog, built.canvas, built.entry
+        four_limits, limits_source, composition_seed = built.four_limits, built.limits_source, built.composition_seed
         with _render_capacity(owner):
             render_saved = getattr(self.binding, "render_saved_with_svg_limit", None)
             if not callable(render_saved):

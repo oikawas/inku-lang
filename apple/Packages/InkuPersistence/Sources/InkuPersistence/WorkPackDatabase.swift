@@ -241,6 +241,11 @@ extension InkuDatabase {
     static let renderHostColumns: Set<String> = ["render_platform", "render_build_number"]
 
     public func exportWorkPack(ids: [String], to destination: URL, host: String, appVersion: String, build: Int) throws {
+        try exportWorkPack(ids: ids, to: destination, host: host, appVersion: appVersion, build: build, byteLimit: 256 * 1024 * 1024)
+    }
+
+    /// `byteLimit` is the pack's size cap; a test passes a small one to make the export fail partway.
+    func exportWorkPack(ids: [String], to destination: URL, host: String, appVersion: String, build: Int, byteLimit: Int) throws {
         try queue.read { db in
             var works: [String] = [], nodes: [String] = [], edges: [String] = [], annotations: [String] = [], colophons: [String] = []
             var seen = Set<String>()
@@ -284,13 +289,18 @@ extension InkuDatabase {
             var counts = ["history": works.count, "lineage_node": nodes.count, "lineage_edge": edges.count, "annotation": annotations.count, "colophon": colophons.count]
             if !refinements.isEmpty { counts["refinement"] = refinements.count }
             let header: [String: Any] = ["kind": "header", "exported_at": Int64(Date().timeIntervalSince1970 * 1000), "producer": ["host": host, "app_version": appVersion, "build": build, "schema_version": Self.currentSchemaVersion], "counts": counts]
-            guard FileManager.default.createFile(atPath: destination.path, contents: nil) else { throw WorkPackError.invalid("cannot create file") }
-            let output = try FileHandle(forWritingTo: destination)
-            defer { try? output.close() }
+            // Write a temporary file beside the destination and put it in place only when complete: a failed
+            // export that replaces an existing pack leaves that pack as it was.
+            let fileManager = FileManager.default
+            let temporary = destination.deletingLastPathComponent()
+                .appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
+            guard fileManager.createFile(atPath: temporary.path, contents: nil) else { throw WorkPackError.invalid("cannot create file") }
+            let output: FileHandle
+            do { output = try FileHandle(forWritingTo: temporary) } catch { try? fileManager.removeItem(at: temporary); throw error }
             var written = 0
             func write(_ data: Data) throws {
                 written += data.count + 1
-                guard written <= 256 * 1024 * 1024 else { throw WorkPackError.tooLarge }
+                guard written <= byteLimit else { throw WorkPackError.tooLarge }
                 try output.write(contentsOf: data); try output.write(contentsOf: Data([10]))
             }
             func writeRecord(_ kind: String, _ record: [String: Any]) throws {
@@ -344,7 +354,17 @@ extension InkuDatabase {
                     guard let line = try refinementLine(id) else { throw WorkPackError.invalid("missing refinement") }
                     try write(line)
                 }
-            } catch { try? FileManager.default.removeItem(at: destination); throw error }
+                try output.close()
+                if fileManager.fileExists(atPath: destination.path) {
+                    _ = try fileManager.replaceItemAt(destination, withItemAt: temporary)
+                } else {
+                    try fileManager.moveItem(at: temporary, to: destination)
+                }
+            } catch {
+                try? output.close()
+                try? fileManager.removeItem(at: temporary)
+                throw error
+            }
         }
     }
 }

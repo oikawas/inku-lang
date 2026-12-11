@@ -49,6 +49,11 @@
 //! slow pad voice take the soft keys (`keys.soft`: w02's watercolor
 //! back-and-forth, w08's gouache); the paper grain is brown noise in
 //! 250–2500 Hz, 6 dB quieter.
+//!
+//! w08 changed again on 2026-12-12 (S3b, the parent's ruling 3): its held
+//! pad (`form.min_layers.sustain`) had notes at 0 and L/2 and a window
+//! between them, so it never sounded; the note held over the window's head
+//! now enters there (`form.window_entered`).
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -92,7 +97,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "2113b18f417f4d2068d6222b4313b715347835477053fb19608597efa8375bdf",
+        "b979f9ce1b0a9a1cfced20a900c926b88b75210336391b37f964b92577e16b36",
     ),
     (
         "w09",

@@ -1,8 +1,8 @@
 //! Material → Onpu with the S2a, S2b, S2c and S2d rules.
 
 use inku_onpu::{
-    DecimalSeed, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, Notch, ONPU_ENGINE_VERSION,
-    ONPU_SCHEMA, Onpu, OnpuDiagnostic, Provenance, Space, Tuning,
+    DecimalSeed, Event, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, Notch,
+    ONPU_ENGINE_VERSION, ONPU_SCHEMA, Onpu, OnpuDiagnostic, Provenance, Space, Tuning,
 };
 
 use crate::digest::material_digest;
@@ -42,6 +42,49 @@ pub const MINIMUM_COPY_GAP: f64 = 12_000.0;
 /// `round/4` of a period later (on a beat for a beat-grid figure), so no two
 /// copies are the same.
 #[must_use]
+/// `form.window` (S3b, the parent's ruling 3): a layer none of whose notes
+/// starts inside its window would never sound (the synthesizer starts only
+/// the notes inside the window; w08's held pad had notes at 0 and L/2 and a
+/// window between them). Its note sounding at the window's head (else the
+/// last to start before it) enters at the head instead, as long as it had
+/// left to sound and at most the window's length; the notes outside go.
+/// The layer then holds that one note a loop (`cycles_per_loop` 1), so it
+/// stays the same one loop later. Returns whether the layer changed.
+pub fn enter_window(layer: &mut Layer, length: u64) -> bool {
+    let [enter, leave] = layer.window;
+    let span = (leave + length - enter) % length;
+    if span == 0
+        || layer.events.is_empty()
+        || layer.procedural.is_some()
+        || layer.role == LayerRole::Rest
+        || layer
+            .events
+            .iter()
+            .any(|event| (event.at + length - enter) % length < span)
+    {
+        return false;
+    }
+    // How long before the head each note starts (0 < before ≤ L).
+    let before = |at: u64| (enter + length - at) % length;
+    let Some(note) = layer
+        .events
+        .iter()
+        .min_by_key(|event| (before(event.at), event.at))
+        .cloned()
+    else {
+        return false;
+    };
+    let left = note.dur.saturating_sub(before(note.at));
+    let dur = if left > 0 { left } else { note.dur }.min(span);
+    layer.events = vec![Event {
+        at: enter,
+        dur: dur.max(1),
+        ..note
+    }];
+    layer.cycles_per_loop = 1;
+    true
+}
+
 pub fn octave_copy(context: &RuleContext, pattern: &Pattern, round: u32) -> Pattern {
     let mut copy = pattern.clone();
     copy.rule = "form.min_layers.octave".into();
@@ -667,6 +710,7 @@ pub fn onpu_from_material(
     let fade = u32::try_from(u64::from(cycle.beat_samples) * 2).unwrap_or(u32::MAX);
     let mut layers: Vec<Layer> = Vec::new();
     let mut owners: Vec<Option<u32>> = Vec::new();
+    let mut entered: Vec<String> = Vec::new();
     for (index, part) in kept.into_iter().enumerate() {
         let window = windows[index];
         let owner = own_of(index);
@@ -691,9 +735,23 @@ pub fn onpu_from_material(
             {
                 build::place_braam(&context, base, &mut layer);
             }
+            if enter_window(&mut layer, length) {
+                entered.push(format!(
+                    "{}:{}",
+                    layer.origin.rule,
+                    layer.origin.instruction_index.unwrap_or(0)
+                ));
+            }
             layers.push(layer);
             owners.push(owner);
         }
+    }
+    if !entered.is_empty() {
+        diagnostics.push(OnpuDiagnostic {
+            code: "form.window_entered".into(),
+            layer: None,
+            detail: entered.join(","),
+        });
     }
     // rel.cutting: b's notes end at a's onsets where a sounds.
     for (a, target) in relation_to("cutting") {

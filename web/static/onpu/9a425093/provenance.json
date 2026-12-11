@@ -1,5 +1,5 @@
 {
-  "source_sha256": "cfbb5ca67e8764d84958ae125ce69d200261d15b07c33aa2b1363925635636c8",
+  "source_sha256": "9a4250936617b78875efbf95232257e34731fb061cfa19985f612dbf5eeba86f",
   "source_files": 50,
   "source_paths": [
     "core/crates/inku-onpu",

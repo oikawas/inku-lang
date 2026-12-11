@@ -1,8 +1,8 @@
 //! S3b's voice assignment, after the author's first listening (S5: "the
 //! tones sound like sine waves only", "white noise and sine waves tire the
 //! ear"): over the twelve frozen materials, no figure is played by a voice
-//! slow to rise, held pads are bowed strings, and the paper grain is low,
-//! coloured noise.
+//! slow to rise, held pads are bowed strings, the paper grain is low,
+//! coloured noise, and no layer of notes stays silent in its window.
 
 use inku_onpu::{LayerRole, Procedural, VoiceAlgorithm, voices_asset};
 use inku_onpu_compose::{OnpuMaterial, mapping_asset, onpu_from_material};
@@ -35,7 +35,23 @@ fn figures_take_quick_voices_and_the_ground_is_soft() {
     for text in MATERIALS {
         let material: OnpuMaterial = serde_json::from_str(text).unwrap();
         let onpu = onpu_from_material(&material).unwrap();
+        let length = onpu.cycle.length_samples;
         for layer in &onpu.layers {
+            // Every layer of notes sounds in its window (the parent's ruling 3:
+            // w08's held pad had no note starting inside it).
+            if layer.role != LayerRole::Rest && layer.procedural.is_none() {
+                let [enter, leave] = layer.window;
+                let span = (leave + length - enter) % length;
+                assert!(
+                    span == 0
+                        || layer
+                            .events
+                            .iter()
+                            .any(|event| (event.at + length - enter) % length < span),
+                    "{} never sounds",
+                    layer.origin.rule
+                );
+            }
             if matches!(layer.role, LayerRole::Ostinato | LayerRole::Pulse) {
                 assert!(
                     !slow.contains(&&layer.voice_id),

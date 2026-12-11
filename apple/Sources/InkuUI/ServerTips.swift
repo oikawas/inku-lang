@@ -18,8 +18,10 @@ public enum ServerTips {
         "settingsDescriptionMeterJapaneseHelp",
     ]
 
-    /// The action is shared, while storage, service ownership or sharing is local.
+    /// The action is shared, while storage, service ownership, sharing or where a link opens is local.
+    /// The macOS rail's help opens in the default browser, not in a new tab of the Web (author, 2026-12-11).
     private static let adaptedKeys: [String: String] = [
+        "tooltipAppRailHelp": "使い方をブラウザで開く",
         "tooltipSketchToggle": "写生層が書いた文章を表示します。開閉の状態はこのMacに保存されます。",
         "settingsModelsHint": "このアプリに登録するAIサービスのモデルと接続情報を管理します。",
         "settingsModelSecurityNote": "APIキーはKeychainに保存され、画面には再表示されません。",

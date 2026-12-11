@@ -38,9 +38,10 @@ struct AppRailView: View {
                 }
                 // AppRail.svelte:174-181: the user help, between the tooltips switch and the settings, opened in the
                 // default browser in the display language. macOS only: the iPad and iPhone rails have no help yet.
+                // The bubble says the browser, not the Web's new tab (ServerTips.adaptedKeys).
                 #if os(macOS)
                 railButton(display.webCopy("railHelpLabel", "使い方"),
-                           help: display.tooltip("使い方を新しいタブで開く", serverKey: "tooltipAppRailHelp"),
+                           help: display.tooltip("使い方をブラウザで開く", serverKey: "tooltipAppRailHelp"),
                            active: false) {
                     UserHelp.open(language: display.preferences.language)
                 } icon: {

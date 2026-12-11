@@ -109,14 +109,27 @@ def _plan(session, owner, pack):
     work_ids = [record["key"] for record in records if record["kind"] == "history"]
     node_ids = {record["key"] for record in records if record["kind"] == "lineage_node"}
     node_ids.update(record["identity"]["parent"] for record in records if record["kind"] == "lineage_edge")
-    node_query = session.query(LineageNodeRow.id, LineageNodeRow.root_node_id).filter(LineageNodeRow.user_id == owner)
-    roots = {node_id: root or node_id for node_id, root in _by_ids(node_query, LineageNodeRow.id, node_ids)}
+    node_query = session.query(LineageNodeRow.id, LineageNodeRow.root_node_id, LineageNodeRow.state).filter(
+        LineageNodeRow.user_id == owner)
+    roots, tombstones = {}, []
+    for node_id, root, state in _by_ids(node_query, LineageNodeRow.id, node_ids):
+        roots[node_id] = root or node_id
+        if state == "tombstone":
+            tombstones.append(node_id)
     edge_query = session.query(LineageEdgeRow.child_node_id, LineageEdgeRow.parent_node_id)
     parents = dict(_by_ids(edge_query.filter(LineageEdgeRow.user_id == owner), LineageEdgeRow.child_node_id, roots))
+    work_query = session.query(HistoryRow.id, HistoryRow.trashed).filter(HistoryRow.user_id == owner)
+    existing_works, trashed = [], []
+    for work_id, in_trash in _by_ids(work_query, HistoryRow.id, work_ids):
+        existing_works.append(work_id)
+        if in_trash:
+            trashed.append(work_id)
+    # A permanent deletion leaves the work's node as a tombstone under the same
+    # ID; the core brings such a work back, and counts the trashed ones apart.
     answer = json.loads(pipeline_workpack_plan(json.dumps({
         "action": "plan", "counts": counts, "records": records,
-        "existing": {"works": [key for key, scope in _owners(session, HistoryRow, work_ids).items() if scope == owner],
-                     "node_roots": roots, "parents": parents},
+        "existing": {"works": existing_works, "node_roots": roots, "parents": parents,
+                     "tombstones": tombstones, "trashed": trashed},
     }).encode()))
     if answer["outcome"] != "ok":
         raise ValueError(f"Invalid work pack: {answer.get('detail') or answer.get('code', 'invalid')}")
@@ -128,7 +141,8 @@ def plan_workpack(session_factory, owner, pack):
     with session_factory() as session:
         plan, rows = _plan(session, owner, pack)
     return {
-        "works": len(plan["works"]), "skipped": plan["skipped"], "nodes": len(plan["node_roots"]),
+        "works": len(plan["works"]), "skipped": plan["skipped"], "skipped_trashed": plan["skipped_trashed"],
+        "nodes": len(plan["node_roots"]),
         **{key: len(plan[key]) for key in ("edges", "annotations", "colophons", "refinements")},
         "titles": [rows["history", key]["input"][:100] for key in plan["works"][:5]],
     }
@@ -161,16 +175,43 @@ def import_workpack(session_factory, owner, pack):
             node = rows["lineage_node", key]
             values = {name: node.get(name) for name in _NODE_FIELDS}
             values["root_node_id"] = root
-            session.add(LineageNodeRow(user_id=owner, **values))
+            # The core never names a live stored node, so a stored row here is a
+            # tombstone, written back as the pack's live node.
+            stored = session.get(LineageNodeRow, key)
+            if stored is None:
+                session.add(LineageNodeRow(user_id=owner, **values))
+            else:
+                for name, value in values.items():
+                    setattr(stored, name, value)
         session.flush()
         for key in plan["edges"]:
             edge = rows["lineage_edge", key]
             session.add(LineageEdgeRow(user_id=owner, **{name: edge[name] for name in _EDGE_FIELDS}))
+        # A permanent deletion emptied the metadata of the edges it touched; the
+        # lineage itself stays as stored.
+        for key in plan["restored_edges"]:
+            edge = rows["lineage_edge", key]
+            session.query(LineageEdgeRow).filter(
+                LineageEdgeRow.user_id == owner,
+                LineageEdgeRow.parent_node_id == edge["parent_node_id"],
+                LineageEdgeRow.child_node_id == edge["child_node_id"],
+            ).update({LineageEdgeRow.metadata_json: edge["metadata_json"]}, synchronize_session=False)
+        fields = ("id", "target_node_id", "branch_snapshot_json", "model", "at", "language", "body",
+                  "warnings_json", "fact_sheet_json")
         for key in plan["colophons"]:
             colophon = dict(rows["colophon", key])
             colophon.pop("kind")
             colophon["branch_snapshot_json"] = colophon.pop("branch_snapshot")
-            fields = ("id", "target_node_id", "branch_snapshot_json", "model", "at", "language", "body",
-                      "warnings_json", "fact_sheet_json")
-            session.add(OkugakiRow(user_id=owner, **{name: colophon[name] for name in fields}))
+            values = {name: colophon[name] for name in fields}
+            stored = session.get(OkugakiRow, key)
+            if stored is None:
+                session.add(OkugakiRow(user_id=owner, **values))
+            elif stored.user_id == owner and stored.target_node_id == values["target_node_id"]:
+                # A colophon kept on a revived tombstone is overwritten.
+                for name, value in values.items():
+                    setattr(stored, name, value)
+            else:
+                # The same ID on another node is a collision, as before: the
+                # whole import fails and rolls back.
+                raise ValueError("Work pack colophon IDs conflict with existing colophons")
     return plan["works"], thumbs

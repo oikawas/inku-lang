@@ -81,6 +81,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -3568,6 +3569,7 @@ private fun cameraStatusText(state: CameraCaptureState): String? = when (state) 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DrawPanel(
     state: InkuUiState,
@@ -3645,10 +3647,16 @@ private fun DrawPanel(
                         Text(if (interpretationOpen) S.interpretationHide else S.interpretationToggle)
                     }
                     if (interpretationOpen) {
-                    Row(
+                    // Web `DdlViewer` (`flex-wrap`, the label's `margin-right:auto`) and
+                    // Swift's phone `WrappingHStack`: the heading on the left and its
+                    // actions at the right end of one line, or, when the line is too
+                    // narrow for both, the actions together on the next line, still at
+                    // the right end, and no word cut short.
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         DdlHeading(
                             InstructionLanguages.ofDdl(
@@ -3658,9 +3666,15 @@ private fun DrawPanel(
                                 uiLang = state.uiLanguage.code,
                             ),
                         )
-                        Spacer(Modifier.weight(1f))
-                        if (state.ddlNewAvailable()) DdlNewEntry(state, viewModel)
-                        DdlActionRow(state, viewModel)
+                        // A weighted item is placed on a line by its minimum intrinsic
+                        // width, which for these words is one character. Taking the
+                        // maximum one keeps the actions off a line they would not fit
+                        // whole; the weight then gives them the rest of their line.
+                        DdlActionRow(
+                            state,
+                            viewModel,
+                            Modifier.weight(1f).width(IntrinsicSize.Max),
+                        )
                     }
                     if (state.saijikiOpen) {
                         SaijikiPanel(state, viewModel)
@@ -8659,9 +8673,19 @@ private fun DdlNewEntry(state: InkuUiState, viewModel: InkuViewModel) {
     }
 }
 
+/**
+ * The instructions' heading's actions, kept together at the right end of
+ * whatever room [modifier] gives them. Not a full-width row of its own: one
+ * would always push the actions under the heading.
+ */
 @Composable
-private fun DdlActionRow(state: InkuUiState, viewModel: InkuViewModel) {
-    WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
+private fun DdlActionRow(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM, Alignment.End),
+    ) {
+        if (state.ddlNewAvailable()) DdlNewEntry(state, viewModel)
         MiniPill(S.saijiki, selected = state.saijikiOpen, onClick = viewModel::toggleSaijiki)
     }
 }

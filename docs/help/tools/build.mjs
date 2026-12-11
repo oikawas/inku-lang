@@ -14,7 +14,9 @@
 // Body text names a screen word by its i18n key, {{ui:web:<key>}}, and the build writes the word
 // the app shows in that language as a framed chip, <span class="ui">; a key that is missing, or
 // whose value is not a plain string, stops the build, and so does a chip written inside 「」 or
-// ** (the chip is the mark; a second mark around it is not written). {{capture:<screen>}} on a line of its own becomes the screen's picture when the
+// ** (the chip is the mark; a second mark around it is not written). {{ui:"<words>"}} is the same
+// chip with the words written out: for a screen word no Web i18n key holds (a page that core
+// serves, a provider's name, the seal on a card) and for the platform-neutral shared/ sections. {{capture:<screen>}} on a line of its own becomes the screen's picture when the
 // ledger has it, and nothing when it does not. The picture is a link to #<screen>, an overlay that
 // help.css shows with :target over a dark backdrop at the picture's own size; the backdrop and the
 // close button link back to the picture, and the browser's Back closes it too; the ledger's alt is
@@ -353,8 +355,15 @@ function renderInlineText(raw, ctx, where) {
 	checkUiWrapping(raw, where);
 	const values = [];
 	let s = raw.replace(/\{\{([^{}]*)\}\}/g, (all, body) => {
+		const literal = body.match(/^ui:"(.*)"$/);
+		if (literal) {
+			const words = literal[1];
+			if (!words.trim() || words !== words.trim() || /["`\n]/.test(words)) fail(where, `${all}: the words of {{ui:"<words>"}} are one line without " or \`, and without spaces at either end`);
+			values.push(words);
+			return `${values.length - 1}`;
+		}
 		const m = body.match(/^ui:([a-z]+):([^{}]+)$/);
-		if (!m) fail(where, `${all} is not a supported placeholder here ({{ui:<platform>:<key>}} inline, {{capture:<screen>}} on its own line)`);
+		if (!m) fail(where, `${all} is not a supported placeholder here ({{ui:<platform>:<key>}} or {{ui:"<words>"}} inline, {{capture:<screen>}} on its own line)`);
 		values.push(ctx.ui(m[1], m[2], where));
 		return `${values.length - 1}`;
 	});

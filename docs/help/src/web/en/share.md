@@ -17,6 +17,6 @@ With the UI mode set to {{ui:web:uiModeSimple}}, the button in the same place is
 1. Press {{ui:web:settingsButton}} in the rail on the left.
 2. In the list on the left of the settings, under {{ui:web:settingsTabExport}}, press {{ui:web:settingsTabFileSaving}}.
 3. Press {{ui:web:settingsExportNavCard}} at the top.
-4. {{ui:web:settingsCardSeal}} chooses whether the card carries the inku seal. {{ui:web:settingsCardIncludeTitle}}, {{ui:web:settingsCardIncludeDate}} and {{ui:web:settingsCardIncludeModel}} are chosen here too.
+4. {{ui:web:settingsCardSeal}} chooses whether the card carries the {{ui:"inku"}} seal. {{ui:web:settingsCardIncludeTitle}}, {{ui:web:settingsCardIncludeDate}} and {{ui:web:settingsCardIncludeModel}} are chosen here too.
 
 {{capture:settings-share-card}}

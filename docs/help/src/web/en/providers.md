@@ -9,8 +9,8 @@ To paint with your ChatGPT plan, add the two lines of "[To paint with ChatGPT, a
 1. Press {{ui:web:settingsButton}} in the rail on the left.
 2. In the list on the left of the settings, press {{ui:web:settingsNavChatgpt}}, then press {{ui:web:chatgptSignIn}}.
 3. ChatGPT's sign-in opens in a new browser tab. Sign in and agree to the use.
-4. When **ChatGPT authorization completed** appears, close that tab and return to the inku tab. Once it says **Connected**, the connection is done.
-5. Press {{ui:web:chatgptOpenModelSettings}} and choose **ChatGPT** in the list.
+4. When {{ui:"ChatGPT authorization completed"}} appears, close that tab and return to the inku tab. Once it says {{ui:"Connected"}}, the connection is done.
+5. Press {{ui:web:chatgptOpenModelSettings}} and choose {{ui:web:chatgptPlanLabel}} in the list.
 6. Press {{ui:web:settingsModelSelectModels}}. In the window that opens, press {{ui:web:settingsModelFetchModels}}.
 7. Check the models you will paint with and press {{ui:web:profileSaveButton}}.
 

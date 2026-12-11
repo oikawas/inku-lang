@@ -9,8 +9,8 @@ ChatGPT のプランで描くには、セットアップの「[ChatGPT で描く
 1. 左のレールの{{ui:web:settingsButton}}を押す。
 2. 設定の左の並びで{{ui:web:settingsNavChatgpt}}を押し、{{ui:web:chatgptSignIn}}を押す。
 3. ブラウザの新しいタブに ChatGPT のサインインの画面が開く。サインインして、利用に同意する。
-4. 「ChatGPTの認証が完了しました」と出たら、そのタブを閉じて inku のタブへ戻る。「接続済み」と出れば、接続は済んでいる。
-5. {{ui:web:chatgptOpenModelSettings}}を押し、一覧の「ChatGPT」を選ぶ。
+4. {{ui:"ChatGPTの認証が完了しました"}}と出たら、そのタブを閉じて inku のタブへ戻る。{{ui:"接続済み"}}と出れば、接続は済んでいる。
+5. {{ui:web:chatgptOpenModelSettings}}を押し、一覧の{{ui:web:chatgptPlanLabel}}を選ぶ。
 6. {{ui:web:settingsModelSelectModels}}を押す。開いた窓で{{ui:web:settingsModelFetchModels}}を押す。
 7. 描くのに使うモデルにチェックを付けて、{{ui:web:profileSaveButton}}を押す。
 

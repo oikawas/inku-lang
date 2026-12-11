@@ -17,6 +17,6 @@ UI モードが{{ui:web:uiModeSimple}}のときは、同じ場所のボタンが
 1. 左のレールの{{ui:web:settingsButton}}を押す。
 2. 設定の左の並びの{{ui:web:settingsTabExport}}にある{{ui:web:settingsTabFileSaving}}を押す。
 3. 上の{{ui:web:settingsExportNavCard}}を押す。
-4. {{ui:web:settingsCardSeal}}で、カードに「inku」の刻印を入れるかを選ぶ。{{ui:web:settingsCardIncludeTitle}}{{ui:web:settingsCardIncludeDate}}{{ui:web:settingsCardIncludeModel}}も、ここで選ぶ。
+4. {{ui:web:settingsCardSeal}}で、カードに{{ui:"inku"}}の刻印を入れるかを選ぶ。{{ui:web:settingsCardIncludeTitle}}{{ui:web:settingsCardIncludeDate}}{{ui:web:settingsCardIncludeModel}}も、ここで選ぶ。
 
 {{capture:settings-share-card}}

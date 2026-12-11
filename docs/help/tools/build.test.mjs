@@ -503,3 +503,27 @@ test('the logo is the app rail\'s rail-logo-inku, read from the app at build tim
 		assert.ok(html.includes(`<svg class="hero-logo" viewBox="0 0 22 22" aria-hidden="true" focusable="false">${shape}</svg>`), file);
 	}
 });
+
+test('{{ui:"<words>"}} is the same chip with the words written out, for words no Web key holds and for shared/', () => {
+	assert.match(section('## s\n\n{{ui:"接続済み"}}と出る。').html, /<p><span class="ui">接続済み<\/span>と出る。<\/p>/);
+	assert.match(section('## s\n\nPress {{ui:"A & <B>"}} and {{ui:web:settingsButton}}.').html, /Press <span class="ui">A &amp; &lt;B&gt;<\/span> and <span class="ui">設定<\/span>\./);
+	for (const [text, pattern] of [
+		['「{{ui:"接続済み"}}」と出る。', /a screen word is shown as a chip/],
+		['When **{{ui:"Connected"}}** appears', /a screen word is shown as a chip/],
+		['{{ui:""}}', /the words of \{\{ui:"<words>"\}\}/],
+		['{{ui:" Connected"}}', /the words of \{\{ui:"<words>"\}\}/],
+		['{{ui:"a"b"}}', /the words of \{\{ui:"<words>"\}\}/],
+		['{{ui:Connected}}', /not a supported placeholder/]
+	])
+		assert.throws(() => section(`## s\n\n${text}`), (e) => e instanceof HelpError && pattern.test(e.message), text);
+	// shared/ sections are written for every platform, so they name no platform's key.
+	const shared = mdFiles().filter((f) => f.includes(`${path.sep}shared${path.sep}`));
+	assert.ok(shared.length > 0);
+	for (const file of shared) assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /\{\{ui:[a-z]+:/, file);
+	// Every source file has as many chips in Japanese as in English.
+	const chips = (file) => (fs.readFileSync(file, 'utf8').match(/\{\{ui:/g) || []).length;
+	for (const file of mdFiles().filter((f) => f.includes(`${path.sep}ja${path.sep}`))) {
+		const en = file.replace(`${path.sep}ja${path.sep}`, `${path.sep}en${path.sep}`);
+		assert.equal(chips(file), chips(en), path.relative(SRC, file));
+	}
+});

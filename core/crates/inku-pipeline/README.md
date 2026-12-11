@@ -100,11 +100,20 @@ JSON bytes. Line bytes exclude the newline.
 - `workpack_plan` takes `action: "plan"`, header `counts`, and a file-ordered
   `records` array of the `kind`, `key`, and `identity` values from the reader.
   `existing` holds `works` (IDs), `node_roots` (node ID to root ID) and `parents`
-  (child ID to parent ID), limited to IDs relevant to the pack. Pass
+  (child ID to parent ID), limited to IDs relevant to the pack, all nodes
+  including tombstones. Optional `tombstones` lists the tombstone node IDs among
+  `node_roots`, and optional `trashed` lists the trashed work IDs among `works`. Pass
   `existing: {}` for file validation. On success, `works`, `edges`,
   `annotations`, `colophons` and `refinements` are ID arrays in file order, `node_roots`
   maps each imported node to its destination root, and `skipped` counts
-  skipped works. Annotation and refinement IDs are history IDs. A refinement
+  skipped works. A work whose ID is absent but whose node is a tombstone is
+  imported: its node is in `node_roots` under the stored root, so the host
+  overwrites that row as a live node; no edge is added to it. `restored_edges`
+  lists pack edges that touch such a node and match a stored edge with the same
+  parent and child; the host rewrites that stored edge's `metadata_json` from
+  the pack. `skipped_trashed` counts works skipped because their ID is in
+  `trashed`; they are also in `skipped`. A live existing node never appears in
+  `node_roots`. Annotation and refinement IDs are history IDs. A refinement
   requires a history row in the pack and is included only for an imported work.
 - `workpack_encode_line` takes `kind: "header"` with `exported_at`, `producer`
   and `counts`, or a record `kind` with `record` containing the logical fields.

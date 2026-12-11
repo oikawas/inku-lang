@@ -75,7 +75,8 @@ fn new_duplicate_and_partial_graphs_choose_records_in_file_order() {
         json!({
             "outcome":"ok","works":["work-0","work-1","work-2"],
             "node_roots":{"node-0":"node-0","node-1":"node-0","node-2":"node-0"},
-            "edges":["edge-1","edge-2"],"annotations":["work-1"],"colophons":["colophon-1"],"refinements":[],"skipped":0
+            "edges":["edge-1","edge-2"],"annotations":["work-1"],"colophons":["colophon-1"],"refinements":[],"skipped":0,
+            "skipped_trashed":0,"restored_edges":[]
         })
     );
     request["existing"] = json!({"works":["work-0","work-1","work-2"],
@@ -83,7 +84,8 @@ fn new_duplicate_and_partial_graphs_choose_records_in_file_order() {
     assert_eq!(
         decide(&request),
         json!({"outcome":"ok","works":[],"node_roots":{},
-        "edges":[],"annotations":[],"colophons":[],"refinements":[],"skipped":3})
+        "edges":[],"annotations":[],"colophons":[],"refinements":[],"skipped":3,
+        "skipped_trashed":0,"restored_edges":[]})
     );
 
     request["existing"] =
@@ -107,6 +109,74 @@ fn new_duplicate_and_partial_graphs_choose_records_in_file_order() {
     assert_eq!(result["works"], json!(["work-2"]));
     assert_eq!(result["annotations"], json!([]));
     assert_eq!(result["colophons"], json!(["colophon-1"]));
+}
+
+#[test]
+fn tombstoned_works_return_on_their_nodes_and_stored_edges() {
+    let mut request = fixture_plan();
+    request["existing"] = json!({"works":[],
+        "node_roots":{"node-0":"node-0","node-1":"node-0","node-2":"node-0"},
+        "parents":{"node-1":"node-0","node-2":"node-1"},
+        "tombstones":["node-0","node-1","node-2"]});
+    assert_eq!(
+        decide(&request),
+        json!({
+            "outcome":"ok","works":["work-0","work-1","work-2"],
+            "node_roots":{"node-0":"node-0","node-1":"node-0","node-2":"node-0"},
+            "edges":[],"annotations":["work-1"],"colophons":["colophon-1"],"refinements":[],"skipped":0,
+            "skipped_trashed":0,"restored_edges":["edge-1","edge-2"]
+        })
+    );
+
+    // A live parent stays; a new child attaches to the revived node under its stored root.
+    request["existing"] = json!({"works":["work-0"],
+        "node_roots":{"node-0":"node-0","node-1":"stored-root"},
+        "parents":{"node-1":"node-0"},"tombstones":["node-1"]});
+    let result = decide(&request);
+    assert_eq!(result["works"], json!(["work-1", "work-2"]));
+    assert_eq!(
+        result["node_roots"],
+        json!({"node-1":"stored-root","node-2":"stored-root"})
+    );
+    assert_eq!(result["edges"], json!(["edge-2"]));
+    assert_eq!(result["restored_edges"], json!(["edge-1"]));
+    assert_eq!(result["skipped"], 1);
+
+    // The stored lineage is kept: a revived node without a stored parent gets no new edge,
+    // and the stored edge to its live child gets the pack metadata back.
+    request["existing"] = json!({"works":[],
+        "node_roots":{"node-0":"node-0","node-1":"node-1","node-2":"node-1"},
+        "parents":{"node-2":"node-1"},"tombstones":["node-1"]});
+    let result = decide(&request);
+    assert_eq!(result["works"], json!(["work-1"]));
+    assert_eq!(result["edges"], json!([]));
+    assert_eq!(result["restored_edges"], json!(["edge-2"]));
+    assert_eq!(result["node_roots"], json!({"node-1":"node-1"}));
+
+    // A tombstone counts only for a node the host also reported, and never over a work id.
+    request["existing"] = json!({"works":["work-0"],"node_roots":{"node-0":"node-0"},
+        "tombstones":["node-0","node-1"]});
+    let result = decide(&request);
+    assert_eq!(result["works"], json!(["work-1", "work-2"]));
+    assert_eq!(result["restored_edges"], json!([]));
+}
+
+#[test]
+fn trashed_works_are_skipped_and_counted_by_work_id() {
+    let mut request = fixture_plan();
+    request["existing"] = json!({"works":["work-0","work-1"],
+        "node_roots":{"node-0":"node-0","node-1":"node-0"},"parents":{"node-1":"node-0"},
+        "trashed":["work-1","work-2"]});
+    let result = decide(&request);
+    assert_eq!(result["works"], json!(["work-2"]));
+    assert_eq!(result["skipped"], 2);
+    assert_eq!(result["skipped_trashed"], 1);
+    // A work skipped only by its node is not counted as trashed.
+    request["existing"] = json!({"works":[],"node_roots":{"node-1":"node-1"},
+        "trashed":["work-1"]});
+    let result = decide(&request);
+    assert_eq!(result["skipped"], 1);
+    assert_eq!(result["skipped_trashed"], 0);
 }
 
 #[test]

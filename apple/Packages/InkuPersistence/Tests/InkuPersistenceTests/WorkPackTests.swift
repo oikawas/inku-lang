@@ -182,6 +182,97 @@ final class WorkPackTests: XCTestCase {
         XCTAssertEqual(subsetResult.nodeRoots, ["node-1": "node-1", "node-2": "node-1"])
         XCTAssertEqual(subsetResult.edgeIDs, ["edge-2"])
     }
+    func testTrashedWorkIsSkippedAndCounted() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-trashed-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let db = try InkuDatabase(url: directory.appendingPathComponent("test.sqlite"))
+        let reader = try WorkPackReader(url: fixture())
+        _ = try await db.importWorkPack(reader)
+        _ = try await db.setTrashed(ids: ["work-1"], trashed: true)
+        let preview = try await db.previewWorkPack(reader)
+        XCTAssertEqual(preview.skipped, 3)
+        XCTAssertEqual(preview.skippedTrashed, 1)
+        let again = try await db.importWorkPack(reader)
+        XCTAssertEqual(again.workIDs, [])
+        XCTAssertEqual(again.skipped, 3)
+        XCTAssertEqual(again.skippedTrashed, 1)
+    }
+
+    func testPermanentlyDeletedWorkComesBackOnItsStoredLineage() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-tombstone-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // Give the edges metadata, so that a permanent deletion's emptied metadata shows.
+        var pack = Data()
+        for line in try Data(contentsOf: fixture()).split(separator: 10) {
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line)) as? [String: Any])
+            if object["kind"] as? String == "lineage_edge" { object["metadata_json"] = #"{"fixture":1}"# }
+            pack.append(try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .fragmentsAllowed]))
+            pack.append(10)
+        }
+        let file = directory.appendingPathComponent("edges.inkupack")
+        try pack.write(to: file)
+        let url = directory.appendingPathComponent("test.sqlite")
+        let db = try InkuDatabase(url: url)
+        let reader = try WorkPackReader(url: file)
+        _ = try await db.importWorkPack(reader)
+        func lineage() throws -> (nodes: [[String: String?]], edges: [[String: String]], colophons: [String]) {
+            let raw = try DatabaseQueue(path: url.path)
+            defer { try? raw.close() }
+            return try raw.read { db in
+                let nodes = try Row.fetchAll(db, sql: "SELECT id,history_id,state,root_node_id,deleted_at FROM lineage_nodes ORDER BY id").map { row in
+                    ["id": row["id"], "history_id": row["history_id"], "state": row["state"], "root": row["root_node_id"],
+                     "deleted_at": (row["deleted_at"] as Int64?).map(String.init)] as [String: String?]
+                }
+                let edges = try Row.fetchAll(db, sql: "SELECT id,parent_node_id,child_node_id,metadata_json FROM lineage_edges ORDER BY id").map { row in
+                    ["id": row["id"], "parent": row["parent_node_id"], "child": row["child_node_id"], "metadata": row["metadata_json"]] as [String: String]
+                }
+                return (nodes, edges, try String.fetchAll(db, sql: "SELECT target_node_id FROM auxiliary_colophons"))
+            }
+        }
+        let original = try lineage()
+
+        // The middle work: its node is the child of one stored edge and the parent of another, toward a live work.
+        _ = try await db.permanentlyDelete(ids: ["work-1"], requireTrashed: false)
+        XCTAssertEqual(try lineage().nodes[1]["state"], "tombstone")
+        let middle = try await db.importWorkPack(reader)
+        XCTAssertEqual(middle.workIDs, ["work-1"])
+        XCTAssertEqual(middle.skipped, 2)
+        XCTAssertEqual(middle.nodeRoots, ["node-1": "node-0"])
+        XCTAssertEqual(middle.edgeIDs, [])
+        XCTAssertEqual(middle.restoredEdgeIDs, ["edge-1", "edge-2"])
+        let middleWork = try await db.work(id: "work-1")
+        XCTAssertNotNil(middleWork)
+        XCTAssertEqual(try lineage().nodes, original.nodes)
+        XCTAssertEqual(try lineage().edges, original.edges)
+
+        _ = try await db.permanentlyDelete(ids: ["work-0", "work-1", "work-2"], requireTrashed: false)
+        let deleted = try lineage()
+        XCTAssertEqual(deleted.nodes.map { $0["state"] }, ["tombstone", "tombstone", "tombstone"])
+        XCTAssertEqual(deleted.edges.map { $0["metadata"] }, ["{}", "{}"])
+        XCTAssertEqual(deleted.colophons, ["node-2"])
+        let preview = try await db.previewWorkPack(reader)
+        XCTAssertEqual(preview.workIDs, ["work-0", "work-1", "work-2"])
+        let revived = try await db.importWorkPack(reader)
+        XCTAssertEqual(revived.workIDs, ["work-0", "work-1", "work-2"])
+        XCTAssertEqual(revived.skipped, 0)
+        XCTAssertEqual(revived.skippedTrashed, 0)
+        XCTAssertEqual(revived.edgeIDs, [])
+        XCTAssertEqual(revived.restoredEdgeIDs, ["edge-1", "edge-2"])
+        for id in revived.workIDs {
+            let work = try await db.work(id: id)
+            XCTAssertNotNil(work, id)
+        }
+        let restored = try lineage()
+        XCTAssertEqual(restored.nodes, original.nodes)
+        XCTAssertEqual(restored.edges, original.edges)
+        XCTAssertEqual(restored.colophons, ["node-2"])
+        let again = try await db.importWorkPack(reader)
+        XCTAssertEqual(again.skipped, 3)
+        XCTAssertEqual(again.skippedTrashed, 0)
+    }
+
     func testPlannerMissingParentAndCollision() throws {
         let records: [WorkPackRecordIdentity] = [
             .init(kind: "history", key: "child", identity: ["id": "child", "node_id": "c"]),

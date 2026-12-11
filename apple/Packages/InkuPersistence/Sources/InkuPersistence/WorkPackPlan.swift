@@ -11,9 +11,13 @@ struct WorkPackExisting: Encodable {
     var works: [String] = []
     var nodeRoots: [String: String] = [:]
     var parents: [String: String] = [:]
+    /// Tombstone node IDs among `nodeRoots`: their works come back on import.
+    var tombstones: [String] = []
+    /// Trashed work IDs among `works`: still skipped, but counted apart.
+    var trashed: [String] = []
 
     enum CodingKeys: String, CodingKey {
-        case works, nodeRoots = "node_roots", parents
+        case works, nodeRoots = "node_roots", parents, tombstones, trashed
     }
 }
 
@@ -24,13 +28,17 @@ public struct WorkPackDecision: Decodable, Sendable, Equatable {
     let annotationIDs: [String]
     let colophonIDs: [String]
     let refinementIDs: [String]
+    /// Pack edges whose stored twin (same parent and child) gets its metadata back.
+    let restoredEdgeIDs: [String]
     public let skipped: Int
+    /// Works in `skipped` that are in the trash.
+    public let skippedTrashed: Int
     public internal(set) var refinementContextsSkipped = 0
 
     enum CodingKeys: String, CodingKey {
         case workIDs = "works", nodeRoots = "node_roots", edgeIDs = "edges"
         case annotationIDs = "annotations", colophonIDs = "colophons", skipped
-        case refinementIDs = "refinements"
+        case refinementIDs = "refinements", restoredEdgeIDs = "restored_edges", skippedTrashed = "skipped_trashed"
     }
 }
 

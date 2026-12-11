@@ -11,7 +11,10 @@ from sqlalchemy.orm import sessionmaker
 
 from inku_server.api_core.deps import _current_user
 from inku_server.api_core.routers import history
-from inku_server.persistence.schema import Base, HistoryRow, LineageEdgeRow, LineageNodeRow, PipelineHistoryLinkRow
+from inku_server.persistence.history import HistoryPermanentDeleteWriter, HistoryTrashStateWriter
+from inku_server.persistence.schema import (
+    Base, HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow, PipelineHistoryLinkRow,
+)
 from inku_server.persistence import history_search_index
 from inku_server.persistence.variation_authority import VariationAuthorityStore
 from inku_server.pipeline_api import PipelineService, pipeline_router
@@ -99,7 +102,7 @@ def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness)
     data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()
     preview = upload(client, data, plan=True)
     assert preview.status_code == 200, preview.text
-    assert preview.json() == {"works": 3, "skipped": 0, "nodes": 3, "edges": 2,
+    assert preview.json() == {"works": 3, "skipped": 0, "skipped_trashed": 0, "nodes": 3, "edges": 2,
                               "annotations": 1, "colophons": 1, "refinements": 1,
                               "titles": ["work 0", "work 1", "work 2"]}
     with factory() as session:
@@ -295,3 +298,107 @@ def test_a_work_keeps_the_device_and_build_it_was_drawn_on(harness):
     assert pairs == stored
     blank = next(row for row in exported if row.get("kind") == "history" and row["input"] == works[2]["input"])
     assert "render_platform" not in blank and "render_build_number" not in blank
+
+
+def _pack_with_edge_metadata(change=lambda row: None):
+    """The refinement fixture with metadata on its edges, so an emptied one shows."""
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-refinement.inkupack").read_bytes().splitlines()]
+    for row in rows:
+        if row.get("kind") == "lineage_edge":
+            row["metadata_json"] = '{"fixture":1}'
+        change(row)
+    return b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+
+
+def _lineage(factory):
+    with factory() as session:
+        nodes = [(row.id, row.user_id, row.history_id, row.state, row.description_hash, row.render_hash, row.at,
+                  row.deleted_at, row.root_node_id) for row in session.query(LineageNodeRow).order_by(LineageNodeRow.id)]
+        edges = [(row.id, row.parent_node_id, row.child_node_id, row.derivation_kind, row.metadata_json, row.at)
+                 for row in session.query(LineageEdgeRow).order_by(LineageEdgeRow.id)]
+        colophons = [(row.id, row.target_node_id, row.body) for row in session.query(OkugakiRow)]
+    return nodes, edges, colophons
+
+
+def _writers(factory):
+    actor_of = lambda user_id: {"id": user_id, "permission_groups": []}  # noqa: E731
+    return (HistoryTrashStateWriter(factory, actor_of),
+            HistoryPermanentDeleteWriter(factory, actor_of, lambda: 1796000000000, lambda _session, _ids: None))
+
+
+def test_a_work_in_the_trash_is_skipped_and_counted_apart(harness):
+    """2026-12-11: a work in the trash stays out of the import, and the plan
+    says how many of the skipped works are in the trash."""
+    factory, _, client, _, _ = harness
+    data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()
+    assert upload(client, data).json()["count"] == 3
+    trash, _ = _writers(factory)
+    assert trash.trash_items("owner", ["work-1"]) == 1
+    preview = upload(client, data, plan=True).json()
+    assert (preview["works"], preview["skipped"], preview["skipped_trashed"]) == (0, 3, 1)
+    assert upload(client, data).json() == {"ids": [], "count": 0}
+    with factory() as session:
+        assert session.get(HistoryRow, "work-1").trashed == 1
+
+
+def test_a_permanently_deleted_work_comes_back_on_its_stored_lineage(harness):
+    """2026-12-11: a permanent deletion keeps the work's node as a tombstone
+    under the same ID. Importing the pack again brings the work back on that
+    node, live, and the stored edges get their metadata back."""
+    factory, _, client, _, _ = harness
+    data = _pack_with_edge_metadata()
+    assert upload(client, data).json()["count"] == 3
+    original = _lineage(factory)
+    _, delete = _writers(factory)
+
+    # The middle work: its node is the child of one stored edge and the parent of another.
+    assert delete.delete_items("owner", ["work-1"]) == 1
+    nodes, edges, _ = _lineage(factory)
+    assert nodes[1][3] == "tombstone" and nodes[1][2] is None
+    assert [edge[4] for edge in edges] == ["{}", "{}"]
+    preview = upload(client, data, plan=True).json()
+    assert (preview["works"], preview["skipped"], preview["skipped_trashed"]) == (1, 2, 0)
+    assert (preview["nodes"], preview["edges"]) == (1, 0)
+    assert upload(client, data).json() == {"ids": ["work-1"], "count": 1}
+    assert _lineage(factory) == original
+
+    assert delete.delete_items("owner", ["work-0", "work-1", "work-2"]) == 3
+    nodes, edges, colophons = _lineage(factory)
+    assert [node[3] for node in nodes] == ["tombstone"] * 3
+    assert [edge[4] for edge in edges] == ["{}", "{}"]
+    assert colophons == original[2]
+    preview = upload(client, data, plan=True).json()
+    assert (preview["works"], preview["skipped"], preview["skipped_trashed"]) == (3, 0, 0)
+    assert (preview["nodes"], preview["edges"], preview["colophons"]) == (3, 0, 1)
+    assert upload(client, data).json() == {"ids": ["work-0", "work-1", "work-2"], "count": 3}
+    assert _lineage(factory) == original
+    with factory() as session:
+        assert session.query(HistoryRow).count() == 3
+        assert [link.history_id for link in session.query(PipelineHistoryLinkRow)] == ["work-1"]
+    again = upload(client, data, plan=True).json()
+    assert (again["works"], again["skipped"], again["skipped_trashed"]) == (0, 3, 0)
+
+
+def test_a_kept_colophon_is_overwritten_only_on_its_own_node(harness):
+    """A colophon outlives a permanent deletion. Brought back on the same node
+    it is overwritten; the same ID on another node fails the whole import."""
+    factory, _, client, _, _ = harness
+    assert upload(client, _pack_with_edge_metadata()).json()["count"] == 3
+    _, delete = _writers(factory)
+    assert delete.delete_items("owner", ["work-0", "work-1", "work-2"]) == 3
+    deleted = _lineage(factory)
+
+    def elsewhere(row):
+        if row.get("kind") == "colophon":
+            row["target_node_id"], row["body"] = "node-1", "moved"
+    response = upload(client, _pack_with_edge_metadata(elsewhere))
+    assert response.status_code == 422, response.text
+    assert _lineage(factory) == deleted
+    with factory() as session:
+        assert session.query(HistoryRow).count() == 0
+
+    def rewritten(row):
+        if row.get("kind") == "colophon":
+            row["body"] = "rewritten"
+    assert upload(client, _pack_with_edge_metadata(rewritten)).json()["count"] == 3
+    assert _lineage(factory)[2] == [("colophon-1", "node-2", "rewritten")]

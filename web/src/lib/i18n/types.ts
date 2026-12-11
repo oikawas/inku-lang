@@ -1388,7 +1388,8 @@ export interface LangPack {
 	historyLibraryTitle: string;
 	historyWorkPackImport: string;
 	historyWorkPackPreview: string;
-	historyWorkPackCounts: (works: number, skipped: number, refinements: number) => string;
+	historyWorkPackCounts: (works: number, present: number, refinements: number) => string;
+	historyWorkPackTrashed: (count: number) => string;
 	historyWorkPackAccept: string;
 	historyWorkPackClose: string;
 	historyLibraryReturn: string;

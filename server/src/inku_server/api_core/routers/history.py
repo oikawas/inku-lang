@@ -87,6 +87,7 @@ def api_history_export_workpack(body: WorkPackExportBody, actor: dict = Depends(
 class WorkPackPlanResponse(BaseModel):
     works: int = Field(description="Number of works the import would add.")
     skipped: int = Field(description="Number of works in the pack that the import would skip.")
+    skipped_trashed: int = Field(description="Number of the skipped works that are in the caller's trash. They are counted in skipped as well.")
     nodes: int = Field(description="Number of lineage nodes the import would add.")
     edges: int = Field(description="Number of lineage edges, the links from a parent node to a child node, that the import would add.")
     annotations: int = Field(description="Number of notes on works that the import would add.")

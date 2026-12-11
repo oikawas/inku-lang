@@ -4,7 +4,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
 
-	type Plan = { works: number; skipped: number; refinements: number; titles: string[] };
+	type Plan = { works: number; skipped: number; skipped_trashed: number; refinements: number; titles: string[] };
 	let { disabled, apiFetch, describeApiError, onImported }: {
 		disabled: boolean;
 		apiFetch: ApiFetch;
@@ -74,7 +74,8 @@
 	<button class="ghost-btn has-icon" type="button" disabled={disabled || busy} onclick={() => input.click()}><InkuIcon name="lib-import-pack" />{t().historyWorkPackImport}</button>
 	{#if plan}
 		<section class="workpack-preview" aria-label={t().historyWorkPackPreview}>
-			<p>{t().historyWorkPackCounts(plan.works, plan.skipped, plan.refinements)}</p>
+			<p>{t().historyWorkPackCounts(plan.works, plan.skipped - plan.skipped_trashed, plan.refinements)}</p>
+			{#if plan.skipped_trashed > 0}<p>{t().historyWorkPackTrashed(plan.skipped_trashed)}</p>{/if}
 			{#if plan.titles.length}
 				<ul>{#each plan.titles as title}<li>{title}</li>{/each}</ul>
 			{/if}

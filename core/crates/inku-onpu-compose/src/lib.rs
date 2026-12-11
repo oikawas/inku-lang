@@ -16,6 +16,7 @@ pub mod material;
 pub mod rules;
 pub mod select;
 pub mod tables;
+pub mod techniques;
 
 use inku_onpu::Onpu;
 use serde_json::json;

@@ -1,0 +1,139 @@
+//! Sequenced scales (PLAN §7.3): a machine's sequence played through the
+//! chosen scale (`tech.sequenced_scales`), layered voices
+//! (`tech.layered_vocal`) and a step up in key (`tech.step_modulation`).
+
+use inku_onpu::{Cycle, LayerRole, TonicShift};
+
+use crate::form::SEAM_MARGIN;
+use crate::material::MaterialInstruction;
+use crate::rules::motif::euclid;
+use crate::rules::{MotifBase, Note, Pattern, RuleContext};
+
+/// Onsets of the sequence in eight pulses (E(5, 8), scaled to the bar).
+pub const SEQUENCE_ONSETS_IN_EIGHT: u64 = 5;
+/// The degrees the sequence climbs through, without a grid's rows.
+pub const SEQUENCE_SPAN: u64 = 5;
+/// The key change rises by the scale's first step, at most this much
+/// (1/100 cents; a whole tone).
+pub const MAXIMUM_SHIFT_CENTS_X100: i32 = 20_000;
+/// The key change starts this many bars before the swell's peak.
+pub const SHIFT_LEAD_BARS: u64 = 4;
+
+/// `tech.sequenced_scales`: eighths on the Euclidean rhythm E(5, 8) of each
+/// bar (scaled to the bar), two bars a period: the first bar climbs the
+/// scale step by step from an octave below the centre, the second comes
+/// back. A grid's rows set how many steps it climbs (2 to 5). The voice is
+/// the square lead when a computer drew, else the metallophone.
+#[must_use]
+pub fn sequenced_scales(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+    voice: &str,
+) -> Pattern {
+    let period_bars = context.grid_period_bars(2);
+    let pulses = context.beats_per_bar * 2;
+    let onsets = (pulses * SEQUENCE_ONSETS_IN_EIGHT).div_ceil(8).max(1);
+    let span = match (instruction.layout.as_deref(), instruction.rows) {
+        (Some("grid"), Some(rows)) => u64::from(rows).clamp(2, 5),
+        _ => SEQUENCE_SPAN,
+    };
+    let tick = context.beat_samples as f64 / 2.0;
+    let low = base.center - context.degrees;
+    let strength = f64::from(base.intensity_milli);
+    let mut notes = Vec::new();
+    for bar in 0..period_bars {
+        let onsets_of_bar = (0..pulses).filter(|&pulse| euclid(onsets, pulses, pulse));
+        for (step, pulse) in onsets_of_bar.enumerate() {
+            let step = step as u64;
+            let up = (step % span) as i32;
+            let degree = if bar % 2 == 0 {
+                up
+            } else {
+                span as i32 - 1 - up
+            };
+            notes.push(Note {
+                at: (bar * pulses + pulse) as f64 * tick,
+                dur: tick,
+                degree: low + degree,
+                detune_cents_x100: 0,
+                velocity_milli: strength * if step == 0 { 0.4 } else { 0.3 },
+                mark: None,
+            });
+        }
+    }
+    Pattern {
+        rule: "tech.sequenced_scales".into(),
+        role: LayerRole::Pulse,
+        voice_id: voice.into(),
+        cycles: context.grid_cycles(period_bars),
+        grid: true,
+        notes,
+        motion: None,
+    }
+}
+
+/// `tech.layered_vocal`: the presence's voice (one voice or a choir) holding
+/// the 1st, 3rd and 5th steps at the centre through each four bars.
+#[must_use]
+pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Pattern {
+    let period_bars = context.grid_period_bars(4);
+    let period = (period_bars * context.bar_samples()) as f64;
+    Pattern {
+        rule: "tech.layered_vocal".into(),
+        role: LayerRole::Vocal,
+        voice_id: voice.into(),
+        cycles: context.grid_cycles(period_bars),
+        grid: true,
+        notes: [0, 2, 4]
+            .map(|step| Note {
+                at: 0.0,
+                dur: period * 0.9,
+                degree: base.center + step,
+                detune_cents_x100: 0,
+                velocity_milli: f64::from(base.intensity_milli) * 0.35,
+                mark: None,
+            })
+            .to_vec(),
+        motion: None,
+    }
+}
+
+/// `tech.step_modulation`: once a loop, the tonic rises by the scale's first
+/// step (at most a whole tone) [`SHIFT_LEAD_BARS`] before the swell's peak
+/// (0.66 L for jo-ha-kyu, 0.5 L for the circle), gliding over a bar, and
+/// returns at the last bar a layer may sound in (0.9 L), where only the
+/// ground sounds; the ground's held note keeps its pitch throughout. `None`
+/// when the scale has one degree or the loop has no room.
+#[must_use]
+pub fn step_modulation(
+    context: &RuleContext,
+    cycle: &Cycle,
+    kind: &str,
+) -> Option<Vec<TonicShift>> {
+    let cents = (*context.scale_cents_x100.get(1)?).min(MAXIMUM_SHIFT_CENTS_X100);
+    let bars = u64::from(cycle.bars);
+    let first = (SEAM_MARGIN * bars as f64).ceil() as u64;
+    let last = ((1.0 - SEAM_MARGIN) * bars as f64).floor() as u64;
+    let peak = if kind == "jo_ha_kyu" { 0.66 } else { 0.5 };
+    let up = ((peak * bars as f64).round() as u64)
+        .saturating_sub(SHIFT_LEAD_BARS)
+        .max(first);
+    if cents <= 0 || up >= last {
+        return None;
+    }
+    let bar = context.bar_samples();
+    let ramp = u32::try_from(bar).unwrap_or(u32::MAX);
+    Some(vec![
+        TonicShift {
+            at: up * bar,
+            cents_x100: cents,
+            ramp_samples: ramp,
+        },
+        TonicShift {
+            at: last * bar,
+            cents_x100: 0,
+            ramp_samples: ramp,
+        },
+    ])
+}

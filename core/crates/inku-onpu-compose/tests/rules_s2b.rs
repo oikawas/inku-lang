@@ -228,12 +228,18 @@ fn t_map_2_colour_moves_pitch_only() {
     }
 }
 
-/// T-MAP-2, the ground: the space moves; the tuning, the layers' rules and
-/// voices and the pitches each layer plays stay. The ground's absorption is
-/// also a term of the phase-loop weight (PLAN §7.4), so the technique weights
-/// move, and with them the tempo, the loop's bars and the windows (for w05,
-/// paper → washi changes the tempo); the notes then repeat a different
-/// number of times, but on the same pitches.
+/// A layer's rule, voice, role and the pitches it plays.
+type OwnLayer = (String, String, LayerRole, BTreeSet<(i16, i32)>);
+
+/// T-MAP-2, the ground: the space moves; the tuning, and the rules, voices
+/// and pitches of the instruction's own layers stay. The ground's absorption
+/// is also a term of the phase-loop weight (PLAN §7.4), so the technique
+/// weights move, and with them the tempo, the loop's bars and the windows
+/// (for w05, paper → washi changes the tempo); the notes then repeat a
+/// different number of times, but on the same pitches. Since S2c the weights
+/// also choose the techniques' rules: washi strengthens the phase loops
+/// (§7.1), so `tech.phase_loops` adds its loops, and `form.min_layers`,
+/// which fills up to four layers, adds fewer. Those two are compared apart.
 #[test]
 fn t_map_2_ground_moves_the_space() {
     let material = base(W05);
@@ -245,36 +251,51 @@ fn t_map_2_ground_moves_the_space() {
     let after = compose(&washi);
     let differences = differences(&before, &after);
     assert!(differences.iter().any(|path| path.starts_with("space.")));
-    for path in &differences {
-        assert!(
-            !path.starts_with("tuning.")
-                && !path.ends_with(".voice_id")
-                && !path.ends_with(".rule")
-                && !path.ends_with(".role")
-                && path != "layers.len",
-            "{path}"
-        );
-    }
-    let pitches = |onpu: &Onpu| -> Vec<BTreeSet<(i16, i32)>> {
+    assert!(differences.iter().all(|path| !path.starts_with("tuning.")));
+    // The instruction's own layers and the ground, in order.
+    let own = |onpu: &Onpu| -> Vec<OwnLayer> {
         onpu.layers
             .iter()
+            .filter(|layer| {
+                !layer.origin.rule.starts_with("tech.")
+                    && !layer.origin.rule.starts_with("form.min_layers")
+            })
             .map(|layer| {
-                layer
-                    .events
-                    .iter()
-                    .map(|event| (event.degree, event.detune_cents_x100))
-                    .collect()
+                (
+                    layer.origin.rule.clone(),
+                    layer.voice_id.clone(),
+                    layer.role,
+                    layer
+                        .events
+                        .iter()
+                        .map(|event| (event.degree, event.detune_cents_x100))
+                        .collect(),
+                )
             })
             .collect()
     };
-    assert_eq!(pitches(&before), pitches(&after));
+    assert_eq!(own(&before), own(&after));
+    let techniques = |onpu: &Onpu| -> BTreeSet<String> {
+        onpu.layers
+            .iter()
+            .filter(|layer| layer.origin.rule.starts_with("tech."))
+            .map(|layer| layer.origin.rule.clone())
+            .collect()
+    };
+    let added: Vec<String> = techniques(&after)
+        .difference(&techniques(&before))
+        .cloned()
+        .collect();
+    assert_eq!(added, vec!["tech.phase_loops".to_owned()]);
+    assert!(techniques(&before).is_subset(&techniques(&after)));
     assert_eq!(before.space.ground, "paper");
     assert_eq!(after.space.ground, "washi");
     assert!(after.space.reverb_send_milli > before.space.reverb_send_milli);
 }
 
 /// T-MAP-2, the processes and the surface add layers; the layers there were
-/// keep their notes.
+/// keep their notes (but those `form.min_layers` adds to reach four layers,
+/// which the added layers make fewer).
 #[test]
 fn t_map_2_added_layers_keep_the_others() {
     let material = base(W05);
@@ -298,7 +319,7 @@ fn t_map_2_added_layers_keep_the_others() {
             "{rule}"
         );
         for (key, events) in &old {
-            if key.0 != "form.min_layers.octave" {
+            if !key.0.starts_with("form.min_layers") {
                 assert_eq!(new.get(key), Some(events), "{rule}: {key:?}");
             }
         }

@@ -35,7 +35,7 @@
 //! | `editor_text_limits` | work-title and composition-thesis character limits |
 //! | `sketch_states` | recorded sketch state identifiers, including legacy states |
 //! | `migrate_ddl_v2_export` | migrate a portable export and return its result and both journal entries |
-//! | `png_stamp_capture_date` | a PNG (`png_base64`) with its generation date (`epoch_ms`, `utc_offset_minutes`) written as `eXIf` and `tEXt` "Creation Time" chunks after IHDR |
+//! | `png_stamp_capture_date` | a PNG (`png_base64`) with its generation date (`epoch_ms`, `utc_offset_minutes`) written as `eXIf` and `tEXt` "Creation Time" chunks after IHDR; when the chunks right after IHDR are that pair as the core writes it (by shape, not date), the new pair replaces it, so the same date gives the same bytes |
 //! | `image_exif_facts` | the shooting facts (`taken_at`, `make`, `model`, `lens`, `f_number`, `exposure_time`, `iso`, `focal_length`; `facts` null when none) of a JPEG, PNG (`eXIf`) or TIFF given as `image_base64`; the GPS directory is never opened |
 //! | `image_provenance_lines` | the note parts of those `facts`: `first` (capture time) and `second` (camera, `f/`, shutter, `ISO`, `mm`); the host adds its file name label and joins with " · " |
 //! | `color_catalogs` | all catalogs, renames, swatches and render color maps |

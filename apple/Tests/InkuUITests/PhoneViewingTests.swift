@@ -1,4 +1,5 @@
 import Foundation
+import InkuHost
 import InkuPersistence
 import XCTest
 @testable import InkuUI
@@ -61,9 +62,13 @@ import XCTest
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = AppModel(databaseURL: folder.appendingPathComponent("works.sqlite"))
         await app.initialize()
+        let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
+                                        models: [ProviderModelSettings(id: "m")])
+        try await app.updateHostSettings(HostSettings(providers: [provider]))
+        try await app.selectSharedDrawingModel("check:m")
         app.seedText = "42"
         let drawn = await app.drawNewDDL("place one red circle at center.")
-        XCTAssertTrue(drawn)
+        XCTAssertTrue(drawn, app.errorText ?? "")
         let work = try XCTUnwrap(app.selectedWork)
         await app.library.toggleStar(work)
         let storedStarred = try await app.auxiliaryDatabase().work(id: work.id)

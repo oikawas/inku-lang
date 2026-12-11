@@ -1,0 +1,106 @@
+//! Reading an Onpu into the synthesizer: what it refuses, and the loudness
+//! bound it computes (ADOPTION S3a: the loudness comes from the score).
+
+mod common;
+
+use common::{SEAMS, WORKS, WORST, onpu, render};
+use inku_onpu::{Synth, SynthStats};
+
+/// Another schema, engine version or voices table is refused with its own
+/// code (the Web finds an old cache by these).
+#[test]
+fn the_synthesizer_refuses_another_schema_engine_or_voices_table() {
+    let code = |change: fn(&mut inku_onpu::Onpu)| {
+        let mut value = onpu("w01");
+        change(&mut value);
+        Synth::new(&value).err().map(|error| error.code)
+    };
+    assert_eq!(code(|_| {}), None);
+    assert_eq!(code(|o| o.schema = "inku.onpu.v0".into()), Some("schema"));
+    assert_eq!(code(|o| o.engine_version = 2), Some("engine_version"));
+    assert_eq!(
+        code(|o| o.provenance.voices_asset_sha256 = "0".repeat(64)),
+        Some("voices_asset")
+    );
+}
+
+/// An Onpu outside the limits the synthesizer relies on is refused.
+#[test]
+fn the_synthesizer_refuses_an_onpu_outside_its_limits() {
+    let invalid = |change: fn(&mut inku_onpu::Onpu)| {
+        let mut value = onpu("seam_hits");
+        change(&mut value);
+        Synth::new(&value).err().map(|error| error.code)
+    };
+    let refused = Some("invalid");
+    // The swell must end where it starts (the seam).
+    assert_eq!(invalid(|o| o.swell[0].gain_milli = 900), refused);
+    assert_eq!(
+        invalid(|o| o.layers[2].events[0].at = o.cycle.length_samples),
+        refused
+    );
+    assert_eq!(
+        invalid(|o| o.layers[2].voice_id = "no.such.voice".into()),
+        refused
+    );
+    // No layer is louder than 0 dB.
+    assert_eq!(invalid(|o| o.layers[2].gain_cdb = 100), refused);
+    assert_eq!(invalid(|o| o.cycle.bars += 1), refused);
+    // The last key change returns to the tonic.
+    assert_eq!(invalid(|o| o.tonic_shifts[1].cents_x100 = 100), refused);
+}
+
+/// T-CLIP-1 with the loudness bound: over a whole turn and the seam into
+/// the next, the dry mix never passes the bound read from the score, the
+/// soft limiter never bends a sample, and the output stays within ±1. No
+/// second is silent (below -60 dBFS): the ground drone sounds throughout,
+/// even when notes steal voices (w03 steals hundreds).
+#[test]
+fn t_clip_1_the_score_bound_holds_and_the_limiter_stays_out() {
+    let names: Vec<&str> = WORKS
+        .iter()
+        .chain(SEAMS.iter())
+        .copied()
+        .chain([WORST])
+        .collect();
+    let results: Vec<(&str, f64, SynthStats, u64)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = names
+            .iter()
+            .map(|name| {
+                scope.spawn(move || {
+                    let mut synth = Synth::new(&onpu(name)).unwrap();
+                    let frames = synth.cycle_length() as usize + 12 * 48_000;
+                    let pcm = render(&mut synth, frames, 4800);
+                    let peak = pcm
+                        .iter()
+                        .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+                    assert_eq!(peak, synth.stats().peak_output, "{name}");
+                    for (second, frames) in pcm.chunks(2 * 48_000).enumerate() {
+                        let loudest = frames.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
+                        assert!(loudest > 1e-3, "{name}: second {second} is silent");
+                    }
+                    (
+                        *name,
+                        synth.loudness().dry_bound,
+                        synth.stats(),
+                        synth.cycle_length(),
+                    )
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect()
+    });
+    for (name, bound, stats, _) in results {
+        assert!(
+            f64::from(stats.peak_dry) <= bound * (1.0 + 1e-6),
+            "{name}: dry {} above the bound {bound}",
+            stats.peak_dry
+        );
+        assert_eq!(stats.limited_samples, 0, "{name}");
+        assert!(stats.peak_output <= 1.0, "{name}");
+        assert!(stats.peak_output > 0.01, "{name} is nearly silent");
+    }
+}

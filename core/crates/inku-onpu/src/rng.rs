@@ -9,7 +9,7 @@
 
 /// SplitMix64 (Steele, Lea and Flood 2014; the constants of Vigna's
 /// reference `splitmix64.c`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SplitMix64 {
     state: u64,
 }

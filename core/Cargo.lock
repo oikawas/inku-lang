@@ -839,6 +839,7 @@ dependencies = [
  "libm",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -852,6 +853,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "inku-onpu-wasm"
+version = "0.1.0"
+dependencies = [
+ "inku-onpu",
+ "serde_json",
 ]
 
 [[package]]

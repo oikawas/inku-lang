@@ -14,6 +14,11 @@ use serde_json::Value;
 
 pub const VOICES_SCHEMA: &str = "inku.onpu.voices.v1";
 pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.json");
+/// The SHA-256 of [`VOICES_ASSET_BYTES`]. The synthesizer refuses an Onpu
+/// made with another table (an old cache); this crate has no SHA-256, so
+/// `inku-onpu-compose`'s tests check the value against the bytes.
+pub const VOICES_ASSET_SHA256: &str =
+    "3af2a1375b13772481dffd5c9318ba061941a53335c6620b9e9c61d2e82c452e";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 

@@ -344,3 +344,62 @@ def test_saved_lock_digest_is_sent_in_document_format(monkeypatch):
     assert request["document"]["macro_locks"][0]["digest"] == "sha256:" + "a" * 64
     assert lock["digest"] == "a" * 64
     assert request["definitions"] == [{"id": "saved"}]
+
+
+def test_line_animation_passes_the_frames_the_pixel_limit_allows(monkeypatch):
+    import json
+    import inku_render
+
+    sent = []
+
+    def refuse(payload):
+        request = json.loads(payload)
+        sent.append(request)
+        if "max_frames" not in request:
+            return json.dumps({"frames": [{"svg": "red"}], "matches_saved_svg": True, "outcome": "complete"}).encode()
+        return json.dumps({"error": "too_many_frames", "message": "the animation has 65 frames, more than max_frames 31"}).encode()
+
+    def no_raster(*_args, **_kwargs):
+        raise AssertionError("a refused animation is not rasterized")
+
+    monkeypatch.setattr(inku_render, "pipeline_line_animation", refuse)
+    monkeypatch.setattr(animation_export, "svg_to_png", no_raster)
+    request = {"options": {"canvas": {"width": 1000, "height": 1000}}}
+    for replay, expected in (("restart", 31), ("once", 31), ("reverse", 16)):
+        with pytest.raises(ValueError) as error:
+            animation_export.build_layer_animation(request, output_format="apng", replay=replay, resolution="4k")
+        # The answer the pixel check after drawing gives.
+        assert str(error.value) == "this resolution and replay setting produce too many frames"
+        assert sent.pop()["max_frames"] == expected
+    # Without a canvas the request goes as before, without the field, and is drawn.
+    with pytest.raises(AssertionError, match="not rasterized"):
+        animation_export.build_layer_animation({}, output_format="apng", resolution="4k")
+    assert "max_frames" not in sent.pop()
+
+
+def test_line_animation_frame_limit_never_refuses_what_the_check_after_drawing_accepts():
+    """The core refuses only what the pixel check after drawing refuses."""
+    import json
+    import inku_render
+
+    from inku_analysis.rasterizer import svg_to_png
+
+    formats = json.loads(inku_render.pipeline_canvas_registry())["registry"]["formats"]
+    assert formats
+    for entry in formats:
+        canvas_height = 1000
+        canvas_width = round(canvas_height * entry["width_units"] / entry["height_units"])
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{canvas_width}" height="{canvas_height}"/>'
+        request = {"options": {"canvas": {"width": canvas_width, "height": canvas_height}}}
+        for height in (64, 333, 1080, 2160):
+            width = Image.open(BytesIO(svg_to_png(svg, height=height))).width
+            for replay in ("restart", "reverse"):
+                max_frames = animation_export._layer_max_frames(request, height, replay)
+
+                def encoded(frames: int) -> int:
+                    return 2 * frames if replay == "reverse" else frames + 1
+
+                assert width * height * encoded(max_frames + 1) > animation_export.MAX_ENCODED_PIXELS, (entry["id"], height, replay)
+                if width == height * canvas_width // canvas_height:
+                    assert width * height * encoded(max_frames) <= animation_export.MAX_ENCODED_PIXELS
+    assert animation_export._layer_max_frames({"options": {"canvas": {"width": 12000, "height": 1000}}}, 12000, "restart") == 1

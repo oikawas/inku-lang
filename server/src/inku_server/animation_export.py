@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from io import BytesIO
 from typing import Literal
 
@@ -22,6 +23,7 @@ TRANSITION_STEPS = {"1k": 6, "4k": 4, "8k": 2}
 # against compose's 4 GB; 150 million peaks at about 2.4 GB (11-28 review D7,
 # author ruling). macOS keeps its own 600 million (ExportService.swift).
 MAX_ENCODED_PIXELS = 150_000_000
+_TOO_MANY_LAYER_FRAMES = "this resolution and replay setting produce too many frames"
 
 
 def _fit_frame(svg: str, width: int, height: int) -> Image.Image:
@@ -169,6 +171,37 @@ def build_animation(
             frame.close()
 
 
+def _layer_max_frames(request: dict, height: int, replay: LayerReplay) -> int | None:
+    """The most core frames whose encoded pixels can stay within the limit.
+
+    The check after drawing takes the width of the first frame's PNG at
+    ``height``. That PNG is the core's last frame: the canvas (width by height
+    in ``options.canvas``), widened by the DDL panel when it is shown. The
+    rasterizer rounds the SVG's size to whole pixels and scales it to
+    ``height``, rounding the width up, so ``height * floor(w) / ceil(h)``
+    rounded down is never wider than that PNG. A narrower width allows at least
+    as many frames, so the core refuses only an animation the check after
+    drawing would refuse; the check stays for the rest (S2, 12-11).
+    """
+    canvas = (request.get("options") or {}).get("canvas") or {}
+    try:
+        canvas_width = math.floor(float(canvas["width"]))
+        canvas_height = math.ceil(float(canvas["height"]))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if canvas_width < 1 or canvas_height < 1:
+        return None
+    width = max(1, height * canvas_width // canvas_height)
+    encoded = MAX_ENCODED_PIXELS // (width * height)
+    # The encoded frames are the core's frames and the completed picture shown
+    # first (F + 1), and on reverse the way back without its two ends (2F).
+    frames = encoded // 2 if replay == "reverse" else encoded - 1
+    # The core takes a positive count. Every animation has at least one frame
+    # and so at least two encoded ones; when even those do not fit, one frame
+    # still lets the check after drawing give the same refusal as before.
+    return max(1, frames)
+
+
 def build_layer_animation(
     request: dict,
     *,
@@ -188,7 +221,13 @@ def build_layer_animation(
         raise ValueError("animation height must be between 64 and 12000 pixels")
 
     request = {**request, "font_family": FONT_FAMILY, "font_files": [str(FONT_PATH)]}
+    max_frames = _layer_max_frames(request, height, replay)
+    if max_frames is not None:
+        request["max_frames"] = max_frames
     result = json.loads(inku_render.pipeline_line_animation(json.dumps(request, ensure_ascii=False).encode()))
+    if result.get("error") == "too_many_frames":
+        # Refused before drawing, with the answer the check below would give.
+        raise ValueError(_TOO_MANY_LAYER_FRAMES)
     if result.get("error"):
         raise ValueError(str(result["error"]))
     states = [frame["svg"] for frame in result.get("frames", [])]
@@ -201,7 +240,7 @@ def build_layer_animation(
     encoded_frame_count = len(states) + (len(states) - 2 if replay == "reverse" else 0)
     if width * height * encoded_frame_count > MAX_ENCODED_PIXELS:
         first_png.close()
-        raise ValueError("this resolution and replay setting produce too many frames")
+        raise ValueError(_TOO_MANY_LAYER_FRAMES)
 
     first_frame = Image.new("RGBA", (width, height), "white")
     first_frame.alpha_composite(

@@ -2334,6 +2334,72 @@ def test_history_animation_export_uses_saved_work_for_one_work(auth_context, mon
         db.delete_items(user["id"], [item_id])
 
 
+def test_history_line_animation_over_the_pixel_limit_is_refused_before_the_core_draws(auth_context, monkeypatch):
+    """A 65-frame work at 4k (32 encoded frames fit) gets today's refusal without drawing a frame."""
+    import inku_render
+    from inku_server import animation_export
+
+    headers, user, _group = auth_context
+    response = client.post(
+        "/api/history",
+        json={
+            "input": "line animation over the pixel limit",
+            "ddl": "\n".join(["Place a circle."] * 64),
+            "instruction_lang_resolved": "en",
+            "score": {"instructions": []},
+            "svg": '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"/>',
+            "render_seed": 5,
+            "composition_seed": 17,
+            "render_canvas_aspect_id": "square",
+            "at": 1_700_000_300_000,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200
+    item_id = response.json()["id"]
+    calls: list[tuple[dict, dict]] = []
+    core = inku_render.pipeline_line_animation
+
+    def recorded(payload):
+        answer = core(payload)
+        calls.append((json.loads(payload), json.loads(answer)))
+        return answer
+
+    rasterized: list[int] = []
+    raster = animation_export.svg_to_png
+
+    def counted(svg, **options):
+        rasterized.append(options["height"])
+        return raster(svg, **options)
+
+    monkeypatch.setattr(inku_render, "pipeline_line_animation", recorded)
+    monkeypatch.setattr(animation_export, "svg_to_png", counted)
+    body = {"ids": [item_id], "format": "apng", "show_ddl": False, "replay": "restart",
+            "hold_seconds": 0.3, "resolution": "4k"}
+    try:
+        refused = client.post("/api/history/export-animation", json=body, headers=headers)
+        [(request, answer)] = calls
+        assert request["max_frames"] == 31
+        # The core answers from the frame count, before its frame loop draws.
+        assert answer == {"error": "too_many_frames", "message": "the animation has 65 frames, more than max_frames 31"}
+        assert rasterized == []
+        assert refused.status_code == 400
+        assert refused.json() == {"detail": "this resolution and replay setting produce too many frames"}
+
+        # Today's path: every frame drawn, the first PNG made, then the same answer.
+        calls.clear()
+        monkeypatch.setattr(animation_export, "_layer_max_frames", lambda *_args: None)
+        drawn = client.post("/api/history/export-animation", json=body, headers=headers)
+        [(request, answer)] = calls
+        assert "max_frames" not in request
+        assert len(answer["frames"]) == 65
+        assert rasterized == [2160]
+        assert (drawn.status_code, drawn.headers.get("content-type"), drawn.content) == (
+            refused.status_code, refused.headers.get("content-type"), refused.content)
+    finally:
+        db.delete_items(user["id"], [item_id])
+
+
 def test_output_save_settings_are_admin_only(tmp_path):
     suffix = uuid.uuid4().hex[:8]
     group = db.add_user_group(f"output-save-{suffix}")

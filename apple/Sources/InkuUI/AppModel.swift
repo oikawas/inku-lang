@@ -378,6 +378,11 @@ public final class AppModel {
     }
     public var developerModeEnabled: Bool { ProviderObservationPolicy.developerModeEnabled }
 
+    func savedOnpu(workID: String) async throws -> Data {
+        guard developerModeEnabled, !isBusy, let host else { throw HostError("onpu_unavailable") }
+        return try await host.onpu(workID: workID, drawingLimits: settings.drawingLimits)
+    }
+
     func pluginCalls(source: String, workID: String? = nil) async -> [PluginCall] {
         guard let bootstrap else { return [] }
         let language = instructionLanguage(for: source)

@@ -125,6 +125,7 @@ public struct ContentView: View {
     @State private var workPackImporting = false
     @State private var workPackRevision = 0
     @State private var workPackResult: String?
+    @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -145,6 +146,10 @@ public struct ContentView: View {
                 Button(model.display.localized("閉じる")) { workPackResult = nil }
             } message: { Text(workPackResult ?? "") }
             .environment(\.inkuDrawingMotion, model.display.preferences.showDrawingMotion)
+            .environment(ui)
+            .onChange(of: onpuVisibleWorkID) { _, id in ui.followOnpu(workID: id) }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { ui.cutOnpu() } }
+            .onDisappear { ui.cutOnpu() }
     }
 
     private var mainBody: some View {
@@ -187,6 +192,7 @@ public struct ContentView: View {
             }
         }
         .onChange(of: model.restorationRevision) { _, revision in
+            ui.cutOnpu()
             libraryPreview.close()
             automation.invalidateWorkObservationsAfterRestore()
             batchWorkspace.showHistory()
@@ -522,6 +528,13 @@ public struct ContentView: View {
         return workspaceWork
     }
     private var hasSavedWork: Bool { (ui.libraryOpen || workTarget?.id != model.previewWork?.id) && workTarget?.trashed == false }
+    private var onpuVisibleWorkID: String? {
+        guard model.developerModeEnabled, !ui.settingsOpen, !presentation, dialog == nil else { return nil }
+        if ui.libraryOpen {
+            return libraryPreview.work.flatMap { $0.trashed ? nil : $0.id }
+        }
+        return ui.workspaceTab == "artwork" && hasSavedWork ? workTarget?.id : nil
+    }
     private var canCopyImage: Bool { canUseWork && workTarget?.svg.isEmpty == false }
     private var canPresentWork: Bool { canReadWork && workTarget?.svg.isEmpty == false }
     private var canExport: Bool {
@@ -544,7 +557,12 @@ public struct ContentView: View {
         if canExport { enabled.insert(.export) }
         if canCopyImage { enabled.insert(.copyImage) }
         if canPresentWork { enabled.insert(.presentation) }
-        return InkuCommandContext(enabledActions: enabled, perform: performCommand)
+        let listening = ui.onpuWorkID != nil && ui.onpuWorkID == onpuVisibleWorkID
+        if !ui.onpuStopping && (listening || (canUseWork && canReadWork && onpuVisibleWorkID != nil)) {
+            enabled.insert(.listen)
+        }
+        return InkuCommandContext(enabledActions: enabled, showsOnpu: model.developerModeEnabled,
+                                  onpuPlaying: listening, perform: performCommand)
     }
     private func performCommand(_ action: InkuCommandAction) {
         guard commandContext.isEnabled(action) else { return }
@@ -564,6 +582,10 @@ public struct ContentView: View {
         case .export: Task { await openExport() }
         case .copyImage: if let work = workTarget { Task { await model.copyImage(work: work) } }
         case .presentation: if threeDimensionalShown { ui.toggleCanvasFullScreen() } else { Task { await preparePresentation() } }
+        case .listen:
+            if let work = workTarget, onpuVisibleWorkID == work.id {
+                ui.listen(to: work, model: model, canStart: canUseWork && canReadWork)
+            }
         }
     }
 

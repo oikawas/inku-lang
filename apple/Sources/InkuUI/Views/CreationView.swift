@@ -642,6 +642,10 @@ struct CreationView: View {
     @ViewBuilder private var phoneWorkMenu: some View {
         if let work = workspaceWork {
             Section {
+                if model.developerModeEnabled && display.visible("work_tools") {
+                    OnpuListenButton(model: model, ui: ui, work: work, saved: hasSavedWorkspaceWork,
+                                     disabled: controlsDisabled || browsingDisabled, inMenu: true)
+                }
                 if workspaceWork != nil && Ddl3DInstallation.available {
                     Toggle(isOn: $ui.canvasThreeDimensional) { Label(display.webCopy("ddl3dMode", "2D / 3D表示"), systemImage: "cube") }
                 }
@@ -1633,7 +1637,7 @@ struct CreationView: View {
     }
 
     private func canvasControls(_ corner: CreationCanvasControls.Corner) -> some View {
-        CreationCanvasControls(model: model, corner: corner, work: workspaceWork, saved: hasSavedWorkspaceWork,
+        CreationCanvasControls(model: model, ui: ui, corner: corner, work: workspaceWork, saved: hasSavedWorkspaceWork,
                                disabled: controlsDisabled, compactCanvas: compactCanvas, browsingDisabled: browsingDisabled,
                                canInsertSaijikiWord: corner == .right && canInsertIntoBox,
                                generationInfoOpen: ui.generationInfoOpen,

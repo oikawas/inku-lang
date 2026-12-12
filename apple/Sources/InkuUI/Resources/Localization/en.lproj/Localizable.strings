@@ -1,4 +1,15 @@
 /* Native interface text only. Artwork source, names and provider responses stay verbatim. */
+"聴く" = "Listen";
+"止める" = "Stop";
+"この作品の音譜を聴く" = "Listen to this work's Onpu";
+"音譜を止める" = "Stop the Onpu";
+"聴くには、先に作品を保存してください。" = "Save the work first to listen to it.";
+"描いている間は聴けません。" = "Not while painting.";
+"ごみ箱の作品は聴けません。" = "A work in the trash cannot be listened to.";
+"音譜を用意しています…" = "Preparing the Onpu…";
+"この作品からは音譜を作れません。" = "This work cannot make an Onpu.";
+"音譜の版が変わりました。" = "The Onpu version changed.";
+"このアプリでは音を鳴らせませんでした。" = "This app could not play sound.";
 "画像の縦横比を使う" = "Use image aspect ratio";
 "作品の系譜" = "Lineage of the work";
 "作品の詳細" = "Work details";

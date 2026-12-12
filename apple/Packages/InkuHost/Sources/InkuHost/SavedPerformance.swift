@@ -77,4 +77,95 @@ enum SavedPerformance {
                                       "history": history, "overrides": overrides]))
         return try answer.requiredObject("request")
     }
+
+    /// Server ProductPipelineEffects.onpu: redraw inputs plus the saved DDL, language and Macro catalog.
+    static func onpuRequest(work: SavedWork, context: ExactJSON?, drawingLimits: [String: UInt32]?) throws -> ExactJSON {
+        guard (work.ddl?.unicodeScalars.count ?? 0) <= 100_000, work.score.utf8.count <= 16 * 1024 * 1024 else {
+            throw HostError("input_budget_exceeded")
+        }
+        let score = try ExactJSON(data: Data((work.score.isEmpty ? "{}" : work.score).utf8))
+        guard score.object != nil else { throw HostError("score_unreadable") }
+        let language = work.instructionLangResolved.flatMap { ["ja", "en"].contains($0) ? $0 : nil }
+        let catalog = work.catalogID ?? work.renderColorCatalogID ?? "default"
+        let storedColors = work.renderColorMap.flatMap { text -> ExactJSON? in
+            guard let value = try? ExactJSON(data: Data(text.utf8)), value.object?.isEmpty == false else { return nil }
+            return value
+        }
+        let canvas: String
+        if let stored = [work.renderCanvasAspectID, work.renderCanvasAspect].compactMap({ $0 }).first(where: { !$0.isEmpty }) {
+            let formats = try ExactJSON(data: InkuCore.canvasRegistry)["registry"]["formats"].array ?? []
+            canvas = formats.contains { $0["id"].string == stored } ? stored : "square"
+        } else {
+            canvas = score["canvas"]["aspect"].string ?? score["canvas"].string ?? "square"
+        }
+        let userLimits = drawingLimits.map { ExactJSON.object($0.mapValues { .number(String($0)) }) } ?? .object([:])
+        let rowLimits = work.renderLimits.flatMap { try? ExactJSON(data: Data($0.utf8)) }
+        func normalized(_ value: ExactJSON) throws -> ExactJSON {
+            try PipelineDefaults.call(.object(["action": .string("normalize_limits"), "mode": .string("round"), "settings": value]))["limits"]
+        }
+        let currentLimits = try normalized(userLimits)
+        let effectiveLimits = try rowLimits.flatMap { $0.object?.isEmpty == false ? $0 : nil }.map(normalized) ?? currentLimits
+
+        let manifest = try PipelineDefaults.call(.object(["action": .string("pipeline_manifest"), "kind": .string("ddl"),
+            "language": .string(language ?? "ja"), "canvas_format_id": .string(canvas),
+            "catalog": .object(["id": .string(storedColors == nil ? catalog : "default"), "mode": .string("fixed")]), "render_seed": .string("0"),
+            "composition_read": .bool(true), "route": .string("stages"), "reads_images": .bool(false), "limits": currentLimits]))
+        let compiler = manifest["config"]["compiler"]
+        let rendered = try PipelineDefaults.call(.object(["action": .string("render_options"),
+            "compiler_options": compiler, "color_maps": manifest["color_maps"], "render": manifest["render"]]))
+
+        var input: ExactJSON
+        if let context {
+            var redraw = work
+            redraw.score = score.text
+            redraw.renderColorMap = (storedColors ?? rendered["options"]["resolved_color_map"]).text
+            input = try coreRenderRequest(work: redraw, context: context, renderSeed: nil, wild: nil)
+            // Like Server's linked branch, consume the Score's saved policy and use row limits for the four
+            // portable fields. Older Apple records can carry the saved policy only in their saved context.
+            let policy = score["resource_policy"]
+            if policy["hard_policy"].object != nil, policy["operational_budget"].object != nil {
+                input["hard_policy"] = policy["hard_policy"]
+                input["operational_budget"] = policy["operational_budget"]
+            }
+        } else {
+            input = .object(["request": .object(["score": score, "options": rendered["options"]]),
+                "hard_policy": compiler["hard_resource_policy"], "operational_budget": compiler["operational_resource_budget"],
+                "clip": rendered["clip"]])
+        }
+        // Server applies the saved row's four effective limits to the operational
+        // budget. The hard policy remains the saved one, or the installation default.
+        for (budget, setting) in PipelineDefaults.value["limits"]["budget_mapping"].object ?? [:] {
+            if let name = setting.string { input["operational_budget"]["maximum"][budget] = effectiveLimits[name] }
+        }
+        input["request"]["options"]["canvas"] = rendered["options"]["canvas"]
+        input["request"]["options"]["canvas_aspect_id"] = rendered["options"]["canvas_aspect_id"]
+        if let stored = storedColors {
+            input["request"]["options"]["resolved_color_map"] = stored
+            input["request"]["options"]["catalog_id"] = .string(work.renderColorCatalogID ?? catalog)
+        } else {
+            input["request"]["options"]["resolved_color_map"] = rendered["options"]["resolved_color_map"]
+            input["request"]["options"]["catalog_id"] = rendered["options"]["catalog_id"]
+        }
+        // Never invent a performance seed for Onpu, even though the manifest needs one to resolve defaults.
+        for (key, seed) in [("render_seed", work.renderSeed), ("composition_seed", work.compositionSeed)] {
+            if let seed {
+                guard let exact = UInt64(seed) else { throw HostError("invalid_onpu_seed") }
+                input["request"]["options"][key] = .number(String(exact))
+            } else {
+                input["request"]["options"][key] = .null
+            }
+        }
+        input["request"]["options"]["wild"] = .bool(work.renderWild == true)
+        input["request"]["options"]["svg_profile"] = .string("display")
+        input["ddl"] = .optional(work.ddl)
+        if let language { input["language"] = .string(language) }
+        if let context {
+            for (name, value) in [("macro_definitions", context["config"]["definitions"]),
+                                  ("macro_locks", context["document"]["macro_locks"])] {
+                let objects = (value.array ?? []).filter { $0.object != nil }
+                if !objects.isEmpty { input[name] = .array(objects) }
+            }
+        }
+        return input
+    }
 }

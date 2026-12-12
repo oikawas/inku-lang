@@ -3,4 +3,4 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 exec xcrun swift run --package-path "$ROOT/apple/Packages/InkuCore" \
-    --scratch-path "$ROOT/apple/scripts/.build/swift-core-check" InkuCoreCheck
+    --scratch-path "$ROOT/apple/scripts/.build/swift-core-check" InkuCoreCheck "$ROOT/core/crates"

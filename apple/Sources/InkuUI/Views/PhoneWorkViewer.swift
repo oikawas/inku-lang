@@ -46,6 +46,7 @@ struct PhoneWorkViewer: View {
     @State private var lineageDepth: (nodeID: String, depth: LineageDepth)?
     @State private var instructionsShown = false
     @Environment(\.inkuTextScale) private var textScale
+    @Environment(WorkspaceUIState.self) private var workspace: WorkspaceUIState?
     private var display: DisplaySettings { model.display }
     private var starred: Bool { starOverride ?? model.library.works.first(where: { $0.id == work.id })?.starred ?? work.starred }
     private var permissions: PhoneViewingPermissions {
@@ -208,7 +209,8 @@ struct PhoneWorkViewer: View {
 
     /// 2026-12-09 A2: the items and their order are `PhoneViewerMenuItem.items`.
     @ViewBuilder private var menu: some View {
-        ForEach(PhoneViewerMenuItem.items(instructions: work.ddl, inTrash: isTrash), id: \.self) { item in menuItem(item) }
+        ForEach(PhoneViewerMenuItem.items(instructions: work.ddl, inTrash: isTrash,
+                                        showsOnpu: model.developerModeEnabled && workspace != nil), id: \.self) { item in menuItem(item) }
     }
 
     @ViewBuilder private func menuItem(_ item: PhoneViewerMenuItem) -> some View {
@@ -216,6 +218,11 @@ struct PhoneWorkViewer: View {
         case .instructions: Button(PhoneWorkInstructions.title(work, display: display)) { instructionsShown = true }
         // The author (12-09): a work in the trash opens its generation information too; a browsing lock still stops it.
         case .generationInformation: Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked)
+        case .listen:
+            if let workspace {
+                OnpuListenButton(model: model, ui: workspace, work: work, saved: !isTrash,
+                                 disabled: writingLocked || model.isBusy || model.isBrowsingLocked, inMenu: true)
+            }
         case .lineage:
             Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
         case .openInCreation: Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)

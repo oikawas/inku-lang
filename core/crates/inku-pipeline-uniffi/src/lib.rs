@@ -2,6 +2,8 @@
 #[cfg(feature = "display")]
 mod display;
 mod raster;
+mod onpu;
+pub use onpu::OnpuSynth;
 #[cfg(feature = "display")]
 pub use display::{
     DisplayComposite, DisplayFailure, DisplayImage, DisplayLayout, DisplayRect, DisplayRegion,
@@ -24,10 +26,14 @@ uniffi::setup_scaffolding!();
 #[derive(Debug, uniffi::Error)]
 pub enum CoreCallFailure {
     InternalInvariant,
+    InvalidOnpu { reason: String },
 }
 impl std::fmt::Display for CoreCallFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("the core call panicked")
+        match self {
+            Self::InternalInvariant => f.write_str("the core call panicked"),
+            Self::InvalidOnpu { reason } => f.write_str(reason),
+        }
     }
 }
 impl std::error::Error for CoreCallFailure {}
@@ -257,6 +263,7 @@ bytes_exports!(
     migrate_saijiki_v2,
     migrate_saijiki_v3,
     line_animation,
+    onpu_from_work,
     compile_document
 );
 

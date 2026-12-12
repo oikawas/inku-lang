@@ -890,6 +890,7 @@ version = "0.1.0"
 dependencies = [
  "inku-app-logic",
  "inku-display",
+ "inku-onpu",
  "inku-svg-raster",
  "serde",
  "serde_json",

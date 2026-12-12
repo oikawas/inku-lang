@@ -8,6 +8,9 @@ package app.inku.mobile.ui.i18n
  */
 object InkuStringsJa : InkuStrings {
     override val developerMode = "開発者モード"
+    override val developerModeRevealed = "開発者モードの設定を表示しました。"
+    override val developerModeOn = "開発者モードをオンにしました。"
+    override val developerModeOff = "開発者モードをオフにしました。"
     override val canvasListen = "聴く"
     override val canvasListenStop = "止める"
     override val tooltipCanvasListen = "この作品の音譜を聴く"

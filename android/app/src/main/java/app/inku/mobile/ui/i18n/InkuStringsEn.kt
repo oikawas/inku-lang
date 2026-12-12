@@ -15,6 +15,9 @@ package app.inku.mobile.ui.i18n
  */
 object InkuStringsEn : InkuStrings {
     override val developerMode = "Developer mode"
+    override val developerModeRevealed = "Developer mode settings are now visible."
+    override val developerModeOn = "Developer mode is on."
+    override val developerModeOff = "Developer mode is off."
     override val canvasListen = "Listen"
     override val canvasListenStop = "Stop"
     override val tooltipCanvasListen = "Listen to this work's Onpu"

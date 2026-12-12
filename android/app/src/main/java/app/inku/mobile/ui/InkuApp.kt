@@ -5343,10 +5343,34 @@ private fun LineageNodeCard(
 
 @Composable
 private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    var developerTaps by remember { mutableIntStateOf(0) }
+    var developerRevealed by remember { mutableStateOf(false) }
+    var developerNotice by remember { mutableStateOf<String?>(null) }
+    val strings = S
+    LaunchedEffect(developerNotice) {
+        if (developerNotice != null) {
+            delay(3_000)
+            developerNotice = null
+        }
+    }
     Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (state.settingsPane) {
-                SettingsPane.Home -> SettingsHomePanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Home -> SettingsHomePanel(state, viewModel, Modifier.fillMaxSize(),
+                    developerRevealed = developerRevealed, developerNotice = developerNotice,
+                    onBuildTap = {
+                        developerTaps++
+                        if (developerTaps >= 7) {
+                            developerTaps = 0
+                            developerRevealed = true
+                            developerNotice = strings.developerModeRevealed
+                        }
+                    },
+                    onDeveloperModeChange = { enabled ->
+                        developerRevealed = true
+                        viewModel.setDeveloperMode(enabled)
+                        developerNotice = if (enabled) strings.developerModeOn else strings.developerModeOff
+                    })
                 SettingsPane.DrawDefaults -> DrawDefaultsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.DrawingLog -> DrawingLogSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
@@ -5393,7 +5417,11 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
 }
 
 @Composable
-private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+private fun SettingsHomePanel(
+    state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier,
+    developerRevealed: Boolean, developerNotice: String?, onBuildTap: () -> Unit,
+    onDeveloperModeChange: (Boolean) -> Unit,
+) {
     val isEn = state.uiLanguage.isEnglish
     Column(
         modifier = modifier
@@ -5499,11 +5527,15 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawingLog) },
         )
 
+        if (developerRevealed || state.developerMode) {
+            SettingCheckRow(checked = state.developerMode, text = S.developerMode, onCheckedChange = onDeveloperModeChange)
+        }
+        developerNotice?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(
             "Android ${BuildConfig.VERSION_NAME} · build ${BuildConfig.BUILD_NUMBER}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spaceM),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onBuildTap).testTag("developer-build").padding(vertical = Dimens.spaceM),
             textAlign = TextAlign.Center,
         )
     }
@@ -5990,7 +6022,6 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 onCheckedChange = viewModel::setShowTooltips,
             )
         }
-        SettingCheckRow(checked = state.developerMode, text = S.developerMode, onCheckedChange = viewModel::setDeveloperMode)
         val isEn = LocalUiLanguage.current.isEnglish
         SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
             val scaleIndex = UI_TEXT_SCALE_CHOICES.indexOfFirst { it == state.uiTextScale }.coerceAtLeast(0)

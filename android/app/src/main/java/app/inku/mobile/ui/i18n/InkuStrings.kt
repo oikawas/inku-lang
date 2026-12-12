@@ -33,6 +33,9 @@ import androidx.compose.runtime.compositionLocalOf
  */
 interface InkuStrings {
     val developerMode: String
+    val developerModeRevealed: String
+    val developerModeOn: String
+    val developerModeOff: String
     val canvasListen: String
     val canvasListenStop: String
     val tooltipCanvasListen: String

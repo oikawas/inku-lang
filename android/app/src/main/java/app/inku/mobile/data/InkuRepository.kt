@@ -261,6 +261,20 @@ class InkuRepository(
 
     suspend fun getHistoryById(id: String): HistoryItemEntity? = database.historyDao().getById(id)
 
+    internal suspend fun onpuForWork(id: String): ByteArray {
+        val work = getHistoryById(id) ?: throw IllegalStateException("onpu_unavailable")
+        val managed = readManagedHistory(AndroidWorkPipeline.OWNER_ID, id)
+        if (managed != null && managed.authority != "legacy_unknown" &&
+            (managed.warning != null || managed.authority == null || managed.forkContextJson == null)
+        ) throw IllegalStateException("linked_history_context_unavailable")
+        val context = managed?.forkContextJson?.let(::JSONObject)
+        val input = app.inku.mobile.pipeline.onpuInput(work, context)
+        val output = NativePipelineBridge.onpuFromWork(input.toString().encodeToByteArray())
+        val answer = JSONObject(output.decodeToString())
+        if (answer.has("error")) throw IllegalStateException(answer.optString("error"))
+        return output
+    }
+
     fun observeHistoryById(id: String): Flow<HistoryItemEntity?> = database.historyDao().observeById(id)
 
     suspend fun canvasSearchEntries(): List<app.inku.mobile.data.db.CanvasSearchEntry> =

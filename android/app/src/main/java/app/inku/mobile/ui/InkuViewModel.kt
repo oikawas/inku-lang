@@ -152,6 +152,7 @@ const val SETTING_KEY_DISPLAY_SAFE_MARGINS = "display_safe_margins"
  * Off, no tooltip opens on a long press.
  */
 const val SETTING_KEY_SHOW_TOOLTIPS = "show_tooltips"
+const val SETTING_KEY_DEVELOPER_MODE = "developer_mode"
 
 /** [SETTING_KEY_SHOW_TOOLTIPS] read back: anything unreadable is the default, on. */
 internal fun parseShowTooltips(json: String?): Boolean =
@@ -222,6 +223,13 @@ val InkuUiState.descriptionLocked: Boolean
         (historyDescriptionLocked
             ?: (pipelineView?.authority == "ddl_authoritative" || historyAuthority == "ddl_authoritative")))
 
+internal fun onpuBlockedReason(state: InkuUiState, work: HistoryItemEntity?, strings: InkuStrings): String? = when {
+    state.isRunning -> strings.tooltipCanvasListenDrawing
+    state.refinementPreviewId != null || work == null -> strings.tooltipCanvasListenUnsaved
+    work.trashed -> strings.tooltipCanvasListenTrashed
+    else -> null
+}
+
 data class ProviderModelFetchState(
     val message: String,
     val loading: Boolean = false,
@@ -229,6 +237,9 @@ data class ProviderModelFetchState(
 )
 
 data class InkuUiState(
+    val developerMode: Boolean = false,
+    val onpuPlaying: Boolean = false,
+    val onpuPreparing: Boolean = false,
     val prompt: String = "",
     val ddl: String = "",
     val ddlRangePreview: DdlRangePreview? = null,
@@ -697,6 +708,15 @@ class InkuViewModel @JvmOverloads constructor(
     private var refinementJob: Job? = null
     private var canvasSearchJob: Job? = null
     private var replayJob: Job? = null
+    private var onpuJob: Job? = null
+    private var onpuWorkId: String? = null
+    private val onpuPlayer = app.inku.mobile.audio.OnpuPlayer(application, viewModelScope) { interrupted ->
+        onpuWorkId = null
+        localState.update { state ->
+            state.copy(onpuPlaying = false, onpuPreparing = false,
+                message = if (interrupted) strings().onpuInterrupted else state.message)
+        }
+    }
     private var refinementSaving = false
     private var replaySerial = 0L
     private var canvasSearchSerial = 0L
@@ -796,6 +816,21 @@ class InkuViewModel @JvmOverloads constructor(
     val runProgress = repository.runProgress
 
     init {
+        val applicationInstance = application as? InkuApplication
+        if (applicationInstance != null) {
+            viewModelScope.launch {
+                combine(localState, applicationInstance.activityForeground) { state, foreground -> state to foreground }
+                    .collect { (state, foreground) ->
+                        val target = onpuWorkId ?: return@collect
+                        val shown = if (state.canvasPresentationMode) state.presentationHistory ?: state.selectedHistory else state.selectedHistory
+                        if (!foreground || state.isRunning || !state.developerMode ||
+                            state.refinementPreviewId != null || shown?.id != target || shown.trashed ||
+                            (state.tab != AppTab.Compose && !state.canvasPresentationMode)) {
+                            stopOnpuImmediately()
+                        }
+                    }
+            }
+        }
         guardedScope.launch {
             // Also normalizes the provider settings (it calls
             // ensureDefaultProviderSettings first); calling that again here
@@ -849,6 +884,7 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        stopOnpuImmediately()
         repository.chatGptPlan.cancelAuthorization()
         drawingRunSerial += 1
         drawingJob?.cancel()
@@ -2340,6 +2376,7 @@ class InkuViewModel @JvmOverloads constructor(
 
     /** 「サインアウト」, asked first: revokes and drops the tokens, keeping the registration (its `client_id`). */
     fun signOutChatGpt() {
+        stopOnpuImmediately()
         val id = state.value.chatGptPlan.activeProfileId ?: return
         guardedScope.launch {
             try { withContext(Dispatchers.IO) { repository.chatGptPlan.signOut(id) } }
@@ -2562,6 +2599,57 @@ class InkuViewModel @JvmOverloads constructor(
     fun setShowTooltips(enabled: Boolean) {
         localState.value = localState.value.copy(showTooltips = enabled)
         persistSetting(SETTING_KEY_SHOW_TOOLTIPS, showTooltipsSetting(enabled))
+    }
+
+    fun setDeveloperMode(enabled: Boolean) {
+        localState.update { it.copy(developerMode = enabled) }
+        persistSetting(SETTING_KEY_DEVELOPER_MODE, JSONObject().put("enabled", enabled).toString())
+        if (!enabled) stopOnpuImmediately()
+    }
+
+    fun toggleOnpu(work: HistoryItemEntity?) {
+        val current = localState.value
+        if (current.onpuPlaying) {
+            onpuPlayer.fadeOut()
+            return
+        }
+        if (current.onpuPreparing) {
+            stopOnpuImmediately()
+            localState.update { it.copy(message = strings().onpuStopped) }
+            return
+        }
+        val reason = onpuBlockedReason(current, work, strings())
+        if (reason != null) {
+            localState.update { it.copy(message = reason) }
+            return
+        }
+        val id = requireNotNull(work).id
+        onpuWorkId = id
+        localState.update { it.copy(onpuPreparing = true, message = strings().onpuPreparing) }
+        onpuJob = viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) { repository.onpuForWork(id) }
+                if (onpuWorkId != id) return@launch
+                localState.update { it.copy(onpuPreparing = false, onpuPlaying = true, message = strings().onpuPlaying) }
+                onpuPlayer.play(bytes)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("OnpuPlayer", "Could not prepare Onpu", error)
+                if (onpuWorkId == id) {
+                    onpuWorkId = null
+                    localState.update { it.copy(onpuPreparing = false, onpuPlaying = false, message = strings().onpuUnavailable) }
+                }
+            }
+        }
+    }
+
+    private fun stopOnpuImmediately() {
+        onpuJob?.cancel()
+        onpuJob = null
+        onpuWorkId = null
+        onpuPlayer.cut()
+        localState.update { it.copy(onpuPlaying = false, onpuPreparing = false) }
     }
 
     fun setPngAlphaWhite(enabled: Boolean) {
@@ -5179,6 +5267,8 @@ class InkuViewModel @JvmOverloads constructor(
             ?.let { JSONObject(it).optBoolean("enabled", current.displaySafeMarginsEnabled) }
             ?: if (legacyPixel9Paper) true else current.displaySafeMarginsEnabled
         val showTooltips = settings[SETTING_KEY_SHOW_TOOLTIPS]?.let(::parseShowTooltips) ?: current.showTooltips
+        val developerMode = settings[SETTING_KEY_DEVELOPER_MODE]
+            ?.let { runCatching { JSONObject(it).optBoolean("enabled", false) }.getOrDefault(false) } ?: false
         val imageProvenanceOptions = settings[SETTING_KEY_IMAGE_PROVENANCE]?.let(ImageProvenanceOptions::fromJson)
             ?: current.imageProvenanceOptions
         val pngAlpha = settings["png_alpha_white"]?.let { JSONObject(it).optBoolean("enabled", current.pngAlphaWhite) } ?: current.pngAlphaWhite
@@ -5247,6 +5337,7 @@ class InkuViewModel @JvmOverloads constructor(
             selectedCanvasAspect = if (picked) current.selectedCanvasAspect else CanvasAspects.newSelectionOrDefault(canvas),
             displaySafeMarginsEnabled = displaySafeMargins,
             showTooltips = showTooltips,
+            developerMode = developerMode,
             imageProvenanceOptions = imageProvenanceOptions,
             pngAlphaWhite = pngAlpha,
             watermarkSettings = watermark,

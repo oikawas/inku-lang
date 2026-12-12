@@ -18,6 +18,7 @@ display = ["dep:inku-display", "inku-display/skia"]
 
 [dependencies]
 inku-app-logic.workspace = true
+inku-onpu.workspace = true
 inku-display = { workspace = true, optional = true }
 inku-render.workspace = true
 inku-svg-raster.workspace = true

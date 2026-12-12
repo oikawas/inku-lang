@@ -4,8 +4,8 @@
 mod bitmap;
 #[cfg(all(feature = "display", target_os = "android"))]
 mod display;
-#[cfg(any(all(feature = "display", target_os = "android"), test))]
 mod handles;
+mod onpu;
 mod pipeline;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

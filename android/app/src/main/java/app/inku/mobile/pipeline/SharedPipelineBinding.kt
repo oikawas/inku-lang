@@ -6,6 +6,8 @@ import org.json.JSONObject
 interface SharedPipelineBinding {
     fun versionReport(): String
     fun step(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray): ByteArray
+    fun onpuFromWork(inputBytes: ByteArray): ByteArray =
+        """{"error":"binding_onpu_unavailable"}""".encodeToByteArray()
     fun canvasRegistry(): String
     /** Range names and exact bounds; an older binding leaves the DDL display unfolded. */
     fun compositionRanges(): String =

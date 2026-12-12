@@ -32,6 +32,24 @@ import androidx.compose.runtime.compositionLocalOf
  * (`errorModelGone: (stage) => ...`).
  */
 interface InkuStrings {
+    val developerMode: String
+    val developerModeRevealed: String
+    val developerModeOn: String
+    val developerModeOff: String
+    val canvasListen: String
+    val canvasListenStop: String
+    val tooltipCanvasListen: String
+    val tooltipCanvasListenStop: String
+    val tooltipCanvasListenUnsaved: String
+    val tooltipCanvasListenDrawing: String
+    val tooltipCanvasListenTrashed: String
+    val onpuPreparing: String
+    val onpuPlaying: String
+    val onpuStopped: String
+    val onpuInterrupted: String
+    val onpuLoadFailed: String
+    val onpuUnavailable: String
+    val onpuAudioUnavailable: String
     val nextDrawConditions: String
     val conditionModel: String
     val conditionCatalog: String

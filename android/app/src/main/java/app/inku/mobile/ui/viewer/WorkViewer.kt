@@ -830,6 +830,19 @@ private fun WorkViewerOverflowMenu(
 ) {
     val strings = S
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (state.developerMode) {
+            val reason = app.inku.mobile.ui.onpuBlockedReason(state, item, strings)
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(if (state.onpuPlaying || state.onpuPreparing) strings.canvasListenStop else strings.canvasListen)
+                        if (reason != null) Text(reason, style = MaterialTheme.typography.labelSmall)
+                    }
+                },
+                enabled = reason == null,
+                onClick = { onDismiss(); viewModel.toggleOnpu(item) },
+            )
+        }
         if (hasCaption) {
             DropdownMenuItem(
                 leadingIcon = { InkuIconSlot("btn-caption") },

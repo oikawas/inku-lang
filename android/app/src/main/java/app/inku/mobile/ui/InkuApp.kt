@@ -3073,7 +3073,7 @@ private fun CanvasHeroCard(
             // star, its hash, where it sits in the lineage, and the way into the
             // full screen. The zoom and the canvas aspect used to be here too --
             // one is a property of the view, the other of the next drawing.
-            if (!presentation && showControls && item != null) {
+            if (!presentation && showControls && (item != null || state.developerMode)) {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3100,7 +3100,19 @@ private fun CanvasHeroCard(
                                 )
                             }
                             // The route moved to the strip below, as on Web (author, 2026-12-07).
-                            // Next to the hash, as on web; it names where it goes.
+                            if (state.developerMode) {
+                                val reason = onpuBlockedReason(state, it, strings)
+                                val tooltip = reason ?: if (state.onpuPlaying) strings.tooltipCanvasListenStop else strings.tooltipCanvasListen
+                                InkuTooltip(tooltip) {
+                                    MiniPill(
+                                        text = if (state.onpuPlaying || state.onpuPreparing) strings.canvasListenStop else strings.canvasListen,
+                                        selected = state.onpuPlaying,
+                                        enabled = reason == null,
+                                        modifier = Modifier.semantics { contentDescription = tooltip },
+                                        onClick = { viewModel.toggleOnpu(it) },
+                                    )
+                                }
+                            }
                             if (ddl3dOffered) {
                                 MiniPill(
                                     text = if (state.canvas3d) "2D" else "3D",
@@ -3112,10 +3124,17 @@ private fun CanvasHeroCard(
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = viewModel::enterCanvasPresentationMode) { IconBeside("btn-presentation") { Text(S.fullScreen) } }
                         }
+                        if (item == null && state.developerMode) {
+                            val reason = onpuBlockedReason(state, null, strings) ?: strings.tooltipCanvasListenUnsaved
+                            InkuTooltip(reason) {
+                                MiniPill(strings.canvasListen, enabled = false, onClick = { viewModel.toggleOnpu(null) },
+                                    modifier = Modifier.semantics { contentDescription = reason })
+                            }
+                        }
                     }
                     // How the work on screen was drawn, between the first row and
                     // the canvas, where Web puts it (I-730, 2026-12-07).
-                    WorkConditionStrip(item, savedWorkContext, modelName = { ref -> modelShortLabelFor(state, ref) })
+                    item?.let { WorkConditionStrip(it, savedWorkContext, modelName = { ref -> modelShortLabelFor(state, ref) }) }
                 }
             }
             Surface(
@@ -5324,10 +5343,34 @@ private fun LineageNodeCard(
 
 @Composable
 private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    var developerTaps by remember { mutableIntStateOf(0) }
+    var developerRevealed by remember { mutableStateOf(false) }
+    var developerNotice by remember { mutableStateOf<String?>(null) }
+    val strings = S
+    LaunchedEffect(developerNotice) {
+        if (developerNotice != null) {
+            delay(3_000)
+            developerNotice = null
+        }
+    }
     Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (state.settingsPane) {
-                SettingsPane.Home -> SettingsHomePanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Home -> SettingsHomePanel(state, viewModel, Modifier.fillMaxSize(),
+                    developerRevealed = developerRevealed, developerNotice = developerNotice,
+                    onBuildTap = {
+                        developerTaps++
+                        if (developerTaps >= 7) {
+                            developerTaps = 0
+                            developerRevealed = true
+                            developerNotice = strings.developerModeRevealed
+                        }
+                    },
+                    onDeveloperModeChange = { enabled ->
+                        developerRevealed = true
+                        viewModel.setDeveloperMode(enabled)
+                        developerNotice = if (enabled) strings.developerModeOn else strings.developerModeOff
+                    })
                 SettingsPane.DrawDefaults -> DrawDefaultsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.DrawingLog -> DrawingLogSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
@@ -5374,7 +5417,11 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
 }
 
 @Composable
-private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+private fun SettingsHomePanel(
+    state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier,
+    developerRevealed: Boolean, developerNotice: String?, onBuildTap: () -> Unit,
+    onDeveloperModeChange: (Boolean) -> Unit,
+) {
     val isEn = state.uiLanguage.isEnglish
     Column(
         modifier = modifier
@@ -5480,11 +5527,15 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawingLog) },
         )
 
+        if (developerRevealed || state.developerMode) {
+            SettingCheckRow(checked = state.developerMode, text = S.developerMode, onCheckedChange = onDeveloperModeChange)
+        }
+        developerNotice?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(
             "Android ${BuildConfig.VERSION_NAME} · build ${BuildConfig.BUILD_NUMBER}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spaceM),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onBuildTap).testTag("developer-build").padding(vertical = Dimens.spaceM),
             textAlign = TextAlign.Center,
         )
     }
@@ -9084,6 +9135,7 @@ private fun MiniPill(
     /** An Inku icon on the left of [text]; with [iconOnly] it is drawn alone and [text] is its name. */
     icon: String? = null,
     iconOnly: Boolean = false,
+    enabled: Boolean = true,
 ) {
     // The pill is the app's densest control and it draws at about 26dp tall.
     // `minimumInteractiveComponentSize` keeps that drawing and gives the touch
@@ -9096,7 +9148,7 @@ private fun MiniPill(
             if (selected) MaterialTheme.colorScheme.primary else LocalInkuColors.current.miniPillSurface,
             RoundedCornerShape(100),
         )
-    val pill = (onClick?.let { base.clickable(onClick = it) } ?: base).padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs)
+    val pill = (onClick?.let { base.clickable(enabled = enabled, onClick = it) } ?: base).padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs)
     val color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     val words: @Composable (Modifier) -> Unit = { wordsModifier ->
         Text(

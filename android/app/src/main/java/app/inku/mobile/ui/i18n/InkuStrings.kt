@@ -33,6 +33,8 @@ import androidx.compose.runtime.compositionLocalOf
  */
 interface InkuStrings {
     val developerMode: String
+    val appInfoOnpuEngine: String
+    val appInfoHintOnpuEngine: String
     val developerModeRevealed: String
     val developerModeOn: String
     val developerModeOff: String

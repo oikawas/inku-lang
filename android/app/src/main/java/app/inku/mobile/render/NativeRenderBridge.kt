@@ -45,6 +45,7 @@ object NativeRenderBridge : RenderBridge {
     external override fun rasterApiVersion(): String
     external override fun renderEngineId(): String
     external override fun renderEngineVersion(): String
+    external fun onpuEngineVersion(): String
     external override fun rendererReferenceJson(): String
     external override fun render(requestJson: String): NativeRenderOutput
     external override fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput

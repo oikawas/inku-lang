@@ -1,10 +1,10 @@
 # inku Android Implementation Notes
 
-## 2026-12-12 Onpu S8
+## 2026-12-12 Onpu S8 and publication
 
-Tap Build seven times in settings to reveal the Developer mode switch. It stays visible while settings remains open and, when enabled, when settings is opened again. Developer mode is off by default and persisted on the device. While enabled, the creation screen and full-screen viewer offer Listen / Stop for saved works. The reason is shown when the work is unsaved, drawing, or in the trash. Playback stops when the work changes, the work screen is left, or the user signs out.
+Tap Build seven times in settings to reveal the Developer mode switch. It stays visible while settings remains open and, when enabled, when settings is opened again. Developer mode is off by default and persisted on the device. The creation screen and full-screen viewer offer Listen / Stop for saved works, including in public release builds. The reason is shown when the work is unsaved, drawing, or in the trash. Playback stops when the work changes, the work screen is left, or the user signs out.
 
-The shared core makes Onpu (engine 0) from the saved work's DDL, Score, drawing conditions, language, and saved context. An unrecorded seed remains null. The JNI synthesizer produces 48 kHz stereo, played by AudioTrack at media volume; if the output does not accept 48 kHz, samples are converted to the output rate. Playback fades in for two seconds and manual stop fades out for 1.5 seconds. Loss of audio focus, headphones becoming disconnected, or the app going to the background stops playback immediately. There is no seek to ten seconds before the seam.
+The shared core makes Onpu (engine 1) from the saved work's DDL, Score, drawing conditions, language, and saved context. The information screen shows the device's sound engine version. An unrecorded seed remains null. The JNI synthesizer produces 48 kHz stereo, played by AudioTrack at media volume; if the output does not accept 48 kHz, samples are converted to the output rate. Playback fades in for two seconds and manual stop fades out for 1.5 seconds. Loss of audio focus, headphones becoming disconnected, or the app going to the background stops playback immediately. There is no seek to ten seconds before the seam.
 
 ## 2026-12-11 Work packs: importing permanently deleted works again, and the trash count
 

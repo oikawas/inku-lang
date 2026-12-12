@@ -50,6 +50,7 @@ class OnpuJniTest {
 
     @Test
     fun savedWorkFixturesMatchOnpuAndPcm() {
+        assertEquals("1", app.inku.mobile.render.NativeRenderBridge.onpuEngineVersion())
         val root = File("../../core/crates")
         val works = root.resolve("inku-onpu-compose/tests/fixtures/works")
         val onpu = root.resolve("inku-onpu/tests/fixtures/onpu")

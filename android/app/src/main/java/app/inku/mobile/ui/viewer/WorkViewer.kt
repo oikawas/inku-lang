@@ -830,7 +830,7 @@ private fun WorkViewerOverflowMenu(
 ) {
     val strings = S
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (state.developerMode) {
+        run {
             val reason = app.inku.mobile.ui.onpuBlockedReason(state, item, strings)
             DropdownMenuItem(
                 text = {

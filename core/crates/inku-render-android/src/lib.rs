@@ -139,6 +139,18 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_renderEngi
     })
 }
 
+/// Return the sound engine version from the same core that plays Onpu.
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_onpuEngineVersion(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+) -> jstring {
+    jni_boundary(env, null_mut(), |env| {
+        new_java_string(env, &inku_onpu::ONPU_ENGINE_VERSION.to_string())
+    })
+}
+
 /// Serialize renderer-owned reference data from the canonical Rust owner.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]

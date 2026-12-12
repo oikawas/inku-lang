@@ -15,6 +15,8 @@ package app.inku.mobile.ui.i18n
  */
 object InkuStringsEn : InkuStrings {
     override val developerMode = "Developer mode"
+    override val appInfoOnpuEngine = "Onpu engine ver."
+    override val appInfoHintOnpuEngine = "The version of the sound engine that makes and plays Onpu, as it runs now. When it rises, the same work may sound different."
     override val developerModeRevealed = "Developer mode settings are now visible."
     override val developerModeOn = "Developer mode is on."
     override val developerModeOff = "Developer mode is off."

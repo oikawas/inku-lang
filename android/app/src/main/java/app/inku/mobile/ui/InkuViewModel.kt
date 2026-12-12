@@ -823,7 +823,7 @@ class InkuViewModel @JvmOverloads constructor(
                     .collect { (state, foreground) ->
                         val target = onpuWorkId ?: return@collect
                         val shown = if (state.canvasPresentationMode) state.presentationHistory ?: state.selectedHistory else state.selectedHistory
-                        if (!foreground || state.isRunning || !state.developerMode ||
+                        if (!foreground || state.isRunning ||
                             state.refinementPreviewId != null || shown?.id != target || shown.trashed ||
                             (state.tab != AppTab.Compose && !state.canvasPresentationMode)) {
                             stopOnpuImmediately()
@@ -2604,7 +2604,6 @@ class InkuViewModel @JvmOverloads constructor(
     fun setDeveloperMode(enabled: Boolean) {
         localState.update { it.copy(developerMode = enabled) }
         persistSetting(SETTING_KEY_DEVELOPER_MODE, JSONObject().put("enabled", enabled).toString())
-        if (!enabled) stopOnpuImmediately()
     }
 
     fun toggleOnpu(work: HistoryItemEntity?) {

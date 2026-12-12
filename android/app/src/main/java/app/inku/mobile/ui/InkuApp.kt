@@ -3073,7 +3073,7 @@ private fun CanvasHeroCard(
             // star, its hash, where it sits in the lineage, and the way into the
             // full screen. The zoom and the canvas aspect used to be here too --
             // one is a property of the view, the other of the next drawing.
-            if (!presentation && showControls && (item != null || state.developerMode)) {
+            if (!presentation && showControls) {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3100,7 +3100,7 @@ private fun CanvasHeroCard(
                                 )
                             }
                             // The route moved to the strip below, as on Web (author, 2026-12-07).
-                            if (state.developerMode) {
+                            run {
                                 val reason = onpuBlockedReason(state, it, strings)
                                 val tooltip = reason ?: if (state.onpuPlaying) strings.tooltipCanvasListenStop else strings.tooltipCanvasListen
                                 InkuTooltip(tooltip) {
@@ -3124,7 +3124,7 @@ private fun CanvasHeroCard(
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = viewModel::enterCanvasPresentationMode) { IconBeside("btn-presentation") { Text(S.fullScreen) } }
                         }
-                        if (item == null && state.developerMode) {
+                        if (item == null) {
                             val reason = onpuBlockedReason(state, null, strings) ?: strings.tooltipCanvasListenUnsaved
                             InkuTooltip(reason) {
                                 MiniPill(strings.canvasListen, enabled = false, onClick = { viewModel.toggleOnpu(null) },
@@ -6179,6 +6179,7 @@ internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Mod
             VersionInfoRow("build type", BuildConfig.BUILD_TYPE)
             VersionInfoRow("applicationId", BuildConfig.APPLICATION_ID)
             VersionInfoRow("render engine", renderEngineIdentity)
+            VersionInfoRow(S.appInfoOnpuEngine, NativeRenderBridge.onpuEngineVersion(), S.appInfoHintOnpuEngine)
             VersionInfoRow("canvas schema", CanvasAspects.REGISTRY_SCHEMA)
             VersionInfoRow("platform", "Android API ${android.os.Build.VERSION.SDK_INT}")
         }
@@ -6196,13 +6197,19 @@ internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Mod
 }
 
 @Composable
-private fun VersionInfoRow(label: String, value: String) {
+private fun VersionInfoRow(label: String, value: String, hint: String? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (hint != null) {
+            InkuTooltip(hint) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(
             value,
             modifier = Modifier.padding(start = Dimens.spaceL).weight(1f),

@@ -8,6 +8,8 @@ package app.inku.mobile.ui.i18n
  */
 object InkuStringsJa : InkuStrings {
     override val developerMode = "開発者モード"
+    override val appInfoOnpuEngine = "Onpu engine ver."
+    override val appInfoHintOnpuEngine = "音譜を作り鳴らす音のengineの、いま動いている版。上がると、同じ作品の音が変わることがある。"
     override val developerModeRevealed = "開発者モードの設定を表示しました。"
     override val developerModeOn = "開発者モードをオンにしました。"
     override val developerModeOff = "開発者モードをオフにしました。"

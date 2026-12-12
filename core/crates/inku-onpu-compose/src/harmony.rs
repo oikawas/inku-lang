@@ -360,6 +360,12 @@ pub struct Harmonized {
     pub tuned: usize,
 }
 
+/// The rules whose notes [`harmonize`] never divides at a chord change: a
+/// divided braam struck its growl again in the middle of its note (S6d,
+/// df08241b at 84 and 120 s). The ground and the procedural layers are not
+/// laid over the chords at all.
+pub const UNDIVIDED_RULES: [&str; 1] = ["tech.braam"];
+
 /// Whether every note has the same degree one period L/`cycles` later
 /// (within a sample, across the seam too).
 fn repeats(events: &[Event], length: u64, cycles: u64) -> bool {
@@ -391,7 +397,9 @@ fn greatest_common_divisor(a: u64, b: u64) -> u64 {
 ///   note of a held part (`Texture`, `Vocal`), is divided at the changes
 ///   (each piece at least a beat, each cut at least [`MINIMUM_ONSET_GAP`]
 ///   from the layer's other onsets), each piece on the chord tone nearest the
-///   piece before (a common tone stays and is tied);
+///   piece before (a common tone stays and is tied); a braam
+///   ([`UNDIVIDED_RULES`]) is never divided, so it never strikes again
+///   inside its note (S6d: the author wanted it held back);
 /// - a note on a bar's strong beat or a chord's head, or of a beat or more
 ///   (with [`Scope::Full`], half a beat or more), moves to the nearest tone
 ///   of the chord it overlaps most; in a melody (`Melody`) only its notes
@@ -443,6 +451,7 @@ pub fn harmonize(
             continue;
         }
         let held_part = matches!(layer.role, LayerRole::Texture | LayerRole::Vocal);
+        let divisible = !UNDIVIDED_RULES.contains(&layer.origin.rule.as_str());
         let melody = layer.role == LayerRole::Melody;
         let onsets: Vec<u64> = layer.events.iter().map(|event| event.at).collect();
         // A cut makes a new onset: not within a quarter second of another.
@@ -459,7 +468,7 @@ pub fn harmonize(
             let end = event.at + event.dur;
             // Where the note is cut: chord changes with a beat on each side.
             let mut cuts = Vec::new();
-            if held_part || event.dur >= span {
+            if divisible && (held_part || event.dur >= span) {
                 let mut boundary = progression.next_boundary(context, event.at);
                 let mut last = event.at;
                 while boundary < end {

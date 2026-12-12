@@ -40,6 +40,10 @@ pub struct RuleContext {
     pub bars: u64,
     /// The scale's degrees above the tonic, 1/100 cents.
     pub scale_cents_x100: Vec<i32>,
+    /// The degree class a melody's first phrase (the question) ends on: the
+    /// scale's first stable degree above the tonic (S6c). The answer ends
+    /// on the tonic.
+    pub question_class: i32,
 }
 
 impl RuleContext {
@@ -74,6 +78,18 @@ impl RuleContext {
         let index = degree.rem_euclid(steps) as usize;
         i64::from(self.scale_cents_x100.get(index).copied().unwrap_or(0))
             + 120_000 * i64::from(degree.div_euclid(steps))
+    }
+
+    /// The degree with class `class` nearest `degree` (ties go down).
+    #[must_use]
+    pub fn nearest_of_class(&self, degree: i32, class: i32) -> i32 {
+        let n = self.degrees.max(1);
+        let below = degree - (degree - class).rem_euclid(n);
+        if degree - below <= below + n - degree {
+            below
+        } else {
+            below + n
+        }
     }
 
     /// The highest degree an instruction's figure keeps (an octave and a

@@ -150,8 +150,20 @@ fn t_map_2_one_field_moves_only_its_own_quantity() {
     let material = base(W05);
     let before = compose(&material);
     let cases: [(&str, &str, Value, &[&str]); 7] = [
-        ("style", "style", json!("dotted"), &["events.dur"]),
-        ("dash_dot", "style", json!("dash_dot"), &["events.dur"]),
+        // On the harmony side a note's length decides whether it is pulled
+        // to the chord (S6c), so the gate may move a degree too.
+        (
+            "style",
+            "style",
+            json!("dotted"),
+            &["events.dur", "events.degree"],
+        ),
+        (
+            "dash_dot",
+            "style",
+            json!("dash_dot"),
+            &["events.dur", "events.degree"],
+        ),
         ("path", "path", json!("diagonal"), &["events.degree"]),
         ("wave", "path", json!("wave"), &["events.degree"]),
         (
@@ -195,15 +207,19 @@ fn t_map_2_one_field_moves_only_its_own_quantity() {
             "events.velocity_milli",
         ],
     );
+    // The onsets are a chord a period apart: evenly spaced (the layer's
+    // `cycles_per_loop` may be shorter on the harmony side, S6c).
     let figure = figure_layers(&after)[0];
-    let first = after.layers[figure].events[0].at;
-    let period = after.cycle.length_samples / u64::from(after.layers[figure].cycles_per_loop);
+    let onsets: BTreeSet<u64> = after.layers[figure]
+        .events
+        .iter()
+        .map(|event| event.at)
+        .collect();
+    let onsets: Vec<u64> = onsets.into_iter().collect();
+    let gaps: BTreeSet<u64> = onsets.windows(2).map(|pair| pair[1] - pair[0]).collect();
     assert!(
-        after.layers[figure]
-            .events
-            .iter()
-            .all(|event| (event.at - first).is_multiple_of(period)),
-        "a chord a period"
+        gaps.iter().max().unwrap() - gaps.iter().min().unwrap() <= 1,
+        "a chord a period: {gaps:?}"
     );
 }
 

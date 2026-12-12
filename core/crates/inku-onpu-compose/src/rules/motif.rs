@@ -11,7 +11,7 @@ use super::{
     MotifBase, Note, Pattern, RuleContext, mark_values, mark_velocity, mean_mark, motif_points,
     origin,
 };
-use crate::digest::hash01;
+use crate::digest::{hash01, pick};
 use crate::material::{MaterialInstruction, MaterialMark};
 
 /// The closed figure's degrees above its base: the scale's 1st, 3rd and 5th
@@ -316,6 +316,9 @@ pub fn motif_line(
     free_pattern(base, rule, notes)
 }
 
+/// The notes of a whole arch in one mark's share.
+pub const ARCH_NOTES: usize = 7;
+
 /// `round(3·sin(π·t))`, the arch's rise at `t` in [0, 1].
 fn arch_step(t: f64) -> i32 {
     (3.0 * (std::f64::consts::PI * t).dsin()).round() as i32
@@ -334,11 +337,27 @@ fn arch_notes(
         let (_, y, s) = mark_values(mark);
         let low = base.center + context.y_degrees(y);
         let velocity = mark_velocity(s, base.intensity_milli);
+        // S6c: the whole arch's last note ends a phrase, a question on the
+        // scale's first stable degree (even marks of two or more) or an
+        // answer on the tonic.
+        let close = |degree: i32| {
+            let class = if index % 2 == 0 && instruction.marks.len() > 1 {
+                context.question_class
+            } else {
+                0
+            };
+            context.nearest_of_class(degree, class)
+        };
         for i in 0..notes_per_mark {
+            let degree = low + arch_step(i as f64 / 6.0);
             notes.push(Note {
                 at: index as f64 * slot + i as f64 * step,
                 dur: step,
-                degree: low + arch_step(i as f64 / 6.0),
+                degree: if i + 1 == ARCH_NOTES && notes_per_mark == ARCH_NOTES {
+                    close(degree)
+                } else {
+                    degree
+                },
                 detune_cents_x100: 0,
                 velocity_milli: velocity,
                 mark: Some(index),
@@ -359,7 +378,7 @@ pub fn motif_arch(
     free_pattern(
         base,
         "motif.arch",
-        arch_notes(context, instruction, base, 7),
+        arch_notes(context, instruction, base, ARCH_NOTES),
     )
 }
 
@@ -378,10 +397,82 @@ pub fn motif_half_arch(
     )
 }
 
-/// `motif.walk` (free line): in each mark's share of the period, 16 notes
-/// from the degree of the line's start, each a step up or down (drawn from
-/// the seed, turned back toward the start beyond 3 steps), the last two
-/// closing in on the start so the next period begins where this one did.
+/// The steps of a phrase of the walk: the question takes the first half of
+/// a mark's [`WALK_NOTES`] steps, the answer the second.
+pub const PHRASE_STEPS: usize = WALK_NOTES / 2;
+/// Of a phrase's steps, the notes sounded: the last is held two steps.
+pub const PHRASE_NOTES: usize = PHRASE_STEPS - 1;
+/// The answer begins with the question's first notes.
+pub const ANSWER_ECHO: usize = 3;
+/// How often a free step of the walk leaps (two or three degrees).
+pub const LEAP_CHANCE: f64 = 0.3;
+
+/// One phrase's degrees above the walk's start: `head` repeated, then free
+/// steps (a step up or down, turned back beyond 3; a leap of two or three
+/// degrees now and then, always followed by a step back the other way),
+/// then a step toward the end and the end itself, the degree of class
+/// `end_class` nearest where the phrase has come to.
+fn phrase(
+    context: &RuleContext,
+    start: i32,
+    head: &[i32],
+    end_class: i32,
+    draw_index: usize,
+    salt: &str,
+) -> Vec<i32> {
+    let mut offsets: Vec<i32> = head.to_vec();
+    if offsets.is_empty() {
+        offsets.push(0);
+    }
+    let mut leapt = 0_i32;
+    while offsets.len() < PHRASE_NOTES - 2 {
+        let i = draw_index + offsets.len();
+        let offset = *offsets.last().unwrap_or(&0);
+        let draw = hash01(i as i64, context.seed, salt);
+        let up = if offset >= 3 {
+            false
+        } else if offset <= -3 {
+            true
+        } else {
+            draw >= 0.5
+        };
+        let next = if leapt != 0 {
+            // After a leap, a step back the other way.
+            let back = offset - leapt.signum();
+            leapt = 0;
+            back
+        } else if hash01(i as i64, context.seed, &format!("{salt}:leap")) < LEAP_CHANCE {
+            let size = 2 + pick(i as i64, context.seed, &format!("{salt}:size"), 2) as i32;
+            leapt = if up { size } else { -size };
+            (offset + leapt).clamp(-4, 4)
+        } else {
+            offset + if up { 1 } else { -1 }
+        };
+        offsets.push(next);
+    }
+    let here = start + *offsets.last().unwrap_or(&0);
+    let end = context.nearest_of_class(here, end_class);
+    // A step into the end: from the next degree on the way, or, when the
+    // phrase has come to the end or next to it, from the other side.
+    let approach = if end == here {
+        end + 1
+    } else if (end - here).abs() >= 2 {
+        end - (end - here).signum()
+    } else {
+        end + (end - here)
+    };
+    offsets.push(approach - start);
+    offsets.push(end - start);
+    offsets
+}
+
+/// `motif.walk` (free line): in each mark's share of the period, a question
+/// and an answer (S6c; the author found the keys' walk no melody). Each is
+/// seven notes over eight of the share's sixteen steps, its last note held
+/// two. The question walks from the degree of the line's start and ends on
+/// the scale's first stable degree above the tonic; the answer begins with
+/// the question's first three notes and ends on the tonic, the nearest of
+/// each. A leap of two or three degrees is followed by a step back.
 #[must_use]
 pub fn motif_walk(
     context: &RuleContext,
@@ -397,34 +488,34 @@ pub fn motif_walk(
         let (y0, _) = mark_ends_y(mark);
         let start = base.center + context.y_degrees(y0);
         let velocity = mark_velocity(s, base.intensity_milli);
-        let mut offset = 0_i32;
-        let mut offsets = Vec::with_capacity(WALK_NOTES);
-        for i in 0..WALK_NOTES {
-            if i == WALK_NOTES - 2 {
-                offset = (f64::from(offset) * 2.0 / 3.0).round() as i32;
-            } else if i == WALK_NOTES - 1 {
-                offset = (f64::from(offsets[i - 2]) / 3.0).round() as i32;
-            } else if i > 0 {
-                let draw = hash01((index * WALK_NOTES + i) as i64, context.seed, &salt);
-                offset += if offset >= 3 {
-                    -1
-                } else if offset <= -3 || draw >= 0.5 {
-                    1
-                } else {
-                    -1
-                };
+        let question = phrase(
+            context,
+            start,
+            &[0],
+            context.question_class,
+            index * WALK_NOTES,
+            &salt,
+        );
+        let answer = phrase(
+            context,
+            start,
+            &question[..ANSWER_ECHO.min(question.len())],
+            0,
+            index * WALK_NOTES + PHRASE_STEPS,
+            &salt,
+        );
+        for (half, offsets) in [question, answer].into_iter().enumerate() {
+            for (i, offset) in offsets.iter().enumerate() {
+                let last = i + 1 == offsets.len();
+                notes.push(Note {
+                    at: index as f64 * slot + (half * PHRASE_STEPS + i) as f64 * step,
+                    dur: if last { 2.0 * step } else { step },
+                    degree: start + offset,
+                    detune_cents_x100: 0,
+                    velocity_milli: velocity,
+                    mark: Some(index),
+                });
             }
-            offsets.push(offset);
-        }
-        for (i, offset) in offsets.into_iter().enumerate() {
-            notes.push(Note {
-                at: index as f64 * slot + i as f64 * step,
-                dur: step,
-                degree: start + offset,
-                detune_cents_x100: 0,
-                velocity_milli: velocity,
-                mark: Some(index),
-            });
         }
     }
     free_pattern(base, "motif.walk", notes)

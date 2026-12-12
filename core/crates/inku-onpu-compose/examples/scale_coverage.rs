@@ -7,7 +7,9 @@
 //! cargo run -p inku-onpu-compose --example scale_coverage
 //! ```
 
-use inku_onpu_compose::select::{chromatic_combinations, color_combination_coverage};
+use inku_onpu_compose::select::{
+    chord_combination_coverage, chromatic_combinations, color_combination_coverage,
+};
 use inku_onpu_compose::{mapping_asset, scales_asset};
 
 fn main() {
@@ -39,4 +41,23 @@ fn main() {
         );
     }
     println!("combinations with fewer than 2 traditions: {short}");
+    // S6c: the harmony side, counting chord classes.
+    println!("colours\tchord scales kept\tclasses(min-max)\tfewest");
+    let mut short = 0;
+    for colors in chromatic_combinations(mapping) {
+        let names: Vec<&str> = colors.iter().map(String::as_str).collect();
+        let coverage = chord_combination_coverage(mapping, scales, &names);
+        if coverage.traditions_min < 2 {
+            short += 1;
+        }
+        println!(
+            "{}\t{}\t{}-{}\t{}",
+            names.join("+"),
+            coverage.candidates_min,
+            coverage.traditions_min,
+            coverage.traditions_max,
+            coverage.fewest.join(","),
+        );
+    }
+    println!("combinations with fewer than 2 chord classes: {short}");
 }

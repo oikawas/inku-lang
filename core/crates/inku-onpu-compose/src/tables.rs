@@ -159,8 +159,25 @@ pub struct ScaleEntry {
     /// The beating of paired instruments (Balinese gamelan only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pair_beat_hz: Option<f64>,
+    /// A scale added in S6c is a variant of one of the first eighteen (the
+    /// nearest by its intervals, within its region first): a work that
+    /// draws that scale may take one of its variants instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_of: Option<String>,
+    /// A scale the harmony side may choose (S6c): its progressions' class
+    /// and its weight among those scales.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chords: Option<ScaleChords>,
     /// The source of the values; 【推】 marks what was not checked in one.
     pub note: Localized,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScaleChords {
+    /// A key of the mapping's `harmony.progressions`.
+    pub class: String,
+    pub weight_milli: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -254,6 +271,8 @@ pub struct MappingAsset {
     pub relation_rule: BTreeMap<String, String>,
     pub technique_weights: TechniqueWeights,
     pub selection: Selection,
+    /// The strength toward harmony and the harmony side (S6c).
+    pub harmony: HarmonyTable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -322,4 +341,64 @@ pub struct TechniqueWeights {
 pub struct Selection {
     pub fit_threshold_cents: u32,
     pub min_candidates: u32,
+}
+
+/// One term of the strength toward harmony: `weight · (value − center)`,
+/// both 1/1000.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HarmonyTerm {
+    pub weight_milli: i32,
+    pub center_milli: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HarmonyTerms {
+    pub brightness: HarmonyTerm,
+    pub chroma: HarmonyTerm,
+    pub density: HarmonyTerm,
+    pub sharpness: HarmonyTerm,
+}
+
+/// A chord's colour: its steps above the root, in scale degrees.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChordColor {
+    pub name: String,
+    pub steps: Vec<i32>,
+    pub weight: u32,
+}
+
+/// The strength toward harmony (S6c): from the material's brightness,
+/// chroma, density and sharpness, 0 to 1000. A work at `side_milli` or
+/// more is on the harmony side; at `full_milli` or more its notes are
+/// pulled to the chords more fully.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HarmonyTable {
+    pub background_lightness_milli: BTreeMap<String, u32>,
+    pub ground_lightness_milli: BTreeMap<String, u32>,
+    /// The share of the background (the rest is the marks) in brightness.
+    pub background_share_milli: u32,
+    pub tool_sharpness_milli: BTreeMap<String, u32>,
+    pub primitive_sharpness_milli: BTreeMap<String, u32>,
+    /// The share of the tool (the rest is the shape) in sharpness.
+    pub tool_share_milli: u32,
+    /// The marks' chroma (OKLab × 1000) that counts as full.
+    pub chroma_full_milli: u32,
+    /// log2 of the marks' count that counts as full density, × 1000.
+    pub density_full_log2_milli: u32,
+    pub terms: HarmonyTerms,
+    pub side_milli: u32,
+    pub full_milli: u32,
+    /// About how long one chord lasts (whole bars, 1 to 4).
+    pub chord_seconds_milli: u32,
+    /// The key change on the harmony side: a switch this short.
+    pub switch_ramp_samples: u32,
+    /// A scale's chord class → progressions of chord roots (scale degrees).
+    pub progressions: BTreeMap<String, Vec<Vec<i32>>>,
+    pub colors: Vec<ChordColor>,
+    /// A voice → the voice the harmony side sounds instead (integer ratios).
+    pub tuned_voices: BTreeMap<String, String>,
 }

@@ -10,6 +10,7 @@ use crate::form::{
     LoopForm, form_kind, gain_cdb, loop_form, most_at_once, polymeter, seam_bars, swell,
     technique_weights, window,
 };
+use crate::harmony;
 use crate::material::{MaterialInstruction, OnpuMaterial};
 use crate::relations::{self, PATTERN_RELATIONS, Voice};
 use crate::rules::arrange::arrange;
@@ -304,7 +305,12 @@ pub fn onpu_from_material(
     }
     let length = cycle.length_samples;
 
-    let choice = choose(material, mapping, scales);
+    // S6c: the strength toward harmony puts the work on the harmony side
+    // or leaves it with its modes.
+    let strength = harmony::strength(material, &mapping.harmony);
+    let side = harmony::scope(strength.milli, &mapping.harmony)
+        .filter(|_| scales.iter().any(|scale| scale.chords.is_some()));
+    let choice = choose(material, mapping, scales, side.is_some());
     let scale = &scales[choice.scale];
     let degrees = scale.degrees_cents.len() as i32;
     let context = RuleContext {
@@ -319,7 +325,15 @@ pub fn onpu_from_material(
             .iter()
             .map(|cents| (cents * 100.0).round() as i32)
             .collect(),
+        question_class: scale
+            .stable_degrees
+            .iter()
+            .copied()
+            .find(|&degree| degree != 0)
+            .unwrap_or(scale.cadence_degree)
+            .into(),
     };
+    let progression = side.and_then(|_| harmony::progression(&context, scale, &mapping.harmony));
 
     let voice_of = |instruction: &MaterialInstruction| {
         mapping
@@ -935,8 +949,17 @@ pub fn onpu_from_material(
         }
     }
 
+    // On the harmony side the key switches at a turn of the progression
+    // instead of gliding (S6c).
+    let switch = progression.as_ref().map(|progression| {
+        (
+            progression.bars(),
+            progression.chord_bars,
+            mapping.harmony.switch_ramp_samples,
+        )
+    });
     let tonic_shifts = if plan.has("tech.step_modulation") {
-        sequenced_scales::step_modulation(&context, &cycle, kind).unwrap_or_default()
+        sequenced_scales::step_modulation(&context, &cycle, kind, switch).unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -948,6 +971,38 @@ pub fn onpu_from_material(
             detail: taken.to_string(),
         });
     }
+    let harmony_detail = match (side, &progression) {
+        (Some(scope), Some(progression)) => {
+            let done =
+                harmony::harmonize(&context, &mut layers, progression, scope, &mapping.harmony);
+            format!(
+                "strength={};side=chords;scope={};progression={};chord_bars={};colors={};snapped={};divided={};tuned={}",
+                strength.milli,
+                if scope == harmony::Scope::Full {
+                    "full"
+                } else {
+                    "strong"
+                },
+                progression
+                    .roots
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join("-"),
+                progression.chord_bars,
+                progression.colors.join("-"),
+                done.snapped,
+                done.divided,
+                done.tuned,
+            )
+        }
+        _ => format!("strength={};side=modes", strength.milli),
+    };
+    diagnostics.push(OnpuDiagnostic {
+        code: "harmony".into(),
+        layer: None,
+        detail: harmony_detail,
+    });
     if !related.is_empty() {
         diagnostics.push(OnpuDiagnostic {
             code: "relations".into(),

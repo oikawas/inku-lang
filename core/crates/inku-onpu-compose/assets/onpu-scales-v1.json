@@ -268,6 +268,10 @@
       "cadence_degree": 6,
       "harmony": "drone",
       "exact": false,
+      "chords": {
+        "class": "lydian",
+        "weight_milli": 1000
+      },
       "note": {
         "ja": "バートカンデのタートの体系の Kalyan タート（Sa Re Ga Ma(tivra) Pa Dha Ni。ヤマンはこのタートの代表のラーガ）。セントは 5 限界の純正比（9/8・5/4・45/32・3/2・27/16・15/8）で表した理論値。演奏の実際の高さは揺れる【推：比の選び方は一般の説明による。文献の表とは照らしていない】",
         "en": "The Kalyan thaat of Bhatkhande's thaat system (Sa Re Ga Ma(tivra) Pa Dha Ni; Yaman is the raga of this thaat). Cents are theoretical 5-limit just ratios (9/8, 5/4, 45/32, 3/2, 27/16, 15/8); performed pitches vary. [Inferred: the choice of ratios follows common descriptions and was not checked against a published table]"
@@ -461,6 +465,10 @@
       "cadence_degree": 6,
       "harmony": "stacked",
       "exact": false,
+      "chords": {
+        "class": "major",
+        "weight_milli": 1000
+      },
       "note": {
         "ja": "ジンバブエのショナのムビラ・ザヴァジムの調律ニャマロパ。調律は楽器と奏者ごとに違う（Paul Berliner『The Soul of Mbira』1978 が楽器ごとの違いを記す）。この値は代表値で、特定の楽器の測定ではない【推】",
         "en": "Nyamaropa, a tuning of the Shona mbira dzavadzimu (Zimbabwe). Tunings differ by instrument and player (Paul Berliner, The Soul of Mbira, 1978). Representative values, not one instrument's measurement. [Inferred]"
@@ -525,6 +533,10 @@
       "cadence_degree": 6,
       "harmony": "stacked",
       "exact": true,
+      "chords": {
+        "class": "dorian",
+        "weight_milli": 1000
+      },
       "note": {
         "ja": "教会旋法・調性音楽のドリア旋法を、定義どおり 12 平均律の半音で表した値",
         "en": "The Dorian mode, by definition, in 12-TET semitones"
@@ -558,6 +570,10 @@
       "cadence_degree": 6,
       "harmony": "stacked",
       "exact": true,
+      "chords": {
+        "class": "lydian",
+        "weight_milli": 1000
+      },
       "note": {
         "ja": "教会旋法・調性音楽のリディア旋法を、定義どおり 12 平均律の半音で表した値",
         "en": "The Lydian mode, by definition, in 12-TET semitones"
@@ -625,9 +641,1709 @@
       "cadence_degree": 6,
       "harmony": "stacked",
       "exact": true,
+      "chords": {
+        "class": "harmonic_minor",
+        "weight_milli": 1000
+      },
       "note": {
         "ja": "教会旋法・調性音楽の和声的短音階を、定義どおり 12 平均律の半音で表した値",
         "en": "The harmonic minor scale, by definition, in 12-TET semitones"
+      }
+    },
+    {
+      "id": "we_ionian",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "イオニア旋法（長音階）",
+        "en": "Ionian mode (major scale)"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        400,
+        500,
+        700,
+        900,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": true,
+      "variant_of": "we_lydian",
+      "chords": {
+        "class": "major",
+        "weight_milli": 3000
+      },
+      "note": {
+        "ja": "12 平均律で表す",
+        "en": "Expressed in 12-TET."
+      }
+    },
+    {
+      "id": "we_aeolian",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "エオリア旋法（自然短音階）",
+        "en": "Aeolian mode (natural minor scale)"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        300,
+        500,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": true,
+      "variant_of": "we_dorian",
+      "chords": {
+        "class": "minor",
+        "weight_milli": 3000
+      },
+      "note": {
+        "ja": "12 平均律で表す",
+        "en": "Expressed in 12-TET."
+      }
+    },
+    {
+      "id": "we_mixolydian",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "ミクソリディア旋法",
+        "en": "Mixolydian mode"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        400,
+        500,
+        700,
+        900,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": true,
+      "variant_of": "we_dorian",
+      "chords": {
+        "class": "mixolydian",
+        "weight_milli": 2000
+      },
+      "note": {
+        "ja": "12 平均律で表す",
+        "en": "Expressed in 12-TET."
+      }
+    },
+    {
+      "id": "we_locrian",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "ロクリア旋法",
+        "en": "Locrian mode"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        300,
+        500,
+        600,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 1,
+      "harmony": "stacked",
+      "exact": true,
+      "variant_of": "we_phrygian",
+      "note": {
+        "ja": "12 平均律で表す",
+        "en": "Expressed in 12-TET."
+      }
+    },
+    {
+      "id": "we_whole_tone",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "全音音階",
+        "en": "Whole-tone scale"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        400,
+        600,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        2,
+        3
+      ],
+      "cadence_degree": 5,
+      "harmony": "stacked",
+      "exact": true,
+      "variant_of": "we_lydian",
+      "note": {
+        "ja": "12 平均律で表す。6 音が全て全音で並ぶ",
+        "en": "Expressed in 12-TET. Six notes a whole tone apart."
+      }
+    },
+    {
+      "id": "we_octatonic",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "8 音音階（半音と全音を交互に）",
+        "en": "Octatonic scale (half and whole steps in turn)"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        300,
+        400,
+        600,
+        700,
+        900,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        3
+      ],
+      "cadence_degree": 7,
+      "harmony": "stacked",
+      "exact": true,
+      "variant_of": "we_dorian",
+      "note": {
+        "ja": "12 平均律で表す。半音・全音の順で始める形",
+        "en": "Expressed in 12-TET. The form that begins with a half step."
+      }
+    },
+    {
+      "id": "we_just_major",
+      "tradition": "western",
+      "region": "europe",
+      "name": {
+        "ja": "純正律の長音階",
+        "en": "Just major scale"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        386.31,
+        498.04,
+        701.96,
+        884.36,
+        1088.27
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "stacked",
+      "exact": true,
+      "variant_of": "we_lydian",
+      "note": {
+        "ja": "5 限界の純正の比 1・9/8・5/4・4/3・3/2・5/3・15/8",
+        "en": "The 5-limit just ratios 1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8."
+      }
+    },
+    {
+      "id": "jp_minyo",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "民謡音階",
+        "en": "Min'yō scale"
+      },
+      "degrees_cents": [
+        0,
+        300,
+        500,
+        700,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 2,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "jp_yo",
+      "note": {
+        "ja": "小泉文夫のテトラコルドの理論（1958）の民謡のテトラコルド（短 3 度＋長 2 度）2 つを、12 平均律の半音で表した形。音の並びは E G A B D の形",
+        "en": "Two min'yō tetrachords (a minor third and a whole tone) of Koizumi Fumio's tetrachord theory (1958), in 12-TET semitones. Shape E G A B D."
+      }
+    },
+    {
+      "id": "jp_hirajoshi",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "平調子",
+        "en": "Hirajōshi"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        300,
+        700,
+        800
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "jp_ritsu",
+      "note": {
+        "ja": "箏の平調子の音の並び（E F♯ G B C の形）を 12 平均律で表した代表形。調弦は流派と曲で異なる【推】",
+        "en": "The note set of the koto's hirajōshi tuning (shape E F♯ G B C) in 12-TET; a representative form. The tuning varies by school and piece. [inferred]"
+      }
+    },
+    {
+      "id": "jp_gagaku_ryo",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "雅楽の呂旋",
+        "en": "Gagaku ryo mode"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        400,
+        600,
+        700,
+        900,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        3,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "we_lydian",
+      "chords": {
+        "class": "lydian",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "宮・商・角・変徴・徴・羽・嬰羽の 7 声を 12 平均律で表した形。雅楽の音律は三分損益に近く、平均律ではない【推】",
+        "en": "The seven tones kyū, shō, kaku, henchi, chi, u, ei-u in 12-TET. Gagaku tuning is close to Pythagorean, not equal temperament. [inferred]"
+      }
+    },
+    {
+      "id": "jp_gagaku_ritsu",
+      "tradition": "japanese",
+      "region": "east_asia",
+      "name": {
+        "ja": "雅楽の律旋",
+        "en": "Gagaku ritsu mode"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        300,
+        500,
+        700,
+        900,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "we_dorian",
+      "chords": {
+        "class": "dorian",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "宮・商・嬰商・角・徴・羽・嬰羽の 7 声を 12 平均律で表した形。雅楽の音律は三分損益に近く、平均律ではない【推】",
+        "en": "The seven tones kyū, shō, ei-shō, kaku, chi, u, ei-u in 12-TET. Gagaku tuning is close to Pythagorean, not equal temperament. [inferred]"
+      }
+    },
+    {
+      "id": "cn_gong",
+      "tradition": "chinese",
+      "region": "east_asia",
+      "name": {
+        "ja": "五声の宮調式",
+        "en": "gong mode of the five tones"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        407.82,
+        701.96,
+        905.87
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "jp_ritsu",
+      "note": {
+        "ja": "三分損益法（ピタゴラスの音律）で作った五声を、宮から始めた形。実際の調律は楽器と地域で異なる",
+        "en": "The five tones made by the san fen sun yi method (Pythagorean tuning), starting on gong. Real tunings vary by instrument and region."
+      }
+    },
+    {
+      "id": "cn_shang",
+      "tradition": "chinese",
+      "region": "east_asia",
+      "name": {
+        "ja": "五声の商調式",
+        "en": "shang mode of the five tones"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        498.05,
+        701.96,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "jp_yo",
+      "note": {
+        "ja": "三分損益法（ピタゴラスの音律）で作った五声を、商から始めた形。実際の調律は楽器と地域で異なる",
+        "en": "The five tones made by the san fen sun yi method (Pythagorean tuning), starting on shang. Real tunings vary by instrument and region."
+      }
+    },
+    {
+      "id": "cn_jue",
+      "tradition": "chinese",
+      "region": "east_asia",
+      "name": {
+        "ja": "五声の角調式",
+        "en": "jue mode of the five tones"
+      },
+      "degrees_cents": [
+        0,
+        294.14,
+        498.05,
+        792.18,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        3
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "jp_yo",
+      "note": {
+        "ja": "三分損益法（ピタゴラスの音律）で作った五声を、角から始めた形。実際の調律は楽器と地域で異なる",
+        "en": "The five tones made by the san fen sun yi method (Pythagorean tuning), starting on jue. Real tunings vary by instrument and region."
+      }
+    },
+    {
+      "id": "cn_zhi",
+      "tradition": "chinese",
+      "region": "east_asia",
+      "name": {
+        "ja": "五声の徴調式",
+        "en": "zhi mode of the five tones"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        498.04,
+        701.95,
+        905.86
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "jp_ritsu",
+      "note": {
+        "ja": "三分損益法（ピタゴラスの音律）で作った五声を、徴から始めた形。実際の調律は楽器と地域で異なる",
+        "en": "The five tones made by the san fen sun yi method (Pythagorean tuning), starting on zhi. Real tunings vary by instrument and region."
+      }
+    },
+    {
+      "id": "cn_yu",
+      "tradition": "chinese",
+      "region": "east_asia",
+      "name": {
+        "ja": "五声の羽調式",
+        "en": "yu mode of the five tones"
+      },
+      "degrees_cents": [
+        0,
+        294.13,
+        498.04,
+        701.95,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "jp_yo",
+      "note": {
+        "ja": "三分損益法（ピタゴラスの音律）で作った五声を、羽から始めた形。実際の調律は楽器と地域で異なる",
+        "en": "The five tones made by the san fen sun yi method (Pythagorean tuning), starting on yu. Real tunings vary by instrument and region."
+      }
+    },
+    {
+      "id": "kr_pyeongjo",
+      "tradition": "korean",
+      "region": "east_asia",
+      "name": {
+        "ja": "平調（ピョンジョ）",
+        "en": "Pyeongjo"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        500,
+        700,
+        900
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "jp_ritsu",
+      "note": {
+        "ja": "朝鮮の平調の 5 音を 12 平均律で表した代表形【推】",
+        "en": "The five tones of Korean pyeongjo in 12-TET; a representative form. [inferred]"
+      }
+    },
+    {
+      "id": "kr_gyemyeonjo",
+      "tradition": "korean",
+      "region": "east_asia",
+      "name": {
+        "ja": "界面調（ケミョンジョ）",
+        "en": "Gyemyeonjo"
+      },
+      "degrees_cents": [
+        0,
+        300,
+        500,
+        700,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 2,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "jp_yo",
+      "note": {
+        "ja": "朝鮮の界面調の 5 音を 12 平均律で表した代表形。実際は 3 音を中心にし、揺らす音を持つ【推】",
+        "en": "The five tones of Korean gyemyeonjo in 12-TET; a representative form. In practice three tones lead and one is shaken. [inferred]"
+      }
+    },
+    {
+      "id": "th_7tet",
+      "tradition": "thai",
+      "region": "southeast_asia",
+      "name": {
+        "ja": "タイの 7 等分の音律",
+        "en": "Thai seven-tone equal tuning"
+      },
+      "degrees_cents": [
+        0,
+        171.43,
+        342.86,
+        514.29,
+        685.71,
+        857.14,
+        1028.57
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "id_pelog",
+      "note": {
+        "ja": "オクターブを 7 等分した理論の形。実際の楽器は等分でないという研究もある【推】",
+        "en": "The theoretical form, the octave in seven equal steps. Studies find real instruments are not equal. [inferred]"
+      }
+    },
+    {
+      "id": "bali_selisir",
+      "tradition": "balinese",
+      "region": "southeast_asia",
+      "name": {
+        "ja": "バリのセリシル",
+        "en": "Balinese selisir"
+      },
+      "degrees_cents": [
+        0,
+        120,
+        270,
+        670,
+        790
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "pair_beat_hz": 6.0,
+      "variant_of": "id_slendro",
+      "note": {
+        "ja": "ペロッグの 5 音の旋法。ガムランごとに調律が違う。代表値。対の楽器をわずかにずらしたうなり（オンバク）を持つ【推】",
+        "en": "A five-tone pelog mode. Each gamelan is tuned differently; representative values. Paired instruments are tuned slightly apart to beat (ombak). [inferred]"
+      }
+    },
+    {
+      "id": "id_pelog_nem",
+      "tradition": "javanese",
+      "region": "southeast_asia",
+      "name": {
+        "ja": "ペロッグのパテット・ネム",
+        "en": "Pelog pathet nem"
+      },
+      "degrees_cents": [
+        0,
+        135,
+        290,
+        795,
+        940
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "id_slendro",
+      "note": {
+        "ja": "ペロッグの 1・2・3・5・6 の音。値は表の id_pelog と同じ代表値",
+        "en": "Pelog tones 1, 2, 3, 5, 6, with the representative values of id_pelog."
+      }
+    },
+    {
+      "id": "id_pelog_barang",
+      "tradition": "javanese",
+      "region": "southeast_asia",
+      "name": {
+        "ja": "ペロッグのパテット・バラン",
+        "en": "Pelog pathet barang"
+      },
+      "degrees_cents": [
+        0,
+        155,
+        660,
+        805,
+        950
+      ],
+      "stable_degrees": [
+        0,
+        2
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "none",
+      "exact": false,
+      "variant_of": "id_slendro",
+      "note": {
+        "ja": "ペロッグの 2・3・5・6・7 の音を 2 から数えた形。値は表の id_pelog と同じ代表値",
+        "en": "Pelog tones 2, 3, 5, 6, 7, counted from 2, with the representative values of id_pelog."
+      }
+    },
+    {
+      "id": "in_asavari",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ターート・アーサーヴァリー",
+        "en": "Asavari thaat"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        315.64,
+        498.04,
+        701.96,
+        813.69,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_bhairav",
+      "chords": {
+        "class": "minor",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "22 シュルティの純正の比から選んだ代表値（1, 9/8, 6/5, 4/3, 3/2, 8/5, 16/9）。ラーガごとに揺らす音と上り下りの決まりがある",
+        "en": "Representative values chosen from the just ratios of the 22 shrutis (1, 9/8, 6/5, 4/3, 3/2, 8/5, 16/9). Each raga has its own shaken notes and ascent and descent."
+      }
+    },
+    {
+      "id": "in_bhairavi",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ターート・バイラヴィー",
+        "en": "Bhairavi thaat"
+      },
+      "degrees_cents": [
+        0,
+        111.73,
+        315.64,
+        498.04,
+        701.96,
+        813.69,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_bhairav",
+      "note": {
+        "ja": "22 シュルティの純正の比から選んだ代表値（1, 16/15, 6/5, 4/3, 3/2, 8/5, 16/9）。ラーガごとに揺らす音と上り下りの決まりがある",
+        "en": "Representative values chosen from the just ratios of the 22 shrutis (1, 16/15, 6/5, 4/3, 3/2, 8/5, 16/9). Each raga has its own shaken notes and ascent and descent."
+      }
+    },
+    {
+      "id": "in_khamaj",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ターート・カマージ",
+        "en": "Khamaj thaat"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        386.31,
+        498.04,
+        701.96,
+        884.36,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_yaman",
+      "chords": {
+        "class": "mixolydian",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "22 シュルティの純正の比から選んだ代表値（1, 9/8, 5/4, 4/3, 3/2, 5/3, 16/9）。ラーガごとに揺らす音と上り下りの決まりがある",
+        "en": "Representative values chosen from the just ratios of the 22 shrutis (1, 9/8, 5/4, 4/3, 3/2, 5/3, 16/9). Each raga has its own shaken notes and ascent and descent."
+      }
+    },
+    {
+      "id": "in_marwa",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ターート・マールワー",
+        "en": "Marwa thaat"
+      },
+      "degrees_cents": [
+        0,
+        111.73,
+        386.31,
+        590.22,
+        701.96,
+        884.36,
+        1088.27
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        3
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_yaman",
+      "note": {
+        "ja": "22 シュルティの純正の比から選んだ代表値（1, 16/15, 5/4, 45/32, 3/2, 5/3, 15/8）。ラーガごとに揺らす音と上り下りの決まりがある",
+        "en": "Representative values chosen from the just ratios of the 22 shrutis (1, 16/15, 5/4, 45/32, 3/2, 5/3, 15/8). Each raga has its own shaken notes and ascent and descent."
+      }
+    },
+    {
+      "id": "in_purvi",
+      "tradition": "hindustani",
+      "region": "south_asia",
+      "name": {
+        "ja": "ターート・プールヴィー",
+        "en": "Purvi thaat"
+      },
+      "degrees_cents": [
+        0,
+        111.73,
+        386.31,
+        590.22,
+        701.96,
+        813.69,
+        1088.27
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        3,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_todi",
+      "note": {
+        "ja": "22 シュルティの純正の比から選んだ代表値（1, 16/15, 5/4, 45/32, 3/2, 8/5, 15/8）。ラーガごとに揺らす音と上り下りの決まりがある",
+        "en": "Representative values chosen from the just ratios of the 22 shrutis (1, 16/15, 5/4, 45/32, 3/2, 8/5, 15/8). Each raga has its own shaken notes and ascent and descent."
+      }
+    },
+    {
+      "id": "carnatic_shankarabharanam",
+      "tradition": "carnatic",
+      "region": "south_asia",
+      "name": {
+        "ja": "シャンカラーバラナム",
+        "en": "Shankarabharanam"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        386.31,
+        498.04,
+        701.96,
+        884.36,
+        1088.27
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_yaman",
+      "chords": {
+        "class": "major",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "メーラカルタ 29。値は 22 シュルティの純正の比から選んだ代表値（1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8）【推】",
+        "en": "Melakarta 29. Representative values from the just ratios of the 22 shrutis (1, 9/8, 5/4, 4/3, 3/2, 5/3, 15/8). [inferred]"
+      }
+    },
+    {
+      "id": "carnatic_kharaharapriya",
+      "tradition": "carnatic",
+      "region": "south_asia",
+      "name": {
+        "ja": "カラハラプリヤ",
+        "en": "Kharaharapriya"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        315.64,
+        498.04,
+        701.96,
+        884.36,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_yaman",
+      "chords": {
+        "class": "dorian",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "メーラカルタ 22。値は 22 シュルティの純正の比から選んだ代表値（1, 9/8, 6/5, 4/3, 3/2, 5/3, 16/9）【推】",
+        "en": "Melakarta 22. Representative values from the just ratios of the 22 shrutis (1, 9/8, 6/5, 4/3, 3/2, 5/3, 16/9). [inferred]"
+      }
+    },
+    {
+      "id": "carnatic_kiravani",
+      "tradition": "carnatic",
+      "region": "south_asia",
+      "name": {
+        "ja": "キーラヴァーニ",
+        "en": "Kiravani"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        315.64,
+        498.04,
+        701.96,
+        813.69,
+        1088.27
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_bhairav",
+      "chords": {
+        "class": "harmonic_minor",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "メーラカルタ 21。値は 22 シュルティの純正の比から選んだ代表値（1, 9/8, 6/5, 4/3, 3/2, 8/5, 15/8）【推】",
+        "en": "Melakarta 21. Representative values from the just ratios of the 22 shrutis (1, 9/8, 6/5, 4/3, 3/2, 8/5, 15/8). [inferred]"
+      }
+    },
+    {
+      "id": "carnatic_charukesi",
+      "tradition": "carnatic",
+      "region": "south_asia",
+      "name": {
+        "ja": "チャールケーシ",
+        "en": "Charukesi"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        386.31,
+        498.04,
+        701.96,
+        813.69,
+        996.09
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        5,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "in_bhairav",
+      "note": {
+        "ja": "メーラカルタ 26。値は 22 シュルティの純正の比から選んだ代表値（1, 9/8, 5/4, 4/3, 3/2, 8/5, 16/9）【推】",
+        "en": "Melakarta 26. Representative values from the just ratios of the 22 shrutis (1, 9/8, 5/4, 4/3, 3/2, 8/5, 16/9). [inferred]"
+      }
+    },
+    {
+      "id": "carnatic_hamsadhwani",
+      "tradition": "carnatic",
+      "region": "south_asia",
+      "name": {
+        "ja": "ハムサドヴァニ",
+        "en": "Hamsadhwani"
+      },
+      "degrees_cents": [
+        0,
+        203.91,
+        386.31,
+        701.96,
+        1088.27
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        2,
+        4
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "af_west_pent",
+      "note": {
+        "ja": "メーラカルタ 29 の派生（janya）。値は 22 シュルティの純正の比から選んだ代表値（1, 9/8, 5/4, 3/2, 15/8）【推】",
+        "en": "Melakarta 29 の派生（janya）. Representative values from the just ratios of the 22 shrutis (1, 9/8, 5/4, 3/2, 15/8). [inferred]"
+      }
+    },
+    {
+      "id": "me_saba",
+      "tradition": "arabic",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・サバー",
+        "en": "Maqam saba"
+      },
+      "degrees_cents": [
+        0,
+        150,
+        300,
+        400,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        2
+      ],
+      "color_degrees": [
+        1,
+        3
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "inflections": [
+        {
+          "degree": 1,
+          "range_cents": [
+            -20,
+            10
+          ]
+        }
+      ],
+      "variant_of": "me_bayati",
+      "note": {
+        "ja": "24 等分（4 分の 1 音）で表した代表値。実際の高さは地域と奏者で異なる",
+        "en": "Representative values in quarter tones (24-TET). Real pitches vary by region and player."
+      }
+    },
+    {
+      "id": "me_nahawand",
+      "tradition": "arabic",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・ナハワンド",
+        "en": "Maqam nahawand"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        300,
+        500,
+        700,
+        800,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_bayati",
+      "chords": {
+        "class": "harmonic_minor",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "24 等分（4 分の 1 音）で表した代表値。実際の高さは地域と奏者で異なる",
+        "en": "Representative values in quarter tones (24-TET). Real pitches vary by region and player."
+      }
+    },
+    {
+      "id": "me_kurd",
+      "tradition": "arabic",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・クルド",
+        "en": "Maqam kurd"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        300,
+        500,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_bayati",
+      "note": {
+        "ja": "24 等分（4 分の 1 音）で表した代表値。実際の高さは地域と奏者で異なる",
+        "en": "Representative values in quarter tones (24-TET). Real pitches vary by region and player."
+      }
+    },
+    {
+      "id": "me_sikah",
+      "tradition": "arabic",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・スィーカー",
+        "en": "Maqam sikah"
+      },
+      "degrees_cents": [
+        0,
+        150,
+        350,
+        550,
+        700,
+        850,
+        1050
+      ],
+      "stable_degrees": [
+        0,
+        2
+      ],
+      "color_degrees": [
+        1,
+        4
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "inflections": [
+        {
+          "degree": 4,
+          "range_cents": [
+            -20,
+            10
+          ]
+        }
+      ],
+      "variant_of": "me_rast",
+      "note": {
+        "ja": "24 等分（4 分の 1 音）で表した代表値。実際の高さは地域と奏者で異なる",
+        "en": "Representative values in quarter tones (24-TET). Real pitches vary by region and player."
+      }
+    },
+    {
+      "id": "tr_rast",
+      "tradition": "turkish",
+      "region": "middle_east",
+      "name": {
+        "ja": "トルコのマカーム・ラスト",
+        "en": "Turkish makam rast"
+      },
+      "degrees_cents": [
+        0,
+        203.77,
+        384.91,
+        498.11,
+        701.89,
+        905.66,
+        1086.79
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        6
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_rast",
+      "chords": {
+        "class": "major",
+        "weight_milli": 1000
+      },
+      "note": {
+        "ja": "53 平均律のコンマ（約 22.6 セント）で数えた代表値（0, 9, 17, 22, 31, 40, 48）。実際の高さは奏者で異なる",
+        "en": "Representative values counted in commas of 53-TET (about 22.6 cents): 0, 9, 17, 22, 31, 40, 48. Real pitches vary by player."
+      }
+    },
+    {
+      "id": "tr_ussak",
+      "tradition": "turkish",
+      "region": "middle_east",
+      "name": {
+        "ja": "マカーム・ウッシャーク",
+        "en": "Makam uşşak"
+      },
+      "degrees_cents": [
+        0,
+        181.13,
+        294.34,
+        498.11,
+        701.89,
+        792.45,
+        996.23
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_bayati",
+      "note": {
+        "ja": "53 平均律のコンマ（約 22.6 セント）で数えた代表値（0, 8, 13, 22, 31, 35, 44）。実際の高さは奏者で異なる",
+        "en": "Representative values counted in commas of 53-TET (about 22.6 cents): 0, 8, 13, 22, 31, 35, 44. Real pitches vary by player."
+      }
+    },
+    {
+      "id": "tr_hicaz",
+      "tradition": "turkish",
+      "region": "middle_east",
+      "name": {
+        "ja": "トルコのマカーム・ヒジャーズ",
+        "en": "Turkish makam hicaz"
+      },
+      "degrees_cents": [
+        0,
+        113.21,
+        384.91,
+        498.11,
+        701.89,
+        883.02,
+        996.23
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_hijaz",
+      "note": {
+        "ja": "53 平均律のコンマ（約 22.6 セント）で数えた代表値（0, 5, 17, 22, 31, 39, 44）。実際の高さは奏者で異なる",
+        "en": "Representative values counted in commas of 53-TET (about 22.6 cents): 0, 5, 17, 22, 31, 39, 44. Real pitches vary by player."
+      }
+    },
+    {
+      "id": "ir_shur",
+      "tradition": "persian",
+      "region": "middle_east",
+      "name": {
+        "ja": "ダストガー・シュール",
+        "en": "Dastgah shur"
+      },
+      "degrees_cents": [
+        0,
+        135,
+        300,
+        500,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_bayati",
+      "note": {
+        "ja": "ダストガーの音の並びの代表値。コロン（少し下げた音）は 135 セント前後で表した。値は奏者と流派で異なる【推】",
+        "en": "Representative values of the dastgah's notes; the koron (a slightly lowered note) is set near 135 cents. Values vary by player and school. [inferred]"
+      }
+    },
+    {
+      "id": "ir_homayoun",
+      "tradition": "persian",
+      "region": "middle_east",
+      "name": {
+        "ja": "ダストガー・ホマーユーン",
+        "en": "Dastgah homayoun"
+      },
+      "degrees_cents": [
+        0,
+        135,
+        400,
+        500,
+        700,
+        800,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_hijaz",
+      "note": {
+        "ja": "ダストガーの音の並びの代表値。コロン（少し下げた音）は 135 セント前後で表した。値は奏者と流派で異なる【推】",
+        "en": "Representative values of the dastgah's notes; the koron (a slightly lowered note) is set near 135 cents. Values vary by player and school. [inferred]"
+      }
+    },
+    {
+      "id": "ir_chahargah",
+      "tradition": "persian",
+      "region": "middle_east",
+      "name": {
+        "ja": "ダストガー・チャハールガー",
+        "en": "Dastgah chahargah"
+      },
+      "degrees_cents": [
+        0,
+        135,
+        400,
+        500,
+        700,
+        835,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "me_hijaz",
+      "note": {
+        "ja": "ダストガーの音の並びの代表値。コロン（少し下げた音）は 135 セント前後で表した。値は奏者と流派で異なる【推】",
+        "en": "Representative values of the dastgah's notes; the koron (a slightly lowered note) is set near 135 cents. Values vary by player and school. [inferred]"
+      }
+    },
+    {
+      "id": "et_tezeta_major",
+      "tradition": "ethiopian",
+      "region": "africa",
+      "name": {
+        "ja": "テゼタ（長）",
+        "en": "Tizita major"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        400,
+        700,
+        900
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "af_west_pent",
+      "note": {
+        "ja": "エチオピアのケネットの 5 音を 12 平均律で表した代表形。実際の高さは奏者と地域で異なる【推】",
+        "en": "The five tones of an Ethiopian qenet in 12-TET; a representative form. Real pitches vary by player and region. [inferred]"
+      }
+    },
+    {
+      "id": "et_tezeta_minor",
+      "tradition": "ethiopian",
+      "region": "africa",
+      "name": {
+        "ja": "テゼタ（短）",
+        "en": "Tizita minor"
+      },
+      "degrees_cents": [
+        0,
+        200,
+        300,
+        700,
+        800
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "af_west_pent",
+      "note": {
+        "ja": "エチオピアのケネットの 5 音を 12 平均律で表した代表形。実際の高さは奏者と地域で異なる【推】",
+        "en": "The five tones of an Ethiopian qenet in 12-TET; a representative form. Real pitches vary by player and region. [inferred]"
+      }
+    },
+    {
+      "id": "et_bati_major",
+      "tradition": "ethiopian",
+      "region": "africa",
+      "name": {
+        "ja": "バティ（長）",
+        "en": "Bati major"
+      },
+      "degrees_cents": [
+        0,
+        400,
+        500,
+        700,
+        1100
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "jp_ryukyu",
+      "note": {
+        "ja": "エチオピアのケネットの 5 音を 12 平均律で表した代表形。実際の高さは奏者と地域で異なる【推】",
+        "en": "The five tones of an Ethiopian qenet in 12-TET; a representative form. Real pitches vary by player and region. [inferred]"
+      }
+    },
+    {
+      "id": "et_bati_minor",
+      "tradition": "ethiopian",
+      "region": "africa",
+      "name": {
+        "ja": "バティ（短）",
+        "en": "Bati minor"
+      },
+      "degrees_cents": [
+        0,
+        300,
+        500,
+        700,
+        1000
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "af_west_pent",
+      "note": {
+        "ja": "エチオピアのケネットの 5 音を 12 平均律で表した代表形。実際の高さは奏者と地域で異なる【推】",
+        "en": "The five tones of an Ethiopian qenet in 12-TET; a representative form. Real pitches vary by player and region. [inferred]"
+      }
+    },
+    {
+      "id": "et_ambassel",
+      "tradition": "ethiopian",
+      "region": "africa",
+      "name": {
+        "ja": "アンバセル",
+        "en": "Ambassel"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        500,
+        700,
+        800
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "jp_miyakobushi",
+      "note": {
+        "ja": "エチオピアのケネットの 5 音を 12 平均律で表した代表形。実際の高さは奏者と地域で異なる【推】",
+        "en": "The five tones of an Ethiopian qenet in 12-TET; a representative form. Real pitches vary by player and region. [inferred]"
+      }
+    },
+    {
+      "id": "et_anchihoye",
+      "tradition": "ethiopian",
+      "region": "africa",
+      "name": {
+        "ja": "アンチホイ",
+        "en": "Anchihoye"
+      },
+      "degrees_cents": [
+        0,
+        100,
+        500,
+        600,
+        900
+      ],
+      "stable_degrees": [
+        0,
+        3
+      ],
+      "color_degrees": [
+        1,
+        2
+      ],
+      "cadence_degree": 4,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "af_west_pent",
+      "note": {
+        "ja": "エチオピアのケネットの 5 音を 12 平均律で表した代表形。実際の高さは奏者と地域で異なる【推】",
+        "en": "The five tones of an Ethiopian qenet in 12-TET; a representative form. Real pitches vary by player and region. [inferred]"
+      }
+    },
+    {
+      "id": "af_chopi_timbila",
+      "tradition": "chopi",
+      "region": "africa",
+      "name": {
+        "ja": "ショピのティンビラ",
+        "en": "Chopi timbila"
+      },
+      "degrees_cents": [
+        0,
+        171,
+        343,
+        514,
+        686,
+        857,
+        1029
+      ],
+      "stable_degrees": [
+        0,
+        4
+      ],
+      "color_degrees": [
+        2,
+        5
+      ],
+      "cadence_degree": 6,
+      "harmony": "drone",
+      "exact": false,
+      "variant_of": "af_nyamaropa",
+      "note": {
+        "ja": "モザンビークのショピのティンビラ（木琴）の調律。ほぼ 7 等分。代表値【推】",
+        "en": "The tuning of the Chopi timbila (xylophones) of Mozambique; close to seven equal steps. Representative values. [inferred]"
       }
     }
   ]

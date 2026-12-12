@@ -181,34 +181,80 @@ pub struct Coverage {
     pub fewest: Vec<String>,
 }
 
-/// The coverage of a combination of chromatic colours drawn with equal area.
-/// With one pitch class every scale stays; otherwise each possible pair of
-/// tonic candidates is tried and the worst is reported.
+/// The coverage of a combination of chromatic colours drawn with equal area,
+/// on the modes side: the first eighteen scales are fitted, and each kept
+/// scale brings the variants that fit as well (S6c). With one pitch class
+/// every scale stays; otherwise each possible pair of tonic candidates is
+/// tried and the worst is reported.
 #[must_use]
 pub fn color_combination_coverage(
     mapping: &MappingAsset,
     scales: &[ScaleEntry],
     colors: &[&str],
 ) -> Coverage {
+    let pool = original_scales(scales);
+    coverage_over(mapping, scales, &pool, true, colors, |scale| {
+        scale.tradition.clone()
+    })
+}
+
+/// The same on the harmony side (S6c): the scales with `chords` are fitted,
+/// and the "traditions" counted are their chord classes.
+#[must_use]
+pub fn chord_combination_coverage(
+    mapping: &MappingAsset,
+    scales: &[ScaleEntry],
+    colors: &[&str],
+) -> Coverage {
+    let pool = chord_scales(scales);
+    coverage_over(mapping, scales, &pool, false, colors, |scale| {
+        scale
+            .chords
+            .as_ref()
+            .map_or_else(String::new, |chords| chords.class.clone())
+    })
+}
+
+fn coverage_over(
+    mapping: &MappingAsset,
+    scales: &[ScaleEntry],
+    pool: &[usize],
+    with_variants: bool,
+    colors: &[&str],
+    label: impl Fn(&ScaleEntry) -> String,
+) -> Coverage {
     let pitches = equal_area_pitches(mapping, colors);
-    let traditions_of = |chosen: &[Candidate]| {
-        let mut names: Vec<String> = chosen
-            .iter()
-            .map(|candidate| scales[candidate.scale].tradition.clone())
-            .collect();
+    let threshold = f64::from(mapping.selection.fit_threshold_cents);
+    let pool_scales: Vec<ScaleEntry> = pool.iter().map(|&index| scales[index].clone()).collect();
+    let labels_of = |chosen: &[Candidate]| {
+        let mut names: Vec<String> = Vec::new();
+        for candidate in chosen {
+            let scale = pool[candidate.scale];
+            names.push(label(&scales[scale]));
+            if with_variants {
+                for variant in variants(scales, scale) {
+                    let fits = pitches.len() <= 1
+                        || fit_cents(&scales[variant], candidate.tonic_cents, &pitches)
+                            <= candidate.fit_cents.max(threshold);
+                    if fits {
+                        names.push(label(&scales[variant]));
+                    }
+                }
+            }
+        }
         names.sort();
         names.dedup();
         names
     };
     if pitches.len() <= 1 {
-        let all: Vec<Candidate> = (0..scales.len())
+        let all: Vec<Candidate> = (0..pool.len())
             .map(|scale| Candidate {
                 scale,
                 tonic_cents: pitches.first().map_or(0.0, |pitch| pitch.0),
                 fit_cents: 0.0,
             })
             .collect();
-        let names = traditions_of(&all);
+        let names = labels_of(&all);
         return Coverage {
             pitch_classes: pitches.len(),
             within_threshold_min: all.len(),
@@ -218,12 +264,11 @@ pub fn color_combination_coverage(
             fewest: names,
         };
     }
-    let threshold = f64::from(mapping.selection.fit_threshold_cents);
     let minimum = mapping.selection.min_candidates as usize;
     let mut coverage: Option<Coverage> = None;
     for tonics in top_two_choices(&pitches) {
-        let (chosen, within) = candidates(scales, &tonics, &pitches, threshold, minimum);
-        let names = traditions_of(&chosen);
+        let (chosen, within) = candidates(&pool_scales, &tonics, &pitches, threshold, minimum);
+        let names = labels_of(&chosen);
         let next = match coverage.take() {
             None => Coverage {
                 pitch_classes: pitches.len(),
@@ -272,6 +317,10 @@ pub fn chromatic_combinations(mapping: &MappingAsset) -> Vec<Vec<String>> {
     combinations
 }
 
+/// With two or more colours: the tonic (cents), the fit of the scale drawn
+/// and the weighted pitch classes, which its variants must fit as well.
+type Fitted = (f64, f64, Vec<(f64, f64)>);
+
 /// The scale and tonic chosen for a material (PLAN §8.3).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
@@ -315,35 +364,114 @@ pub fn material_pitches(
     pitches
 }
 
+/// The first eighteen scales (those that are no other's variant), as
+/// indices into the table, in table order.
+#[must_use]
+pub fn original_scales(scales: &[ScaleEntry]) -> Vec<usize> {
+    (0..scales.len())
+        .filter(|&index| scales[index].variant_of.is_none())
+        .collect()
+}
+
+/// The scales the harmony side may choose (those with `chords`).
+#[must_use]
+pub fn chord_scales(scales: &[ScaleEntry]) -> Vec<usize> {
+    (0..scales.len())
+        .filter(|&index| scales[index].chords.is_some())
+        .collect()
+}
+
+/// The variants of the scale at `original`, in table order.
+#[must_use]
+pub fn variants(scales: &[ScaleEntry], original: usize) -> Vec<usize> {
+    let id = &scales[original].id;
+    (0..scales.len())
+        .filter(|&index| scales[index].variant_of.as_ref() == Some(id))
+        .collect()
+}
+
+/// A draw of one of `weights.len()` items, each as likely as its weight.
+#[must_use]
+pub fn pick_weighted(index: i64, seed: u64, salt: &str, weights: &[u64]) -> usize {
+    let total: u64 = weights.iter().sum();
+    if total == 0 || weights.is_empty() {
+        return 0;
+    }
+    let target = crate::digest::hash01(index, seed, salt) * total as f64;
+    let mut sum = 0_u64;
+    for (item, &weight) in weights.iter().enumerate() {
+        sum += weight;
+        if target < sum as f64 {
+            return item;
+        }
+    }
+    weights.len() - 1
+}
+
+/// The tonic moved to the nearest pitch of 12-tone equal temperament
+/// (A4 = 440 Hz), for the harmony side (S6c).
+#[must_use]
+pub fn equal_tempered(hz: f64) -> f64 {
+    let semitones = (12.0 * (hz / 440.0).dln() / std::f64::consts::LN_2).round();
+    440.0 * 2.0_f64.dpowf(semitones / 12.0)
+}
+
 /// PLAN §8.3: no chromatic colour → a tonic in the visible-light octave and a
 /// uniform scale, both by the seed; one pitch → that tonic and a uniform
 /// scale; two or more → the fitting (scale, tonic) pairs, one chosen
 /// uniformly by the seed.
+///
+/// S6c: on the modes side the draw is made over the first eighteen scales
+/// exactly as before, then the scale drawn or one of its variants is taken:
+/// the scale itself half the time, each variant an equal share of the other
+/// half (with two or more colours, only the variants that fit as well as
+/// the scale or within the threshold). On the harmony side (`harmony`) the
+/// draw is made over the scales with `chords`, by their weights, and the
+/// tonic moves to the nearest equal-tempered pitch.
 #[must_use]
 pub fn choose(
     material: &crate::material::OnpuMaterial,
     mapping: &MappingAsset,
     scales: &[ScaleEntry],
+    harmony: bool,
 ) -> Choice {
     use crate::digest::{hash01, pick};
     let seed = material.seed.0;
     let pitches = material_pitches(material, mapping);
-    match pitches.len() {
+    let pool = if harmony {
+        chord_scales(scales)
+    } else {
+        original_scales(scales)
+    };
+    let pool_scales: Vec<ScaleEntry> = pool.iter().map(|&index| scales[index].clone()).collect();
+    let weight_of = |index: usize| {
+        u64::from(
+            scales[index]
+                .chords
+                .as_ref()
+                .map_or(1000, |chords| chords.weight_milli),
+        )
+    };
+    let draw = |count: usize, salt: &str, members: &[usize]| -> usize {
+        if harmony {
+            let weights: Vec<u64> = members.iter().map(|&index| weight_of(index)).collect();
+            pick_weighted(0, seed, salt, &weights)
+        } else {
+            pick(0, seed, salt, count)
+        }
+    };
+    let (scale, tonic_cents_hz, path, fit): (usize, f64, u8, Option<Fitted>) = match pitches.len() {
         0 => {
             let low = f64::from(mapping.tonic.visible_low_millihz) / 1000.0;
             // The offset in the octave, rounded to 1/100 cent.
             let cents = (hash01(0, seed, "onpu:tonic") * 120_000.0).round() / 100.0;
-            Choice {
-                scale: pick(0, seed, "onpu:scale", scales.len()),
-                tonic_hz: low * 2.0_f64.dpowf(cents / 1200.0),
-                path: 0,
-            }
+            let scale = pool[draw(pool.len(), "onpu:scale", &pool)];
+            (scale, low * 2.0_f64.dpowf(cents / 1200.0), 0, None)
         }
-        1 => Choice {
-            scale: pick(0, seed, "onpu:scale", scales.len()),
-            tonic_hz: pitches[0].2,
-            path: 1,
-        },
+        1 => {
+            let scale = pool[draw(pool.len(), "onpu:scale", &pool)];
+            (scale, pitches[0].2, 1, None)
+        }
         _ => {
             // The two heaviest pitches; equal weights keep the lower pitch class first.
             let mut by_weight = pitches.clone();
@@ -355,23 +483,55 @@ pub fn choose(
                 .map(|(class, weight, _)| (*class, *weight))
                 .collect();
             let (kept, _) = candidates(
-                scales,
+                &pool_scales,
                 &tonics,
                 &weighted,
                 f64::from(mapping.selection.fit_threshold_cents),
                 mapping.selection.min_candidates as usize,
             );
-            let chosen = kept[pick(0, seed, "onpu:scale", kept.len())];
+            let members: Vec<usize> = kept.iter().map(|candidate| pool[candidate.scale]).collect();
+            let chosen = kept[draw(kept.len(), "onpu:scale", &members)];
             let tonic_hz = by_weight
                 .iter()
                 .find(|(class, _, _)| octave_distance(*class, chosen.tonic_cents) < 1e-9)
                 .map_or(by_weight[0].2, |(_, _, hz)| *hz);
-            Choice {
-                scale: chosen.scale,
+            (
+                pool[chosen.scale],
                 tonic_hz,
-                path: 2,
-            }
+                2,
+                Some((chosen.tonic_cents, chosen.fit_cents, weighted)),
+            )
         }
+    };
+    if harmony {
+        return Choice {
+            scale,
+            tonic_hz: equal_tempered(tonic_cents_hz),
+            path,
+        };
+    }
+    // The scale drawn, or one of its variants.
+    let threshold = f64::from(mapping.selection.fit_threshold_cents);
+    let fitting: Vec<usize> = variants(scales, scale)
+        .into_iter()
+        .filter(|&variant| match &fit {
+            Some((tonic, fit, weighted)) => {
+                fit_cents(&scales[variant], *tonic, weighted) <= fit.max(threshold)
+            }
+            None => true,
+        })
+        .collect();
+    let mut weights = vec![fitting.len().max(1) as u64];
+    weights.extend(std::iter::repeat_n(1, fitting.len()));
+    let taken = pick_weighted(0, seed, "onpu:scale.variant", &weights);
+    Choice {
+        scale: if taken == 0 {
+            scale
+        } else {
+            fitting[taken - 1]
+        },
+        tonic_hz: tonic_cents_hz,
+        path,
     }
 }
 

@@ -28,6 +28,7 @@ fn context() -> RuleContext {
         beats_per_bar: 4,
         bars: 45,
         scale_cents_x100: vec![0, 20_000, 40_000, 50_000, 70_000, 90_000, 110_000],
+        question_class: 4,
     }
 }
 
@@ -282,9 +283,12 @@ fn t_rel_1_connected_and_cutting() {
 }
 
 /// Two circles of w05: b (instruction 0, red) and a (instruction 1, blue,
-/// fewer marks), a with the relation `kind` to b (none for `None`).
+/// fewer marks), a with the relation `kind` to b (none for `None`). On a
+/// black background, so the pair stays on the modes side and the harmony
+/// (S6c, which pulls notes by their length) leaves b's notes as they are.
 fn pair(kind: Option<&str>, mirror: bool) -> Onpu {
     let mut material: Value = serde_json::from_str(W05).unwrap();
+    material["background"] = json!("black");
     let b = material["instructions"][0].clone();
     let mut a = b.clone();
     a["index"] = json!(1);

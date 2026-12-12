@@ -1,0 +1,560 @@
+//! The harmony side (S6c; `HARMONY-STUDY.md` route H3, the author's ruling of
+//! 2026-12-12): each work takes a strength toward harmony from its material
+//! (brightness, chroma, density and sharpness, 0 to 1000). A work at the
+//! mapping's `harmony.side_milli` or more chooses a major, minor or other
+//! chord-bearing scale, moves its tonic to the nearest equal-tempered pitch,
+//! lays its layers over a short progression of soft chords and switches its
+//! key instead of gliding. A weaker work keeps its modes and their
+//! dissonance.
+
+use inku_onpu::{Event, Layer, LayerRole, MAX_EVENTS};
+use inku_score::math::DetFloat;
+
+use crate::digest::pick;
+use crate::material::OnpuMaterial;
+use crate::rules::RuleContext;
+use crate::select::pick_weighted;
+use crate::tables::{HarmonyTable, HarmonyTerm, ScaleEntry};
+
+/// The strength toward harmony and its four values, each 0 to 1000.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Strength {
+    pub milli: u32,
+    pub brightness: u32,
+    pub chroma: u32,
+    pub density: u32,
+    pub sharpness: u32,
+}
+
+/// The closest a cut at a chord change may come to another onset of its
+/// layer (0.25 s; the techniques keep their onsets so far apart).
+pub const MINIMUM_ONSET_GAP: u64 = 12_000;
+
+/// How fully a harmony-side work's notes are pulled to its chords.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scope {
+    /// The middle (from `side_milli`): notes on a bar's strong beats or a
+    /// chord's head and notes of a beat or longer.
+    Strong,
+    /// A strong work (from `full_milli`): half-beat notes too.
+    Full,
+}
+
+fn weighted_mean(pairs: impl Iterator<Item = (u64, u64)>) -> u64 {
+    let (sum, total) = pairs.fold((0_u64, 0_u64), |(sum, total), (weight, value)| {
+        (sum + weight * value, total + weight)
+    });
+    sum.checked_div(total).unwrap_or(0)
+}
+
+/// The strength toward harmony of a material, 0 to 1000, in whole numbers
+/// but for the density's logarithm:
+///
+/// ```text
+/// brightness = share·background·ground + (1 − share)·marks' lightness
+/// chroma     = min(marks' chroma / full, 1)
+/// density    = min(log2(marks) / full, 1)
+/// sharpness  = mean over the instructions of share·tool + (1 − share)·shape
+/// strength   = clamp(500 + Σ weight·(value − center) / 1000, 0, 1000)
+/// ```
+///
+/// The marks' lightness and chroma are weighted by each mark's area.
+#[must_use]
+pub fn strength(material: &OnpuMaterial, table: &HarmonyTable) -> Strength {
+    let marks: Vec<_> = material
+        .instructions
+        .iter()
+        .flat_map(|instruction| &instruction.marks)
+        .collect();
+    let area = |size: u16| {
+        let size = u64::from(size.max(1));
+        size * size
+    };
+    let background = u64::from(
+        table
+            .background_lightness_milli
+            .get(&material.background)
+            .copied()
+            .unwrap_or(500),
+    );
+    let ground = u64::from(
+        table
+            .ground_lightness_milli
+            .get(&material.ground)
+            .copied()
+            .unwrap_or(1000),
+    );
+    let lightness = weighted_mean(
+        marks
+            .iter()
+            .map(|mark| (area(mark.size_q), u64::from(mark.lightness_milli))),
+    );
+    let share = u64::from(table.background_share_milli.min(1000));
+    let brightness =
+        ((share * background * ground / 1000 + (1000 - share) * lightness) / 1000).min(1000);
+    let chroma = weighted_mean(
+        marks
+            .iter()
+            .map(|mark| (area(mark.size_q), u64::from(mark.chroma_milli))),
+    );
+    let chroma = (chroma * 1000 / u64::from(table.chroma_full_milli.max(1))).min(1000);
+    let density = if marks.len() > 1 {
+        let log2 = (marks.len() as f64).dln() / std::f64::consts::LN_2;
+        ((log2 * 1_000_000.0 / f64::from(table.density_full_log2_milli.max(1))).round() as u64)
+            .min(1000)
+    } else {
+        0
+    };
+    let tool_share = u64::from(table.tool_share_milli.min(1000));
+    let drawn: Vec<u64> = material
+        .instructions
+        .iter()
+        .filter(|instruction| !instruction.marks.is_empty())
+        .map(|instruction| {
+            let tool = u64::from(
+                table
+                    .tool_sharpness_milli
+                    .get(&instruction.weight)
+                    .copied()
+                    .unwrap_or(500),
+            );
+            let shape = u64::from(
+                table
+                    .primitive_sharpness_milli
+                    .get(&instruction.primitive)
+                    .copied()
+                    .unwrap_or(500),
+            );
+            (tool_share * tool + (1000 - tool_share) * shape) / 1000
+        })
+        .collect();
+    let sharpness = if drawn.is_empty() {
+        500
+    } else {
+        drawn.iter().sum::<u64>() / drawn.len() as u64
+    };
+    let term = |term: &HarmonyTerm, value: u64| -> i64 {
+        i64::from(term.weight_milli) * (value as i64 - i64::from(term.center_milli))
+    };
+    let terms = &table.terms;
+    let sum = term(&terms.brightness, brightness)
+        + term(&terms.chroma, chroma)
+        + term(&terms.density, density)
+        + term(&terms.sharpness, sharpness);
+    Strength {
+        milli: (500 + sum.div_euclid(1000)).clamp(0, 1000) as u32,
+        brightness: brightness as u32,
+        chroma: chroma as u32,
+        density: density as u32,
+        sharpness: sharpness as u32,
+    }
+}
+
+/// The side a strength puts a work on: `None` for the modes side.
+#[must_use]
+pub fn scope(strength: u32, table: &HarmonyTable) -> Option<Scope> {
+    if strength >= table.full_milli {
+        Some(Scope::Full)
+    } else if strength >= table.side_milli {
+        Some(Scope::Strong)
+    } else {
+        None
+    }
+}
+
+/// A work's chords: a short progression repeated from the loop's start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Progression {
+    /// Each chord's root (a scale degree).
+    pub roots: Vec<i32>,
+    /// Each chord's colour (`triad`, `seventh`…).
+    pub colors: Vec<String>,
+    /// Each chord's tones, as degree classes (0..n).
+    pub tones: Vec<Vec<i32>>,
+    /// Bars a chord lasts.
+    pub chord_bars: u64,
+}
+
+impl Progression {
+    #[must_use]
+    pub fn span(&self, context: &RuleContext) -> u64 {
+        (self.chord_bars * context.bar_samples()).max(1)
+    }
+
+    /// Bars of one turn of the progression.
+    #[must_use]
+    pub fn bars(&self) -> u64 {
+        self.chord_bars * self.roots.len() as u64
+    }
+
+    /// The chord sounding at a loop position (unwrapped positions wrap).
+    #[must_use]
+    pub fn chord_at(&self, context: &RuleContext, at: u64) -> usize {
+        let within = at % context.length.max(1);
+        (within / self.span(context)) as usize % self.roots.len().max(1)
+    }
+
+    /// The next chord boundary after `at` (the loop's start counts as one).
+    #[must_use]
+    pub fn next_boundary(&self, context: &RuleContext, at: u64) -> u64 {
+        let length = context.length.max(1);
+        let base = at - at % length;
+        let span = self.span(context);
+        let next = (at % length / span + 1) * span;
+        if next >= length {
+            base + length
+        } else {
+            base + next
+        }
+    }
+}
+
+/// Whether a chord of `steps` above `root` is soft: no two of its tones a
+/// tritone apart (560 to 640 cents), none a semitone apart (under 150
+/// cents, folded into the octave) but the root and its seventh, and no
+/// major seventh over a minor third (the minor-major seventh chord).
+#[must_use]
+pub fn soft_chord(context: &RuleContext, root: i32, steps: &[i32]) -> bool {
+    let cents: Vec<i64> = steps
+        .iter()
+        .map(|step| context.cents_x100(root + step))
+        .collect();
+    let above = |step: i32| context.cents_x100(root + step) - context.cents_x100(root);
+    if steps.contains(&6) && steps.contains(&2) && above(6) >= 105_000 && above(2) < 35_000 {
+        return false;
+    }
+    for i in 0..cents.len() {
+        for j in i + 1..cents.len() {
+            let interval = (cents[j] - cents[i]).rem_euclid(120_000);
+            let folded = interval.min(120_000 - interval);
+            if 56_000 < folded && folded < 64_000 {
+                return false;
+            }
+            let seventh = steps[i] == 0 && steps[j] == 6;
+            if folded < 15_000 && !seventh {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Whether the triad on `root` is a major or minor triad: a third of 280 to
+/// 420 cents and a fifth of 690 to 714 (a just or tempered fifth, not the
+/// wolf of some just scales).
+#[must_use]
+pub fn plain_triad(context: &RuleContext, root: i32) -> bool {
+    let base = context.cents_x100(root);
+    let third = context.cents_x100(root + 2) - base;
+    let fifth = context.cents_x100(root + 4) - base;
+    (28_000..=42_000).contains(&third) && (69_000..=71_400).contains(&fifth)
+}
+
+/// The work's progression: one of its scale class's progressions whose
+/// chords are all plain triads in the scale, by the seed; each chord about
+/// `chord_seconds_milli` long (whole bars, 1 to 4) and of a soft colour
+/// drawn by the seed. `None` for a scale without
+/// `chords` or a class without progressions.
+#[must_use]
+pub fn progression(
+    context: &RuleContext,
+    scale: &ScaleEntry,
+    table: &HarmonyTable,
+) -> Option<Progression> {
+    let class = &scale.chords.as_ref()?.class;
+    let list = table
+        .progressions
+        .get(class)
+        .filter(|list| !list.is_empty())?;
+    // The class's progressions whose every chord is a plain triad in this
+    // scale (a just scale may have a wolf fifth on one degree).
+    let plain: Vec<&Vec<i32>> = list
+        .iter()
+        .filter(|roots| roots.iter().all(|&root| plain_triad(context, root)))
+        .collect();
+    let list: Vec<&Vec<i32>> = if plain.is_empty() {
+        list.iter().collect()
+    } else {
+        plain
+    };
+    let roots = list[pick(0, context.seed, "onpu:harmony.progression", list.len())].clone();
+    if roots.is_empty() {
+        return None;
+    }
+    let bar_seconds = context.bar_samples() as f64 / 48_000.0;
+    let chord_bars = (f64::from(table.chord_seconds_milli) / 1000.0 / bar_seconds.max(1e-9))
+        .round()
+        .clamp(1.0, 4.0) as u64;
+    let n = context.degrees.max(1);
+    let mut colors = Vec::with_capacity(roots.len());
+    let mut tones = Vec::with_capacity(roots.len());
+    for (index, &root) in roots.iter().enumerate() {
+        let allowed: Vec<_> = table
+            .colors
+            .iter()
+            .filter(|color| soft_chord(context, root, &color.steps))
+            .collect();
+        let color = if allowed.is_empty() {
+            table.colors.first()?
+        } else {
+            let weights: Vec<u64> = allowed
+                .iter()
+                .map(|color| u64::from(color.weight))
+                .collect();
+            allowed[pick_weighted(index as i64, context.seed, "onpu:harmony.color", &weights)]
+        };
+        let mut classes: Vec<i32> = color
+            .steps
+            .iter()
+            .map(|step| (root + step).rem_euclid(n))
+            .collect();
+        classes.sort_unstable();
+        classes.dedup();
+        colors.push(color.name.clone());
+        tones.push(classes);
+    }
+    Some(Progression {
+        roots,
+        colors,
+        tones,
+        chord_bars,
+    })
+}
+
+/// The tone of `tones` (degree classes) nearest `degree` in pitch, within
+/// three degrees; ties go down. `degree` itself when it is a tone.
+#[must_use]
+pub fn nearest_tone(context: &RuleContext, degree: i32, tones: &[i32]) -> i32 {
+    let n = context.degrees.max(1);
+    let here = context.cents_x100(degree);
+    (-3..=3)
+        .map(|step| degree + step)
+        .filter(|candidate| tones.contains(&candidate.rem_euclid(n)))
+        .min_by_key(|&candidate| ((context.cents_x100(candidate) - here).abs(), candidate))
+        .unwrap_or(degree)
+}
+
+/// Whether `degree` lies a semitone (under 150 cents, in any octave) from a
+/// tone of `tones` other than itself.
+#[must_use]
+pub fn clashes(context: &RuleContext, degree: i32, tones: &[i32]) -> bool {
+    let n = context.degrees.max(1);
+    if tones.contains(&degree.rem_euclid(n)) {
+        return false;
+    }
+    let here = context.cents_x100(degree);
+    tones.iter().any(|&tone| {
+        let interval = (context.cents_x100(tone) - here).rem_euclid(120_000);
+        interval.min(120_000 - interval) < 15_000
+    })
+}
+
+/// What [`harmonize`] did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Harmonized {
+    /// Notes moved to a chord tone (or found on one).
+    pub snapped: usize,
+    /// Held notes divided at the chord changes (pieces added).
+    pub divided: usize,
+    /// Layers whose voice took its whole-number-ratio twin.
+    pub tuned: usize,
+}
+
+/// Whether every note has the same degree one period L/`cycles` later
+/// (within a sample, across the seam too).
+fn repeats(events: &[Event], length: u64, cycles: u64) -> bool {
+    if cycles < 2 {
+        return true;
+    }
+    let period = length as f64 / cycles as f64;
+    events.iter().all(|event| {
+        let next = (event.at as f64 + period).round() as u64 % length;
+        events.iter().any(|other| {
+            let gap = next.abs_diff(other.at);
+            gap.min(length - gap) <= 1 && other.degree == event.degree
+        })
+    })
+}
+
+fn greatest_common_divisor(a: u64, b: u64) -> u64 {
+    if b == 0 {
+        a
+    } else {
+        greatest_common_divisor(b, a % b)
+    }
+}
+
+/// Lays the layers over the progression (S6c). The ground, the procedural
+/// layers (Shepard, grains, noise), rests and glides (`motif.gliss`) keep
+/// their notes. Of the others:
+/// - a note across a chord change that is a chord long or more, or any such
+///   note of a held part (`Texture`, `Vocal`), is divided at the changes
+///   (each piece at least a beat, each cut at least [`MINIMUM_ONSET_GAP`]
+///   from the layer's other onsets), each piece on the chord tone nearest the
+///   piece before (a common tone stays and is tied);
+/// - a note on a bar's strong beat or a chord's head, or of a beat or more
+///   (with [`Scope::Full`], half a beat or more), moves to the nearest tone
+///   of the chord it overlaps most; in a melody (`Melody`) only its notes
+///   on those beats, its notes of two beats or more and its notes of a beat
+///   or more a semitone from a chord tone (avoid notes), so its other steps
+///   stay;
+/// - other notes (passing notes) stay.
+///
+/// A changed layer's period shortens to what the progression allows
+/// (the largest divisor of `gcd(k, bars / progression bars)` its notes now
+/// repeat by, else the loop). A voice of the
+/// table's `tuned_voices` takes its twin.
+pub fn harmonize(
+    context: &RuleContext,
+    layers: &mut [Layer],
+    progression: &Progression,
+    scope: Scope,
+    table: &HarmonyTable,
+) -> Harmonized {
+    let mut done = Harmonized::default();
+    let beat = context.beat_samples.max(1);
+    let bar = context.bar_samples().max(1);
+    let length = context.length.max(1);
+    let span = progression.span(context);
+    let mut total: usize = layers.iter().map(|layer| layer.events.len()).sum();
+    let strong = |at: u64| {
+        let within = at % length;
+        let in_bar = within % bar;
+        let tolerance = beat / 8;
+        in_bar < tolerance
+            || (context.beats_per_bar.is_multiple_of(2)
+                && context.beats_per_bar >= 4
+                && in_bar.abs_diff(bar / 2) < tolerance)
+            || within % span < beat / 2
+    };
+    let prog_bars = progression.bars().max(1);
+    for layer in layers.iter_mut() {
+        if let Some(tuned) = table.tuned_voices.get(&layer.voice_id) {
+            layer.voice_id.clone_from(tuned);
+            done.tuned += 1;
+        }
+        if layer.origin.instruction_index.is_none()
+            || layer.procedural.is_some()
+            || layer.role == LayerRole::Rest
+            || layer.events.is_empty()
+            || layer.origin.rule == "motif.gliss"
+            || layer.voice_id.starts_with("noise.")
+        {
+            continue;
+        }
+        let held_part = matches!(layer.role, LayerRole::Texture | LayerRole::Vocal);
+        let melody = layer.role == LayerRole::Melody;
+        let onsets: Vec<u64> = layer.events.iter().map(|event| event.at).collect();
+        // A cut makes a new onset: not within a quarter second of another.
+        let crowded = |at: u64| {
+            let at = at % length;
+            onsets.iter().any(|&onset| {
+                let gap = onset.abs_diff(at).min(length - onset.abs_diff(at));
+                0 < gap && gap < MINIMUM_ONSET_GAP
+            })
+        };
+        let mut events: Vec<Event> = Vec::with_capacity(layer.events.len());
+        let mut changed = false;
+        for event in &layer.events {
+            let end = event.at + event.dur;
+            // Where the note is cut: chord changes with a beat on each side.
+            let mut cuts = Vec::new();
+            if held_part || event.dur >= span {
+                let mut boundary = progression.next_boundary(context, event.at);
+                let mut last = event.at;
+                while boundary < end {
+                    if boundary - last >= beat && end - boundary >= beat && !crowded(boundary) {
+                        cuts.push(boundary);
+                        last = boundary;
+                    }
+                    boundary = progression.next_boundary(context, boundary);
+                }
+            }
+            if !cuts.is_empty() && total + cuts.len() <= MAX_EVENTS {
+                total += cuts.len();
+                done.divided += cuts.len();
+                let mut previous = event.degree;
+                let mut start = event.at;
+                for stop in cuts.iter().copied().chain(std::iter::once(end)) {
+                    let tones = &progression.tones[progression.chord_at(context, start)];
+                    let degree = nearest_tone(context, i32::from(previous), tones);
+                    let degree = i16::try_from(degree).unwrap_or(previous);
+                    events.push(Event {
+                        at: start % length,
+                        dur: stop - start,
+                        degree,
+                        detune_cents_x100: 0,
+                        ..event.clone()
+                    });
+                    previous = degree;
+                    start = stop;
+                }
+                done.snapped += 1;
+                changed = true;
+                continue;
+            }
+            // The chord the note overlaps most (the earliest on a tie).
+            let mut overlap = vec![0_u64; progression.roots.len()];
+            let mut start = event.at;
+            while start < end {
+                let stop = progression.next_boundary(context, start).min(end);
+                overlap[progression.chord_at(context, start)] += stop - start;
+                start = stop;
+            }
+            let chord = (0..overlap.len())
+                .max_by_key(|&index| (overlap[index], std::cmp::Reverse(index)))
+                .unwrap_or(0);
+            // A melody keeps its steps between the strong beats: only its
+            // notes on them, its held notes (two beats or more) and its notes
+            // of a beat or more a semitone from a chord tone (an avoid note)
+            // move.
+            let pulled = if melody {
+                strong(event.at)
+                    || event.dur >= 2 * beat
+                    || (event.dur >= beat
+                        && clashes(context, i32::from(event.degree), &progression.tones[chord]))
+            } else {
+                strong(event.at)
+                    || event.dur >= beat
+                    || (scope == Scope::Full && 2 * event.dur >= beat)
+            };
+            if !pulled {
+                events.push(event.clone());
+                continue;
+            }
+            let tones = &progression.tones[chord];
+            let degree = nearest_tone(context, i32::from(event.degree), tones);
+            let degree = i16::try_from(degree).unwrap_or(event.degree);
+            if degree != event.degree || event.detune_cents_x100 != 0 {
+                changed = true;
+            }
+            done.snapped += 1;
+            events.push(Event {
+                degree,
+                detune_cents_x100: 0,
+                ..event.clone()
+            });
+        }
+        if changed {
+            events.sort_by_key(|event| (event.at, event.degree, event.detune_cents_x100));
+            layer.events = events;
+            let cycles = u64::from(layer.cycles_per_loop.max(1));
+            let turns = context.bars / prog_bars;
+            let most = if context.bars.is_multiple_of(prog_bars) && turns > 0 {
+                greatest_common_divisor(cycles, turns)
+            } else {
+                1
+            };
+            // The largest divisor of that the notes now repeat by (a note
+            // whose length was cut by another layer may be pulled in one
+            // period and not the next).
+            let shortened = (1..=most)
+                .rev()
+                .filter(|divisor| most.is_multiple_of(*divisor))
+                .find(|&divisor| repeats(&layer.events, length, divisor))
+                .unwrap_or(1);
+            layer.cycles_per_loop = u32::try_from(shortened.max(1)).unwrap_or(1);
+        }
+    }
+    done
+}

@@ -13,6 +13,7 @@ pub mod compose;
 pub mod digest;
 pub mod form;
 pub mod geometry;
+pub mod harmony;
 pub mod material;
 pub mod relations;
 pub mod rules;

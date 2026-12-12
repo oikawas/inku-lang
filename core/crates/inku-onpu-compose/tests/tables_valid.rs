@@ -17,7 +17,8 @@ use inku_onpu_compose::{
 fn t_tab_1_scales_are_well_formed() {
     let asset = scales_asset();
     assert_eq!(asset.schema, SCALES_SCHEMA);
-    assert_eq!(asset.scales.len(), 18);
+    // The eighteen of S1 and the 49 of S6c.
+    assert_eq!(asset.scales.len(), 67);
     let mut ids = BTreeSet::new();
     for scale in &asset.scales {
         let id = &scale.id;
@@ -69,6 +70,38 @@ fn t_tab_1_scales_are_well_formed() {
             !scale.name.ja.trim().is_empty() && !scale.name.en.trim().is_empty(),
             "{id}"
         );
+    }
+    // S6c: the first eighteen stay first, in their order (the modes side
+    // draws over them as before); every later scale is a variant of one
+    // of them; a scale with chords names a class with progressions.
+    let originals: Vec<&str> = asset
+        .scales
+        .iter()
+        .filter(|scale| scale.variant_of.is_none())
+        .map(|scale| scale.id.as_str())
+        .collect();
+    assert_eq!(originals.len(), 18);
+    assert!(
+        asset.scales[..18]
+            .iter()
+            .all(|scale| scale.variant_of.is_none())
+    );
+    let progressions = &mapping_asset().harmony.progressions;
+    for scale in &asset.scales {
+        if let Some(original) = &scale.variant_of {
+            assert!(originals.contains(&original.as_str()), "{}", scale.id);
+        }
+        if let Some(chords) = &scale.chords {
+            assert!(chords.weight_milli > 0, "{}", scale.id);
+            assert!(
+                progressions
+                    .get(&chords.class)
+                    .is_some_and(|list| !list.is_empty()),
+                "{}",
+                scale.id
+            );
+            assert_ne!(scale.harmony, "none", "{}", scale.id);
+        }
     }
 }
 

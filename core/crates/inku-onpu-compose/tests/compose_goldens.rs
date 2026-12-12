@@ -71,6 +71,16 @@
 //! motion by the seed, 7 dB softer; and a layer whose first onset comes more
 //! than a bar after its window's head enters there with the notes sounding
 //! across it (`form.window_head`).
+//!
+//! All twelve changed again on 2026-12-12 (S6c, the author's ruling H3 on
+//! harmony): the scales table gained 49 scales (variants of the first
+//! eighteen; seventeen scales carry `chords`), the mapping table its
+//! `harmony` block and the voices table `fm.metallophone.tuned`. Each work's
+//! strength toward harmony now puts w01, w02, w04 to w09 and w12 on the
+//! harmony side (a chord-bearing scale, an equal-tempered tonic, their
+//! notes laid over a progression, w12's key change switched) and leaves
+//! w03, w10 and w11 with their modes; every free line's walk is a question
+//! and an answer, and every arch ends on a stable degree or the tonic.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -79,62 +89,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "ebc8064dc72ab9f7c102cf87944c8fb153e1e85d07f346535da576f4bcc8f44a",
+        "66e37f9a19bc5cc83a2029b28b16403ee288dec7c14a62876b8c53d22ce1c4d5",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "845d5385bf7e7690ea059a9a1951824e19ca3eaae79c24aa793513ec229acdf3",
+        "93412a69a79831716d39fa6deab77ec4ca1892f065bc5f571f9652362a13f43e",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "c917f3c4057b1f0c6f4bf448fec212e80823bf5795c1c5d21a1c56bb9528e95c",
+        "29b90ff8829a352e23ea3cc91a7b1864a64c6633763e723e70fa4c84f372b913",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "7323293cb8f89c950ac0f027cfb2c491606fdd63cd161f07cd3d1ca3537d2191",
+        "88113469d120e56d36b0a23ae6e1d5ef59370888403621615c80745c78276c60",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "f6d20f6809b14ade825b21a097c1d70487afbeeff2bdee0d1c77e831e4ac053d",
+        "e2ddc33a64a47cc4087c87e76a1d55db9d860263e3be32ed3fac1335ad2dff77",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "04c7ee19057bdab5bfef26666508e3615e4899b52c9e534c924772d1b59878e1",
+        "e05e003d5b99dbd0bd592e93849787175b0db3b113dd0cc6c17a95d079e254aa",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "dd8e5c617e5f70e510aa1be5383787d9218589267d0b08fb0398afce166840c0",
+        "146f07e2ff8544fa104e7c8d3f411e2b5491f457eb94deaf93a9c4e5ab5650f3",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "8a6739dc9848f1c05b1a8239d29c05dd29f479d8c93123574ce9d842d6dc7649",
+        "e69443ab0e2c3dcba8b26f4ab0b93f2cbc19c057ca7402563ad76854cc40068f",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "5b4fc478636771ed037e8248ec0d3b62e413060d29bb2adcd9a8eda990c283e2",
+        "7c01ade62804fe2ebb40bb904e99f9712d6ce30501477716a6fc7438de5811fb",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "66d1f340a6932ecca5cb77888cb8bb82b10718867730536a7820bd8c137f9b8b",
+        "ad7d69086e31eb8cabc9756d83a9414244175872ebb7245656e768939b1b7470",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "c1aeabdfc7f798e938044d166c841c68efc941c8e39d27b9e133fbf19b4a921d",
+        "949c896b6a7afd5dcf02801dc4aa2a260510cd7bb722c984c90d9ff59d2d010f",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "d4d43daf755b7d3fc27e0fa80646c8e88ea0a04eee54f9e7b1523d933b06abd3",
+        "c388872440c97828c74875247a7f5a79e8a1340a0c0c236006b15a70d6113ed2",
     ),
 ];
 

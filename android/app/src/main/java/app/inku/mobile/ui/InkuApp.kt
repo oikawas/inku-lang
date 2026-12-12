@@ -3073,7 +3073,7 @@ private fun CanvasHeroCard(
             // star, its hash, where it sits in the lineage, and the way into the
             // full screen. The zoom and the canvas aspect used to be here too --
             // one is a property of the view, the other of the next drawing.
-            if (!presentation && showControls && item != null) {
+            if (!presentation && showControls && (item != null || state.developerMode)) {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3100,7 +3100,19 @@ private fun CanvasHeroCard(
                                 )
                             }
                             // The route moved to the strip below, as on Web (author, 2026-12-07).
-                            // Next to the hash, as on web; it names where it goes.
+                            if (state.developerMode) {
+                                val reason = onpuBlockedReason(state, it, strings)
+                                val tooltip = reason ?: if (state.onpuPlaying) strings.tooltipCanvasListenStop else strings.tooltipCanvasListen
+                                InkuTooltip(tooltip) {
+                                    MiniPill(
+                                        text = if (state.onpuPlaying || state.onpuPreparing) strings.canvasListenStop else strings.canvasListen,
+                                        selected = state.onpuPlaying,
+                                        enabled = reason == null,
+                                        modifier = Modifier.semantics { contentDescription = tooltip },
+                                        onClick = { viewModel.toggleOnpu(it) },
+                                    )
+                                }
+                            }
                             if (ddl3dOffered) {
                                 MiniPill(
                                     text = if (state.canvas3d) "2D" else "3D",
@@ -3112,10 +3124,17 @@ private fun CanvasHeroCard(
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = viewModel::enterCanvasPresentationMode) { IconBeside("btn-presentation") { Text(S.fullScreen) } }
                         }
+                        if (item == null && state.developerMode) {
+                            val reason = onpuBlockedReason(state, null, strings) ?: strings.tooltipCanvasListenUnsaved
+                            InkuTooltip(reason) {
+                                MiniPill(strings.canvasListen, enabled = false, onClick = { viewModel.toggleOnpu(null) },
+                                    modifier = Modifier.semantics { contentDescription = reason })
+                            }
+                        }
                     }
                     // How the work on screen was drawn, between the first row and
                     // the canvas, where Web puts it (I-730, 2026-12-07).
-                    WorkConditionStrip(item, savedWorkContext, modelName = { ref -> modelShortLabelFor(state, ref) })
+                    item?.let { WorkConditionStrip(it, savedWorkContext, modelName = { ref -> modelShortLabelFor(state, ref) }) }
                 }
             }
             Surface(
@@ -5971,6 +5990,7 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 onCheckedChange = viewModel::setShowTooltips,
             )
         }
+        SettingCheckRow(checked = state.developerMode, text = S.developerMode, onCheckedChange = viewModel::setDeveloperMode)
         val isEn = LocalUiLanguage.current.isEnglish
         SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
             val scaleIndex = UI_TEXT_SCALE_CHOICES.indexOfFirst { it == state.uiTextScale }.coerceAtLeast(0)
@@ -9084,6 +9104,7 @@ private fun MiniPill(
     /** An Inku icon on the left of [text]; with [iconOnly] it is drawn alone and [text] is its name. */
     icon: String? = null,
     iconOnly: Boolean = false,
+    enabled: Boolean = true,
 ) {
     // The pill is the app's densest control and it draws at about 26dp tall.
     // `minimumInteractiveComponentSize` keeps that drawing and gives the touch
@@ -9096,7 +9117,7 @@ private fun MiniPill(
             if (selected) MaterialTheme.colorScheme.primary else LocalInkuColors.current.miniPillSurface,
             RoundedCornerShape(100),
         )
-    val pill = (onClick?.let { base.clickable(onClick = it) } ?: base).padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs)
+    val pill = (onClick?.let { base.clickable(enabled = enabled, onClick = it) } ?: base).padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs)
     val color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     val words: @Composable (Modifier) -> Unit = { wordsModifier ->
         Text(

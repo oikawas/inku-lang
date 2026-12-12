@@ -11,6 +11,12 @@ object NativePipelineBridge : SharedPipelineBinding {
 
     external override fun versionReport(): String
     external override fun step(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray): ByteArray
+    external override fun onpuFromWork(inputBytes: ByteArray): ByteArray
+    external fun onpuSynthNew(onpuBytes: ByteArray): Long
+    external fun onpuSynthRender(handle: Long, output: FloatArray)
+    external fun onpuSynthFade(handle: Long, kind: Int, frames: Int)
+    external fun onpuSynthPosition(handle: Long): Long
+    external fun onpuSynthFree(handle: Long)
     external override fun canvasRegistry(): String
     external override fun compositionRanges(): String
     external override fun compositionNames(): String

@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: enable Developer mode in settings to listen to a saved work from the creation screen or the full-screen viewer. Onpu (engine 0) is made from the work's drawing conditions and played at media volume. Manual stop fades out; playback stops when the app goes to the background or loses audio focus.
 - macOS, iPad, and iPhone: in developer mode, choose Listen to make and play the Onpu of a saved work. Playback stops when you switch works or the app goes into the background.
 
 - Android: Refresh in the library generates thumbnails in the background, and a contact sheet loads only the first 24 works it can display. Emptying the trash applies to the works included in the confirmation and skips any that have since been restored. Database restore prepares the replacement first and keeps the original database if copying or replacing it fails.

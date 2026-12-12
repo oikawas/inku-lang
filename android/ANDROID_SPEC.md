@@ -1,5 +1,11 @@
 # inku Android Implementation Notes
 
+## 2026-12-12 Onpu S8
+
+Developer mode in settings is off by default and persisted on the device. While enabled, the creation screen and full-screen viewer offer Listen / Stop for saved works. The reason is shown when the work is unsaved, drawing, or in the trash. Playback stops when the work changes, the work screen is left, or the user signs out.
+
+The shared core makes Onpu (engine 0) from the saved work's DDL, Score, drawing conditions, language, and saved context. An unrecorded seed remains null. The JNI synthesizer produces 48 kHz stereo, played by AudioTrack at media volume; if the output does not accept 48 kHz, samples are converted to the output rate. Playback fades in for two seconds and manual stop fades out for 1.5 seconds. Loss of audio focus, headphones becoming disconnected, or the app going to the background stops playback immediately. There is no seek to ten seconds before the seam.
+
 ## 2026-12-11 Work packs: importing permanently deleted works again, and the trash count
 
 Following the author's decision (12-11), aligned with the core, Apple and the Server (Web). A permanently deleted work can be imported again. A trashed work is still skipped, and the number skipped because they are in the trash is reported apart.

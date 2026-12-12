@@ -14,6 +14,21 @@ package app.inku.mobile.ui.i18n
  * ellipsis, no exclamation marks.
  */
 object InkuStringsEn : InkuStrings {
+    override val developerMode = "Developer mode"
+    override val canvasListen = "Listen"
+    override val canvasListenStop = "Stop"
+    override val tooltipCanvasListen = "Listen to this work's Onpu"
+    override val tooltipCanvasListenStop = "Stop the Onpu"
+    override val tooltipCanvasListenUnsaved = "Save the work first to listen to it."
+    override val tooltipCanvasListenDrawing = "Not while painting."
+    override val tooltipCanvasListenTrashed = "A work in the trash cannot be listened to."
+    override val onpuPreparing = "Preparing the Onpu…"
+    override val onpuPlaying = "Playing the Onpu."
+    override val onpuStopped = "Stopped the Onpu."
+    override val onpuInterrupted = "The Onpu was interrupted. Press Listen again."
+    override val onpuLoadFailed = "Could not load the Onpu. Press again."
+    override val onpuUnavailable = "This work cannot make an Onpu."
+    override val onpuAudioUnavailable = "Audio cannot be played."
     override val nextDrawConditions = "Conditions for the next drawing"
     override val conditionModel = "Model"
     override val conditionCatalog = "Color catalog"

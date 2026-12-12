@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import app.inku.mobile.DatabaseRestoreRestartRequired
 import app.inku.mobile.InkuApplication
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.pipeline.SaijikiGenerated
@@ -49,6 +51,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -374,7 +377,7 @@ internal fun DataManagementPanel(
 
     pendingRestore?.let { candidate ->
         AlertDialog(
-            onDismissRequest = { candidate.delete(); pendingRestore = null },
+            onDismissRequest = { if (!busy) { candidate.delete(); pendingRestore = null } },
             title = { Text(if (isEn) "Restore database?" else "データベースを復元しますか？") },
             text = {
                 Text(
@@ -383,19 +386,28 @@ internal fun DataManagementPanel(
                 )
             },
             confirmButton = {
-                TextButton(enabled = !state.isDrawing, onClick = {
-                    pendingRestore = null
+                TextButton(enabled = !busy && !state.isDrawing, onClick = {
                     busy = true
                     scope.launch {
-                        val failure = withContext(Dispatchers.IO) {
-                            runCatching { app.restoreDatabaseFrom(candidate) }.exceptionOrNull()
-                                .also { candidate.delete() }
-                        }
-                        if (failure == null) {
-                            restartApp(context)
-                        } else {
-                            busy = false
-                            statusMessage = if (isEn) "Restore failed: ${failure.message}" else "復元に失敗しました: ${failure.message}"
+                        // Once Room closes, the process must restart even if this panel is disposed.
+                        withContext(NonCancellable) {
+                            val failure = withContext(Dispatchers.IO) {
+                                runCatching { app.restoreDatabaseFrom(candidate) }.exceptionOrNull()
+                                    .also { candidate.delete() }
+                            }
+                            if (failure == null) {
+                                restartApp(app)
+                            } else {
+                                val message = if (isEn) "Restore failed: ${failure.message}" else "復元に失敗しました: ${failure.message}"
+                                if (failure is DatabaseRestoreRestartRequired) {
+                                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                                    restartApp(app)
+                                } else {
+                                    pendingRestore = null
+                                    busy = false
+                                    statusMessage = message
+                                }
+                            }
                         }
                     }
                 }) {
@@ -403,7 +415,7 @@ internal fun DataManagementPanel(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { candidate.delete(); pendingRestore = null }) {
+                TextButton(enabled = !busy, onClick = { candidate.delete(); pendingRestore = null }) {
                     Text(LocalStrings.current.cancel)
                 }
             },

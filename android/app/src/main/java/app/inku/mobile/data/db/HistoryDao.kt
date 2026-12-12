@@ -101,6 +101,9 @@ interface HistoryDao {
     @Query("UPDATE history_items SET trashed = :trashed, updated_at = :updatedAt WHERE id = :id")
     suspend fun setTrashed(id: String, trashed: Boolean, updatedAt: Long)
 
+    @Query("SELECT history_items.trashed FROM history_items JOIN history_payloads ON history_payloads.id = history_items.id WHERE history_items.id = :id")
+    suspend fun trashedOf(id: String): Boolean?
+
     /** Returns the rows updated: 0 when the work was deleted while its thumbnail was drawn. */
     @Query("UPDATE history_items SET thumbnail_path = :path, thumbnail_width = :width, thumbnail_height = :height, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateThumbnail(id: String, path: String, width: Int, height: Int, updatedAt: Long): Int

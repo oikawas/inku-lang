@@ -4109,7 +4109,7 @@ private fun HistoryScreen(
                 scope.launch {
                     packBusy = true
                     try {
-                        val items = viewModel.loadHistoryEntities(ids)
+                        val items = viewModel.loadContactSheetItems(ids)
                         if (items.isNotEmpty()) {
                             app.inku.mobile.ui.export.shareContactSheetPng(context, items, state.watermarkSettings)
                         }

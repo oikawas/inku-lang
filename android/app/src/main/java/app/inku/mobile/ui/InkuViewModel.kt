@@ -1905,8 +1905,10 @@ class InkuViewModel @JvmOverloads constructor(
     internal suspend fun exportWorkPackMany(ids: Collection<String>): ByteArray =
         withContext(Dispatchers.IO) { repository.exportWorkPackMany(ids) }
 
-    internal suspend fun loadHistoryEntities(ids: Collection<String>): List<HistoryItemEntity> =
-        withContext(Dispatchers.IO) { ids.mapNotNull { repository.getHistoryById(it) } }
+    internal suspend fun loadContactSheetItems(ids: Collection<String>): List<HistoryItemEntity> =
+        withContext(Dispatchers.IO) {
+            app.inku.mobile.ui.export.loadContactSheetWorks(ids, repository::getHistoryById)
+        }
 
     fun setClipboardImageHeight(heightPx: Int) {
         val normalized = if (heightPx >= 2160) 2160 else 1080
@@ -5016,9 +5018,7 @@ class InkuViewModel @JvmOverloads constructor(
         if (ids.isEmpty() || state.value.isRunning) return
         guardedScope.launch {
             ids.forEach { id ->
-                val row = repository.getHistoryById(id) ?: return@forEach
-                if (!row.trashed) return@forEach
-                repository.deleteHistoryPermanently(id)
+                if (!repository.deleteHistoryPermanently(id, requireTrashed = true)) return@forEach
                 val current = localState.value
                 if (current.selectedHistory?.id == id || current.pendingDescriptionParent?.id == id) {
                     localState.value = current.copy(
@@ -5042,14 +5042,9 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    fun emptyTrash() {
-        val ids = trashedItems.value.map { it.id }.toSet()
-        deleteHistoryItemsPermanently(ids)
-    }
-
     fun refreshHistory() {
         guardedScope.launch {
-            repository.backfillMissingThumbnails()
+            withContext(Dispatchers.IO) { repository.backfillMissingThumbnails() }
         }
     }
 
@@ -5105,9 +5100,7 @@ class InkuViewModel @JvmOverloads constructor(
      */
     fun deleteWorkForGood(id: String) {
         guardedScope.launch {
-            val row = repository.getHistoryById(id) ?: return@launch
-            if (!row.trashed) return@launch
-            repository.deleteHistoryPermanently(id)
+            if (!repository.deleteHistoryPermanently(id, requireTrashed = true)) return@launch
             val current = localState.value
             localState.value = if (current.selectedHistory?.id == id || current.pendingDescriptionParent?.id == id) {
                 current.copy(

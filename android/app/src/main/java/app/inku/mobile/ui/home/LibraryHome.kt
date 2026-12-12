@@ -250,7 +250,7 @@ internal fun LibraryHomeScreen(
             is BulkConfirmAction.Trash -> S.libraryConfirmBulkTrash(action.ids.size)
             is BulkConfirmAction.Restore -> S.libraryConfirmBulkRestore(action.ids.size)
             is BulkConfirmAction.Delete -> S.libraryConfirmBulkDelete(action.ids.size)
-            is BulkConfirmAction.EmptyTrash -> S.libraryConfirmEmptyTrash(action.count)
+            is BulkConfirmAction.EmptyTrash -> S.libraryConfirmEmptyTrash(action.ids.size)
         }
         ConfirmDialog(
             message = message,
@@ -259,7 +259,7 @@ internal fun LibraryHomeScreen(
                     is BulkConfirmAction.Trash -> viewModel.trashHistoryItems(action.ids)
                     is BulkConfirmAction.Restore -> viewModel.restoreHistoryItems(action.ids)
                     is BulkConfirmAction.Delete -> viewModel.deleteHistoryItemsPermanently(action.ids)
-                    is BulkConfirmAction.EmptyTrash -> viewModel.emptyTrash()
+                    is BulkConfirmAction.EmptyTrash -> viewModel.deleteHistoryItemsPermanently(action.ids)
                 }
                 pendingBulkAction = null
             },
@@ -341,7 +341,9 @@ internal fun LibraryHomeScreen(
             onRequestBulkTrash = { ids -> pendingBulkAction = BulkConfirmAction.Trash(ids) },
             onRequestBulkRestore = { ids -> pendingBulkAction = BulkConfirmAction.Restore(ids) },
             onRequestBulkDelete = { ids -> pendingBulkAction = BulkConfirmAction.Delete(ids) },
-            onRequestEmptyTrash = { count -> pendingBulkAction = BulkConfirmAction.EmptyTrash(count) },
+            onRequestEmptyTrash = {
+                pendingBulkAction = BulkConfirmAction.EmptyTrash(trashed.mapTo(linkedSetOf()) { it.id })
+            },
         )
     }
 }
@@ -350,7 +352,7 @@ private sealed interface BulkConfirmAction {
     data class Trash(val ids: Set<String>) : BulkConfirmAction
     data class Restore(val ids: Set<String>) : BulkConfirmAction
     data class Delete(val ids: Set<String>) : BulkConfirmAction
-    data class EmptyTrash(val count: Int) : BulkConfirmAction
+    data class EmptyTrash(val ids: Set<String>) : BulkConfirmAction
 }
 
 @Composable
@@ -1338,7 +1340,7 @@ private fun LibraryBottomFooter(
     onRequestBulkTrash: (Set<String>) -> Unit,
     onRequestBulkRestore: (Set<String>) -> Unit,
     onRequestBulkDelete: (Set<String>) -> Unit,
-    onRequestEmptyTrash: (Int) -> Unit,
+    onRequestEmptyTrash: () -> Unit,
 ) {
     Surface(
         modifier = Modifier
@@ -1383,7 +1385,7 @@ private fun LibraryBottomFooter(
                         if (trashedCount > 0) {
                             TextButton(
                                 enabled = !state.isRunning,
-                                onClick = { onRequestEmptyTrash(trashedCount) },
+                                onClick = onRequestEmptyTrash,
                             ) { Text(S.libraryEmptyTrash, color = MaterialTheme.colorScheme.error) }
                         }
                     } else {

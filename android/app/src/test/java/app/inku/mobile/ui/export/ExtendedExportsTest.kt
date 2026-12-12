@@ -1,11 +1,48 @@
 package app.inku.mobile.ui.export
 
+import app.inku.mobile.data.db.HistoryItemEntity
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExtendedExportsTest {
+    @Test
+    fun contactSheetLoadingStopsAfter24ExistingWorks() = runBlocking {
+        val existingIds = (1..25).map { "work-$it" }
+        val ids = existingIds.toMutableList().apply { add(5, "missing") }
+        val requested = mutableListOf<String>()
+        val works = loadContactSheetWorks(ids) { id ->
+            requested.add(id)
+            if (id == "missing") null else contactSheetWork(id)
+        }
+
+        assertEquals(existingIds.take(24), works.map { it.id })
+        assertEquals(ids.dropLast(1), requested)
+    }
+
+    private fun contactSheetWork(id: String) = HistoryItemEntity(
+        id = id,
+        createdAt = 1,
+        updatedAt = 1,
+        originalInput = "",
+        normalizedDdl = null,
+        scoreJson = "{}",
+        displaySvg = "<svg/>",
+        stage1Model = null,
+        stage2Model = null,
+        renderMetadataJson = "{}",
+        renderHash = null,
+        renderHashShort = "",
+        colorCatalogId = null,
+        canvasAspect = null,
+        starred = false,
+        trashed = false,
+        elapsedMs = null,
+        tokenMetadataJson = null,
+    )
+
     @Test
     fun contactSheetLayoutScalesColumnsAndCapsAt24() {
         val single = computeContactSheetLayout(1)

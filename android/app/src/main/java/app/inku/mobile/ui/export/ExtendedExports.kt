@@ -17,6 +17,21 @@ import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val CONTACT_SHEET_WORK_LIMIT = 24
+
+internal suspend fun loadContactSheetWorks(
+    ids: Collection<String>,
+    load: suspend (String) -> HistoryItemEntity?,
+): List<HistoryItemEntity> {
+    val works = ArrayList<HistoryItemEntity>(minOf(ids.size, CONTACT_SHEET_WORK_LIMIT))
+    for (id in ids) {
+        val work = load(id) ?: continue
+        works.add(work)
+        if (works.size == CONTACT_SHEET_WORK_LIMIT) break
+    }
+    return works
+}
+
 internal data class ContactSheetLayout(
     val columns: Int,
     val rows: Int,
@@ -27,7 +42,7 @@ internal data class ContactSheetLayout(
 )
 
 internal fun computeContactSheetLayout(itemCount: Int, cellPx: Int = 360, marginPx: Int = 24): ContactSheetLayout {
-    val count = itemCount.coerceIn(1, 24)
+    val count = itemCount.coerceIn(1, CONTACT_SHEET_WORK_LIMIT)
     val columns = when {
         count <= 1 -> 1
         count <= 4 -> 2
@@ -67,7 +82,7 @@ internal suspend fun shareContactSheetPng(
     items: List<HistoryItemEntity>,
     watermarkSettings: WatermarkSettings = WatermarkSettings(),
 ) {
-    val capped = items.take(24)
+    val capped = items.take(CONTACT_SHEET_WORK_LIMIT)
     if (capped.isEmpty()) return
     val file = withContext(Dispatchers.IO) {
         val layout = computeContactSheetLayout(capped.size)

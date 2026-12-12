@@ -1,6 +1,8 @@
 package app.inku.mobile
 
 import android.app.Application
+import android.database.DatabaseErrorHandler
+import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.RoomV10ResetCoordinator
@@ -10,8 +12,12 @@ import app.inku.mobile.data.db.SavedWorkContextMigration
 import app.inku.mobile.data.db.SavedContextCompactMigration
 import app.inku.mobile.data.db.RenderWildBackfill
 import app.inku.mobile.data.db.DrawRouteBackfill
+import app.inku.mobile.data.db.replaceClosedDatabaseForRestore
+import app.inku.mobile.data.db.withStagedDatabaseForRestore
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.pipeline.NativePipelineBridge
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +31,9 @@ internal const val MIGRATION_REPORT = "saijiki-v4-migration.json"
 
 /** The database as it was just before the last restore from a file. */
 internal const val PRE_RESTORE_COPY = "inku-before-restore.sqlite"
+
+/** The restore failed after closing Room. Existing screens still hold the old connection. */
+internal class DatabaseRestoreRestartRequired(cause: Exception) : IOException(cause.message, cause)
 
 class InkuApplication : Application() {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -127,32 +136,35 @@ class InkuApplication : Application() {
     /**
      * Replaces the database with [source] and leaves the process ready to restart.
      *
-     * The database is closed before its files are replaced; replacing them under
-     * an open connection can corrupt the file. A [source] whose version Room
-     * would not open without a reset is refused here, before anything is
-     * touched. The current database is first copied to [PRE_RESTORE_COPY] in the
-     * no-backup folder (one copy, overwritten by the next restore).
+     * Stage and check the candidate before closing Room. The current database
+     * is copied to [PRE_RESTORE_COPY] before an atomic replacement is attempted.
      *
      * After this returns the database is closed; the caller restarts the app.
      */
-    fun restoreDatabaseFrom(source: java.io.File) {
-        // Read-write: [source] is the caller's own temporary copy, and a
-        // read-only open of a WAL-mode file without its `-shm` can fail.
-        val version = android.database.sqlite.SQLiteDatabase.openDatabase(
-            source.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE,
-        ).use { it.version }
-        require(RoomV10ResetCoordinator.isNonDestructiveVersion(version)) {
-            "unsupported database version $version"
-        }
-        synchronized(databaseLock) {
-            databaseInstance?.let { open ->
-                backupDatabaseTo(noBackupFilesDir.resolve(PRE_RESTORE_COPY))
-                open.close()
+    fun restoreDatabaseFrom(source: File) {
+        val destination = getDatabasePath(InkuDatabase.DB_NAME)
+        withStagedDatabaseForRestore(source, destination) { candidate ->
+            // A private, read-write copy can be inspected even with a WAL-mode header.
+            val version = SQLiteDatabase.openDatabase(
+                candidate.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                DatabaseErrorHandler { /* Keep a failed inspection non-destructive. */ },
+            ).use { it.version }
+            require(RoomV10ResetCoordinator.isNonDestructiveVersion(version)) {
+                "unsupported database version $version"
             }
-            databaseInstance = null
-            val path = getDatabasePath(InkuDatabase.DB_NAME)
-            listOf("", "-wal", "-shm", "-journal").forEach { java.io.File(path.path + it).delete() }
-            source.copyTo(path, overwrite = true)
+            synchronized(databaseLock) {
+                val open = checkNotNull(databaseInstance) { "Database is not open for restore" }
+                backupDatabaseTo(noBackupFilesDir.resolve(PRE_RESTORE_COPY))
+                try {
+                    databaseInstance = null
+                    open.close()
+                    replaceClosedDatabaseForRestore(candidate, destination)
+                } catch (failure: Exception) {
+                    throw DatabaseRestoreRestartRequired(failure)
+                }
+            }
         }
     }
 

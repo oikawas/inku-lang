@@ -1962,12 +1962,16 @@ class InkuRepository(
      *
      * The original photo goes with the work, and so does the thumbnail unless
      * another row drawn to the same render hash still shows it.
+     * With [requireTrashed], only a work still in the trash can be removed.
      */
-    suspend fun deleteHistoryPermanently(id: String) {
+    suspend fun deleteHistoryPermanently(id: String, requireTrashed: Boolean = false): Boolean {
         val link = database.sharedPipelineDao().getAnyHistoryLink(id)
-        suspend fun remove(allowDraftCleanup: Boolean): String? = database.withTransaction {
+        data class Deletion(val thumbnailPath: String?)
+
+        suspend fun remove(allowDraftCleanup: Boolean): Deletion? = database.withTransaction {
             val history = database.historyDao()
-            val existed = history.getById(id) != null
+            val trashed = history.trashedOf(id)
+            if (requireTrashed && trashed != true) return@withTransaction null
             val nodeId = history.lineageNodeIdOf(id)
             val thumbnailPath = history.thumbnailPathOf(id)
             if (nodeId != null) {
@@ -1979,22 +1983,25 @@ class InkuRepository(
             // As the server: the link exists only so the work can be forked, and the work is going.
             // Left behind, it kept the work's fork inputs and failed a later import of the same work.
             SavedContextStorage.deleteHistoryLinks(database.openHelper.writableDatabase, listOf(id))
-            if (existed && allowDraftCleanup && link != null) {
+            if (trashed != null && allowDraftCleanup && link != null) {
                 sharedPipelineStore.discardUnlinkedDraftInTransaction(link.ownerId, link.variationId,
                     revision = link.revision, excludedHistoryId = id)
             }
-            thumbnailPath?.takeIf { history.countWithThumbnail(it) == 0 }
+            Deletion(thumbnailPath?.takeIf { history.countWithThumbnail(it) == 0 })
         }
-        val thumbnail = if (link == null) remove(false) else {
-            val result = pipeline.withIdleVariation(link.variationId, { null as Pair<Boolean, String?>? }, link.ownerId) {
+        val deletion = if (link == null) {
+            remove(false)
+        } else {
+            val (idle, result) = pipeline.withIdleVariation(link.variationId, { false to null }, link.ownerId) {
                 true to remove(true)
             }
-            if (result == null) remove(false) else result.second
-        }
+            if (idle) result else remove(false)
+        } ?: return false
         originalPhotos.deleteSaved(id)
-        thumbnail?.let { path ->
+        deletion.thumbnailPath?.let { path ->
             File(path).takeIf { isAppThumbnail(it) }?.delete()
         }
+        return true
     }
 
     private fun isAppThumbnail(file: File): Boolean = runCatching {

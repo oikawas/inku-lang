@@ -2,6 +2,10 @@
 
 This file records revisions to user and operations documents under `manual/`. See `SPEC.ja.md` for the detailed product change history.
 
+## 2026-12-12 — Listening to the Onpu
+
+[Creating Images](image-creation.md) gained 7.2 "Listen to the Onpu (trial)": `Listen` and `Stop` at the lower right of the work, what the Onpu is, that it appears only on the development server (`vite dev`) for now, when the sound stops, the messages and what to do about them, and `10 seconds before the seam` in developer mode. macOS, iOS and Android do not have it yet.
+
 ## 2026-12-05 — Model labels and assessments replaced
 
 Following the replacement of model labels and assessments (Builds 1556 to 1558), the paragraphs of [Server Configuration](server-configuration.md) on published-model selection, assessment editing, a member's `Model selection` and Sign in with ChatGPT assessments, and the description of the drawing-model buttons in [Creating Images](image-creation.md), were rewritten.

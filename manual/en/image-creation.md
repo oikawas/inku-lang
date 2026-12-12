@@ -361,6 +361,23 @@ While the 3D view is prepared it shows `Preparing 3D…`. A work that cannot be 
 
 The 3D view opens in `Solids`. In the viewer's `View` option, `Glass` shows each layer of the work as a glass sheet, and `Solids` shows the forms. This browser keeps the last view you used, so the next 3D view opens in it, across works and page reloads. The viewer's `Save PNG` saves the picture as it is on screen. `Save GLB` saves the forms with plain materials that carry the picture's colours, without the viewer's shading.
 
+### 7.2 Listen to the Onpu (trial)
+
+`Listen` at the lower right of the work plays a sound (the Onpu) made from a saved work. The picture does not change. This is a trial feature for development for now.
+
+- It appears only on the development server (`vite dev`), not in a public release build. This stays so until the sound engine's version becomes 1. macOS, iOS and Android do not have `Listen` yet.
+- The Onpu is a sound that loops about every 3 minutes, made from the saved work's Score, drawn forms and DDL. It enters the next loop without a seam and keeps going until you stop it. It is not saved with the work; it is made each time you listen. With the same engine version, the same work gives the same sound. When the engine's version goes up, the sound of the same work may change.
+- Pressing `Listen` plays it, and the same button turns into `Stop`. Only a saved work can be listened to. An unsaved work says `Save the work first to listen to it.`, a work being painted says `Not while painting.`, and a work in the trash says `A work in the trash cannot be listened to.`
+- The sound stops when you open another work, show an unsaved candidate, leave the work tab, sign out, or when the system interrupts the audio.
+- Messages and what to do:
+  - `The Server is busy making Onpu. Wait a moment, then press again.`: wait a moment and press `Listen` again.
+  - `The Onpu version changed. Reload the page.`: reload the page.
+  - `This work cannot make an Onpu.`: that work cannot be listened to (for example its DDL or Score is too large).
+  - `Could not load the Onpu. Press again.`: press `Listen` again.
+  - `The Onpu was interrupted. Press Listen again.`: press `Listen` again.
+  - `This browser cannot play sound.`: open it in a browser that can play sound.
+- In developer mode, `10 seconds before the seam (developer mode)` jumps to 10 seconds before the loop's seam.
+
 ## 8. Refine
 
 A refinement changes exactly one element at a time, chosen from the work-editing menu (`Refine` on the Work tab, or `…` on each work in the Lineage tab). The menu runs lightest first in three groups: `Color and texture`, `Form and instructions`, and `Redraw from the description`. The items that always call the LLM carry an `LLM` mark (they take time and tokens).

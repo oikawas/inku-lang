@@ -403,6 +403,8 @@ pub enum Engine {
         /// the pitch moves (its level is the most it reaches).
         pick: Option<Strike>,
         slide: Option<Strike>,
+        /// S6g: the sympathetic strings' share (0 for none).
+        sympathetic: f32,
     },
     /// Resonators (one per mode) struck by a soft mallet; a membrane adds a
     /// falling pitch and a beater noise.
@@ -412,6 +414,9 @@ pub enum Engine {
         strike: Option<Strike>,
         /// S6f: a piano's strings (none for the other resonators).
         piano: Option<Piano>,
+        /// S6g: the mallet's contact, a share of the period
+        /// ([`mallet_samples`]).
+        contact: f64,
     },
     /// Detuned saws and breath noise through three band-passes at a
     /// vowel's formants; the formants move to another vowel and back
@@ -474,7 +479,22 @@ pub enum Engine {
         low: Option<LowBand>,
         fall: Option<(f64, f64)>,
         bubbles: Option<BubbleSpec>,
+        /// S6g: the band this many octaves below while the note is quiet,
+        /// opening with its envelope (a wave brightening as it rises,
+        /// darkening as it draws back), and the level's irregular churn.
+        rise: Option<f64>,
+        churn: Option<Churn>,
     },
+}
+
+/// S6g: a noise's level churning irregularly (the author heard a wave
+/// swelling smoothly as a PSG's noise): a value drawn from the layer and the
+/// loop position every `knot` samples (whole knots a loop, so the seam
+/// closes), joined smoothly; the level is `1 − depth + depth·value`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Churn {
+    pub depth: f32,
+    pub knot_samples: u64,
 }
 
 /// A Shepard voice: its octaves, its bell's width (octaves) and the
@@ -596,12 +616,20 @@ impl PreparedVoice {
     fn mono_peak(&self) -> f64 {
         match &self.engine {
             Engine::Additive { .. } | Engine::Modal { strike: None, .. } => 1.0,
-            Engine::Karplus { pick, slide, .. } => {
-                1.0 + [pick, slide]
-                    .into_iter()
-                    .flatten()
-                    .map(|noise| f64::from(noise.level) * noise.l1)
-                    .sum::<f64>()
+            Engine::Karplus {
+                pick,
+                slide,
+                sympathetic,
+                ..
+            } => {
+                // S6g: each sympathetic string starts within [-1, 1] and
+                // only loses.
+                1.0 + 2.0 * f64::from(*sympathetic)
+                    + [pick, slide]
+                        .into_iter()
+                        .flatten()
+                        .map(|noise| f64::from(noise.level) * noise.l1)
+                        .sum::<f64>()
             }
             Engine::Modal {
                 strike: Some(strike),
@@ -987,6 +1015,11 @@ impl PreparedVoice {
                     }),
                     slide: (slide > 0.0)
                         .then(|| strike(slide, SLIDE_NOISE_BAND.0, SLIDE_NOISE_BAND.1, 0.0)),
+                    sympathetic: if patch.algorithm == VoiceAlgorithm::Sawari {
+                        int("sympathetic_milli") as f32 / 1000.0
+                    } else {
+                        0.0
+                    },
                 }
             }
             VoiceAlgorithm::Modal => {
@@ -1019,6 +1052,7 @@ impl PreparedVoice {
                     sweep: None,
                     strike: (hammer > 0.0)
                         .then(|| strike(hammer, HAMMER_BAND.0, HAMMER_BAND.1, HAMMER_BAND.2)),
+                    contact: int("mallet_milli") as f64 / 1000.0,
                 }
             }
             VoiceAlgorithm::Membrane => {
@@ -1034,6 +1068,7 @@ impl PreparedVoice {
                         })
                         .collect(),
                     piano: None,
+                    contact: MALLET_CONTACT,
                     sweep: Some(Sweep {
                         depth: libm::exp2(int("pitch_drop_cents_x100") as f64 / 120_000.0) - 1.0,
                         tau_s: int("drop_ms") as f64 / 3000.0,
@@ -1130,9 +1165,17 @@ impl PreparedVoice {
                 let fall_octaves = int("fall_cents_x100") as f64 / 120_000.0;
                 let fall = (fall_octaves > 0.0 && int("fall_ms") > 0)
                     .then(|| (fall_octaves, int("fall_ms") as f64 / 1000.0));
-                // The largest output over the band's fall, a quarter octave
-                // apart.
-                let quarters = libm::ceil(4.0 * fall_octaves) as i32;
+                let rise_octaves = int("rise_cents_x100") as f64 / 120_000.0;
+                let rise = (rise_octaves > 0.0).then_some(rise_octaves);
+                let churn_depth = int("churn_milli") as f32 / 1000.0;
+                let churn = (churn_depth > 0.0 && int("churn_ms") > 0).then(|| Churn {
+                    depth: churn_depth,
+                    knot_samples: ((int("churn_ms") as f64 * SAMPLE_RATE_HZ / 1000.0) as u64)
+                        .max(1),
+                });
+                // The largest output over the band's fall and rise (both
+                // below the band), a quarter octave apart.
+                let quarters = libm::ceil(4.0 * (fall_octaves + rise_octaves)) as i32;
                 let l1 = (0..=quarters)
                     .map(|quarter| {
                         let down = libm::exp2(-f64::from(quarter) / 4.0);
@@ -1182,6 +1225,8 @@ impl PreparedVoice {
                     low,
                     fall,
                     bubbles,
+                    rise,
+                    churn,
                 }
             }
             VoiceAlgorithm::Shepard => {
@@ -1365,12 +1410,18 @@ fn formant_peak(l1: f64, chest: f32, breath: f32, extra: f32, breath_l1: f64) ->
 /// The longest strike of a modal voice's mallet (samples).
 pub const STRIKE_SAMPLES_MAX: u64 = 96;
 
-/// The mallet's width for a fundamental: a quarter of its period, between
-/// 0.25 and 2 ms (a soft mallet: the upper modes sound, but muted).
+/// The mallet's width for a fundamental: `contact` of its period (a
+/// quarter for a soft mallet: the upper modes sound, but muted), at most
+/// 2 ms and at least `48·contact` samples (0.25 ms for a quarter). S6g: a
+/// piano's hammer touches for a tenth.
 #[must_use]
-pub fn mallet_samples(frequency: f64) -> u32 {
-    libm::round(0.25 * SAMPLE_RATE_HZ / frequency).clamp(12.0, STRIKE_SAMPLES_MAX as f64) as u32
+pub fn mallet_samples(frequency: f64, contact: f64) -> u32 {
+    let floor = libm::round(48.0 * contact).max(1.0);
+    libm::round(contact * SAMPLE_RATE_HZ / frequency).clamp(floor, STRIKE_SAMPLES_MAX as f64) as u32
 }
+
+/// The usual contact of a modal voice's mallet (a quarter of the period).
+pub const MALLET_CONTACT: f64 = 0.25;
 
 fn strike(level: f32, low_hz: f64, high_hz: f64, decay_s: f64) -> Strike {
     let filter = SvfCoefficients::band(low_hz, high_hz);
@@ -1420,6 +1471,41 @@ pub fn colored_band_l1(color: NoiseColor, filter: &SvfCoefficients) -> f64 {
     let mut colour = ColorFilter::default();
     let mut band = Svf::default();
     impulse_l1(32_768, |x| band.band(filter, colour.tick(color, x)))
+}
+
+/// S6g: a sympathetic string's loss a pass (it rings long after the note).
+pub const SYMPATHETIC_LOSS: f32 = 0.998;
+/// Its delay line (samples; its pitch is at least [`SYMPATHETIC_HZ`]'s low end).
+pub const SYMPATHETIC_LINE: usize = 512;
+/// The sympathetic strings sit in this octave (Hz): the tonic's and the
+/// fifth's.
+pub const SYMPATHETIC_HZ: (f64, f64) = (130.0, 260.0);
+/// A played note sets a sympathetic string ringing when it is within this
+/// many cents of one of these multiples of the string's pitch (or the
+/// string of the note's): the partials they share (the octaves and the
+/// fifths), each the weaker the higher.
+pub const SYMPATHETIC_CENTS: f64 = 35.0;
+pub const SYMPATHETIC_MULTIPLES: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
+
+/// S6g: how strongly a note at `frequency` sets a sympathetic string at
+/// `string_hz` ringing (0 when their partials do not meet).
+#[must_use]
+pub fn sympathetic_match(frequency: f64, string_hz: f64) -> f32 {
+    if string_hz <= 0.0 || frequency <= 0.0 {
+        return 0.0;
+    }
+    SYMPATHETIC_MULTIPLES
+        .iter()
+        .map(|multiple| {
+            let up = (1200.0 * libm::log2(frequency / (multiple * string_hz))).abs();
+            let down = (1200.0 * libm::log2(string_hz / (multiple * frequency))).abs();
+            if up.min(down) <= SYMPATHETIC_CENTS {
+                (1.0 / libm::sqrt(*multiple)) as f32
+            } else {
+                0.0
+            }
+        })
+        .fold(0.0, f32::max)
 }
 
 /// The Karplus–Strong delay for a frequency: whole samples and the fraction

@@ -479,10 +479,18 @@ fn nature_layers(
         }
     })?;
     // S6e: a kind that became another sounds as that one.
-    let kind = match &table.kinds[name].becomes {
+    let mut kind = match &table.kinds[name].becomes {
         Some(other) => table.kinds.get(other)?,
         None => &table.kinds[name],
     };
+    // S6g: a broad work's stream is a great river.
+    if let Some(broad) = &kind.broad
+        && (keys.iter().any(|key| broad.when.contains(key))
+            || u64::from(material.canvas_ratio[0]) * 1000
+                >= u64::from(broad.wide_milli) * u64::from(material.canvas_ratio[1]))
+    {
+        kind = &broad.kind;
+    }
     let between = |index: i64, salt: &str, [low, high]: [u32; 2]| {
         low + (hash01(index, context.seed, salt) * f64::from(high.saturating_sub(low) + 1)) as u32
     };

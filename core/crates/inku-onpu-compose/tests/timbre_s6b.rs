@@ -8,8 +8,9 @@
 
 use std::collections::BTreeSet;
 
-use inku_onpu::{Event, Layer, LayerOrigin, LayerRole, MotionTarget, Procedural};
+use inku_onpu::{Event, Layer, LayerOrigin, LayerRole, Procedural};
 use inku_onpu_compose::compose::{Entered, SAWARI_TRADITIONS, enter_window};
+use inku_onpu_compose::focus::MAIN_SEND_MILLI;
 use inku_onpu_compose::rules::DRONE_VELOCITY_MILLI;
 use inku_onpu_compose::techniques::phase_loops::slow_envelopes;
 use inku_onpu_compose::{OnpuMaterial, mapping_asset, onpu_from_material};
@@ -223,18 +224,15 @@ fn no_layer_waits_with_a_note_across_its_head() {
             if layer.role == LayerRole::Vocal {
                 assert!(layer.voice_id.starts_with("formant."), "{}", layer.voice_id);
             }
-            // S6d: only the leaping notes of a moving plucked layer buzz,
-            // in a tradition of buzzing bridges.
-            if layer.voice_id == "pluck.sawari" {
+            // S6g: only a plucked main melody buzzes, in a tradition of
+            // buzzing bridges.
+            if layer.voice_id.contains("sawari") {
                 assert!(
                     SAWARI_TRADITIONS.contains(&onpu.tuning.tradition.as_str()),
                     "{}",
                     onpu.tuning.tradition
                 );
-                assert_eq!(
-                    layer.motion.as_ref().map(|motion| motion.target),
-                    Some(MotionTarget::Pitch)
-                );
+                assert_eq!(layer.send_milli, MAIN_SEND_MILLI);
             }
         }
     }

@@ -2,11 +2,11 @@
 //! every ground ("like a hearing test"; "backgrounds with the taste of
 //! nature sounds"), a Shepard glide that moves slowly below the melodies
 //! and never alone ("not yet a singing voice", "a drawn-out organ"), a
-//! plucked melody with phrases and a little rubato ("played flat"), and
-//! the sawari only on the leaps ("where the fingers move far").
+//! plucked melody with phrases and a little rubato ("played flat"). (The
+//! sawari's accents of S6f gave way to the main melody's own sawari in
+//! S6g: `timbre_s6g`.)
 
 use inku_onpu::{Event, Layer, LayerOrigin, LayerRole, Procedural};
-use inku_onpu_compose::compose::{SAWARI_VOICE, buzz_on_accents};
 use inku_onpu_compose::rules::RuleContext;
 use inku_onpu_compose::rules::dynamics::{PHRASE_HEAD, RUBATO_SAMPLES, rubato, shape};
 use inku_onpu_compose::techniques::build::SHEPARD_CENTER_HZ;
@@ -174,35 +174,6 @@ fn note(at: u64, degree: i16) -> Event {
         detune_cents_x100: 0,
         velocity_milli: 400,
     }
-}
-
-/// S6f: a buzzing string buzzes on the accents a listener follows (the
-/// author heard S6e's buzz on leaps as random): a bar's downbeat, the head
-/// of a phrase after a gap and a long note go to a `pluck.sawari` copy of
-/// the layer, the rest stay; a layer all on accents buzzes whole.
-#[test]
-fn the_sawari_buzzes_on_the_accents() {
-    let context = context();
-    let beat = context.beat_samples;
-    // Beats 0-4 (downbeats 0 and 4), a rest, beats 7-9 (7 after the gap,
-    // 8 a downbeat), and a long note on beat 10.
-    let mut events: Vec<Event> = [0, 1, 2, 3, 4, 7, 8, 9, 10]
-        .iter()
-        .map(|&step| note(step * beat, (step % 5) as i16))
-        .collect();
-    events[8].dur = 3 * 12_000;
-    let mut plucked = layer(events.clone(), 1, "pluck.soft");
-    let accents = buzz_on_accents(&context, &mut plucked).unwrap();
-    assert_eq!(accents.voice_id, SAWARI_VOICE);
-    assert_eq!(plucked.voice_id, "pluck.soft");
-    let buzzed: Vec<u64> = accents.events.iter().map(|event| event.at / beat).collect();
-    assert_eq!(buzzed, [0, 4, 7, 8, 10]);
-    assert_eq!(plucked.events.len() + accents.events.len(), events.len());
-    assert_eq!(accents.window, plucked.window);
-    // Two downbeats: every note on an accent, the layer buzzes whole.
-    let mut downbeats = layer(vec![note(0, 0), note(4 * beat, 2)], 1, "pluck.soft");
-    assert!(buzz_on_accents(&context, &mut downbeats).is_none());
-    assert_eq!(downbeats.voice_id, SAWARI_VOICE);
 }
 
 /// A plucked melody's strengths follow its phrases, alike in every period

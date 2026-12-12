@@ -25,6 +25,13 @@ pub const STRINGS_VOICE: &str = "strings.ensemble";
 /// S6f: the low strings (cellos and basses) under the ostinato and the
 /// chords (the author: df08241b's strings lack a low end).
 pub const LOW_STRINGS_VOICE: &str = "strings.low";
+/// The low strings' strength against the strings' (S6f 0.9).
+pub const LOW_STRINGS_SHARE: f64 = 1.0;
+/// S6g (the author: the low strings may be grander): their layers stand
+/// this much higher (1/100 dB): six bows and a slower swell alone left them
+/// 4 to 8 dB quieter, and they stand 2 to 4 dB above S6f's. A gain, not a
+/// strength, so the techniques keep their gentle strengths.
+pub const LOW_STRINGS_LIFT_CDB: i16 = 680;
 /// S6f: the ostinato's period (bars) and the root it stands on in each of
 /// its bars (scale steps): a figure of four bars that moves, not one bar
 /// over and over (the author: df08241b's loop is short).
@@ -118,7 +125,9 @@ pub fn ostinato_build(context: &RuleContext, base: &MotifBase, stack: usize) -> 
                             0
                         },
                     detune_cents_x100: 0,
-                    velocity_milli: strength * 0.9 * if index == 0 { 0.4 } else { 0.3 },
+                    velocity_milli: strength
+                        * LOW_STRINGS_SHARE
+                        * if index == 0 { 0.4 } else { 0.3 },
                     mark: None,
                 })
             })
@@ -213,7 +222,11 @@ pub fn pedal_chords(context: &RuleContext, base: &MotifBase, harmony: &str) -> V
             notes.push(note(low, 0, velocity));
             notes.push(note(low + root, 1000, velocity));
         }
-        bass.push(note(low - context.degrees + root, 0, 0.9 * velocity));
+        bass.push(note(
+            low - context.degrees + root,
+            0,
+            LOW_STRINGS_SHARE * velocity,
+        ));
     }
     vec![
         grid(
@@ -311,7 +324,9 @@ pub const SHO_SHAPE_CENTS: [f64; 4] = [0.0, 200.0, 700.0, 900.0];
 pub const SHO_CHORD_BARS: u64 = 2;
 pub const SHO_STAGGER_S: f64 = 0.25;
 pub const SHO_VOICE: &str = "sho";
-pub const SHO_STRENGTH: f64 = 0.13;
+/// S6g: 0.13 → 0.21 (held on the vowel i, its first formant below the
+/// cluster, the shō sounded 2.7 dB quieter).
+pub const SHO_STRENGTH: f64 = 0.21;
 pub const SHO_BREATH_MILLI: u16 = 400;
 
 /// `tech.shepard`'s shō (S6f): a chord every [`SHO_CHORD_BARS`] or so, its

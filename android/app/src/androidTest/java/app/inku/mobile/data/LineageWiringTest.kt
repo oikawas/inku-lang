@@ -10,6 +10,7 @@ import app.inku.mobile.data.lineage.LineageDeclaration
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -239,5 +240,17 @@ class LineageWiringTest {
                 save("消えた親からの派生", lineage = LineageDeclaration(parentNodeId = parent.lineageNodeId!!, derivationKind = "touch_change"))
             }
         }
+    }
+
+    @Test
+    fun aRestoredWorkKeepsItsRowAndLineageWhenTrashDeletionReachesTheRepository() = runBlocking {
+        val work = save("ごみ箱から戻る")
+        repository.trash(work.id)
+        repository.restore(work.id)
+
+        assertFalse(repository.deleteHistoryPermanently(work.id, requireTrashed = true))
+
+        assertEquals(false, repository.getHistoryById(work.id)?.trashed)
+        assertEquals("active", database.lineageDao().getNodeById(requireNotNull(work.lineageNodeId))?.state)
     }
 }

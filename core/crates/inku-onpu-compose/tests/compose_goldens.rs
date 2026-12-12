@@ -54,6 +54,13 @@
 //! pad (`form.min_layers.sustain`) had notes at 0 and L/2 and a window
 //! between them, so it never sounded; the note held over the window's head
 //! now enters there (`form.window_entered`).
+//!
+//! All twelve changed again on 2026-12-12 (S6a, the author's second
+//! listening): every Onpu now says `engine_version` 0 (the sound engine is
+//! in development until music-core is done), the voices table changed (the
+//! ground drones rise in 1.5 s, not 4 s, and every voice has its measured
+//! `level_cdb`), and the seam margins are 3% of the loop instead of 10%, so
+//! every window moves outward (a single window now spans the margins).
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -62,62 +69,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "94919b6fd2585517bdad553facf9617670139c4eabb97d6d203dc376e730bc2d",
+        "7ca9897a1cfabd4b7a5798f7fa1fe8e707e803f5d018331ef2a65024b13abe29",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "1204af47f97e730105ff37bfdfd4ccf884afdbff019524b503757ee80ab2af34",
+        "4bdaf7142f7326487d4273c884da87eacdcdec14361e24cbf59b7113a3cd2999",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "e2f845937a712dda5fa1c0aaef925db96f2619f411ff5273a773ff4cf022b1e3",
+        "8a897b4db05e28503f2bf00e6811da62da587e6249bd7b6a97ba0466437a5f4c",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "455cb822e1ee72383cf0881c48c43a750e53756eb3534da305c776bc5a38967b",
+        "80cb48e16b0cad5f85d0f89e630715cd3f4c484785c90ff9853f86bd35823f2d",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "142f70ce9bb8bef169642555498940d201dc8c728cfdbaac05e51f9ed2c5feba",
+        "aa387fbe17eec23addee986e091fbd34cb0fb7c087b5aea9bb4eeb0200d8522a",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "5e7495813faf6ea5783c72f3fe152a3845e14569a739af8dd76b2222e9ec9081",
+        "33fb413ac5f03d1248612f475daa0b507aba2389afaf7b6ccdef3a39163b06af",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "42cb221a96a8b10fb3451df2d2948199aa098e710b01852e250a40f34e5bc3da",
+        "867112ef8441c4388489c55caf22137846a4d36369d52ef13127ab7416a5bccd",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "b979f9ce1b0a9a1cfced20a900c926b88b75210336391b37f964b92577e16b36",
+        "609129aa18404898cf47354207382757e56a676c0adda559f4189df3a42b11b7",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "23ab30e3678ea2e75ebf6e0140ac373a3406c07eca119120f5248b2d77188d46",
+        "76842ca1c8d924987de60e2c986debe59d1ae5aa0e1fb07004929c6076ef4f11",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "5a35d5ee760742b20329aa01e6afae02fb865395b2a0744d5af2f2f104c590dd",
+        "37e862e93a752e4b01b882ea863c22ddaa0010b65817da3ba5b5212029663c6b",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "cff45df6b60c2d92dea369e60e7b73e89bfa2181ab8f2d9ecb388aa0fbc8e185",
+        "bb309db448bd664bbaea908c83e920302bae1305f51f55db18565a07e9d251f3",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "dd78705097036eac496832d088d0ee85f76d0029f7122072a50adbd5a494128b",
+        "68926d04536f06faec8c731146ff3ffffa3331a74619f22ca729b2384cc8c71f",
     ),
 ];
 

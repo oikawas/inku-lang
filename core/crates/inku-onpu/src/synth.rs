@@ -31,8 +31,8 @@
 //!   clock. Grain layers are expanded into short notes when the Onpu is read,
 //!   each drawn from the layer, its salt and its number.
 //! - **Output.** Dry mix + tape delay (ping-pong, from the instrument layers)
-//!   → FDN reverb → master gain (from the loudness bound, `loudness.rs`: loud
-//!   Onpu down, quiet ones up) → 20 Hz DC blocker → a presence dip (−3 dB
+//!   → FDN reverb → master gain (from the loudness estimate, `loudness.rs`:
+//!   every Onpu to the same RMS) → 20 Hz DC blocker → a presence dip (−3 dB
 //!   at 4.5 kHz) and a soft master low-pass (8 kHz) →
 //!   soft limiter → fades.
 //! - `render` allocates nothing; `new` allocates every buffer.
@@ -44,7 +44,7 @@ use crate::dsp::{
     PRESENCE_DIP_HZ, PRESENCE_DIP_Q, SAMPLE_RATE_HZ, Svf, SvfCoefficients, TapeDelayLine, flush,
     reverb_time_s, sin_cycles, soft_limit,
 };
-use crate::loudness::{NoteSpan, master_gain, peak_bound};
+use crate::loudness::{NoteSpan, master_gain, note_energy, peak_bound};
 use crate::rng::SplitMix64;
 use crate::types::{
     Layer, MAX_EVENTS, MAX_LAYERS, MotionShape, MotionTarget, ONPU_ENGINE_VERSION, ONPU_SCHEMA,
@@ -128,12 +128,19 @@ fn invalid(message: impl Into<String>) -> SynthError {
     }
 }
 
-/// The loudness bound and the master gain made from it.
+/// The loudness bound, the loudness estimate and the master gain made from
+/// the estimate (`loudness.rs`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Loudness {
     /// The largest mix before the reverb (the dry voices and the tape
     /// delay's echoes) the Onpu can reach, before the master gain.
     pub dry_bound: f64,
+    /// The RMS over the loop the score is reckoned to give, before the
+    /// master gain (the voices' measured levels included).
+    pub estimated_rms: f64,
+    /// The peak reckoned from the bound summed as power (`√` of the largest
+    /// sum of the squared note bounds), before the master gain.
+    pub estimated_peak: f64,
     pub master_gain: f32,
 }
 
@@ -604,10 +611,8 @@ impl Synth {
             tied
         };
         for layer in &layers {
-            let level = match (&layer.noise, &layer.shepard) {
-                (Some((_, _, l1)), _) => *l1,
-                (None, Some(_)) => SHEPARD_LEVEL,
-                (None, None) => continue,
+            let Some(level) = procedural_level(layer) else {
+                continue;
             };
             let pan = pan_bound(layer);
             for channel in 0..2 {
@@ -649,8 +654,97 @@ impl Synth {
             }
         }
         let mut dry_bound = peak_bound(length, &spans, everywhere, VOICE_SLOTS);
+        let squared: Vec<NoteSpan> = spans
+            .iter()
+            .map(|span| NoteSpan {
+                bound: [span.bound[0] * span.bound[0], span.bound[1] * span.bound[1]],
+                ..*span
+            })
+            .collect();
+        let mut everywhere_squared = [0.0_f64; 2];
+        for layer in &layers {
+            let Some(level) = procedural_level(layer) else {
+                continue;
+            };
+            let pan = pan_bound(layer);
+            for channel in 0..2 {
+                let bound = layer.gain * swell_max * level * pan[channel];
+                everywhere_squared[channel] += bound * bound;
+            }
+        }
+        let mut estimated_peak =
+            peak_bound(length, &squared, everywhere_squared, VOICE_SLOTS).sqrt();
+
+        // The loudness estimate (`loudness.rs`): the energy of each channel
+        // over the loop, apart for the layers that feed the tape delay.
+        let mut energy = [[0.0_f64; 2]; 2];
+        for layer in &layers {
+            let Some(level) = procedural_level(layer) else {
+                continue;
+            };
+            let (enter, span) = if layer.window_length == 0 {
+                (0, length)
+            } else {
+                (layer.window_enter, layer.window_length)
+            };
+            // The mean square of the swell over the window, from 64 points.
+            let swell_square = (0..64_u64)
+                .map(|point| {
+                    let gain = swell_at(&swell, (enter + span * point / 64) % length, length);
+                    gain * gain
+                })
+                .sum::<f64>()
+                / 64.0;
+            let pan = pan_bound(layer);
+            let power = layer.gain * layer.gain * level * level * swell_square;
+            let measured = voices_table[layer.voice].level * span as f64;
+            for channel in 0..2 {
+                energy[usize::from(layer.delayed)][channel] +=
+                    power * pan[channel] * pan[channel] * measured;
+            }
+        }
+        for (index, event) in events.iter().enumerate() {
+            let layer = &layers[event.layer as usize];
+            if !in_window(layer, event.at, length) {
+                continue;
+            }
+            let voice = &voices_table[layer.voice];
+            let duration = event.dur as f64;
+            let shape = if layer.reverse {
+                // t² over the note (∫ t⁴ = 1/5), then the stop.
+                duration / 5.0 + f64::from(REVERSE_RELEASE_SAMPLES) / 3.0
+            } else {
+                let attack = if event.tied_from.is_some() {
+                    0.0
+                } else {
+                    f64::from(voice.envelope.attack)
+                };
+                let release = if tied_into[index] {
+                    0.0
+                } else if event.grain {
+                    duration
+                } else {
+                    f64::from(voice.envelope.release)
+                };
+                note_energy(
+                    &voice.decay_steps(event.frequency, false),
+                    duration,
+                    attack,
+                    release,
+                )
+            };
+            let swell_gain = swell_at(&swell, event.at, length);
+            let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_gain;
+            let pan = pan_bound(layer);
+            for channel in 0..2 {
+                let amplitude = scale * pan[channel];
+                energy[usize::from(layer.delayed)][channel] +=
+                    amplitude * amplitude * shape * voice.level;
+            }
+        }
 
         let space = &onpu.space;
+        let mut echo_power = 0.0_f64;
         let delay = match &space.delay {
             Some(tape) => {
                 if !(2..=DELAY_MAX_SAMPLES).contains(&tape.time_samples)
@@ -671,6 +765,12 @@ impl Synth {
                 let echoes = f64::from(DELAY_RETURN) * f64::from(DELAY_SEND)
                     / (1.0 - f64::from(feedback) * f64::from(feedback));
                 dry_bound *= 1.0 + echoes;
+                estimated_peak *= (1.0 + echoes).sqrt();
+                echo_power = f64::from(DELAY_RETURN)
+                    * f64::from(DELAY_RETURN)
+                    * f64::from(DELAY_SEND)
+                    * f64::from(DELAY_SEND)
+                    / (1.0 - f64::from(feedback) * f64::from(feedback));
                 Some(Delay {
                     line: TapeDelayLine::new(
                         (time + wobble) as usize + 4,
@@ -685,12 +785,19 @@ impl Synth {
             }
             None => None,
         };
-        if !dry_bound.is_finite() {
+        let mean_power = (0..2)
+            .map(|channel| energy[0][channel] + energy[1][channel] * (1.0 + echo_power))
+            .sum::<f64>()
+            / (2.0 * length as f64);
+        let estimated_rms = mean_power.sqrt();
+        if !dry_bound.is_finite() || !estimated_rms.is_finite() || !estimated_peak.is_finite() {
             return Err(invalid("loudness bound"));
         }
         let loudness = Loudness {
             dry_bound,
-            master_gain: master_gain(dry_bound) as f32,
+            estimated_rms,
+            estimated_peak,
+            master_gain: master_gain(estimated_rms, estimated_peak) as f32,
         };
 
         Ok(Self {
@@ -1999,6 +2106,16 @@ fn prepare_layer(
 fn equal_power(pan: f64) -> [f64; 2] {
     let angle = (pan.clamp(-1.0, 1.0) + 1.0) * std::f64::consts::FRAC_PI_4;
     [libm::cos(angle), libm::sin(angle)]
+}
+
+/// The largest output of a procedural layer (noise, Shepard) before its
+/// gain, or `None` for a layer of notes.
+fn procedural_level(layer: &PreparedLayer) -> Option<f64> {
+    match (&layer.noise, &layer.shepard) {
+        (Some((_, _, l1)), _) => Some(*l1),
+        (None, Some(_)) => Some(SHEPARD_LEVEL),
+        (None, None) => None,
+    }
 }
 
 fn pan_bound(layer: &PreparedLayer) -> [f64; 2] {

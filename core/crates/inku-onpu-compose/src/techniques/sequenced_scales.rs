@@ -4,7 +4,7 @@
 
 use inku_onpu::{Cycle, LayerRole, TonicShift};
 
-use crate::form::SEAM_MARGIN;
+use crate::form::seam_bars;
 use crate::material::MaterialInstruction;
 use crate::rules::motif::euclid;
 use crate::rules::{MotifBase, Note, Pattern, RuleContext};
@@ -102,7 +102,7 @@ pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Pa
 /// `tech.step_modulation`: once a loop, the tonic rises by the scale's first
 /// step (at most a whole tone) [`SHIFT_LEAD_BARS`] before the swell's peak
 /// (0.66 L for jo-ha-kyu, 0.5 L for the circle), gliding over a bar, and
-/// returns at the last bar a layer may sound in (0.9 L), where only the
+/// returns at the last bar a layer may sound in (0.97 L), where only the
 /// ground sounds; the ground's held note keeps its pitch throughout. `None`
 /// when the scale has one degree or the loop has no room.
 #[must_use]
@@ -113,8 +113,7 @@ pub fn step_modulation(
 ) -> Option<Vec<TonicShift>> {
     let cents = (*context.scale_cents_x100.get(1)?).min(MAXIMUM_SHIFT_CENTS_X100);
     let bars = u64::from(cycle.bars);
-    let first = (SEAM_MARGIN * bars as f64).ceil() as u64;
-    let last = ((1.0 - SEAM_MARGIN) * bars as f64).floor() as u64;
+    let (first, last) = seam_bars(bars);
     let peak = if kind == "jo_ha_kyu" { 0.66 } else { 0.5 };
     let up = ((peak * bars as f64).round() as u64)
         .saturating_sub(SHIFT_LEAD_BARS)

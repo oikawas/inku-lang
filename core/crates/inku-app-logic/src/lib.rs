@@ -585,6 +585,13 @@ pub fn score_version() -> String {
     inku_score::ScoreEdition::LATEST.as_str().to_owned()
 }
 
+/// The version of the sound engine the Onpu are made and played with (the
+/// Server's `/api/info` `onpu_engine_version`; SPEC §2.1). 0 while
+/// music-core is being built.
+pub fn onpu_engine_version() -> String {
+    inku_onpu_compose::ONPU_ENGINE_VERSION.to_string()
+}
+
 /// Share the canonical registry with host settings and compatibility adapters.
 pub fn canvas_registry() -> String {
     let bytes = inku_score::canvas_format_registry_canonical_json_bytes()

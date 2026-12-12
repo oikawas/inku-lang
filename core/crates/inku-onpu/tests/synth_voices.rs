@@ -92,6 +92,7 @@ fn sine_table() -> VoicesAsset {
         .unwrap(),
         envelope: serde_json::from_value(json!({ "attack_ms": 30, "release_ms": 100 })).unwrap(),
         register_cents: None,
+        level_cdb: 0,
         note: "test".into(),
     });
     table

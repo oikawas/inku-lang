@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "1ca39c515dd931ce2ab4032c61ca289d8d21823be4d920507202d90253ff5a77";
+    "973ce4734906931331223d7b0af81eb536f445866055dc8ed4e1c79e49aac482";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -47,6 +47,13 @@ pub struct VoicePatch {
     /// The range this voice may play, in cents from the tonic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub register_cents: Option<[i32; 2]>,
+    /// The voice's measured level (1/100 dB): the power the synthesizer
+    /// gives its reference notes over the power the loudness estimate
+    /// reckons for them (`loudness::measured_level_cdb`). The master gain
+    /// is set from the estimate times this, so a quiet voice (a plucked
+    /// string, far below its peak bound) counts as quiet. A test measures
+    /// every voice again; change a voice's sound and measure it again.
+    pub level_cdb: i32,
     pub note: String,
 }
 
@@ -203,6 +210,9 @@ impl VoicePatch {
             || envelope.release_ms.is_some_and(|ms| ms > 60_000)
         {
             return Err(format!("{}: envelope out of range", self.id));
+        }
+        if !(-9000..=1000).contains(&self.level_cdb) {
+            return Err(format!("{}: level out of range", self.id));
         }
         if let Some([low, high]) = self.register_cents
             && (!(-4800..=4800).contains(&low) || !(-4800..=4800).contains(&high) || low >= high)

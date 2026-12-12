@@ -3,6 +3,7 @@
 from ._native import (
     core_api_version,
     default_color_map_json,
+    onpu_engine_version,
     onpu_from_work,
     pipeline_canonical_json,
     pipeline_canvas_registry,
@@ -64,6 +65,7 @@ from ._native import (
 __all__ = (
     "core_api_version",
     "default_color_map_json",
+    "onpu_engine_version",
     "onpu_from_work",
     "pipeline_canonical_json",
     "pipeline_canvas_registry",

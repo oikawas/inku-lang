@@ -1,10 +1,11 @@
 //! Checks shared by the test files.
 
 use inku_onpu::{LayerRole, Onpu, Procedural};
+use inku_onpu_compose::form::seam_bars;
 
 /// T-LOOP-1 on one Onpu: every note inside the loop; every period L/k with
 /// k ≥ 1; grid layers on a divisor of the bars; the swell closes; the ground
-/// sounds throughout and only the ground in the outer 10%; every repeating
+/// sounds throughout and only the ground in the seam margins; every repeating
 /// layer is the same a period later, across the seam too. S2c adds the
 /// Shepard layer (its rise has the period L/k of the layer) and the key
 /// changes (ascending, inside the loop, on bar heads, the last back to 0,
@@ -38,8 +39,11 @@ pub fn check_loop(key: &str, onpu: &Onpu) {
             assert_eq!(layer.window, [0, length], "{key}");
         } else {
             assert!(enter < leave, "{key}");
+            // Inside the seam margins (S6a: 3% of the loop, whole bars).
+            let (first, last) = seam_bars(u64::from(onpu.cycle.bars));
+            let bar = u64::from(onpu.cycle.beat_samples) * u64::from(onpu.cycle.beats_per_bar);
             assert!(
-                enter * 10 >= length && leave * 10 <= length * 9,
+                enter >= first * bar && leave <= last * bar,
                 "{key}: {enter} {leave} {length}"
             );
             assert!(

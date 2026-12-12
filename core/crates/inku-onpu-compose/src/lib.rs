@@ -20,6 +20,7 @@ pub mod select;
 pub mod tables;
 pub mod techniques;
 
+pub use inku_onpu::ONPU_ENGINE_VERSION;
 use inku_onpu::Onpu;
 use serde_json::json;
 

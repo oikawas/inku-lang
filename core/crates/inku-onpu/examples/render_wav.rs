@@ -54,13 +54,15 @@ fn main() {
     let loudness = synth.loudness();
     let stats = synth.stats();
     eprintln!(
-        "{}: loop {:.2} s, rendered {:.1} s in {:.2} s ({:.0}x real time); dry bound {:.4}, master {:.4}, peak dry {:.4}, peak out {:.4}, limited {}, steals {}, voices {:?}",
+        "{}: loop {:.2} s, rendered {:.1} s in {:.2} s ({:.0}x real time); dry bound {:.4}, estimated rms {:.5}, peak {:.5}, master {:.4}, peak dry {:.4}, peak out {:.4}, limited {}, steals {}, voices {:?}",
         arguments[1],
         length as f64 / 48_000.0,
         rendered,
         seconds,
         rendered / seconds,
         loudness.dry_bound,
+        loudness.estimated_rms,
+        loudness.estimated_peak,
         loudness.master_gain,
         stats.peak_dry,
         stats.peak_output,

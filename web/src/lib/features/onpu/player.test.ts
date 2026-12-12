@@ -36,13 +36,13 @@ import {
 import type { OnpuWorkerReply, OnpuWorkerRequest } from './protocol.ts';
 import { StreamResampler } from './resample.ts';
 
-const EXPECTED = { schema: 'inku.onpu.v1', engineVersion: 1, voicesAssetSha256: 'a'.repeat(64) };
+const EXPECTED = { schema: 'inku.onpu.v1', engineVersion: 0, voicesAssetSha256: 'a'.repeat(64) };
 const CYCLE = 8_640_000; // 180 s
 
 function onpuJson(overrides: Record<string, unknown> = {}): string {
 	return JSON.stringify({
 		schema: 'inku.onpu.v1',
-		engine_version: 1,
+		engine_version: 0,
 		cycle: { sample_rate: 48000, length_samples: CYCLE },
 		provenance: { voices_asset_sha256: 'a'.repeat(64) },
 		...overrides
@@ -308,7 +308,7 @@ test('P-2: a failed fetch, a 422 and a 429 end in error with their own problem',
 });
 
 test('P-3: an Onpu of another version asks for a reload', async () => {
-	for (const changed of [{ engine_version: 2 }, { schema: 'inku.onpu.v2' }, { provenance: { voices_asset_sha256: 'b'.repeat(64) } }]) {
+	for (const changed of [{ engine_version: 1 }, { engine_version: 2 }, { schema: 'inku.onpu.v2' }, { provenance: { voices_asset_sha256: 'b'.repeat(64) } }]) {
 		const h = harness();
 		h.player.play('work-a');
 		h.respond('work-a', ok(onpuJson(changed)));
@@ -318,7 +318,7 @@ test('P-3: an Onpu of another version asks for a reload', async () => {
 	}
 	const h = harness();
 	const { worker } = await started(h, 'work-a');
-	worker.reply({ type: 'error', gen: worker.gen, code: 'synth', message: 'engine_version: engine 2 is not 1' });
+	worker.reply({ type: 'error', gen: worker.gen, code: 'synth', message: 'engine_version: engine 1 is not 0' });
 	assert.equal(h.player.snapshot.problem, 'reload');
 	assert.equal(worker.terminated, true);
 });

@@ -7,7 +7,7 @@ use inku_onpu::{
 
 use crate::digest::material_digest;
 use crate::form::{
-    LoopForm, SEAM_MARGIN, form_kind, gain_cdb, loop_form, most_at_once, polymeter, swell,
+    LoopForm, form_kind, gain_cdb, loop_form, most_at_once, polymeter, seam_bars, swell,
     technique_weights, window,
 };
 use crate::material::{MaterialInstruction, OnpuMaterial};
@@ -666,7 +666,7 @@ pub fn onpu_from_material(
     };
     let kept_part_of = |instruction: u32| (0..kept.len()).find(|&k| own_of(k) == Some(instruction));
     let bar_samples = context.bar_samples();
-    let last_bar = ((1.0 - SEAM_MARGIN) * f64::from(cycle.bars)).floor() as u64 * bar_samples;
+    let last_bar = seam_bars(u64::from(cycle.bars)).1 * bar_samples;
     // rel.connected: a's window starts where b's ends. Two parts of one
     // chunk share its window, which already joins them; they are left so.
     let relation_to = |kind: &str| {

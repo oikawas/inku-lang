@@ -14,8 +14,12 @@ use serde::{Deserialize, Serialize};
 use crate::DecimalSeed;
 
 pub const ONPU_SCHEMA: &str = "inku.onpu.v1";
-/// Raised whenever the same material makes another Onpu or other samples.
-pub const ONPU_ENGINE_VERSION: u32 = 1;
+/// The version of the sound engine (the composer and the synthesizer), as
+/// SPEC §2.1 rules for the drawing and DDL engines: raised when the same
+/// input sounds otherwise or the engine can play more. 0 while music-core
+/// is being built: the sound may change without a raise, and it becomes 1
+/// when the last stage (S9) is done.
+pub const ONPU_ENGINE_VERSION: u32 = 0;
 pub const SAMPLE_RATE: u32 = 48_000;
 
 /// Upper bounds of one Onpu; the composer drops whole trailing layers past

@@ -79,7 +79,7 @@ DDLは単にグラフィックを記述する言語ではなく、**視覚的な
 
 `/api/info` の `score_version` は、共有 core が読み書きできる最も新しい Score の版である。
 
-決定的な層だけが版を持つ。指示書を書く送信と補完の送信（LLM の層）は同じ入力でも揺らぐため、版ではなく実際に送信した prompt の digest を来歴として記録する（§12.7.1の実行の記録。作品の`stage1_prompt_digest`・`stage1_prompt_base_digest`・`stage2_prompt_digest`は2026-09-14より前の作品だけが持つ読み取り専用の値で、新しい作品には書かない）。`render_engine_version` は同じ Score と seed の演奏結果が変わるとき、または演奏できる語彙が増えるときに上げる。語や道具の改名だけでは上げず、参照記録の更新もそれだけでは要求しない。`ddl_engine_version` は決定的変換の出力が変わるときに加え、`Instruction` のフィールド宣言順が変わるときにも上げる。宣言順を変えるときは移すfieldだけでなく席を譲るfieldも測る。`ddl_version` は文法または語彙が追加・変更・廃止されるとき、Score の `version` はschema構造が変わるときに上げる。`ddl_version` と `ddl_engine_version` は1から数える。`MODEL_CONFIG_VERSION` は計測値・推奨度・選択可否が変わるときに上げ、同じidの保存済みcatalogへ組み込みmetadataを反映する。`APP_VERSION` は `web/APP_VERSION` を唯一の正本とし、UI、`/api/info` の `version`、CLIが同じ値を読む。`server/pyproject.toml` の配布版はrelease tag時だけ更新する。`web/BUILD_NUMBER` はUI変更でも進む共有連番で、同一性には含めない。現在の値は実装と保存済み作品が正本である。新しい版の値、理由、結果は[変更履歴](CHANGELOG.ja.md)だけへ記録する。[描画エンジンの版史](docs/spec/render-engine-history.ja.md)は既存の版記録を保存するhistorical recordであり、新しい節を追加しない。
+決定的な層だけが版を持つ。指示書を書く送信と補完の送信（LLM の層）は同じ入力でも揺らぐため、版ではなく実際に送信した prompt の digest を来歴として記録する（§12.7.1の実行の記録。作品の`stage1_prompt_digest`・`stage1_prompt_base_digest`・`stage2_prompt_digest`は2026-09-14より前の作品だけが持つ読み取り専用の値で、新しい作品には書かない）。`render_engine_version` は同じ Score と seed の演奏結果が変わるとき、または演奏できる語彙が増えるときに上げる。語や道具の改名だけでは上げず、参照記録の更新もそれだけでは要求しない。`ddl_engine_version` は決定的変換の出力が変わるときに加え、`Instruction` のフィールド宣言順が変わるときにも上げる。宣言順を変えるときは移すfieldだけでなく席を譲るfieldも測る。`ddl_version` は文法または語彙が追加・変更・廃止されるとき、Score の `version` はschema構造が変わるときに上げる。`ddl_version` と `ddl_engine_version` は1から数える。`onpu_engine_version`（音譜を作り鳴らす音の engine の版。音譜の JSON の `engine_version`、`/api/info` の `onpu_engine_version`）は、描画・DDL の engine と同じく、同じ入力の音譜か音が変わるとき、または鳴らせる語彙が増えるときに上げる。ただし音譜の開発の間（music-core の全ての段が済むまで）は 0 で、音が変わっても上げない。全ての段が済んだ時に 1 とし、その後はこの決まりで上げる。合成器と client は、自分の版と違う音譜を鳴らさない。`MODEL_CONFIG_VERSION` は計測値・推奨度・選択可否が変わるときに上げ、同じidの保存済みcatalogへ組み込みmetadataを反映する。`APP_VERSION` は `web/APP_VERSION` を唯一の正本とし、UI、`/api/info` の `version`、CLIが同じ値を読む。`server/pyproject.toml` の配布版はrelease tag時だけ更新する。`web/BUILD_NUMBER` はUI変更でも進む共有連番で、同一性には含めない。現在の値は実装と保存済み作品が正本である。新しい版の値、理由、結果は[変更履歴](CHANGELOG.ja.md)だけへ記録する。[描画エンジンの版史](docs/spec/render-engine-history.ja.md)は既存の版記録を保存するhistorical recordであり、新しい節を追加しない。
 
 版と同一性 ID は別の名前空間である。作品エディション ID は `rh3` で、`score`、`render_seed`、`render_wild`、render engine の ID / 版、`render_color_catalog_id` から決まる。`render_build_number` と Score側の `vary_seed` は同一性に含めない。保存済み `rh2` はlegacyとして保持し、再計算も `rh3` との比較もしない。
 
@@ -2947,7 +2947,8 @@ CLI は指示文の言語を `--instruction-lang auto|ja|en` で送る。既定�
 
 - 音譜（Onpu）は、保存した作品の Score・描いた形・DDL から共有の core が作る音の譜（JSON `inku.onpu.v1`）である。同じ作品は、同じ版の core なら、いつ・どの端末でも同じ音譜になる。描画エンジンか音譜の版が上がると、同じ作品の音も変わりうる。
 - 音譜は作品に保存しない（DB・作品パックは変わらない）。聴くたびに保存物から作る。
-- 音譜は約 3 分で一回りし、継ぎ目なく次の回りへ入る。止めるまで回り続ける。
+- 音譜は約 3 分で一回りし、継ぎ目なく次の回りへ入る。止めるまで回り続ける。継ぎ目の前後で地の音だけが鳴るのは一回りの両端 3% ずつ（多くの作品で 11〜17 秒）。
+- どの作品も同じ大きさ（一回りの RMS が約 −28 dBFS）で鳴る。大きさは音譜から見積もり、声ごとに合成器で測った大きさで補う。
 - 命令ごとに、その形が音型を決める（円は往復の音型、楕円は周期の違う 2 つの音型、三角・四角・多角形は辺の数のリズム、線は持続音か滑る音、弧は山なりの旋律、自由な線は一歩ずつ動く旋律、点は位置の音、雲形は粒の雲）。おもては面の声部になり、並べ方・つらなり・ゆらぎ・重ね描き・塗り残しはその音型の音符を変える。
 - 作品全体の素材から 3 つの技法（位相ループ・積み上げ・旋法のシーケンス）の重みを決め、重い技法ほど多くの規則（長さの違うループの重なり、刻みの積み上げ、音階を刻む音型、一度の転調など）を足す。転調は一回りの中で元の主音へ戻る。
 - 命令どうしの関係（重なる・接する・沿うなど 10 種）と鏡の対は、一方の声部の音型を相手の声部に合わせて変える。DDL の題名行の塊があれば、同じ塊の声部は同じ区画で出入りする。塊は、作品を描いた時と同じ palette・canvas・Macro で DDL を compile し直して読み、保存した Score の命令と一対一に合う時だけ使う。

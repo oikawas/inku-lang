@@ -12,8 +12,22 @@ pub const TEMPO_CANDIDATES: [u32; 9] = [60, 64, 72, 75, 80, 90, 96, 100, 120];
 /// The target loop length and its accepted range, seconds.
 pub const LOOP_SECONDS: f64 = 180.0;
 pub const LOOP_SECONDS_RANGE: (f64, f64) = (165.0, 195.0);
-/// The share of the loop at each end where only the ground sounds.
-pub const SEAM_MARGIN: f64 = 0.10;
+/// The share of the loop at each end where only the ground sounds (S6a:
+/// 0.10 → 0.03, so the ground-only span across the seam is 11–17 s, not
+/// 36–40 s, and the first window opens within 10 s; 0.04 left three bars,
+/// 10 s, at the head of a 54-bar loop).
+pub const SEAM_MARGIN: f64 = 0.03;
+
+/// The first and the last bar a layer may sound in: the margin rounded to
+/// whole bars inward (`ceil(M·bars)`, `floor((1−M)·bars)`).
+#[must_use]
+pub fn seam_bars(bars: u64) -> (u64, u64) {
+    let bars = bars as f64;
+    (
+        (SEAM_MARGIN * bars).ceil() as u64,
+        ((1.0 - SEAM_MARGIN) * bars).floor() as u64,
+    )
+}
 
 /// The weights of the three techniques: phase loops, build, sequenced scales.
 #[must_use]
@@ -181,6 +195,9 @@ pub fn form_kind(weights: [f64; 3], material: &OnpuMaterial) -> &'static str {
 
 /// The window of non-ground layer `index` of `count`, as samples on bar
 /// heads, always inside the seam margins (enter rounded up, leave down).
+/// A single window (one part, or one chunk) spans the margins (S6a: it
+/// was the middle 42–80% of the loop, so up to 80 s sounded only the
+/// ground).
 #[must_use]
 pub fn window(
     kind: &str,
@@ -191,16 +208,22 @@ pub fn window(
 ) -> [u64; 2] {
     let n = count.max(1) as f64;
     let i = index as f64;
-    let (enter, leave) = if kind == "jo_ha_kyu" {
-        (0.10 + 0.50 * i / n, 0.72 + 0.18 * (1.0 - i / n))
+    let margin = SEAM_MARGIN;
+    let (enter, leave) = if count <= 1 {
+        (margin, 1.0 - margin)
+    } else if kind == "jo_ha_kyu" {
+        (
+            margin + 0.50 * i / n,
+            0.72 + (1.0 - margin - 0.72) * (1.0 - i / n),
+        )
     } else {
-        let center = 0.10 + 0.80 * (i + 0.5) / n;
+        let center = margin + (1.0 - 2.0 * margin) * (i + 0.5) / n;
         let half = 0.25 + 0.15 * phase_weight;
         (center - half, center + half)
     };
     let bars = f64::from(cycle.bars);
-    let first = (SEAM_MARGIN * bars).ceil();
-    let last = ((1.0 - SEAM_MARGIN) * bars).floor();
+    let (first, last) = seam_bars(u64::from(cycle.bars));
+    let (first, last) = (first as f64, last as f64);
     let enter_bar = (enter * bars).ceil().clamp(first, last);
     let mut leave_bar = (leave * bars).floor().clamp(first, last);
     if leave_bar <= enter_bar {

@@ -79,6 +79,9 @@ class AppInfoResponse(BaseModel):
     render_engine_version: str = Field(description="Version of the active render engine.")
     ddl_version: str = Field(description="Version of the DDL format that this server reads and writes.")
     ddl_engine_version: str = Field(description="Version of the DDL engine that interprets DDL.")
+    onpu_engine_version: str = Field(
+        description="Version of the sound engine that makes and plays a work's Onpu. 0 while the engine is in development.",
+    )
     score_version: str = Field(description="Newest Score version the shared core can read and write.")
 
 
@@ -132,10 +135,10 @@ def api_info() -> AppInfoResponse:
     """Return the server name, versions and feature flags that clients read at startup. Public: no sign-in is needed.
 
     Reports whether Sign in with ChatGPT is available and, when it is not, why. Also
-    reports the active render engine, the DDL versions and the single-user flag.
+    reports the active render engine, the DDL versions, the sound engine version and the single-user flag.
     """
     from ...chatgpt_runtime import availability
-    from inku_render import score_version
+    from inku_render import onpu_engine_version, score_version
     available, reason = availability()
     engine = current_render_engine()
     return AppInfoResponse(
@@ -152,6 +155,7 @@ def api_info() -> AppInfoResponse:
         render_engine_version=engine.version,
         ddl_version=DDL_VERSION,
         ddl_engine_version=DDL_ENGINE_VERSION,
+        onpu_engine_version=onpu_engine_version(),
         score_version=score_version(),
     )
 

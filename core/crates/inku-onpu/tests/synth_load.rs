@@ -4,6 +4,7 @@
 mod common;
 
 use common::{SEAMS, WORKS, WORST, onpu, render};
+use inku_onpu::loudness::TARGET_RMS;
 use inku_onpu::{Synth, SynthStats};
 
 /// Another schema, engine version or voices table is refused with its own
@@ -18,6 +19,8 @@ fn the_synthesizer_refuses_another_schema_engine_or_voices_table() {
     assert_eq!(code(|_| {}), None);
     assert_eq!(code(|o| o.schema = "inku.onpu.v0".into()), Some("schema"));
     assert_eq!(code(|o| o.engine_version = 2), Some("engine_version"));
+    // The Onpu of S1–S3b said 1; the engine is 0 until music-core is done.
+    assert_eq!(code(|o| o.engine_version = 1), Some("engine_version"));
     assert_eq!(
         code(|o| o.provenance.voices_asset_sha256 = "0".repeat(64)),
         Some("voices_asset")
@@ -144,4 +147,49 @@ fn t_clip_1_the_score_bound_holds_and_the_limiter_stays_out() {
         assert!(stats.peak_output <= 1.0, "{name}");
         assert!(stats.peak_output > 0.01, "{name} is nearly silent");
     }
+}
+
+/// S6a: the master gain comes from the loudness estimate, so the twelve works
+/// sound at one level. Over the steady turn each is within 3 dB of the
+/// target RMS (−28 dBFS), and the loudest is within 6 dB of the quietest
+/// (they were 11.7 dB apart with the gain set from the bound).
+#[test]
+fn the_works_sound_at_one_level() {
+    let levels: Vec<(&str, f64)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = WORKS
+            .iter()
+            .map(|name| {
+                scope.spawn(move || {
+                    let mut synth = Synth::new(&onpu(name)).unwrap();
+                    let length = synth.cycle_length() as usize;
+                    let mut turn = vec![0.0_f32; 2 * length];
+                    synth.render(&mut turn);
+                    synth.render(&mut turn);
+                    let power = turn
+                        .iter()
+                        .map(|&sample| f64::from(sample) * f64::from(sample))
+                        .sum::<f64>()
+                        / turn.len() as f64;
+                    (*name, 10.0 * libm::log10(power))
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect()
+    });
+    let target = 20.0 * libm::log10(TARGET_RMS);
+    for (name, level) in &levels {
+        assert!((level - target).abs() <= 3.0, "{name}: {level:.1} dBFS");
+    }
+    let loudest = levels
+        .iter()
+        .map(|(_, level)| *level)
+        .fold(f64::MIN, f64::max);
+    let quietest = levels
+        .iter()
+        .map(|(_, level)| *level)
+        .fold(f64::MAX, f64::min);
+    assert!(loudest - quietest <= 6.0, "{levels:?}");
 }

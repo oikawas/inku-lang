@@ -162,6 +162,8 @@ pub struct PreparedVoice {
     /// A Shepard voice's octaves and bell width (octaves), for the procedural
     /// glide; `None` for the other methods.
     pub shepard: Option<(u32, f64)>,
+    /// The measured level as a power factor (`10^(level_cdb / 1000)`).
+    pub level: f64,
 }
 
 /// The largest absolute value of a linear filter's response to an input in
@@ -493,6 +495,7 @@ impl PreparedVoice {
             engine,
             register_cents: patch.register_cents,
             shepard,
+            level: libm::pow(10.0, f64::from(patch.level_cdb) / 1000.0),
         };
         voice.envelope = envelope_samples(&patch.envelope, &voice);
         Ok(voice)

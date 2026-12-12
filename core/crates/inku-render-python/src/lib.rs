@@ -69,6 +69,11 @@ fn score_version() -> PyResult<&'static str> {
 }
 
 #[pyfunction]
+fn onpu_engine_version() -> PyResult<String> {
+    catch_python_panic(|| Ok(inku_app_logic::onpu_engine_version()))
+}
+
+#[pyfunction]
 fn render_engine_id() -> PyResult<&'static str> {
     catch_python_panic(|| Ok(inku_render::render_engine_identity().0))
 }
@@ -999,6 +1004,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(raster_identity_json, module)?)?;
     module.add_function(wrap_pyfunction!(core_api_version, module)?)?;
     module.add_function(wrap_pyfunction!(score_version, module)?)?;
+    module.add_function(wrap_pyfunction!(onpu_engine_version, module)?)?;
     module.add_function(wrap_pyfunction!(render_engine_id, module)?)?;
     module.add_function(wrap_pyfunction!(render_engine_version, module)?)?;
     module.add_function(wrap_pyfunction!(default_color_map_json, module)?)?;
@@ -1101,6 +1107,12 @@ mod tests {
         );
         let error = super::png_of(&svg, None, None, &[]).unwrap_err();
         assert!(error.contains("SVG"), "{error}");
+    }
+    #[test]
+    fn onpu_engine_version_is_the_cores() {
+        let version = super::onpu_engine_version().unwrap();
+        assert_eq!(version, inku_app_logic::onpu_engine_version());
+        assert!(version.parse::<u32>().is_ok(), "{version}");
     }
     #[test]
     fn score_version_names_the_latest_supported_edition() {

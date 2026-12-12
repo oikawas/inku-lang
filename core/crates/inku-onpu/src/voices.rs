@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "1615c1fa76ec9228c429cdd5fabfe07adea8a01d1f23764e9beea2c252830213";
+    "2e417723abaa6791459debb3cbb1d9c558f5cfb28bf60c48321b31dc28e92688";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -175,6 +175,14 @@ impl VoiceAlgorithm {
                 ("index_milli", Integer(0, 20_000)),
                 ("index_decay_milli", Integer(0, 20_000)),
                 ("noise_milli", Integer(0, 1000)),
+                // S6h: an FM piano (0 for none): the engine's own decay,
+                // a bell pair on the same carrier and the touch.
+                ("body_decay_ms", Integer(0, 20_000)),
+                ("bell_ratio_milli", Integer(0, 32_000)),
+                ("bell_index_milli", Integer(0, 20_000)),
+                ("bell_milli", Integer(0, 1000)),
+                ("bell_decay_ms", Integer(0, 20_000)),
+                ("touch_milli", Integer(0, 1000)),
             ],
             // The pick's noise at the strike and the finger's scrape while
             // the pitch moves (S6b), 1/1000 of the string's level.
@@ -275,6 +283,12 @@ impl VoiceAlgorithm {
                 ("rise_cents_x100", Integer(0, 360_000)),
                 ("churn_milli", Integer(0, 900)),
                 ("churn_ms", Integer(0, 10_000)),
+                ("hits_per_s", Integer(0, 20_000)),
+                ("hits_ms", Integer(0, 10_000)),
+                ("foam_per_s", Integer(0, 20_000)),
+                ("swells", Integer(0, 12)),
+                ("swell_ms", Integer(0, 60_000)),
+                ("swell_milli", Integer(0, 1000)),
             ],
             Self::Membrane => &[
                 ("pitch_drop_cents_x100", Integer(0, 120_000)),

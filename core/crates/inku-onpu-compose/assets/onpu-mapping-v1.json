@@ -123,14 +123,15 @@
       "rain": { "becomes": "stream" },
       "leaves": { "becomes": "waves" },
       "waves": { "voice_id": "noise.surf", "gain_cdb": -1800,
-                 "waves": { "foam_voice_id": "noise.foam", "foam_gain_cdb": -900, "spacing_ms": 15000,
-                            "jitter_milli": 170, "rise_milli": [350, 550], "foam_ms": 1200,
+                 "waves": { "foam_voice_id": "noise.foam", "foam_gain_cdb": -800, "spacing_ms": 15000,
+                            "jitter_milli": 170, "rise_milli": [350, 550], "foam_ms": 2000,
                             "strength_milli": [550, 1000],
                             "wash_voice_id": "noise.wash", "wash_gain_cdb": -600, "wash_delay_ms": 800,
                             "wash_milli": [450, 750],
-                            "far": { "voice_id": "noise.waves", "gain_cdb": -2900, "band_hz": [80, 700],
-                                     "motion": { "target": "Gain", "shape": "Smooth", "depth_milli": 500,
-                                                 "cycles": [9, 15] } } } }
+                            "silences_grain": true,
+                            "far": { "voice_id": "noise.waves", "gain_cdb": -1700, "band_hz": [80, 700],
+                                     "motion": { "target": "Gain", "shape": "Smooth", "depth_milli": 400,
+                                                 "cycles": [2, 4] } } } }
     },
     "favour": {
       "background.white": ["wind", "rain"], "background.black": ["wind", "waves"], "background.gray": ["rain", "wind"],

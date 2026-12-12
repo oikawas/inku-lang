@@ -9,7 +9,7 @@
  },
  {
   "algorithm": "fm2",
-  "voice": "fm.bell.noisy"
+  "voice": "keys.soft"
  },
  {
   "algorithm": "karplus_strong",
@@ -21,7 +21,7 @@
  },
  {
   "algorithm": "modal",
-  "voice": "keys.soft"
+  "voice": "modal.soft_keys"
  },
  {
   "algorithm": "formant",

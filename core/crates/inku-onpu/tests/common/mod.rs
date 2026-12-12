@@ -55,3 +55,30 @@ pub fn pcm_sha256(samples: &[f32]) -> String {
         .map(|byte| format!("{byte:02x}"))
         .collect()
 }
+
+/// S6h: the resonator piano `keys.soft` was until S6g (the table's piano
+/// is an FM piano since): the modal method's piano tools stay, tested on
+/// this patch.
+pub fn modal_piano() -> inku_onpu::VoicePatch {
+    serde_json::from_str(
+        r#"{ "id": "keys.soft", "algorithm": "modal", "level_cdb": -1561, "reverb_milli": 1500,
+      "params": { "modes": [[1000, 800, 1500], [1001, 500, 9000], [999, 250, 7000], [2000, 380, 1000], [2002, 180, 6000], [3000, 200, 800], [3003, 90, 4500], [4000, 120, 600], [5000, 75, 450], [6000, 50, 360], [7000, 32, 300]],
+        "hammer_milli": 300, "stretch_ppm": 400, "hardness_milli": 700,
+        "board": [[95, 120, 300], [150, 90, 500], [230, 70, 1500], [360, 50, 250], [580, 35, 120]],
+        "mallet_milli": 100 },
+      "envelope": { "attack_ms": 0, "release_ms": 800 }, "register_cents": [-1200, 2400],
+      "note": "Piano (S6f, S6g)" }"#,
+    )
+    .unwrap()
+}
+
+/// The voices table with [`modal_piano`] in place of `keys.soft`.
+pub fn with_modal_piano() -> inku_onpu::VoicesAsset {
+    let mut table = inku_onpu::voices_asset().clone();
+    for patch in &mut table.voices {
+        if patch.id == "keys.soft" {
+            *patch = modal_piano();
+        }
+    }
+    table
+}

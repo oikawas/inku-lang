@@ -52,11 +52,11 @@ use crate::types::{
 };
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
-    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, Churn, Engine, Envelope, EnvelopeSamples, MAX_PARTIALS,
-    MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, SYMPATHETIC_HZ, SYMPATHETIC_LINE,
-    SYMPATHETIC_LOSS, Stage, VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor,
-    formant_bands, formants_between, karplus_period, mallet_samples, oscillator_groups,
-    sympathetic_match, vowel_weight,
+    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, CRASH_CAP, CRASH_HIT_DECAY, Churn, Engine, Envelope,
+    EnvelopeSamples, FmPiano, MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano, PreparedVoice,
+    SYMPATHETIC_HZ, SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swells, VOICE_CEILING_HZ,
+    colored_band_l1, colored_band_typical, decay_factor, formant_bands, formants_between,
+    karplus_period, mallet_samples, oscillator_groups, sympathetic_match, vowel_weight,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, voices_asset};
 
@@ -116,6 +116,9 @@ const FM_INDEX_KEY_FLOOR: f64 = 0.6;
 /// a held FM note keeps its overtones instead of thinning to a sine (S5;
 /// S6b: 0.4 → 0.6).
 const FM_INDEX_FLOOR: f32 = 0.6;
+/// S6h: an FM piano's body index dies towards this share of itself (its
+/// aftersound clear, nearly a sine with a few overtones).
+const FM_PIANO_INDEX_FLOOR: f32 = 0.25;
 /// A plucked string's scrape is at its full level when the pitch moves this
 /// fast (cents a second), and grows as the square of the speed below it.
 const SLIDE_FULL_CENTS_PER_S: f64 = 600.0;
@@ -397,6 +400,11 @@ struct Voice {
     sympathetic_write: usize,
     sympathetic_delay: [(usize, f32); 2],
     sympathetic_last: [f32; 2],
+    /// S6h: an FM piano's bell index (dying with the body's), and a
+    /// breaking wave's hits (their sum and their draws).
+    bell_index: f32,
+    crash: f32,
+    crash_rng: SplitMix64,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -1329,6 +1337,10 @@ impl Synth {
                 let passes = now.saturating_sub(voice.start) as f32 / (voice.delay_int + 2) as f32;
                 level *= libm::powf(damping, passes);
             }
+            Engine::Fm { piano: Some(_), .. } => {
+                let slowest = voice.partial_decay[0].max(voice.partial_decay[1]);
+                level *= libm::powf(slowest, now.saturating_sub(voice.start) as f32);
+            }
             Engine::Modal { .. } => {
                 let slowest = voice.partial_decay[..voice.count]
                     .iter()
@@ -1544,6 +1556,7 @@ impl Synth {
                 index: fm_index,
                 index_rate,
                 strike,
+                piano,
             } => {
                 let carrier = oscillator(&mut voice, 0, frequency, 0.0);
                 let modulator = oscillator(&mut voice, 1, frequency * ratio, 0.0);
@@ -1558,6 +1571,26 @@ impl Synth {
                 voice.index_floor = index * FM_INDEX_FLOOR;
                 voice.index = index - voice.index_floor;
                 voice.index_decay = decay_factor(6.9 / index_rate.max(1e-3));
+                // S6h: an FM piano: the touch deepens the indexes and the
+                // bell; body and bell die away at the note's pitch.
+                if let Some(piano) = piano {
+                    let touch = piano.touched(f64::from(event.velocity));
+                    let index = index * touch as f32;
+                    voice.index_floor = index * FM_PIANO_INDEX_FLOOR;
+                    voice.index = index - voice.index_floor;
+                    let bell = oscillator(&mut voice, 2, frequency * piano.bell_ratio, 0.0);
+                    voice.bell_index = if carrier && bell {
+                        (piano.bell_index * key * touch / TAU) as f32
+                    } else {
+                        0.0
+                    };
+                    let share = piano.bell * touch;
+                    voice.amplitude[0] = (1.0 - share) as f32;
+                    voice.amplitude[1] = share as f32;
+                    let longer = FmPiano::sustain(frequency);
+                    voice.partial_decay[0] = decay_factor(piano.decay_s * longer);
+                    voice.partial_decay[1] = decay_factor(piano.bell_decay_s * longer);
+                }
                 if let Some(strike) = strike {
                     voice.rng = noise_seed;
                     voice.noise_level = strike.level;
@@ -1694,6 +1727,8 @@ impl Synth {
                 }
             }
             Engine::Noise { decay_s, .. } => {
+                voice.crash_rng =
+                    SplitMix64::from_parts(&[u64::from(layer.id), u64::from(index), event.at, 5]);
                 voice.rng = noise_seed;
                 voice.noise_decay = decay_factor(*decay_s);
                 voice.noise_level = 1.0;
@@ -2154,6 +2189,24 @@ impl Synth {
                     buffer[frame] = out;
                 }
             }
+            Engine::Fm {
+                strike,
+                piano: Some(_),
+                ..
+            } => {
+                if voice.count > 0 {
+                    self.fm_piano_block(
+                        &mut voice,
+                        first,
+                        [fraction, span],
+                        &values,
+                        &mut buffer[offset..frames],
+                    );
+                }
+                if let Some(strike) = strike {
+                    strike_noise(&mut voice, strike, &mut buffer[offset..frames]);
+                }
+            }
             Engine::Fm { strike, .. } => {
                 if voice.count > 0 {
                     let (carrier, carrier_advance) =
@@ -2321,9 +2374,13 @@ impl Synth {
                 bubbles,
                 rise,
                 churn,
+                crash,
                 ..
             } => {
                 let (color, mut filter, fizz) = (*color, *filter, *fizz);
+                // S6h: the hits' chance and scale at the block's middle.
+                let hits =
+                    crash.map(|crash| crash.at(0.5 * (times[0] + times[1]) / SAMPLE_RATE_HZ));
                 let (low, bubbles, churn) = (*low, *bubbles, *churn);
                 // S6f: the band falls after the onset (a wave drawing back),
                 // its place at the block's middle; S6g: or opens with the
@@ -2361,6 +2418,7 @@ impl Synth {
                     bubbles,
                     churn: churned.map_or(1.0, |[from, _]| from),
                     churn_step,
+                    hits,
                 };
                 noise_voice(
                     &mut voice,
@@ -2418,6 +2476,26 @@ impl Synth {
         self.voices[slot] = voice;
     }
 
+    /// S6h: an FM piano's block (its oscillators' phases, then
+    /// [`fm_piano`]), out of [`Self::render_voice`]: `first` is the first
+    /// played sample, `place` its share of the block and the samples played.
+    #[inline(never)]
+    fn fm_piano_block(
+        &self,
+        voice: &mut Voice,
+        first: u64,
+        place: [f64; 2],
+        values: &LayerBlock,
+        out: &mut [f32],
+    ) {
+        let [fraction, span] = place;
+        let spans = [0, 1, 2].map(|oscillator| {
+            self.phase_span(voice, oscillator, first, fraction, span, values.shape)
+        });
+        let bright = 0.5 * (values.bright[0] + values.bright[1]);
+        fm_piano(voice, &spans, span, bright, out);
+    }
+
     /// S6g: a sawari string's sympathetic strings (Karplus loops at the
     /// tonic and the fifth, [`SYMPATHETIC_HZ`]) that the note set ringing;
     /// `share` of them joins it (`out`).
@@ -2472,15 +2550,26 @@ impl Synth {
             let mut other = SplitMix64::from_parts(&[u64::from(layer.id), start, 1]);
             let (other_colour, other_filter) = &mut self.noise_filters_side[index];
             // S6f: the voice's rumble and bubbles (born from the position).
-            let (low, bubbles, churn) = match &voice.engine {
+            let (low, bubbles, churn, swells) = match &voice.engine {
                 Engine::Noise {
                     low,
                     bubbles,
                     churn,
+                    swells,
                     ..
-                } => (*low, *bubbles, *churn),
-                _ => (None, None, None),
+                } => (*low, *bubbles, *churn, *swells),
+                _ => (None, None, None, None),
             };
+            // S6h: each stream's swells over the block (the sea's ground).
+            let swelled = swells.map(|swells| {
+                [0, 1].map(|side| {
+                    let from = swells_at(&swells, layer.id, side, start, self.length);
+                    let to = swells_at(&swells, layer.id, side, start + frames as u64, self.length);
+                    (from, (to - from) * inverse)
+                })
+            });
+            let [(mut swell, swell_step), (mut swell_side, swell_side_step)] =
+                swelled.unwrap_or([(1.0, 0.0); 2]);
             let (low_colour, low_filter) = &mut self.noise_low[index];
             let (low_colour_side, low_filter_side) = &mut self.noise_low_side[index];
             // S6g: the level's churn over the block.
@@ -2500,13 +2589,13 @@ impl Synth {
             for frame in 0..frames {
                 let white = noise.next_signed_f32();
                 let coloured = colour.tick(color, white);
-                let sample = filter.band(&coefficients, coloured);
+                let sample = filter.band(&coefficients, coloured) * swell;
                 let mut centre = 0.0;
                 let mut leaning = 0.0;
                 let mut low_first = 0.0;
                 if let Some(low) = &low {
                     let brown = low_colour.tick(NoiseColor::Brown, white);
-                    low_first = low.level * low_filter.band(&low.filter, brown);
+                    low_first = low.level * low_filter.band(&low.filter, brown) * swell;
                     if !wide {
                         centre += low_first;
                     }
@@ -2518,12 +2607,14 @@ impl Synth {
                 }
                 let (sample_left, sample_right) = if wide {
                     let other_white = other.next_signed_f32();
-                    let second =
-                        other_filter.band(&coefficients, other_colour.tick(color, other_white));
+                    let second = other_filter
+                        .band(&coefficients, other_colour.tick(color, other_white))
+                        * swell_side;
                     // S6g: the rumble differs left and right too.
                     if let Some(low) = &low {
                         let brown = low_colour_side.tick(NoiseColor::Brown, other_white);
-                        let low_second = low.level * low_filter_side.band(&low.filter, brown);
+                        let low_second =
+                            low.level * low_filter_side.band(&low.filter, brown) * swell_side;
                         centre += half * (low_first + low_second);
                         leaning += half * (low_first - low_second);
                     }
@@ -2539,6 +2630,8 @@ impl Synth {
                 let (sample_left, sample_right) =
                     (sample_left * churn_level, sample_right * churn_level);
                 churn_level += churn_step;
+                swell += swell_step;
+                swell_side += swell_side_step;
                 let left = sample_left * (left0 + (left1 - left0) * t);
                 let right = sample_right * (right0 + (right1 - right0) * t);
                 self.dry[0][frame] += left;
@@ -3158,6 +3251,8 @@ struct NoiseBlock {
     bubbles: Option<crate::voice::BubbleSpec>,
     churn: f32,
     churn_step: f32,
+    /// S6h: a breaking wave's hits (their chance a sample, the level's scale).
+    hits: Option<(f32, f32)>,
 }
 
 /// A noise voice's samples over `frames` of the block (S6g: out of
@@ -3192,7 +3287,16 @@ fn noise_voice(
             voice.last += FIZZ_POLE * (voice.slide_rng.next_signed_f32() - voice.last);
             level *= 1.0 - fizz + fizz * (FIZZ_GAIN * voice.last.abs()).min(1.0);
         }
-        let first = voice.noise_filter.band(&filter, coloured) * level;
+        // S6h: the water's hits (on the band, not the rumble).
+        let mut band_level = level;
+        if let Some((chance, scale)) = block.hits {
+            if voice.crash_rng.next_unit_f32() < chance {
+                voice.crash += voice.crash_rng.next_unit_f32();
+            }
+            voice.crash = flush(voice.crash * CRASH_HIT_DECAY);
+            band_level *= (voice.crash * scale).min(CRASH_CAP);
+        }
+        let first = voice.noise_filter.band(&filter, coloured) * band_level;
         // S6f: the rumble and the bubbles, in the middle (a
         // bubble leaning a little to a side).
         let mut middle = 0.0;
@@ -3213,7 +3317,7 @@ fn noise_voice(
         if wide {
             let other_white = voice.slide_rng.next_signed_f32();
             let other = voice.slide_color.tick(color, other_white);
-            let second = voice.slide_filter.band(&filter, other) * level;
+            let second = voice.slide_filter.band(&filter, other) * band_level;
             // S6g: the rumble differs left and right too (from
             // the second stream's noise).
             if let Some(low) = &low {
@@ -3230,6 +3334,71 @@ fn noise_voice(
         voice.noise_level = flush(voice.noise_level * voice.noise_decay);
     }
 }
+
+/// S6h: an FM piano's samples over the block (out of
+/// [`Synth::render_voice`], so the other methods keep their speed): the
+/// body pair (oscillators 0 and 1) and the bell pair (the same carrier,
+/// oscillator 2), each dying at its own rate; `spans` are the oscillators'
+/// phases and advances over the block's `span` samples.
+#[inline(never)]
+fn fm_piano(voice: &mut Voice, spans: &[(f64, f64); 3], span: f64, bright: f32, out: &mut [f32]) {
+    let phase = |(phase, _): (f64, f64)| (phase - libm::floor(phase)) as f32;
+    let step = |(_, advance): (f64, f64)| (advance / span) as f32;
+    let (mut carrier, mut modulator, mut bell_modulator) =
+        (phase(spans[0]), phase(spans[1]), phase(spans[2]));
+    let (carrier_step, modulator_step, bell_step) =
+        (step(spans[0]), step(spans[1]), step(spans[2]));
+    let (mut body, mut ring) = (voice.amplitude[0], voice.amplitude[1]);
+    let (body_decay, ring_decay) = (voice.partial_decay[0], voice.partial_decay[1]);
+    let (mut index, mut bell) = (voice.index, voice.bell_index);
+    let (floor, index_decay) = (voice.index_floor, voice.index_decay);
+    for sample in out {
+        *sample = body * sin_cycles(carrier + (floor + index) * bright * sin_cycles(modulator))
+            + ring * sin_cycles(carrier + bell * bright * sin_cycles(bell_modulator));
+        carrier += carrier_step;
+        if carrier >= 1.0 {
+            carrier -= 1.0;
+        }
+        modulator += modulator_step;
+        if modulator >= 1.0 {
+            modulator -= 1.0;
+        }
+        bell_modulator += bell_step;
+        if bell_modulator >= 1.0 {
+            bell_modulator -= 1.0;
+        }
+        index *= index_decay;
+        bell *= index_decay;
+        body *= body_decay;
+        ring *= ring_decay;
+    }
+    voice.index = flush(index);
+    voice.bell_index = flush(bell);
+    voice.amplitude[0] = flush(body);
+    voice.amplitude[1] = flush(ring);
+}
+
+/// S6h: a procedural noise's swells at a loop position, for one of its two
+/// streams ([`Swells`]): the mean of the far waves' raised cosines cubed,
+/// the level `1 − depth + depth·mean`.
+#[inline(never)]
+fn swells_at(swells: &Swells, layer: u16, side: u64, position: u64, length: u64) -> f32 {
+    let mut sum = 0.0;
+    for wave in 0..swells.count {
+        let mut draw = SplitMix64::from_parts(&[SWELL_SALT, u64::from(layer), side, wave]);
+        let period = swells.samples * (0.6 + 0.8 * f64::from(draw.next_unit_f32()));
+        let cycles = libm::round(length as f64 / period).max(1.0);
+        let phase = f64::from(draw.next_unit_f32());
+        let turn = cycles * (position % length) as f64 / length as f64 + phase;
+        let x = 0.5 - 0.5 * libm::cos(TAU * turn);
+        sum += x * x * x;
+    }
+    let depth = f64::from(swells.depth);
+    (1.0 - depth + depth * sum / swells.count.max(1) as f64) as f32
+}
+
+/// S6h: the swells' draws apart from the noises' and the churn's.
+const SWELL_SALT: u64 = 0x0073_7765_6c6c;
 
 /// S6g: a noise's churn at a loop position ([`Churn`]): a value a knot
 /// (whole knots a loop) from the layer and the knot, joined by a smooth

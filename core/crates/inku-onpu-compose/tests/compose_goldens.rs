@@ -125,6 +125,14 @@
 //! tradition of buzzing bridges takes its string's sawari voice, 1.5 dB
 //! higher, and no other layer buzzes; a broad or deep work's stream is a
 //! great river. The voices table's digest changed with it.
+//!
+//! All twelve changed again on 2026-12-12 (S6h, the author's seventh
+//! listening: no breaking crest, noise in the waves that was not the sea,
+//! no sea underneath; an FM piano rather than a classical one): the voices
+//! table's digest changed (the FM piano, the breaking wave's hits, the
+//! sea's swells). Under the waves (w01, w03, w05, w06, w08) the paper grain
+//! is silent, the break 1 dB higher and 0.8 s longer, and the far waves 12
+//! dB louder with a tide of two to four turns a loop.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -133,62 +141,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "bb69d5f5f474edcce874b6dffd71bda596af648a74cce3666a849f21c1eeab76",
+        "559c51533c8fe491b751132b8b19a36b9a13ca0d2abe1e2e97af96260ee12072",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "68ab80dc4f90fa74b59f81ad59abc907a14be8549f78da541ebf86a96bd7a153",
+        "1653b6cf825dc2fce573c4b159e549504a232f7d9622e9c335a9897473b6315b",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "fd1f5573213c7a14939d6bae5601fb9107c0b6895eedce1b725a245824ee8366",
+        "e95c599b357c8e5676085e480abdd4f2eaae51856918fd836a568a2afdd86c11",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "952c023c43d2be31b425ceae041d5c346682ff6a9b635ecc5d93073821624636",
+        "96a11b1234e1266d9777dfa271dd2585e19609991ac35f602c6aebb47814296c",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "41f5dc2e04956a4f5c42612e5b140e28d137762623b4be576c864ee984faa266",
+        "c095aa1d50a989e4e127ab951232aa5f449d6d1a1477910586a26023b2087d28",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "d104de7f68f8ab2b68c025c7dec89ee3285610cc72e22a63f3282644b4c262f5",
+        "2236fbdbd96fd0255b6b7affb4c892115c3acf76a892437e0ff8d8b6d1cdc64d",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "dec7fc623283283133705ba0757bb82227f7b6af94337c2783da2965de2db86f",
+        "5f7417dc77aa501edd395995ffbf2b2daf64c9b763f727b8efdaf9427795e8a8",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "f69b5116041274f2dcc612334e40b1f4e036feb01c72a4c43cd8f275fcb2bd89",
+        "b5393ac67268766f09e4b0e001c91e07810698c0441a1908082d3bab1dd7489c",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "4b99de90e2f31006c24ed61c2106c14cfe0b9f7d4792d4b8b1f8087e5d62f891",
+        "63daee88318e879975ad19361d2c3f176fd7aa94d372cb9f15669be81e3ac780",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "1e7a4a48e662c20772af92b9c39c3076dfbfc54672259eb5deb167c52cba4b3b",
+        "6e8840fb4e0b023dc3a62035d9fedba0023f508c331f9d121da133938424f56e",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "70082858493adaedcc46479bbeb539d45003199ac1e466de74761428f9a9bfa3",
+        "81d371ee71672cf80abcbae62ebac47b97fc2ab8d85d033d068b6cebf26d1552",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "adde1c2490b509527d0846c86c7c4e54c3d76832e8a2b891bcf551f370d84394",
+        "c4147bc72c57526e9af827da68718951a3bed58c3b431005846681e7d62be322",
     ),
 ];
 

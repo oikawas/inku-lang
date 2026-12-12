@@ -187,13 +187,16 @@ fn a_river_churns_slowly() {
 /// quarter: the quicker hammer leaves the strike brighter.
 #[test]
 fn a_piano_hammer_is_quick_and_hard() {
+    // S6h: the resonator piano (the table's is an FM piano since).
     let value = alone("keys.soft", vec![note(0, 48_000, 0, 900)]);
-    let quick = play(&value, voices_asset(), 1);
-    let soft = play(
-        &value,
-        &with_parameters("keys.soft", &[("mallet_milli", 250)]),
-        1,
-    );
+    let quick = play(&value, &common::with_modal_piano(), 1);
+    let mut table = common::with_modal_piano();
+    for patch in &mut table.voices {
+        if patch.id == "keys.soft" {
+            patch.params.insert("mallet_milli".into(), 250.into());
+        }
+    }
+    let soft = play(&value, &table, 1);
     // The power of the change from sample to sample over the power in the
     // first 20 ms: the upper partials raise it.
     let bright = |out: &[f32]| {

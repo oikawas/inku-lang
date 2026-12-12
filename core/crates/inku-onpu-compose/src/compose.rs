@@ -178,6 +178,8 @@ pub const SAWARI_LIFT_CDB: i16 = 150;
 /// buzzing voices.
 pub const SAWARI_STRINGS: [&str; 3] = ["pluck.soft", "pluck.bright", "pluck.harp"];
 pub const SAWARI_SUFFIX: &str = ".sawari";
+/// S6h: the paper grain's gain under the waves (the floor: silent).
+pub const GRAIN_SILENT_CDB: i16 = -12_000;
 
 /// `form.min_layers` ④, round `round` (from 1): the figure one octave lower
 /// on odd rounds and two on even ones, at 2^round times its rate when the
@@ -1190,6 +1192,23 @@ pub fn onpu_from_material(
     // S6d: a nature sound under the ground (not counted among the layers
     // sounding at once).
     let nature = ground_nature(&context, material, &mapping.nature);
+    // S6h: under the waves the paper grain is silent (its layer stays, so
+    // the layers' ids and the count sounding at once do not move).
+    let hushed = mapping.nature.kinds.values().any(|kind| {
+        kind.waves.as_ref().is_some_and(|waves| {
+            waves.silences_grain
+                && nature
+                    .iter()
+                    .any(|layer| layer.voice_id == waves.foam_voice_id)
+        })
+    });
+    if hushed && all.len() + nature.len() <= MAX_LAYERS {
+        for layer in &mut all {
+            if layer.origin.rule == "ground.tooth" {
+                layer.gain_cdb = GRAIN_SILENT_CDB;
+            }
+        }
+    }
     if all.len() + nature.len() <= MAX_LAYERS {
         for mut layer in nature {
             layer.gain_cdb = (i32::from(gain) + i32::from(layer.gain_cdb)).clamp(-12_000, 0) as i16;

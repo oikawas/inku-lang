@@ -9,17 +9,6 @@ use common::{onpu, render};
 use inku_onpu::voice::{BubbleSpec, Bubbles, Piano, PreparedVoice};
 use inku_onpu::{Event, Layer, Onpu, SplitMix64, Synth, VoicesAsset, voices_asset};
 
-fn prepared(id: &str) -> PreparedVoice {
-    PreparedVoice::from_patch(
-        voices_asset()
-            .voices
-            .iter()
-            .find(|patch| patch.id == id)
-            .unwrap(),
-    )
-    .unwrap()
-}
-
 /// `all_voices` with one layer of `voice` playing `events`, no ground, no
 /// delay, no reverb.
 fn alone(voice: &str, events: Vec<Event>) -> Onpu {
@@ -94,7 +83,8 @@ fn a_piano_stretches_its_partials_and_softens_with_a_soft_touch() {
     assert!((piano.felt(0.3, 1.0) - 1.0).abs() < 1e-12);
     assert!(Piano::sustain(110.0) > 1.0 && Piano::sustain(1000.0) < 1.0);
 
-    let keys = prepared("keys.soft");
+    // S6h: the resonator piano (the table's is an FM piano since).
+    let keys = PreparedVoice::from_patch(&common::modal_piano()).unwrap();
     let steps = keys.decay_steps(440.0, false);
     let quarter = steps.iter().find(|step| step.1 <= 0.25).unwrap().0;
     // The slowest mode alone (9 s to fall 60 dB) takes 1.8 s to a quarter.

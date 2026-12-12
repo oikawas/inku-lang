@@ -387,6 +387,8 @@ pub enum Engine {
         index: f64,
         index_rate: f64,
         strike: Option<Strike>,
+        /// S6h: an FM piano (none for the other FM voices).
+        piano: Option<FmPiano>,
     },
     /// Karplus–Strong; `buzz` > 0 is a sawari bridge: a one-sided barrier in
     /// the loop that the string strikes while it swings wide.
@@ -484,7 +486,107 @@ pub enum Engine {
         /// darkening as it draws back), and the level's irregular churn.
         rise: Option<f64>,
         churn: Option<Churn>,
+        /// S6h: a breaking wave's water hitting (the band's level), and a
+        /// procedural layer's swells (the sea's ground).
+        crash: Option<Crash>,
+        swells: Option<Swells>,
     },
+}
+
+/// S6h: an FM piano (the author: "not a classical piano, an FM piano"):
+/// the voice's pair (carrier at the note, modulator at `ratio`) is its
+/// body, and a bell pair on the same carrier (its modulator at
+/// `bell_ratio`, a ratio off the harmonics) rings briefly at the strike.
+/// The engine dies away itself, low notes longer ([`FmPiano::sustain`]);
+/// the touch deepens both indexes and the bell's share.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FmPiano {
+    /// Seconds the body and the bell take to fall 60 dB at
+    /// [`FM_PIANO_HZ`].
+    pub decay_s: f64,
+    pub bell_decay_s: f64,
+    pub bell_ratio: f64,
+    /// The bell's index (radians) and its share of the note at full touch.
+    pub bell_index: f64,
+    pub bell: f64,
+    /// How far the indexes and the bell follow the strength: × `1 − touch
+    /// + touch·v`.
+    pub touch: f64,
+}
+
+/// S6h: an FM piano's decays are given at this pitch and scale as
+/// `(f/262)^-0.6` within [`FM_PIANO_SUSTAIN_RANGE`].
+pub const FM_PIANO_HZ: f64 = 262.0;
+const FM_PIANO_KEY: f64 = 0.6;
+pub const FM_PIANO_SUSTAIN_RANGE: (f64, f64) = (0.4, 2.2);
+
+impl FmPiano {
+    /// How much longer a note rings at a pitch.
+    #[must_use]
+    pub fn sustain(frequency: f64) -> f64 {
+        libm::pow(frequency / FM_PIANO_HZ, -FM_PIANO_KEY)
+            .clamp(FM_PIANO_SUSTAIN_RANGE.0, FM_PIANO_SUSTAIN_RANGE.1)
+    }
+
+    /// The touch's share at a strength.
+    #[must_use]
+    pub fn touched(&self, velocity: f64) -> f64 {
+        1.0 - self.touch + self.touch * velocity.clamp(0.0, 1.0)
+    }
+
+    /// Seconds the slower of the two parts takes to fall 60 dB at a pitch.
+    #[must_use]
+    pub fn decay_at(&self, frequency: f64) -> f64 {
+        self.decay_s.max(self.bell_decay_s) * Self::sustain(frequency)
+    }
+}
+
+/// S6h: a breaking wave (the author: "the wave crest's breaking texture"):
+/// many small hits of water, each a share drawn at random that dies with
+/// the time constant [`CRASH_HIT_S`], their sum the band's level. They
+/// come `peak` a second at the break, thinning with the time constant
+/// `tau_s` to `floor` a second (the foam). The level is the sum over `√(m·m₀)` (`m` its mean
+/// now, `m₀` at the break), so the dense crash sounds at about 1 and the
+/// foam falls as the square root of its density; at most [`CRASH_CAP`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Crash {
+    pub peak: f64,
+    pub tau_s: f64,
+    pub floor: f64,
+}
+
+/// S6h: a hit dies with the time constant 2 ms (`e^(−1/96)` a sample),
+/// and the crash's level is held under this.
+pub const CRASH_HIT_S: f64 = 0.002;
+pub const CRASH_HIT_DECAY: f32 = 0.989_637_4;
+pub const CRASH_CAP: f32 = 3.0;
+
+impl Crash {
+    /// The hits' chance a sample and the level's scale `t` seconds after
+    /// the break.
+    #[must_use]
+    #[inline(never)]
+    pub fn at(&self, since_s: f64) -> (f32, f32) {
+        let density =
+            self.floor + (self.peak - self.floor) * libm::exp(-since_s / self.tau_s.max(1e-3));
+        let mean = |density: f64| (0.5 * density * CRASH_HIT_S).max(1e-9);
+        (
+            (density / SAMPLE_RATE_HZ) as f32,
+            (1.0 / libm::sqrt(mean(density) * mean(self.peak))) as f32,
+        )
+    }
+}
+
+/// S6h: the sea's ground (the author: "the whole sea moving underneath"):
+/// each of a wide procedural noise's two streams swells with `count` far
+/// waves, each a raised cosine cubed at whole cycles a loop (its period
+/// drawn about `samples`, its phase drawn, from the layer and the side),
+/// so the streams move apart and never fall below `1 − depth`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Swells {
+    pub count: u64,
+    pub samples: f64,
+    pub depth: f32,
 }
 
 /// S6g: a noise's level churning irregularly (the author heard a wave
@@ -667,9 +769,20 @@ impl PreparedVoice {
                 *breath_l1,
             ),
             Engine::Noise {
-                l1, low, bubbles, ..
+                l1,
+                low,
+                bubbles,
+                crash,
+                ..
             } => {
-                l1 + low.map_or(0.0, |low| f64::from(low.level) * low.l1)
+                // S6h: the hits hold the band under their cap.
+                let hits = if crash.is_some() {
+                    f64::from(CRASH_CAP)
+                } else {
+                    1.0
+                };
+                l1 * hits
+                    + low.map_or(0.0, |low| f64::from(low.level) * low.l1)
                     + bubbles.map_or(0.0, |bubbles| f64::from(bubbles.level) * BUBBLE_POOL as f64)
             }
         }
@@ -759,8 +872,12 @@ impl PreparedVoice {
 
     /// Seconds in which the engine itself falls 60 dB (the slowest mode of a
     /// modal voice, a noise hit), whatever the envelope does.
-    fn engine_decay_s(&self) -> Option<f64> {
+    fn engine_decay_s(&self, frequency: f64) -> Option<f64> {
         match &self.engine {
+            // S6h: an FM piano's slower part at the note's pitch.
+            Engine::Fm {
+                piano: Some(piano), ..
+            } => Some(piano.decay_at(frequency)),
             Engine::Modal {
                 modes,
                 strike,
@@ -811,7 +928,7 @@ impl PreparedVoice {
             _ => None,
         };
         let engine_decay = self
-            .engine_decay_s()
+            .engine_decay_s(frequency)
             .map(|seconds| f64::from(decay_factor(seconds)));
         // S6f: a resonator's modes each die at their own rate (a piano's
         // aftersound is a small share of its strike), so its bound falls as
@@ -992,6 +1109,14 @@ impl PreparedVoice {
                     index_rate: int("index_decay_milli") as f64 / 1000.0,
                     strike: (noise > 0.0).then(|| {
                         strike(noise, FM_STRIKE_BAND.0, FM_STRIKE_BAND.1, FM_STRIKE_BAND.2)
+                    }),
+                    piano: (int("body_decay_ms") > 0).then(|| FmPiano {
+                        decay_s: int("body_decay_ms") as f64 / 1000.0,
+                        bell_decay_s: int("bell_decay_ms") as f64 / 1000.0,
+                        bell_ratio: int("bell_ratio_milli") as f64 / 1000.0,
+                        bell_index: int("bell_index_milli") as f64 / 1000.0,
+                        bell: int("bell_milli") as f64 / 1000.0,
+                        touch: int("touch_milli") as f64 / 1000.0,
                     }),
                 }
             }
@@ -1227,6 +1352,16 @@ impl PreparedVoice {
                     bubbles,
                     rise,
                     churn,
+                    crash: (int("hits_per_s") > 0).then(|| Crash {
+                        peak: int("hits_per_s") as f64,
+                        tau_s: int("hits_ms") as f64 / 1000.0,
+                        floor: (int("foam_per_s") as f64).min(int("hits_per_s") as f64),
+                    }),
+                    swells: (int("swells") > 0 && int("swell_ms") > 0).then(|| Swells {
+                        count: int("swells") as u64,
+                        samples: int("swell_ms") as f64 * SAMPLE_RATE_HZ / 1000.0,
+                        depth: int("swell_milli") as f32 / 1000.0,
+                    }),
                 }
             }
             VoiceAlgorithm::Shepard => {

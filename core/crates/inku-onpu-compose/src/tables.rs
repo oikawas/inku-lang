@@ -359,6 +359,11 @@ pub struct NatureWaves {
     pub wash_gain_cdb: i32,
     pub wash_delay_ms: u32,
     pub wash_milli: [u32; 2],
+    /// S6h: the paper grain is silent under the waves (its steady band
+    /// filled the troughs between them: the author heard noise in the
+    /// waves that was not the sea).
+    #[serde(default)]
+    pub silences_grain: bool,
     pub far: NatureFar,
 }
 

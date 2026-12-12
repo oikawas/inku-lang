@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "973ce4734906931331223d7b0af81eb536f445866055dc8ed4e1c79e49aac482";
+    "a08910ac17214826676989c321d5ae2ad6866d15a096bc70d2151ae67b8c72b0";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -140,7 +140,11 @@ impl VoiceAlgorithm {
                 ("detune_cents_x100", Integer(0, 5000)),
                 ("cutoff_hz", Integer(20, 20_000)),
                 ("resonance_milli", Integer(0, 990)),
-                ("drive_milli", Integer(0, 4000)),
+                ("drive_milli", Integer(0, 8000)),
+                // The cutoff opens this far over the attack and closes
+                // again with this time constant (S6b: a braam's sweep).
+                ("sweep_cents_x100", Integer(0, 600_000)),
+                ("sweep_ms", Integer(0, 20_000)),
             ],
             Self::Fm2 => &[
                 ("ratio_milli", Integer(1, 32_000)),
@@ -148,23 +152,34 @@ impl VoiceAlgorithm {
                 ("index_decay_milli", Integer(0, 20_000)),
                 ("noise_milli", Integer(0, 1000)),
             ],
+            // The pick's noise at the strike and the finger's scrape while
+            // the pitch moves (S6b), 1/1000 of the string's level.
             Self::KarplusStrong => &[
                 ("damping_milli", Integer(0, 1000)),
                 ("brightness_milli", Integer(0, 1000)),
                 ("pick_position_milli", Integer(1, 999)),
+                ("pick_noise_milli", Integer(0, 1000)),
+                ("slide_noise_milli", Integer(0, 1000)),
             ],
             Self::Sawari => &[
                 ("damping_milli", Integer(0, 1000)),
                 ("brightness_milli", Integer(0, 1000)),
                 ("pick_position_milli", Integer(1, 999)),
                 ("buzz_milli", Integer(0, 1000)),
+                ("pick_noise_milli", Integer(0, 1000)),
+                ("slide_noise_milli", Integer(0, 1000)),
             ],
             // [ratio × 1000, strength × 1000, decay ms]
             Self::Modal => &[("modes", Rows(1, 16, &[(1, 32_000), (0, 1000), (1, 20_000)]))],
+            // The vowel moves to `vowel_to` and back `vowel_cycles` times a
+            // loop; `breath_milli` mixes breath noise in (S6b).
             Self::Formant => &[
                 ("vowel", Choice(&["a", "i", "u", "e", "o"])),
+                ("vowel_to", Choice(&["a", "i", "u", "e", "o"])),
+                ("vowel_cycles", Integer(0, 64)),
                 ("voices", Integer(1, 16)),
                 ("spread_cents_x100", Integer(0, 5000)),
+                ("breath_milli", Integer(0, 1000)),
             ],
             // Coloured noise only: white noise tires the ear (S5).
             Self::Noise => &[
@@ -178,9 +193,12 @@ impl VoiceAlgorithm {
                 ("drop_ms", Integer(1, 2000)),
                 ("decay_ms", Integer(1, 10_000)),
             ],
+            // Each component's harmonics [multiple, strength × 1000] (S6b:
+            // a glide of sines alone sounds like a cloud of pure tones).
             Self::Shepard => &[
                 ("octaves", Integer(1, 10)),
                 ("weight_width_octave_x100", Integer(50, 1000)),
+                ("harmonics", Rows(1, 6, &[(1, 16), (0, 1000)])),
             ],
         }
     }

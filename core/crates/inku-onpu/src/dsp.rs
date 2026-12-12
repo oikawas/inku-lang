@@ -185,14 +185,16 @@ pub fn sin_cycles(x: f32) -> f32 {
 
 /// The master low-pass that rounds the highs: critically damped (Q 0.5, no
 /// overshoot: its impulse response is positive, so it never raises a peak),
-/// −2 dB at 5 kHz and −3 dB at 6 kHz.
-pub const MASTER_LOWPASS_HZ: f64 = 8000.0;
+/// −3 dB at about 7 kHz (S6b: from 8 kHz, −3 dB at 5 kHz, which left the
+/// sound low-fi).
+pub const MASTER_LOWPASS_HZ: f64 = 11_000.0;
 pub const MASTER_LOWPASS_Q: f64 = 0.5;
-/// A gentle presence dip on the output: −3 dB at 4.5 kHz (Q 0.7), where
-/// the ear is most sensitive and the plucked strings are brightest.
-pub const PRESENCE_DIP_HZ: f64 = 4500.0;
-pub const PRESENCE_DIP_Q: f64 = 0.7;
-pub const PRESENCE_DIP_CUT: f32 = 0.292;
+/// A presence dip on the output: −6.9 dB at 3.8 kHz (Q 0.9), where the ear
+/// is most sensitive, so the highs above it can open without the 3–6 kHz
+/// band that tired the ear in S5 growing.
+pub const PRESENCE_DIP_HZ: f64 = 3800.0;
+pub const PRESENCE_DIP_Q: f64 = 0.9;
+pub const PRESENCE_DIP_CUT: f32 = 0.55;
 
 /// A tape delay: two lines in ping-pong (the left line feeds the right and
 /// back), a one-pole low-pass in the feedback, the read point wobbling

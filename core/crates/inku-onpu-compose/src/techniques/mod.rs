@@ -142,6 +142,9 @@ pub fn strengthens(instruction: &MaterialInstruction, rule: &str) -> bool {
                 || matches!(i.primitive.as_str(), "square" | "polygon")
         }
         "tech.step_modulation" => rises(i),
+        // S6b: a cloud or a bleed sings too (a choir), not only a figure-
+        // or group-like presence.
+        "tech.layered_vocal" => i.primitive == "cloudform" || texture_is(i, &["bleed"]),
         _ => false,
     }
 }
@@ -162,7 +165,7 @@ pub fn strengthened(material: &OnpuMaterial, rule: &str) -> bool {
         // A strong beat stays out of music to listen past (§7.1): the drums
         // need a presence.
         "tech.drums" => presence != "none" && by_instruction,
-        "tech.layered_vocal" => matches!(presence, "figure_like" | "group_like"),
+        "tech.layered_vocal" => matches!(presence, "figure_like" | "group_like") || by_instruction,
         "tech.step_modulation" => {
             let [width, height] = material.canvas_ratio;
             u64::from(width) * u64::from(TALL_CANVAS[1])

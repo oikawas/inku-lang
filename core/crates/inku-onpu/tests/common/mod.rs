@@ -14,7 +14,8 @@ pub const WORKS: [&str; 12] = [
 /// The hand-made 12-second loops: notes held over the seam; hits with a
 /// key change; every voice of the table with a notch, a reversed attack, a
 /// pitch motion on a plucked string, grains, a Shepard glide, a tape delay
-/// and a key change the held drone follows (S3b).
+/// and a key change the held drone follows (S3b; S6b: the drone's second
+/// note, the reedy glide, the buzzing string's motion).
 pub const SEAMS: [&str; 3] = ["seam_sustain", "seam_hits", "all_voices"];
 /// 48 notes held at once, with the reverb, the tape delay and a Shepard
 /// glide; `worst_methods.json` names the voice of each method it is played

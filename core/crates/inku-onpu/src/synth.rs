@@ -32,8 +32,8 @@
 //!   each drawn from the layer, its salt and its number.
 //! - **Output.** Dry mix + tape delay (ping-pong, from the instrument layers)
 //!   → FDN reverb → master gain (from the loudness estimate, `loudness.rs`:
-//!   every Onpu to the same RMS) → 20 Hz DC blocker → a presence dip (−3 dB
-//!   at 4.5 kHz) and a soft master low-pass (8 kHz) →
+//!   every Onpu to the same RMS) → 20 Hz DC blocker → a presence dip (−6.9
+//!   dB at 3.8 kHz) and a soft master low-pass (11 kHz) →
 //!   soft limiter → fades.
 //! - `render` allocates nothing; `new` allocates every buffer.
 
@@ -52,8 +52,9 @@ use crate::types::{
 };
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
-    Engine, Envelope, EnvelopeSamples, MAX_PARTIALS, PreparedVoice, Stage, VOICE_CEILING_HZ,
-    colored_band_l1, decay_factor, karplus_period, mallet_samples,
+    BREATH_HIGH_SHARE, Engine, Envelope, EnvelopeSamples, MAX_PARTIALS, MAX_SHEPARD_HARMONICS,
+    PreparedVoice, Stage, VOICE_CEILING_HZ, colored_band_l1, decay_factor, formant_bands,
+    formants_between, karplus_period, mallet_samples,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, voices_asset};
 
@@ -92,18 +93,27 @@ const GRAIN_SAMPLES: (u32, u32) = (96, SAMPLE_RATE);
 /// Notches a layer may carry, and the half-width of each (cents).
 pub const MAX_NOTCHES: usize = 8;
 const NOTCH_HALF_WIDTH_CENTS: f64 = 100.0;
-/// A procedural Shepard glide sounds at half (−6 dB) of a layer's level: it
-/// is octave-spaced sines everywhere in its window, and sines alone tire
-/// the ear (S5); it stays a background.
-pub const SHEPARD_LEVEL: f64 = 0.5;
+/// A procedural Shepard glide sounds at 0.3 (−10.5 dB) of a layer's level:
+/// it sounds everywhere in its window and stays a background (S6b: the
+/// author found the background sounds ruled the whole; 0.5 before).
+pub const SHEPARD_LEVEL: f64 = 0.3;
 /// The sawari bridge: the string strikes it while it swings below this.
 const SAWARI_BARRIER: f32 = 0.1;
-/// An FM voice's index falls for notes above this (Hz) as `sqrt(f0/f)`, to
-/// at most 0.35 of itself: high bells stay round.
+/// An FM voice's index falls for notes above this (Hz) as `(f0/f)^(1/4)`,
+/// to at most 0.6 of itself: high bells stay round (S6b: from `sqrt(f0/f)`
+/// down to 0.35, which thinned the highs).
 const FM_INDEX_KEY_HZ: f64 = 400.0;
+const FM_INDEX_KEY_FLOOR: f64 = 0.6;
 /// An FM voice's index dies away towards this share of itself, not to 0:
-/// a held FM note keeps some overtones instead of thinning to a sine (S5).
-const FM_INDEX_FLOOR: f32 = 0.4;
+/// a held FM note keeps its overtones instead of thinning to a sine (S5;
+/// S6b: 0.4 → 0.6).
+const FM_INDEX_FLOOR: f32 = 0.6;
+/// A plucked string's scrape is at its full level when the pitch moves this
+/// fast (cents a second), and grows as the square of the speed below it.
+const SLIDE_FULL_CENTS_PER_S: f64 = 600.0;
+/// Each layer's vowel move starts this far (a share of a turn) after the
+/// previous layer's (the golden ratio's fraction).
+const VOWEL_PHASE_STEP: f64 = 0.618_033_988_749_894_9;
 
 /// Why an Onpu cannot be played.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,6 +190,9 @@ struct ShepardLayer {
     /// `base · L / (fs · cycles · ln 2)`: the phase at octave position `x`
     /// is `±amplitude · 2^x`.
     phase_scale: f64,
+    /// Each component's harmonics `(multiple, strength)` (S6b).
+    harmonics: [(f64, f64); MAX_SHEPARD_HARMONICS],
+    harmonic_count: usize,
     /// 1 / the largest sum of the weights.
     norm: f64,
 }
@@ -276,6 +289,14 @@ struct Voice {
     delay_frac: f32,
     write: usize,
     last: f32,
+    // A plucked string's scrape (its noise, colour, band and the level at
+    // the block's start).
+    slide_rng: SplitMix64,
+    slide_color: ColorFilter,
+    slide_filter: Svf,
+    slide_level: f32,
+    /// A formant voice's place in its vowel's move (a share of a turn).
+    vowel_phase: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -598,9 +619,10 @@ impl Synth {
         events.sort_by_key(|event| (event.at, event.layer));
         tie_notes(&mut events, &layers, length);
 
-        // The loudness bound.
-        let mut spans = Vec::with_capacity(events.len());
-        let mut everywhere = [0.0_f64; 2];
+        // The loudness bound and the loudness estimate (`loudness.rs`), in
+        // one pass over the notes: each note's decay steps are found once
+        // (S6a's parent's ruling 4: twice cost 7.5 ms on 11276002), and
+        // once for every note of the same voice, pitch and attack.
         let tied_into: Vec<bool> = {
             let mut tied = vec![false; events.len()];
             for event in &events {
@@ -610,58 +632,14 @@ impl Synth {
             }
             tied
         };
-        for layer in &layers {
-            let Some(level) = procedural_level(layer) else {
-                continue;
-            };
-            let pan = pan_bound(layer);
-            for channel in 0..2 {
-                everywhere[channel] += layer.gain * swell_max * level * pan[channel];
-            }
-        }
-        for (index, event) in events.iter().enumerate() {
-            let layer = &layers[event.layer as usize];
-            if !in_window(layer, event.at, length) {
-                continue;
-            }
-            let voice = &voices_table[layer.voice];
-            let release = if event.grain {
-                event.dur.max(1)
-            } else if layer.reverse {
-                u64::from(REVERSE_RELEASE_SAMPLES)
-            } else {
-                u64::from(voice.envelope.release)
-            };
-            let tail = if tied_into[index] {
-                u64::from(STEAL_FADE_SAMPLES)
-            } else {
-                release + u64::from(STEAL_FADE_SAMPLES)
-            };
-            let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_max;
-            let pan = pan_bound(layer);
-            let life = event.dur + tail;
-            let steps = voice.decay_steps(event.frequency, layer.reverse);
-            for (step, &(from, factor)) in steps.iter().enumerate() {
-                if from >= life {
-                    break;
-                }
-                let until = steps.get(step + 1).map_or(life, |next| next.0.min(life));
-                spans.push(NoteSpan {
-                    start: event.at + from,
-                    length: until - from,
-                    bound: [scale * factor * pan[0], scale * factor * pan[1]],
-                });
-            }
-        }
-        let mut dry_bound = peak_bound(length, &spans, everywhere, VOICE_SLOTS);
-        let squared: Vec<NoteSpan> = spans
-            .iter()
-            .map(|span| NoteSpan {
-                bound: [span.bound[0] * span.bound[0], span.bound[1] * span.bound[1]],
-                ..*span
-            })
-            .collect();
+        let mut spans = Vec::with_capacity(events.len());
+        // The same spans at the voices' usual peaks, for the estimated peak.
+        let mut usual = Vec::with_capacity(events.len());
+        let mut everywhere = [0.0_f64; 2];
         let mut everywhere_squared = [0.0_f64; 2];
+        // The energy of each channel over the loop, apart for the layers
+        // that feed the tape delay; the procedural layers first.
+        let mut energy = [[0.0_f64; 2]; 2];
         for layer in &layers {
             let Some(level) = procedural_level(layer) else {
                 continue;
@@ -669,19 +647,9 @@ impl Synth {
             let pan = pan_bound(layer);
             for channel in 0..2 {
                 let bound = layer.gain * swell_max * level * pan[channel];
+                everywhere[channel] += bound;
                 everywhere_squared[channel] += bound * bound;
             }
-        }
-        let mut estimated_peak =
-            peak_bound(length, &squared, everywhere_squared, VOICE_SLOTS).sqrt();
-
-        // The loudness estimate (`loudness.rs`): the energy of each channel
-        // over the loop, apart for the layers that feed the tape delay.
-        let mut energy = [[0.0_f64; 2]; 2];
-        for layer in &layers {
-            let Some(level) = procedural_level(layer) else {
-                continue;
-            };
             let (enter, span) = if layer.window_length == 0 {
                 (0, length)
             } else {
@@ -695,7 +663,6 @@ impl Synth {
                 })
                 .sum::<f64>()
                 / 64.0;
-            let pan = pan_bound(layer);
             let power = layer.gain * layer.gain * level * level * swell_square;
             let measured = voices_table[layer.voice].level * span as f64;
             for channel in 0..2 {
@@ -703,12 +670,66 @@ impl Synth {
                     power * pan[channel] * pan[channel] * measured;
             }
         }
+        let mut known_steps: std::collections::BTreeMap<(usize, u64, bool), Vec<(u64, f64)>> =
+            std::collections::BTreeMap::new();
         for (index, event) in events.iter().enumerate() {
             let layer = &layers[event.layer as usize];
             if !in_window(layer, event.at, length) {
                 continue;
             }
             let voice = &voices_table[layer.voice];
+            let steps = known_steps
+                .entry((layer.voice, event.frequency.to_bits(), layer.reverse))
+                .or_insert_with(|| voice.decay_steps(event.frequency, layer.reverse));
+            let release = if event.grain {
+                event.dur.max(1)
+            } else if layer.reverse {
+                u64::from(REVERSE_RELEASE_SAMPLES)
+            } else {
+                u64::from(voice.envelope.release)
+            };
+            let tail = if tied_into[index] {
+                u64::from(STEAL_FADE_SAMPLES)
+            } else {
+                release + u64::from(STEAL_FADE_SAMPLES)
+            };
+            let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_max;
+            let usual_scale =
+                layer.gain * f64::from(event.velocity) * voice.typical_peak() * swell_max;
+            let pan = pan_bound(layer);
+            let life = event.dur + tail;
+            for (step, &(from, factor)) in steps.iter().enumerate() {
+                if from >= life {
+                    break;
+                }
+                let until = steps.get(step + 1).map_or(life, |next| next.0.min(life));
+                let bound = scale * voice.bound_factor(factor);
+                spans.push(NoteSpan {
+                    start: event.at + from,
+                    length: until - from,
+                    bound: [bound * pan[0], bound * pan[1]],
+                });
+                let usual_bound = usual_scale * factor;
+                usual.push(NoteSpan {
+                    start: event.at + from,
+                    length: until - from,
+                    bound: [
+                        usual_bound * usual_bound * pan[0] * pan[0],
+                        usual_bound * usual_bound * pan[1] * pan[1],
+                    ],
+                });
+            }
+            if let Some((burst, samples)) = voice.pick_burst() {
+                let usual_bound = layer.gain * f64::from(event.velocity) * burst * swell_max;
+                usual.push(NoteSpan {
+                    start: event.at,
+                    length: samples.min(life),
+                    bound: [
+                        usual_bound * usual_bound * pan[0] * pan[0],
+                        usual_bound * usual_bound * pan[1] * pan[1],
+                    ],
+                });
+            }
             let duration = event.dur as f64;
             let shape = if layer.reverse {
                 // t² over the note (∫ t⁴ = 1/5), then the stop.
@@ -726,22 +747,18 @@ impl Synth {
                 } else {
                     f64::from(voice.envelope.release)
                 };
-                note_energy(
-                    &voice.decay_steps(event.frequency, false),
-                    duration,
-                    attack,
-                    release,
-                )
+                note_energy(steps, duration, attack, release)
             };
             let swell_gain = swell_at(&swell, event.at, length);
             let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_gain;
-            let pan = pan_bound(layer);
             for channel in 0..2 {
                 let amplitude = scale * pan[channel];
                 energy[usize::from(layer.delayed)][channel] +=
                     amplitude * amplitude * shape * voice.level;
             }
         }
+        let mut dry_bound = peak_bound(length, &spans, everywhere, VOICE_SLOTS);
+        let mut estimated_peak = peak_bound(length, &usual, everywhere_squared, VOICE_SLOTS).sqrt();
 
         let space = &onpu.space;
         let mut echo_power = 0.0_f64;
@@ -1300,6 +1317,9 @@ impl Synth {
                 }
                 voice.count = count;
                 voice.norm = if count > 0 { 1.0 / count as f32 } else { 0.0 };
+                voice.rng = noise_seed;
+                // Each layer moves its vowel at its own phase.
+                voice.vowel_phase = (f64::from(layer.id) * VOWEL_PHASE_STEP).fract();
             }
             Engine::Fm {
                 ratio,
@@ -1310,7 +1330,8 @@ impl Synth {
                 let carrier = oscillator(&mut voice, 0, frequency, 0.0);
                 let modulator = oscillator(&mut voice, 1, frequency * ratio, 0.0);
                 voice.count = usize::from(carrier);
-                let key = libm::sqrt(FM_INDEX_KEY_HZ / frequency).clamp(0.35, 1.0);
+                let key = libm::sqrt(libm::sqrt(FM_INDEX_KEY_HZ / frequency))
+                    .clamp(FM_INDEX_KEY_FLOOR, 1.0);
                 let index = if carrier && modulator {
                     (fm_index * key / TAU) as f32
                 } else {
@@ -1356,12 +1377,26 @@ impl Synth {
                 }
             }
             Engine::Karplus {
-                damping: _,
                 smoothing,
                 excitation,
                 pick_milli,
-                buzz: _,
+                pick,
+                slide,
+                ..
             } => {
+                if let Some(pick) = pick {
+                    voice.rng = noise_seed;
+                    voice.noise_level = pick.level;
+                    voice.noise_decay = decay_factor(pick.decay_s);
+                }
+                if slide.is_some() {
+                    voice.slide_rng = SplitMix64::from_parts(&[
+                        u64::from(layer.id),
+                        u64::from(index),
+                        event.at,
+                        1,
+                    ]);
+                }
                 let (whole, fraction) = karplus_period(frequency, *smoothing);
                 voice.delay_int = whole;
                 voice.delay_frac = fraction;
@@ -1510,6 +1545,8 @@ impl Synth {
                 drive,
                 cutoff_hz,
                 q,
+                sweep_octaves,
+                sweep_s,
                 ..
             } => {
                 let mut phases = [0.0_f32; MAX_PARTIALS];
@@ -1520,8 +1557,23 @@ impl Synth {
                     phases[oscillator] = (phase - libm::floor(phase)) as f32;
                     increments[oscillator] = (advance / span) as f32;
                 }
-                if values.bright[0] != 1.0 || values.bright[1] != 1.0 {
-                    let bright = 0.5 * f64::from(values.bright[0] + values.bright[1]);
+                let bright = 0.5 * f64::from(values.bright[0] + values.bright[1]);
+                if *sweep_octaves > 0.0 {
+                    // The cutoff opens over the attack and closes again
+                    // (the middle of the block, from the note's start).
+                    let attack = f64::from(self.voices_table[prepared_voice].envelope.attack);
+                    let since = (block_absolute + (offset + frames) as u64 / 2)
+                        .saturating_sub(voice.start) as f64;
+                    let open = if since < attack {
+                        since / attack
+                    } else {
+                        libm::exp(-(since - attack) / (sweep_s.max(1e-3) * SAMPLE_RATE_HZ))
+                    };
+                    voice.lowpass = SvfCoefficients::new(
+                        cutoff_hz * bright.max(0.05) * libm::exp2(sweep_octaves * open),
+                        *q,
+                    );
+                } else if values.bright[0] != 1.0 || values.bright[1] != 1.0 {
                     voice.lowpass = SvfCoefficients::new(cutoff_hz * bright.max(0.05), *q);
                 }
                 let drive = *drive;
@@ -1551,7 +1603,31 @@ impl Synth {
                     *sample = voice.filters[0].low(&voice.lowpass, x);
                 }
             }
-            Engine::Formant { bands, gains, .. } => {
+            Engine::Formant {
+                bands,
+                gains,
+                from,
+                to,
+                vowel_cycles,
+                breath,
+                breath_band,
+                ..
+            } => {
+                // The vowel's place at the block's middle: a raised cosine
+                // over the loop position, so it closes at the seam.
+                let bands = if *vowel_cycles > 0 && from != to {
+                    let middle = start + (offset + frames) as u64 / 2;
+                    let turn =
+                        cycle_fraction(*vowel_cycles, middle, self.length) + voice.vowel_phase;
+                    formant_bands(formants_between(
+                        *from,
+                        *to,
+                        0.5 - 0.5 * libm::cos(TAU * turn),
+                    ))
+                } else {
+                    *bands
+                };
+                let (breath, breath_band) = (*breath, *breath_band);
                 let mut phases = [0.0_f32; MAX_PARTIALS];
                 let mut increments = [0.0_f32; MAX_PARTIALS];
                 for oscillator in 0..voice.count {
@@ -1570,8 +1646,17 @@ impl Synth {
                         let next = phase + increment;
                         phases[oscillator] = if next >= 1.0 { next - 1.0 } else { next };
                     }
-                    let x = sum * voice.norm;
+                    let mut x = sum * voice.norm;
                     let mut out = 0.0;
+                    if breath > 0.0 {
+                        let noise = voice
+                            .color
+                            .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
+                        x += breath * noise;
+                        out += BREATH_HIGH_SHARE
+                            * breath
+                            * voice.noise_filter.band(&breath_band, noise);
+                    }
                     for band in 0..3 {
                         out += gains[band] * voice.filters[band].band(&bands[band], x);
                     }
@@ -1662,10 +1747,13 @@ impl Synth {
                 damping,
                 smoothing,
                 buzz,
+                pick,
+                slide,
                 ..
             } => {
                 let damping = if voice.sustained { 1.0 } else { *damping };
                 let (smoothing, buzz) = (*smoothing, *buzz);
+                let (pick, slide) = (*pick, *slide);
                 let ratio = self.pitch_ratio(&voice, &values);
                 if ratio != 1.0 {
                     let (whole, fraction) = karplus_period(voice.frequency * ratio, smoothing);
@@ -1686,6 +1774,37 @@ impl Synth {
                     line[voice.write % KARPLUS_LINE] = flush(next);
                     voice.write = (voice.write + 1) % KARPLUS_LINE;
                     *sample = delayed;
+                }
+                if let Some(pick) = &pick {
+                    strike_noise(&mut voice, pick, &mut buffer[offset..frames]);
+                }
+                if let Some(slide) = &slide {
+                    // The scrape follows how fast the pitch moves (the
+                    // motion and the key glide), drawn straight over the block.
+                    let motion = match self.layers[voice.layer as usize].motion {
+                        Some(motion) if motion.target == MotionTarget::Pitch => {
+                            motion.depth * (values.shape[1] - values.shape[0])
+                        }
+                        _ => 0.0,
+                    };
+                    let glide =
+                        1200.0 * libm::log2(self.controls.ratio[1] / self.controls.ratio[0]);
+                    let speed = (motion + glide).abs() * SAMPLE_RATE_HZ / frames as f64;
+                    // Squared: a slow vibrato barely scrapes, a slide does.
+                    let share = (speed / SLIDE_FULL_CENTS_PER_S).min(1.0);
+                    let target = slide.level * (share * share) as f32;
+                    if target > 0.0 || voice.slide_level > 0.0 {
+                        let step = (target - voice.slide_level) / (frames - offset) as f32;
+                        let mut level = voice.slide_level;
+                        for sample in &mut buffer[offset..frames] {
+                            let coloured = voice
+                                .slide_color
+                                .tick(NoiseColor::Pink, voice.slide_rng.next_signed_f32());
+                            level += step;
+                            *sample += voice.slide_filter.band(&slide.filter, coloured) * level;
+                        }
+                    }
+                    voice.slide_level = target;
                 }
             }
             Engine::Noise { color, filter, .. } => {
@@ -1767,7 +1886,10 @@ impl Synth {
             buffer.fill(0.0);
             let travel = shepard.cycles as f64 * frames as f64 / length as f64;
             let u = cycle_fraction(shepard.cycles, start, length);
-            for component in 0..shepard.octaves {
+            for (component, harmonic) in (0..shepard.octaves)
+                .flat_map(|component| (0..shepard.harmonic_count).map(move |h| (component, h)))
+            {
+                let (multiple, strength) = shepard.harmonics[harmonic];
                 let (x0, x1) = if shepard.rising {
                     let x0 = f64::from(component) + u;
                     (x0, x0 + travel)
@@ -1775,12 +1897,12 @@ impl Synth {
                     let x0 = f64::from(component) + 1.0 - u;
                     (x0, x0 - travel)
                 };
-                let w0 = shepard_weight(&shepard, x0);
-                let w1 = shepard_weight(&shepard, x1);
+                let w0 = strength * shepard_weight(&shepard, x0, multiple);
+                let w1 = strength * shepard_weight(&shepard, x1, multiple);
                 if w0 <= 0.0 && w1 <= 0.0 {
                     continue;
                 }
-                let sign = if shepard.rising { 1.0 } else { -1.0 };
+                let sign = if shepard.rising { multiple } else { -multiple };
                 let phase0 = sign * shepard.phase_scale * libm::exp2(x0);
                 let phase1 = sign * shepard.phase_scale * libm::exp2(x1);
                 let phase = phase0 - libm::floor(phase0);
@@ -1882,21 +2004,46 @@ fn notch_factor(layer: &PreparedLayer, hz: f64) -> f64 {
     factor
 }
 
-/// The Shepard weight at octave position `x`: a bell around the centre,
-/// times sin² over the span (0 at both ends, so a component enters and
-/// leaves at silence), rolled off above the voice ceiling.
-fn shepard_weight(shepard: &ShepardLayer, x: f64) -> f64 {
+/// The Shepard weight of a component's harmonic `multiple` at octave
+/// position `x`: a bell around the centre, times sin² over the span (0 at
+/// both ends, so a component enters and leaves at silence), rolled off
+/// above the voice ceiling.
+fn shepard_weight(shepard: &ShepardLayer, x: f64, multiple: f64) -> f64 {
     let octaves = f64::from(shepard.octaves);
     if x <= 0.0 || x >= octaves {
         return 0.0;
     }
-    let hz = shepard.base_hz * libm::exp2(x);
+    let hz = multiple * shepard.base_hz * libm::exp2(x);
     if hz > PARTIAL_CEILING_RATIO * SAMPLE_RATE_HZ {
         return 0.0;
     }
     let edge = libm::sin(std::f64::consts::PI * x / octaves);
     let distance = (x - shepard.center) / shepard.width.max(0.1);
     edge * edge * libm::exp(-0.5 * distance * distance) * ceiling_rolloff(hz)
+}
+
+/// The sum over a component's harmonics of [`shepard_weight`] × strength
+/// (the bell found once for them all).
+fn shepard_component_weight(shepard: &ShepardLayer, x: f64) -> f64 {
+    let octaves = f64::from(shepard.octaves);
+    if x <= 0.0 || x >= octaves {
+        return 0.0;
+    }
+    let edge = libm::sin(std::f64::consts::PI * x / octaves);
+    let distance = (x - shepard.center) / shepard.width.max(0.1);
+    let bell = edge * edge * libm::exp(-0.5 * distance * distance);
+    let fundamental = shepard.base_hz * libm::exp2(x);
+    shepard.harmonics[..shepard.harmonic_count]
+        .iter()
+        .map(|&(multiple, strength)| {
+            let hz = multiple * fundamental;
+            if hz > PARTIAL_CEILING_RATIO * SAMPLE_RATE_HZ {
+                0.0
+            } else {
+                strength * (bell * ceiling_rolloff(hz))
+            }
+        })
+        .sum()
 }
 
 /// The phase depth (cycles) of a slow drift of `cents` at `cycles` a loop.
@@ -2043,15 +2190,22 @@ fn prepare_layer(
             }
             let cycles = u64::from(*cycles_per_loop);
             let base_hz = f64::from(*base_millihz) / 1000.0;
+            let mut harmonics = [(0.0, 0.0); MAX_SHEPARD_HARMONICS];
+            harmonics[0] = (1.0, 1.0);
+            let (harmonics, harmonic_count) = voice.shepard.map_or((harmonics, 1), |shepard| {
+                (shepard.harmonics, shepard.harmonic_count)
+            });
             let mut glide = ShepardLayer {
                 octaves: u32::from(*octaves),
                 rising: *rising,
                 cycles,
                 base_hz,
                 center: f64::from(*center_octave_x100) / 100.0,
-                width: voice.shepard.map_or(2.0, |(_, width)| width),
+                width: voice.shepard.map_or(2.0, |shepard| shepard.width),
                 phase_scale: base_hz * length as f64
                     / (SAMPLE_RATE_HZ * cycles as f64 * std::f64::consts::LN_2),
+                harmonics,
+                harmonic_count,
                 norm: 1.0,
             };
             // The largest sum of the weights over a turn of u.
@@ -2059,7 +2213,7 @@ fn prepare_layer(
                 .map(|step| {
                     let u = f64::from(step) / 1024.0;
                     (0..glide.octaves)
-                        .map(|k| shepard_weight(&glide, f64::from(k) + u))
+                        .map(|k| shepard_component_weight(&glide, f64::from(k) + u))
                         .sum::<f64>()
                 })
                 .fold(0.0, f64::max);
@@ -2289,12 +2443,14 @@ mod tests {
             center: 2.0,
             width: 2.0,
             phase_scale: 1.0,
+            harmonics: [(1.0, 1.0); MAX_SHEPARD_HARMONICS],
+            harmonic_count: 1,
             norm: 1.0,
         };
-        assert_eq!(shepard_weight(&shepard, 0.0), 0.0);
-        assert_eq!(shepard_weight(&shepard, 6.0), 0.0);
-        assert!(shepard_weight(&shepard, 1e-4) < 1e-6);
-        assert!(shepard_weight(&shepard, 6.0 - 1e-4) < 1e-6);
-        assert!(shepard_weight(&shepard, 2.0) > 0.5);
+        assert_eq!(shepard_weight(&shepard, 0.0, 1.0), 0.0);
+        assert_eq!(shepard_weight(&shepard, 6.0, 1.0), 0.0);
+        assert!(shepard_weight(&shepard, 1e-4, 1.0) < 1e-6);
+        assert!(shepard_weight(&shepard, 6.0 - 1e-4, 3.0) < 1e-6);
+        assert!(shepard_weight(&shepard, 2.0, 1.0) > 0.5);
     }
 }

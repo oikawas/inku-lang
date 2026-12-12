@@ -128,12 +128,14 @@ fn mapping_names_only_voices_of_the_voices_table() {
         .weight_voice
         .values()
         .map(String::as_str)
-        .chain(
-            mapping
-                .background_drone
-                .values()
-                .map(|drone| drone.voice_id.as_str()),
-        )
+        .chain(mapping.background_drone.values().flat_map(|drone| {
+            std::iter::once(drone.voice_id.as_str())
+                .chain(drone.alternates.iter().map(String::as_str))
+        }))
+        .chain(mapping.vocal_alternates.iter().flat_map(|(voice, more)| {
+            std::iter::once(voice.as_str()).chain(more.iter().map(String::as_str))
+        }))
+        .chain(mapping.shepard_voices.iter().map(String::as_str))
         .chain(
             mapping
                 .presence_voice

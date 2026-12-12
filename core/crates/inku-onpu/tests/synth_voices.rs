@@ -182,3 +182,123 @@ fn a_plucked_string_takes_the_pitch_motion() {
     let b = render(&mut Synth::new(&moving).unwrap(), 96_000, 4800);
     assert_ne!(a, b);
 }
+
+/// A table whose `voice` has its integer parameter `name` set to `value`.
+fn with_parameter(voice: &str, name: &str, value: i64) -> VoicesAsset {
+    let mut table = voices_asset().clone();
+    let patch = table
+        .voices
+        .iter_mut()
+        .find(|patch| patch.id == voice)
+        .unwrap();
+    patch.params.insert(name.into(), json!(value));
+    table
+}
+
+/// The RMS of the first difference over the RMS: high when a sound is bright.
+fn brightness(samples: &[f32]) -> f64 {
+    let left: Vec<f32> = samples.chunks(2).map(|frame| frame[0]).collect();
+    let difference: Vec<f32> = left.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    rms(&difference) / rms(&left)
+}
+
+/// S6b: a plucked string whose pitch moves scrapes (its slide noise) and
+/// stays within its loudness bound; with no motion the scrape is silent.
+#[test]
+fn a_moving_pluck_scrapes_within_the_bound() {
+    let mut moving = solo("pluck.bright");
+    moving.space.reverb_send_milli = 0;
+    moving.layers[0].events = vec![event(0, 96_000, 2)];
+    moving.layers[0].motion = onpu("all_voices")
+        .layers
+        .iter()
+        .filter_map(|layer| layer.motion.clone())
+        .find(|motion| motion.target == MotionTarget::Pitch);
+    let still = {
+        let mut still = moving.clone();
+        still.layers[0].motion = None;
+        still
+    };
+    let quiet = with_parameter("pluck.bright", "slide_noise_milli", 0);
+    let play = |value: &Onpu, table: &VoicesAsset| {
+        let mut synth = Synth::with_voices(value, table).unwrap();
+        let pcm = render(&mut synth, 96_000, 4800);
+        let stats = synth.stats();
+        assert!(f64::from(stats.peak_dry) <= synth.loudness().dry_bound * (1.0 + 1e-6));
+        assert_eq!(stats.limited_samples, 0);
+        pcm
+    };
+    // The tail, where the string has died down and the finger still slides.
+    let tail = |pcm: &[f32]| rms(&pcm[2 * 72_000..]);
+    let scraping = play(&moving, voices_asset());
+    let ratio = tail(&scraping) / tail(&play(&moving, &quiet));
+    assert!(ratio > 1.5, "{ratio}");
+    assert_eq!(play(&still, voices_asset()), play(&still, &quiet));
+}
+
+/// S6b: a plucked string starts with its pick's noise: the first 10 ms are
+/// brighter than without it.
+#[test]
+fn a_pluck_starts_with_its_pick_noise() {
+    let mut value = solo("pluck.harp");
+    value.space.reverb_send_milli = 0;
+    value.layers[0].events = vec![event(0, 48_000, 2)];
+    let play = |table: &VoicesAsset| {
+        let mut synth = Synth::with_voices(&value, table).unwrap();
+        let gain = synth.loudness().master_gain;
+        let pcm = render(&mut synth, 48_000, 4800);
+        pcm.iter().map(|sample| sample / gain).collect::<Vec<f32>>()
+    };
+    let picked = play(voices_asset());
+    let plain = play(&with_parameter("pluck.harp", "pick_noise_milli", 0));
+    let noise: Vec<f32> = picked.iter().zip(&plain).map(|(a, b)| a - b).collect();
+    // The burst is some 12–20 dB under the string and over within 50 ms.
+    let head = rms(&noise[..2 * 480]) / rms(&plain[..2 * 480]);
+    let after = rms(&noise[2 * 2400..2 * 4800]) / rms(&plain[2 * 2400..2 * 4800]);
+    assert!(head > 0.1, "{head}");
+    assert!(after < 0.1 * head, "{after}");
+}
+
+/// S6b: the braam's filter bursts open at the attack and closes: its first
+/// half second is brighter than its third second.
+#[test]
+fn the_braam_opens_and_closes() {
+    let mut value = solo("braam");
+    value.space.reverb_send_milli = 0;
+    value.layers[0].events = vec![event(0, 4 * 48_000, -5)];
+    let pcm = render(&mut Synth::new(&value).unwrap(), 4 * 48_000, 4800);
+    let early = brightness(&pcm[2 * 2400..2 * 24_000]);
+    let late = brightness(&pcm[2 * 120_000..2 * 168_000]);
+    assert!(early > 1.5 * late, "{early} {late}");
+}
+
+/// S6b: a singing voice breathes (noise above its formants) and moves its
+/// vowel (the sound changes along the loop where a still vowel's does not).
+#[test]
+fn a_voice_breathes_and_moves_its_vowel() {
+    let mut value = solo("formant.solo");
+    value.space.reverb_send_milli = 0;
+    value.layers[0].events = vec![event(0, value.cycle.length_samples - 48_000, 2)];
+    let frames = value.cycle.length_samples as usize - 48_000;
+    let play = |table: &VoicesAsset| {
+        render(
+            &mut Synth::with_voices(&value, table).unwrap(),
+            frames,
+            4800,
+        )
+    };
+    let breathing = play(voices_asset());
+    let breathless = play(&with_parameter("formant.solo", "breath_milli", 0));
+    let second = |pcm: &[f32], at: usize| brightness(&pcm[2 * at * 48_000..2 * (at + 1) * 48_000]);
+    assert!(second(&breathing, 2) > second(&breathless, 2));
+    // Five turns of the vowel in the 12-second loop: the brightness of each
+    // second moves; a still vowel's stays.
+    let spread = |pcm: &[f32]| {
+        let values: Vec<f64> = (1..10).map(|at| second(pcm, at)).collect();
+        values.iter().cloned().fold(0.0, f64::max) / values.iter().cloned().fold(f64::MAX, f64::min)
+    };
+    let still = play(&with_parameter("formant.solo", "vowel_cycles", 0));
+    assert!(
+        spread(&breathless) > 1.1 * spread(&still) || spread(&breathing) > 1.1 * spread(&still)
+    );
+}

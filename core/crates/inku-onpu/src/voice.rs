@@ -25,8 +25,9 @@ pub const SOFT_ATTACK_SAMPLES: u32 = 1440;
 const FM_ATTACK_SAMPLES: u32 = 96;
 const NOISE_ATTACK_SAMPLES: u32 = 48;
 /// Additive and Shepard partials roll off above this, 12 dB an octave
-/// (S5: rounding the highs; the ear's most sensitive band is 3–6 kHz).
-pub const VOICE_CEILING_HZ: f64 = 5000.0;
+/// (S5: rounding the highs; S6b: raised from 5 kHz, the author found the
+/// sound low-fi with few overtones).
+pub const VOICE_CEILING_HZ: f64 = 7000.0;
 /// The formants of the five vowels (PLAN_gemini §1.5), Hz, with the
 /// bandwidths and gains used here (the third formant kept low: it sits in
 /// the band the ear finds sharpest).
@@ -47,6 +48,14 @@ const MEMBRANE_MODES: [(f64, f64, f64); 3] =
 /// bell: pink noise in a soft band, dying in 20 or 30 ms.
 const MEMBRANE_STRIKE: (f32, f64, f64, f64) = (0.12, 150.0, 1500.0, 0.02);
 const FM_STRIKE_BAND: (f64, f64, f64) = (800.0, 4000.0, 0.03);
+/// A plucked string's pick noise (band Hz, seconds to fall 60 dB) and the
+/// finger's scrape while its pitch moves (band Hz), S6b.
+const PICK_NOISE_BAND: (f64, f64, f64) = (2500.0, 9000.0, 0.012);
+const SLIDE_NOISE_BAND: (f64, f64) = (1200.0, 5000.0);
+/// A formant voice's breath: the share of it sent above the formants, as
+/// aspiration in a high band (Hz).
+pub const BREATH_HIGH_SHARE: f32 = 0.25;
+const BREATH_HIGH_BAND: (f64, f64) = (4000.0, 9000.0);
 
 /// One partial: frequency `ratio · f + offset_hz`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,6 +82,9 @@ pub struct Strike {
     pub filter: SvfCoefficients,
     /// The largest output of the pink noise through the band.
     pub l1: f64,
+    /// The noise's usual peak through the band (four times its RMS):
+    /// what the loudness estimate counts, where the bound counts `l1`.
+    pub typical: f64,
     pub decay_s: f64,
 }
 
@@ -94,7 +106,12 @@ pub enum Engine {
         q: f64,
         /// The saturation's gain (1 for none).
         drive: f32,
-        /// The low-pass's largest output for an input in [-1, 1].
+        /// The cutoff opens by this many octaves over the attack and closes
+        /// again with the time constant `sweep_s` (0 for none).
+        sweep_octaves: f64,
+        sweep_s: f64,
+        /// The low-pass's largest output for an input in [-1, 1], at any
+        /// cutoff of its sweep.
         l1: f64,
     },
     /// Two operators: a sine moving the phase of another, the index dying
@@ -116,6 +133,10 @@ pub enum Engine {
         excitation: f32,
         pick_milli: u32,
         buzz: f32,
+        /// The pick's noise at the strike, and the finger's scrape while
+        /// the pitch moves (its level is the most it reaches).
+        pick: Option<Strike>,
+        slide: Option<Strike>,
     },
     /// Resonators (one per mode) struck by a soft mallet; a membrane adds a
     /// falling pitch and a beater noise.
@@ -124,13 +145,28 @@ pub enum Engine {
         sweep: Option<Sweep>,
         strike: Option<Strike>,
     },
-    /// Detuned saws through three band-passes at a vowel's formants.
+    /// Detuned saws and breath noise through three band-passes at a
+    /// vowel's formants; the formants move to another vowel and back
+    /// `vowel_cycles` times a loop.
     Formant {
         bands: [SvfCoefficients; 3],
         gains: [f32; 3],
         voices: usize,
         spread_cents: f64,
-        /// The three bands' largest summed output for an input in [-1, 1].
+        /// The formants (Hz) of the two vowels.
+        from: [f64; 3],
+        to: [f64; 3],
+        vowel_cycles: u64,
+        /// The breath noise's share, and the high band of its aspiration.
+        breath: f32,
+        breath_band: SvfCoefficients,
+        /// The pink noise's largest output through the high band.
+        breath_l1: f64,
+        /// The breath's usual peak through the formants and through the
+        /// high band (the loudness estimate's, see [`Strike::typical`]).
+        breath_typical: f64,
+        /// The three bands' largest summed output for an input in [-1, 1],
+        /// at any point of the vowel's move.
         l1: f64,
     },
     /// Coloured noise through a band, dying away.
@@ -142,6 +178,33 @@ pub enum Engine {
         /// Seconds to fall 60 dB.
         decay_s: f64,
     },
+}
+
+/// A Shepard voice: its octaves, its bell's width (octaves) and the
+/// harmonics `(multiple, strength)` of each component (S6b).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShepardVoice {
+    pub octaves: u32,
+    pub width: f64,
+    pub harmonics: [(f64, f64); MAX_SHEPARD_HARMONICS],
+    pub harmonic_count: usize,
+}
+
+/// Harmonics a Shepard component may have.
+pub const MAX_SHEPARD_HARMONICS: usize = 6;
+
+/// The formant band-passes for formants `hz`.
+#[must_use]
+pub fn formant_bands(hz: [f64; 3]) -> [SvfCoefficients; 3] {
+    std::array::from_fn(|band| {
+        SvfCoefficients::new(hz[band], hz[band] / FORMANT_BANDWIDTH_HZ[band])
+    })
+}
+
+/// The formants a share `m` (0 to 1) of the way from one vowel to another.
+#[must_use]
+pub fn formants_between(from: [f64; 3], to: [f64; 3], m: f64) -> [f64; 3] {
+    std::array::from_fn(|band| from[band] + (to[band] - from[band]) * m)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,9 +222,10 @@ pub struct PreparedVoice {
     pub engine: Engine,
     pub envelope: EnvelopeSamples,
     pub register_cents: Option<[i32; 2]>,
-    /// A Shepard voice's octaves and bell width (octaves), for the procedural
-    /// glide; `None` for the other methods.
-    pub shepard: Option<(u32, f64)>,
+    /// A Shepard voice's octaves, bell width (octaves) and each
+    /// component's harmonics, for the procedural glide; `None` for the
+    /// other methods.
+    pub shepard: Option<ShepardVoice>,
     /// The measured level as a power factor (`10^(level_cdb / 1000)`).
     pub level: f64,
 }
@@ -187,9 +251,14 @@ impl PreparedVoice {
     #[must_use]
     pub fn peak(&self) -> f64 {
         match &self.engine {
-            Engine::Additive { .. }
-            | Engine::Karplus { .. }
-            | Engine::Modal { strike: None, .. } => 1.0,
+            Engine::Additive { .. } | Engine::Modal { strike: None, .. } => 1.0,
+            Engine::Karplus { pick, slide, .. } => {
+                1.0 + [pick, slide]
+                    .into_iter()
+                    .flatten()
+                    .map(|noise| f64::from(noise.level) * noise.l1)
+                    .sum::<f64>()
+            }
             Engine::Modal {
                 strike: Some(strike),
                 ..
@@ -199,8 +268,70 @@ impl PreparedVoice {
                 ..
             } => 1.0 + f64::from(strike.level) * strike.l1,
             Engine::Fm { strike: None, .. } => 1.0,
-            Engine::Subtractive { l1, .. } | Engine::Formant { l1, .. } => BLEP_PEAK * l1,
+            Engine::Subtractive { l1, .. } => BLEP_PEAK * l1,
+            Engine::Formant {
+                l1,
+                breath,
+                breath_l1,
+                ..
+            } => {
+                (BLEP_PEAK + f64::from(*breath)) * l1
+                    + f64::from(BREATH_HIGH_SHARE * breath) * breath_l1
+            }
             Engine::Noise { l1, .. } => *l1,
+        }
+    }
+
+    /// The voice's usual peak for the loudness estimate: [`Self::peak`] with
+    /// its noises (a plucked string's pick, a formant voice's breath)
+    /// counted at their usual peak rather than their bound, which noise
+    /// never reaches.
+    #[must_use]
+    pub fn typical_peak(&self) -> f64 {
+        match &self.engine {
+            // The pick is apart ([`Self::pick_burst`]); the scrape sounds
+            // only while the pitch moves.
+            Engine::Karplus { .. } => 1.0,
+            Engine::Formant {
+                l1,
+                breath,
+                breath_typical,
+                ..
+            } => BLEP_PEAK * l1 + f64::from(*breath) * breath_typical,
+            _ => self.peak(),
+        }
+    }
+
+    /// A plucked string's pick noise for the loudness estimate: its usual
+    /// peak and how long it lasts (until it has fallen 60 dB, samples). The
+    /// estimate counts it apart from the string, as a short burst at the
+    /// note's start.
+    #[must_use]
+    pub fn pick_burst(&self) -> Option<(f64, u64)> {
+        match &self.engine {
+            Engine::Karplus {
+                pick: Some(pick), ..
+            } => Some((
+                f64::from(pick.level) * pick.typical,
+                libm::ceil(pick.decay_s * SAMPLE_RATE_HZ) as u64,
+            )),
+            _ => None,
+        }
+    }
+
+    /// A step of [`Self::decay_steps`] as a share of [`Self::peak`] for the
+    /// loudness bound: a plucked string's scrape does not die with the
+    /// string, so the bound keeps it (`((1 + pick)·f + slide) / peak`).
+    #[must_use]
+    pub fn bound_factor(&self, factor: f64) -> f64 {
+        match &self.engine {
+            Engine::Karplus { pick, slide, .. } if pick.is_some() || slide.is_some() => {
+                let part = |noise: &Option<Strike>| {
+                    noise.map_or(0.0, |noise| f64::from(noise.level) * noise.l1)
+                };
+                ((1.0 + part(pick)) * factor + part(slide)) / self.peak()
+            }
+            _ => factor,
         }
     }
 
@@ -346,8 +477,19 @@ impl PreparedVoice {
             VoiceAlgorithm::Subtractive => {
                 let q = 0.6 + 0.6 * int("resonance_milli") as f64 / 1000.0;
                 let cutoff_hz = int("cutoff_hz") as f64;
-                let coefficients = SvfCoefficients::new(cutoff_hz, q);
-                let mut filter = Svf::default();
+                let sweep_octaves = int("sweep_cents_x100") as f64 / 120_000.0;
+                // The largest response over the sweep, from the cutoffs a
+                // quarter octave apart (the opened ones ring for less long).
+                let quarters = libm::ceil(4.0 * sweep_octaves) as i32;
+                let l1 = (0..=quarters)
+                    .map(|quarter| {
+                        let hz = cutoff_hz * libm::exp2(f64::from(quarter) / 4.0);
+                        let coefficients = SvfCoefficients::new(hz, q);
+                        let mut filter = Svf::default();
+                        let samples = if quarter == 0 { 16_384 } else { 4096 };
+                        impulse_l1(samples, |x| filter.low(&coefficients, x))
+                    })
+                    .fold(0.0, f64::max);
                 Engine::Subtractive {
                     square: name("waveform") == "square",
                     oscillators: int("oscillators").clamp(1, 8) as usize,
@@ -355,7 +497,9 @@ impl PreparedVoice {
                     cutoff_hz,
                     q,
                     drive: 1.0 + int("drive_milli") as f32 / 1000.0,
-                    l1: impulse_l1(16_384, |x| filter.low(&coefficients, x)),
+                    sweep_octaves,
+                    sweep_s: int("sweep_ms") as f64 / 1000.0,
+                    l1,
                 }
             }
             VoiceAlgorithm::Fm2 => {
@@ -371,12 +515,24 @@ impl PreparedVoice {
             }
             VoiceAlgorithm::KarplusStrong | VoiceAlgorithm::Sawari => {
                 let brightness = int("brightness_milli") as f32 / 1000.0;
+                let pick = int("pick_noise_milli") as f32 / 1000.0;
+                let slide = int("slide_noise_milli") as f32 / 1000.0;
                 Engine::Karplus {
                     damping: int("damping_milli") as f32 / 1000.0,
                     smoothing: 0.5 * (1.0 - brightness),
                     excitation: 0.1 + 0.9 * brightness,
                     pick_milli: int("pick_position_milli") as u32,
                     buzz: int("buzz_milli") as f32 / 1000.0,
+                    pick: (pick > 0.0).then(|| {
+                        strike(
+                            pick,
+                            PICK_NOISE_BAND.0,
+                            PICK_NOISE_BAND.1,
+                            PICK_NOISE_BAND.2,
+                        )
+                    }),
+                    slide: (slide > 0.0)
+                        .then(|| strike(slide, SLIDE_NOISE_BAND.0, SLIDE_NOISE_BAND.1, 0.0)),
                 }
             }
             VoiceAlgorithm::Modal => Engine::Modal {
@@ -417,25 +573,54 @@ impl PreparedVoice {
                 }
             }
             VoiceAlgorithm::Formant => {
-                let vowel = VOWELS
-                    .iter()
-                    .find(|(id, _)| *id == name("vowel"))
-                    .map_or(VOWELS[0].1, |(_, formants)| *formants);
-                let bands: [SvfCoefficients; 3] = std::array::from_fn(|band| {
-                    SvfCoefficients::new(vowel[band], vowel[band] / FORMANT_BANDWIDTH_HZ[band])
-                });
+                let vowel = |key: &str| {
+                    VOWELS
+                        .iter()
+                        .find(|(id, _)| *id == name(key))
+                        .map_or(VOWELS[0].1, |(_, formants)| *formants)
+                };
+                let (from, to) = (vowel("vowel"), vowel("vowel_to"));
+                let vowel_cycles = int("vowel_cycles") as u64;
                 let gains = FORMANT_GAIN.map(|gain| gain as f32);
-                let mut filters = [Svf::default(); 3];
+                // The largest response at nine points of the move (it is
+                // slow: a few turns a loop).
+                let points = if vowel_cycles > 0 && from != to { 8 } else { 0 };
+                let l1 = (0..=points)
+                    .map(|point| {
+                        let bands =
+                            formant_bands(formants_between(from, to, f64::from(point) / 8.0));
+                        let mut filters = [Svf::default(); 3];
+                        impulse_l1(16_384, |x| {
+                            (0..3)
+                                .map(|band| gains[band] * filters[band].band(&bands[band], x))
+                                .sum()
+                        })
+                    })
+                    .fold(0.0, f64::max)
+                    * 1.05;
+                let breath_band = SvfCoefficients::band(BREATH_HIGH_BAND.0, BREATH_HIGH_BAND.1);
+                let start = formant_bands(from);
+                let mut formants = [Svf::default(); 3];
+                let through_formants = colored_band_typical(NoiseColor::Pink, |_, x| {
+                    (0..3)
+                        .map(|band| gains[band] * formants[band].band(&start[band], x))
+                        .sum()
+                });
+                let high =
+                    colored_band_typical(NoiseColor::Pink, |band, x| band.band(&breath_band, x));
                 Engine::Formant {
-                    bands,
+                    bands: formant_bands(from),
                     gains,
                     voices: int("voices").clamp(1, 16) as usize,
                     spread_cents: int("spread_cents_x100") as f64 / 100.0,
-                    l1: impulse_l1(16_384, |x| {
-                        (0..3)
-                            .map(|band| gains[band] * filters[band].band(&bands[band], x))
-                            .sum()
-                    }),
+                    from,
+                    to,
+                    vowel_cycles,
+                    breath: int("breath_milli") as f32 / 1000.0,
+                    breath_l1: colored_band_l1(NoiseColor::Pink, &breath_band),
+                    breath_typical: through_formants + f64::from(BREATH_HIGH_SHARE) * high,
+                    breath_band,
+                    l1,
                 }
             }
             VoiceAlgorithm::Noise => {
@@ -456,7 +641,28 @@ impl PreparedVoice {
             VoiceAlgorithm::Shepard => {
                 let octaves = int("octaves").clamp(1, 10) as u32;
                 let width = int("weight_width_octave_x100") as f64 / 100.0;
-                shepard = Some((octaves, width));
+                let mut harmonics = [(0.0, 0.0); MAX_SHEPARD_HARMONICS];
+                let mut harmonic_count = 0;
+                for row in patch
+                    .params
+                    .get("harmonics")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .take(MAX_SHEPARD_HARMONICS)
+                {
+                    let cell = |index: usize| {
+                        row.get(index).and_then(Value::as_i64).unwrap_or_default() as f64
+                    };
+                    harmonics[harmonic_count] = (cell(0), cell(1) / 1000.0);
+                    harmonic_count += 1;
+                }
+                shepard = Some(ShepardVoice {
+                    octaves,
+                    width,
+                    harmonics,
+                    harmonic_count,
+                });
                 // As notes: the octaves around the note under the bell.
                 let low = -(i64::from(octaves) / 2);
                 Engine::Additive {
@@ -517,9 +723,28 @@ fn strike(level: f32, low_hz: f64, high_hz: f64, decay_s: f64) -> Strike {
     Strike {
         level,
         l1: colored_band_l1(NoiseColor::Pink, &filter),
+        typical: colored_band_typical(NoiseColor::Pink, |band, x| band.band(&filter, x)),
         filter,
         decay_s,
     }
+}
+
+/// The usual peak of coloured noise (white in [-1, 1], RMS 1/√3) through a
+/// filter: four times its RMS, from the filter's impulse response.
+#[must_use]
+pub fn colored_band_typical(
+    color: NoiseColor,
+    mut filter: impl FnMut(&mut Svf, f32) -> f32,
+) -> f64 {
+    let mut colour = ColorFilter::default();
+    let mut band = Svf::default();
+    let mut square = 0.0_f64;
+    for n in 0..32_768 {
+        let input = if n == 0 { 1.0 } else { 0.0 };
+        let y = f64::from(filter(&mut band, colour.tick(color, input)));
+        square += y * y;
+    }
+    4.0 * libm::sqrt(square / 3.0)
 }
 
 /// The largest output of coloured noise through a band, for white noise in [-1, 1].

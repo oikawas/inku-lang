@@ -245,6 +245,11 @@ pub struct MappingAsset {
     pub carve_depth_cdb: BTreeMap<String, i32>,
     pub variation: VariationTable,
     pub presence_voice: BTreeMap<String, Option<String>>,
+    /// A vowel voice → more voices of its family; each vowel layer takes
+    /// one of the voice and these by the seed and its number (S6b).
+    pub vocal_alternates: BTreeMap<String, Vec<String>>,
+    /// The Shepard glide's voices; a work takes one by its seed (S6b).
+    pub shepard_voices: Vec<String>,
     pub presence_peak_milli: BTreeMap<String, u32>,
     pub relation_rule: BTreeMap<String, String>,
     pub technique_weights: TechniqueWeights,
@@ -277,6 +282,10 @@ pub struct GroundCoefficients {
 #[serde(deny_unknown_fields)]
 pub struct BackgroundDrone {
     pub voice_id: String,
+    /// More ground drones of the same family; a work takes one of
+    /// `voice_id` and these by its seed (S6b).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternates: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noise_cdb: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

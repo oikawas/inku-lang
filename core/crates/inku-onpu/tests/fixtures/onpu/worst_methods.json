@@ -25,7 +25,7 @@
  },
  {
   "algorithm": "formant",
-  "voice": "formant.choir"
+  "voice": "formant.choir.u"
  },
  {
   "algorithm": "noise",
@@ -37,6 +37,6 @@
  },
  {
   "algorithm": "shepard",
-  "voice": "shepard.sine"
+  "voice": "shepard.reed"
  }
 ]

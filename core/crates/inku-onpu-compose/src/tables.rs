@@ -273,6 +273,50 @@ pub struct MappingAsset {
     pub selection: Selection,
     /// The strength toward harmony and the harmony side (S6c).
     pub harmony: HarmonyTable,
+    /// The ground's layer of nature sounds (S6d).
+    pub nature: NatureTable,
+}
+
+/// S6d: the ground's layer of nature sounds (the author found the ground
+/// monotonous, "like a hearing test", and wished for backgrounds with the
+/// taste of nature sounds). Each work takes one kind by its seed; a kind
+/// the work's material favours weighs `1 + favour_weight` per match.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NatureTable {
+    pub favour_weight: u32,
+    pub kinds: BTreeMap<String, NatureKind>,
+    /// `background.<colour>`, `ground.<ground>`, `texture.<texture>` or
+    /// `color.<colour>` → the kinds it favours.
+    pub favour: BTreeMap<String, Vec<String>>,
+}
+
+/// A kind of nature sound: a band of noise moved by a motion, or a cloud of
+/// noise grains (rain).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NatureKind {
+    pub voice_id: String,
+    /// The layer's gain (1/100 dB) against the other layers' gain.
+    pub gain_cdb: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band_hz: Option<[u16; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grains_per_beat_milli: Option<[u32; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<NatureMotion>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NatureMotion {
+    /// `Gain` or `Brightness`.
+    pub target: String,
+    /// A motion shape (`Sine`, `Smooth`, `Pink`, `Jitter`).
+    pub shape: String,
+    pub depth_milli: u16,
+    /// The cycles a loop, drawn between these.
+    pub cycles: [u32; 2],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

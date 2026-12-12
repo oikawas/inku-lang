@@ -37,13 +37,14 @@ pub const TARGET_RMS: f64 = 0.04;
 /// The largest master gain (+30 dB): an almost silent Onpu (a tiny
 /// estimate) is not raised without end.
 pub const MASTER_GAIN_MAX: f64 = 32.0;
-/// The estimated peak stays at or below this (−1.9 dBFS) after the master
-/// gain. The estimate is the square root of the largest sum of the squared
+/// The estimated peak stays at or below this (−1.4 dBFS; S6d: from 0.8, so
+/// the plucked 11276002, whose real peak stays 5 dB below the estimate,
+/// sounds within 6 dB of the other works) after the master gain. The estimate is the square root of the largest sum of the squared
 /// note bounds sounding together (notes of different pitches add as power),
 /// so a sparse Onpu of a few short hits, whose RMS is far below its peaks,
 /// is not raised into the limiter by the RMS target. Over the twelve works
 /// and the seven listening works the real peak was −7 to +4 dB from it.
-pub const PEAK_CEILING: f64 = 0.8;
+pub const PEAK_CEILING: f64 = 0.85;
 
 /// `∫ ramp(t)² dt` over `[from, to)` for the attack ramp `min(1, t/attack)`.
 #[must_use]
@@ -355,7 +356,7 @@ mod tests {
         assert_eq!(master_gain(0.001, 0.0), MASTER_GAIN_MAX);
         assert_eq!(master_gain(0.0, 0.0), MASTER_GAIN_MAX);
         // A sparse Onpu: the RMS target would put its peak past the ceiling.
-        assert_eq!(master_gain(0.01, 0.4), 2.0);
+        assert_eq!(master_gain(0.01, 0.4), PEAK_CEILING / 0.4);
     }
 
     /// The envelope integrals: a held note without attack is its length; an

@@ -8,6 +8,7 @@ mod common;
 use std::collections::BTreeSet;
 
 use inku_onpu::{LayerRole, Onpu};
+use inku_onpu_compose::rules::dynamics::{SHAPE_MOST, struck};
 use inku_onpu_compose::techniques::{self, RULES};
 use inku_onpu_compose::{OnpuMaterial, mapping_asset, onpu_from_material};
 use serde_json::{Value, json};
@@ -416,8 +417,14 @@ fn the_techniques_keep_to_the_gentle_side() {
             for pair in onsets.windows(2) {
                 assert!(pair[1] - pair[0] >= 12_000, "{key}: {}", layer.origin.rule);
             }
+            // A plucked or struck melody's phrase heads may rise to
+            // SHAPE_MOST of the gentle strength (S6d).
             let strongest = if layer.origin.rule == "tech.braam" {
                 900
+            } else if struck(&layer.voice_id)
+                && matches!(layer.role, LayerRole::Melody | LayerRole::Ostinato)
+            {
+                (450.0 * SHAPE_MOST) as u16
             } else {
                 450
             };

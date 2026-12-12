@@ -83,7 +83,13 @@ fn the_synthesizer_refuses_an_onpu_outside_its_limits() {
     // Grains last 2 ms to 1 s.
     assert_eq!(
         s3b(|o| {
-            let grain = o.layers.len() - 2;
+            let grain = o
+                .layers
+                .iter()
+                .position(|layer| {
+                    matches!(layer.procedural, Some(inku_onpu::Procedural::Grain { .. }))
+                })
+                .unwrap();
             if let Some(inku_onpu::Procedural::Grain { grain_samples, .. }) =
                 &mut o.layers[grain].procedural
             {

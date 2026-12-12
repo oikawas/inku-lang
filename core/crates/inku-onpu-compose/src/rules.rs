@@ -11,6 +11,7 @@
 //! on one period keeps the layer periodic (PLAN §6.2).
 
 pub mod arrange;
+pub mod dynamics;
 pub mod motif;
 pub mod process;
 pub mod texture;
@@ -20,7 +21,8 @@ use inku_onpu::{
 };
 
 use crate::digest::{hash01, pick};
-use crate::material::{MaterialInstruction, MaterialMark};
+use crate::material::{MaterialInstruction, MaterialMark, OnpuMaterial};
+use crate::tables::NatureTable;
 
 /// Free periods (L/k) for layers off the beat grid: pairwise coprime but 16,
 /// so two such layers meet again only at the loop's end.
@@ -369,6 +371,113 @@ pub fn ground_drone(context: &RuleContext, voice_id: &str) -> Layer {
         reverse_attack: false,
         notches: Vec::new(),
     }
+}
+
+/// `ground.nature` (S6d): a layer of nature sound under the whole loop,
+/// one kind of the table's (wind, a stream, rain, leaves, far waves) drawn
+/// by the seed, each kind weighing one plus `favour_weight` for every
+/// value of the material that favours it (the background's colour, the
+/// ground, the surfaces' textures and the marks' colours). A band of noise
+/// moved by the kind's motion, or for rain a cloud of noise grains.
+/// `None` when the table has no kinds.
+#[must_use]
+pub fn ground_nature(
+    context: &RuleContext,
+    material: &OnpuMaterial,
+    table: &NatureTable,
+) -> Option<Layer> {
+    let mut keys: Vec<String> = vec![
+        format!("background.{}", material.background),
+        format!("ground.{}", material.ground),
+    ];
+    for instruction in &material.instructions {
+        if let Some(surface) = &instruction.surface {
+            keys.push(format!("texture.{}", surface.texture));
+        }
+        keys.push(format!("color.{}", instruction.color));
+    }
+    keys.sort();
+    keys.dedup();
+    let weights: Vec<(&String, u64)> = table
+        .kinds
+        .keys()
+        .map(|kind| {
+            let favoured = keys
+                .iter()
+                .filter_map(|key| table.favour.get(key))
+                .filter(|kinds| kinds.contains(kind))
+                .count() as u64;
+            (kind, 1 + u64::from(table.favour_weight) * favoured)
+        })
+        .collect();
+    let total: u64 = weights.iter().map(|(_, weight)| weight).sum();
+    if total == 0 {
+        return None;
+    }
+    let mut draw = (hash01(0, context.seed, "onpu:nature.kind") * total as f64) as u64;
+    let (name, _) = *weights.iter().find(|(_, weight)| {
+        if draw < *weight {
+            true
+        } else {
+            draw -= weight;
+            false
+        }
+    })?;
+    let kind = &table.kinds[name];
+    let between = |index: i64, salt: &str, [low, high]: [u32; 2]| {
+        low + (hash01(index, context.seed, salt) * f64::from(high.saturating_sub(low) + 1)) as u32
+    };
+    let (role, procedural) = match (kind.band_hz, kind.grains_per_beat_milli) {
+        (_, Some(range)) => (
+            LayerRole::Grain,
+            Procedural::Grain {
+                grains_per_beat_milli: between(1, "onpu:nature.grains", range),
+                grain_samples: 2880,
+                degree_low: 0,
+                degree_high: 0,
+                salt: 0,
+            },
+        ),
+        (Some([low, high]), None) => (
+            LayerRole::Noise,
+            Procedural::Noise {
+                band_low_hz: low,
+                band_high_hz: high,
+            },
+        ),
+        (None, None) => return None,
+    };
+    let motion = kind.motion.as_ref().and_then(|motion| {
+        Some(Motion {
+            target: match motion.target.as_str() {
+                "Brightness" => MotionTarget::Brightness,
+                "Gain" => MotionTarget::Gain,
+                _ => return None,
+            },
+            shape: motion_shape(&motion.shape)?,
+            depth_milli: motion.depth_milli.min(1000),
+            depth_cents_x100: 0,
+            cycles_per_loop: between(2, "onpu:nature.rate", motion.cycles).max(1),
+            phase_milli: (hash01(3, context.seed, "onpu:nature.phase") * 1000.0) as u16 % 1000,
+        })
+    });
+    Some(Layer {
+        id: 0,
+        origin: origin(None, "ground.nature"),
+        role,
+        voice_id: kind.voice_id.clone(),
+        cycles_per_loop: 1,
+        window: [0, context.length],
+        window_fade_samples: 0,
+        // The kind's gain against the other layers' (the caller adds theirs).
+        gain_cdb: kind.gain_cdb.clamp(-12_000, 12_000) as i16,
+        pan_milli: 0,
+        events: Vec::new(),
+        motion,
+        procedural: Some(procedural),
+        reverse_attack: false,
+        notches: Vec::new(),
+    })
 }
 
 /// The paper grain's band (Hz): low and wide, brown noise from the

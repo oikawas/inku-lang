@@ -37,6 +37,6 @@
  },
  {
   "algorithm": "shepard",
-  "voice": "shepard.reed"
+  "voice": "shepard.voice"
  }
 ]

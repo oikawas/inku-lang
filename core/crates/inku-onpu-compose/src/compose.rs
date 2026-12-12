@@ -14,12 +14,13 @@ use crate::harmony;
 use crate::material::{MaterialInstruction, OnpuMaterial};
 use crate::relations::{self, PATTERN_RELATIONS, Voice};
 use crate::rules::arrange::arrange;
+use crate::rules::dynamics::{rubato, shape};
 use crate::rules::motif::{motif_cloud, motif_patterns};
 use crate::rules::process::{MAX_NOTCHES, carve, hocket, process_reserved, process_restated};
 use crate::rules::texture::{Texture, WET_SEND_MILLI, texture};
 use crate::rules::{
-    FREE_CYCLES, MotifBase, Pattern, RuleContext, expand, ground_drone, ground_tooth,
-    sustain_layer, wrap,
+    FREE_CYCLES, MotifBase, Pattern, RuleContext, expand, ground_drone, ground_nature,
+    ground_tooth, sustain_layer, wrap,
 };
 use crate::select::{choose, light_pitch_hz, nearest_degree};
 use crate::tables::{MappingAsset, ScaleEntry};
@@ -132,20 +133,30 @@ pub fn enter_window(layer: &mut Layer, length: u64, bar: u64) -> Option<Entered>
     Some(Entered::Silent)
 }
 
+/// S6d: layers in a strings voice play at this share of their strength.
+pub const STRINGS_PREFIX: &str = "strings.";
+pub const STRINGS_STRENGTH_MILLI: u32 = 750;
+
 /// The voice of a plucked string with a buzzing bridge.
 pub const SAWARI_VOICE: &str = "pluck.sawari";
 /// The scale traditions whose plucked strings buzz on their bridges (the
 /// biwa and the shamisen, the sitar and the tanpura).
 pub const SAWARI_TRADITIONS: [&str; 2] = ["japanese", "hindustani"];
 
+/// A note buzzes when it leaps this far (1/100 cents, about a fourth) from
+/// the note before it (S6d).
+pub const SAWARI_LEAP_CENTS_X100: i64 = 48_000;
+
 /// S6b: some plucked strings whose pitch moves buzz (`pluck.sawari`), in a
 /// work whose scale comes from a tradition of buzzing bridges
 /// ([`SAWARI_TRADITIONS`]): of its plucked layers with a pitch motion, in
 /// order, the second, fourth and so on; a work with only one takes it by
-/// its seed. Returns the layers changed.
-pub fn sawari_voices(layers: &mut [Layer], seed: u64, tradition: &str) -> usize {
+/// its seed. Returns those layers (S6d: [`buzz_on_leaps`] then buzzes only
+/// their notes that leap; every note buzzed before).
+#[must_use]
+pub fn sawari_layers(layers: &[Layer], seed: u64, tradition: &str) -> Vec<usize> {
     if !SAWARI_TRADITIONS.contains(&tradition) {
-        return 0;
+        return Vec::new();
     }
     let moving: Vec<usize> = layers
         .iter()
@@ -161,18 +172,71 @@ pub fn sawari_voices(layers: &mut [Layer], seed: u64, tradition: &str) -> usize 
         })
         .map(|(index, _)| index)
         .collect();
-    let chosen: Vec<usize> = if moving.len() == 1 {
+    if moving.len() == 1 {
         moving
             .into_iter()
             .filter(|_| pick(0, seed, "onpu:sawari", 2) == 1)
             .collect()
     } else {
         moving.into_iter().skip(1).step_by(2).collect()
-    };
-    for &index in &chosen {
-        layers[index].voice_id = SAWARI_VOICE.into();
     }
-    chosen.len()
+}
+
+/// S6d (the author: the buzz comes naturally where the fingers move far,
+/// not on every note): the notes of `layer` that leap at least
+/// [`SAWARI_LEAP_CENTS_X100`] from the onset before them (the last onset of
+/// the loop before the first) go to a copy of the layer in `pluck.sawari`
+/// (same window, period, motion, gain and pan), the rest stay. Every note
+/// leaping, the layer itself buzzes. `None` when no note leaps or the
+/// layer buzzes whole.
+pub fn buzz_on_leaps(context: &RuleContext, layer: &mut Layer) -> Option<Layer> {
+    let pitch = |event: &Event| {
+        context.cents_x100(i32::from(event.degree)) + i64::from(event.detune_cents_x100)
+    };
+    let mut onsets: Vec<u64> = layer.events.iter().map(|event| event.at).collect();
+    onsets.dedup();
+    if onsets.len() < 2 {
+        return None;
+    }
+    // The pitch of each onset: its first (lowest) note.
+    let first_pitch = |at: u64| {
+        layer
+            .events
+            .iter()
+            .find(|event| event.at == at)
+            .map_or(0, pitch)
+    };
+    let leaps: Vec<bool> = layer
+        .events
+        .iter()
+        .map(|event| {
+            let place = onsets.partition_point(|&onset| onset < event.at);
+            let before = onsets[(place + onsets.len() - 1) % onsets.len()];
+            (pitch(event) - first_pitch(before)).abs() >= SAWARI_LEAP_CENTS_X100
+        })
+        .collect();
+    if !leaps.iter().any(|leap| *leap) {
+        return None;
+    }
+    if leaps.iter().all(|leap| *leap) {
+        layer.voice_id = SAWARI_VOICE.into();
+        return None;
+    }
+    let mut buzzing = layer.clone();
+    buzzing.voice_id = SAWARI_VOICE.into();
+    buzzing.events = layer
+        .events
+        .iter()
+        .zip(&leaps)
+        .filter(|(_, leap)| **leap)
+        .map(|(event, _)| event.clone())
+        .collect();
+    let mut index = 0;
+    layer.events.retain(|_| {
+        index += 1;
+        !leaps[index - 1]
+    });
+    Some(buzzing)
 }
 
 /// `form.min_layers` ④, round `round` (from 1): the figure one octave lower
@@ -836,6 +900,13 @@ pub fn onpu_from_material(
             None => skipped("connected", a, &mut diagnostics),
         }
     }
+    let own_windows: Vec<(u32, [u64; 2])> = material
+        .instructions
+        .iter()
+        .filter_map(|instruction| {
+            kept_part_of(instruction.index).map(|own| (instruction.index, windows[own]))
+        })
+        .collect();
     let fade = u32::try_from(u64::from(cycle.beat_samples) * 2).unwrap_or(u32::MAX);
     let mut layers: Vec<Layer> = Vec::new();
     let mut owners: Vec<Option<u32>> = Vec::new();
@@ -847,6 +918,15 @@ pub fn onpu_from_material(
         let mut stacked = 0;
         for mut layer in part {
             layer.window = window;
+            // S6d: the Shepard glide sounds with its instruction's own part,
+            // never alone (217025de's rose alone for 43 s).
+            if layer.origin.rule == "tech.shepard"
+                && let Some((_, own)) = own_windows
+                    .iter()
+                    .find(|(index, _)| Some(*index) == layer.origin.instruction_index)
+            {
+                layer.window = *own;
+            }
             layer.window_fade_samples = fade;
             // tech.ostinato_build: the stacked layers enter one by one,
             // four bars apart, while at least two bars of the window remain.
@@ -933,14 +1013,7 @@ pub fn onpu_from_material(
         phase_loops::slow_envelopes(&mut layers);
     }
     quick_voices(&mut layers, &mapping.quick_voice);
-    let buzzing = sawari_voices(&mut layers, seed, &scale.tradition);
-    if buzzing > 0 {
-        diagnostics.push(OnpuDiagnostic {
-            code: "pluck.sawari".into(),
-            layer: None,
-            detail: buzzing.to_string(),
-        });
-    }
+    let buzzing = sawari_layers(&layers, seed, &scale.tradition);
     // process.scraped: every layer of the instruction's own part swells
     // to each note's end (a reversed attack).
     for (layer, owner) in layers.iter_mut().zip(&owners) {
@@ -1003,6 +1076,29 @@ pub fn onpu_from_material(
         layer: None,
         detail: harmony_detail,
     });
+    // S6d: the strings sit lower (the author found 74c5804d's strings a
+    // little loud); a struck melody takes its phrases' strengths and its
+    // notes off the beat come a little late.
+    let mut shaped = 0;
+    for layer in &mut layers {
+        if layer.voice_id.starts_with(STRINGS_PREFIX) {
+            for event in &mut layer.events {
+                event.velocity_milli = ((u32::from(event.velocity_milli) * STRINGS_STRENGTH_MILLI
+                    + 500)
+                    / 1000) as u16;
+            }
+        }
+        if shape(&context, layer) | rubato(&context, layer) {
+            shaped += 1;
+        }
+    }
+    if shaped > 0 {
+        diagnostics.push(OnpuDiagnostic {
+            code: "dynamics".into(),
+            layer: None,
+            detail: shaped.to_string(),
+        });
+    }
     if !related.is_empty() {
         diagnostics.push(OnpuDiagnostic {
             code: "relations".into(),
@@ -1039,6 +1135,8 @@ pub fn onpu_from_material(
     notches.truncate(MAX_NOTCHES);
     drone.notches = notches;
     let mut all = vec![drone, ground_tooth(&context, tooth_noise_cdb)];
+    // The layers the sawari buzzes, counted in `all`.
+    let buzzing: Vec<usize> = buzzing.into_iter().map(|index| index + all.len()).collect();
     all.append(&mut layers);
 
     // form.gain_pan (a rest layer sounds nothing and is not counted).
@@ -1048,9 +1146,37 @@ pub fn onpu_from_material(
         .map(|layer| layer.window)
         .collect();
     let gain = gain_cdb(most_at_once(&windows, length));
+    // S6d: a nature sound under the ground (not counted among the layers
+    // sounding at once), and the leaps of the buzzing strings apart.
+    if all.len() < MAX_LAYERS
+        && let Some(mut nature) = ground_nature(&context, material, &mapping.nature)
+    {
+        nature.gain_cdb = (i32::from(gain) + i32::from(nature.gain_cdb)).clamp(-12_000, 0) as i16;
+        all.push(nature);
+    }
+    let mut split = 0;
+    for index in buzzing {
+        if all.len() >= MAX_LAYERS {
+            break;
+        }
+        let before = all[index].voice_id.clone();
+        if let Some(leaps) = buzz_on_leaps(&context, &mut all[index]) {
+            all.push(leaps);
+            split += 1;
+        } else if all[index].voice_id != before {
+            split += 1;
+        }
+    }
+    if split > 0 {
+        diagnostics.push(OnpuDiagnostic {
+            code: "pluck.sawari".into(),
+            layer: None,
+            detail: split.to_string(),
+        });
+    }
     for (id, layer) in all.iter_mut().enumerate() {
         layer.id = id as u16;
-        if layer.origin.rule != "ground.tooth" {
+        if layer.origin.rule != "ground.tooth" && layer.origin.rule != "ground.nature" {
             layer.gain_cdb = gain;
         }
         if let Some(index) = layer.origin.instruction_index

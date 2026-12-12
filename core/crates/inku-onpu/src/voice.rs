@@ -95,6 +95,8 @@ pub enum Engine {
     Additive {
         partials: Vec<PartialSpec>,
         chorus_cents: f64,
+        /// Each overtone's level sinks slowly by up to this share (S6d).
+        shimmer: f64,
     },
     /// Band-limited (PolyBLEP) saws or squares, detuned, through a soft
     /// saturation and a state-variable low-pass.
@@ -110,6 +112,17 @@ pub enum Engine {
         /// again with the time constant `sweep_s` (0 for none).
         sweep_octaves: f64,
         sweep_s: f64,
+        /// S6d: each oscillator's slow drift (cents), a vibrato (cents)
+        /// setting in after `vibrato_delay_s`, pink noise mixed in before
+        /// the drive, a square an octave below and a scoop into the pitch
+        /// (cents below, time constant).
+        drift_cents: f64,
+        vibrato_cents: f64,
+        vibrato_delay_s: f64,
+        noise: f32,
+        sub: f32,
+        scoop_cents: f64,
+        scoop_s: f64,
         /// The low-pass's largest output for an input in [-1, 1], at any
         /// cutoff of its sweep.
         l1: f64,
@@ -165,6 +178,13 @@ pub enum Engine {
         /// The breath's usual peak through the formants and through the
         /// high band (the loudness estimate's, see [`Strike::typical`]).
         breath_typical: f64,
+        /// S6d: the vibrato and the slow drift (cents), the singers'
+        /// entries spread over `stagger` samples, and the breath's extra
+        /// share at the onset.
+        vibrato_cents: f64,
+        drift_cents: f64,
+        stagger: u32,
+        onset_breath: f32,
         /// The three bands' largest summed output for an input in [-1, 1],
         /// at any point of the vowel's move.
         l1: f64,
@@ -175,6 +195,10 @@ pub enum Engine {
         filter: SvfCoefficients,
         /// The colour filter and the band's largest output for white noise in [-1, 1].
         l1: f64,
+        /// The noise's usual peak through the band (S6d: the loudness
+        /// estimate's, see [`Strike::typical`]; rain made of noise grains
+        /// counted at their bound left the works 7 dB quiet).
+        typical: f64,
         /// Seconds to fall 60 dB.
         decay_s: f64,
     },
@@ -188,7 +212,29 @@ pub struct ShepardVoice {
     pub width: f64,
     pub harmonics: [(f64, f64); MAX_SHEPARD_HARMONICS],
     pub harmonic_count: usize,
+    /// S6d: the formants that weight the partials (none for `None`), each
+    /// component's pitch drift (cents) and level swell (a share).
+    pub vowel: Option<[f64; 3]>,
+    pub drift_cents: f64,
+    pub tremble: f64,
 }
+
+/// The share of a partial at `hz` that a vowel's formants leave: a
+/// resonance around each formant (the widths below, the formant gains),
+/// at least [`VOWEL_FLOOR`], at most 1.
+#[must_use]
+pub fn vowel_weight(formants: &[f64; 3], hz: f64) -> f64 {
+    let mut sum = 0.0;
+    for band in 0..3 {
+        let distance = (hz - formants[band]) / VOWEL_WIDTH_HZ[band];
+        sum += FORMANT_GAIN[band] / (1.0 + distance * distance);
+    }
+    VOWEL_FLOOR + (1.0 - VOWEL_FLOOR) * sum.min(1.0)
+}
+
+/// The widths (Hz) of the resonances of [`vowel_weight`] and its floor.
+const VOWEL_WIDTH_HZ: [f64; 3] = [220.0, 260.0, 360.0];
+pub const VOWEL_FLOOR: f64 = 0.12;
 
 /// Harmonics a Shepard component may have.
 pub const MAX_SHEPARD_HARMONICS: usize = 6;
@@ -228,6 +274,8 @@ pub struct PreparedVoice {
     pub shepard: Option<ShepardVoice>,
     /// The measured level as a power factor (`10^(level_cdb / 1000)`).
     pub level: f64,
+    /// The share sent to the reverb (S6d).
+    pub reverb: f32,
 }
 
 /// The largest absolute value of a linear filter's response to an input in
@@ -268,14 +316,26 @@ impl PreparedVoice {
                 ..
             } => 1.0 + f64::from(strike.level) * strike.l1,
             Engine::Fm { strike: None, .. } => 1.0,
-            Engine::Subtractive { l1, .. } => BLEP_PEAK * l1,
+            Engine::Subtractive {
+                l1, drive, noise, ..
+            } => {
+                // The drive's tanh holds its input within 1/tanh(drive).
+                let input = if *drive > 1.0 {
+                    BLEP_PEAK.max(1.0 / libm::tanh(f64::from(*drive)))
+                } else {
+                    BLEP_PEAK + f64::from(*noise) * pink_l1()
+                };
+                input * l1
+            }
             Engine::Formant {
                 l1,
                 breath,
                 breath_l1,
+                onset_breath,
                 ..
             } => {
-                (BLEP_PEAK + f64::from(*breath)) * l1
+                let breath = breath * (1.0 + onset_breath);
+                (BLEP_PEAK + f64::from(breath)) * l1
                     + f64::from(BREATH_HIGH_SHARE * breath) * breath_l1
             }
             Engine::Noise { l1, .. } => *l1,
@@ -292,12 +352,16 @@ impl PreparedVoice {
             // The pick is apart ([`Self::pick_burst`]); the scrape sounds
             // only while the pitch moves.
             Engine::Karplus { .. } => 1.0,
+            Engine::Subtractive {
+                l1, drive, noise, ..
+            } if *drive <= 1.0 => (BLEP_PEAK + f64::from(*noise) * pink_typical()) * l1,
             Engine::Formant {
                 l1,
                 breath,
                 breath_typical,
                 ..
             } => BLEP_PEAK * l1 + f64::from(*breath) * breath_typical,
+            Engine::Noise { typical, .. } => *typical,
             _ => self.peak(),
         }
     }
@@ -473,6 +537,7 @@ impl PreparedVoice {
                     })
                     .collect(),
                 chorus_cents: int("chorus_cents_x100") as f64 / 100.0,
+                shimmer: int("shimmer_milli") as f64 / 1000.0,
             },
             VoiceAlgorithm::Subtractive => {
                 let q = 0.6 + 0.6 * int("resonance_milli") as f64 / 1000.0;
@@ -499,6 +564,13 @@ impl PreparedVoice {
                     drive: 1.0 + int("drive_milli") as f32 / 1000.0,
                     sweep_octaves,
                     sweep_s: int("sweep_ms") as f64 / 1000.0,
+                    drift_cents: int("drift_cents_x100") as f64 / 100.0,
+                    vibrato_cents: int("vibrato_cents_x100") as f64 / 100.0,
+                    vibrato_delay_s: int("vibrato_delay_ms") as f64 / 1000.0,
+                    noise: int("noise_milli") as f32 / 1000.0,
+                    sub: int("sub_milli") as f32 / 1000.0,
+                    scoop_cents: int("scoop_cents_x100") as f64 / 100.0,
+                    scoop_s: int("scoop_ms") as f64 / 1000.0,
                     l1,
                 }
             }
@@ -620,6 +692,10 @@ impl PreparedVoice {
                     breath_l1: colored_band_l1(NoiseColor::Pink, &breath_band),
                     breath_typical: through_formants + f64::from(BREATH_HIGH_SHARE) * high,
                     breath_band,
+                    vibrato_cents: int("vibrato_cents_x100") as f64 / 100.0,
+                    drift_cents: int("drift_cents_x100") as f64 / 100.0,
+                    stagger: ms_to_samples(int("stagger_ms") as u32),
+                    onset_breath: int("onset_breath_milli") as f32 / 1000.0,
                     l1,
                 }
             }
@@ -634,6 +710,7 @@ impl PreparedVoice {
                 Engine::Noise {
                     color,
                     l1: colored_band_l1(color, &filter),
+                    typical: colored_band_typical(color, |band, x| band.band(&filter, x)),
                     filter,
                     decay_s: int("decay_ms") as f64 / 1000.0,
                 }
@@ -662,6 +739,12 @@ impl PreparedVoice {
                     width,
                     harmonics,
                     harmonic_count,
+                    vowel: VOWELS
+                        .iter()
+                        .find(|(id, _)| *id == name("vowel"))
+                        .map(|(_, formants)| *formants),
+                    drift_cents: int("drift_cents_x100") as f64 / 100.0,
+                    tremble: int("tremble_milli") as f64 / 1000.0,
                 });
                 // As notes: the octaves around the note under the bell.
                 let low = -(i64::from(octaves) / 2);
@@ -679,6 +762,7 @@ impl PreparedVoice {
                         .filter(|partial| partial.ratio >= 0.001)
                         .collect(),
                     chorus_cents: 0.0,
+                    shimmer: 0.0,
                 }
             }
         };
@@ -702,6 +786,7 @@ impl PreparedVoice {
             register_cents: patch.register_cents,
             shepard,
             level: libm::pow(10.0, f64::from(patch.level_cdb) / 1000.0),
+            reverb: patch.reverb_milli.unwrap_or(1000) as f32 / 1000.0,
         };
         voice.envelope = envelope_samples(&patch.envelope, &voice);
         Ok(voice)
@@ -745,6 +830,19 @@ pub fn colored_band_typical(
         square += y * y;
     }
     4.0 * libm::sqrt(square / 3.0)
+}
+
+/// The largest output of pink noise (white in [-1, 1] through the colour
+/// filter alone), and its usual peak (four times its RMS).
+#[must_use]
+pub fn pink_l1() -> f64 {
+    let mut colour = ColorFilter::default();
+    impulse_l1(65_536, |x| colour.tick(NoiseColor::Pink, x))
+}
+
+#[must_use]
+pub fn pink_typical() -> f64 {
+    colored_band_typical(NoiseColor::Pink, |_, x| x)
 }
 
 /// The largest output of coloured noise through a band, for white noise in [-1, 1].
@@ -928,5 +1026,29 @@ impl Envelope {
             }
         }
         level
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// S6d: a vowel's weight is highest at its formants, never above 1 and
+    /// never below its floor, so a Shepard glide through it stays within
+    /// its bound and no partial vanishes.
+    #[test]
+    fn a_vowel_weights_the_partials_by_its_formants() {
+        let a = VOWELS[0].1;
+        let weights: Vec<f64> = (1..=80)
+            .map(|step| vowel_weight(&a, 50.0 * f64::from(step)))
+            .collect();
+        assert!(
+            weights
+                .iter()
+                .all(|weight| (VOWEL_FLOOR..=1.0).contains(weight))
+        );
+        assert!(vowel_weight(&a, a[0]) > 0.9);
+        assert!(vowel_weight(&a, 1800.0) < 0.5 * vowel_weight(&a, a[1]));
+        assert!(vowel_weight(&a, 4000.0) < 0.2);
     }
 }

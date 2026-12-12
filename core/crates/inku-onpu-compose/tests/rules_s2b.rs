@@ -176,7 +176,9 @@ fn t_map_2_one_field_moves_only_its_own_quantity() {
             "rhythm",
             "rhythm_spacing",
             json!("syncopated"),
-            &["events.at", "events.dur"],
+            // The onsets move, and with them a plucked melody's phrases
+            // and its strengths (S6d).
+            &["events.at", "events.dur", "events.velocity_milli"],
         ),
         (
             "variation",
@@ -277,6 +279,8 @@ fn t_map_2_ground_moves_the_space() {
             .filter(|layer| {
                 !layer.origin.rule.starts_with("tech.")
                     && !layer.origin.rule.starts_with("form.min_layers")
+                    // The ground's nature sound follows the ground (S6d).
+                    && layer.origin.rule != "ground.nature"
             })
             .map(|layer| {
                 (

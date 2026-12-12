@@ -1,7 +1,7 @@
 //! S3b: every voice of the table sounds by its own method within the
 //! loudness bound, and the S3b features do what they say (the held drone
 //! follows a key change, a reversed attack swells, a notch cuts, a plucked
-//! string takes a pitch motion).
+//! string takes a pitch motion), and so do S6b's and S6d's.
 
 mod common;
 
@@ -87,12 +87,13 @@ fn sine_table() -> VoicesAsset {
         id: "test.sine".into(),
         algorithm: VoiceAlgorithm::Additive,
         params: serde_json::from_value(json!({
-            "partials": [[1000, 1000, 0]], "chorus_cents_x100": 0
+            "partials": [[1000, 1000, 0]], "chorus_cents_x100": 0, "shimmer_milli": 0
         }))
         .unwrap(),
         envelope: serde_json::from_value(json!({ "attack_ms": 30, "release_ms": 100 })).unwrap(),
         register_cents: None,
         level_cdb: 0,
+        reverb_milli: None,
         note: "test".into(),
     });
     table
@@ -278,6 +279,33 @@ fn the_braam_opens_and_closes() {
 fn a_voice_breathes_and_moves_its_vowel() {
     let mut value = solo("formant.solo");
     value.space.reverb_send_milli = 0;
+    // S6d's vibrato, drift, entries and onset breath held still, so only
+    // the vowel and the breath move the brightness.
+    let steady = |mut table: VoicesAsset, name: &str, value: i64| {
+        let patch = table
+            .voices
+            .iter_mut()
+            .find(|patch| patch.id == "formant.solo")
+            .unwrap();
+        for key in [
+            "vibrato_cents_x100",
+            "drift_cents_x100",
+            "stagger_ms",
+            "onset_breath_milli",
+        ] {
+            patch.params.insert(key.into(), json!(0));
+        }
+        patch.params.insert(name.into(), json!(value));
+        table
+    };
+    let vowel_cycles = voices_asset()
+        .voices
+        .iter()
+        .find(|patch| patch.id == "formant.solo")
+        .unwrap()
+        .params["vowel_cycles"]
+        .as_i64()
+        .unwrap();
     value.layers[0].events = vec![event(0, value.cycle.length_samples - 48_000, 2)];
     let frames = value.cycle.length_samples as usize - 48_000;
     let play = |table: &VoicesAsset| {
@@ -287,8 +315,12 @@ fn a_voice_breathes_and_moves_its_vowel() {
             4800,
         )
     };
-    let breathing = play(voices_asset());
-    let breathless = play(&with_parameter("formant.solo", "breath_milli", 0));
+    let breathing = play(&steady(
+        voices_asset().clone(),
+        "vowel_cycles",
+        vowel_cycles,
+    ));
+    let breathless = play(&steady(voices_asset().clone(), "breath_milli", 0));
     let second = |pcm: &[f32], at: usize| brightness(&pcm[2 * at * 48_000..2 * (at + 1) * 48_000]);
     assert!(second(&breathing, 2) > second(&breathless, 2));
     // Five turns of the vowel in the 12-second loop: the brightness of each
@@ -297,8 +329,59 @@ fn a_voice_breathes_and_moves_its_vowel() {
         let values: Vec<f64> = (1..10).map(|at| second(pcm, at)).collect();
         values.iter().cloned().fold(0.0, f64::max) / values.iter().cloned().fold(f64::MAX, f64::min)
     };
-    let still = play(&with_parameter("formant.solo", "vowel_cycles", 0));
+    let still = play(&steady(voices_asset().clone(), "vowel_cycles", 0));
     assert!(
         spread(&breathless) > 1.1 * spread(&still) || spread(&breathing) > 1.1 * spread(&still)
     );
+}
+
+/// S6d: the strings' vibrato sets in after its delay (450 ms): before it the
+/// note is the same as without vibrato to the bit, after it it is not.
+#[test]
+fn the_strings_vibrato_sets_in_late() {
+    let mut value = solo("strings.ensemble");
+    value.layers[0].events = vec![event(0, 2 * 48_000, 2)];
+    let play = |table: &VoicesAsset| {
+        render(
+            &mut Synth::with_voices(&value, table).unwrap(),
+            96_000,
+            4800,
+        )
+    };
+    let singing = play(voices_asset());
+    let flat = play(&with_parameter("strings.ensemble", "vibrato_cents_x100", 0));
+    let early = 2 * 20_000;
+    assert_eq!(singing[..early], flat[..early]);
+    let late = 2 * 40_000..2 * 96_000;
+    let difference: Vec<f32> = singing[late.clone()]
+        .iter()
+        .zip(&flat[late.clone()])
+        .map(|(a, b)| a - b)
+        .collect();
+    assert!(rms(&difference) > 0.05 * rms(&flat[late]));
+}
+
+/// S6d: a choir's singers enter one after another (`stagger_ms`): its first
+/// 60 ms are softer than when they all enter at once, and once all have
+/// entered the two are about as loud.
+#[test]
+fn the_singers_enter_one_after_another() {
+    let mut value = solo("formant.choir");
+    value.space.reverb_send_milli = 0;
+    value.layers[0].events = vec![event(0, 2 * 48_000, 2)];
+    let play = |table: &VoicesAsset| {
+        render(
+            &mut Synth::with_voices(&value, table).unwrap(),
+            96_000,
+            4800,
+        )
+    };
+    let staggered = play(voices_asset());
+    let together = play(&with_parameter("formant.choir", "stagger_ms", 0));
+    let head = 2 * 1200..2 * 2880;
+    let ratio = rms(&staggered[head.clone()]) / rms(&together[head]);
+    assert!(ratio < 0.7, "{ratio}");
+    let held = 2 * 48_000..2 * 96_000;
+    let ratio = rms(&staggered[held.clone()]) / rms(&together[held]);
+    assert!((0.8..1.25).contains(&ratio), "{ratio}");
 }

@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "12447832ba630f5759976d657ee9173f275004d9a3b6bae6986e1fc3af7d5e9c";
+    "b7addf82c6743ee4fd7b517007a31a2939d1135e228b0bbb6af32a5d3007f95c";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -54,6 +54,11 @@ pub struct VoicePatch {
     /// string, far below its peak bound) counts as quiet. A test measures
     /// every voice again; change a voice's sound and measure it again.
     pub level_cdb: i32,
+    /// The share of the voice sent to the reverb, 1/1000 of the ground's
+    /// send (S6d; 1000 when left out): the plucked strings, keys and voices
+    /// ring longer, the ground and the growl stay drier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reverb_milli: Option<u32>,
     pub note: String,
 }
 
@@ -133,6 +138,9 @@ impl VoiceAlgorithm {
                     Rows(1, 16, &[(1, 32_000), (0, 1000), (-20_000, 20_000)]),
                 ),
                 ("chorus_cents_x100", Integer(0, 5000)),
+                // Each overtone's level swells and sinks slowly by up to
+                // this share (S6d: a held drone sounded like a hearing test).
+                ("shimmer_milli", Integer(0, 1000)),
             ],
             Self::Subtractive => &[
                 ("waveform", Choice(&["saw", "square"])),
@@ -145,6 +153,17 @@ impl VoiceAlgorithm {
                 // again with this time constant (S6b: a braam's sweep).
                 ("sweep_cents_x100", Integer(0, 600_000)),
                 ("sweep_ms", Integer(0, 20_000)),
+                // S6d: each oscillator's slow drift; a vibrato that sets in
+                // after a delay; pink noise under the drive and the filter
+                // (a bow, an analogue hiss); a square an octave below; the
+                // pitch rising into the note from below (a scoop).
+                ("drift_cents_x100", Integer(0, 5000)),
+                ("vibrato_cents_x100", Integer(0, 5000)),
+                ("vibrato_delay_ms", Integer(0, 20_000)),
+                ("noise_milli", Integer(0, 1000)),
+                ("sub_milli", Integer(0, 1000)),
+                ("scoop_cents_x100", Integer(0, 120_000)),
+                ("scoop_ms", Integer(0, 5000)),
             ],
             Self::Fm2 => &[
                 ("ratio_milli", Integer(1, 32_000)),
@@ -180,6 +199,13 @@ impl VoiceAlgorithm {
                 ("voices", Integer(1, 16)),
                 ("spread_cents_x100", Integer(0, 5000)),
                 ("breath_milli", Integer(0, 1000)),
+                // S6d: an irregular vibrato, each singer's slow drift, the
+                // singers entering one after another and a breath at the
+                // onset (this many thousandths more breath, dying in 0.12 s).
+                ("vibrato_cents_x100", Integer(0, 5000)),
+                ("drift_cents_x100", Integer(0, 5000)),
+                ("stagger_ms", Integer(0, 2000)),
+                ("onset_breath_milli", Integer(0, 5000)),
             ],
             // Coloured noise only: white noise tires the ear (S5).
             Self::Noise => &[
@@ -199,6 +225,11 @@ impl VoiceAlgorithm {
                 ("octaves", Integer(1, 10)),
                 ("weight_width_octave_x100", Integer(50, 1000)),
                 ("harmonics", Rows(1, 6, &[(1, 16), (0, 1000)])),
+                // S6d: the partials weighted by a vowel's formants, each
+                // component's pitch and level moving slowly on its own.
+                ("vowel", Choice(&["none", "a", "i", "u", "e", "o"])),
+                ("drift_cents_x100", Integer(0, 5000)),
+                ("tremble_milli", Integer(0, 900)),
             ],
         }
     }
@@ -228,6 +259,9 @@ impl VoicePatch {
             || envelope.release_ms.is_some_and(|ms| ms > 60_000)
         {
             return Err(format!("{}: envelope out of range", self.id));
+        }
+        if self.reverb_milli.is_some_and(|milli| milli > 3000) {
+            return Err(format!("{}: reverb send out of range", self.id));
         }
         if !(-9000..=1000).contains(&self.level_cdb) {
             return Err(format!("{}: level out of range", self.id));

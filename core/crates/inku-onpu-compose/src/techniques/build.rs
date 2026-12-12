@@ -5,8 +5,9 @@
 //! low drums (`tech.drums`).
 
 use inku_onpu::{Event, Layer, LayerRole, Procedural};
+use inku_score::math::DetFloat;
 
-use crate::digest::pick;
+use crate::digest::{hash01, pick};
 use crate::material::MaterialInstruction;
 use crate::rules::motif::euclid;
 use crate::rules::{MotifBase, Note, Pattern, RuleContext, origin};
@@ -153,13 +154,22 @@ pub fn pedal_chords(context: &RuleContext, base: &MotifBase, harmony: &str) -> P
     )
 }
 
-/// `tech.shepard`: the endless glide, k octaves a loop. Procedural: the
+/// The Shepard glide's bell is loudest between these (Hz), drawn by the
+/// seed: below the melodies' band (S6d: 217025de's glide sang at 830 Hz,
+/// among the melodies; 0e639200's, which the author found blended in, at
+/// 554 Hz).
+pub const SHEPARD_CENTER_HZ: (f64, f64) = (400.0, 566.0);
+
+/// `tech.shepard`: the endless glide, an octave a loop. Procedural: the
 /// synthesizer computes its phase from the loop position (PLAN §6.2 rule 3);
-/// it sounds from S3b on. Each work varies it by its seed (S6b; before, every
-/// glide was the same rise of sines, an octave in three minutes): its voice
-/// (one of `voices`, tones with harmonics), k from 1 to 3, a fall in one
-/// work of three, four to seven octaves from two or one octave below the
-/// tonic, and where its bell is loudest.
+/// it sounds from S3b on. Each work varies it by its seed (S6b): its voice
+/// (one of `voices`, tones with harmonics), four to seven octaves from two
+/// or one octave below the tonic, and where its bell is loudest. S6d (the
+/// author heard 217025de's glide as a fifties thriller's organ, 0e639200's
+/// as blending in): every glide moves an octave a loop, as slow as a glide
+/// can and still close at the seam (1 to 3 before); it rises in one work of
+/// three and falls in the others (rising in two of three before), and its
+/// bell sits at [`SHEPARD_CENTER_HZ`].
 #[must_use]
 pub fn shepard(
     instruction: &MaterialInstruction,
@@ -167,9 +177,16 @@ pub fn shepard(
     voices: &[String],
     seed: u64,
 ) -> Layer {
-    let cycles = 1 + pick(1, seed, "onpu:shepard.rate", 3) as u32;
+    let cycles = 1;
     let octaves = 4 + pick(3, seed, "onpu:shepard.octaves", 4) as u8;
     let below = 1 + pick(4, seed, "onpu:shepard.base", 2) as u32;
+    let base_millihz = tonic_millihz >> below;
+    let (low, high) = SHEPARD_CENTER_HZ;
+    let target = low * (high / low).dpowf(hash01(5, seed, "onpu:shepard.center"));
+    let center = (target * 1000.0 / f64::from(base_millihz.max(1))).dln() / std::f64::consts::LN_2;
+    let center_octave_x100 = (100.0 * center)
+        .round()
+        .clamp(50.0, 100.0 * f64::from(octaves) - 50.0) as i16;
     Layer {
         id: 0,
         origin: origin(Some(instruction), "tech.shepard"),
@@ -185,13 +202,11 @@ pub fn shepard(
         events: Vec::new(),
         motion: None,
         procedural: Some(Procedural::Shepard {
-            rising: pick(2, seed, "onpu:shepard.fall", 3) != 0,
+            rising: pick(2, seed, "onpu:shepard.fall", 3) == 2,
             octaves,
             cycles_per_loop: cycles,
-            // The tonic, or up to half an octave around it.
-            center_octave_x100: (100 * below + 50 * pick(5, seed, "onpu:shepard.center", 3) as u32)
-                .saturating_sub(50) as i16,
-            base_millihz: tonic_millihz >> below,
+            center_octave_x100,
+            base_millihz,
         }),
         reverse_attack: false,
         notches: Vec::new(),
@@ -220,14 +235,18 @@ pub fn braam(instruction: &MaterialInstruction) -> Layer {
     }
 }
 
-/// The bars from one braam to the next (S6b: before, one braam, and a
-/// second in the middle of a window of 16 bars or more).
-pub const BRAAM_EVERY_BARS: u64 = 8;
+/// The bars from one braam to the next (S6b: 8, before one braam and a
+/// second in the middle of a window of 16 bars or more; S6d: 12, the
+/// author found it could be held back more), the bars each lasts at most,
+/// and its strength (a share of the instruction's intensity).
+pub const BRAAM_EVERY_BARS: u64 = 12;
+pub const BRAAM_BARS: u64 = 3;
+pub const BRAAM_STRENGTH: f64 = 0.6;
 
 /// The braam's notes: a bar after its window opens (past the fade) and then
-/// every [`BRAAM_EVERY_BARS`]; each up to four bars long, two octaves below
-/// the centre, at 0.9 of the instruction's intensity (S6b: 0.45; the author
-/// wanted it far more extreme).
+/// every [`BRAAM_EVERY_BARS`]; each up to [`BRAAM_BARS`] long, two octaves
+/// below the centre, at [`BRAAM_STRENGTH`] of the instruction's intensity
+/// (S6b: 0.9 every 8 bars for 4; it took 74% of 6f80d218's energy).
 pub fn place_braam(context: &RuleContext, base: &MotifBase, layer: &mut Layer) {
     let bar = context.bar_samples();
     let [enter, leave] = layer.window;
@@ -237,13 +256,13 @@ pub fn place_braam(context: &RuleContext, base: &MotifBase, layer: &mut Layer) {
         .map(|index| first + index * BRAAM_EVERY_BARS * bar)
         .take_while(|&at| at < leave)
         .collect();
-    let velocity = (f64::from(base.intensity_milli) * 0.9).round() as u16;
+    let velocity = (f64::from(base.intensity_milli) * BRAAM_STRENGTH).round() as u16;
     layer.events = heads
         .into_iter()
         .filter(|&at| at < leave)
         .map(|at| Event {
             at,
-            dur: (4 * bar).min(leave - at).max(1),
+            dur: (BRAAM_BARS * bar).min(leave - at).max(1),
             degree: (base.center - 2 * context.degrees) as i16,
             detune_cents_x100: 0,
             velocity_milli: velocity.min(1000),

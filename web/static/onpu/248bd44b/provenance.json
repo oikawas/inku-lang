@@ -1,5 +1,5 @@
 {
-  "source_sha256": "06a666fe07897c3927353585b5726365cca90c344d7bae737ce88aa5dc206e1c",
+  "source_sha256": "248bd44beb629934c11bf054c42ae543369064b96cf0dee0cdafd95ce870ec20",
   "source_files": 50,
   "source_paths": [
     "core/crates/inku-onpu",
@@ -27,12 +27,12 @@
   "toolchain": "1.99.1",
   "schema": "inku.onpu.v1",
   "engine_version": 0,
-  "voices_asset_sha256": "12447832ba630f5759976d657ee9173f275004d9a3b6bae6986e1fc3af7d5e9c",
+  "voices_asset_sha256": "b7addf82c6743ee4fd7b517007a31a2939d1135e228b0bbb6af32a5d3007f95c",
   "sample_rate": 48000,
-  "wasm_bytes": 448863,
-  "wasm_bytes_before_name_removal": 517009,
+  "wasm_bytes": 473901,
+  "wasm_bytes_before_name_removal": 542507,
   "files": {
-    "inku_onpu.wasm": "bd76a6ed2d7dd560b0d06e9316b22fe2695d4f2aaeef5a723aa64eaf1a6e7332",
+    "inku_onpu.wasm": "07387ae877c0d638c1fcfaac1ff1f1912ef6172f9e9bd8efcac5648d37b60661",
     "onpu-worker.js": "f8fe060d964920018e7504dcb9d370c7b5fa89fbe285a84bf0513501d146fe22",
     "THIRD_PARTY_NOTICES.txt": "0ccfb949c711188bb14823d4a316d943181236c14eb745303cae0b6ab247d245"
   }

@@ -236,6 +236,10 @@ pub fn score_version() -> String {
     inku_app_logic::score_version()
 }
 #[uniffi::export]
+pub fn onpu_engine_version() -> String {
+    inku_app_logic::onpu_engine_version()
+}
+#[uniffi::export]
 pub fn canvas_registry() -> String {
     inku_app_logic::canvas_registry()
 }

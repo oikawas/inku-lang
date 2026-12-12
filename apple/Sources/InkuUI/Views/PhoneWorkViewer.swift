@@ -210,7 +210,7 @@ struct PhoneWorkViewer: View {
     /// 2026-12-09 A2: the items and their order are `PhoneViewerMenuItem.items`.
     @ViewBuilder private var menu: some View {
         ForEach(PhoneViewerMenuItem.items(instructions: work.ddl, inTrash: isTrash,
-                                        showsOnpu: model.developerModeEnabled && workspace != nil), id: \.self) { item in menuItem(item) }
+                                        showsOnpu: workspace != nil), id: \.self) { item in menuItem(item) }
     }
 
     @ViewBuilder private func menuItem(_ item: PhoneViewerMenuItem) -> some View {

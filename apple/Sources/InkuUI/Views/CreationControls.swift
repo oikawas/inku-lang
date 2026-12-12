@@ -157,7 +157,7 @@ struct CreationCanvasControls: View {
         }.fixedSize()
     }
 
-    private var showsListen: Bool { model.developerModeEnabled && model.display.visible("work_tools") }
+    private var showsListen: Bool { model.display.visible("work_tools") }
 
     @ViewBuilder private func workActions(inMenu: Bool) -> some View {
         if saved, model.display.visible("detail_status"), let id = work?.id, !id.isEmpty {

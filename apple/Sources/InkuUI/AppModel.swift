@@ -384,7 +384,7 @@ public final class AppModel {
     }
 
     func savedOnpu(workID: String) async throws -> Data {
-        guard developerModeEnabled, !isBusy, let host else { throw HostError("onpu_unavailable") }
+        guard !isBusy, let host else { throw HostError("onpu_unavailable") }
         return try await host.onpu(workID: workID, drawingLimits: settings.drawingLimits)
     }
 

@@ -1,10 +1,10 @@
 ## Developer mode
 
-Press Build seven times in Settings to reveal the developer mode switch. The switch is stored on the device and remains visible while developer mode is enabled. Either the `INKU_DEVELOPER_MODE` environment variable or the switch enables developer mode. The switch cannot be changed while the environment variable enables it. Changes take effect without restarting, and turning developer mode off stops Onpu playback. The provider capture preference is retained but does not capture while developer mode is off.
+Press Build seven times in Settings to reveal the developer mode switch. The switch is stored on the device and remains visible while developer mode is enabled. Either the `INKU_DEVELOPER_MODE` environment variable or the switch enables developer mode. The switch cannot be changed while the environment variable enables it. Changes take effect without restarting. The provider capture preference is retained but does not capture while developer mode is off.
 
-## Onpu for saved works (developer mode)
+## Onpu for saved works
 
-Listen appears in the work controls in developer mode. The shared core makes the Onpu from the saved Score, DDL, and redraw settings. Playback can only start for a saved work outside the trash and while no drawing is in progress. Use the canvas work controls on Mac and iPad or the work viewer and Making menus on iPhone. The Mac Work menu also has Listen, with no keyboard shortcut.
+Listen appears in the work controls without developer mode. The shared core makes the Onpu from the saved Score, DDL, and redraw settings. Playback can only start for a saved work outside the trash and while no drawing is in progress. Use the canvas work controls on Mac and iPad or the work viewer and Making menus on iPhone. The Mac Work menu also has Listen, with no keyboard shortcut. About Inku displays the Onpu engine version of the app's own core.
 
 The synthesizer produces 48 kHz stereo and AVAudioEngine converts it to the output device's rate. Playback fades in over two seconds and fades out when stopped with the button. Switching works, backgrounding the app, audio interruptions, and output route or engine configuration changes stop playback immediately without resuming automatically. On iOS, playback sounds in silent mode.
 

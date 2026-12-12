@@ -8,10 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture and Onpu playback.
+- macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
+
+- macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
 
 - Android: tap Build seven times in settings to reveal the Developer mode switch. Listen is available for saved works on the creation screen and in the full-screen viewer, including public release builds. Onpu (engine 1) is made from the work's drawing conditions and played at media volume; the information screen shows the device's sound engine version. Manual stop fades out; playback stops when the app goes to the background or loses audio focus.
-- macOS, iPad, and iPhone: in developer mode, choose Listen to make and play the Onpu of a saved work. Playback stops when you switch works or the app goes into the background.
+- macOS, iPad, and iPhone: choose Listen to make and play the Onpu of a saved work. Playback stops when you switch works or the app goes into the background.
 
 - Android: Refresh in the library generates thumbnails in the background, and a contact sheet loads only the first 24 works it can display. Emptying the trash applies to the works included in the confirmation and skips any that have since been restored. Database restore prepares the replacement first and keeps the original database if copying or replacing it fails.
 - macOS, iPad and iPhone: the library's "By description" view and the reading of each work's action state (its menu's eligibility and description lock) on a new page are lighter: they read only the fields they use from each saved context and work (the description's DDL; the authority and whether it holds an image DDL; the work's DDL, its source and lineage node), not the whole context and work with its drawing and score. A saved context that cannot be read now leaves only that work without a composition record, where it could fail the whole page.

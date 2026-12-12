@@ -159,9 +159,6 @@ public struct ContentView: View {
             batchWorkspace.showHistory()
             Task { await history.locate(app: model) }
         }
-        .onChange(of: model.developerModeEnabled) { _, enabled in
-            ui.developerModeChanged(enabled: enabled)
-        }
         .onChange(of: automation.running) { _, running in
             if running && automation.mode == "batch" { batchWorkspace.followLatest() }
         }
@@ -532,7 +529,7 @@ public struct ContentView: View {
     }
     private var hasSavedWork: Bool { (ui.libraryOpen || workTarget?.id != model.previewWork?.id) && workTarget?.trashed == false }
     private var onpuVisibleWorkID: String? {
-        guard model.developerModeEnabled, !ui.settingsOpen, !presentation, dialog == nil else { return nil }
+        guard !ui.settingsOpen, !presentation, dialog == nil else { return nil }
         if ui.libraryOpen {
             return libraryPreview.work.flatMap { $0.trashed ? nil : $0.id }
         }
@@ -564,7 +561,7 @@ public struct ContentView: View {
         if !ui.onpuStopping && (listening || (canUseWork && canReadWork && onpuVisibleWorkID != nil)) {
             enabled.insert(.listen)
         }
-        return InkuCommandContext(enabledActions: enabled, showsOnpu: model.developerModeEnabled,
+        return InkuCommandContext(enabledActions: enabled, showsOnpu: true,
                                   onpuPlaying: listening, perform: performCommand)
     }
     private func performCommand(_ action: InkuCommandAction) {

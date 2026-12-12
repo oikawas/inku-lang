@@ -48,6 +48,10 @@ enum CoreCheck {
             var expected = try Data(contentsOf: onpu.appendingPathComponent(name + ".json"))
             // Fixtures add a terminating newline. The Server response is the JSON bytes alone.
             if expected.last == 10 { expected.removeLast() }
+            guard let fixtureVersion = try object(expected)["engine_version"] as? Int,
+                  String(fixtureVersion) == InkuCore.onpuEngineVersion else {
+                throw CheckFailure(reason: "\(name) engine version differs from the linked core")
+            }
             let composed = InkuCore.onpuFromWork(try Data(contentsOf: input))
             if composed != expected {
                 let got = try object(composed)["provenance"] as? [String: Any]

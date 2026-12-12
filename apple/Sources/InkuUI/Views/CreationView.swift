@@ -642,7 +642,7 @@ struct CreationView: View {
     @ViewBuilder private var phoneWorkMenu: some View {
         if let work = workspaceWork {
             Section {
-                if model.developerModeEnabled && display.visible("work_tools") {
+                if display.visible("work_tools") {
                     OnpuListenButton(model: model, ui: ui, work: work, saved: hasSavedWorkspaceWork,
                                      disabled: controlsDisabled || browsingDisabled, inMenu: true)
                 }

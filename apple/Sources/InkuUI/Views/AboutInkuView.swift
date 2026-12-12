@@ -28,6 +28,8 @@ struct AboutInkuView: View {
     @State private var showsLicenses = false
     @Environment(\.inkuPhoneLayout) private var phone
 
+    static var onpuVersionRow: (title: String, value: String) { ("Onpu engine ver.", InkuCore.onpuEngineVersion) }
+
     private static let bindingReport: [String: String] = {
         (try? JSONSerialization.jsonObject(with: Data(InkuCore.versionReport.utf8)) as? [String: String]) ?? [:]
     }()
@@ -132,6 +134,9 @@ struct AboutInkuView: View {
         // +page.svelte:3490 (0bf463cd6): the Score version the linked core reads and writes.
         versionRow("Score ver.", value: InkuCore.scoreVersion, hint: copy.text("appInfoHintScoreVersion"))
         versionRow("Render engine ver.", value: reference.versions["renderEngine"], hint: copy.text("appInfoHintRenderEngine"))
+        versionRow(Self.onpuVersionRow.title, value: Self.onpuVersionRow.value,
+                   hint: model.display.label("音譜を作り鳴らす音のengineの、いま動いている版。上がると、同じ作品の音が変わることがある。",
+                                             "The version of the sound engine that makes and plays Onpu, as it runs now. When it rises, the same work may sound different."))
         versionRow("Binding protocol ver.", value: Self.bindingReport["protocol_version"], hint: copy.text("appInfoHintBindingProtocol"))
     }
 

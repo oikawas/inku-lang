@@ -29,7 +29,11 @@ final class OnpuPlaybackTests: XCTestCase {
                                  renderSeed: seed, instructionLangResolved: input["language"].string, lineageNodeID: id)
             try await database.save(work, node: LineageNode(id: id, historyID: id, at: 1))
             let bytes = try await host.onpu(workID: id, drawingLimits: nil)
-            let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            let json = try XCTUnwrap(String(data: bytes, encoding: .utf8))
+            XCTAssertTrue(json.contains("\"engine_version\":1"), id)
+            // Only the engine version changed from the previously checked Server bytes.
+            let oldVersion = Data(json.replacingOccurrences(of: "\"engine_version\":1", with: "\"engine_version\":0").utf8)
+            let hash = SHA256.hash(data: oldVersion).map { String(format: "%02x", $0) }.joined()
             XCTAssertEqual(hash, expected, id)
         }
     }
@@ -89,16 +93,41 @@ final class OnpuPlaybackTests: XCTestCase {
         XCTAssertFalse(PhoneViewerMenuItem.libraryItems(instructions: "x").contains(.listen))
     }
 
-    func testDisablingDeveloperModeStopsPlaybackAndHidesListen() async {
+    func testSavedWorkCanPlayWithoutDeveloperMode() async throws {
+        guard !ProviderObservationPolicy.environmentEnabled else { throw XCTSkip("Requires environment mode off") }
+        let defaults = UserDefaults.standard
+        let key = ProviderObservationPolicy.developerModeKey
+        let previous = defaults.object(forKey: key)
+        defer {
+            if let previous { defaults.set(previous, forKey: key) } else { defaults.removeObject(forKey: key) }
+        }
+        defaults.set(false, forKey: key)
+        let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let input = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-onpu-compose/tests/fixtures/works/w01_black_pen_circles.json")))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let dbURL = folder.appendingPathComponent("works.sqlite")
+        let database = try InkuDatabase(url: dbURL)
+        let work = SavedWork(id: "public-onpu", at: 1, input: "onpu", score: input["request"]["score"].text,
+                             svg: "<svg/>", ddl: input["ddl"].string, catalogID: "default", renderCanvasAspectID: "square",
+                             instructionLangResolved: input["language"].string, lineageNodeID: "public-onpu")
+        try await database.save(work, node: LineageNode(id: work.id, historyID: work.id, at: 1))
+        let model = AppModel(databaseURL: dbURL)
+        await model.initialize()
+        XCTAssertFalse(model.developerModeEnabled)
+        XCTAssertTrue(PhoneViewerMenuItem.items(instructions: work.ddl, inTrash: false, showsOnpu: true).contains(.listen))
         let audio = Audio()
         let ui = WorkspaceUIState(onpuPlayer: audio)
-        ui.toggleOnpu(workID: "a", canStart: true, prepare: { Data([1]) }, onError: { XCTFail($0) })
-        await until { audio.events.count == 1 }
-        audio.events.first?(.playing)
-        ui.developerModeChanged(enabled: false)
-        XCTAssertFalse(ui.onpuPlaying)
-        XCTAssertEqual(audio.cuts, 1)
-        XCTAssertFalse(PhoneViewerMenuItem.items(instructions: "x", inTrash: false, showsOnpu: false).contains(.listen))
+        ui.listen(to: work, model: model, canStart: true)
+        for _ in 0..<500 where audio.starts.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(audio.starts.count, 1)
+        XCTAssertEqual(ui.onpuWorkID, work.id)
+    }
+
+    func testAboutShowsTheLinkedCoreOnpuVersion() {
+        XCTAssertEqual(AboutInkuView.onpuVersionRow.title, "Onpu engine ver.")
+        XCTAssertEqual(AboutInkuView.onpuVersionRow.value, "1")
     }
 
     private func until(_ done: () -> Bool) async {

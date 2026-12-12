@@ -191,6 +191,8 @@ public enum InkuCore {
     public static var versionReport: String { InkuCoreBindings.versionReport() }
     /// The newest Score version this core reads and writes (Server `/api/info` `score_version`).
     public static var scoreVersion: String { InkuCoreBindings.scoreVersion() }
+    /// The sound engine version compiled into this core.
+    public static var onpuEngineVersion: String { InkuCoreBindings.onpuEngineVersion() }
     public static var rasterAPIVersion: String { InkuCoreBindings.rasterApiVersion() }
     public static var canvasRegistry: Data { Data(InkuCoreBindings.canvasRegistry().utf8) }
 

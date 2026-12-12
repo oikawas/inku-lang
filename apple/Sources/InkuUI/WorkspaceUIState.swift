@@ -77,10 +77,6 @@ final class WorkspaceUIState {
         clearOnpu()
     }
 
-    func developerModeChanged(enabled: Bool) {
-        if !enabled { cutOnpu() }
-    }
-
     private func clearOnpu() {
         onpuRequest = UUID()
         onpuPreparation?.cancel()

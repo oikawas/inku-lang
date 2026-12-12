@@ -42,7 +42,6 @@ struct OnpuListenButton: View {
 
 extension WorkspaceUIState {
     func listen(to work: SavedWork, model: AppModel, canStart: Bool) {
-        guard model.developerModeEnabled else { return }
         let id = work.id
         toggleOnpu(workID: id, canStart: canStart && !work.trashed,
                    prepare: { try await model.savedOnpu(workID: id) },

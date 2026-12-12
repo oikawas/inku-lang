@@ -5232,8 +5232,10 @@ When updating the specification:
 - A plucked string has the noise of its pick and a scrape while its pitch moves. A melody of plucked strings, keys and the like accents each phrase's head, swells toward the phrase's middle and falls away, leans on the bar's head, and plays its notes off the beat up to 10 ms late (alike in every period). The sawari belongs to the plucked string itself, and only to a plucked main melody in a work of a tradition of buzzing bridges (Japanese or Hindustani; no layer of its own): the harder a note is plucked, the more the string strikes the barrier and buzzes, and the buzz dies as the string calms; two sympathetic strings tuned to the tonic and the scale's fifth ring with the notes whose partials meet theirs. The strings hold each chord to the next (a held tone is not bowed again) over low strings on the roots (six bows over a tone an octave below, swelling in slowly); a stacked string ostinato moves its root over four bars.
 - The reverb lasts about 2.0 s on paper, and each voice sends its own share to it (the singing voices, plucked strings, keys and strings more; the ground and the braam less); the main melody sends 0.6 of its share.
 - The Server answers a work's Onpu at `GET /api/history/{item_id}/onpu`, with the same visibility as the work's SVG. The Server only makes the Onpu; it makes no sound. The client plays it with the shared core's synthesizer (wasm32 on the Web). The synthesizer makes sound at 48 kHz, and on a device whose output runs at another rate the client converts it to that rate.
+- To make an Onpu the Server reads only the columns of the work's DDL, its Score and the values a redraw takes (seeds, colors, canvas, limits), never the SVG. A work whose DDL is longer than 100,000 characters, or whose Score is larger than 16 MiB, is refused before it is read (422 `onpu_unavailable`, reason `input_budget_exceeded`); the core refuses deep nesting and too many tokens. One Onpu is made at a time for each account and four for the whole Server; a request past that is refused at once, not queued, with 429 `onpu_busy` (`Retry-After: 1`). An Onpu once begun holds its slot until the core has finished, even if the client has gone. Every answer is `Cache-Control: no-store`.
 - On the Web, Listen at the work's lower right plays it, and the same button turns into Stop. Only a saved work can be listened to. Opening another work, showing an unsaved candidate, leaving the work tab, signing out, or the system interrupting the audio stops it.
-- While it is on trial, Listen is offered only by the development server (`vite dev`) and not by a public release build (`vite build`).
+- Until the sound engine's version becomes 1 (§2.1: until every stage of the Onpu is done), Listen is offered only for development (the author's ruling of 2026-12-12). The Web offers it only from the development server (`vite dev`), not from a public release build (`vite build`).
+- On macOS and iOS, Listen is offered only in developer mode. iPhone and iPad play it even with the ring/silent switch set to silent, and stop other apps' audio while it plays. The Mac menu's Listen/Stop has no keyboard shortcut (the author's rulings of 2026-12-12). macOS, iOS and Android do not have Listen yet.
 
 ---
 
@@ -5249,7 +5251,7 @@ inku-lang/                 # github.com/oikawas/inku-lang
 ├── web/                               # the SvelteKit 2 + Svelte 5 frontend
 ├── cli/                               # inku-cli (an HTTP API client, managed with uv)
 ├── shared/                            # the analysis package the server and CLI share (inku_analysis)
-├── core/                              # shared Rust core (DDL compiler / render engine / score / SVG raster)
+├── core/                              # shared Rust core (DDL compiler / render engine / score / SVG raster / Onpu)
 ├── persistence/                       # logical SQLite persistence contract for Server, Android, and Swift
 ├── apple/                             # SwiftUI / shared-Rust / GRDB clients for macOS / iPadOS / iOS
 ├── docs/                              # published documents (architecture / spec / guide / history / i18n)

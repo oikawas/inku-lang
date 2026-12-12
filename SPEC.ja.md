@@ -2963,8 +2963,10 @@ CLI は指示文の言語を `--instruction-lang auto|ja|en` で送る。既定�
 - 撥弦は弾く時の雑音と、高さが動く間の擦れの音を持つ。撥弦・鍵盤などの旋律は、句の頭を強め、句の中ほどへ強めて弱め、小節の頭を強め、拍の上に無い音を 10 ms までの範囲で遅らせる（周期ごとに同じ）。さわりは、さわりの伝統（日本・ヒンドゥスターニー）の作品で主の旋律が撥弦の時だけ、その撥弦の音そのものに掛かる（声部を分けない）。強く弾いた音ほど弦が障壁に当たって唸り、余韻で振れが小さくなると唸りが消える。主音と音階の 5 度に合わせた 2 本の共鳴の弦が、倍音の合う音で鳴る。弦の和音は次の和音まで保たれ（同じ高さの音は弾き直さない）、低い弦（6 本の弓と 1 オクターブ下の音、ゆっくり膨らむ立ち上がり）が根を弾く。弦の積み上げの音型は 4 小節で根を動かす。
 - 残響は紙の地で約 2.0 秒で、声ごとに送る量が違う（母音の声・撥弦・鍵盤・弦は多く、地と唸りは少ない）。主の旋律は 0.6 倍だけ送る。
 - Server は `GET /api/history/{item_id}/onpu` で音譜を返す。見える範囲は作品の SVG と同じである。Server は音譜を作るだけで、音は作らない。音は client が共有の core の合成器（Web は wasm32）で鳴らす。合成器は 48 kHz で音を作り、出口の周波数が違う端末では client が出口の周波数へ変える。
+- Server は音譜を作る時、作品の DDL・Score と描き直しに要る値（seed・色・紙・上限）の欄だけを読み、SVG は読まない。DDL が 100,000 字を超える作品と、Score が 16 MiB を超える作品は、読む前に断る（422 `onpu_unavailable`、理由 `input_budget_exceeded`）。入れ子と字句の多さは core が断る。音譜を同時に作るのは 1 人 1 つ、Server 全体で 4 つまでで、越えた要求は待たせずに 429 `onpu_busy`（`Retry-After: 1`）で断る。作り始めた音譜は、client が切れても core が終えるまで枠を持つ。応答は全て `Cache-Control: no-store` である。
 - Web では作品の右下の「聴く」で鳴らし、同じボタンが「止める」に替わる。保存した作品だけを聴ける。別の作品を開く、未保存の候補を表示する、作品のタブを離れる、サインアウトする、OS が音を中断すると止まる。
-- 試しの間は、「聴く」を開発の server（`vite dev`）にだけ出し、公開のリリースの build（`vite build`）には出さない。
+- 音の engine の版が 1 になるまで（§2.1。音譜の全ての段が済むまで）、「聴く」は開発用だけに出す（2026-12-12 作者裁定）。Web は開発の server（`vite dev`）にだけ出し、公開のリリースの build（`vite build`）には出さない。
+- macOS・iOS では、開発者モードの時だけ「聴く」を出す。iPhone・iPad はマナーモードでも鳴らし、鳴らす間は他のアプリの音を止める。Mac のメニューの「聴く／止める」には近道の鍵を付けない（2026-12-12 作者裁定）。macOS・iOS・Android の「聴く」はまだ無い。
 
 ---
 
@@ -2980,7 +2982,7 @@ inku-lang/                 # github.com/oikawas/inku-lang
 ├── web/                               # SvelteKit 2 + Svelte 5 フロントエンド
 ├── cli/                               # inku-cli (HTTP API クライアント、uv 管理)
 ├── shared/                            # server と CLI が共有する解析パッケージ (inku_analysis)
-├── core/                              # 共有 Rust core（DDL compiler / render engine / score / SVG raster）
+├── core/                              # 共有 Rust core（DDL compiler / render engine / score / SVG raster / 音譜）
 ├── persistence/                       # Server・Android・Swiftの論理 SQLite 永続化契約
 ├── apple/                             # macOS / iPadOS / iOS 向け SwiftUI・共有 Rust・GRDB クライアント
 ├── docs/                              # 公開文書（architecture / spec / guide / history / i18n）

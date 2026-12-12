@@ -24,7 +24,7 @@ export type SavedWorkExportActionsDeps = {
 	rememberAnimation?: (settings: AnimationExportSettings) => void;
 };
 
-function savedWorkFilename(item: HistoryItem, extension: string, size?: number): string {
+export function savedWorkFilename(item: Pick<HistoryItem, 'id' | 'at'>, extension: string, size?: number): string {
 	const at = new Date(item.at);
 	const stamp = [
 		at.getFullYear(),

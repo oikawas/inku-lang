@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-12 — Exporting Onpu
+
+Added the looping WAV export in Web development builds and the CLI's Onpu JSON export.
+
 This file records revisions to user and operations documents under `manual/`. See `SPEC.ja.md` for the detailed product change history.
 
 ## 2026-12-12 — Listening to the Onpu

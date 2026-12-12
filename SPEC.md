@@ -5212,6 +5212,8 @@ When updating the specification:
 
 ## 25. Onpu
 
+In Web development builds, the saved-work export menu saves one steady Onpu cycle as 48 kHz, 24-bit stereo PCM WAV. Its `smpl` chunk marks a forward loop from the first through the last frame. A Worker makes the sound with the shared core. `inku-cli onpu --work <id> --out onpu.json` saves the Server's Onpu JSON bytes. On HTTP 429 the CLI reports `Retry-After` and exits.
+
 **The picture stays a still image. Onpu (音譜) is a performance in sound, separate from the picture** (the author's ruling of 2026-12-11). Design principle 5, "the output is a still image", is unchanged. Onpu does not move the work's picture and adds nothing to it.
 
 - Onpu is the score of sound (the JSON `inku.onpu.v1`) that the shared core makes from a saved work's Score, its drawn geometry and its DDL. With the same version of the core, the same work gives the same Onpu at any time and on any device. When the render engine or the Onpu version rises, the same work's sound may change.

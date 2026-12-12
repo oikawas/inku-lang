@@ -363,7 +363,9 @@ class ApiClient:
                     message = message.get("message") or message.get("code") or str(message)
             except Exception:
                 pass
-            raise CliError(f"HTTP {exc.code}: {message}") from exc
+            retry_after = exc.headers.get("Retry-After") if exc.code == 429 else None
+            suffix = f" (Retry-After: {retry_after})" if retry_after else ""
+            raise CliError(f"HTTP {exc.code}: {message}{suffix}") from exc
         except urllib.error.URLError as exc:
             raise CliError(f"failed to connect to {self.base_url}: {exc.reason}") from exc
 
@@ -3895,6 +3897,18 @@ def _workpack_multipart(path: Path) -> tuple[bytes, dict[str, str]]:
     return body, {"Content-Type": f"multipart/form-data; boundary={boundary}"}
 
 
+def command_onpu(args: argparse.Namespace) -> int:
+    client = _configured_client(args, load_config())
+    work_id = urllib.parse.quote(args.work, safe="")
+    raw, _ = client.request_raw("GET", f"/api/history/{work_id}/onpu")
+    out = Path(args.out)
+    try:
+        out.write_bytes(raw)
+    except OSError as exc:
+        raise CliError(f"cannot write Onpu {out}: {exc}") from exc
+    return 0
+
+
 def command_workpack_export(args: argparse.Namespace) -> int:
     client = _configured_client(args, load_config())
     items = [_fetch_history_item_by_id(client, ref, include_svg=False) for ref in args.work_ids]
@@ -5571,6 +5585,12 @@ def build_parser() -> argparse.ArgumentParser:
     version_cmd = subparsers.add_parser("version", help="show CLI and server version/build information")
     _add_common_server_args(version_cmd)
     version_cmd.set_defaults(func=command_version)
+
+    onpu = subparsers.add_parser("onpu", help="export a saved work's Onpu JSON")
+    _add_common_server_args(onpu)
+    onpu.add_argument("--work", required=True, help="saved work ID")
+    onpu.add_argument("--out", required=True, help="destination JSON file")
+    onpu.set_defaults(func=command_onpu)
 
     workpack = subparsers.add_parser("workpack", help="export, preview or import a work pack")
     _add_common_server_args(workpack)

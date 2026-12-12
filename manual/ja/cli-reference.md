@@ -1,5 +1,9 @@
 # inku-cli リファレンス
 
+## 音譜の取得
+
+`inku-cli onpu --work <作品ID> --out onpu.json` は、保存作品の音譜 JSON を Server の応答のまま保存します。404 は作品を読めない場合、422 は音譜を作れない場合、429 は Server が混雑している場合です。429 では `Retry-After` を示して終了します。
+
 inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです。保存済みセッションを使い、`users`・`leaders`・`admins`のどの権限グループに属するかによる権限判定はサーバーが行います。
 
 対象はinku v2.15.410（Web Build 1486）です。

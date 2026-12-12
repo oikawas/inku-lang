@@ -1,5 +1,9 @@
 # inku-cli AI自律運転・テスト用リファレンス
 
+## 音譜の取得
+
+`inku-cli onpu --work <作品ID> --out onpu.json` は Server の音譜 JSON をそのまま保存します。404・422・429 は別の HTTP 状態として報告し、429 の `Retry-After` を示して終了します。
+
 本ドキュメントは、AIエージェントが `inku-server` をコマンドラインから操作し、自律的に作品の生成、評価、および「系譜（Lineage）」を駆使した「推敲（Refine/Vary）」の品質向上プロセスをテスト・実行するためのガイドラインです。
 
 対象はinku v2.15.410（Web Build 1486）です。旗の全一覧は`inku-cli リファレンス`が持ちます。

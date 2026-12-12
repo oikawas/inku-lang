@@ -1,5 +1,9 @@
 # inku-cli AI Autonomous Operation & Testing Reference
 
+## Exporting Onpu
+
+`inku-cli onpu --work <work-id> --out onpu.json` saves the Server's Onpu JSON bytes. HTTP 404, 422 and 429 are reported separately. A 429 reports `Retry-After` and exits.
+
 This document serves as a guideline for AI agents to operate the `inku-server` via command line and paint works autonomously, evaluate them visually, and refine them while tracking lineage nodes.
 
 It covers inku v2.15.410 (Web Build 1486). The full flag list lives in the `inku-cli Reference`.

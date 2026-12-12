@@ -720,6 +720,7 @@ export const en: LangPack = {
 	tooltipCanvasListenDrawing: 'Not while painting.',
 	tooltipCanvasListenTrashed: 'A work in the trash cannot be listened to.',
 	onpuPreparing: 'Preparing the Onpu…',
+	onpuExportWav: 'Onpu (looping WAV)',
 	onpuPlaying: 'Playing the Onpu.',
 	onpuStopped: 'Stopped the Onpu.',
 	onpuInterrupted: 'The Onpu was interrupted. Press Listen again.',

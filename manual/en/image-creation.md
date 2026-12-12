@@ -363,6 +363,8 @@ The 3D view opens in `Solids`. In the viewer's `View` option, `Glass` shows each
 
 ### 7.2 Listen to the Onpu (trial)
 
+On the development Web server, choose “Onpu (looping WAV)” in a saved work's export menu to save one turn. The 48 kHz, 24-bit stereo file carries a loop marker. Changing works cancels the export.
+
 `Listen` at the lower right of the work plays a sound (the Onpu) made from a saved work. The picture does not change. This is a trial feature for development for now.
 
 - It appears only on the development server (`vite dev`), not in a public release build. This stays so until the sound engine's version becomes 1. macOS, iOS and Android do not have `Listen` yet.

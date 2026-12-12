@@ -566,6 +566,7 @@ export interface LangPack {
 	tooltipCanvasListenDrawing: string;
 	tooltipCanvasListenTrashed: string;
 	onpuPreparing: string;
+	onpuExportWav: string;
 	onpuPlaying: string;
 	onpuStopped: string;
 	onpuInterrupted: string;

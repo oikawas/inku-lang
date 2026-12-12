@@ -20,6 +20,7 @@ pub mod synth;
 pub mod types;
 pub mod voice;
 pub mod voices;
+pub mod wav;
 
 pub use det_float::DetFloat32;
 pub use rng::SplitMix64;

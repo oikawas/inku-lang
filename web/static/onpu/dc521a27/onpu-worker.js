@@ -73,6 +73,22 @@ async function start(message) {
 	produce();
 }
 
+async function exportWav(message) {
+	try {
+		abi = abi ?? (await instantiate(message.wasmUrl)).exports;
+		const json = new TextEncoder().encode(message.onpu);
+		const pointer = abi.onpu_alloc(json.length);
+		new Uint8Array(abi.memory.buffer).set(json, pointer);
+		const wavPointer = abi.onpu_steady_cycle_wav(pointer, json.length);
+		abi.onpu_dealloc(pointer, json.length);
+		if (!wavPointer) throw new Error(lastError());
+		const wav = new Uint8Array(abi.memory.buffer, wavPointer, abi.onpu_wav_len()).slice();
+		self.postMessage({ type: 'wav', wav }, [wav.buffer]);
+	} catch (error) {
+		self.postMessage({ type: 'wav-error', message: String(error) });
+	}
+}
+
 function produce() {
 	timer = 0;
 	if (handle === 0) return;
@@ -117,6 +133,9 @@ function stop() {
 self.onmessage = (event) => {
 	const message = event.data;
 	switch (message?.type) {
+		case 'export-wav':
+			void exportWav(message);
+			break;
 		case 'start':
 			void start(message);
 			break;

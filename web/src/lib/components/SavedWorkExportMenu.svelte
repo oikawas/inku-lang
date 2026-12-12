@@ -1,5 +1,13 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
+	import { base } from '$app/paths';
+	import { onDestroy } from 'svelte';
+	import { pageApiFetch } from '$lib/transport/page-api-fetch';
+	import { ONPU_WEB_BUILD } from '$lib/features/onpu/build.generated';
+	import { onpuListenEnabled } from '$lib/features/onpu/listen-flag';
+	import { savedWorkFilename } from '$lib/features/export/saved-work-actions';
+	import { saveBlob } from '$lib/features/export/save-target';
+	import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import AnimationExportModal from '$lib/components/AnimationExportModal.svelte';
 	import { pngTemplateDescription, type ExportTemplate } from '$lib/exportTemplates';
@@ -50,6 +58,52 @@
 	let animationOpen = $state(false);
 	let snapshot = $state<SavedWorkExportSnapshot | null>(null);
 	let busy = $state(false);
+	let wavWorker: Worker | null = null;
+	let wavRequest: AbortController | null = null;
+	let wavScope = '';
+	function cancelWav(): void {
+		wavRequest?.abort();
+		wavRequest = null;
+		wavWorker?.terminate();
+		wavWorker = null;
+	}
+	$effect(() => {
+		const current = scope?.works.map((work) => work.id).join(',') ?? '';
+		if (wavScope && current !== wavScope) cancelWav();
+	});
+	onDestroy(cancelWav);
+	async function exportWav(target: SavedWorkExportSnapshot): Promise<ExportSaveResult> {
+		wavScope = scope?.works.map((work) => work.id).join(',') ?? '';
+		const controller = new AbortController();
+		wavRequest = controller;
+		try {
+			const response = await pageApiFetch(`/api/history/${encodeURIComponent(target.ids[0])}/onpu`, { signal: controller.signal });
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const onpu = await response.text();
+			const parsed = JSON.parse(onpu);
+			if (parsed.schema !== ONPU_WEB_BUILD.schema || parsed.engine_version !== ONPU_WEB_BUILD.engineVersion ||
+				parsed.provenance?.voices_asset_sha256 !== ONPU_WEB_BUILD.voicesAssetSha256) {
+				throw new Error(t().onpuReloadPage);
+			}
+			const assets = `${base}/${ONPU_WEB_BUILD.directory}`;
+			const worker = new Worker(`${assets}/onpu-worker.js`);
+			wavWorker = worker;
+			const wav = await new Promise<Uint8Array>((resolve, reject) => {
+				controller.signal.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')), { once: true });
+				worker.onerror = () => reject(new Error(t().onpuLoadFailed));
+				worker.onmessage = ({ data }) => {
+					if (data.type === 'wav') resolve(data.wav);
+					if (data.type === 'wav-error') reject(new Error(data.message));
+				};
+				worker.postMessage({ type: 'export-wav', wasmUrl: `${assets}/inku_onpu.wasm`, onpu });
+			});
+			if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+			return await saveBlob(new Blob([Uint8Array.from(wav)], { type: 'audio/wav' }), savedWorkFilename(target.works[0], 'wav'), { enabled: downloadFolderSettings.enabled });
+		} finally {
+			cancelWav();
+			wavScope = '';
+		}
+	}
 	let error = $state<string | null>(null);
 	let fallbackReason = $state<'denied' | 'failed' | null>(null);
 	let wrapperEl = $state<HTMLDivElement | null>(null);
@@ -310,6 +364,11 @@
 				{#if onDownloadDdl}
 					<div class="saved-work-export-group">
 						<button type="button" role="menuitem" disabled={busy} onclick={() => void run((target) => onDownloadDdl?.(target))}>{t().savedWorkExportDdl}</button>
+					</div>
+				{/if}
+				{#if onpuListenEnabled(import.meta.env)}
+					<div class="saved-work-export-group">
+						<button type="button" role="menuitem" disabled={busy} onclick={() => void run(exportWav)}>{busy ? t().onpuPreparing : t().onpuExportWav}</button>
 					</div>
 				{/if}
 			{/if}

@@ -1,5 +1,9 @@
 # inku-cli Reference
 
+## Exporting Onpu
+
+`inku-cli onpu --work <work-id> --out onpu.json` saves the Server's Onpu JSON bytes for a saved work. HTTP 404 means the work is unavailable, 422 means it cannot make an Onpu, and 429 means the Server is busy. On 429 the command reports `Retry-After` and exits.
+
 inku-cli controls the same public HTTP API as the Web UI. It uses the stored session, while the server enforces the permissions that follow from the `users`, `leaders`, and `admins` groups.
 
 It covers inku v2.15.410 (Web Build 1486).

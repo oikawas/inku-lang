@@ -17,11 +17,58 @@ struct Entry {
 
 static SYNTHS: Mutex<Vec<Option<Entry>>> = Mutex::new(Vec::new());
 static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
+static WAV: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
 fn set_error(message: impl Into<String>) {
     if let Ok(mut last) = LAST_ERROR.lock() {
         *last = message.into();
     }
+}
+
+/// Render an Onpu JSON to WAV. The returned pointer remains valid until the
+/// next call. Read its length with `onpu_wav_len`.
+///
+/// # Safety
+/// `json_ptr` points at `json_len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn onpu_steady_cycle_wav(json_ptr: *const u8, json_len: u32) -> *const u8 {
+    if json_ptr.is_null() {
+        set_error("invalid: no JSON");
+        return std::ptr::null();
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(json_ptr, json_len as usize) };
+    let onpu: Onpu = match serde_json::from_slice(bytes) {
+        Ok(onpu) => onpu,
+        Err(error) => {
+            set_error(format!("invalid: {error}"));
+            return std::ptr::null();
+        }
+    };
+    let wav = match inku_onpu::wav::steady_cycle_wav(&onpu) {
+        Ok(wav) => wav,
+        Err(error) => {
+            set_error(error.to_string());
+            return std::ptr::null();
+        }
+    };
+    match WAV.lock() {
+        Ok(mut output) => {
+            *output = wav;
+            output.as_ptr()
+        }
+        Err(_) => {
+            set_error("WAV buffer unavailable");
+            std::ptr::null()
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn onpu_wav_len() -> u32 {
+    WAV.lock()
+        .ok()
+        .and_then(|wav| u32::try_from(wav.len()).ok())
+        .unwrap_or(0)
 }
 
 fn with_entry<T>(handle: u32, action: impl FnOnce(&mut Entry) -> T) -> Option<T> {

@@ -718,6 +718,7 @@ export const ja: LangPack = {
 	tooltipCanvasListenDrawing: '描いている間は聴けません。',
 	tooltipCanvasListenTrashed: 'ごみ箱の作品は聴けません。',
 	onpuPreparing: '音譜を用意しています…',
+	onpuExportWav: '音譜（ループする WAV）',
 	onpuPlaying: '音譜を鳴らしています。',
 	onpuStopped: '音譜を止めました。',
 	onpuInterrupted: '音譜が中断されました。もう一度「聴く」を押してください。',

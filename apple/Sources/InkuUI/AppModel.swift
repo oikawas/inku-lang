@@ -376,7 +376,12 @@ public final class AppModel {
         guard let id = selectedWorkID, let state = workActionStates[id] else { return authoringAuthority == "ddl_authoritative" }
         return state == .lockedDescription || state == .userDDL
     }
-    public var developerModeEnabled: Bool { ProviderObservationPolicy.developerModeEnabled }
+    public var developerModeSetting = UserDefaults.standard.bool(forKey: ProviderObservationPolicy.developerModeKey) {
+        didSet { UserDefaults.standard.set(developerModeSetting, forKey: ProviderObservationPolicy.developerModeKey) }
+    }
+    public var developerModeEnabled: Bool {
+        ProviderObservationPolicy.environmentEnabled || developerModeSetting
+    }
 
     func savedOnpu(workID: String) async throws -> Data {
         guard developerModeEnabled, !isBusy, let host else { throw HostError("onpu_unavailable") }

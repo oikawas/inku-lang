@@ -3,9 +3,17 @@ import Foundation
 
 public enum ProviderObservationPolicy {
     public static let maximumRawBytes = 16 * 1_024 * 1_024
-    public static var developerModeEnabled: Bool {
-        ["1", "true", "yes", "on"].contains((ProcessInfo.processInfo.environment["INKU_DEVELOPER_MODE"] ?? "")
+    public static let developerModeKey = "inku.developerModeEnabled"
+    public static func effectiveDeveloperMode(environment: String?, stored: Bool) -> Bool {
+        stored || ["1", "true", "yes", "on"].contains((environment ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+    public static var environmentEnabled: Bool {
+        effectiveDeveloperMode(environment: ProcessInfo.processInfo.environment["INKU_DEVELOPER_MODE"], stored: false)
+    }
+    public static var developerModeEnabled: Bool {
+        effectiveDeveloperMode(environment: ProcessInfo.processInfo.environment["INKU_DEVELOPER_MODE"],
+                               stored: UserDefaults.standard.bool(forKey: developerModeKey))
     }
 }
 

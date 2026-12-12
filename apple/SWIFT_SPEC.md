@@ -1,3 +1,7 @@
+## Developer mode
+
+Press Build seven times in Settings to reveal the developer mode switch. The switch is stored on the device and remains visible while developer mode is enabled. Either the `INKU_DEVELOPER_MODE` environment variable or the switch enables developer mode. The switch cannot be changed while the environment variable enables it. Changes take effect without restarting, and turning developer mode off stops Onpu playback. The provider capture preference is retained but does not capture while developer mode is off.
+
 ## Onpu for saved works (developer mode)
 
 Listen appears in the work controls in developer mode. The shared core makes the Onpu from the saved Score, DDL, and redraw settings. Playback can only start for a saved work outside the trash and while no drawing is in progress. Use the canvas work controls on Mac and iPad or the work viewer and Making menus on iPhone. The Mac Work menu also has Listen, with no keyboard shortcut.

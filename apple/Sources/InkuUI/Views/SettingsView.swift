@@ -68,6 +68,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     @State private var backupConfigurationError: String?
     @State private var fanoutDraft = "4"
     @State private var fanoutError: String?
+    @State private var developerTaps = 0
+    @State private var developerRevealed = false
+    @State private var developerNotice: String?
     private var detailed: Bool { model.display.preferences.settingsDetail == "detailed" }
     var onClose: () -> Void = {}
     /// The iPhone's settings tab (ios-app step 7b): the sections as a list, each pushing its page.
@@ -85,6 +88,13 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         .task(id: section == .models ? model.providerSettingsRevision : nil) {
             guard section == .models else { settings.markCredentialsStale(); return }
             await settings.load(model: model)
+        }
+        .task(id: developerNotice) {
+            guard developerNotice != nil else { return }
+            do {
+                try await Task.sleep(for: .seconds(3))
+                developerNotice = nil
+            } catch { }
         }
         .onAppear {
             if [.plugins, .unread, .limits].contains(section) { model.display.preferences.settingsDetail = "detailed" }
@@ -155,6 +165,41 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
+    private var buildLabel: some View {
+        Button {
+            developerTaps += 1
+            if developerTaps >= 7 {
+                developerTaps = 0
+                developerRevealed = true
+                developerNotice = "開発者モードの設定を表示しました。"
+            }
+        } label: {
+            Text("Build " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("developer-build")
+    }
+
+    @ViewBuilder private var developerToggle: some View {
+        if developerRevealed || model.developerModeEnabled {
+            Toggle(model.display.localized("開発者モード"), isOn: Binding(
+                get: { model.developerModeEnabled },
+                set: { enabled in
+                    developerRevealed = true
+                    model.developerModeSetting = enabled
+                    developerNotice = enabled ? "開発者モードをオンにしました。" : "開発者モードをオフにしました。"
+                }))
+                .disabled(ProviderObservationPolicy.environmentEnabled)
+                .accessibilityIdentifier("developer-mode-toggle")
+            if ProviderObservationPolicy.environmentEnabled {
+                Text(model.display.localized("環境変数で開発者モードが有効です。")).font(.caption)
+            }
+        }
+        if let developerNotice {
+            Text(model.display.localized(developerNotice)).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
     // MARK: - iPhone
 
     /// The iPhone: first the rail's choices (UI mode, theme, language), then the same groups and sections as the
@@ -194,8 +239,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 }
                 Section {
                     Button(display.localized("描画ログ"), action: onOpenDrawingLogs).tint(.primary).inkuFont(14)
+                    developerToggle
                 } footer: {
-                    Text("Build " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))
+                    buildLabel
                 }
             }
             .navigationTitle(display.webCopy("settingsTitle", "設定"))
@@ -309,6 +355,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                         ForEach(group.items) { item in navigationItem(item).padding(.leading, 10) }
                     }
                 }
+                VStack(alignment: .leading, spacing: 8) {
+                    developerToggle
+                    buildLabel
+                }
+                .padding(.horizontal, 10)
             }
             .padding(.vertical, 18).padding(.horizontal, 12)
         }

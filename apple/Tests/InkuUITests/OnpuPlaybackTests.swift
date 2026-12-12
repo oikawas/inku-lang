@@ -89,6 +89,18 @@ final class OnpuPlaybackTests: XCTestCase {
         XCTAssertFalse(PhoneViewerMenuItem.libraryItems(instructions: "x").contains(.listen))
     }
 
+    func testDisablingDeveloperModeStopsPlaybackAndHidesListen() async {
+        let audio = Audio()
+        let ui = WorkspaceUIState(onpuPlayer: audio)
+        ui.toggleOnpu(workID: "a", canStart: true, prepare: { Data([1]) }, onError: { XCTFail($0) })
+        await until { audio.events.count == 1 }
+        audio.events.first?(.playing)
+        ui.developerModeChanged(enabled: false)
+        XCTAssertFalse(ui.onpuPlaying)
+        XCTAssertEqual(audio.cuts, 1)
+        XCTAssertFalse(PhoneViewerMenuItem.items(instructions: "x", inTrash: false, showsOnpu: false).contains(.listen))
+    }
+
     private func until(_ done: () -> Bool) async {
         for _ in 0..<100 where !done() { await Task.yield() }
         XCTAssertTrue(done())

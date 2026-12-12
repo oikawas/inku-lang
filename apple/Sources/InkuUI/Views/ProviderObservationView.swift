@@ -52,6 +52,9 @@ public struct ProviderObservationView: View {
         .onChange(of: sourceID) { _, _ in
             expanded = false; rawExpanded = false; records = []; loadFailed = false; rawLoadID = nil; loading = false
         }
+        .onChange(of: model.developerModeEnabled) { _, enabled in
+            if !enabled { rawExpanded = false; records = []; loadFailed = false; rawLoadID = nil; loading = false }
+        }
     }
 
     private func metricRow(_ metric: ProviderAttemptMetric) -> some View {

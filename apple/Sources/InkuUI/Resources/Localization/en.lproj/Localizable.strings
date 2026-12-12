@@ -1,5 +1,10 @@
 /* Native interface text only. Artwork source, names and provider responses stay verbatim. */
 "聴く" = "Listen";
+"開発者モード" = "Developer mode";
+"開発者モードの設定を表示しました。" = "Developer mode settings are now visible.";
+"開発者モードをオンにしました。" = "Developer mode is on.";
+"開発者モードをオフにしました。" = "Developer mode is off.";
+"環境変数で開発者モードが有効です。" = "Developer mode is enabled by an environment variable.";
 "止める" = "Stop";
 "この作品の音譜を聴く" = "Listen to this work's Onpu";
 "音譜を止める" = "Stop the Onpu";

@@ -159,6 +159,9 @@ public struct ContentView: View {
             batchWorkspace.showHistory()
             Task { await history.locate(app: model) }
         }
+        .onChange(of: model.developerModeEnabled) { _, enabled in
+            ui.developerModeChanged(enabled: enabled)
+        }
         .onChange(of: automation.running) { _, running in
             if running && automation.mode == "batch" { batchWorkspace.followLatest() }
         }

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture and Onpu playback.
+
 - macOS, iPad, and iPhone: in developer mode, choose Listen to make and play the Onpu of a saved work. Playback stops when you switch works or the app goes into the background.
 
 - Android: Refresh in the library generates thumbnails in the background, and a contact sheet loads only the first 24 works it can display. Emptying the trash applies to the works included in the confirmation and skips any that have since been restored. Database restore prepares the replacement first and keeps the original database if copying or replacing it fails.

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import InkuCore
 
@@ -23,6 +24,58 @@ enum CoreCheck {
 
     static func bytes(_ value: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+    }
+
+    private struct OnpuGolden: Decodable {
+        let name: String
+        let frames: UInt32
+        let sha256: String
+    }
+
+    static func checkOnpu(crates: URL) throws {
+        let works = crates.appendingPathComponent("inku-onpu-compose/tests/fixtures/works")
+        let onpu = crates.appendingPathComponent("inku-onpu/tests/fixtures/onpu")
+        let goldens = try JSONDecoder().decode([OnpuGolden].self, from: Data(contentsOf: onpu.appendingPathComponent("pcm_sha256.json")))
+        let inputs = try FileManager.default.contentsOfDirectory(at: works, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        try require(inputs.count == 12, "Onpu needs 12 saved-work fixtures")
+        var differences: [String] = []
+        for input in inputs {
+            let name = String(input.lastPathComponent.prefix(3))
+            guard let golden = goldens.first(where: { $0.name == name }), golden.frames == 96_000 else {
+                throw CheckFailure(reason: "missing two-second golden for \(name)")
+            }
+            var expected = try Data(contentsOf: onpu.appendingPathComponent(name + ".json"))
+            // Fixtures add a terminating newline. The Server response is the JSON bytes alone.
+            if expected.last == 10 { expected.removeLast() }
+            let composed = InkuCore.onpuFromWork(try Data(contentsOf: input))
+            if composed != expected {
+                let got = try object(composed)["provenance"] as? [String: Any]
+                let want = try object(expected)["provenance"] as? [String: Any]
+                differences.append("\(name) Onpu bytes; material \(got?["material_digest"] ?? "-") vs \(want?["material_digest"] ?? "-")")
+            }
+
+            // T-DET-3, as also used by the Web WASM harness: no playback fade.
+            let synth = try InkuCore.onpuSynth(expected)
+            let pcm = synth.render(frames: golden.frames)
+            let sha = SHA256.hash(data: pcm).map { String(format: "%02x", $0) }.joined()
+            if pcm.count != Int(golden.frames) * 8 || sha != golden.sha256 {
+                differences.append("\(name) two-second PCM SHA-256 \(sha) vs \(golden.sha256)")
+            }
+            let streamed = try InkuCore.onpuSynth(expected)
+            var chunks = Data()
+            var remaining = golden.frames
+            while remaining > 0 {
+                let frames = min(8192, remaining)
+                chunks.append(streamed.render(frames: frames))
+                remaining -= frames
+            }
+            if chunks != pcm || streamed.cyclePosition != Double(golden.frames) {
+                differences.append("\(name) 8192-frame PCM or cycle position")
+            }
+        }
+        try require(differences.isEmpty, differences.joined(separator: "\n"))
+        print("Onpu: 12 work JSON byte matches; 12 first-two-second PCM SHA-256 matches; 12 8192-frame byte matches.")
     }
 
     static func main() throws {
@@ -136,5 +189,13 @@ enum CoreCheck {
         print("InkuCoreCheck OK binding=1.1.0 protocol=1.0.0 raster=\(InkuCore.rasterAPIVersion)")
         print("DDL -> Score(\(instructions.count) instructions, \(scoreDigest)) -> SVG(\(svg.utf8.count) bytes) -> RGBA(\(artwork.width)x\(artwork.height), \(artwork.pixels.count) owned bytes)")
         print("UInt64.max seed preserved; owned pixels and typed error checked; native CGImage created.")
+        let crates: URL
+        if let path = CommandLine.arguments.dropFirst().first {
+            crates = URL(fileURLWithPath: path, isDirectory: true)
+        } else {
+            let root = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+            crates = root.appendingPathComponent("core/crates")
+        }
+        try checkOnpu(crates: crates)
     }
 }

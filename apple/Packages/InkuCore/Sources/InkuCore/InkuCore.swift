@@ -26,6 +26,25 @@ public enum CoreFailure: Error, Sendable {
     case internalInvariant
 }
 
+/// A validated core-owned synthesizer. Its PCM is interleaved little-endian f32 at 48 kHz.
+public struct OnpuSynth: Sendable {
+    private let synth: InkuCoreBindings.OnpuSynth
+
+    public enum Refusal: Error, Sendable {
+        case invalidOnpu(String)
+    }
+
+    fileprivate init(_ json: Data) throws {
+        do { synth = try InkuCoreBindings.OnpuSynth(onpuJson: json) }
+        catch InkuCoreBindings.CoreCallFailure.InvalidOnpu(let reason) { throw Refusal.invalidOnpu(reason) }
+        catch InkuCoreBindings.CoreCallFailure.InternalInvariant { throw CoreFailure.internalInvariant }
+    }
+
+    public func render(frames: UInt32) -> Data { synth.render(frames: frames) }
+    public func fade(inward: Bool, frames: UInt32) { synth.fade(kind: inward ? 0 : 1, frames: frames) }
+    public var cyclePosition: Double { synth.cyclePosition() }
+}
+
 /// One immutable Rust-owned SVG scene. The last reference releases its tree.
 public struct PreparedSVG: Sendable {
     private let scene: InkuCoreBindings.RasterScene
@@ -272,6 +291,12 @@ public enum InkuCore {
     public static func lineAnimation(_ input: Data) -> Data {
         InkuCoreBindings.lineAnimation(inputBytes: input)
     }
+
+    public static func onpuFromWork(_ input: Data) -> Data {
+        InkuCoreBindings.onpuFromWork(inputBytes: input)
+    }
+
+    public static func onpuSynth(_ json: Data) throws -> OnpuSynth { try OnpuSynth(json) }
 
     public static var displayAPIVersion: String { InkuCoreBindings.displayApiVersion() }
     public static var displayLayout: DisplayLayout { DisplayLayout(InkuCoreBindings.displayLayout()) }

@@ -1,3 +1,9 @@
+## Onpu for saved works (developer mode)
+
+Listen appears in the work controls in developer mode. The shared core makes the Onpu from the saved Score, DDL, and redraw settings. Playback can only start for a saved work outside the trash and while no drawing is in progress. Use the canvas work controls on Mac and iPad or the work viewer and Making menus on iPhone. The Mac Work menu also has Listen, with no keyboard shortcut.
+
+The synthesizer produces 48 kHz stereo and AVAudioEngine converts it to the output device's rate. Playback fades in over two seconds and fades out when stopped with the button. Switching works, backgrounding the app, audio interruptions, and output route or engine configuration changes stop playback immediately without resuming automatically. On iOS, playback sounds in silent mode.
+
 ## 2026-12-09 The extra-v6 icons in place of SF Symbols (Web v2.15.553 / Build 1629)
 
 The designer's extra-v6 icons (`extra-icons-manifest.json` 2026-12-09-extra-v6: six controls and ten lineage change badges) reached the Web's `inkuIconShapes.ts` in product 31c520665, and `InkuIconShapes.swift` was written from it by `sync-inku-icons.py` (105 shapes on the 16 grid, 17 on the 22 grid). Swift now draws them where an SF Symbol stood. A view shared by the Mac, iPad and iPhone changes alike.

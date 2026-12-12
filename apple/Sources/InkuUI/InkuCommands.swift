@@ -4,18 +4,24 @@ import SwiftUI
 public enum InkuCommandAction: Hashable, Sendable {
     case newWork, openDDL, settings
     case creation, library, lineage, automation, drawingLogs
-    case export, copyImage, presentation
+    case export, copyImage, presentation, listen
 }
 
 public struct InkuCommandContext {
     public let enabledActions: Set<InkuCommandAction>
+    let showsOnpu: Bool
+    let onpuPlaying: Bool
     private let handler: @MainActor (InkuCommandAction) -> Void
 
     public init(
         enabledActions: Set<InkuCommandAction>,
+        showsOnpu: Bool = false,
+        onpuPlaying: Bool = false,
         perform: @escaping @MainActor (InkuCommandAction) -> Void
     ) {
         self.enabledActions = enabledActions
+        self.showsOnpu = showsOnpu
+        self.onpuPlaying = onpuPlaying
         handler = perform
     }
 
@@ -75,6 +81,11 @@ public struct InkuCommands: Commands {
             actionButton("画像をコピー", action: .copyImage)
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             actionButton("全画面で表示", action: .presentation)
+            #if os(macOS)
+            if context?.showsOnpu == true {
+                actionButton(context?.onpuPlaying == true ? "止める" : "聴く", action: .listen)
+            }
+            #endif
         }
         // Library opens over the window, lineage is the workspace tab, demo is a settings page (Web AppRail).
         CommandMenu(Text(display.localized("移動"))) {

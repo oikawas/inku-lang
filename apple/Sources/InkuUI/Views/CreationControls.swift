@@ -11,6 +11,7 @@ struct CreationCanvasControls: View {
     enum Corner { case left, right }
 
     @Bindable var model: AppModel
+    let ui: WorkspaceUIState
     var corner = Corner.right
     let work: SavedWork?
     let saved: Bool
@@ -125,10 +126,18 @@ struct CreationCanvasControls: View {
 
     private var outputControls: some View {
         HStack(spacing: 6) {
+            if showsListen && !compactCanvas {
+                OnpuListenButton(model: model, ui: ui, work: work, saved: saved, disabled: disabled || browsingDisabled, inMenu: false)
+            }
             if let threeDimensional { Ddl3DModeButton(display: model.display, threeDimensional: threeDimensional) }
             if compactCanvas {
                 Menu {
-                    Group { workActions(inMenu: true) }.buttonStyle(.automatic)
+                    Group {
+                        if showsListen {
+                            OnpuListenButton(model: model, ui: ui, work: work, saved: saved, disabled: disabled || browsingDisabled, inMenu: true)
+                        }
+                        workActions(inMenu: true)
+                    }.buttonStyle(.automatic)
                 } label: {
                     InkuMenuIcon.image(.btnMore)
                 }
@@ -147,6 +156,8 @@ struct CreationCanvasControls: View {
             }
         }.fixedSize()
     }
+
+    private var showsListen: Bool { model.developerModeEnabled && model.display.visible("work_tools") }
 
     @ViewBuilder private func workActions(inMenu: Bool) -> some View {
         if saved, model.display.visible("detail_status"), let id = work?.id, !id.isEmpty {

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS, iPad, and iPhone: in developer mode, choose Listen to make and play the Onpu of a saved work. Playback stops when you switch works or the app goes into the background.
+
 - Android: Refresh in the library generates thumbnails in the background, and a contact sheet loads only the first 24 works it can display. Emptying the trash applies to the works included in the confirmation and skips any that have since been restored. Database restore prepares the replacement first and keeps the original database if copying or replacing it fails.
 - macOS, iPad and iPhone: the library's "By description" view and the reading of each work's action state (its menu's eligibility and description lock) on a new page are lighter: they read only the fields they use from each saved context and work (the description's DDL; the authority and whether it holds an image DDL; the work's DDL, its source and lineage node), not the whole context and work with its drawing and score. A saved context that cannot be read now leaves only that work without a composition record, where it could fail the whole page.
 - macOS, iPad and iPhone: a one-work line-by-line animation (GIF or APNG) whose resolution and frame count passed the limit (600 million pixels on macOS, 150 million on iPad and iPhone) was refused only after every frame had been drawn and prepared. As on the Server, the number of frames that fit is now worked out from the export height and the canvas ratio and passed to the core, which refuses before drawing, with the same message. Exports within the limit are unchanged.

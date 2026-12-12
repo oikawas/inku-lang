@@ -19,12 +19,11 @@ display = ["dep:inku-display", "inku-display/skia"]
 [dependencies]
 inku-app-logic.workspace = true
 inku-display = { workspace = true, optional = true }
+inku-onpu.workspace = true
 inku-svg-raster.workspace = true
 serde.workspace = true
-uniffi.workspace = true
-
-[dev-dependencies]
 serde_json.workspace = true
+uniffi.workspace = true
 
 [[bin]]
 name = "uniffi-bindgen"

@@ -438,6 +438,25 @@ public actor PipelineHost {
         try await savedPerformanceContextAndWork(workID: workID).0
     }
 
+    /// Pure saved-work read and composition, with no provider call or new drawing.
+    public func onpu(workID: String, drawingLimits: [String: UInt32]?) async throws -> Data {
+        let work = try await restoreSavedWork(workID: workID)
+        guard !work.trashed else { throw HostError("onpu_unavailable") }
+        let stored = try await database.performanceContext(workID: workID)
+        try Task.checkCancellation()
+        let context = try stored.map { bytes in
+            try SavedPerformance.core(.object(["action": .string("read"), "bytes": .string(String(decoding: bytes, as: UTF8.self)),
+                "expected": .object(["ddl": .optional(work.ddl)])])).requiredObject("context")
+        }
+        let input = try SavedPerformance.onpuRequest(work: work, context: context, drawingLimits: drawingLimits)
+        try Task.checkCancellation()
+        let output = InkuCore.onpuFromWork(input.data)
+        try Task.checkCancellation()
+        let value = try ExactJSON(data: output)
+        if let code = value["error"].string { throw HostError(code) }
+        return output
+    }
+
     private func savedPerformanceContextAndWork(workID: String, work suppliedWork: SavedWork? = nil) async throws -> (ExactJSON, SavedWork) {
         guard let bytes = try await database.performanceContext(workID: workID) else {
             throw HostError("saved_performance_context_unavailable")

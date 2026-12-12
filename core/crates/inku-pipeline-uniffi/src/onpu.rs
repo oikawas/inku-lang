@@ -1,0 +1,61 @@
+use std::sync::{Arc, Mutex};
+
+use inku_onpu::{Onpu, Synth};
+
+use crate::CoreCallFailure;
+
+// Bound caller-owned buffers. This covers the longest published PCM fixture;
+// playback normally requests only 8192 frames.
+const MAX_RENDER_FRAMES: u32 = 1_152_000;
+
+#[derive(uniffi::Object)]
+pub struct OnpuSynth {
+    inner: Mutex<Synth>,
+}
+
+#[uniffi::export]
+impl OnpuSynth {
+    #[uniffi::constructor]
+    pub fn new(onpu_json: Vec<u8>) -> Result<Arc<Self>, CoreCallFailure> {
+        let onpu: Onpu =
+            serde_json::from_slice(&onpu_json).map_err(|error| CoreCallFailure::InvalidOnpu {
+                reason: format!("invalid: {error}"),
+            })?;
+        let synth = Synth::new(&onpu).map_err(|error| CoreCallFailure::InvalidOnpu {
+            reason: error.to_string(),
+        })?;
+        Ok(Arc::new(Self {
+            inner: Mutex::new(synth),
+        }))
+    }
+
+    /// Owned, interleaved little-endian stereo f32 at 48 kHz. An oversized
+    /// request or a poisoned synthesizer returns no samples.
+    pub fn render(&self, frames: u32) -> Vec<u8> {
+        if frames > MAX_RENDER_FRAMES {
+            return Vec::new();
+        }
+        let Ok(mut synth) = self.inner.lock() else {
+            return Vec::new();
+        };
+        let mut stereo = vec![0.0; frames as usize * 2];
+        synth.render(&mut stereo);
+        stereo.into_iter().flat_map(f32::to_le_bytes).collect()
+    }
+
+    /// As in the Web ABI, kind 0 fades in and every other value fades out.
+    pub fn fade(&self, kind: u32, frames: u32) {
+        if let Ok(mut synth) = self.inner.lock() {
+            match kind {
+                0 => synth.fade_in(frames),
+                _ => synth.fade_out(frames),
+            }
+        }
+    }
+
+    pub fn cycle_position(&self) -> f64 {
+        self.inner
+            .lock()
+            .map_or(-1.0, |synth| synth.cycle_position() as f64)
+    }
+}

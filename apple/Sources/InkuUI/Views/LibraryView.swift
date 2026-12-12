@@ -2421,7 +2421,7 @@ private struct PhoneWorkMenu: View {
                 .disabled(!canWrite || state.mutating)
         case .copyID:
             Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
-        case .newest, .oldest, .trash: EmptyView()
+        case .listen, .newest, .oldest, .trash: EmptyView()
         }
     }
 }

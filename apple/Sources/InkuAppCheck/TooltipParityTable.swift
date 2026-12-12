@@ -41,6 +41,7 @@
 // row carries that commit's line.
 // 2026-12-11: the macOS help bubble says "使い方をブラウザで開く" (author), adapted from tooltipAppRailHelp in
 // ServerTips.adaptedKeys like tooltipSketchToggle; the row keeps its key and its count: 210 sites, 199 equal.
+// Onpu adds the Listen/Stop bubble. The Web-only seek debug control is excluded.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -54,6 +55,8 @@ struct TooltipParityEntry {
 }
 
 let tooltipParityTable: [TooltipParityEntry] = [
+    .init(web: "ListenButton.svelte:110", swift: "Audio/OnpuListenButton.swift", marker: "tooltipCanvasListen"),
+    .init(web: "ListenButton.svelte:136", excluded: "Apple の音譜再生には開発用の継ぎ目シーク操作が無い"),
     .init(web: "AppRail.svelte:85", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailToggle\""),
     .init(web: "AppRail.svelte:98", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailLogo\""),
     .init(web: "AppRail.svelte:112", excluded: "単一利用者アプリに利用者メニュー・プロフィールが無い"),

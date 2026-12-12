@@ -140,6 +140,28 @@ fn a_breaking_wave_comes_in_hits() {
     assert!(later < 0.25 * crash, "{later} {crash}");
 }
 
+/// A breaking wave carries heavy low-end water impact and darkens as its
+/// crest collapses into foam (rather than sitting as static high-band noise).
+#[test]
+fn a_breaking_wave_darkens_and_carries_low_weight() {
+    let value = alone("noise.foam", vec![note(0, 2 * 48_000, 0, 900)]);
+    let out = play(&value, voices_asset(), 3);
+    let early = bright(&out, 4800, 24_000);
+    let late = bright(&out, 72_000, 120_000);
+    assert!(late < 0.65 * early, "{early} {late}");
+    // Substantial energy sits below 300 Hz (heavy water impact, not thin hiss).
+    let left = channel(&out, 0, 4800, 96_000);
+    let pole = 1.0 - libm::exp(-std::f64::consts::TAU * 300.0 / 48_000.0);
+    let mut low = 0.0;
+    let (mut below, mut all) = (0.0, 0.0);
+    for value in left {
+        low += pole * (value - low);
+        below += low * low;
+        all += value * value;
+    }
+    assert!(below / all > 0.5, "low share {}", below / all);
+}
+
 /// The sea's ground (a procedural layer) swells apart left and right and
 /// never stops: the difference of the sides' half-second levels moves more
 /// than without the swells, and no half second is far below the loudest.
@@ -244,4 +266,68 @@ fn an_fm_piano_rings_longer_low() {
     };
     let (low, high) = (left(-7), left(14));
     assert!(low > 2.0 * high, "{low} {high}");
+}
+
+/// The 80s FM piano has a curved damper release (dropping below a linear
+/// quarter-power midpoint so chords stay clear) and carries a lush stereo
+/// reverb tail past the dry release.
+#[test]
+fn an_fm_piano_releases_cleanly_into_stereo_reverb() {
+    let mut dry_score = alone("keys.soft", vec![note(0, 24_000, 7, 900)]);
+    let dry = play(&dry_score, voices_asset(), 2);
+    // At note-off (0.5 s) vs halfway through the 650 ms release (0.825 s):
+    // a curved (quadratic) release has <= 1/16 (-12 dB) of the release-start power,
+    // much cleaner than a linear release's 1/4 (-6 dB).
+    let at_release = power(&channel(&dry, 0, 21_600, 24_000));
+    let mid_release = power(&channel(&dry, 0, 38_400, 40_800));
+    assert!(
+        mid_release < 0.12 * at_release,
+        "{mid_release} {at_release}"
+    );
+    // With room reverb active, a clear stereo tail rings past the dry release (1.2–1.8 s).
+    dry_score.space.reverb_send_milli = 300;
+    let wet = play(&dry_score, voices_asset(), 2);
+    let dry_tail = power(&channel(&dry, 0, 57_600, 86_400));
+    let wet_tail = power(&channel(&wet, 0, 57_600, 86_400));
+    assert!(
+        wet_tail > 10.0 * dry_tail.max(1e-12),
+        "{wet_tail} {dry_tail}"
+    );
+    // Stereo difference is present in the reverb tail.
+    let left = channel(&wet, 0, 57_600, 86_400);
+    let right = channel(&wet, 1, 57_600, 86_400);
+    let diff: Vec<f64> = left.iter().zip(&right).map(|(l, r)| l - r).collect();
+    assert!(power(&diff) > 0.1 * wet_tail);
+}
+
+/// The shō and Shepard voices are mild and warm: shō's rounded vowel o
+/// formants, chest resonance, and gentler breath produce far less harsh
+/// high-frequency brightness than the earlier shrill vowel i settings.
+#[test]
+fn the_sho_is_mild_and_warm() {
+    let value = alone("sho", vec![note(0, 3 * 48_000, 5, 800)]);
+    let mild = play(&value, voices_asset(), 3);
+    let mut shrill_table = voices_asset().clone();
+    let patch = shrill_table
+        .voices
+        .iter_mut()
+        .find(|p| p.id == "sho")
+        .unwrap();
+    patch.params.insert("vowel".into(), "i".into());
+    patch.params.insert("vowel_to".into(), "i".into());
+    patch
+        .params
+        .insert("formant_scale_milli".into(), 1150.into());
+    patch.params.insert("chest_milli".into(), 0.into());
+    patch.params.insert("breath_milli".into(), 200.into());
+    patch
+        .params
+        .insert("onset_breath_milli".into(), 2500.into());
+    let shrill = play(&value, &shrill_table, 3);
+    assert!(
+        bright(&mild, 24_000, 120_000) < 0.7 * bright(&shrill, 24_000, 120_000),
+        "{} {}",
+        bright(&mild, 24_000, 120_000),
+        bright(&shrill, 24_000, 120_000)
+    );
 }

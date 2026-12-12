@@ -555,10 +555,13 @@ pub struct Crash {
     pub floor: f64,
 }
 
-/// S6h: a hit dies with the time constant 2 ms (`e^(−1/96)` a sample),
-/// and the crash's level is held under this.
-pub const CRASH_HIT_S: f64 = 0.002;
-pub const CRASH_HIT_DECAY: f32 = 0.989_637_4;
+/// S6h / wave-refinement: a water-splash hit dies with the time constant 8 ms
+/// (`e^(−1/384)` a sample), smoothed by a ~115 Hz one-pole so it has a soft
+/// liquid onset instead of a sharp step click, and the crash's level is held
+/// under [`CRASH_CAP`].
+pub const CRASH_HIT_S: f64 = 0.008;
+pub const CRASH_HIT_DECAY: f32 = 0.997_399_2;
+pub const CRASH_SMOOTH_POLE: f32 = 0.015;
 pub const CRASH_CAP: f32 = 3.0;
 
 impl Crash {
@@ -685,7 +688,10 @@ pub struct PreparedVoice {
 #[must_use]
 pub fn widens(engine: &Engine) -> bool {
     match engine {
-        Engine::Additive { .. } | Engine::Formant { .. } | Engine::Noise { .. } => true,
+        Engine::Additive { .. }
+        | Engine::Formant { .. }
+        | Engine::Noise { .. }
+        | Engine::Fm { piano: Some(_), .. } => true,
         Engine::Subtractive { drive, .. } => *drive <= 1.0,
         _ => false,
     }
@@ -1487,6 +1493,7 @@ fn width_reach(engine: &Engine, width: f64) -> f64 {
             }
             split(with_fundamental).max(split(overtones))
         }
+        Engine::Fm { piano: Some(_), .. } => 1.0 + width,
         Engine::Subtractive { oscillators, .. } => {
             let mut counts = [0.0_f64; 2];
             for index in 0..*oscillators {
@@ -1711,14 +1718,23 @@ pub struct Envelope {
     pub level: f32,
     pub stage: Stage,
     curved: bool,
+    curved_release: bool,
     attack_step: f32,
     decay_factor: f32,
     sustain: f32,
     release_samples: u32,
+    release_start: f32,
     release_step: f32,
 }
 
 impl Envelope {
+    /// Enable an exponential-like curved release (`start * (1 - t/R)^2`),
+    /// giving an 80s FM synth damper release that clears cleanly while
+    /// gliding smoothly to zero.
+    pub fn set_curved_release(&mut self) {
+        self.curved_release = true;
+    }
+
     /// A reversed attack: the note swells over its whole length `samples`
     /// and stops over `release`.
     #[must_use]
@@ -1740,6 +1756,7 @@ impl Envelope {
             level: 0.0,
             stage: Stage::Attack,
             curved: false,
+            curved_release: false,
             attack_step: if shape.attack == 0 {
                 1.0
             } else {
@@ -1750,6 +1767,7 @@ impl Envelope {
                 .map_or(1.0, |decay| decay_factor(f64::from(decay) / SAMPLE_RATE_HZ)),
             sustain: if shape.decay.is_some() { sustain } else { 1.0 },
             release_samples: shape.release.max(1),
+            release_start: 0.0,
             release_step: 0.0,
         };
         if shape.attack == 0 {
@@ -1771,13 +1789,21 @@ impl Envelope {
             self.level *= self.level;
         }
         self.stage = Stage::Release;
-        self.release_step = self.level / self.release_samples as f32;
+        if self.curved_release {
+            self.release_start = self.level;
+            self.level = 1.0;
+            self.release_step = 1.0 / self.release_samples as f32;
+        } else {
+            self.release_step = self.level / self.release_samples as f32;
+        }
     }
 
     #[inline]
     pub fn step(&mut self) -> f32 {
         let level = if self.curved && self.stage == Stage::Attack {
             self.level * self.level
+        } else if self.curved_release && self.stage == Stage::Release {
+            self.release_start * self.level * self.level
         } else {
             self.level
         };

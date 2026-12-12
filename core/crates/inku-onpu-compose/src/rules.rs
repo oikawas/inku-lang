@@ -516,13 +516,14 @@ fn nature_layers(
     if let Some(shape) = &kind.waves {
         let (swells, foam, wash) = waves(context, shape);
         let far = &shape.far;
+        let (far_cycles, far_phase) = wave_tide(context, far);
         let far_motion = Motion {
             target: MotionTarget::Gain,
             shape: motion_shape(&far.motion.shape)?,
             depth_milli: far.motion.depth_milli.min(1000),
             depth_cents_x100: 0,
-            cycles_per_loop: between(4, "onpu:nature.far", far.motion.cycles).max(1),
-            phase_milli: (hash01(5, context.seed, "onpu:nature.far.phase") * 1000.0) as u16 % 1000,
+            cycles_per_loop: far_cycles,
+            phase_milli: (far_phase * 1000.0) as u16 % 1000,
         };
         return Some(vec![
             layer(
@@ -606,15 +607,29 @@ fn nature_layers(
     )])
 }
 
-/// S6e: the notes of the waves (`ground.nature`'s waves): `round(L /
-/// spacing)` waves (at least 2) a loop, the `i`-th at `(i + ½ + j)·L/n`
-/// with `j` drawn within ±`jitter_milli`, so one wave follows another after
-/// 10 to 20 s for the table's 15 s and 170 (S6f: 8 to 14 s before; the
-/// author: slower, as real waves). Each swells for its drawn share of
-/// `L/n` (its note's length), then breaks: a foam note of `foam_ms` at the
-/// swell's end. S6f: then the backwash, `wash_delay_ms` after the break,
-/// for its drawn share of the time left before the next wave. All as
-/// strong as the wave's draw.
+/// The macro tidal cycle (cycles per loop and phase in `[0, 1)`) shared by
+/// the far sea-roar's slow gain motion and the near waves' set envelope so
+/// the whole sea waxes and wanes together.
+fn wave_tide(context: &RuleContext, far: &crate::tables::NatureFar) -> (u32, f64) {
+    let [low, high] = far.motion.cycles;
+    let cycles = (low
+        + (hash01(4, context.seed, "onpu:nature.far") * f64::from(high.saturating_sub(low) + 1))
+            as u32)
+        .max(1);
+    let phase = hash01(5, context.seed, "onpu:nature.far.phase");
+    (cycles, phase)
+}
+
+/// S6e / S6f / wave-refinement: the notes of the waves (`ground.nature`'s
+/// waves): `round(L / spacing)` waves (at least 2) a loop, the `i`-th at
+/// `(i + ½ + j)·L/n` with `j` drawn within ±`jitter_milli`, giving a natural
+/// ~8 to 16 s ebb-and-flow period for the table's 12 s and 150. Wave strength
+/// follows the loop's macro tidal set envelope (synchronized with `far`'s
+/// slow swell) blended with per-wave variation so waves arrive in natural
+/// waxing-and-waning sets rather than isolated random hits. Smaller waves
+/// break more gently (`foam` scales nonlinearly with set strength), while
+/// larger waves swell slightly longer and fuller before breaking and drawing
+/// back into the next incoming wave.
 #[must_use]
 pub fn waves(
     context: &RuleContext,
@@ -626,9 +641,10 @@ pub fn waves(
     let unit = length as f64 / count as f64;
     let jitter = f64::from(shape.jitter_milli.min(400)) / 1000.0;
     let draw = |index: u64, salt: &str| hash01(index as i64, context.seed, salt);
-    let share = |index: u64, salt: &str, [low, high]: [u32; 2]| {
-        (f64::from(low) + draw(index, salt) * f64::from(high.saturating_sub(low))) / 1000.0
+    let lerp = |t: f64, [low, high]: [u32; 2]| {
+        (f64::from(low) + t.clamp(0.0, 1.0) * f64::from(high.saturating_sub(low))) / 1000.0
     };
+    let (tide_cycles, tide_phase) = wave_tide(context, &shape.far);
     let mut swells = Vec::new();
     let mut foam = Vec::new();
     let mut wash = Vec::new();
@@ -638,10 +654,14 @@ pub fn waves(
     };
     for index in 0..count {
         let at = place(index) % length;
-        let rise = ((share(index, "onpu:nature.rise", shape.rise_milli) * unit).round() as u64)
-            .max(MINIMUM_NOTE_SAMPLES);
-        let strength =
-            (1000.0 * share(index, "onpu:nature.swell", shape.strength_milli)).round() as u16;
+        let turn = f64::from(tide_cycles) * (at as f64 / length as f64) + tide_phase;
+        let tide = 0.5 + 0.5 * f64::from(inku_onpu::dsp::sin_cycles(turn as f32));
+        let wave_factor = 0.65 * tide + 0.35 * draw(index, "onpu:nature.swell");
+        let rise_factor = 0.40 * wave_factor + 0.60 * draw(index, "onpu:nature.rise");
+        let rise =
+            ((lerp(rise_factor, shape.rise_milli) * unit).round() as u64).max(MINIMUM_NOTE_SAMPLES);
+        let strength = (1000.0 * lerp(wave_factor, shape.strength_milli)).round() as u16;
+        let foam_strength = (f64::from(strength) * (0.55 + 0.45 * wave_factor)).round() as u16;
         swells.push(Event {
             at,
             dur: rise,
@@ -654,12 +674,12 @@ pub fn waves(
             dur: (u64::from(shape.foam_ms) * 48).max(MINIMUM_NOTE_SAMPLES),
             degree: 0,
             detune_cents_x100: 0,
-            velocity_milli: strength.min(1000),
+            velocity_milli: foam_strength.min(1000),
         });
         // The water runs back until the next wave comes in.
         let from = place(index) + rise + u64::from(shape.wash_delay_ms) * 48;
         let left = place(index + 1).saturating_sub(from);
-        let back = ((share(index, "onpu:nature.wash", shape.wash_milli) * left as f64).round()
+        let back = ((lerp(draw(index, "onpu:nature.wash"), shape.wash_milli) * left as f64).round()
             as u64)
             .max(MINIMUM_NOTE_SAMPLES);
         wash.push(Event {

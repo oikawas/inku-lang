@@ -324,9 +324,9 @@ pub const SHO_SHAPE_CENTS: [f64; 4] = [0.0, 200.0, 700.0, 900.0];
 pub const SHO_CHORD_BARS: u64 = 2;
 pub const SHO_STAGGER_S: f64 = 0.25;
 pub const SHO_VOICE: &str = "sho";
-/// S6g: 0.13 → 0.21 (held on the vowel i, its first formant below the
-/// cluster, the shō sounded 2.7 dB quieter).
-pub const SHO_STRENGTH: f64 = 0.21;
+/// S6g / mild refinement: 0.21 → 0.17 (with warm vowel o formants sitting
+/// inside the cluster window, the shō blends softly without crowding the ear).
+pub const SHO_STRENGTH: f64 = 0.17;
 pub const SHO_BREATH_MILLI: u16 = 400;
 
 /// `tech.shepard`'s shō (S6f): a chord every [`SHO_CHORD_BARS`] or so, its

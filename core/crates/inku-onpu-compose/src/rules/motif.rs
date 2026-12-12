@@ -4,14 +4,15 @@
 //! `motif.arch` and `motif.half_arch` (arc), `motif.walk` (free line),
 //! `motif.points` (point) and `motif.cloud` (cloudform).
 
-use inku_onpu::{Layer, LayerRole, OnpuDiagnostic, Procedural};
+use inku_onpu::{Event, Layer, LayerRole, OnpuDiagnostic, Procedural, SplitMix64};
 use inku_score::math::DetFloat;
 
 use super::{
-    MotifBase, Note, Pattern, RuleContext, mark_values, mark_velocity, mean_mark, motif_points,
-    origin,
+    MINIMUM_NOTE_SAMPLES, MotifBase, Note, Pattern, RuleContext, mark_values, mark_velocity,
+    mean_mark, motif_points, origin,
 };
 use crate::digest::{hash01, pick};
+use crate::harmony::nearest_tone;
 use crate::material::{MaterialInstruction, MaterialMark};
 
 /// The closed figure's degrees above its base: the scale's 1st, 3rd and 5th
@@ -530,14 +531,91 @@ pub fn motif_cloud(
     instruction: &MaterialInstruction,
     base: &MotifBase,
 ) -> Layer {
+    // S6e: a cloud of plucks rang like a taut string or a rubber band
+    // (the author, 4651dec8); it plays soft keys instead.
+    let voice = if base.voice_id.starts_with("pluck.") {
+        CLOUD_VOICE
+    } else {
+        base.voice_id.as_str()
+    };
     grain_layer(
         context,
         instruction,
-        &base.voice_id,
+        voice,
         "motif.cloud",
         instruction.marks.len().max(1) as u32 * 250,
         [base.center - context.degrees, base.center + context.degrees],
     )
+}
+
+/// S6e: the voice of a cloud whose instruction plucks, the most grains a
+/// beat a cloud of notes keeps (1/1000) and the most notes it writes.
+pub const CLOUD_VOICE: &str = "modal.soft_keys";
+pub const CLOUD_MOST_PER_BEAT_MILLI: u32 = 2000;
+pub const CLOUD_MAX_EVENTS: usize = 400;
+
+/// S6e (the author: "more musical"): once a `motif.cloud` layer has its
+/// window, its grains become notes: as many as the grain layer would play
+/// in the window (at most [`CLOUD_MOST_PER_BEAT_MILLI`] a beat and
+/// [`CLOUD_MAX_EVENTS`]), each at a drawn place of the window on the grid
+/// of a quarter beat (the first at its head), half to twice the grain long, mostly soft (as S6d's
+/// grains), at the tone of `tones(at)` (degree classes) nearest a drawn
+/// degree of the grain range. Two notes on one place and pitch are one.
+/// The layer is then the same one loop later. Nothing for another layer.
+pub fn place_cloud(context: &RuleContext, layer: &mut Layer, tones: &dyn Fn(u64) -> Vec<i32>) {
+    let Some(Procedural::Grain {
+        grains_per_beat_milli,
+        grain_samples,
+        degree_low,
+        degree_high,
+        salt,
+    }) = layer.procedural.clone()
+    else {
+        return;
+    };
+    if layer.origin.rule != "motif.cloud" {
+        return;
+    }
+    let length = context.length.max(1);
+    let [enter, leave] = layer.window;
+    let span = match (leave + length - enter) % length {
+        0 => length,
+        span => span,
+    };
+    let beat = context.beat_samples.max(1);
+    let grid = (beat / 4).max(1);
+    let per_beat = u64::from(grains_per_beat_milli.min(CLOUD_MOST_PER_BEAT_MILLI));
+    let count = ((u128::from(span) * u128::from(per_beat)) / (u128::from(beat) * 1000))
+        .min(CLOUD_MAX_EVENTS as u128) as u64;
+    let range = i64::from(degree_high) - i64::from(degree_low) + 1;
+    let mut events: Vec<Event> = Vec::new();
+    for grain in 0..count {
+        let mut draw = SplitMix64::from_parts(&[u64::from(salt), grain, 6]);
+        let place = f64::from(draw.next_unit_f32());
+        // The first grain sounds at the window's head (its part enters).
+        let into = if grain == 0 {
+            0
+        } else {
+            ((place * span as f64) as u64 / grid * grid).min(span - 1)
+        };
+        let at = (enter + into) % length;
+        let drawn = i64::from(degree_low) + (draw.next_u64() % range.max(1) as u64) as i64;
+        let degree = nearest_tone(context, drawn as i32, &tones(at));
+        let stretch = 2.0_f64.dpowf(2.0 * f64::from(draw.next_unit_f32()) - 1.0);
+        let soft = f64::from(draw.next_unit_f32());
+        events.push(Event {
+            at,
+            dur: ((f64::from(grain_samples / 2) * stretch) as u64).max(MINIMUM_NOTE_SAMPLES),
+            degree: degree.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16,
+            detune_cents_x100: 0,
+            velocity_milli: (1000.0 * (0.15 + 0.6 * soft * soft)).round() as u16,
+        });
+    }
+    events.sort_by_key(|event| (event.at, event.degree));
+    events.dedup_by_key(|event| (event.at, event.degree));
+    layer.events = events;
+    layer.procedural = None;
+    layer.cycles_per_loop = 1;
 }
 
 /// A procedural grain layer (`motif.cloud`, `texture.grain`).
@@ -572,5 +650,7 @@ pub fn grain_layer(
         }),
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }

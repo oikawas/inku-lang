@@ -92,6 +92,8 @@ fn layer(rule: &str, role: LayerRole, voice: &str, events: Vec<Event>) -> Layer 
         procedural: None,
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }
 

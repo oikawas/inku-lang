@@ -24,6 +24,8 @@ fn base(text: &str) -> Value {
 /// The paths at which two Onpu differ, records (`provenance`,
 /// `diagnostics`) left out. A layer's events compare as a multiset per field
 /// (`layers[2].events.at`), so moving one note does not mark the others.
+/// S6e: the nature layers (one or, for waves, two, drawn by the material's
+/// colours and grounds) are left out too.
 fn differences(left: &Onpu, right: &Onpu) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut left = serde_json::to_value(left).unwrap();
@@ -32,6 +34,12 @@ fn differences(left: &Onpu, right: &Onpu) -> BTreeSet<String> {
         let object = value.as_object_mut().unwrap();
         object.remove("provenance");
         object.remove("diagnostics");
+        if let Some(Value::Array(layers)) = object.get_mut("layers") {
+            layers.retain(|layer| layer["origin"]["rule"] != "ground.nature");
+            for layer in layers.iter_mut() {
+                layer.as_object_mut().unwrap().remove("id");
+            }
+        }
     }
     walk(&left, &right, String::new(), &mut out);
     out
@@ -127,6 +135,8 @@ fn with_field(material: &Value, field: &str, value: Value) -> Value {
 }
 
 /// The events of the layers of each (rule, instruction), in order.
+/// S6e: the main melody's notes without their strengths (it is raised to
+/// the strength of the layers around it, `focus::lift_main`).
 fn events_by_origin(onpu: &Onpu) -> BTreeMap<(String, Option<u32>, usize), Value> {
     let mut seen: BTreeMap<(String, Option<u32>), usize> = BTreeMap::new();
     onpu.layers
@@ -135,10 +145,13 @@ fn events_by_origin(onpu: &Onpu) -> BTreeMap<(String, Option<u32>, usize), Value
             let key = (layer.origin.rule.clone(), layer.origin.instruction_index);
             let nth = seen.entry(key.clone()).or_default();
             *nth += 1;
-            (
-                (key.0, key.1, *nth),
-                serde_json::to_value(&layer.events).unwrap(),
-            )
+            let mut events = serde_json::to_value(&layer.events).unwrap();
+            if layer.send_milli == inku_onpu_compose::focus::MAIN_SEND_MILLI {
+                for event in events.as_array_mut().unwrap() {
+                    event.as_object_mut().unwrap().remove("velocity_milli");
+                }
+            }
+            ((key.0, key.1, *nth), events)
         })
         .collect()
 }
@@ -494,6 +507,15 @@ fn every_s2b_rule_makes_its_layer() {
             "{:?}",
             onpu.diagnostics
         );
+        // S6e: a layer the cap on layers at once took out was made too.
+        for diagnostic in &onpu.diagnostics {
+            if diagnostic.code == "melodic_cap" {
+                let names = diagnostic.detail.split(';').next().unwrap_or("");
+                for name in names.split(',') {
+                    rules.insert(name.split(':').next().unwrap_or("").to_owned());
+                }
+            }
+        }
         for layer in &onpu.layers {
             rules.insert(layer.origin.rule.clone());
             if matches!(layer.role, LayerRole::Pulse | LayerRole::Ostinato) {
@@ -551,12 +573,25 @@ fn every_s2b_rule_makes_its_layer() {
         .iter()
         .filter(|layer| layer.reverse_attack)
         .collect();
-    assert!(!scraped.is_empty());
     assert!(
         scraped
             .iter()
             .all(|layer| layer.origin.instruction_index == Some(13))
     );
+    // S6e: the cap on layers at once may take the scraped figure out of
+    // the crowd of fourteen; alone, its own layer swells to its ends.
+    let mut alone = figures.clone();
+    let mut figure = figures["instructions"][13].clone();
+    assert_eq!(figure["index"], 13);
+    figure["index"] = json!(0);
+    alone["instructions"] = json!([figure]);
+    let scraped_alone = compose(&alone)
+        .layers
+        .iter()
+        .filter(|layer| layer.origin.instruction_index == Some(0))
+        .map(|layer| layer.reverse_attack)
+        .collect::<Vec<_>>();
+    assert!(scraped_alone.iter().any(|reversed| *reversed));
     let drone = &onpu.layers[0];
     assert_eq!(drone.origin.rule, "ground.drone");
     assert_eq!(drone.notches.len(), 1);

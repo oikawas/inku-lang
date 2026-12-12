@@ -54,7 +54,8 @@ pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
     BREATH_HIGH_SHARE, Engine, Envelope, EnvelopeSamples, MAX_PARTIALS, MAX_SHEPARD_HARMONICS,
     PreparedVoice, Stage, VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor,
-    formant_bands, formants_between, karplus_period, mallet_samples, vowel_weight,
+    formant_bands, formants_between, karplus_period, mallet_samples, oscillator_groups,
+    vowel_weight,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, voices_asset};
 
@@ -93,10 +94,12 @@ const GRAIN_SAMPLES: (u32, u32) = (96, SAMPLE_RATE);
 /// Notches a layer may carry, and the half-width of each (cents).
 pub const MAX_NOTCHES: usize = 8;
 const NOTCH_HALF_WIDTH_CENTS: f64 = 100.0;
-/// A procedural Shepard glide sounds at 0.3 (−10.5 dB) of a layer's level:
+/// A procedural Shepard glide sounds at 0.15 (−16.5 dB) of a layer's level:
 /// it sounds everywhere in its window and stays a background (S6b: the
-/// author found the background sounds ruled the whole; 0.5 before).
-pub const SHEPARD_LEVEL: f64 = 0.3;
+/// author found the background sounds ruled the whole; 0.5 before, then
+/// 0.3; S6e: the reed of 0e639200, which the author found at one with the
+/// rest, small, for every work).
+pub const SHEPARD_LEVEL: f64 = 0.15;
 /// The sawari bridge: the string strikes it while it swings below this.
 const SAWARI_BARRIER: f32 = 0.1;
 /// An FM voice's index falls for notes above this (Hz) as `(f0/f)^(1/4)`,
@@ -148,6 +151,16 @@ const SHIMMER_CYCLES: [u64; MAX_PARTIALS] =
 /// A grain of a struck voice (S6d) rings at most this many times its
 /// length after its note ends.
 const GRAIN_RING: u64 = 4;
+/// S6e: a note of a sliding voice slides in from the layer's note that
+/// ended at most this long before it (samples, 0.3 s).
+const PORTAMENTO_GAP_SAMPLES: u64 = 14_400;
+/// S6e: the fizz of a noise voice: a one-pole (about 60 Hz) of white
+/// noise, rectified and raised so it often reaches 1.
+const FIZZ_POLE: f32 = 0.008;
+const FIZZ_GAIN: f32 = 12.0;
+/// S6e: a ducking layer sinks fully once this many other layers' windows
+/// are open (half as far for one).
+const DUCK_FULL_LAYERS: f64 = 2.0;
 
 /// Why an Onpu cannot be played.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -256,6 +269,11 @@ struct PreparedLayer {
     notches: Vec<(f64, f64)>,
     /// The layer feeds the tape delay (the instrument layers, not the ground).
     delayed: bool,
+    /// S6e: a ground layer (`ground.*`), the layer's share of its voice's
+    /// reverb send, and how far it sinks while the other layers sound.
+    ground: bool,
+    send: f32,
+    duck: f64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -269,6 +287,9 @@ struct Scheduled {
     tied_from: Option<u32>,
     /// A grain of a grain layer: windowed over its length, never tied.
     grain: bool,
+    /// S6e: the cents from the note before to this one's pitch, for a
+    /// voice that slides (0 for none).
+    glide_cents: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -352,6 +373,10 @@ struct Voice {
     sub_level: f32,
     /// A formant voice's singers' entries (samples after the onset).
     entry: [f64; MAX_PARTIALS],
+    /// S6e: the filter of a wide formant voice's difference, and each
+    /// part's share in the left-leaning group (the rest leans right).
+    side_filter: Svf,
+    lean: [f32; MAX_PARTIALS],
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -506,6 +531,11 @@ pub struct Synth {
     delay_input: Vec<f32>,
     buffer: Vec<f32>,
     overtones: Vec<f32>,
+    /// S6e: a wide voice's difference, and an additive voice's odd overtones.
+    side: Vec<f32>,
+    overtones_odd: Vec<f32>,
+    /// S6e: a wide noise layer's second stream (its colour and band).
+    noise_filters_side: Vec<(ColorFilter, Svf)>,
     fade: Fade,
     faded_out: bool,
 }
@@ -636,6 +666,7 @@ impl Synth {
                     velocity: f32::from(event.velocity_milli) / 1000.0,
                     tied_from: None,
                     grain: false,
+                    glide_cents: 0.0,
                 });
             }
             if let Some(Procedural::Grain {
@@ -675,12 +706,14 @@ impl Synth {
                         velocity: 0.15 + 0.6 * soft * soft,
                         tied_from: None,
                         grain: true,
+                        glide_cents: 0.0,
                     });
                 }
             }
         }
         events.sort_by_key(|event| (event.at, event.layer));
         tie_notes(&mut events, &layers, length);
+        slide_notes(&mut events, &layers, &voices_table, length);
 
         // The loudness bound and the loudness estimate (`loudness.rs`), in
         // one pass over the notes: each note's decay steps are found once
@@ -724,7 +757,9 @@ impl Synth {
             // The mean square of the swell over the window, from 64 points.
             let swell_square = (0..64_u64)
                 .map(|point| {
-                    let gain = swell_at(&swell, (enter + span * point / 64) % length, length);
+                    let position = (enter + span * point / 64) % length;
+                    let gain = swell_at(&swell, position, length)
+                        * (1.0 - layer.duck * activity(&layers, position, length));
                     gain * gain
                 })
                 .sum::<f64>()
@@ -818,7 +853,10 @@ impl Synth {
                 };
                 note_energy(steps, duration, attack, release)
             };
-            let swell_gain = swell_at(&swell, event.at, length);
+            let mut swell_gain = swell_at(&swell, event.at, length);
+            if layer.duck > 0.0 {
+                swell_gain *= 1.0 - layer.duck * activity(&layers, event.at, length);
+            }
             let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_gain;
             for channel in 0..2 {
                 let amplitude = scale * pan[channel];
@@ -889,6 +927,7 @@ impl Synth {
         Ok(Self {
             length,
             noise_filters: vec![(ColorFilter::default(), Svf::default()); layers.len()],
+            noise_filters_side: vec![(ColorFilter::default(), Svf::default()); layers.len()],
             layer_block: vec![LayerBlock::default(); layers.len()],
             voices_table,
             layers,
@@ -922,6 +961,8 @@ impl Synth {
             delay_input: vec![0.0; BLOCK],
             buffer: vec![0.0; BLOCK],
             overtones: vec![0.0; BLOCK],
+            side: vec![0.0; BLOCK],
+            overtones_odd: vec![0.0; BLOCK],
             fade: Fade {
                 gain: 1.0,
                 step: 0.0,
@@ -1139,6 +1180,9 @@ impl Synth {
             for (side, position) in [start, end].into_iter().enumerate() {
                 let window = window_gain(layer, position, length);
                 let mut gain = layer.gain * window * swell[side];
+                if layer.duck > 0.0 {
+                    gain *= 1.0 - layer.duck * activity(&self.layers, position, length);
+                }
                 let mut pan = layer.pan;
                 let mut bright = 1.0;
                 if let Some(motion) = layer.motion {
@@ -1339,6 +1383,11 @@ impl Synth {
                     voice.amplitude[count] =
                         (partial.strength * ceiling_rolloff(hz) * notch_factor(layer, hz)) as f32;
                     voice.partial_decay[count] = decay_factor(partial.decay_s);
+                    voice.lean[count] = match rank {
+                        0 => 0.5,
+                        rank if rank.is_multiple_of(2) => 1.0,
+                        _ => 0.0,
+                    };
                     count += 1;
                 }
                 voice.count = count;
@@ -1365,6 +1414,7 @@ impl Synth {
                     let cents = spread(*detune_cents, oscillator_index, *oscillators);
                     let hz = frequency * libm::exp2(cents / 1200.0);
                     if oscillator(&mut voice, count, hz, *drift_cents) {
+                        voice.lean[count] = oscillator_groups(oscillator_index, *oscillators)[0];
                         count += 1;
                     }
                 }
@@ -1377,6 +1427,7 @@ impl Synth {
                 {
                     voice.sub_slot = count;
                     voice.sub_level = *sub;
+                    voice.lean[count] = 0.5;
                     weight += *sub;
                 }
                 voice.norm = if weight > 0.0 { 1.0 / weight } else { 0.0 };
@@ -1403,6 +1454,7 @@ impl Synth {
                 vibrato_cents,
                 drift_cents,
                 stagger,
+                portamento_s,
                 ..
             } => {
                 let mut count = 0;
@@ -1417,11 +1469,27 @@ impl Synth {
                     let hz = frequency * libm::exp2(cents / 1200.0);
                     if oscillator(&mut voice, count, hz, *drift_cents) {
                         voice.entry[count] = f64::from(*stagger) * SINGER_ENTRIES[singer];
+                        // S6e: the first singer stands in the middle.
+                        voice.lean[count] = match singer {
+                            0 => 0.5,
+                            singer if singer.is_multiple_of(2) => 1.0,
+                            _ => 0.0,
+                        };
                         count += 1;
                     }
                 }
                 voice.count = count;
                 set_vibrato(&mut voice, count, *vibrato_cents, length);
+                // S6e: the slide from the note before, as a scoop whose
+                // depth is that note's pitch (exact at the onset).
+                if *portamento_s > 0.0 && event.glide_cents != 0.0 {
+                    voice.scoop_tau = portamento_s * SAMPLE_RATE_HZ;
+                    let ratio = libm::exp2(f64::from(event.glide_cents) / 1200.0);
+                    for slot_index in 0..count {
+                        let hz = voice.cycles[slot_index] as f64 * SAMPLE_RATE_HZ / length as f64;
+                        voice.scoop_cycles[slot_index] = hz * (1.0 - ratio) * portamento_s;
+                    }
+                }
                 voice.vibrato_delay = 0.5 * FORMANT_VIBRATO_S * SAMPLE_RATE_HZ;
                 voice.vibrato_ramp = FORMANT_VIBRATO_S * SAMPLE_RATE_HZ;
                 voice.norm = if count > 0 { 1.0 / count as f32 } else { 0.0 };
@@ -1533,6 +1601,9 @@ impl Synth {
                 voice.rng = noise_seed;
                 voice.noise_decay = decay_factor(*decay_s);
                 voice.noise_level = 1.0;
+                // S6e: a wide noise's second stream, and its fizz's.
+                voice.slide_rng =
+                    SplitMix64::from_parts(&[u64::from(layer.id), u64::from(index), event.at, 2]);
             }
         }
         if voice.sustained {
@@ -1645,11 +1716,21 @@ impl Synth {
         ];
         let mut buffer = std::mem::take(&mut self.buffer);
         buffer[..frames].fill(0.0);
+        // S6e: a wide voice's difference between its two groups.
+        let wide = self.voices_table[prepared_voice].width > 0.0;
+        let mut side = std::mem::take(&mut self.side);
+        if wide {
+            side[..frames].fill(0.0);
+        }
         match &self.voices_table[prepared_voice].engine {
             Engine::Additive { shimmer, .. } => {
                 let shimmer = *shimmer;
                 let mut overtones = std::mem::take(&mut self.overtones);
+                let mut odd = std::mem::take(&mut self.overtones_odd);
                 overtones[..frames].fill(0.0);
+                if wide {
+                    odd[..frames].fill(0.0);
+                }
                 for partial in 0..voice.count {
                     let (phase, advance) =
                         self.phase_span(&voice, partial, first, fraction, span, values.shape);
@@ -1661,6 +1742,8 @@ impl Synth {
                     let decay = voice.partial_decay[partial];
                     let target = if partial == 0 && voice.has_fundamental {
                         &mut buffer[..frames]
+                    } else if wide && voice.lean[partial] < 0.5 {
+                        &mut odd[..frames]
                     } else {
                         &mut overtones[..frames]
                     };
@@ -1708,16 +1791,26 @@ impl Synth {
                     }
                 }
                 let step = (values.bright[1] - values.bright[0]) / frames as f32;
-                for (frame, (sample, overtone)) in buffer[..frames]
-                    .iter_mut()
-                    .zip(overtones[..frames].iter())
-                    .enumerate()
-                    .skip(offset)
-                {
-                    let bright = values.bright[0] + step * frame as f32;
-                    *sample = (*sample + bright * overtone) * voice.norm;
+                if wide {
+                    for frame in offset..frames {
+                        let bright = (values.bright[0] + step * frame as f32) * voice.norm;
+                        let (even, odd) = (overtones[frame], odd[frame]);
+                        buffer[frame] = buffer[frame] * voice.norm + bright * (even + odd);
+                        side[frame] = bright * (even - odd);
+                    }
+                } else {
+                    for (frame, (sample, overtone)) in buffer[..frames]
+                        .iter_mut()
+                        .zip(overtones[..frames].iter())
+                        .enumerate()
+                        .skip(offset)
+                    {
+                        let bright = values.bright[0] + step * frame as f32;
+                        *sample = (*sample + bright * overtone) * voice.norm;
+                    }
                 }
                 self.overtones = overtones;
+                self.overtones_odd = odd;
             }
             Engine::Subtractive {
                 square,
@@ -1769,36 +1862,79 @@ impl Synth {
                     1.0
                 };
                 let count = voice.count;
-                for sample in &mut buffer[offset..frames] {
-                    let mut sum = 0.0;
-                    for oscillator in 0..count {
-                        let phase = phases[oscillator];
-                        let increment = increments[oscillator];
-                        sum += if *square {
-                            square_wave(phase, increment)
-                        } else {
-                            saw(phase, increment)
-                        };
-                        let next = phase + increment;
-                        phases[oscillator] = if next >= 1.0 { next - 1.0 } else { next };
+                if wide {
+                    // S6e: the two groups apart, each through its own filter.
+                    let lean = voice.lean;
+                    for frame in offset..frames {
+                        let (mut left, mut right) = (0.0_f32, 0.0_f32);
+                        for oscillator in 0..count {
+                            let phase = phases[oscillator];
+                            let increment = increments[oscillator];
+                            let wave = if *square {
+                                square_wave(phase, increment)
+                            } else {
+                                saw(phase, increment)
+                            };
+                            left += lean[oscillator] * wave;
+                            right += (1.0 - lean[oscillator]) * wave;
+                            let next = phase + increment;
+                            phases[oscillator] = if next >= 1.0 { next - 1.0 } else { next };
+                        }
+                        if sub_level > 0.0 {
+                            let (phase, increment) = (phases[sub_slot], increments[sub_slot]);
+                            let wave = 0.5 * sub_level * square_wave(phase, increment);
+                            left += wave;
+                            right += wave;
+                            let next = phase + increment;
+                            phases[sub_slot] = if next >= 1.0 { next - 1.0 } else { next };
+                        }
+                        let (mut a, mut b) = (left * voice.norm, right * voice.norm);
+                        if noise > 0.0 {
+                            let hiss = 0.5
+                                * noise
+                                * voice
+                                    .color
+                                    .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
+                            a += hiss;
+                            b += hiss;
+                        }
+                        let a = voice.filters[0].low(&voice.lowpass, a);
+                        let b = voice.filters[1].low(&voice.lowpass, b);
+                        buffer[frame] = a + b;
+                        side[frame] = a - b;
                     }
-                    if sub_level > 0.0 {
-                        let (phase, increment) = (phases[sub_slot], increments[sub_slot]);
-                        sum += sub_level * square_wave(phase, increment);
-                        let next = phase + increment;
-                        phases[sub_slot] = if next >= 1.0 { next - 1.0 } else { next };
+                } else {
+                    for sample in &mut buffer[offset..frames] {
+                        let mut sum = 0.0;
+                        for oscillator in 0..count {
+                            let phase = phases[oscillator];
+                            let increment = increments[oscillator];
+                            sum += if *square {
+                                square_wave(phase, increment)
+                            } else {
+                                saw(phase, increment)
+                            };
+                            let next = phase + increment;
+                            phases[oscillator] = if next >= 1.0 { next - 1.0 } else { next };
+                        }
+                        if sub_level > 0.0 {
+                            let (phase, increment) = (phases[sub_slot], increments[sub_slot]);
+                            sum += sub_level * square_wave(phase, increment);
+                            let next = phase + increment;
+                            phases[sub_slot] = if next >= 1.0 { next - 1.0 } else { next };
+                        }
+                        let mut x = sum * voice.norm;
+                        if noise > 0.0 {
+                            x += noise
+                                * voice
+                                    .color
+                                    .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
+                        }
+                        if drive > 1.0 {
+                            x = libm::tanhf(drive * x) * drive_norm;
+                        }
+                        *sample = voice.filters[0].low(&voice.lowpass, x);
                     }
-                    let mut x = sum * voice.norm;
-                    if noise > 0.0 {
-                        x += noise
-                            * voice
-                                .color
-                                .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
-                    }
-                    if drive > 1.0 {
-                        x = libm::tanhf(drive * x) * drive_norm;
-                    }
-                    *sample = voice.filters[0].low(&voice.lowpass, x);
                 }
             }
             Engine::Formant {
@@ -1864,15 +2000,25 @@ impl Synth {
                     singer_step[oscillator] = (gain(1) - singer_gain[oscillator]) / played;
                 }
                 let count = voice.count;
-                for sample in &mut buffer[offset..frames] {
+                // S6e: each singer's side (+1 left, −1 right, 0 the middle).
+                let signs: [f32; MAX_PARTIALS] =
+                    std::array::from_fn(|singer| 2.0 * voice.lean[singer] - 1.0);
+                for frame in offset..frames {
                     let mut sum = 0.0;
+                    let mut difference = 0.0;
                     for oscillator in 0..count {
                         let phase = phases[oscillator];
                         let increment = increments[oscillator];
-                        sum += singer_gain[oscillator] * saw(phase, increment);
+                        let wave = singer_gain[oscillator] * saw(phase, increment);
+                        sum += wave;
+                        difference += signs[oscillator] * wave;
                         singer_gain[oscillator] += singer_step[oscillator];
                         let next = phase + increment;
                         phases[oscillator] = if next >= 1.0 { next - 1.0 } else { next };
+                    }
+                    if wide {
+                        side[frame] =
+                            gains[0] * voice.side_filter.band(&bands[0], difference * voice.norm);
                     }
                     let mut x = sum * voice.norm;
                     let mut out = 0.0;
@@ -1888,7 +2034,7 @@ impl Synth {
                     for band in 0..3 {
                         out += gains[band] * voice.filters[band].band(&bands[band], x);
                     }
-                    *sample = out;
+                    buffer[frame] = out;
                 }
             }
             Engine::Fm { strike, .. } => {
@@ -2035,12 +2181,35 @@ impl Synth {
                     voice.slide_level = target;
                 }
             }
-            Engine::Noise { color, filter, .. } => {
-                let (color, filter) = (*color, *filter);
-                for sample in &mut buffer[offset..frames] {
+            Engine::Noise {
+                color,
+                filter,
+                fizz,
+                ..
+            } => {
+                let (color, filter, fizz) = (*color, *filter, *fizz);
+                let half = std::f32::consts::FRAC_1_SQRT_2;
+                for frame in offset..frames {
                     let white = voice.rng.next_signed_f32();
                     let coloured = voice.color.tick(color, white);
-                    *sample = voice.noise_filter.band(&filter, coloured) * voice.noise_level;
+                    let mut level = voice.noise_level;
+                    if fizz > 0.0 {
+                        // S6e: a fine, irregular flicker (a one-pole of
+                        // noise at about 60 Hz, rectified).
+                        voice.last += FIZZ_POLE * (voice.slide_rng.next_signed_f32() - voice.last);
+                        level *= 1.0 - fizz + fizz * (FIZZ_GAIN * voice.last.abs()).min(1.0);
+                    }
+                    let first = voice.noise_filter.band(&filter, coloured) * level;
+                    if wide {
+                        let other = voice
+                            .slide_color
+                            .tick(color, voice.slide_rng.next_signed_f32());
+                        let second = voice.slide_filter.band(&filter, other) * level;
+                        buffer[frame] = half * (first + second);
+                        side[frame] = half * (first - second);
+                    } else {
+                        buffer[frame] = first;
+                    }
                     voice.noise_level = flush(voice.noise_level * voice.noise_decay);
                 }
             }
@@ -2052,7 +2221,8 @@ impl Synth {
         let [[left0, right0], [left1, right1]] = values.gain;
         let steal_step = 1.0 / STEAL_FADE_SAMPLES as f32;
         let delayed = self.layers[voice.layer as usize].delayed;
-        let send = self.voices_table[prepared_voice].reverb;
+        let send = self.layers[voice.layer as usize].send;
+        let [middle, lean] = self.voices_table[prepared_voice].width_gains;
         let [dry_left, dry_right] = &mut self.dry;
         let [wet_left, wet_right] = &mut self.wet;
         for frame in offset..frames {
@@ -2066,8 +2236,14 @@ impl Synth {
             }
             let t = frame as f32 * inverse;
             let sample = buffer[frame] * level;
-            let left = sample * (left0 + (left1 - left0) * t);
-            let right = sample * (right0 + (right1 - right0) * t);
+            let (left, right) = if wide {
+                let (sum, difference) = (middle * sample, lean * side[frame] * level);
+                (sum + difference, sum - difference)
+            } else {
+                (sample, sample)
+            };
+            let left = left * (left0 + (left1 - left0) * t);
+            let right = right * (right0 + (right1 - right0) * t);
             dry_left[frame] += left;
             dry_right[frame] += right;
             wet_left[frame] += left * send;
@@ -2077,6 +2253,7 @@ impl Synth {
             }
         }
         self.buffer = buffer;
+        self.side = side;
         if voice.envelope.stage == Stage::Done || (voice.stolen && voice.steal_gain <= 0.0) {
             voice.active = false;
         }
@@ -2095,16 +2272,37 @@ impl Synth {
                 let bright = f64::from(0.5 * (values.bright[0] + values.bright[1])).max(0.05);
                 coefficients = SvfCoefficients::band(low * bright, high * bright);
             }
-            let send = self.voices_table[layer.voice].reverb;
+            let send = layer.send;
             let [[left0, right0], [left1, right1]] = values.gain;
             let mut noise = SplitMix64::from_parts(&[u64::from(layer.id), start]);
             let (colour, filter) = &mut self.noise_filters[index];
+            // S6e: a wide noise layer has a second stream (its two groups
+            // are the streams at 1/√2 each).
+            let voice = &self.voices_table[layer.voice];
+            let wide = voice.width > 0.0;
+            let [middle, lean] = voice.width_gains;
+            let half = std::f32::consts::FRAC_1_SQRT_2;
+            let mut other = SplitMix64::from_parts(&[u64::from(layer.id), start, 1]);
+            let (other_colour, other_filter) = &mut self.noise_filters_side[index];
             for frame in 0..frames {
                 let coloured = colour.tick(color, noise.next_signed_f32());
                 let sample = filter.band(&coefficients, coloured);
+                let (sample_left, sample_right) = if wide {
+                    let second = other_filter.band(
+                        &coefficients,
+                        other_colour.tick(color, other.next_signed_f32()),
+                    );
+                    let (sum, difference) = (
+                        middle * half * (sample + second),
+                        lean * half * (sample - second),
+                    );
+                    (sum + difference, sum - difference)
+                } else {
+                    (sample, sample)
+                };
                 let t = frame as f32 * inverse;
-                let left = sample * (left0 + (left1 - left0) * t);
-                let right = sample * (right0 + (right1 - right0) * t);
+                let left = sample_left * (left0 + (left1 - left0) * t);
+                let right = sample_right * (right0 + (right1 - right0) * t);
                 self.dry[0][frame] += left;
                 self.dry[1][frame] += right;
                 self.wet[0][frame] += left * send;
@@ -2192,7 +2390,7 @@ impl Synth {
                 }
             }
             let [[left0, right0], [left1, right1]] = values.gain;
-            let send = self.voices_table[layer.voice].reverb;
+            let send = layer.send;
             for (frame, sample) in buffer.iter().enumerate() {
                 let t = frame as f32 * inverse;
                 let left = sample * (left0 + (left1 - left0) * t);
@@ -2514,9 +2712,16 @@ fn prepare_layer(
                     }
                 })
                 .fold(0.0, f64::max);
-            // Its usual peak, for the estimated peak (S6d).
+            // Its usual peak, for the estimated peak (S6d); both with the
+            // width's lean (S6e).
             let typical = colored_band_typical(color, |band, x| band.band(&filter, x));
-            noise = Some((color, filter, l1, [low, high], typical));
+            noise = Some((
+                color,
+                filter,
+                l1 * voice.width_bound,
+                [low, high],
+                typical * voice.width_bound,
+            ));
         }
         Some(Procedural::Shepard {
             rising,
@@ -2585,6 +2790,9 @@ fn prepare_layer(
         })
         .collect();
     let ground = layer.origin.rule.starts_with("ground.");
+    if layer.send_milli > 1000 || layer.duck_milli > 1000 {
+        return Err(invalid(format!("send or duck of layer {}", layer.id)));
+    }
     Ok(PreparedLayer {
         id: layer.id,
         voice: voice_index,
@@ -2595,6 +2803,9 @@ fn prepare_layer(
         window_fade: u64::from(layer.window_fade_samples),
         motion,
         delayed: !ground && noise.is_none() && shepard.is_none(),
+        ground,
+        send: voice.reverb * f32::from(layer.send_milli) / 1000.0,
+        duck: f64::from(layer.duck_milli) / 1000.0,
         noise,
         shepard,
         reverse: layer.reverse_attack,
@@ -2708,6 +2919,72 @@ fn note_frequency(tonic_hz: f64, cents_x100: i64, voice: &PreparedVoice) -> f64 
         frequency /= 2.0;
     }
     frequency
+}
+
+/// S6e: a note of a voice that slides (`portamento_ms`) starts from the
+/// pitch of its layer's note that ended at most [`PORTAMENTO_GAP_SAMPLES`]
+/// before it (over the seam too), the nearest in pitch of those (then the
+/// latest, then the first in order); a tied note and a note at the same
+/// pitch do not slide.
+fn slide_notes(
+    events: &mut [Scheduled],
+    layers: &[PreparedLayer],
+    voices: &[PreparedVoice],
+    length: u64,
+) {
+    let slides = |layer: u16| {
+        matches!(
+            voices[layers[layer as usize].voice].engine,
+            Engine::Formant { portamento_s, .. } if portamento_s > 0.0
+        )
+    };
+    let mut by_layer: std::collections::BTreeMap<u16, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for (index, event) in events.iter().enumerate() {
+        if !event.grain && slides(event.layer) {
+            by_layer.entry(event.layer).or_default().push(index);
+        }
+    }
+    for indices in by_layer.values() {
+        for &index in indices {
+            let next = events[index];
+            if next.tied_from.is_some() {
+                continue;
+            }
+            let from = indices
+                .iter()
+                .filter(|&&other| other != index)
+                .filter_map(|&other| {
+                    let previous = events[other];
+                    let end = (previous.at + previous.dur) % length;
+                    let gap = (next.at + length - end) % length;
+                    let started = (next.at + length - previous.at) % length;
+                    (gap <= PORTAMENTO_GAP_SAMPLES
+                        && started > gap
+                        && previous.frequency != next.frequency)
+                        .then(|| {
+                            let cents = 1200.0 * libm::log2(previous.frequency / next.frequency);
+                            (cents.abs(), gap, other, cents)
+                        })
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+            if let Some((_, _, _, cents)) = from {
+                events[index].glide_cents = cents as f32;
+            }
+        }
+    }
+}
+
+/// S6e: how many of the other layers (not the ground) sound at a
+/// position, as a share of [`DUCK_FULL_LAYERS`] (at most 1): each counts
+/// its window's gain (its fades included).
+fn activity(layers: &[PreparedLayer], position: u64, length: u64) -> f64 {
+    let open: f64 = layers
+        .iter()
+        .filter(|layer| !layer.ground)
+        .map(|layer| window_gain(layer, position, length))
+        .sum();
+    (open / DUCK_FULL_LAYERS).min(1.0)
 }
 
 /// Tie each note to the note of its layer that ends where it starts with the

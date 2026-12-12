@@ -92,6 +92,18 @@
 //! their strength; a struck melody's strengths follow its phrases and its
 //! notes off the beat come up to 10 ms late; and a buzzing string buzzes
 //! only on its leaps, split into a layer of its own.
+//!
+//! All twelve changed again on 2026-12-12 (S6e, the author's fourth
+//! listening: the theme blurred, everything sounding too much): each work
+//! takes a main melody by rule (`focus::main_melody`), 5 dB above the other
+//! layers, in the middle, drier, raised to the strength of the layers
+//! around it; no more than four melodic and three held layers sound at once
+//! (`focus::cap` ends or takes out the lowest-ranked); the others spread
+//! from left to right by their marks' places; the clouds of grains are
+//! notes of soft keys on the chords' tones; a choir sings four parts; the
+//! nature layer is wind, a stream or waves written as notes (no rain), and
+//! sinks while the others sound; every Shepard glide falls; and a buzzing
+//! string buzzes on leaps of 250 cents or more.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -100,62 +112,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "79ff95f7499ae51bbdffba0992ee51f10248c45644171f874f0742ace299c519",
+        "48b8911a24c9ae887f07718c0930982652f9dba0d54a0282e959d1feb71705c7",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "b2f73eed11d700365a0e7d4fbfe450b9fd1fe879ac39295ab5b16db5d78ab249",
+        "26708cc33273f265793c8d51c73f0fd735aa437692160ddf24004a98f4fa1164",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "1323844ba9c96d8a8f4cdb9ef6d604834f8ecb15878cbbe0e54b3c1475e8431c",
+        "905d58d69e92f0b39d57e7ec285e62c5ad7e1ace694baaed74a93b8cb5ef071f",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "96ae7b2046dd6658bcba8667754e8ffa19b4c7f78458a4e54725fbbaa6a292c9",
+        "221b244a960ba48897ad983e56ad42775170f3286908e49af2651f56d7a9c33a",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "334bf8a90521b48110783c8178e7af042e3ccba48fdbe5a0cbfeaa3c1419404c",
+        "afb7a81fdd844d73adbb298deb51c5bfd1fb1113317348475f5a0a993148ebf9",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "e2f143e52425dba3b43978681c591c31e4cd56de40e4422ea6ce9d35110e9c59",
+        "2ecb8341dd5ed237af7245e2b625a13ca9edb8295a30dc2f4a1531f816f32b33",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "fa25f991527874b533d71d41431a9fe382e9e54ed327a8df15cbae5059f33d49",
+        "eff13f8e50b0de5f76816242da1924b806b881d1ce7e9292f9d836b2993818cf",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "442c8c0c230cac54bc23da1d31e11cc2e77ff05dc2719c00bb0921b56122ff83",
+        "dd82802157be56f4b99c4dfa23f59b9dc551108a317e2480c8416180dd812322",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "51b8f35344665a0d92a9b838595ade373a3cdeca0c72a94458dc85249dc61e68",
+        "b4ec638646137cac50f3d168b5f52f0c0c6716c96fe7a42d35332cac4ed16a5b",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "297b1168265a9d42cd8fd496bbb0af04d11874f013f77b6b7ec7b50598cdb57a",
+        "e18b4c68fe34e31921a0b1455b36ca6ea49151463978a121e4b7ddba1c7bab52",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "3639ca29d406ed7f578c3481a468a88999b6a66eaed9602954aa2d26b76ee014",
+        "7413a7dbc372bff5ee4ccfbca1508ff505ac30ee709705fd79c5c05b8673e402",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "630c728da51152adf759449a789d66348beeb4005ae8dd9a852a60a423312b4f",
+        "dea5c1e62bbc64273727082aaf352505b5222928980b1ca9abac2677f6083f28",
     ),
 ];
 

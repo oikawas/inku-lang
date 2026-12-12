@@ -277,10 +277,11 @@ pub fn soft_limit(x: f32) -> (f32, bool) {
 
 /// The reverb time (60 dB down) from the ground's absorbency: a more
 /// absorbent ground is a drier room (S6d: a second longer, 2.6 s on paper;
-/// the author found the instruments hard, short of reverb).
+/// the author found the instruments hard, short of reverb; S6e: back to
+/// 2.0 s, the author found everything sounding too much and the theme blurred).
 #[must_use]
 pub fn reverb_time_s(absorb_milli: u32) -> f64 {
-    (4.2 - 1.6 * f64::from(absorb_milli) / 1000.0).clamp(1.6, REVERB_TIME_MAX_S)
+    (3.6 - 1.6 * f64::from(absorb_milli) / 1000.0).clamp(1.4, REVERB_TIME_MAX_S)
 }
 
 /// A feedback delay network: eight delay lines mixed by a Householder matrix,

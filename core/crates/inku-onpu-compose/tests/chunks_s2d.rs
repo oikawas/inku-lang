@@ -209,7 +209,9 @@ fn t_chk_1_the_macro_definitions_and_locks_are_given() {
     assert_eq!(broken.chunk_source, "ddl_mismatch");
     assert_eq!(mismatch(&broken), vec!["definitions"]);
 
-    // The chunks shape the windows: the leaves share one, the circles another.
+    // The chunks shape the windows: the leaves share one, the circles
+    // another (S6e: a layer the cap on layers at once ends early keeps its
+    // chunk's start).
     let onpu = onpu_from_work(
         &read_input(
             work(&score, Some(ddl), &definitions, &locks)
@@ -222,8 +224,12 @@ fn t_chk_1_the_macro_definitions_and_locks_are_given() {
     common::check_loop("macro", &onpu);
     let windows = windows_by_chunk(&onpu);
     assert_eq!(windows.len(), 2, "{windows:?}");
-    assert!(windows.values().all(|set| set.len() == 1), "{windows:?}");
-    assert_ne!(windows[&0], windows[&1]);
+    let starts: BTreeMap<u16, BTreeSet<u64>> = windows
+        .iter()
+        .map(|(chunk, set)| (*chunk, set.iter().map(|window| window[0]).collect()))
+        .collect();
+    assert!(starts.values().all(|set| set.len() == 1), "{windows:?}");
+    assert_ne!(starts[&0], starts[&1]);
 }
 
 /// A compile with a hole (a sentence whose conflicting words are left out)

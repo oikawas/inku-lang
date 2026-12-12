@@ -54,6 +54,8 @@ pub fn process_reserved(
         procedural: None,
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }
 

@@ -23,6 +23,8 @@ fn solo(voice: &str) -> Onpu {
         motion: None,
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
         procedural: None,
         events: vec![event(0, 72_000, 2), event(96_000, 48_000, 4)],
         ..template
@@ -94,6 +96,7 @@ fn sine_table() -> VoicesAsset {
         register_cents: None,
         level_cdb: 0,
         reverb_milli: None,
+        width_milli: None,
         note: "test".into(),
     });
     table
@@ -384,4 +387,151 @@ fn the_singers_enter_one_after_another() {
     let held = 2 * 48_000..2 * 96_000;
     let ratio = rms(&staggered[held.clone()]) / rms(&together[held]);
     assert!((0.8..1.25).contains(&ratio), "{ratio}");
+}
+
+/// The table with a voice's width set (`None` for none).
+fn with_width(voice: &str, width: Option<u32>) -> VoicesAsset {
+    let mut table = voices_asset().clone();
+    for patch in &mut table.voices {
+        if patch.id == voice {
+            patch.width_milli = width;
+        }
+    }
+    table
+}
+
+fn channel_power(samples: &[f32], channel: usize) -> f64 {
+    samples
+        .iter()
+        .skip(channel)
+        .step_by(2)
+        .map(|&sample| f64::from(sample) * f64::from(sample))
+        .sum::<f64>()
+}
+
+/// S6e: a wide voice (strings, a choir, a pad, nature) sounds otherwise on
+/// the left and the right, with the power of the narrow voice and within
+/// the bound; a wide noise layer's two sides are two streams.
+#[test]
+fn a_wide_voice_sounds_apart_left_and_right() {
+    for voice in ["strings.ensemble", "formant.choir", "pad.slow"] {
+        let mut value = solo(voice);
+        value.space.reverb_send_milli = 0;
+        value.layers[0].events = vec![event(0, 3 * 48_000, 2)];
+        value.layers[0].pan_milli = 0;
+        // Before the master gain (the estimate counts the width's lean).
+        let play = |table: &VoicesAsset| {
+            let mut synth = Synth::with_voices(&value, table).unwrap();
+            let out = render(&mut synth, 4 * 48_000, 4800);
+            let (bound, peak) = (synth.loudness().dry_bound, synth.stats().peak_dry);
+            assert!(f64::from(peak) <= bound, "{voice}: {peak} > {bound}");
+            let master = synth.loudness().master_gain;
+            out.iter()
+                .map(|sample| sample / master)
+                .collect::<Vec<f32>>()
+        };
+        let wide = play(voices_asset());
+        let narrow = play(&with_width(voice, None));
+        let difference: f64 = wide
+            .chunks(2)
+            .map(|frame| {
+                let side = f64::from(frame[0] - frame[1]);
+                side * side
+            })
+            .sum();
+        let narrow_difference: f64 = narrow
+            .chunks(2)
+            .map(|frame| {
+                let side = f64::from(frame[0] - frame[1]);
+                side * side
+            })
+            .sum();
+        let power = |samples: &[f32]| channel_power(samples, 0) + channel_power(samples, 1);
+        assert!(narrow_difference < 1e-9 * power(&narrow), "{voice}");
+        assert!(difference > 0.1 * power(&wide), "{voice}: {difference}");
+        let ratio = power(&wide) / power(&narrow);
+        assert!((0.7..1.4).contains(&ratio), "{voice}: {ratio}");
+    }
+    let mut value = onpu("all_voices");
+    value.space.reverb_send_milli = 0;
+    value
+        .layers
+        .retain(|layer| layer.origin.rule == "ground.nature");
+    let out = render(&mut Synth::new(&value).unwrap(), 2 * 48_000, 4800);
+    let (left, right): (Vec<f64>, Vec<f64>) = out
+        .chunks(2)
+        .map(|frame| (f64::from(frame[0]), f64::from(frame[1])))
+        .unzip();
+    let dot: f64 = left.iter().zip(&right).map(|(a, b)| a * b).sum();
+    let norm =
+        (left.iter().map(|a| a * a).sum::<f64>() * right.iter().map(|b| b * b).sum::<f64>()).sqrt();
+    assert!((dot / norm).abs() < 0.2, "{}", dot / norm);
+}
+
+/// The period (samples) where the autocorrelation of a stretch of the left
+/// channel peaks, between `low` and `high` samples.
+fn period(samples: &[f32], from: usize, frames: usize, low: usize, high: usize) -> usize {
+    let left: Vec<f32> = samples.iter().step_by(2).copied().collect();
+    let stretch = &left[from..from + frames];
+    (low..high)
+        .max_by(|&a, &b| {
+            let correlate = |lag: usize| -> f64 {
+                stretch[..frames - lag]
+                    .iter()
+                    .zip(&stretch[lag..])
+                    .map(|(x, y)| f64::from(*x) * f64::from(*y))
+                    .sum::<f64>()
+                    / (frames - lag) as f64
+            };
+            correlate(a).total_cmp(&correlate(b))
+        })
+        .unwrap()
+}
+
+/// S6e: a sung note that follows another of its layer within 0.3 s slides
+/// in from that note's pitch (a fifth above here) and settles on its own.
+#[test]
+fn a_sung_note_slides_from_the_note_before() {
+    let mut value = solo("formant.solo");
+    value.space.reverb_send_milli = 0;
+    // The tonic is 400 Hz; twelve degrees an octave: degree 7 is a fifth.
+    value.tuning.degrees_cents_x100 = (0..12).map(|step| step * 10_000).collect();
+    value.tuning.tonic_millihz = 200_000;
+    value.layers[0].events = vec![event(0, 48_000, 7), event(52_800, 48_000, 0)];
+    let out = render(&mut Synth::new(&value).unwrap(), 2 * 48_000, 4800);
+    let onset = period(&out, 52_800 + 240, 1440, 100, 360);
+    let settled = period(&out, 52_800 + 24_000, 1440, 100, 360);
+    assert!((230..250).contains(&settled), "{settled}");
+    assert!(onset * 10 < settled * 9, "{onset} {settled}");
+}
+
+/// S6e: a ducking layer (nature) sinks while another layer's window is open
+/// (by half its depth for one layer), and comes back where it closes.
+#[test]
+fn a_ducking_layer_sinks_while_the_others_sound() {
+    let mut value = onpu("all_voices");
+    value.space.reverb_send_milli = 0;
+    value.tonic_shifts.clear();
+    value.space.delay = None;
+    let length = value.cycle.length_samples;
+    let mut nature = value
+        .layers
+        .iter()
+        .find(|layer| layer.origin.rule == "ground.nature")
+        .unwrap()
+        .clone();
+    nature.duck_milli = 1000;
+    nature.motion = None;
+    let mut other = solo("pluck.soft").layers[0].clone();
+    other.id = 1;
+    other.gain_cdb = -12_000;
+    other.window = [length / 2, length];
+    other.window_fade_samples = 0;
+    value.layers = vec![nature, other];
+    let out = render(&mut Synth::new(&value).unwrap(), length as usize, 4800);
+    let half = length as usize;
+    let quiet = rms(&out[2 * 24_000..half - 2 * 24_000]);
+    let ducked = rms(&out[half + 2 * 24_000..2 * length as usize - 2 * 24_000]);
+    let sink = 20.0 * libm::log10(ducked / quiet);
+    assert!((-7.5..-4.5).contains(&sink), "{sink}");
 }

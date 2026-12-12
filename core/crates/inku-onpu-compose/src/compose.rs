@@ -6,6 +6,7 @@ use inku_onpu::{
 };
 
 use crate::digest::{material_digest, pick};
+use crate::focus::{self, MAIN_LIFT_CDB, MAIN_SEND_MILLI, OTHER_CUT_CDB};
 use crate::form::{
     LoopForm, form_kind, gain_cdb, loop_form, most_at_once, polymeter, seam_bars, swell,
     technique_weights, window,
@@ -15,12 +16,12 @@ use crate::material::{MaterialInstruction, OnpuMaterial};
 use crate::relations::{self, PATTERN_RELATIONS, Voice};
 use crate::rules::arrange::arrange;
 use crate::rules::dynamics::{rubato, shape};
-use crate::rules::motif::{motif_cloud, motif_patterns};
+use crate::rules::motif::{CLOUD_MAX_EVENTS, motif_cloud, motif_patterns, place_cloud};
 use crate::rules::process::{MAX_NOTCHES, carve, hocket, process_reserved, process_restated};
 use crate::rules::texture::{Texture, WET_SEND_MILLI, texture};
 use crate::rules::{
     FREE_CYCLES, MotifBase, Pattern, RuleContext, expand, ground_drone, ground_nature,
-    ground_tooth, sustain_layer, wrap,
+    ground_tooth, layer_place, sustain_layer, wrap,
 };
 use crate::select::{choose, light_pitch_hz, nearest_degree};
 use crate::tables::{MappingAsset, ScaleEntry};
@@ -143,9 +144,11 @@ pub const SAWARI_VOICE: &str = "pluck.sawari";
 /// biwa and the shamisen, the sitar and the tanpura).
 pub const SAWARI_TRADITIONS: [&str; 2] = ["japanese", "hindustani"];
 
-/// A note buzzes when it leaps this far (1/100 cents, about a fourth) from
-/// the note before it (S6d).
-pub const SAWARI_LEAP_CENTS_X100: i64 = 48_000;
+/// A note buzzes when it leaps this far (1/100 cents) from the note before
+/// it (S6d: about a fourth; S6e: 250 cents, between a whole tone and a
+/// minor third: the author asked the gate a little looser, so 6f80d218's
+/// leaps of up to 274 cents buzz again).
+pub const SAWARI_LEAP_CENTS_X100: i64 = 25_000;
 
 /// S6b: some plucked strings whose pitch moves buzz (`pluck.sawari`), in a
 /// work whose scale comes from a tradition of buzzing bridges
@@ -792,7 +795,17 @@ pub fn onpu_from_material(
     let mut kept: Vec<Vec<Layer>> = Vec::new();
     let mut kept_from: Vec<usize> = Vec::new();
     for (from, part) in parts.into_iter().enumerate() {
-        let part_events: usize = part.iter().map(|layer| layer.events.len()).sum();
+        // S6e: a cloud becomes notes once it has its window.
+        let part_events: usize = part
+            .iter()
+            .map(|layer| {
+                if layer.origin.rule == "motif.cloud" {
+                    CLOUD_MAX_EVENTS
+                } else {
+                    layer.events.len()
+                }
+            })
+            .sum();
         if layer_count + part.len() + 2 > MAX_LAYERS - 1 || events + part_events > MAX_EVENTS {
             for layer in &part {
                 diagnostics.push(OnpuDiagnostic {
@@ -945,6 +958,20 @@ pub fn onpu_from_material(
             {
                 build::place_braam(&context, base, &mut layer);
             }
+            // S6e: the cloud's grains become notes on the chords' tones
+            // (else the tonic's and the scale's stable degrees).
+            if layer.origin.rule == "motif.cloud" {
+                let stable: Vec<i32> = std::iter::once(0)
+                    .chain(scale.stable_degrees.iter().map(|&degree| i32::from(degree)))
+                    .collect();
+                let tones = |at: u64| match &progression {
+                    Some(progression) => {
+                        progression.tones[progression.chord_at(&context, at)].clone()
+                    }
+                    None => stable.clone(),
+                };
+                place_cloud(&context, &mut layer, &tones);
+            }
             match enter_window(&mut layer, length, bar_samples) {
                 Some(Entered::Silent) => entered.push(format!(
                     "{}:{}",
@@ -1013,6 +1040,58 @@ pub fn onpu_from_material(
         phase_loops::slow_envelopes(&mut layers);
     }
     quick_voices(&mut layers, &mapping.quick_voice);
+    // S6e: the main melody, and no more layers at once than the caps.
+    let main = focus::main_melody(&context, &layers);
+    let capped = focus::cap(&context, &mut layers, main);
+    let taken_out = capped.out;
+    if !taken_out.is_empty() || !capped.ended.is_empty() {
+        diagnostics.push(OnpuDiagnostic {
+            code: "melodic_cap".into(),
+            layer: None,
+            detail: taken_out
+                .iter()
+                .chain(&capped.ended)
+                .map(|&index| {
+                    format!(
+                        "{}:{}",
+                        layers[index].origin.rule,
+                        layers[index].origin.instruction_index.unwrap_or(0)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",")
+                + &format!(";out={};ended={}", taken_out.len(), capped.ended.len()),
+        });
+    }
+    diagnostics.push(OnpuDiagnostic {
+        code: "main_melody".into(),
+        layer: None,
+        detail: main.map_or_else(
+            || "none".into(),
+            |index| {
+                let layer = &layers[index];
+                format!(
+                    "{}:{}:{}",
+                    layer.origin.rule,
+                    layer.origin.instruction_index.unwrap_or(0),
+                    layer.voice_id
+                )
+            },
+        ),
+    });
+    if let Some(index) = main {
+        layers[index].send_milli = MAIN_SEND_MILLI;
+    }
+    let mut kept_index = 0;
+    layers.retain(|_| {
+        kept_index += 1;
+        !taken_out.contains(&(kept_index - 1))
+    });
+    let mut kept_index = 0;
+    owners.retain(|_| {
+        kept_index += 1;
+        !taken_out.contains(&(kept_index - 1))
+    });
     let buzzing = sawari_layers(&layers, seed, &scale.tradition);
     // process.scraped: every layer of the instruction's own part swells
     // to each note's end (a reversed attack).
@@ -1092,6 +1171,20 @@ pub fn onpu_from_material(
             shaped += 1;
         }
     }
+    // S6e: a quiet main melody is raised (after its phrases' strengths).
+    if let Some(main) = layers
+        .iter()
+        .position(|layer| layer.send_milli == MAIN_SEND_MILLI)
+    {
+        let factor = focus::lift_main(&context, &mut layers, main);
+        if factor > 1.0 {
+            diagnostics.push(OnpuDiagnostic {
+                code: "main_melody.lift".into(),
+                layer: None,
+                detail: format!("{factor:.2}"),
+            });
+        }
+    }
     if shaped > 0 {
         diagnostics.push(OnpuDiagnostic {
             code: "dynamics".into(),
@@ -1148,11 +1241,12 @@ pub fn onpu_from_material(
     let gain = gain_cdb(most_at_once(&windows, length));
     // S6d: a nature sound under the ground (not counted among the layers
     // sounding at once), and the leaps of the buzzing strings apart.
-    if all.len() < MAX_LAYERS
-        && let Some(mut nature) = ground_nature(&context, material, &mapping.nature)
-    {
-        nature.gain_cdb = (i32::from(gain) + i32::from(nature.gain_cdb)).clamp(-12_000, 0) as i16;
-        all.push(nature);
+    let nature = ground_nature(&context, material, &mapping.nature);
+    if all.len() + nature.len() <= MAX_LAYERS {
+        for mut layer in nature {
+            layer.gain_cdb = (i32::from(gain) + i32::from(layer.gain_cdb)).clamp(-12_000, 0) as i16;
+            all.push(layer);
+        }
     }
     let mut split = 0;
     for index in buzzing {
@@ -1174,23 +1268,28 @@ pub fn onpu_from_material(
             detail: split.to_string(),
         });
     }
+    // S6e: the main melody stands 5 dB above the rest (the ground drone
+    // too), in the middle; the others spread by their marks' places.
+    let is_main: Vec<bool> = all
+        .iter()
+        .map(|layer| layer.send_milli == MAIN_SEND_MILLI)
+        .collect();
+    let places: Vec<Option<f64>> = all
+        .iter()
+        .map(|layer| layer_place(layer, material))
+        .collect();
+    let pans = focus::pans(&places, &is_main);
     for (id, layer) in all.iter_mut().enumerate() {
         layer.id = id as u16;
         if layer.origin.rule != "ground.tooth" && layer.origin.rule != "ground.nature" {
-            layer.gain_cdb = gain;
+            let shift = if is_main[id] {
+                MAIN_LIFT_CDB
+            } else {
+                OTHER_CUT_CDB
+            };
+            layer.gain_cdb = (i32::from(gain) + shift).clamp(-12_000, 0) as i16;
         }
-        if let Some(index) = layer.origin.instruction_index
-            && let Some(instruction) = material.instructions.get(index as usize)
-            && !instruction.marks.is_empty()
-        {
-            let mean = instruction
-                .marks
-                .iter()
-                .map(|mark| f64::from(mark.x_q) / 1024.0)
-                .sum::<f64>()
-                / instruction.marks.len() as f64;
-            layer.pan_milli = ((mean - 0.5) * 1600.0).round().clamp(-1000.0, 1000.0) as i16;
-        }
+        layer.pan_milli = pans[id];
     }
     let material_digest =
         material_digest(material).map_err(|error| ComposeError::internal(error.to_string()))?;

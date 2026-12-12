@@ -11,6 +11,7 @@
 pub mod chunks;
 pub mod compose;
 pub mod digest;
+pub mod focus;
 pub mod form;
 pub mod geometry;
 pub mod harmony;

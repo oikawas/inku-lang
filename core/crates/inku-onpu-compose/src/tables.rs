@@ -285,6 +285,9 @@ pub struct MappingAsset {
 #[serde(deny_unknown_fields)]
 pub struct NatureTable {
     pub favour_weight: u32,
+    /// S6e: how far the nature layer sinks while the other layers sound
+    /// (the author: heard where the others fall silent).
+    pub duck_milli: u16,
     pub kinds: BTreeMap<String, NatureKind>,
     /// `background.<colour>`, `ground.<ground>`, `texture.<texture>` or
     /// `color.<colour>` → the kinds it favours.
@@ -296,8 +299,14 @@ pub struct NatureTable {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NatureKind {
+    /// S6e: a kind still drawn as before that now sounds as another (rain
+    /// as the stream, leaves as the waves), so the other works keep theirs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub becomes: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub voice_id: String,
     /// The layer's gain (1/100 dB) against the other layers' gain.
+    #[serde(default)]
     pub gain_cdb: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub band_hz: Option<[u16; 2]>,
@@ -305,6 +314,27 @@ pub struct NatureKind {
     pub grains_per_beat_milli: Option<[u32; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion: Option<NatureMotion>,
+    /// S6e: waves written as notes (the swell of `voice_id`, then the
+    /// breaking foam).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waves: Option<NatureWaves>,
+}
+
+/// S6e (the author: the waves should come and go every 8 to 14 seconds,
+/// break and fizz): one wave every `spacing_ms` on average, each moved by
+/// up to `jitter_milli` of that, swelling for a share `rise_milli` of it,
+/// then the foam for `foam_ms`, each wave as strong as a draw in
+/// `strength_milli`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NatureWaves {
+    pub foam_voice_id: String,
+    pub foam_gain_cdb: i32,
+    pub spacing_ms: u32,
+    pub jitter_milli: u32,
+    pub rise_milli: [u32; 2],
+    pub foam_ms: u32,
+    pub strength_milli: [u32; 2],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -361,6 +361,8 @@ fn t_rel_1_each_relation_changes_its_own_figure() {
         let mut b_expected = b_before.clone();
         b_expected.gain_cdb = b_after.gain_cdb;
         b_expected.window = b_after.window;
+        // S6e: the pans spread over all the work's places.
+        b_expected.pan_milli = b_after.pan_milli;
         match kind {
             "connected" => {
                 assert_eq!(a_after.events, a_before.events);

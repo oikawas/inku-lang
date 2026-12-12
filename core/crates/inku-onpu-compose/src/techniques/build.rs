@@ -202,7 +202,9 @@ pub fn shepard(
         events: Vec::new(),
         motion: None,
         procedural: Some(Procedural::Shepard {
-            rising: pick(2, seed, "onpu:shepard.fall", 3) == 2,
+            // S6e: every glide falls, as 0e639200's (the author found the
+            // others a drawn-out siren and 0e639200's at one with the rest).
+            rising: false,
             octaves,
             cycles_per_loop: cycles,
             center_octave_x100,
@@ -210,6 +212,8 @@ pub fn shepard(
         }),
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }
 
@@ -232,6 +236,8 @@ pub fn braam(instruction: &MaterialInstruction) -> Layer {
         procedural: None,
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }
 

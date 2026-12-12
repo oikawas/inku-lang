@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "b7addf82c6743ee4fd7b517007a31a2939d1135e228b0bbb6af32a5d3007f95c";
+    "987bd48ca5cad6a6f7b851296caa5d2057d055aa77b316b019dd3a21db974180";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -59,6 +59,11 @@ pub struct VoicePatch {
     /// ring longer, the ground and the growl stay drier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reverb_milli: Option<u32>,
+    /// S6e: how wide the voice sounds, 1/1000 (0 when left out): its
+    /// oscillators, partials or singers fall in two groups, one leaning
+    /// left and one right (noise: two streams), the power kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_milli: Option<u32>,
     pub note: String,
 }
 
@@ -189,7 +194,11 @@ impl VoiceAlgorithm {
                 ("slide_noise_milli", Integer(0, 1000)),
             ],
             // [ratio × 1000, strength × 1000, decay ms]
-            Self::Modal => &[("modes", Rows(1, 16, &[(1, 32_000), (0, 1000), (1, 20_000)]))],
+            // S6e: a hammer's short thump of noise at the strike.
+            Self::Modal => &[
+                ("modes", Rows(1, 16, &[(1, 32_000), (0, 1000), (1, 20_000)])),
+                ("hammer_milli", Integer(0, 1000)),
+            ],
             // The vowel moves to `vowel_to` and back `vowel_cycles` times a
             // loop; `breath_milli` mixes breath noise in (S6b).
             Self::Formant => &[
@@ -206,6 +215,9 @@ impl VoiceAlgorithm {
                 ("drift_cents_x100", Integer(0, 5000)),
                 ("stagger_ms", Integer(0, 2000)),
                 ("onset_breath_milli", Integer(0, 5000)),
+                // S6e: a note following the layer's note before it (within
+                // 0.3 s) slides in from that pitch over about this long.
+                ("portamento_ms", Integer(0, 2000)),
             ],
             // Coloured noise only: white noise tires the ear (S5).
             Self::Noise => &[
@@ -213,6 +225,9 @@ impl VoiceAlgorithm {
                 ("band_low_hz", Integer(20, 20_000)),
                 ("band_high_hz", Integer(20, 20_000)),
                 ("decay_ms", Integer(1, 10_000)),
+                // S6e: the noise's level flickers finely and irregularly by
+                // up to this share (the fizz of foam).
+                ("fizz_milli", Integer(0, 1000)),
             ],
             Self::Membrane => &[
                 ("pitch_drop_cents_x100", Integer(0, 120_000)),
@@ -262,6 +277,9 @@ impl VoicePatch {
         }
         if self.reverb_milli.is_some_and(|milli| milli > 3000) {
             return Err(format!("{}: reverb send out of range", self.id));
+        }
+        if self.width_milli.is_some_and(|milli| milli > 1000) {
+            return Err(format!("{}: width out of range", self.id));
         }
         if !(-9000..=1000).contains(&self.level_cdb) {
             return Err(format!("{}: level out of range", self.id));

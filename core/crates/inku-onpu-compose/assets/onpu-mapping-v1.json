@@ -5,7 +5,7 @@
   "achromatic": ["white", "black", "gray"],
   "tonic": { "visible_low_millihz": 363500 },
   "ground": { "lowpass_base_milli": 150, "lowpass_per_absorb_milli": 120, "lowpass_max_milli": 450,
-              "send_base_milli": 280, "send_per_absorb_milli": 120, "tooth_noise_mdb_per_milli": 4,
+              "send_base_milli": 200, "send_per_absorb_milli": 100, "tooth_noise_mdb_per_milli": 4,
               "tooth_noise_base_cdb": -6600, "tooth_noise_max_cdb": -5400 },
   "ground_alias": { "plain": "paper", "paper": "paper", "washi": "washi", "ink_wash": "ink_wash",
                     "charcoal_ground": "charcoal_ground", "canvas": "canvas",
@@ -64,7 +64,7 @@
                       "creature_like": "fm.chirp" },
   "vocal_alternates": { "formant.solo": ["formant.solo.e", "formant.solo.u"],
                         "formant.choir": ["formant.choir.a", "formant.choir.i", "formant.choir.u"] },
-  "shepard_voices": ["shepard.reed", "shepard.hollow", "shepard.voice"],
+  "shepard_voices": ["shepard.reed", "shepard.hollow"],
   "presence_peak_milli": { "low": 800, "medium": 900, "high": 1000 },
   "relation_rule": { "overlapping": "rel.overlapping", "touching": "rel.touching", "inside": "rel.inside",
                      "crossing": "rel.crossing", "along": "rel.along", "between": "rel.between",
@@ -110,16 +110,18 @@
   },
   "nature": {
     "favour_weight": 2,
+    "duck_milli": 750,
     "kinds": {
-      "wind": { "voice_id": "noise.wind", "gain_cdb": -1500, "band_hz": [180, 900],
+      "wind": { "voice_id": "noise.wind", "gain_cdb": -2500, "band_hz": [180, 900],
                 "motion": { "target": "Brightness", "shape": "Smooth", "depth_milli": 500, "cycles": [5, 9] } },
-      "stream": { "voice_id": "noise.stream", "gain_cdb": -1000, "band_hz": [400, 1800],
+      "stream": { "voice_id": "noise.stream", "gain_cdb": -1400, "band_hz": [400, 1800],
                   "motion": { "target": "Gain", "shape": "Jitter", "depth_milli": 600, "cycles": [90, 150] } },
-      "rain": { "voice_id": "noise.drop", "gain_cdb": 750, "grains_per_beat_milli": [9000, 14000] },
-      "leaves": { "voice_id": "noise.leaves", "gain_cdb": -900, "band_hz": [500, 1800],
-                  "motion": { "target": "Gain", "shape": "Pink", "depth_milli": 700, "cycles": [20, 40] } },
-      "waves": { "voice_id": "noise.waves", "gain_cdb": -1440, "band_hz": [80, 700],
-                 "motion": { "target": "Gain", "shape": "Smooth", "depth_milli": 800, "cycles": [14, 22] } }
+      "rain": { "becomes": "stream" },
+      "leaves": { "becomes": "waves" },
+      "waves": { "voice_id": "noise.surf", "gain_cdb": -600,
+                 "waves": { "foam_voice_id": "noise.foam", "foam_gain_cdb": -1200, "spacing_ms": 11000,
+                            "jitter_milli": 120, "rise_milli": [300, 450], "foam_ms": 1200,
+                            "strength_milli": [550, 1000] } }
     },
     "favour": {
       "background.white": ["wind", "rain"], "background.black": ["wind", "waves"], "background.gray": ["rain", "wind"],

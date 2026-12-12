@@ -279,13 +279,55 @@ pub fn expand(
         window: [0, context.length],
         window_fade_samples: 0,
         gain_cdb: 0,
-        pan_milli: 0,
+        pan_milli: place_hint(instruction, pattern),
         events,
         motion: pattern.motion.clone(),
         procedural: None,
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
+}
+
+/// S6e: the horizontal place of the marks a pattern's notes read, kept in
+/// a written-out layer's `pan_milli` until the pans are set
+/// (`1 + round(999·x)`, 0 when the notes read no mark; [`layer_place`]
+/// reads it back).
+fn place_hint(instruction: Option<&MaterialInstruction>, pattern: &Pattern) -> i16 {
+    let Some(instruction) = instruction else {
+        return 0;
+    };
+    let places: Vec<f64> = pattern
+        .notes
+        .iter()
+        .filter_map(|note| note.mark)
+        .filter_map(|mark| instruction.marks.get(mark))
+        .map(|mark| mark_values(mark).0)
+        .collect();
+    if places.is_empty() {
+        return 0;
+    }
+    let mean = places.iter().sum::<f64>() / places.len() as f64;
+    1 + (999.0 * mean.clamp(0.0, 1.0)).round() as i16
+}
+
+/// S6e: the horizontal place (0 left, 1 right) a layer reads: the marks of
+/// its own notes when [`expand`] kept them, else the mean of its
+/// instruction's marks; `None` for the ground and an instruction without
+/// marks.
+#[must_use]
+pub fn layer_place(layer: &Layer, material: &OnpuMaterial) -> Option<f64> {
+    let instruction = material
+        .instructions
+        .get(layer.origin.instruction_index? as usize)?;
+    if layer.pan_milli > 0 {
+        return Some(f64::from(layer.pan_milli - 1) / 999.0);
+    }
+    if instruction.marks.is_empty() {
+        return None;
+    }
+    Some(mean_mark(instruction).0)
 }
 
 /// The ground drone's note and its second note (S6b: −7 dB from 600; the
@@ -370,22 +412,35 @@ pub fn ground_drone(context: &RuleContext, voice_id: &str) -> Layer {
         procedural: None,
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }
 
 /// `ground.nature` (S6d): a layer of nature sound under the whole loop,
-/// one kind of the table's (wind, a stream, rain, leaves, far waves) drawn
-/// by the seed, each kind weighing one plus `favour_weight` for every
-/// value of the material that favours it (the background's colour, the
+/// one kind of the table's drawn by the seed (S6e: rain becomes the stream
+/// and leaves the waves, so they sound as wind, a stream or waves), each
+/// kind weighing one plus `favour_weight` for every value of the material
+/// that favours it (the background's colour, the
 /// ground, the surfaces' textures and the marks' colours). A band of noise
-/// moved by the kind's motion, or for rain a cloud of noise grains.
-/// `None` when the table has no kinds.
+/// moved by the kind's motion, or (S6e) waves written as notes: a layer
+/// of swells and a layer of breaking foam ([`waves`]). Every layer sinks
+/// by the table's `duck_milli` while the other layers sound (S6e). Empty
+/// when the table has no kinds.
 #[must_use]
 pub fn ground_nature(
     context: &RuleContext,
     material: &OnpuMaterial,
     table: &NatureTable,
-) -> Option<Layer> {
+) -> Vec<Layer> {
+    nature_layers(context, material, table).unwrap_or_default()
+}
+
+fn nature_layers(
+    context: &RuleContext,
+    material: &OnpuMaterial,
+    table: &NatureTable,
+) -> Option<Vec<Layer>> {
     let mut keys: Vec<String> = vec![
         format!("background.{}", material.background),
         format!("ground.{}", material.ground),
@@ -423,10 +478,54 @@ pub fn ground_nature(
             false
         }
     })?;
-    let kind = &table.kinds[name];
+    // S6e: a kind that became another sounds as that one.
+    let kind = match &table.kinds[name].becomes {
+        Some(other) => table.kinds.get(other)?,
+        None => &table.kinds[name],
+    };
     let between = |index: i64, salt: &str, [low, high]: [u32; 2]| {
         low + (hash01(index, context.seed, salt) * f64::from(high.saturating_sub(low) + 1)) as u32
     };
+    let layer = |voice_id: &str, gain_cdb: i32, role, events, motion, procedural| Layer {
+        id: 0,
+        origin: origin(None, "ground.nature"),
+        role,
+        voice_id: voice_id.into(),
+        cycles_per_loop: 1,
+        window: [0, context.length],
+        window_fade_samples: 0,
+        // The kind's gain against the other layers' (the caller adds theirs).
+        gain_cdb: gain_cdb.clamp(-12_000, 12_000) as i16,
+        pan_milli: 0,
+        events,
+        motion,
+        procedural,
+        reverse_attack: false,
+        notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: table.duck_milli.min(1000),
+    };
+    if let Some(shape) = &kind.waves {
+        let (swells, foam) = waves(context, shape);
+        return Some(vec![
+            layer(
+                &kind.voice_id,
+                kind.gain_cdb,
+                LayerRole::Noise,
+                swells,
+                None,
+                None,
+            ),
+            layer(
+                &shape.foam_voice_id,
+                shape.foam_gain_cdb,
+                LayerRole::Noise,
+                foam,
+                None,
+                None,
+            ),
+        ]);
+    }
     let (role, procedural) = match (kind.band_hz, kind.grains_per_beat_milli) {
         (_, Some(range)) => (
             LayerRole::Grain,
@@ -461,23 +560,63 @@ pub fn ground_nature(
             phase_milli: (hash01(3, context.seed, "onpu:nature.phase") * 1000.0) as u16 % 1000,
         })
     });
-    Some(Layer {
-        id: 0,
-        origin: origin(None, "ground.nature"),
+    Some(vec![layer(
+        &kind.voice_id,
+        kind.gain_cdb,
         role,
-        voice_id: kind.voice_id.clone(),
-        cycles_per_loop: 1,
-        window: [0, context.length],
-        window_fade_samples: 0,
-        // The kind's gain against the other layers' (the caller adds theirs).
-        gain_cdb: kind.gain_cdb.clamp(-12_000, 12_000) as i16,
-        pan_milli: 0,
-        events: Vec::new(),
+        Vec::new(),
         motion,
-        procedural: Some(procedural),
-        reverse_attack: false,
-        notches: Vec::new(),
-    })
+        Some(procedural),
+    )])
+}
+
+/// S6e: the notes of the waves (`ground.nature`'s waves): `round(L /
+/// spacing)` waves (at least 2) a loop, the `i`-th at `(i + ½ + j)·L/n`
+/// with `j` drawn within ±`jitter_milli`, so one wave follows another after
+/// 8 to 14 s for the table's 11 s and 120. Each swells for its drawn share
+/// of `L/n` (its note's length), then breaks: a foam note of `foam_ms` at
+/// the swell's end. Both as strong as the wave's draw.
+#[must_use]
+pub fn waves(
+    context: &RuleContext,
+    shape: &crate::tables::NatureWaves,
+) -> (Vec<Event>, Vec<Event>) {
+    let length = context.length;
+    let spacing = u64::from(shape.spacing_ms.max(1)) * 48;
+    let count = ((length as f64 / spacing as f64).round() as u64).max(2);
+    let unit = length as f64 / count as f64;
+    let jitter = f64::from(shape.jitter_milli.min(400)) / 1000.0;
+    let draw = |index: u64, salt: &str| hash01(index as i64, context.seed, salt);
+    let share = |index: u64, salt: &str, [low, high]: [u32; 2]| {
+        (f64::from(low) + draw(index, salt) * f64::from(high.saturating_sub(low))) / 1000.0
+    };
+    let mut swells = Vec::new();
+    let mut foam = Vec::new();
+    for index in 0..count {
+        let moved = (2.0 * draw(index, "onpu:nature.wave") - 1.0) * jitter;
+        let at = (((index as f64 + 0.5 + moved) * unit).round() as u64) % length;
+        let rise = ((share(index, "onpu:nature.rise", shape.rise_milli) * unit).round() as u64)
+            .max(MINIMUM_NOTE_SAMPLES);
+        let strength =
+            (1000.0 * share(index, "onpu:nature.swell", shape.strength_milli)).round() as u16;
+        swells.push(Event {
+            at,
+            dur: rise,
+            degree: 0,
+            detune_cents_x100: 0,
+            velocity_milli: strength.min(1000),
+        });
+        foam.push(Event {
+            at: (at + rise) % length,
+            dur: (u64::from(shape.foam_ms) * 48).max(MINIMUM_NOTE_SAMPLES),
+            degree: 0,
+            detune_cents_x100: 0,
+            velocity_milli: strength.min(1000),
+        });
+    }
+    swells.sort_by_key(|event| event.at);
+    foam.sort_by_key(|event| event.at);
+    (swells, foam)
 }
 
 /// The paper grain's band (Hz): low and wide, brown noise from the
@@ -505,6 +644,8 @@ pub fn ground_tooth(context: &RuleContext, gain_cdb: i16) -> Layer {
         }),
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }
 

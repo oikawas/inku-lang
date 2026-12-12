@@ -51,6 +51,8 @@ const FM_STRIKE_BAND: (f64, f64, f64) = (800.0, 4000.0, 0.03);
 /// A plucked string's pick noise (band Hz, seconds to fall 60 dB) and the
 /// finger's scrape while its pitch moves (band Hz), S6b.
 const PICK_NOISE_BAND: (f64, f64, f64) = (2500.0, 9000.0, 0.012);
+/// A piano hammer's thump (S6e): pink noise in a soft band, dying in 20 ms.
+const HAMMER_BAND: (f64, f64, f64) = (300.0, 3000.0, 0.02);
 const SLIDE_NOISE_BAND: (f64, f64) = (1200.0, 5000.0);
 /// A formant voice's breath: the share of it sent above the formants, as
 /// aspiration in a high band (Hz).
@@ -185,9 +187,14 @@ pub enum Engine {
         drift_cents: f64,
         stagger: u32,
         onset_breath: f32,
+        /// S6e: the time constant (seconds) of the slide from the note
+        /// before (0 for none).
+        portamento_s: f64,
         /// The three bands' largest summed output for an input in [-1, 1],
         /// at any point of the vowel's move.
         l1: f64,
+        /// The first band's alone (the width's difference passes it only).
+        first_l1: f64,
     },
     /// Coloured noise through a band, dying away.
     Noise {
@@ -201,6 +208,8 @@ pub enum Engine {
         typical: f64,
         /// Seconds to fall 60 dB.
         decay_s: f64,
+        /// S6e: the share by which the level flickers (foam's fizz).
+        fizz: f32,
     },
 }
 
@@ -276,6 +285,24 @@ pub struct PreparedVoice {
     pub level: f64,
     /// The share sent to the reverb (S6d).
     pub reverb: f32,
+    /// S6e: the width `w` (0 for a voice that sounds from one place) and
+    /// the two factors of its channels, `c = 1/√(1+w²)` and `c·w`:
+    /// left = c·(sum + w·difference), right = c·(sum − w·difference).
+    pub width: f32,
+    pub width_gains: [f32; 2],
+    /// The largest share of [`Self::peak`] either channel reaches with
+    /// the width (1 without).
+    pub width_bound: f64,
+}
+
+/// S6e: whether a method can sound wide (its parts fall in two groups).
+#[must_use]
+pub fn widens(engine: &Engine) -> bool {
+    match engine {
+        Engine::Additive { .. } | Engine::Formant { .. } | Engine::Noise { .. } => true,
+        Engine::Subtractive { drive, .. } => *drive <= 1.0,
+        _ => false,
+    }
 }
 
 /// The largest absolute value of a linear filter's response to an input in
@@ -295,9 +322,14 @@ pub fn impulse_l1(samples: usize, mut filter: impl FnMut(f32) -> f32) -> f64 {
 pub const BLEP_PEAK: f64 = 1.05;
 
 impl PreparedVoice {
-    /// The largest absolute output of the engine before the envelope.
+    /// The largest absolute output of the engine before the envelope, in
+    /// either channel (S6e: with the width's lean).
     #[must_use]
     pub fn peak(&self) -> f64 {
+        self.mono_peak() * self.width_bound
+    }
+
+    fn mono_peak(&self) -> f64 {
         match &self.engine {
             Engine::Additive { .. } | Engine::Modal { strike: None, .. } => 1.0,
             Engine::Karplus { pick, slide, .. } => {
@@ -348,6 +380,10 @@ impl PreparedVoice {
     /// never reaches.
     #[must_use]
     pub fn typical_peak(&self) -> f64 {
+        self.mono_typical_peak() * self.width_bound
+    }
+
+    fn mono_typical_peak(&self) -> f64 {
         match &self.engine {
             // The pick is apart ([`Self::pick_burst`]); the scrape sounds
             // only while the pitch moves.
@@ -362,7 +398,7 @@ impl PreparedVoice {
                 ..
             } => BLEP_PEAK * l1 + f64::from(*breath) * breath_typical,
             Engine::Noise { typical, .. } => *typical,
-            _ => self.peak(),
+            _ => self.mono_peak(),
         }
     }
 
@@ -607,19 +643,23 @@ impl PreparedVoice {
                         .then(|| strike(slide, SLIDE_NOISE_BAND.0, SLIDE_NOISE_BAND.1, 0.0)),
                 }
             }
-            VoiceAlgorithm::Modal => Engine::Modal {
-                modes: rows("modes")
-                    .into_iter()
-                    .map(|[ratio, strength, decay_ms]| PartialSpec {
-                        ratio: ratio as f64 / 1000.0,
-                        offset_hz: 0.0,
-                        strength: strength as f64 / 1000.0,
-                        decay_s: decay_ms as f64 / 1000.0,
-                    })
-                    .collect(),
-                sweep: None,
-                strike: None,
-            },
+            VoiceAlgorithm::Modal => {
+                let hammer = int("hammer_milli") as f32 / 1000.0;
+                Engine::Modal {
+                    modes: rows("modes")
+                        .into_iter()
+                        .map(|[ratio, strength, decay_ms]| PartialSpec {
+                            ratio: ratio as f64 / 1000.0,
+                            offset_hz: 0.0,
+                            strength: strength as f64 / 1000.0,
+                            decay_s: decay_ms as f64 / 1000.0,
+                        })
+                        .collect(),
+                    sweep: None,
+                    strike: (hammer > 0.0)
+                        .then(|| strike(hammer, HAMMER_BAND.0, HAMMER_BAND.1, HAMMER_BAND.2)),
+                }
+            }
             VoiceAlgorithm::Membrane => {
                 let decay = int("decay_ms") as f64 / 1000.0;
                 Engine::Modal {
@@ -670,6 +710,15 @@ impl PreparedVoice {
                     })
                     .fold(0.0, f64::max)
                     * 1.05;
+                let first_l1 = (0..=points)
+                    .map(|point| {
+                        let bands =
+                            formant_bands(formants_between(from, to, f64::from(point) / 8.0));
+                        let mut filter = Svf::default();
+                        impulse_l1(16_384, |x| filter.band(&bands[0], x))
+                    })
+                    .fold(0.0, f64::max)
+                    * 1.05;
                 let breath_band = SvfCoefficients::band(BREATH_HIGH_BAND.0, BREATH_HIGH_BAND.1);
                 let start = formant_bands(from);
                 let mut formants = [Svf::default(); 3];
@@ -696,7 +745,9 @@ impl PreparedVoice {
                     drift_cents: int("drift_cents_x100") as f64 / 100.0,
                     stagger: ms_to_samples(int("stagger_ms") as u32),
                     onset_breath: int("onset_breath_milli") as f32 / 1000.0,
+                    portamento_s: int("portamento_ms") as f64 / 3000.0,
                     l1,
+                    first_l1,
                 }
             }
             VoiceAlgorithm::Noise => {
@@ -713,6 +764,7 @@ impl PreparedVoice {
                     typical: colored_band_typical(color, |band, x| band.band(&filter, x)),
                     filter,
                     decay_s: int("decay_ms") as f64 / 1000.0,
+                    fizz: int("fizz_milli") as f32 / 1000.0,
                 }
             }
             VoiceAlgorithm::Shepard => {
@@ -787,9 +839,95 @@ impl PreparedVoice {
             shepard,
             level: libm::pow(10.0, f64::from(patch.level_cdb) / 1000.0),
             reverb: patch.reverb_milli.unwrap_or(1000) as f32 / 1000.0,
+            width: 0.0,
+            width_gains: [1.0, 0.0],
+            width_bound: 1.0,
         };
         voice.envelope = envelope_samples(&patch.envelope, &voice);
+        let width = f64::from(patch.width_milli.unwrap_or(0)) / 1000.0;
+        if width > 0.0 && widens(&voice.engine) {
+            let norm = 1.0 / libm::sqrt(1.0 + width * width);
+            voice.width = width as f32;
+            voice.width_gains = [norm as f32, (norm * width) as f32];
+            voice.width_bound = norm * width_reach(&voice.engine, width);
+        }
         Ok(voice)
+    }
+}
+
+/// The largest |sum ± w·difference| of a wide voice as a share of its peak
+/// without the width (S6e). The two groups split the parts evenly (the
+/// middle part half to each), so `|sum ± w·difference| ≤ (1+w)|A| +
+/// (1−w)|B|` and each group is at most its share: the partials' strengths
+/// (the fundamental halved), the oscillators' count, the singers' count.
+/// A formant voice's difference is its first band alone; a noise voice's
+/// groups are two streams at 1/√2 each.
+fn width_reach(engine: &Engine, width: f64) -> f64 {
+    let split = |shares: [f64; 2]| {
+        let total = shares[0] + shares[1];
+        if total <= 0.0 {
+            return 1.0 + width;
+        }
+        let (big, small) = (
+            shares[0].max(shares[1]) / total,
+            shares[0].min(shares[1]) / total,
+        );
+        (1.0 + width) * big + (1.0 - width) * small
+    };
+    match engine {
+        Engine::Additive { partials, .. } => {
+            // With the overtones' brightness at its least and at its most.
+            let mut with_fundamental = [0.0_f64; 2];
+            let mut overtones = [0.0_f64; 2];
+            for (rank, partial) in partials.iter().enumerate() {
+                if rank == 0 {
+                    with_fundamental[0] += 0.5 * partial.strength;
+                    with_fundamental[1] += 0.5 * partial.strength;
+                } else {
+                    with_fundamental[rank % 2] += partial.strength;
+                    overtones[rank % 2] += partial.strength;
+                }
+            }
+            split(with_fundamental).max(split(overtones))
+        }
+        Engine::Subtractive { oscillators, .. } => {
+            let mut counts = [0.0_f64; 2];
+            for index in 0..*oscillators {
+                for (group, share) in oscillator_groups(index, *oscillators).iter().enumerate() {
+                    counts[group] += f64::from(*share);
+                }
+            }
+            split(counts)
+        }
+        Engine::Formant {
+            l1,
+            first_l1,
+            breath,
+            breath_l1,
+            onset_breath,
+            ..
+        } => {
+            let breath = f64::from(*breath * (1.0 + onset_breath));
+            let peak =
+                (BLEP_PEAK + breath) * l1 + f64::from(BREATH_HIGH_SHARE) * breath * breath_l1;
+            (peak + width * BLEP_PEAK * first_l1) / peak
+        }
+        Engine::Noise { .. } => 2.0 / std::f64::consts::SQRT_2,
+        _ => 1.0,
+    }
+}
+
+/// S6e: the two groups' shares of part `index` of `count` (oscillators,
+/// singers): the even ones lean left, the odd ones right, the middle one of
+/// an odd count half each.
+#[must_use]
+pub fn oscillator_groups(index: usize, count: usize) -> [f32; 2] {
+    if !count.is_multiple_of(2) && index == count / 2 {
+        [0.5, 0.5]
+    } else if index.is_multiple_of(2) {
+        [1.0, 0.0]
+    } else {
+        [0.0, 1.0]
     }
 }
 

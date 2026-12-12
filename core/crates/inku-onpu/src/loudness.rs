@@ -37,14 +37,17 @@ pub const TARGET_RMS: f64 = 0.04;
 /// The largest master gain (+30 dB): an almost silent Onpu (a tiny
 /// estimate) is not raised without end.
 pub const MASTER_GAIN_MAX: f64 = 32.0;
-/// The estimated peak stays at or below this (−1.4 dBFS; S6d: from 0.8, so
-/// the plucked 11276002, whose real peak stays 5 dB below the estimate,
-/// sounds within 6 dB of the other works) after the master gain. The estimate is the square root of the largest sum of the squared
+/// The estimated peak stays at or below this (0 dBFS; S6d: from 0.8 to
+/// 0.85, so the plucked 11276002, whose real peak stays 5 dB below the
+/// estimate, sounds within 6 dB of the other works; S6e: 1.0, a main
+/// melody of plucks raised in front (w03) left its work 4 dB quiet; of the
+/// twelve works and the eleven listening works, those held by this ceiling
+/// peak 6.5 to 11 dB below it) after the master gain. The estimate is the square root of the largest sum of the squared
 /// note bounds sounding together (notes of different pitches add as power),
 /// so a sparse Onpu of a few short hits, whose RMS is far below its peaks,
 /// is not raised into the limiter by the RMS target. Over the twelve works
 /// and the seven listening works the real peak was −7 to +4 dB from it.
-pub const PEAK_CEILING: f64 = 0.85;
+pub const PEAK_CEILING: f64 = 1.0;
 
 /// `∫ ramp(t)² dt` over `[from, to)` for the attack ramp `min(1, t/attack)`.
 #[must_use]

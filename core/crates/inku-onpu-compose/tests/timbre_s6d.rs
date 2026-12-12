@@ -38,8 +38,9 @@ fn onpus() -> Vec<inku_onpu::Onpu> {
         .collect()
 }
 
-/// Every work has one nature layer under its ground, in a voice of the
-/// table's kinds, over the whole loop, softer than the other layers; the
+/// Every work has one nature layer under its ground (S6e: or two for
+/// waves, the swells and the foam, written as notes), in a voice of the
+/// table's kinds, over the whole loop, sinking while the others sound; the
 /// twelve works take more than one kind.
 #[test]
 fn every_ground_has_a_nature_sound() {
@@ -51,20 +52,29 @@ fn every_ground_has_a_nature_sound() {
             .iter()
             .filter(|layer| layer.origin.rule == "ground.nature")
             .collect();
-        assert_eq!(nature.len(), 1);
-        let layer = nature[0];
-        assert!(
-            mapping
-                .nature
-                .kinds
-                .values()
-                .any(|kind| kind.voice_id == layer.voice_id),
-            "{}",
-            layer.voice_id
-        );
-        assert_eq!(layer.window, [0, onpu.cycle.length_samples]);
-        assert!(layer.procedural.is_some() && layer.events.is_empty());
-        kinds.insert(layer.voice_id.clone());
+        let kind = mapping
+            .nature
+            .kinds
+            .values()
+            .find(|kind| kind.voice_id == nature[0].voice_id)
+            .unwrap_or_else(|| panic!("{}", nature[0].voice_id));
+        match &kind.waves {
+            Some(waves) => {
+                assert_eq!(nature.len(), 2);
+                assert_eq!(nature[1].voice_id, waves.foam_voice_id);
+                assert!(nature.iter().all(|layer| layer.procedural.is_none()));
+                assert_eq!(nature[0].events.len(), nature[1].events.len());
+            }
+            None => {
+                assert_eq!(nature.len(), 1);
+                assert!(nature[0].procedural.is_some() && nature[0].events.is_empty());
+            }
+        }
+        for layer in &nature {
+            assert_eq!(layer.window, [0, onpu.cycle.length_samples]);
+            assert_eq!(layer.duck_milli, mapping.nature.duck_milli);
+        }
+        kinds.insert(nature[0].voice_id.clone());
     }
     assert!(kinds.len() >= 2, "{kinds:?}");
 }
@@ -145,6 +155,8 @@ fn layer(events: Vec<Event>, cycles: u32, voice: &str) -> Layer {
         procedural: None,
         reverse_attack: false,
         notches: Vec::new(),
+        send_milli: inku_onpu::FULL_SEND_MILLI,
+        duck_milli: 0,
     }
 }
 

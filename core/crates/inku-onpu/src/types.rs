@@ -137,6 +137,32 @@ pub struct Layer {
     /// ground drone). Left out of the JSON when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notches: Vec<Notch>,
+    /// S6e: this layer's share (1/1000) of its voice's reverb send; the
+    /// main melody stays drier and nearer. Left out of the JSON at 1000.
+    #[serde(default = "full_send", skip_serializing_if = "is_full_send")]
+    pub send_milli: u16,
+    /// S6e: the layer sinks by up to this share (1/1000) while the other
+    /// layers' windows are open, so it is heard where they fall silent (the
+    /// nature layer). Left out of the JSON at 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub duck_milli: u16,
+}
+
+/// A layer's reverb send when the JSON leaves it out.
+pub const FULL_SEND_MILLI: u16 = 1000;
+
+fn full_send() -> u16 {
+    FULL_SEND_MILLI
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_full_send(value: &u16) -> bool {
+    *value == FULL_SEND_MILLI
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(value: &u16) -> bool {
+    *value == 0
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)]

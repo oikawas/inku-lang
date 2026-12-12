@@ -73,8 +73,12 @@ pub fn sequenced_scales(
     }
 }
 
+/// The voices of a choir (S6e: they sing four parts).
+pub const CHOIR_PREFIX: &str = "formant.choir";
+
 /// `tech.layered_vocal`: the presence's voice (one voice or a choir) holding
-/// the 1st, 3rd and 5th steps at the centre through each four bars.
+/// the 1st, 3rd and 5th steps at the centre through each four bars (S6e: a
+/// choir with the root an octave below too).
 #[must_use]
 pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Pattern {
     let period_bars = context.grid_period_bars(4);
@@ -85,7 +89,12 @@ pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Pa
         voice_id: voice.into(),
         cycles: context.grid_cycles(period_bars),
         grid: true,
+        // S6e (the author: deepen the choir, layer it): a choir sings its
+        // chord over the root an octave below, four voices.
         notes: [0, 2, 4]
+            .iter()
+            .copied()
+            .chain(voice.starts_with(CHOIR_PREFIX).then_some(-context.degrees))
             .map(|step| Note {
                 at: 0.0,
                 dur: period * 0.9,
@@ -94,7 +103,7 @@ pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Pa
                 velocity_milli: f64::from(base.intensity_milli) * 0.35,
                 mark: None,
             })
-            .to_vec(),
+            .collect(),
         motion: None,
     }
 }

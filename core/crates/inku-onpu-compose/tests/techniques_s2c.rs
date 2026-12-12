@@ -298,7 +298,14 @@ fn every_s2c_rule_makes_its_part() {
             assert!(chosen.iter().any(|known| known == rule), "{name}: {rule}");
             seen.insert(*rule);
         }
-        let made = |rule: &str| onpu.layers.iter().any(|layer| layer.origin.rule == rule);
+        // S6e: or the cap on layers at once took it out.
+        let made = |rule: &str| {
+            onpu.layers.iter().any(|layer| layer.origin.rule == rule)
+                || onpu.diagnostics.iter().any(|diagnostic| {
+                    diagnostic.code == "melodic_cap"
+                        && diagnostic.detail.contains(&format!("{rule}:"))
+                })
+        };
         for rule in rules {
             match *rule {
                 "tech.tape_delay" => assert!(onpu.space.delay.is_some(), "{name}"),
@@ -427,6 +434,13 @@ fn the_techniques_keep_to_the_gentle_side() {
                 (450.0 * SHAPE_MOST) as u16
             } else {
                 450
+            };
+            // S6e: a main melody may be raised to the layers around it.
+            let strongest = if layer.send_milli == inku_onpu_compose::focus::MAIN_SEND_MILLI {
+                (f64::from(strongest) * inku_onpu_compose::focus::MAIN_STRENGTH_MOST).min(1000.0)
+                    as u16
+            } else {
+                strongest
             };
             assert!(
                 layer

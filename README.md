@@ -8,10 +8,18 @@
 
 # inku
 
-**One sentence, one picture.**
+**The LLM reads. inku draws.**
 
-inku is an application that turns a sentence or an image into vector graphics (SVG), using an LLM and a typed compiler.
-What the LLM outputs is not an image but **code in DDL, a drawing language people can read**. DDL is an original graphics description language: in the spirit of MML (Music Macro Language), it lets you describe a painting. The LLM interprets the sentence nondeterministically, differently for each model, and outputs DDL. What the DDL describes is drawn deterministically by the typed compiler. inku uses an LLM, yet gives you a creative environment that people can control.
+inku is an application that draws pictures from text or images. It asks an LLM to write the drawing instructions and uses those instructions to draw.
+
+When you ask an LLM to draw directly, all you get to see is the finished picture. You cannot see how it read the request, what it chose as the subject, or how it arranged the materials. There is no division of the work between the person and the AI.
+
+inku gives the person and the AI distinct roles.
+
+- **Reading** — The LLM reads the text and writes instructions in **DDL** (Drawing Description Language). The instructions say what to draw, with which material and color, and where to place it. The reading varies by model and by run, giving each work its own character
+- **Drawing** — The drawing engine draws from the DDL. DDL is a language, and the engine is the compiler that interprets it. The engine defines how its 11 drawing materials and 7 grounds behave. The same instructions produce the same picture
+
+Materials and colors come from a limited vocabulary, the Saijiki. DDL itself has no words for judgment or feeling. DDL instructions are text you can read. You can change just the material or just the color and draw again, keeping the rest as it was.
 
 <!-- Key visual: the saved SVG of work c0e3251b-5f94-4cec-b752-bef70e99408d (parent 74dbedfe, Build 1385, render engine 96), rasterized by the core's svg_to_png to a 1000×1000 PNG (I-030: large pictures in the body are still PNGs) -->
 <p align="center">
@@ -66,7 +74,13 @@ The compiler turns the DDL into a JSON intermediate representation (the Score), 
 </p>
 <p align="center"><sub>Model GPT-6.1 Sol · color catalog Weathered Heritage · seed 3886759235775369</sub></p>
 
-DDL is written as short sentences in English or Japanese. It can be read without prior knowledge, and edited directly to draw the work again. A quoted line such as `"glistening cobblestones"` is a label on a group of shapes; it does not change the drawing.
+DDL is written in English or Japanese sentences that you can edit directly to draw the work again.
+
+The DDL that LLMs write today tends to be full of numbers, such as "horizontal 0.381966, vertical 0.618034" in the example above. A limited vocabulary such as "draw on the right" or "draw on the left" makes it hard to specify a composition.
+
+inku draws on principles of painting such as the golden ratio to determine how to draw and place lines. The result is a set of numerical positions that are hard to adjust by hand today. [Looking ahead](#looking-ahead) describes how inku aims to address this.
+
+A quoted line such as `"glistening cobblestones"` labels a group of shapes without affecting the drawing. The compiler treats it as a block and ignores the label's contents.
 
 ### Change the model
 
@@ -82,14 +96,15 @@ The same sentence, read by a different model, gives a different reading and a di
 
 ## Features
 
-| | Typical image-generation AI | inku |
+| | Ask an LLM to draw directly | inku |
 |---|---|---|
-| Output | Raster image | **SVG** (no loss when enlarged; for print and for the web) |
-| What is generated | A black box | **DDL code** you can read. Fix one line and draw again |
-| Reproducibility | The same request can give a different result | **The same Score and seed give the same SVG** |
-| Role of the LLM | Produces the image itself | Writes the DDL, and no more. From there on, the compiler and the renderer work deterministically |
-| Vocabulary | Unlimited | A **finite vocabulary** of shapes, tools, positions, relations, and so on. Any word can be looked up in the dictionary |
-| History | A list of output images | A **derivation tree** of edits and redraws. It keeps which version was changed and how |
+| What can vary | The reading, the placement, and the way it is drawn can all change at once | Only the reading and placement can vary. The engine, acting as the compiler, draws deterministically |
+| What the LLM writes | Coordinates and shapes that make up the picture itself | **Instructions (DDL)** for what to draw, what to draw it with, and where to place it |
+| Materials and strokes | Limited to what the LLM can describe in tokens | **Defined by the engine** (11 materials and 7 grounds) |
+| Changing one part | Asking again can change the whole picture | Change the **material, color, or reading model independently** |
+| Vocabulary | Unlimited | Tools and colors have a **finite vocabulary** with no words for judgment or feeling |
+
+The output is SVG, so it stays sharp at any size. Edits and redraws form a derivation tree that shows what changed from each version. You can edit the DDL and refine the composition and colors until the work feels finished.
 
 ---
 
@@ -382,6 +397,16 @@ After it starts, bring your ChatGPT sign-in into the container and choose a mode
 | **Shared core** (Rust) | Implements the compiler, the Score, the renderer, and the state machine of the drawing pipeline |
 
 DDL supports English and Japanese, and the author maintains both. The Score JSON does not depend on language, but DDL needs tuning for each language, and there is no mechanism yet for adding other languages. Contributions in other languages are welcome.
+
+---
+
+## Looking ahead
+
+Sol LeWitt's instructions used rich language to describe positions and relationships, even when the lines and shapes were simple. Certified draftspeople put the instructions onto the wall, and the same instructions gave rise to different wall drawings.
+
+inku aims for that degree of freedom. Tools and colors would keep their limited vocabulary, while positions could be described freely in words. The LLM would read those words and turn them into numbers for placement. The engine would read the numbers and draw. The next goal is for all three to coexist in DDL: the person's words, the LLM's numbers, and the compiler's picture. Reading the placement instructions again could yield a different picture, with variations like those between draftspeople. Different LLMs already give the DDL a character of its own. You could adjust the coordinates by hand on the picture and record in words why you moved them.
+
+The current version already maps a limited vocabulary to numerical ranges, as in "at the lower right (horizontal 0.67–1, vertical 0.67–1)." The plan is to extend that mechanism.
 
 ---
 

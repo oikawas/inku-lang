@@ -76,14 +76,62 @@ pub fn sequenced_scales(
 /// The voices of a choir (S6e: they sing four parts).
 pub const CHOIR_PREFIX: &str = "formant.choir";
 
+/// S6f: the men's voices under a choir and under a solo voice (the
+/// author: the choir and the solo lack a low end).
+pub const MEN_CHOIR_VOICE: &str = "formant.choir.male";
+pub const MAN_SOLO_VOICE: &str = "formant.solo.male";
+/// Where the men's root lies below the tonic (1/100 cents): the works'
+/// tonics lie at 390 to 625 Hz, so a man sings from about 100 to 250 Hz.
+pub const MEN_ROOT_CENTS_X100: (i64, i64) = (-270_000, -150_000);
+/// The men sing at this share of the upper voices' strength (under them).
+pub const MEN_SHARE: f64 = 0.7;
+
 /// `tech.layered_vocal`: the presence's voice (one voice or a choir) holding
 /// the 1st, 3rd and 5th steps at the centre through each four bars (S6e: a
-/// choir with the root an octave below too).
+/// choir with the root an octave below too). S6f: and a man's voice (or a
+/// men's choir) on the root in the octave of [`MEN_ROOT_CENTS_X100`] and
+/// the fifth above it.
 #[must_use]
-pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Pattern {
+pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Vec<Pattern> {
     let period_bars = context.grid_period_bars(4);
     let period = (period_bars * context.bar_samples()) as f64;
-    Pattern {
+    // The step nearest a fifth above the root.
+    let fifth = (1..context.degrees.max(2))
+        .min_by_key(|&step| (context.cents_x100(step) - 70_000).abs())
+        .unwrap_or(1);
+    // The centre's octave lying 1500 to 2700 cents below the tonic.
+    let mut men_root = base.center;
+    while context.cents_x100(men_root) >= MEN_ROOT_CENTS_X100.1 {
+        men_root -= context.degrees.max(1);
+    }
+    while context.cents_x100(men_root) < MEN_ROOT_CENTS_X100.0 {
+        men_root += context.degrees.max(1);
+    }
+    let men = Pattern {
+        rule: "tech.layered_vocal".into(),
+        role: LayerRole::Vocal,
+        voice_id: if voice.starts_with(CHOIR_PREFIX) {
+            MEN_CHOIR_VOICE
+        } else {
+            MAN_SOLO_VOICE
+        }
+        .into(),
+        cycles: context.grid_cycles(period_bars),
+        grid: true,
+        notes: [0, fifth]
+            .iter()
+            .map(|step| Note {
+                at: 0.0,
+                dur: period * 0.9,
+                degree: men_root + step,
+                detune_cents_x100: 0,
+                velocity_milli: f64::from(base.intensity_milli) * 0.35 * MEN_SHARE,
+                mark: None,
+            })
+            .collect(),
+        motion: None,
+    };
+    let upper = Pattern {
         rule: "tech.layered_vocal".into(),
         role: LayerRole::Vocal,
         voice_id: voice.into(),
@@ -105,7 +153,8 @@ pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Pa
             })
             .collect(),
         motion: None,
-    }
+    };
+    vec![upper, men]
 }
 
 /// `tech.step_modulation`: once a loop, the tonic rises by the scale's first

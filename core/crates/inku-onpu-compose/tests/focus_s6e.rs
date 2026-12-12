@@ -160,8 +160,9 @@ fn the_layers_spread_from_left_to_right() {
 }
 
 /// No rain any more (drawn as before, it sounds as the stream; leaves as
-/// the waves); the waves come every 8 to 14 seconds, each swelling and
-/// then breaking into foam where its swell ends.
+/// the waves); the waves come every 10 to 20 seconds (S6f: 8 to 14 before),
+/// each swelling and then breaking into foam where its swell ends, then
+/// drawing back before the next comes in.
 #[test]
 fn the_waves_come_and_go_and_break() {
     let mapping = mapping_asset();
@@ -186,8 +187,9 @@ fn the_waves_come_and_go_and_break() {
             scale_cents_x100: vec![0, 20_000, 40_000, 50_000, 70_000, 90_000, 110_000],
             question_class: 2,
         };
-        let (swells, foam) = rules::waves(&context, &shape);
+        let (swells, foam, wash) = rules::waves(&context, &shape);
         assert_eq!(swells.len(), foam.len());
+        assert_eq!(swells.len(), wash.len());
         let mut onsets: Vec<u64> = swells.iter().map(|event| event.at).collect();
         onsets.sort_unstable();
         let gaps = onsets
@@ -197,7 +199,22 @@ fn the_waves_come_and_go_and_break() {
                 onsets[0] + context.length - onsets[onsets.len() - 1],
             ));
         for gap in gaps {
-            assert!((8 * 48_000..=14 * 48_000).contains(&gap), "{gap}");
+            assert!((10 * 48_000..=20 * 48_000).contains(&gap), "{gap}");
+        }
+        // Each backwash starts after its break and ends before the next
+        // wave comes in.
+        for swell in &swells {
+            let ahead = |at: u64| (at + context.length - swell.at) % context.length;
+            let next = onsets
+                .iter()
+                .map(|&at| ahead(at))
+                .filter(|&gap| gap > 0)
+                .min()
+                .unwrap();
+            let start = wash.iter().map(|back| ahead(back.at)).min().unwrap();
+            let back = wash.iter().find(|back| ahead(back.at) == start).unwrap();
+            assert!(start > swell.dur && start < next, "{start} {next}");
+            assert!(start + back.dur <= next, "{} {next}", start + back.dur);
         }
         let breaks: BTreeSet<u64> = swells
             .iter()

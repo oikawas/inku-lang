@@ -110,18 +110,23 @@
   },
   "nature": {
     "favour_weight": 2,
-    "duck_milli": 750,
+    "duck_milli": 600,
     "kinds": {
       "wind": { "voice_id": "noise.wind", "gain_cdb": -2500, "band_hz": [180, 900],
                 "motion": { "target": "Brightness", "shape": "Smooth", "depth_milli": 500, "cycles": [5, 9] } },
-      "stream": { "voice_id": "noise.stream", "gain_cdb": -1400, "band_hz": [400, 1800],
-                  "motion": { "target": "Gain", "shape": "Jitter", "depth_milli": 600, "cycles": [90, 150] } },
+      "stream": { "voice_id": "noise.stream", "gain_cdb": -1800, "band_hz": [70, 450],
+                  "motion": { "target": "Gain", "shape": "Smooth", "depth_milli": 250, "cycles": [4, 8] } },
       "rain": { "becomes": "stream" },
       "leaves": { "becomes": "waves" },
-      "waves": { "voice_id": "noise.surf", "gain_cdb": -600,
-                 "waves": { "foam_voice_id": "noise.foam", "foam_gain_cdb": -1200, "spacing_ms": 11000,
-                            "jitter_milli": 120, "rise_milli": [300, 450], "foam_ms": 1200,
-                            "strength_milli": [550, 1000] } }
+      "waves": { "voice_id": "noise.surf", "gain_cdb": -1800,
+                 "waves": { "foam_voice_id": "noise.foam", "foam_gain_cdb": -900, "spacing_ms": 15000,
+                            "jitter_milli": 170, "rise_milli": [350, 550], "foam_ms": 1200,
+                            "strength_milli": [550, 1000],
+                            "wash_voice_id": "noise.wash", "wash_gain_cdb": -600, "wash_delay_ms": 800,
+                            "wash_milli": [450, 750],
+                            "far": { "voice_id": "noise.waves", "gain_cdb": -2900, "band_hz": [80, 700],
+                                     "motion": { "target": "Gain", "shape": "Smooth", "depth_milli": 500,
+                                                 "cycles": [9, 15] } } } }
     },
     "favour": {
       "background.white": ["wind", "rain"], "background.black": ["wind", "waves"], "background.gray": ["rain", "wind"],

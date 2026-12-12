@@ -29,7 +29,7 @@
  },
  {
   "algorithm": "noise",
-  "voice": "noise.foam"
+  "voice": "noise.stream"
  },
  {
   "algorithm": "membrane",

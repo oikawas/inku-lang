@@ -104,6 +104,19 @@
 //! nature layer is wind, a stream or waves written as notes (no rain), and
 //! sinks while the others sound; every Shepard glide falls; and a buzzing
 //! string buzzes on leaps of 250 cents or more.
+//!
+//! All twelve changed again on 2026-12-12 (S6f, the author's fifth
+//! listening: thinned a little too far; real waves, a real stream, a real
+//! piano; gagaku rather than an organ; low voices; the strings' join): up
+//! to six melodic and four held layers sound at once, the ones the earlier
+//! caps took out set 7 dB back; the waves come every 10 to 20 s with a
+//! backwash and far waves under them (four nature layers); the Shepard
+//! instruction adds a shō's falling clusters; men sing under a choir or a
+//! solo voice; the pedal chords are held from chord to chord over low
+//! strings, their period doubled; the stacked ostinato moves over four bars
+//! over low strings; and a buzzing string buzzes on its accents (a
+//! phrase's head, the figure's turn, a long note, a downbeat). The voices
+//! table's digest changed with it.
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
@@ -112,62 +125,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "48b8911a24c9ae887f07718c0930982652f9dba0d54a0282e959d1feb71705c7",
+        "c4b282151d2029cd8defa10729eaea503bbcb5217146a91a907da235d0ea27c7",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "26708cc33273f265793c8d51c73f0fd735aa437692160ddf24004a98f4fa1164",
+        "8c9718258459056b5ad1466c1b42ee250a66d1b8c87ca572446f33faa4ad7ffc",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "905d58d69e92f0b39d57e7ec285e62c5ad7e1ace694baaed74a93b8cb5ef071f",
+        "3645ea811e64f691fb8778616dff6d4d335cecb029a659be96c3e13ffd4d55e8",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "221b244a960ba48897ad983e56ad42775170f3286908e49af2651f56d7a9c33a",
+        "45205f222c351a4a77ca7c4afa1a10ef4c9d53db5312880d2d2e7b137673f2fe",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "afb7a81fdd844d73adbb298deb51c5bfd1fb1113317348475f5a0a993148ebf9",
+        "f101014af498cecffc20d3ad12b1e727cfb6d5812cb1d8ada65ded0667854034",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "2ecb8341dd5ed237af7245e2b625a13ca9edb8295a30dc2f4a1531f816f32b33",
+        "d8da0fad42ad154e8ea77c1a1664feebb41610d24c9dfd328068f6b7eed0a131",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "eff13f8e50b0de5f76816242da1924b806b881d1ce7e9292f9d836b2993818cf",
+        "60ee98caad49118fc581296c0f0c4ff61b2c00afd745d272d6fba6f5e775b570",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "dd82802157be56f4b99c4dfa23f59b9dc551108a317e2480c8416180dd812322",
+        "a577b7a3fdaf9f54056bbaf1775639404f53f6227a37a9115904358d9ff213bb",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "b4ec638646137cac50f3d168b5f52f0c0c6716c96fe7a42d35332cac4ed16a5b",
+        "6dfa55fadb69d26bdec2ada2f8c0d4333bc7b93b81bfd21c150badedb0ae6c24",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "e18b4c68fe34e31921a0b1455b36ca6ea49151463978a121e4b7ddba1c7bab52",
+        "67a181d37eabf3dd2ff30b02e9f4424daa7447f66825d8e81111dc27f1ca40bf",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "7413a7dbc372bff5ee4ccfbca1508ff505ac30ee709705fd79c5c05b8673e402",
+        "615a5967148a43b8dda0f02f58e1609fea7a22a27f95fe337c26c43936ad243d",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "dea5c1e62bbc64273727082aaf352505b5222928980b1ca9abac2677f6083f28",
+        "696077100b2afd4c496764fb8ecfe34d73c1c372fdc3bb08b2cb8d2f85b98131",
     ),
 ];
 

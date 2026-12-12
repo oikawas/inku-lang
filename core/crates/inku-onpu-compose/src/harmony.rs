@@ -441,8 +441,10 @@ pub fn harmonize(
             layer.voice_id.clone_from(tuned);
             done.tuned += 1;
         }
+        // S6f: the shō's clusters keep their own fall.
         if layer.origin.instruction_index.is_none()
             || layer.procedural.is_some()
+            || layer.role == LayerRole::Shepard
             || layer.role == LayerRole::Rest
             || layer.events.is_empty()
             || layer.origin.rule == "motif.gliss"

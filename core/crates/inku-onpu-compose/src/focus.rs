@@ -19,9 +19,15 @@ pub const OTHER_CUT_CDB: i32 = -200;
 pub const MAIN_SEND_MILLI: u16 = 600;
 
 /// Melodic layers (notes of a voice that does not hold) and held layers
-/// (pads, strings, choirs, drones, the growl) that may sound at once.
-pub const MELODIC_AT_ONCE: usize = 4;
-pub const HELD_AT_ONCE: usize = 3;
+/// (pads, strings, choirs, drones, the growl) that may sound at once (S6f:
+/// 4 and 3 before; the author found 11276002 thinned too far).
+pub const MELODIC_AT_ONCE: usize = 6;
+pub const HELD_AT_ONCE: usize = 4;
+/// S6f: the layers the S6e caps (4 and 3) would have taken out or ended
+/// stay, this much further back (1/100 dB), so the theme keeps its place
+/// in front (the author found S6e's balance good).
+pub const EARLIER_AT_ONCE: (usize, usize) = (4, 3);
+pub const BACK_CUT_CDB: i16 = -700;
 
 /// The voices that hold a sound rather than strike notes: never the main
 /// melody, and capped apart.
@@ -113,7 +119,11 @@ fn tier(layer: &Layer) -> Option<usize> {
     if !counted(layer) || held(&layer.voice_id) {
         return None;
     }
-    if layer.origin.rule == "tech.layered_vocal" && !layer.voice_id.starts_with("formant.solo") {
+    // A solo voice may carry it, not a choir nor the men's voice under it
+    // (S6f).
+    if layer.origin.rule == "tech.layered_vocal"
+        && (!layer.voice_id.starts_with("formant.solo") || layer.voice_id.ends_with(".male"))
+    {
         return None;
     }
     MAIN_TIERS
@@ -202,6 +212,8 @@ pub fn main_melody(context: &RuleContext, layers: &[Layer]) -> Option<usize> {
 pub struct Capped {
     pub out: Vec<usize>,
     pub ended: Vec<usize>,
+    /// S6f: the layers set back by [`BACK_CUT_CDB`] (their `gain_cdb`).
+    pub back: Vec<usize>,
 }
 
 /// The shortest a window [`cap`] ends early may keep (bars).
@@ -218,11 +230,39 @@ pub const CAP_LEAST_BARS: u64 = 2;
 /// chunk's last counted layer next, then an instruction's, and ending
 /// rather than taking out keeps the head of the loop sounding (the first
 /// notes within 10 s, S6a).
+///
+/// S6f: the layers the caps of [`EARLIER_AT_ONCE`] would have taken out or
+/// ended (and these caps keep) are set back: their `gain_cdb` is
+/// [`BACK_CUT_CDB`] (the final gains add it).
 pub fn cap(context: &RuleContext, layers: &mut [Layer], main: Option<usize>) -> Capped {
+    let mut trial = layers.to_vec();
+    let earlier = cap_with(context, &mut trial, main, EARLIER_AT_ONCE);
+    let mut capped = cap_with(context, layers, main, (MELODIC_AT_ONCE, HELD_AT_ONCE));
+    capped.back = earlier
+        .out
+        .iter()
+        .chain(&earlier.ended)
+        .copied()
+        .filter(|index| !capped.out.contains(index))
+        .collect();
+    capped.back.sort_unstable();
+    capped.back.dedup();
+    for &index in &capped.back {
+        layers[index].gain_cdb = BACK_CUT_CDB;
+    }
+    capped
+}
+
+fn cap_with(
+    context: &RuleContext,
+    layers: &mut [Layer],
+    main: Option<usize>,
+    (melodic_most, held_most): (usize, usize),
+) -> Capped {
     let length = context.length.max(1);
     let least = CAP_LEAST_BARS * context.bar_samples();
     let mut capped = Capped::default();
-    for (held_layers, most) in [(false, MELODIC_AT_ONCE), (true, HELD_AT_ONCE)] {
+    for (held_layers, most) in [(false, melodic_most), (true, held_most)] {
         loop {
             let group: Vec<usize> = (0..layers.len())
                 .filter(|index| !capped.out.contains(index))

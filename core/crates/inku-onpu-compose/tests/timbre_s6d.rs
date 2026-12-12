@@ -6,7 +6,7 @@
 //! the sawari only on the leaps ("where the fingers move far").
 
 use inku_onpu::{Event, Layer, LayerOrigin, LayerRole, Procedural};
-use inku_onpu_compose::compose::{SAWARI_VOICE, buzz_on_leaps};
+use inku_onpu_compose::compose::{SAWARI_VOICE, buzz_on_accents};
 use inku_onpu_compose::rules::RuleContext;
 use inku_onpu_compose::rules::dynamics::{PHRASE_HEAD, RUBATO_SAMPLES, rubato, shape};
 use inku_onpu_compose::techniques::build::SHEPARD_CENTER_HZ;
@@ -39,7 +39,8 @@ fn onpus() -> Vec<inku_onpu::Onpu> {
 }
 
 /// Every work has one nature layer under its ground (S6e: or two for
-/// waves, the swells and the foam, written as notes), in a voice of the
+/// waves, the swells and the foam, written as notes; S6f: four, with the
+/// backwash and the far waves), in a voice of the
 /// table's kinds, over the whole loop, sinking while the others sound; the
 /// twelve works take more than one kind.
 #[test]
@@ -59,11 +60,16 @@ fn every_ground_has_a_nature_sound() {
             .find(|kind| kind.voice_id == nature[0].voice_id)
             .unwrap_or_else(|| panic!("{}", nature[0].voice_id));
         match &kind.waves {
+            // S6f: the swells, the foam, the backwash and the far waves.
             Some(waves) => {
-                assert_eq!(nature.len(), 2);
+                assert_eq!(nature.len(), 4);
                 assert_eq!(nature[1].voice_id, waves.foam_voice_id);
-                assert!(nature.iter().all(|layer| layer.procedural.is_none()));
+                assert_eq!(nature[2].voice_id, waves.wash_voice_id);
+                assert_eq!(nature[3].voice_id, waves.far.voice_id);
+                assert!(nature[..3].iter().all(|layer| layer.procedural.is_none()));
+                assert!(nature[3].procedural.is_some() && nature[3].events.is_empty());
                 assert_eq!(nature[0].events.len(), nature[1].events.len());
+                assert_eq!(nature[0].events.len(), nature[2].events.len());
             }
             None => {
                 assert_eq!(nature.len(), 1);
@@ -170,30 +176,33 @@ fn note(at: u64, degree: i16) -> Event {
     }
 }
 
-/// A buzzing string buzzes only on its leaps: the notes a fifth or more
-/// from the onset before them go to a `pluck.sawari` copy of the layer, the
-/// rest stay; a layer without leaps stays whole.
+/// S6f: a buzzing string buzzes on the accents a listener follows (the
+/// author heard S6e's buzz on leaps as random): a bar's downbeat, the head
+/// of a phrase after a gap and a long note go to a `pluck.sawari` copy of
+/// the layer, the rest stay; a layer all on accents buzzes whole.
 #[test]
-fn the_sawari_buzzes_only_on_the_leaps() {
+fn the_sawari_buzzes_on_the_accents() {
     let context = context();
-    // Steps, then a leap of a fifth up (degree 0 → 4) and one back down.
-    let degrees = [0, 1, 2, 1, 0, 4, 0, 1];
-    let events: Vec<Event> = degrees
+    let beat = context.beat_samples;
+    // Beats 0-4 (downbeats 0 and 4), a rest, beats 7-9 (7 after the gap,
+    // 8 a downbeat), and a long note on beat 10.
+    let mut events: Vec<Event> = [0, 1, 2, 3, 4, 7, 8, 9, 10]
         .iter()
-        .enumerate()
-        .map(|(index, degree)| note(index as u64 * 24_000, *degree))
+        .map(|&step| note(step * beat, (step % 5) as i16))
         .collect();
+    events[8].dur = 3 * 12_000;
     let mut plucked = layer(events.clone(), 1, "pluck.soft");
-    let leaps = buzz_on_leaps(&context, &mut plucked).unwrap();
-    assert_eq!(leaps.voice_id, SAWARI_VOICE);
+    let accents = buzz_on_accents(&context, &mut plucked).unwrap();
+    assert_eq!(accents.voice_id, SAWARI_VOICE);
     assert_eq!(plucked.voice_id, "pluck.soft");
-    let leapt: Vec<u64> = leaps.events.iter().map(|event| event.at).collect();
-    assert_eq!(leapt, [5 * 24_000, 6 * 24_000]);
-    assert_eq!(plucked.events.len() + leaps.events.len(), events.len());
-    assert_eq!(leaps.window, plucked.window);
-    let mut steps = layer(events[..5].to_vec(), 1, "pluck.soft");
-    assert!(buzz_on_leaps(&context, &mut steps).is_none());
-    assert_eq!(steps.events, events[..5]);
+    let buzzed: Vec<u64> = accents.events.iter().map(|event| event.at / beat).collect();
+    assert_eq!(buzzed, [0, 4, 7, 8, 10]);
+    assert_eq!(plucked.events.len() + accents.events.len(), events.len());
+    assert_eq!(accents.window, plucked.window);
+    // Two downbeats: every note on an accent, the layer buzzes whole.
+    let mut downbeats = layer(vec![note(0, 0), note(4 * beat, 2)], 1, "pluck.soft");
+    assert!(buzz_on_accents(&context, &mut downbeats).is_none());
+    assert_eq!(downbeats.voice_id, SAWARI_VOICE);
 }
 
 /// A plucked melody's strengths follow its phrases, alike in every period

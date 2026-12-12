@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "987bd48ca5cad6a6f7b851296caa5d2057d055aa77b316b019dd3a21db974180";
+    "b13412e15c5dc73bef03ecb2b4ba60c92ac978c8fde0c8428d9519c9aa07fbac";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -198,6 +198,15 @@ impl VoiceAlgorithm {
             Self::Modal => &[
                 ("modes", Rows(1, 16, &[(1, 32_000), (0, 1000), (1, 20_000)])),
                 ("hammer_milli", Integer(0, 1000)),
+                // S6f (a piano): the strings' stiffness B at 262 Hz in
+                // millionths (each partial n at n·√((1+Bn²)/(1+B)), B
+                // moving with the pitch; 0 for none), how much softer notes
+                // lose their upper partials (the hammer's felt), and the
+                // soundboard's resonances [Hz, strength × 1000, decay ms],
+                // struck by the hammer whatever the note.
+                ("stretch_ppm", Integer(0, 20_000)),
+                ("hardness_milli", Integer(0, 3000)),
+                ("board", Rows(0, 4, &[(20, 5000), (0, 1000), (1, 20_000)])),
             ],
             // The vowel moves to `vowel_to` and back `vowel_cycles` times a
             // loop; `breath_milli` mixes breath noise in (S6b).
@@ -218,16 +227,37 @@ impl VoiceAlgorithm {
                 // S6e: a note following the layer's note before it (within
                 // 0.3 s) slides in from that pitch over about this long.
                 ("portamento_ms", Integer(0, 2000)),
+                // S6f: the formants scaled (a man's voice lower), the chest's
+                // resonance (the source through a low-pass, this share), and
+                // the breath taking over from the tone as a note dies (this
+                // many thousandths more breath at its end).
+                ("formant_scale_milli", Integer(500, 2000)),
+                ("chest_milli", Integer(0, 1000)),
+                ("release_breath_milli", Integer(0, 3000)),
             ],
             // Coloured noise only: white noise tires the ear (S5).
             Self::Noise => &[
                 ("color", Choice(&["pink", "brown"])),
                 ("band_low_hz", Integer(20, 20_000)),
                 ("band_high_hz", Integer(20, 20_000)),
-                ("decay_ms", Integer(1, 10_000)),
+                // S6f: 0 holds the level (a wave's swell).
+                ("decay_ms", Integer(0, 10_000)),
                 // S6e: the noise's level flickers finely and irregularly by
                 // up to this share (the fizz of foam).
                 ("fizz_milli", Integer(0, 1000)),
+                // S6f: brown noise below `low_hz` (a swell's rumble), the
+                // band's centre falling this far with this time constant
+                // after the onset (a wave drawing back), and bubbles: short
+                // sines that rise in pitch as they die (a stream), this many
+                // a second between the two pitches, at this share.
+                ("low_hz", Integer(20, 400)),
+                ("low_milli", Integer(0, 1000)),
+                ("fall_cents_x100", Integer(0, 360_000)),
+                ("fall_ms", Integer(0, 20_000)),
+                ("bubbles_per_s", Integer(0, 1000)),
+                ("bubble_low_hz", Integer(50, 8000)),
+                ("bubble_high_hz", Integer(50, 8000)),
+                ("bubble_milli", Integer(0, 1000)),
             ],
             Self::Membrane => &[
                 ("pitch_drop_cents_x100", Integer(0, 120_000)),

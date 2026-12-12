@@ -144,18 +144,20 @@ pub const SAWARI_VOICE: &str = "pluck.sawari";
 /// biwa and the shamisen, the sitar and the tanpura).
 pub const SAWARI_TRADITIONS: [&str; 2] = ["japanese", "hindustani"];
 
-/// A note buzzes when it leaps this far (1/100 cents) from the note before
-/// it (S6d: about a fourth; S6e: 250 cents, between a whole tone and a
-/// minor third: the author asked the gate a little looser, so 6f80d218's
-/// leaps of up to 274 cents buzz again).
-pub const SAWARI_LEAP_CENTS_X100: i64 = 25_000;
+/// S6f (the author heard the buzz on leaps as random): a note buzzes on
+/// the accents a listener follows: the head of a phrase (after a gap at
+/// least this share of the layer's median gap between onsets), the head of
+/// each turn of the figure, a long note (at least this share of its median
+/// length and a beat) and a bar's downbeat.
+pub const SAWARI_PHRASE_GAP: f64 = 1.5;
+pub const SAWARI_LONG_NOTE: f64 = 2.0;
 
 /// S6b: some plucked strings whose pitch moves buzz (`pluck.sawari`), in a
 /// work whose scale comes from a tradition of buzzing bridges
 /// ([`SAWARI_TRADITIONS`]): of its plucked layers with a pitch motion, in
 /// order, the second, fourth and so on; a work with only one takes it by
-/// its seed. Returns those layers (S6d: [`buzz_on_leaps`] then buzzes only
-/// their notes that leap; every note buzzed before).
+/// its seed. Returns those layers (S6d: then only some of their notes
+/// buzz, S6f: [`buzz_on_accents`]; every note buzzed before).
 #[must_use]
 pub fn sawari_layers(layers: &[Layer], seed: u64, tradition: &str) -> Vec<usize> {
     if !SAWARI_TRADITIONS.contains(&tradition) {
@@ -185,43 +187,63 @@ pub fn sawari_layers(layers: &[Layer], seed: u64, tradition: &str) -> Vec<usize>
     }
 }
 
-/// S6d (the author: the buzz comes naturally where the fingers move far,
-/// not on every note): the notes of `layer` that leap at least
-/// [`SAWARI_LEAP_CENTS_X100`] from the onset before them (the last onset of
-/// the loop before the first) go to a copy of the layer in `pluck.sawari`
-/// (same window, period, motion, gain and pan), the rest stay. Every note
-/// leaping, the layer itself buzzes. `None` when no note leaps or the
-/// layer buzzes whole.
-pub fn buzz_on_leaps(context: &RuleContext, layer: &mut Layer) -> Option<Layer> {
-    let pitch = |event: &Event| {
-        context.cents_x100(i32::from(event.degree)) + i64::from(event.detune_cents_x100)
-    };
+/// S6f: the notes of `layer` on its accents ([`SAWARI_PHRASE_GAP`], the
+/// figure's turn, [`SAWARI_LONG_NOTE`], a bar's downbeat) go to a copy of the layer in
+/// `pluck.sawari` (same window, period, motion, gain and pan), the rest
+/// stay. Every note on an accent, the layer itself buzzes. `None` when no
+/// note is on one or the layer buzzes whole. (S6d–S6e buzzed the notes
+/// that leapt from the onset before.)
+pub fn buzz_on_accents(context: &RuleContext, layer: &mut Layer) -> Option<Layer> {
+    let length = context.length.max(1);
     let mut onsets: Vec<u64> = layer.events.iter().map(|event| event.at).collect();
+    onsets.sort_unstable();
     onsets.dedup();
     if onsets.len() < 2 {
         return None;
     }
-    // The pitch of each onset: its first (lowest) note.
-    let first_pitch = |at: u64| {
-        layer
-            .events
-            .iter()
-            .find(|event| event.at == at)
-            .map_or(0, pitch)
+    // The gap before each onset (the first's from the loop's last).
+    let gaps: Vec<u64> = (0..onsets.len())
+        .map(|index| {
+            let before = onsets[(index + onsets.len() - 1) % onsets.len()];
+            (onsets[index] + length - before) % length
+        })
+        .collect();
+    let median = |values: &[u64]| {
+        let mut sorted = values.to_vec();
+        sorted.sort_unstable();
+        sorted[sorted.len() / 2] as f64
     };
-    let leaps: Vec<bool> = layer
+    let gap = median(&gaps);
+    let durations: Vec<u64> = layer.events.iter().map(|event| event.dur).collect();
+    let long = median(&durations) * SAWARI_LONG_NOTE;
+    let bar = context.bar_samples().max(1);
+    let tolerance = context.beat_samples / 8;
+    // The head of each period of the figure: every `per_period`-th onset,
+    // the turn after the longest gaps (the earliest of equals).
+    let per_period = (onsets.len() / layer.cycles_per_loop.max(1) as usize).max(1);
+    let lead = (0..per_period)
+        .max_by_key(|&phase| {
+            (
+                gaps.iter().skip(phase).step_by(per_period).sum::<u64>(),
+                std::cmp::Reverse(phase),
+            )
+        })
+        .unwrap_or(0);
+    let accents: Vec<bool> = layer
         .events
         .iter()
         .map(|event| {
             let place = onsets.partition_point(|&onset| onset < event.at);
-            let before = onsets[(place + onsets.len() - 1) % onsets.len()];
-            (pitch(event) - first_pitch(before)).abs() >= SAWARI_LEAP_CENTS_X100
+            let head = gaps[place] as f64 >= SAWARI_PHRASE_GAP * gap;
+            let held = event.dur as f64 >= long && event.dur >= context.beat_samples;
+            let downbeat = event.at % bar < tolerance;
+            head || held || downbeat || place % per_period == lead
         })
         .collect();
-    if !leaps.iter().any(|leap| *leap) {
+    if !accents.iter().any(|accent| *accent) {
         return None;
     }
-    if leaps.iter().all(|leap| *leap) {
+    if accents.iter().all(|accent| *accent) {
         layer.voice_id = SAWARI_VOICE.into();
         return None;
     }
@@ -230,14 +252,14 @@ pub fn buzz_on_leaps(context: &RuleContext, layer: &mut Layer) -> Option<Layer> 
     buzzing.events = layer
         .events
         .iter()
-        .zip(&leaps)
-        .filter(|(_, leap)| **leap)
+        .zip(&accents)
+        .filter(|(_, accent)| **accent)
         .map(|(event, _)| event.clone())
         .collect();
     let mut index = 0;
     layer.events.retain(|_| {
         index += 1;
-        !leaps[index - 1]
+        !accents[index - 1]
     });
     Some(buzzing)
 }
@@ -674,17 +696,26 @@ pub fn onpu_from_material(
                 };
                 parts.push(pattern_part(build::ostinato_build(&context, base, stack)));
             }
-            "tech.pedal_chords" => parts.push(pattern_part(vec![build::pedal_chords(
+            "tech.pedal_chords" => parts.push(pattern_part(build::pedal_chords(
                 &context,
                 base,
                 &scale.harmony,
-            )])),
-            "tech.shepard" => parts.push(vec![build::shepard(
-                instruction,
-                tonic_millihz,
-                &mapping.shepard_voices,
-                seed,
-            )]),
+            ))),
+            // S6f: the glide, quiet, under the shō's falling chords.
+            "tech.shepard" => {
+                let mut part = vec![build::shepard(
+                    instruction,
+                    tonic_millihz,
+                    &mapping.shepard_voices,
+                    seed,
+                )];
+                part.extend(pattern_part(vec![build::sho(
+                    &context,
+                    base,
+                    tonic_millihz,
+                )]));
+                parts.push(part);
+            }
             "tech.braam" => parts.push(vec![build::braam(instruction)]),
             "tech.clock" => parts.push(pattern_part(vec![build::clock(&context, base)])),
             "tech.drums" => parts.push(pattern_part(vec![build::drums(&context, base)])),
@@ -728,9 +759,9 @@ pub fn onpu_from_material(
                     family.len(),
                 )]
                 .clone();
-                parts.push(pattern_part(vec![sequenced_scales::layered_vocal(
+                parts.push(pattern_part(sequenced_scales::layered_vocal(
                     &context, base, &chosen,
-                )]));
+                )));
             }
             // tech.slow_envelopes and tech.step_modulation work on the
             // layers and the form below.
@@ -1044,7 +1075,7 @@ pub fn onpu_from_material(
     let main = focus::main_melody(&context, &layers);
     let capped = focus::cap(&context, &mut layers, main);
     let taken_out = capped.out;
-    if !taken_out.is_empty() || !capped.ended.is_empty() {
+    if !taken_out.is_empty() || !capped.ended.is_empty() || !capped.back.is_empty() {
         diagnostics.push(OnpuDiagnostic {
             code: "melodic_cap".into(),
             layer: None,
@@ -1060,7 +1091,12 @@ pub fn onpu_from_material(
                 })
                 .collect::<Vec<_>>()
                 .join(",")
-                + &format!(";out={};ended={}", taken_out.len(), capped.ended.len()),
+                + &format!(
+                    ";out={};ended={};back={}",
+                    taken_out.len(),
+                    capped.ended.len(),
+                    capped.back.len()
+                ),
         });
     }
     diagnostics.push(OnpuDiagnostic {
@@ -1240,7 +1276,7 @@ pub fn onpu_from_material(
         .collect();
     let gain = gain_cdb(most_at_once(&windows, length));
     // S6d: a nature sound under the ground (not counted among the layers
-    // sounding at once), and the leaps of the buzzing strings apart.
+    // sounding at once), and the accents of the buzzing strings apart.
     let nature = ground_nature(&context, material, &mapping.nature);
     if all.len() + nature.len() <= MAX_LAYERS {
         for mut layer in nature {
@@ -1254,8 +1290,8 @@ pub fn onpu_from_material(
             break;
         }
         let before = all[index].voice_id.clone();
-        if let Some(leaps) = buzz_on_leaps(&context, &mut all[index]) {
-            all.push(leaps);
+        if let Some(accents) = buzz_on_accents(&context, &mut all[index]) {
+            all.push(accents);
             split += 1;
         } else if all[index].voice_id != before {
             split += 1;
@@ -1287,7 +1323,9 @@ pub fn onpu_from_material(
             } else {
                 OTHER_CUT_CDB
             };
-            layer.gain_cdb = (i32::from(gain) + shift).clamp(-12_000, 0) as i16;
+            // S6f: a layer the cap set back keeps its cut.
+            layer.gain_cdb =
+                (i32::from(gain) + shift + i32::from(layer.gain_cdb)).clamp(-12_000, 0) as i16;
         }
         layer.pan_milli = pans[id];
     }

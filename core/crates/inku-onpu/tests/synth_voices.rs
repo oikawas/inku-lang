@@ -452,20 +452,25 @@ fn a_wide_voice_sounds_apart_left_and_right() {
         let ratio = power(&wide) / power(&narrow);
         assert!((0.7..1.4).contains(&ratio), "{voice}: {ratio}");
     }
-    let mut value = onpu("all_voices");
-    value.space.reverb_send_milli = 0;
-    value
-        .layers
-        .retain(|layer| layer.origin.rule == "ground.nature");
-    let out = render(&mut Synth::new(&value).unwrap(), 2 * 48_000, 4800);
-    let (left, right): (Vec<f64>, Vec<f64>) = out
-        .chunks(2)
-        .map(|frame| (f64::from(frame[0]), f64::from(frame[1])))
-        .unzip();
-    let dot: f64 = left.iter().zip(&right).map(|(a, b)| a * b).sum();
-    let norm =
-        (left.iter().map(|a| a * a).sum::<f64>() * right.iter().map(|b| b * b).sum::<f64>()).sqrt();
-    assert!((dot / norm).abs() < 0.2, "{}", dot / norm);
+    // The wind's two channels are two noises; the stream's band too, its
+    // rumble and bubbles in the middle (S6f), so they agree more.
+    for (voice, most) in [("noise.wind", 0.2), ("noise.stream", 0.8)] {
+        let mut value = onpu("all_voices");
+        value.space.reverb_send_milli = 0;
+        value
+            .layers
+            .retain(|layer| layer.origin.rule == "ground.nature" && layer.voice_id == voice);
+        let out = render(&mut Synth::new(&value).unwrap(), 2 * 48_000, 4800);
+        let (left, right): (Vec<f64>, Vec<f64>) = out
+            .chunks(2)
+            .map(|frame| (f64::from(frame[0]), f64::from(frame[1])))
+            .unzip();
+        let dot: f64 = left.iter().zip(&right).map(|(a, b)| a * b).sum();
+        let norm = (left.iter().map(|a| a * a).sum::<f64>()
+            * right.iter().map(|b| b * b).sum::<f64>())
+        .sqrt();
+        assert!((dot / norm).abs() < most, "{voice}: {}", dot / norm);
+    }
 }
 
 /// The period (samples) where the autocorrelation of a stretch of the left
@@ -497,10 +502,11 @@ fn a_sung_note_slides_from_the_note_before() {
     // The tonic is 400 Hz; twelve degrees an octave: degree 7 is a fifth.
     value.tuning.degrees_cents_x100 = (0..12).map(|step| step * 10_000).collect();
     value.tuning.tonic_millihz = 200_000;
-    value.layers[0].events = vec![event(0, 48_000, 7), event(52_800, 48_000, 0)];
-    let out = render(&mut Synth::new(&value).unwrap(), 2 * 48_000, 4800);
+    // S6f: the second note held past the first's release (2 s).
+    value.layers[0].events = vec![event(0, 48_000, 7), event(52_800, 120_000, 0)];
+    let out = render(&mut Synth::new(&value).unwrap(), 4 * 48_000, 4800);
     let onset = period(&out, 52_800 + 240, 1440, 100, 360);
-    let settled = period(&out, 52_800 + 24_000, 1440, 100, 360);
+    let settled = period(&out, 150_000, 1440, 100, 360);
     assert!((230..250).contains(&settled), "{settled}");
     assert!(onset * 10 < settled * 9, "{onset} {settled}");
 }

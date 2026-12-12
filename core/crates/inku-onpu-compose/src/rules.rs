@@ -506,7 +506,16 @@ fn nature_layers(
         duck_milli: table.duck_milli.min(1000),
     };
     if let Some(shape) = &kind.waves {
-        let (swells, foam) = waves(context, shape);
+        let (swells, foam, wash) = waves(context, shape);
+        let far = &shape.far;
+        let far_motion = Motion {
+            target: MotionTarget::Gain,
+            shape: motion_shape(&far.motion.shape)?,
+            depth_milli: far.motion.depth_milli.min(1000),
+            depth_cents_x100: 0,
+            cycles_per_loop: between(4, "onpu:nature.far", far.motion.cycles).max(1),
+            phase_milli: (hash01(5, context.seed, "onpu:nature.far.phase") * 1000.0) as u16 % 1000,
+        };
         return Some(vec![
             layer(
                 &kind.voice_id,
@@ -523,6 +532,25 @@ fn nature_layers(
                 foam,
                 None,
                 None,
+            ),
+            layer(
+                &shape.wash_voice_id,
+                shape.wash_gain_cdb,
+                LayerRole::Noise,
+                wash,
+                None,
+                None,
+            ),
+            layer(
+                &far.voice_id,
+                far.gain_cdb,
+                LayerRole::Noise,
+                Vec::new(),
+                Some(far_motion),
+                Some(Procedural::Noise {
+                    band_low_hz: far.band_hz[0],
+                    band_high_hz: far.band_hz[1],
+                }),
             ),
         ]);
     }
@@ -573,14 +601,17 @@ fn nature_layers(
 /// S6e: the notes of the waves (`ground.nature`'s waves): `round(L /
 /// spacing)` waves (at least 2) a loop, the `i`-th at `(i + ½ + j)·L/n`
 /// with `j` drawn within ±`jitter_milli`, so one wave follows another after
-/// 8 to 14 s for the table's 11 s and 120. Each swells for its drawn share
-/// of `L/n` (its note's length), then breaks: a foam note of `foam_ms` at
-/// the swell's end. Both as strong as the wave's draw.
+/// 10 to 20 s for the table's 15 s and 170 (S6f: 8 to 14 s before; the
+/// author: slower, as real waves). Each swells for its drawn share of
+/// `L/n` (its note's length), then breaks: a foam note of `foam_ms` at the
+/// swell's end. S6f: then the backwash, `wash_delay_ms` after the break,
+/// for its drawn share of the time left before the next wave. All as
+/// strong as the wave's draw.
 #[must_use]
 pub fn waves(
     context: &RuleContext,
     shape: &crate::tables::NatureWaves,
-) -> (Vec<Event>, Vec<Event>) {
+) -> (Vec<Event>, Vec<Event>, Vec<Event>) {
     let length = context.length;
     let spacing = u64::from(shape.spacing_ms.max(1)) * 48;
     let count = ((length as f64 / spacing as f64).round() as u64).max(2);
@@ -592,9 +623,13 @@ pub fn waves(
     };
     let mut swells = Vec::new();
     let mut foam = Vec::new();
+    let mut wash = Vec::new();
+    let place = |index: u64| {
+        let moved = (2.0 * draw(index % count, "onpu:nature.wave") - 1.0) * jitter;
+        ((index as f64 + 0.5 + moved) * unit).round() as u64
+    };
     for index in 0..count {
-        let moved = (2.0 * draw(index, "onpu:nature.wave") - 1.0) * jitter;
-        let at = (((index as f64 + 0.5 + moved) * unit).round() as u64) % length;
+        let at = place(index) % length;
         let rise = ((share(index, "onpu:nature.rise", shape.rise_milli) * unit).round() as u64)
             .max(MINIMUM_NOTE_SAMPLES);
         let strength =
@@ -613,10 +648,24 @@ pub fn waves(
             detune_cents_x100: 0,
             velocity_milli: strength.min(1000),
         });
+        // The water runs back until the next wave comes in.
+        let from = place(index) + rise + u64::from(shape.wash_delay_ms) * 48;
+        let left = place(index + 1).saturating_sub(from);
+        let back = ((share(index, "onpu:nature.wash", shape.wash_milli) * left as f64).round()
+            as u64)
+            .max(MINIMUM_NOTE_SAMPLES);
+        wash.push(Event {
+            at: from % length,
+            dur: back,
+            degree: 0,
+            detune_cents_x100: 0,
+            velocity_milli: strength.min(1000),
+        });
     }
     swells.sort_by_key(|event| event.at);
     foam.sort_by_key(|event| event.at);
-    (swells, foam)
+    wash.sort_by_key(|event| event.at);
+    (swells, foam, wash)
 }
 
 /// The paper grain's band (Hz): low and wide, brown noise from the

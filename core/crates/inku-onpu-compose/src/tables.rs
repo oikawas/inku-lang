@@ -335,6 +335,25 @@ pub struct NatureWaves {
     pub rise_milli: [u32; 2],
     pub foam_ms: u32,
     pub strength_milli: [u32; 2],
+    /// S6f: the backwash after the break (`wash_voice_id`, from
+    /// `wash_delay_ms` after the foam's start, lasting a drawn share
+    /// `wash_milli` of the time to the next wave), and the far waves under
+    /// them all (a procedural band moved slowly), so the sea never stops.
+    pub wash_voice_id: String,
+    pub wash_gain_cdb: i32,
+    pub wash_delay_ms: u32,
+    pub wash_milli: [u32; 2],
+    pub far: NatureFar,
+}
+
+/// S6f: the far waves under the near ones.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NatureFar {
+    pub voice_id: String,
+    pub gain_cdb: i32,
+    pub band_hz: [u16; 2],
+    pub motion: NatureMotion,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -84,6 +84,7 @@ pub fn slow_envelopes(layers: &mut [Layer]) -> usize {
         if layer.origin.instruction_index.is_none()
             || layer.role == LayerRole::Rest
             || layer.role == LayerRole::Vocal
+            || layer.role == LayerRole::Shepard
             || layer.origin.rule == "tech.braam"
             || layer.procedural.is_some()
             || layer.events.is_empty()

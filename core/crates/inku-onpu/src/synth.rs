@@ -52,10 +52,10 @@ use crate::types::{
 };
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
-    BREATH_HIGH_SHARE, Engine, Envelope, EnvelopeSamples, MAX_PARTIALS, MAX_SHEPARD_HARMONICS,
-    PreparedVoice, Stage, VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor,
-    formant_bands, formants_between, karplus_period, mallet_samples, oscillator_groups,
-    vowel_weight,
+    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, Engine, Envelope, EnvelopeSamples, MAX_PARTIALS,
+    MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, Stage, VOICE_CEILING_HZ, colored_band_l1,
+    colored_band_typical, decay_factor, formant_bands, formants_between, karplus_period,
+    mallet_samples, oscillator_groups, vowel_weight,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, voices_asset};
 
@@ -98,8 +98,9 @@ const NOTCH_HALF_WIDTH_CENTS: f64 = 100.0;
 /// it sounds everywhere in its window and stays a background (S6b: the
 /// author found the background sounds ruled the whole; 0.5 before, then
 /// 0.3; S6e: the reed of 0e639200, which the author found at one with the
-/// rest, small, for every work).
-pub const SHEPARD_LEVEL: f64 = 0.15;
+/// rest, small, for every work; S6f: halved again under the shō's chords,
+/// which now carry the fall).
+pub const SHEPARD_LEVEL: f64 = 0.075;
 /// The sawari bridge: the string strikes it while it swings below this.
 const SAWARI_BARRIER: f32 = 0.1;
 /// An FM voice's index falls for notes above this (Hz) as `(f0/f)^(1/4)`,
@@ -158,6 +159,9 @@ const PORTAMENTO_GAP_SAMPLES: u64 = 14_400;
 /// noise, rectified and raised so it often reaches 1.
 const FIZZ_POLE: f32 = 0.008;
 const FIZZ_GAIN: f32 = 12.0;
+/// S6f: how far a sung note's tone sinks under its breath as its release
+/// ends.
+const RELEASE_TONE_SINK: f32 = 0.75;
 /// S6e: a ducking layer sinks fully once this many other layers' windows
 /// are open (half as far for one).
 const DUCK_FULL_LAYERS: f64 = 2.0;
@@ -377,6 +381,10 @@ struct Voice {
     /// part's share in the left-leaning group (the rest leans right).
     side_filter: Svf,
     lean: [f32; MAX_PARTIALS],
+    /// S6f: a noise voice's rumble colour and its bubbles.
+    low_color: ColorFilter,
+    bubble_rng: SplitMix64,
+    bubbles: Bubbles,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -536,6 +544,9 @@ pub struct Synth {
     overtones_odd: Vec<f32>,
     /// S6e: a wide noise layer's second stream (its colour and band).
     noise_filters_side: Vec<(ColorFilter, Svf)>,
+    /// S6f: a noise layer's rumble (its colour and low-pass) and bubbles.
+    noise_low: Vec<(ColorFilter, Svf)>,
+    bubbles: Vec<Bubbles>,
     fade: Fade,
     faded_out: bool,
 }
@@ -928,6 +939,8 @@ impl Synth {
             length,
             noise_filters: vec![(ColorFilter::default(), Svf::default()); layers.len()],
             noise_filters_side: vec![(ColorFilter::default(), Svf::default()); layers.len()],
+            noise_low: vec![(ColorFilter::default(), Svf::default()); layers.len()],
+            bubbles: vec![Bubbles::default(); layers.len()],
             layer_block: vec![LayerBlock::default(); layers.len()],
             voices_table,
             layers,
@@ -1522,17 +1535,34 @@ impl Synth {
                     voice.noise_decay = decay_factor(strike.decay_s);
                 }
             }
-            Engine::Modal { modes, strike, .. } => {
+            Engine::Modal {
+                modes,
+                strike,
+                piano,
+                ..
+            } => {
                 let mut count = 0;
                 let mut total = 0.0;
                 for mode in modes {
-                    let hz = frequency * mode.ratio;
+                    let mut hz = frequency * mode.ratio + mode.offset_hz;
+                    let (mut strength, mut decay) = (mode.strength, mode.decay_s);
+                    // S6f: a piano's partials stretch with its strings'
+                    // stiffness, soften with a soft touch and ring longer low
+                    // (the soundboard's modes, ratio 0, keep theirs).
+                    if let Some(piano) = piano
+                        && mode.ratio > 0.0
+                    {
+                        let n = libm::round(mode.ratio).max(1.0);
+                        hz *= piano.stretch_of(frequency, n);
+                        strength *= piano.felt(f64::from(event.velocity), n);
+                        decay *= Piano::sustain(frequency);
+                    }
                     if hz > PARTIAL_CEILING_RATIO * SAMPLE_RATE_HZ || mode.strength <= 0.0 {
                         continue;
                     }
                     voice.mode_hz[count] = hz;
-                    voice.amplitude[count] = mode.strength as f32;
-                    voice.partial_decay[count] = decay_factor(mode.decay_s);
+                    voice.amplitude[count] = strength as f32;
+                    voice.partial_decay[count] = decay_factor(decay);
                     total += mode.strength;
                     count += 1;
                 }
@@ -1604,6 +1634,8 @@ impl Synth {
                 // S6e: a wide noise's second stream, and its fizz's.
                 voice.slide_rng =
                     SplitMix64::from_parts(&[u64::from(layer.id), u64::from(index), event.at, 2]);
+                voice.bubble_rng =
+                    SplitMix64::from_parts(&[u64::from(layer.id), u64::from(index), event.at, 3]);
             }
         }
         if voice.sustained {
@@ -1946,9 +1978,23 @@ impl Synth {
                 breath,
                 breath_band,
                 onset_breath,
+                chest,
+                release_breath,
                 ..
             } => {
                 let onset_breath = *onset_breath;
+                let chest = *chest;
+                // S6f: as a note dies the tone gives way to breath (the
+                // breath grows to `1 + release_breath` times, the tone sinks
+                // to a quarter, as the release ends).
+                let fading = if voice.envelope.stage == Stage::Release && *release_breath > 0.0 {
+                    (1.0 - voice.envelope.level).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let dying = fading * *release_breath;
+                let scale = voice.norm * (1.0 - RELEASE_TONE_SINK * fading);
+                let chest_pole = (1.0 - libm::exp(-TAU * CHEST_HZ / SAMPLE_RATE_HZ)) as f32;
                 // The vowel's place at the block's middle: a raised cosine
                 // over the loop position, so it closes at the seam.
                 let bands = if *vowel_cycles > 0 && from != to {
@@ -1967,8 +2013,9 @@ impl Synth {
                 let since = 0.5 * (times[0] + times[1]);
                 let breath = *breath
                     * (1.0
-                        + onset_breath
-                            * libm::exp(-since / (ONSET_BREATH_S * SAMPLE_RATE_HZ)) as f32);
+                        + (onset_breath
+                            * libm::exp(-since / (ONSET_BREATH_S * SAMPLE_RATE_HZ)) as f32)
+                            .max(dying));
                 let breath_band = *breath_band;
                 let mut phases = [0.0_f32; MAX_PARTIALS];
                 let mut increments = [0.0_f32; MAX_PARTIALS];
@@ -2020,7 +2067,7 @@ impl Synth {
                         side[frame] =
                             gains[0] * voice.side_filter.band(&bands[0], difference * voice.norm);
                     }
-                    let mut x = sum * voice.norm;
+                    let mut x = sum * scale;
                     let mut out = 0.0;
                     if breath > 0.0 {
                         let noise = voice
@@ -2033,6 +2080,10 @@ impl Synth {
                     }
                     for band in 0..3 {
                         out += gains[band] * voice.filters[band].band(&bands[band], x);
+                    }
+                    if chest > 0.0 {
+                        voice.last = flush(voice.last + chest_pole * (x - voice.last));
+                        out += chest * voice.last;
                     }
                     buffer[frame] = out;
                 }
@@ -2185,9 +2236,24 @@ impl Synth {
                 color,
                 filter,
                 fizz,
+                band,
+                low,
+                fall,
+                bubbles,
                 ..
             } => {
-                let (color, filter, fizz) = (*color, *filter, *fizz);
+                let (color, mut filter, fizz) = (*color, *filter, *fizz);
+                let (low, bubbles) = (*low, *bubbles);
+                // S6f: the band falls after the onset (a wave drawing back),
+                // its place at the block's middle.
+                if let Some((octaves, tau)) = *fall {
+                    let since = 0.5 * (times[0] + times[1]) / SAMPLE_RATE_HZ;
+                    let down = libm::exp2(-octaves * (1.0 - libm::exp(-since / tau)));
+                    filter = SvfCoefficients::band(band[0] * down, band[1] * down);
+                }
+                if let Some(spec) = &bubbles {
+                    voice.bubbles.plan(spec, &mut voice.bubble_rng, frames);
+                }
                 let half = std::f32::consts::FRAC_1_SQRT_2;
                 for frame in offset..frames {
                     let white = voice.rng.next_signed_f32();
@@ -2200,15 +2266,28 @@ impl Synth {
                         level *= 1.0 - fizz + fizz * (FIZZ_GAIN * voice.last.abs()).min(1.0);
                     }
                     let first = voice.noise_filter.band(&filter, coloured) * level;
+                    // S6f: the rumble and the bubbles, in the middle (a
+                    // bubble leaning a little to a side).
+                    let mut middle = 0.0;
+                    let mut leaning = 0.0;
+                    if let Some(low) = &low {
+                        let brown = voice.low_color.tick(NoiseColor::Brown, white);
+                        middle += low.level * voice.filters[0].band(&low.filter, brown);
+                    }
+                    if let Some(spec) = &bubbles {
+                        let (sum, lean) = voice.bubbles.tick(frame);
+                        middle += spec.level * sum;
+                        leaning += spec.level * lean;
+                    }
                     if wide {
                         let other = voice
                             .slide_color
                             .tick(color, voice.slide_rng.next_signed_f32());
                         let second = voice.slide_filter.band(&filter, other) * level;
-                        buffer[frame] = half * (first + second);
-                        side[frame] = half * (first - second);
+                        buffer[frame] = half * (first + second) + middle * level;
+                        side[frame] = half * (first - second) + leaning * level;
                     } else {
-                        buffer[frame] = first;
+                        buffer[frame] = first + middle * level;
                     }
                     voice.noise_level = flush(voice.noise_level * voice.noise_decay);
                 }
@@ -2284,21 +2363,44 @@ impl Synth {
             let half = std::f32::consts::FRAC_1_SQRT_2;
             let mut other = SplitMix64::from_parts(&[u64::from(layer.id), start, 1]);
             let (other_colour, other_filter) = &mut self.noise_filters_side[index];
+            // S6f: the voice's rumble and bubbles (born from the position).
+            let (low, bubbles) = match &voice.engine {
+                Engine::Noise { low, bubbles, .. } => (*low, *bubbles),
+                _ => (None, None),
+            };
+            let (low_colour, low_filter) = &mut self.noise_low[index];
+            let pool = &mut self.bubbles[index];
+            if let Some(spec) = &bubbles {
+                let mut draw = SplitMix64::from_parts(&[u64::from(layer.id), start, 3]);
+                pool.plan(spec, &mut draw, frames);
+            }
             for frame in 0..frames {
-                let coloured = colour.tick(color, noise.next_signed_f32());
+                let white = noise.next_signed_f32();
+                let coloured = colour.tick(color, white);
                 let sample = filter.band(&coefficients, coloured);
+                let mut centre = 0.0;
+                let mut leaning = 0.0;
+                if let Some(low) = &low {
+                    let brown = low_colour.tick(NoiseColor::Brown, white);
+                    centre += low.level * low_filter.band(&low.filter, brown);
+                }
+                if let Some(spec) = &bubbles {
+                    let (sum, lean) = pool.tick(frame);
+                    centre += spec.level * sum;
+                    leaning += spec.level * lean;
+                }
                 let (sample_left, sample_right) = if wide {
                     let second = other_filter.band(
                         &coefficients,
                         other_colour.tick(color, other.next_signed_f32()),
                     );
                     let (sum, difference) = (
-                        middle * half * (sample + second),
-                        lean * half * (sample - second),
+                        middle * (half * (sample + second) + centre),
+                        lean * (half * (sample - second) + leaning),
                     );
                     (sum + difference, sum - difference)
                 } else {
-                    (sample, sample)
+                    (sample + centre, sample + centre)
                 };
                 let t = frame as f32 * inverse;
                 let left = sample_left * (left0 + (left1 - left0) * t);
@@ -2714,7 +2816,22 @@ fn prepare_layer(
                 .fold(0.0, f64::max);
             // Its usual peak, for the estimated peak (S6d); both with the
             // width's lean (S6e).
-            let typical = colored_band_typical(color, |band, x| band.band(&filter, x));
+            let mut typical = colored_band_typical(color, |band, x| band.band(&filter, x));
+            // S6f: the voice's rumble and bubbles sound with the band.
+            let mut l1 = l1;
+            if let Engine::Noise { low, bubbles, .. } = &voice.engine {
+                let low_typical = low.map_or(0.0, |low| f64::from(low.level) * low.typical);
+                let bubbles_typical = bubbles.map_or(0.0, |bubbles| bubbles.typical);
+                typical = libm::sqrt(
+                    typical * typical
+                        + low_typical * low_typical
+                        + bubbles_typical * bubbles_typical,
+                );
+                l1 += low.map_or(0.0, |low| f64::from(low.level) * low.l1)
+                    + bubbles.map_or(0.0, |bubbles| {
+                        f64::from(bubbles.level) * crate::voice::BUBBLE_POOL as f64
+                    });
+            }
             noise = Some((
                 color,
                 filter,

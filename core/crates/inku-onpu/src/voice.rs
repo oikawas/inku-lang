@@ -9,6 +9,7 @@
 use serde_json::Value;
 
 use crate::dsp::{ColorFilter, NoiseColor, SAMPLE_RATE_HZ, Svf, SvfCoefficients};
+use crate::rng::SplitMix64;
 use crate::voices::{VoiceAlgorithm, VoiceEnvelope, VoicePatch};
 
 /// Partials (or oscillators, or modes) a voice may have.
@@ -90,6 +91,256 @@ pub struct Strike {
     pub decay_s: f64,
 }
 
+/// S6f: a piano's strings on a resonator voice: the stiffness `B` at
+/// 262 Hz (moving with the pitch, [`Piano::stiffness`]) and how much a soft
+/// note loses its upper partials.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piano {
+    pub stretch: f64,
+    pub hardness: f64,
+}
+
+/// The pitch (Hz) the piano's stiffness is given at, and how it grows
+/// above and below it (a power of the pitch: short treble strings are
+/// stiffer, the wound bass strings less so).
+const PIANO_STIFFNESS_HZ: f64 = 262.0;
+const PIANO_STIFFNESS_UP: f64 = 1.4;
+const PIANO_STIFFNESS_DOWN: f64 = 0.5;
+/// A piano note's modes last longer low and shorter high: × `(f/330)^-½`
+/// within these.
+pub const PIANO_DECAY_RANGE: (f64, f64) = (0.75, 1.4);
+const PIANO_DECAY_HZ: f64 = 330.0;
+
+impl Piano {
+    /// The strings' stiffness at a pitch.
+    #[must_use]
+    pub fn stiffness(&self, frequency: f64) -> f64 {
+        let place = frequency / PIANO_STIFFNESS_HZ;
+        let power = if place > 1.0 {
+            PIANO_STIFFNESS_UP
+        } else {
+            PIANO_STIFFNESS_DOWN
+        };
+        (self.stretch * libm::pow(place, power)).clamp(0.0, 0.02)
+    }
+
+    /// Partial `n`'s frequency over `n` times the note's: the stiff string's
+    /// stretch, its first partial at the note.
+    #[must_use]
+    pub fn stretch_of(&self, frequency: f64, n: f64) -> f64 {
+        let b = self.stiffness(frequency);
+        libm::sqrt((1.0 + b * n * n) / (1.0 + b))
+    }
+
+    /// A partial's strength at a velocity: `(0.3 + 0.7v)^(hardness·log2 n)`.
+    #[must_use]
+    pub fn felt(&self, velocity: f64, n: f64) -> f64 {
+        libm::pow(
+            0.3 + 0.7 * velocity.clamp(0.0, 1.0),
+            self.hardness * libm::log2(n.max(1.0)),
+        )
+    }
+
+    /// How much longer a note's modes ring at a pitch.
+    #[must_use]
+    pub fn sustain(frequency: f64) -> f64 {
+        libm::pow(frequency / PIANO_DECAY_HZ, -0.5).clamp(PIANO_DECAY_RANGE.0, PIANO_DECAY_RANGE.1)
+    }
+}
+
+/// S6f: a noise voice's rumble: brown noise through a band from a third
+/// of `low_hz` to `low_hz` (below 100 Hz for a wave's swell).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LowBand {
+    pub level: f32,
+    pub filter: SvfCoefficients,
+    /// Its largest output and its usual peak (four times its RMS).
+    pub l1: f64,
+    pub typical: f64,
+}
+
+/// S6f: a stream's bubbles (a resonating bubble's sine rises in pitch as it
+/// nears the surface and dies in a few dozen cycles): `rate` a second
+/// between `low` and `high` Hz, at `level`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BubbleSpec {
+    pub rate: f64,
+    pub low_hz: f64,
+    pub high_hz: f64,
+    pub level: f32,
+    /// The bubbles' usual peak (four times their RMS) at `level`.
+    pub typical: f64,
+}
+
+/// Bubbles sounding at once, and born in one block at most.
+pub const BUBBLE_POOL: usize = 8;
+const BUBBLE_BIRTHS: usize = 4;
+/// A bubble's lean to one side at most (so a wide voice's channels stay
+/// within its bound: `1 + w·lean ≤ √2` for every width).
+const BUBBLE_LEAN: f32 = 0.4;
+/// A bubble below this (squared magnitude) is gone.
+const BUBBLE_GONE: f32 = 1e-8;
+
+/// The bubbles sounding and the ones to be born in the block. Each is a
+/// damped phasor turned once a sample (its rotation set at each block's
+/// middle pitch, so its rise is drawn in steps of a block).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Bubbles {
+    re: [f32; BUBBLE_POOL],
+    im: [f32; BUBBLE_POOL],
+    cos: [f32; BUBBLE_POOL],
+    sin: [f32; BUBBLE_POOL],
+    /// Cycles a sample at the block's start, its rise a sample, the decay
+    /// a sample.
+    step: [f64; BUBBLE_POOL],
+    rise: [f64; BUBBLE_POOL],
+    decay: [f64; BUBBLE_POOL],
+    lean: [f32; BUBBLE_POOL],
+    count: usize,
+    /// (frame, step, rise, amplitude, decay, lean) of the coming births.
+    births: [(usize, [f64; 5]); BUBBLE_BIRTHS],
+    born: usize,
+    planned: usize,
+    frames: usize,
+}
+
+impl Bubbles {
+    /// Turns the bubbles sounding to a block of `frames` (their pitch rises,
+    /// the gone ones leave) and draws the bubbles born in it: about
+    /// `rate·frames/fs` (dithered), each at a drawn frame, size (pitch, the
+    /// larger lower and louder), life (30 to 70 cycles) and rise (15 to 50%
+    /// in its life).
+    pub fn plan(&mut self, spec: &BubbleSpec, draw: &mut SplitMix64, frames: usize) {
+        let mut index = 0;
+        while index < self.count {
+            let magnitude = self.re[index] * self.re[index] + self.im[index] * self.im[index];
+            if magnitude < BUBBLE_GONE {
+                self.count -= 1;
+                self.move_to(index, self.count);
+                continue;
+            }
+            // The pitch the block before ended at, then this block's middle.
+            self.step[index] *= libm::pow(self.rise[index], self.frames as f64);
+            self.turn(index, frames);
+            index += 1;
+        }
+        self.frames = frames;
+        self.born = 0;
+        self.planned = 0;
+        let expected = spec.rate * frames as f64 / SAMPLE_RATE_HZ;
+        let count =
+            (libm::floor(expected + f64::from(draw.next_unit_f32())) as usize).min(BUBBLE_BIRTHS);
+        for _ in 0..count {
+            let frame = ((draw.next_unit_f32() * frames as f32) as usize).min(frames - 1);
+            let size = f64::from(draw.next_unit_f32());
+            let hz = spec.low_hz * libm::pow(spec.high_hz / spec.low_hz, size);
+            let amplitude =
+                f64::from(0.35 + 0.65 * draw.next_unit_f32()) * libm::pow(spec.low_hz / hz, 0.3);
+            let life = (30.0 + 40.0 * f64::from(draw.next_unit_f32())) / hz;
+            let rise = 1.15 + 0.35 * f64::from(draw.next_unit_f32());
+            let lean = f64::from(BUBBLE_LEAN * (2.0 * draw.next_unit_f32() - 1.0));
+            let samples = life * SAMPLE_RATE_HZ;
+            let birth = [
+                hz / SAMPLE_RATE_HZ,
+                libm::exp(libm::log(rise) / samples),
+                amplitude,
+                f64::from(decay_factor(life)),
+                lean,
+            ];
+            // In frame order (a few at most).
+            let mut at = self.planned;
+            while at > 0 && self.births[at - 1].0 > frame {
+                self.births[at] = self.births[at - 1];
+                at -= 1;
+            }
+            self.births[at] = (frame, birth);
+            self.planned += 1;
+        }
+    }
+
+    fn move_to(&mut self, to: usize, from: usize) {
+        self.re[to] = self.re[from];
+        self.im[to] = self.im[from];
+        self.cos[to] = self.cos[from];
+        self.sin[to] = self.sin[from];
+        self.step[to] = self.step[from];
+        self.rise[to] = self.rise[from];
+        self.decay[to] = self.decay[from];
+        self.lean[to] = self.lean[from];
+    }
+
+    /// Bubble `index`'s rotation over `frames` from its step now: its pitch
+    /// at their middle, its decay.
+    fn turn(&mut self, index: usize, frames: usize) {
+        let step = (self.step[index] * libm::pow(self.rise[index], 0.5 * frames as f64)).min(0.45);
+        let angle = std::f64::consts::TAU * step;
+        self.cos[index] = (self.decay[index] * libm::cos(angle)) as f32;
+        self.sin[index] = (self.decay[index] * libm::sin(angle)) as f32;
+    }
+
+    /// One sample at `frame` of the block: (the sum, the side).
+    #[inline]
+    pub fn tick(&mut self, frame: usize) -> (f32, f32) {
+        while self.born < self.planned && self.births[self.born].0 <= frame {
+            let [step, rise, amplitude, decay, lean] = self.births[self.born].1;
+            self.born += 1;
+            let slot = if self.count < BUBBLE_POOL {
+                self.count += 1;
+                self.count - 1
+            } else {
+                // The quietest gives way.
+                (0..BUBBLE_POOL)
+                    .min_by(|&a, &b| {
+                        let size = |slot: usize| {
+                            self.re[slot] * self.re[slot] + self.im[slot] * self.im[slot]
+                        };
+                        size(a).total_cmp(&size(b))
+                    })
+                    .unwrap_or(0)
+            };
+            self.re[slot] = amplitude as f32;
+            self.im[slot] = 0.0;
+            self.step[slot] = step;
+            self.rise[slot] = rise;
+            self.decay[slot] = decay;
+            self.lean[slot] = lean as f32;
+            // Its rest of the block; its pitch counts from the block's start.
+            self.turn(slot, self.frames.saturating_sub(frame));
+            self.step[slot] = step / libm::pow(rise, frame as f64);
+        }
+        let (mut sum, mut side) = (0.0, 0.0);
+        for index in 0..self.count {
+            let (re, im) = (self.re[index], self.im[index]);
+            self.re[index] = self.cos[index] * re - self.sin[index] * im;
+            self.im[index] = self.sin[index] * re + self.cos[index] * im;
+            sum += self.im[index];
+            side += self.lean[index] * self.im[index];
+        }
+        (sum, side)
+    }
+}
+
+/// The usual peak (four times the RMS) of bubbles at level 1: a second of
+/// them from a fixed draw.
+fn bubbles_typical(spec: &BubbleSpec) -> f64 {
+    let mut bubbles = Bubbles::default();
+    let mut square = 0.0_f64;
+    let mut frames = 0_u64;
+    for block in 0..375_u64 {
+        let mut draw = SplitMix64::from_parts(&[0x6275_6262, block]);
+        bubbles.plan(spec, &mut draw, 128);
+        for frame in 0..128 {
+            let (value, _) = bubbles.tick(frame);
+            square += f64::from(value) * f64::from(value);
+            frames += 1;
+        }
+    }
+    4.0 * libm::sqrt(square / frames as f64)
+}
+
+/// S6f: the chest's low-pass (Hz).
+pub const CHEST_HZ: f64 = 320.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Engine {
     /// Sines from recursive oscillators; each partial's pitch drifts by up to
@@ -159,6 +410,8 @@ pub enum Engine {
         modes: Vec<PartialSpec>,
         sweep: Option<Sweep>,
         strike: Option<Strike>,
+        /// S6f: a piano's strings (none for the other resonators).
+        piano: Option<Piano>,
     },
     /// Detuned saws and breath noise through three band-passes at a
     /// vowel's formants; the formants move to another vowel and back
@@ -195,6 +448,10 @@ pub enum Engine {
         l1: f64,
         /// The first band's alone (the width's difference passes it only).
         first_l1: f64,
+        /// S6f: the chest's share (the source through a one-pole low-pass
+        /// at [`CHEST_HZ`]) and the breath's extra share at a note's end.
+        chest: f32,
+        release_breath: f32,
     },
     /// Coloured noise through a band, dying away.
     Noise {
@@ -210,6 +467,13 @@ pub enum Engine {
         decay_s: f64,
         /// S6e: the share by which the level flickers (foam's fizz).
         fizz: f32,
+        /// S6f: the band's edges (Hz), the brown rumble below it, the
+        /// band's fall after the onset (octaves, time constant in
+        /// seconds) and the bubbles.
+        band: [f64; 2],
+        low: Option<LowBand>,
+        fall: Option<(f64, f64)>,
+        bubbles: Option<BubbleSpec>,
     },
 }
 
@@ -364,13 +628,22 @@ impl PreparedVoice {
                 breath,
                 breath_l1,
                 onset_breath,
+                release_breath,
+                chest,
                 ..
+            } => formant_peak(
+                *l1,
+                *chest,
+                *breath,
+                onset_breath.max(*release_breath),
+                *breath_l1,
+            ),
+            Engine::Noise {
+                l1, low, bubbles, ..
             } => {
-                let breath = breath * (1.0 + onset_breath);
-                (BLEP_PEAK + f64::from(breath)) * l1
-                    + f64::from(BREATH_HIGH_SHARE * breath) * breath_l1
+                l1 + low.map_or(0.0, |low| f64::from(low.level) * low.l1)
+                    + bubbles.map_or(0.0, |bubbles| f64::from(bubbles.level) * BUBBLE_POOL as f64)
             }
-            Engine::Noise { l1, .. } => *l1,
         }
     }
 
@@ -395,9 +668,19 @@ impl PreparedVoice {
                 l1,
                 breath,
                 breath_typical,
+                chest,
                 ..
-            } => BLEP_PEAK * l1 + f64::from(*breath) * breath_typical,
-            Engine::Noise { typical, .. } => *typical,
+            } => BLEP_PEAK * (l1 + f64::from(*chest)) + f64::from(*breath) * breath_typical,
+            Engine::Noise {
+                typical,
+                low,
+                bubbles,
+                ..
+            } => {
+                let low = low.map_or(0.0, |low| f64::from(low.level) * low.typical);
+                let bubbles = bubbles.map_or(0.0, |bubbles| bubbles.typical);
+                libm::sqrt(typical * typical + low * low + bubbles * bubbles)
+            }
             _ => self.mono_peak(),
         }
     }
@@ -450,8 +733,19 @@ impl PreparedVoice {
     /// modal voice, a noise hit), whatever the envelope does.
     fn engine_decay_s(&self) -> Option<f64> {
         match &self.engine {
-            Engine::Modal { modes, strike, .. } => {
-                let modes = modes.iter().map(|mode| mode.decay_s).fold(0.0, f64::max);
+            Engine::Modal {
+                modes,
+                strike,
+                piano,
+                ..
+            } => {
+                // A piano's low notes ring up to this much longer.
+                let longer = if piano.is_some() {
+                    PIANO_DECAY_RANGE.1
+                } else {
+                    1.0
+                };
+                let modes = modes.iter().map(|mode| mode.decay_s).fold(0.0, f64::max) * longer;
                 let strike = strike.map_or(0.0, |strike| strike.decay_s);
                 (modes > 0.0).then_some(modes.max(strike))
             }
@@ -491,6 +785,39 @@ impl PreparedVoice {
         let engine_decay = self
             .engine_decay_s()
             .map(|seconds| f64::from(decay_factor(seconds)));
+        // S6f: a resonator's modes each die at their own rate (a piano's
+        // aftersound is a small share of its strike), so its bound falls as
+        // the sum of its modes': `Σ aₘ·dₘ^t / Σ aₘ`.
+        let modes: Vec<(f64, f64)> = match &self.engine {
+            Engine::Modal { modes, piano, .. } => modes
+                .iter()
+                .map(|mode| {
+                    let longer = if piano.is_some() && mode.ratio > 0.0 {
+                        Piano::sustain(frequency)
+                    } else {
+                        1.0
+                    };
+                    let decay = mode.decay_s * longer;
+                    (
+                        mode.strength,
+                        if decay > 0.0 {
+                            libm::log(f64::from(decay_factor(decay)))
+                        } else {
+                            0.0
+                        },
+                    )
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let total: f64 = modes.iter().map(|mode| mode.0).sum();
+        let modal_level = |samples: f64| {
+            modes
+                .iter()
+                .map(|&(strength, rate)| strength * libm::exp(rate * samples))
+                .sum::<f64>()
+                / total
+        };
         for halving in 1..=12 {
             let level = libm::ldexp(1.0, -halving);
             let by_envelope = match envelope_decay {
@@ -508,11 +835,30 @@ impl PreparedVoice {
                 })
             });
             // The strike (≤ a few ms) is over before the engine starts falling.
-            let by_engine = engine_decay.and_then(|factor| {
-                (factor > 0.0 && factor < 1.0).then(|| {
-                    STRIKE_SAMPLES_MAX + libm::ceil(libm::log(level) / libm::log(factor)) as u64
+            let by_engine = if total > 0.0 && modes.iter().all(|mode| mode.1 < 0.0) {
+                // The first sample (a power of two apart, then halved
+                // down) where the modes' sum is below the level.
+                let mut high = 1.0_f64;
+                while modal_level(high) > level && high < 1e9 {
+                    high *= 2.0;
+                }
+                let mut low = 0.0_f64;
+                while high - low > 1.0 {
+                    let middle = libm::floor(0.5 * (low + high));
+                    if modal_level(middle) > level {
+                        low = middle;
+                    } else {
+                        high = middle;
+                    }
+                }
+                Some(STRIKE_SAMPLES_MAX + high as u64)
+            } else {
+                engine_decay.and_then(|factor| {
+                    (factor > 0.0 && factor < 1.0).then(|| {
+                        STRIKE_SAMPLES_MAX + libm::ceil(libm::log(level) / libm::log(factor)) as u64
+                    })
                 })
-            });
+            };
             let at = [by_envelope, by_loop, by_engine]
                 .into_iter()
                 .flatten()
@@ -645,7 +991,10 @@ impl PreparedVoice {
             }
             VoiceAlgorithm::Modal => {
                 let hammer = int("hammer_milli") as f32 / 1000.0;
+                let stretch = int("stretch_ppm") as f64 / 1_000_000.0;
                 Engine::Modal {
+                    // S6f: the soundboard's modes after the strings', at a
+                    // pitch of their own (ratio 0).
                     modes: rows("modes")
                         .into_iter()
                         .map(|[ratio, strength, decay_ms]| PartialSpec {
@@ -654,7 +1003,19 @@ impl PreparedVoice {
                             strength: strength as f64 / 1000.0,
                             decay_s: decay_ms as f64 / 1000.0,
                         })
+                        .chain(rows("board").into_iter().map(|[hz, strength, decay_ms]| {
+                            PartialSpec {
+                                ratio: 0.0,
+                                offset_hz: hz as f64,
+                                strength: strength as f64 / 1000.0,
+                                decay_s: decay_ms as f64 / 1000.0,
+                            }
+                        }))
                         .collect(),
+                    piano: (stretch > 0.0).then_some(Piano {
+                        stretch,
+                        hardness: int("hardness_milli") as f64 / 1000.0,
+                    }),
                     sweep: None,
                     strike: (hammer > 0.0)
                         .then(|| strike(hammer, HAMMER_BAND.0, HAMMER_BAND.1, HAMMER_BAND.2)),
@@ -672,6 +1033,7 @@ impl PreparedVoice {
                             decay_s: decay * decay_scale,
                         })
                         .collect(),
+                    piano: None,
                     sweep: Some(Sweep {
                         depth: libm::exp2(int("pitch_drop_cents_x100") as f64 / 120_000.0) - 1.0,
                         tau_s: int("drop_ms") as f64 / 3000.0,
@@ -691,7 +1053,12 @@ impl PreparedVoice {
                         .find(|(id, _)| *id == name(key))
                         .map_or(VOWELS[0].1, |(_, formants)| *formants)
                 };
-                let (from, to) = (vowel("vowel"), vowel("vowel_to"));
+                // S6f: a man's formants lie lower.
+                let scale = int("formant_scale_milli") as f64 / 1000.0;
+                let (from, to) = (
+                    vowel("vowel").map(|hz| hz * scale),
+                    vowel("vowel_to").map(|hz| hz * scale),
+                );
                 let vowel_cycles = int("vowel_cycles") as u64;
                 let gains = FORMANT_GAIN.map(|gain| gain as f32);
                 // The largest response at nine points of the move (it is
@@ -748,6 +1115,8 @@ impl PreparedVoice {
                     portamento_s: int("portamento_ms") as f64 / 3000.0,
                     l1,
                     first_l1,
+                    chest: int("chest_milli") as f32 / 1000.0,
+                    release_breath: int("release_breath_milli") as f32 / 1000.0,
                 }
             }
             VoiceAlgorithm::Noise => {
@@ -756,15 +1125,63 @@ impl PreparedVoice {
                 } else {
                     NoiseColor::Pink
                 };
-                let filter =
-                    SvfCoefficients::band(int("band_low_hz") as f64, int("band_high_hz") as f64);
+                let band = [int("band_low_hz") as f64, int("band_high_hz") as f64];
+                let filter = SvfCoefficients::band(band[0], band[1]);
+                let fall_octaves = int("fall_cents_x100") as f64 / 120_000.0;
+                let fall = (fall_octaves > 0.0 && int("fall_ms") > 0)
+                    .then(|| (fall_octaves, int("fall_ms") as f64 / 1000.0));
+                // The largest output over the band's fall, a quarter octave
+                // apart.
+                let quarters = libm::ceil(4.0 * fall_octaves) as i32;
+                let l1 = (0..=quarters)
+                    .map(|quarter| {
+                        let down = libm::exp2(-f64::from(quarter) / 4.0);
+                        if quarter == 0 {
+                            colored_band_l1(color, &filter)
+                        } else {
+                            colored_band_l1(
+                                color,
+                                &SvfCoefficients::band(band[0] * down, band[1] * down),
+                            )
+                        }
+                    })
+                    .fold(0.0, f64::max);
+                let low_level = int("low_milli") as f32 / 1000.0;
+                let low = (low_level > 0.0).then(|| {
+                    let top = int("low_hz") as f64;
+                    let filter = SvfCoefficients::band(top / 3.0, top);
+                    LowBand {
+                        level: low_level,
+                        filter,
+                        l1: colored_band_l1(NoiseColor::Brown, &filter),
+                        typical: colored_band_typical(NoiseColor::Brown, |band, x| {
+                            band.band(&filter, x)
+                        }),
+                    }
+                });
+                let bubble_level = int("bubble_milli") as f32 / 1000.0;
+                let bubbles = (bubble_level > 0.0 && int("bubbles_per_s") > 0).then(|| {
+                    let mut spec = BubbleSpec {
+                        rate: int("bubbles_per_s") as f64,
+                        low_hz: int("bubble_low_hz") as f64,
+                        high_hz: (int("bubble_high_hz") as f64).max(int("bubble_low_hz") as f64),
+                        level: bubble_level,
+                        typical: 0.0,
+                    };
+                    spec.typical = f64::from(bubble_level) * bubbles_typical(&spec);
+                    spec
+                });
                 Engine::Noise {
                     color,
-                    l1: colored_band_l1(color, &filter),
+                    l1,
                     typical: colored_band_typical(color, |band, x| band.band(&filter, x)),
                     filter,
                     decay_s: int("decay_ms") as f64 / 1000.0,
                     fizz: int("fizz_milli") as f32 / 1000.0,
+                    band,
+                    low,
+                    fall,
+                    bubbles,
                 }
             }
             VoiceAlgorithm::Shepard => {
@@ -905,11 +1322,17 @@ fn width_reach(engine: &Engine, width: f64) -> f64 {
             breath,
             breath_l1,
             onset_breath,
+            release_breath,
+            chest,
             ..
         } => {
-            let breath = f64::from(*breath * (1.0 + onset_breath));
-            let peak =
-                (BLEP_PEAK + breath) * l1 + f64::from(BREATH_HIGH_SHARE) * breath * breath_l1;
+            let peak = formant_peak(
+                *l1,
+                *chest,
+                *breath,
+                onset_breath.max(*release_breath),
+                *breath_l1,
+            );
             (peak + width * BLEP_PEAK * first_l1) / peak
         }
         Engine::Noise { .. } => 2.0 / std::f64::consts::SQRT_2,
@@ -929,6 +1352,14 @@ pub fn oscillator_groups(index: usize, count: usize) -> [f32; 2] {
     } else {
         [0.0, 1.0]
     }
+}
+
+/// A formant voice's bound: its source (the saws and the breath at its
+/// most) through the formants and the chest, and the breath's high band.
+fn formant_peak(l1: f64, chest: f32, breath: f32, extra: f32, breath_l1: f64) -> f64 {
+    let breath = f64::from(breath * (1.0 + extra));
+    (BLEP_PEAK + breath) * (l1 + f64::from(chest))
+        + f64::from(BREATH_HIGH_SHARE) * breath * breath_l1
 }
 
 /// The longest strike of a modal voice's mallet (samples).

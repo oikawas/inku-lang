@@ -19,7 +19,7 @@ use inku_onpu::{
     Event, Layer, LayerOrigin, LayerRole, Motion, MotionShape, MotionTarget, Procedural,
 };
 
-use crate::digest::hash01;
+use crate::digest::{hash01, pick};
 use crate::material::{MaterialInstruction, MaterialMark};
 
 /// Free periods (L/k) for layers off the beat grid: pairwise coprime but 16,
@@ -270,10 +270,59 @@ pub fn expand(
     }
 }
 
-/// `ground.drone`: one note two octaves below the tonic for the whole loop,
-/// its brightness moving three times round the loop.
+/// The ground drone's note and its second note (S6b: −7 dB from 600; the
+/// author found the background ruling the whole).
+pub const DRONE_VELOCITY_MILLI: u16 = 260;
+pub const DRONE_SECOND_VELOCITY_MILLI: u16 = 150;
+
+/// `ground.drone`: a note held for the whole loop, under the tonic. Each
+/// work varies it by its seed (S6b): two octaves or one below the tonic, a
+/// second note a fifth or an octave above it (or none) detuned 2–7 cents so
+/// the two beat, and a slow motion of its brightness, level or pitch with its
+/// own shape, rate and depth. The voice comes from the background's family
+/// (the caller picks it by the seed).
 #[must_use]
 pub fn ground_drone(context: &RuleContext, voice_id: &str) -> Layer {
+    let seed = context.seed;
+    let degrees = i64::from(context.degrees);
+    let octaves = 1 + pick(1, seed, "onpu:drone.octave", 2) as i64;
+    let root = -octaves * degrees;
+    let mut events = vec![Event {
+        at: 0,
+        dur: context.length,
+        degree: degree(root),
+        detune_cents_x100: 0,
+        velocity_milli: DRONE_VELOCITY_MILLI,
+    }];
+    // The scale degree nearest a fifth (700 cents) above the tonic.
+    let fifth = context
+        .scale_cents_x100
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, cents)| (i64::from(**cents) - 70_000).abs())
+        .map_or(0, |(index, _)| index as i64);
+    let second = match pick(2, seed, "onpu:drone.second", 3) {
+        1 if fifth > 0 => Some(root + fifth),
+        2 => Some(root + degrees),
+        _ => None,
+    };
+    if let Some(second) = second {
+        events.push(Event {
+            at: 0,
+            dur: context.length,
+            degree: degree(second),
+            detune_cents_x100: 200 + 100 * pick(3, seed, "onpu:drone.beat", 6) as i32,
+            velocity_milli: DRONE_SECOND_VELOCITY_MILLI,
+        });
+    }
+    let target = [
+        MotionTarget::Brightness,
+        MotionTarget::Gain,
+        MotionTarget::Pitch,
+    ][pick(4, seed, "onpu:drone.motion", 3)];
+    let shape = [MotionShape::Sine, MotionShape::Smooth, MotionShape::Pink]
+        [pick(5, seed, "onpu:drone.shape", 3)];
+    let amount = hash01(6, seed, "onpu:drone.depth");
     Layer {
         id: 0,
         origin: origin(None, "ground.drone"),
@@ -284,19 +333,20 @@ pub fn ground_drone(context: &RuleContext, voice_id: &str) -> Layer {
         window_fade_samples: 0,
         gain_cdb: 0,
         pan_milli: 0,
-        events: vec![Event {
-            at: 0,
-            dur: context.length,
-            degree: degree(-2 * i64::from(context.degrees)),
-            detune_cents_x100: 0,
-            velocity_milli: 600,
-        }],
+        events,
         motion: Some(Motion {
-            target: MotionTarget::Brightness,
-            shape: MotionShape::Sine,
-            depth_milli: 200,
-            depth_cents_x100: 0,
-            cycles_per_loop: 3,
+            target,
+            shape,
+            depth_milli: match target {
+                MotionTarget::Gain => 150 + (150.0 * amount) as u16,
+                _ => 150 + (200.0 * amount) as u16,
+            },
+            depth_cents_x100: if target == MotionTarget::Pitch {
+                300 + (500.0 * amount) as u16
+            } else {
+                0
+            },
+            cycles_per_loop: 2 + pick(7, seed, "onpu:drone.rate", 6) as u32,
             phase_milli: 0,
         }),
         procedural: None,

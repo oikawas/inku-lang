@@ -1,11 +1,11 @@
 //! Material → Onpu with the S2a, S2b, S2c and S2d rules.
 
 use inku_onpu::{
-    DecimalSeed, Event, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, Notch,
+    DecimalSeed, Event, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, MotionTarget, Notch,
     ONPU_ENGINE_VERSION, ONPU_SCHEMA, Onpu, OnpuDiagnostic, Provenance, Space, Tuning,
 };
 
-use crate::digest::material_digest;
+use crate::digest::{material_digest, pick};
 use crate::form::{
     LoopForm, form_kind, gain_cdb, loop_form, most_at_once, polymeter, seam_bars, swell,
     technique_weights, window,
@@ -29,6 +29,9 @@ use crate::{
     voices_asset_sha256_hex,
 };
 
+/// The choir a vowel layer sings in when the work has no presence (S6b).
+pub const CHOIR_VOICE: &str = "formant.choir";
+
 /// Layers besides the ground that `form.min_layers` makes sure of.
 pub const MINIMUM_LAYERS: usize = 4;
 /// The closest two onsets of an octave copy may come when it plays its
@@ -41,39 +44,82 @@ pub const MINIMUM_COPY_GAP: f64 = 12_000.0;
 /// Otherwise it keeps the figure's rate and follows it as a canon,
 /// `round/4` of a period later (on a beat for a beat-grid figure), so no two
 /// copies are the same.
-#[must_use]
+/// How [`enter_window`] changed a layer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entered {
+    /// No note started inside the window: its note sounding at the head
+    /// (else the last to start before it) now enters at the head alone.
+    Silent,
+    /// Its first onset was more than a bar after the head: the notes
+    /// sounding across the head now also start at the head (S6b).
+    Late,
+}
+
 /// `form.window` (S3b, the parent's ruling 3): a layer none of whose notes
 /// starts inside its window would never sound (the synthesizer starts only
 /// the notes inside the window; w08's held pad had notes at 0 and L/2 and a
 /// window between them). Its note sounding at the window's head (else the
 /// last to start before it) enters at the head instead, as long as it had
 /// left to sound and at most the window's length; the notes outside go.
-/// The layer then holds that one note a loop (`cycles_per_loop` 1), so it
-/// stays the same one loop later. Returns whether the layer changed.
-pub fn enter_window(layer: &mut Layer, length: u64) -> bool {
+///
+/// S6b (S6a's parent's ruling 1): a layer whose first onset in its window
+/// is more than `bar` after the head keeps its notes and gains, at the head,
+/// each note sounding across it (from a turn before too) for what it has
+/// left, so its part does not wait in silence (014adbe3 began 12 s in).
+///
+/// Either way the layer is then the same only one loop later
+/// (`cycles_per_loop` 1), which keeps T-LOOP-1's period check true.
+pub fn enter_window(layer: &mut Layer, length: u64, bar: u64) -> Option<Entered> {
     let [enter, leave] = layer.window;
     let span = (leave + length - enter) % length;
     if span == 0
         || layer.events.is_empty()
         || layer.procedural.is_some()
         || layer.role == LayerRole::Rest
-        || layer
+    {
+        return None;
+    }
+    // How long before the head each note starts (0 < before ≤ L), and how
+    // far into the window it starts.
+    let before = |at: u64| (enter + length - at) % length;
+    let first = layer
+        .events
+        .iter()
+        .map(|event| (event.at + length - enter) % length)
+        .filter(|&into| into < span)
+        .min();
+    if let Some(first) = first {
+        if first <= bar {
+            return None;
+        }
+        let mut crossing: Vec<Event> = layer
             .events
             .iter()
-            .any(|event| (event.at + length - enter) % length < span)
-    {
-        return false;
+            .filter(|event| {
+                let before = before(event.at);
+                before > 0 && before < event.dur
+            })
+            .map(|event| Event {
+                at: enter,
+                dur: (event.dur - before(event.at)).min(span).max(1),
+                ..event.clone()
+            })
+            .collect();
+        if crossing.is_empty() {
+            return None;
+        }
+        crossing.sort_by_key(|event| (event.degree, event.dur));
+        crossing.dedup();
+        let place = layer.events.partition_point(|event| event.at < enter);
+        layer.events.splice(place..place, crossing);
+        layer.cycles_per_loop = 1;
+        return Some(Entered::Late);
     }
-    // How long before the head each note starts (0 < before ≤ L).
-    let before = |at: u64| (enter + length - at) % length;
-    let Some(note) = layer
+    let note = layer
         .events
         .iter()
         .min_by_key(|event| (before(event.at), event.at))
-        .cloned()
-    else {
-        return false;
-    };
+        .cloned()?;
     let left = note.dur.saturating_sub(before(note.at));
     let dur = if left > 0 { left } else { note.dur }.min(span);
     layer.events = vec![Event {
@@ -82,9 +128,59 @@ pub fn enter_window(layer: &mut Layer, length: u64) -> bool {
         ..note
     }];
     layer.cycles_per_loop = 1;
-    true
+    Some(Entered::Silent)
 }
 
+/// The voice of a plucked string with a buzzing bridge.
+pub const SAWARI_VOICE: &str = "pluck.sawari";
+/// The scale traditions whose plucked strings buzz on their bridges (the
+/// biwa and the shamisen, the sitar and the tanpura).
+pub const SAWARI_TRADITIONS: [&str; 2] = ["japanese", "hindustani"];
+
+/// S6b: some plucked strings whose pitch moves buzz (`pluck.sawari`), in a
+/// work whose scale comes from a tradition of buzzing bridges
+/// ([`SAWARI_TRADITIONS`]): of its plucked layers with a pitch motion, in
+/// order, the second, fourth and so on; a work with only one takes it by
+/// its seed. Returns the layers changed.
+pub fn sawari_voices(layers: &mut [Layer], seed: u64, tradition: &str) -> usize {
+    if !SAWARI_TRADITIONS.contains(&tradition) {
+        return 0;
+    }
+    let moving: Vec<usize> = layers
+        .iter()
+        .enumerate()
+        .filter(|(_, layer)| {
+            layer.voice_id.starts_with("pluck.")
+                && layer.voice_id != SAWARI_VOICE
+                && !layer.events.is_empty()
+                && layer
+                    .motion
+                    .as_ref()
+                    .is_some_and(|motion| motion.target == MotionTarget::Pitch)
+        })
+        .map(|(index, _)| index)
+        .collect();
+    let chosen: Vec<usize> = if moving.len() == 1 {
+        moving
+            .into_iter()
+            .filter(|_| pick(0, seed, "onpu:sawari", 2) == 1)
+            .collect()
+    } else {
+        moving.into_iter().skip(1).step_by(2).collect()
+    };
+    for &index in &chosen {
+        layers[index].voice_id = SAWARI_VOICE.into();
+    }
+    chosen.len()
+}
+
+/// `form.min_layers` ④, round `round` (from 1): the figure one octave lower
+/// on odd rounds and two on even ones, at 2^round times its rate when the
+/// beat grid allows it and its onsets stay [`MINIMUM_COPY_GAP`] apart.
+/// Otherwise it keeps the figure's rate and follows it as a canon,
+/// `round/4` of a period later (on a beat for a beat-grid figure), so no two
+/// copies are the same.
+#[must_use]
 pub fn octave_copy(context: &RuleContext, pattern: &Pattern, round: u32) -> Pattern {
     let mut copy = pattern.clone();
     copy.rule = "form.min_layers.octave".into();
@@ -502,7 +598,12 @@ pub fn onpu_from_material(
                 base,
                 &scale.harmony,
             )])),
-            "tech.shepard" => parts.push(vec![build::shepard(instruction, tonic_millihz)]),
+            "tech.shepard" => parts.push(vec![build::shepard(
+                instruction,
+                tonic_millihz,
+                &mapping.shepard_voices,
+                seed,
+            )]),
             "tech.braam" => parts.push(vec![build::braam(instruction)]),
             "tech.clock" => parts.push(pattern_part(vec![build::clock(&context, base)])),
             "tech.drums" => parts.push(pattern_part(vec![build::drums(&context, base)])),
@@ -524,17 +625,31 @@ pub fn onpu_from_material(
                 )]));
             }
             "tech.layered_vocal" => {
-                if let Some(voice) = material
+                // The presence's voice (a figure: one voice; a group: a
+                // choir); with no presence (a cloud or a bleed strengthens
+                // the rule, S6b) a choir. The layer takes one
+                // voice of that voice's family by the seed and its number.
+                let voice = material
                     .presence
                     .as_ref()
                     .and_then(|presence| mapping.presence_voice.get(&presence.kind))
                     .cloned()
                     .flatten()
-                {
-                    parts.push(pattern_part(vec![sequenced_scales::layered_vocal(
-                        &context, base, &voice,
-                    )]));
-                }
+                    .filter(|voice| voice.starts_with("formant."))
+                    .unwrap_or_else(|| CHOIR_VOICE.into());
+                let family: Vec<&String> = std::iter::once(&voice)
+                    .chain(mapping.vocal_alternates.get(&voice).into_iter().flatten())
+                    .collect();
+                let chosen = family[pick(
+                    i64::from(instruction.index),
+                    seed,
+                    "onpu:vocal.voice",
+                    family.len(),
+                )]
+                .clone();
+                parts.push(pattern_part(vec![sequenced_scales::layered_vocal(
+                    &context, base, &chosen,
+                )]));
             }
             // tech.slow_envelopes and tech.step_modulation work on the
             // layers and the form below.
@@ -711,6 +826,7 @@ pub fn onpu_from_material(
     let mut layers: Vec<Layer> = Vec::new();
     let mut owners: Vec<Option<u32>> = Vec::new();
     let mut entered: Vec<String> = Vec::new();
+    let mut headed: Vec<String> = Vec::new();
     for (index, part) in kept.into_iter().enumerate() {
         let window = windows[index];
         let owner = own_of(index);
@@ -735,12 +851,18 @@ pub fn onpu_from_material(
             {
                 build::place_braam(&context, base, &mut layer);
             }
-            if enter_window(&mut layer, length) {
-                entered.push(format!(
+            match enter_window(&mut layer, length, bar_samples) {
+                Some(Entered::Silent) => entered.push(format!(
                     "{}:{}",
                     layer.origin.rule,
                     layer.origin.instruction_index.unwrap_or(0)
-                ));
+                )),
+                Some(Entered::Late) => headed.push(format!(
+                    "{}:{}",
+                    layer.origin.rule,
+                    layer.origin.instruction_index.unwrap_or(0)
+                )),
+                None => {}
             }
             layers.push(layer);
             owners.push(owner);
@@ -751,6 +873,13 @@ pub fn onpu_from_material(
             code: "form.window_entered".into(),
             layer: None,
             detail: entered.join(","),
+        });
+    }
+    if !headed.is_empty() {
+        diagnostics.push(OnpuDiagnostic {
+            code: "form.window_head".into(),
+            layer: None,
+            detail: headed.join(","),
         });
     }
     // rel.cutting: b's notes end at a's onsets where a sounds.
@@ -790,6 +919,14 @@ pub fn onpu_from_material(
         phase_loops::slow_envelopes(&mut layers);
     }
     quick_voices(&mut layers, &mapping.quick_voice);
+    let buzzing = sawari_voices(&mut layers, seed, &scale.tradition);
+    if buzzing > 0 {
+        diagnostics.push(OnpuDiagnostic {
+            code: "pluck.sawari".into(),
+            layer: None,
+            detail: buzzing.to_string(),
+        });
+    }
     // process.scraped: every layer of the instruction's own part swells
     // to each note's end (a reversed attack).
     for (layer, owner) in layers.iter_mut().zip(&owners) {
@@ -825,11 +962,17 @@ pub fn onpu_from_material(
         .map_or(900, |peak| *peak as u16);
 
     // The ground: drone and paper grain.
+    // The background's family of drones; the work takes one by its seed (S6b).
     let drone_voice = mapping
         .background_drone
         .get(&material.background)
         .or_else(|| mapping.background_drone.get("chromatic"))
-        .map(|drone| drone.voice_id.clone())
+        .map(|drone| {
+            let family: Vec<&String> = std::iter::once(&drone.voice_id)
+                .chain(&drone.alternates)
+                .collect();
+            family[pick(0, seed, "onpu:drone.voice", family.len())].clone()
+        })
         .ok_or_else(|| ComposeError::internal("no ground drone in the mapping"))?;
     let ground = &mapping.ground;
     let absorb = material.absorb_milli;

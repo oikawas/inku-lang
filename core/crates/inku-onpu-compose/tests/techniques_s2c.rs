@@ -385,8 +385,9 @@ fn a_dominant_technique_leaves_one_rule_to_each_other() {
 
 /// The side that tires the ear less (the author's S5 listening): in every
 /// technique layer of the twelve works and the rule materials, onsets stay
-/// 0.25 s apart, strengths at most 0.45 of full, at most three layers of the
-/// build stacked, and the key change at most a whole tone.
+/// 0.25 s apart, strengths at most 0.45 of full (the braam 0.9: the author
+/// wanted it far more extreme in S6b), at most three layers of the build
+/// stacked, and the key change at most a whole tone.
 #[test]
 fn the_techniques_keep_to_the_gentle_side() {
     let mut onpus: Vec<(String, Onpu)> = WORKS
@@ -415,8 +416,16 @@ fn the_techniques_keep_to_the_gentle_side() {
             for pair in onsets.windows(2) {
                 assert!(pair[1] - pair[0] >= 12_000, "{key}: {}", layer.origin.rule);
             }
+            let strongest = if layer.origin.rule == "tech.braam" {
+                900
+            } else {
+                450
+            };
             assert!(
-                layer.events.iter().all(|event| event.velocity_milli <= 450),
+                layer
+                    .events
+                    .iter()
+                    .all(|event| event.velocity_milli <= strongest),
                 "{key}: {}",
                 layer.origin.rule
             );

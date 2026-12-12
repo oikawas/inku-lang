@@ -295,23 +295,30 @@ pub fn peak_bound(loop_length: u64, spans: &[NoteSpan], everywhere: [f64; 2], sl
     let mut scratch: Vec<f64> = Vec::new();
     while i < points.len() {
         let position = points[i].0;
+        let mut started = false;
         while i < points.len() && points[i].0 == position {
             let (_, starts, index) = points[i];
             if starts {
                 active.push(index);
+                started = true;
             } else if let Some(found) = active.iter().position(|&item| item == index) {
                 active.swap_remove(found);
             }
             i += 1;
         }
-        if position >= loop_length || active.is_empty() {
+        // The sum only grows where a segment starts (S6b: the sum after
+        // ends alone is never larger, so it is not taken again).
+        if !started || position >= loop_length || active.is_empty() {
             continue;
         }
         for channel in 0..2 {
             scratch.clear();
             scratch.extend(active.iter().map(|&index| segments[index].2[channel]));
             if scratch.len() > slots {
-                scratch.sort_unstable_by(|a, b| b.total_cmp(a));
+                // The largest `slots` (in no order), without a whole sort.
+                if slots > 0 {
+                    scratch.select_nth_unstable_by(slots - 1, |a, b| b.total_cmp(a));
+                }
                 scratch.truncate(slots);
             }
             let sum = everywhere[channel] + scratch.iter().sum::<f64>();

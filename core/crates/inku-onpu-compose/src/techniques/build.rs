@@ -6,6 +6,7 @@
 
 use inku_onpu::{Event, Layer, LayerRole, Procedural};
 
+use crate::digest::pick;
 use crate::material::MaterialInstruction;
 use crate::rules::motif::euclid;
 use crate::rules::{MotifBase, Note, Pattern, RuleContext, origin};
@@ -152,19 +153,31 @@ pub fn pedal_chords(context: &RuleContext, base: &MotifBase, harmony: &str) -> P
     )
 }
 
-/// `tech.shepard`: the endless rise, one octave every L/k with k = 1 (the
-/// slowest, an octave in about three minutes) over six octaves from two
-/// octaves below the tonic, loudest at the tonic. Procedural: the
+/// `tech.shepard`: the endless glide, k octaves a loop. Procedural: the
 /// synthesizer computes its phase from the loop position (PLAN §6.2 rule 3);
-/// it sounds from S3b on.
+/// it sounds from S3b on. Each work varies it by its seed (S6b; before, every
+/// glide was the same rise of sines, an octave in three minutes): its voice
+/// (one of `voices`, tones with harmonics), k from 1 to 3, a fall in one
+/// work of three, four to seven octaves from two or one octave below the
+/// tonic, and where its bell is loudest.
 #[must_use]
-pub fn shepard(instruction: &MaterialInstruction, tonic_millihz: u32) -> Layer {
+pub fn shepard(
+    instruction: &MaterialInstruction,
+    tonic_millihz: u32,
+    voices: &[String],
+    seed: u64,
+) -> Layer {
+    let cycles = 1 + pick(1, seed, "onpu:shepard.rate", 3) as u32;
+    let octaves = 4 + pick(3, seed, "onpu:shepard.octaves", 4) as u8;
+    let below = 1 + pick(4, seed, "onpu:shepard.base", 2) as u32;
     Layer {
         id: 0,
         origin: origin(Some(instruction), "tech.shepard"),
         role: LayerRole::Shepard,
-        voice_id: "shepard.sine".into(),
-        cycles_per_loop: 1,
+        voice_id: voices
+            .get(pick(0, seed, "onpu:shepard.voice", voices.len()))
+            .map_or_else(|| "shepard.sine".into(), Clone::clone),
+        cycles_per_loop: cycles,
         window: [0, 0],
         window_fade_samples: 0,
         gain_cdb: 0,
@@ -172,11 +185,13 @@ pub fn shepard(instruction: &MaterialInstruction, tonic_millihz: u32) -> Layer {
         events: Vec::new(),
         motion: None,
         procedural: Some(Procedural::Shepard {
-            rising: true,
-            octaves: 6,
-            cycles_per_loop: 1,
-            center_octave_x100: 200,
-            base_millihz: tonic_millihz / 4,
+            rising: pick(2, seed, "onpu:shepard.fall", 3) != 0,
+            octaves,
+            cycles_per_loop: cycles,
+            // The tonic, or up to half an octave around it.
+            center_octave_x100: (100 * below + 50 * pick(5, seed, "onpu:shepard.center", 3) as u32)
+                .saturating_sub(50) as i16,
+            base_millihz: tonic_millihz >> below,
         }),
         reverse_attack: false,
         notches: Vec::new(),
@@ -205,18 +220,24 @@ pub fn braam(instruction: &MaterialInstruction) -> Layer {
     }
 }
 
-/// The braam's notes: a bar after its window opens (past the fade) and, in
-/// a window of 16 bars or more, again in its middle; each up to four bars
-/// long, two octaves below the centre, softly.
+/// The bars from one braam to the next (S6b: before, one braam, and a
+/// second in the middle of a window of 16 bars or more).
+pub const BRAAM_EVERY_BARS: u64 = 8;
+
+/// The braam's notes: a bar after its window opens (past the fade) and then
+/// every [`BRAAM_EVERY_BARS`]; each up to four bars long, two octaves below
+/// the centre, at 0.9 of the instruction's intensity (S6b: 0.45; the author
+/// wanted it far more extreme).
 pub fn place_braam(context: &RuleContext, base: &MotifBase, layer: &mut Layer) {
     let bar = context.bar_samples();
     let [enter, leave] = layer.window;
     let bars = (leave - enter) / bar;
-    let mut heads = vec![if bars >= 2 { enter + bar } else { enter }];
-    if bars >= 16 {
-        heads.push(enter + bars / 2 * bar);
-    }
-    let velocity = (f64::from(base.intensity_milli) * 0.45).round() as u16;
+    let first = if bars >= 2 { enter + bar } else { enter };
+    let heads: Vec<u64> = (0..)
+        .map(|index| first + index * BRAAM_EVERY_BARS * bar)
+        .take_while(|&at| at < leave)
+        .collect();
+    let velocity = (f64::from(base.intensity_milli) * 0.9).round() as u16;
     layer.events = heads
         .into_iter()
         .filter(|&at| at < leave)

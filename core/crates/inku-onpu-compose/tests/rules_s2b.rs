@@ -171,7 +171,9 @@ fn t_map_2_one_field_moves_only_its_own_quantity() {
             "variation",
             json!({"amplitude": "medium", "frequency": "slow", "quality": "wave",
                    "dimensions": ["position_y"]}),
-            &["motion"],
+            // A plucked string whose pitch moves may take the buzzing
+            // bridge (`pluck.sawari`, S6b).
+            &["motion", "voice_id"],
         ),
     ];
     for (name, field, value, fields) in cases {

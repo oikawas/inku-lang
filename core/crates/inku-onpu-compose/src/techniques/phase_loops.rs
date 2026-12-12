@@ -75,12 +75,16 @@ pub fn phase_loops(
 }
 
 /// `tech.slow_envelopes`: every held instruction layer (each note 2 s or
-/// longer) plays in the slow voice. Returns the layers changed.
+/// longer) plays in the slow voice. Returns the layers changed. The braam and
+/// the vowel layers keep their own voices (S6b: they had become the slow
+/// pad in most works whose rules they were in).
 pub fn slow_envelopes(layers: &mut [Layer]) -> usize {
     let mut changed = 0;
     for layer in layers {
         if layer.origin.instruction_index.is_none()
             || layer.role == LayerRole::Rest
+            || layer.role == LayerRole::Vocal
+            || layer.origin.rule == "tech.braam"
             || layer.procedural.is_some()
             || layer.events.is_empty()
             || layer.voice_id == SLOW_VOICE

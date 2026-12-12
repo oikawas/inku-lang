@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 
 use inku_onpu::{Layer, LayerRole, Onpu};
+use inku_onpu_compose::compose::{SAWARI_LIFT_CDB, SAWARI_SUFFIX};
 use inku_onpu_compose::focus::{
     HELD_AT_ONCE, MAIN_LIFT_CDB, MAIN_SEND_MILLI, MELODIC_AT_ONCE, OTHER_CUT_CDB, held,
 };
@@ -114,9 +115,15 @@ fn a_main_melody_stands_in_front_of_a_few_layers() {
                     layer.send_milli != MAIN_SEND_MILLI && layer.origin.rule == "ground.drone"
                 })
                 .unwrap();
+            // S6g: a main melody with a sawari stands a little higher.
+            let sawari = if main[0].voice_id.ends_with(SAWARI_SUFFIX) {
+                i32::from(SAWARI_LIFT_CDB)
+            } else {
+                0
+            };
             assert_eq!(
                 i32::from(main[0].gain_cdb) - i32::from(other.gain_cdb),
-                MAIN_LIFT_CDB - OTHER_CUT_CDB,
+                MAIN_LIFT_CDB - OTHER_CUT_CDB + sawari,
                 "w{:02}",
                 number + 1
             );

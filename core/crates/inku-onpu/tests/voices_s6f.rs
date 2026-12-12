@@ -212,7 +212,10 @@ fn a_man_sings_low_and_breathes_out() {
             .step_by(2)
             .map(|value| f64::from(*value))
             .collect();
-        let change: f64 = left.windows(2).map(|pair| (pair[1] - pair[0]).powi(2)).sum();
+        let change: f64 = left
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]) * (pair[1] - pair[0]))
+            .sum();
         change / left.iter().map(|value| value * value).sum::<f64>()
     };
     assert!(

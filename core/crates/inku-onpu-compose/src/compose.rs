@@ -1,7 +1,7 @@
 //! Material → Onpu with the S2a, S2b, S2c and S2d rules.
 
 use inku_onpu::{
-    DecimalSeed, Event, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, MotionTarget, Notch,
+    DecimalSeed, Event, FormRecord, Layer, LayerRole, MAX_EVENTS, MAX_LAYERS, Notch,
     ONPU_ENGINE_VERSION, ONPU_SCHEMA, Onpu, OnpuDiagnostic, Provenance, Space, Tuning,
 };
 
@@ -138,131 +138,46 @@ pub fn enter_window(layer: &mut Layer, length: u64, bar: u64) -> Option<Entered>
 pub const STRINGS_PREFIX: &str = "strings.";
 pub const STRINGS_STRENGTH_MILLI: u32 = 750;
 
-/// The voice of a plucked string with a buzzing bridge.
+/// The voice of a plucked string with a buzzing bridge (S6b–S6f; kept in
+/// the voices table for the Onpus made then).
 pub const SAWARI_VOICE: &str = "pluck.sawari";
 /// The scale traditions whose plucked strings buzz on their bridges (the
 /// biwa and the shamisen, the sitar and the tanpura).
 pub const SAWARI_TRADITIONS: [&str; 2] = ["japanese", "hindustani"];
 
-/// S6f (the author heard the buzz on leaps as random): a note buzzes on
-/// the accents a listener follows: the head of a phrase (after a gap at
-/// least this share of the layer's median gap between onsets), the head of
-/// each turn of the figure, a long note (at least this share of its median
-/// length and a beat) and a bar's downbeat.
-pub const SAWARI_PHRASE_GAP: f64 = 1.5;
-pub const SAWARI_LONG_NOTE: f64 = 2.0;
-
-/// S6b: some plucked strings whose pitch moves buzz (`pluck.sawari`), in a
-/// work whose scale comes from a tradition of buzzing bridges
-/// ([`SAWARI_TRADITIONS`]): of its plucked layers with a pitch motion, in
-/// order, the second, fourth and so on; a work with only one takes it by
-/// its seed. Returns those layers (S6d: then only some of their notes
-/// buzz, S6f: [`buzz_on_accents`]; every note buzzed before).
-#[must_use]
-pub fn sawari_layers(layers: &[Layer], seed: u64, tradition: &str) -> Vec<usize> {
+/// S6g (the author: the sawari sounds with the main melody, as the bridge
+/// makes it): in a work whose scale comes from a tradition of buzzing
+/// bridges ([`SAWARI_TRADITIONS`]), a main melody of plucked strings plays
+/// them with a sawari (`pluck.soft` → `pluck.soft.sawari`); no other layer
+/// buzzes. Returns whether it does. (S6b–S6f split some notes of other
+/// plucked strings into a layer of their own.)
+pub fn sawari_main(layers: &mut [Layer], tradition: &str) -> bool {
     if !SAWARI_TRADITIONS.contains(&tradition) {
-        return Vec::new();
+        return false;
     }
-    let moving: Vec<usize> = layers
-        .iter()
-        .enumerate()
-        .filter(|(_, layer)| {
-            layer.voice_id.starts_with("pluck.")
-                && layer.voice_id != SAWARI_VOICE
-                && !layer.events.is_empty()
-                && layer
-                    .motion
-                    .as_ref()
-                    .is_some_and(|motion| motion.target == MotionTarget::Pitch)
-        })
-        .map(|(index, _)| index)
-        .collect();
-    if moving.len() == 1 {
-        moving
-            .into_iter()
-            .filter(|_| pick(0, seed, "onpu:sawari", 2) == 1)
-            .collect()
-    } else {
-        moving.into_iter().skip(1).step_by(2).collect()
+    let Some(main) = layers
+        .iter_mut()
+        .find(|layer| layer.send_milli == MAIN_SEND_MILLI)
+    else {
+        return false;
+    };
+    if !SAWARI_STRINGS.contains(&main.voice_id.as_str()) || main.events.is_empty() {
+        return false;
     }
+    main.voice_id = format!("{}{SAWARI_SUFFIX}", main.voice_id);
+    main.gain_cdb = main.gain_cdb.saturating_add(SAWARI_LIFT_CDB);
+    true
 }
 
-/// S6f: the notes of `layer` on its accents ([`SAWARI_PHRASE_GAP`], the
-/// figure's turn, [`SAWARI_LONG_NOTE`], a bar's downbeat) go to a copy of the layer in
-/// `pluck.sawari` (same window, period, motion, gain and pan), the rest
-/// stay. Every note on an accent, the layer itself buzzes. `None` when no
-/// note is on one or the layer buzzes whole. (S6d–S6e buzzed the notes
-/// that leapt from the onset before.)
-pub fn buzz_on_accents(context: &RuleContext, layer: &mut Layer) -> Option<Layer> {
-    let length = context.length.max(1);
-    let mut onsets: Vec<u64> = layer.events.iter().map(|event| event.at).collect();
-    onsets.sort_unstable();
-    onsets.dedup();
-    if onsets.len() < 2 {
-        return None;
-    }
-    // The gap before each onset (the first's from the loop's last).
-    let gaps: Vec<u64> = (0..onsets.len())
-        .map(|index| {
-            let before = onsets[(index + onsets.len() - 1) % onsets.len()];
-            (onsets[index] + length - before) % length
-        })
-        .collect();
-    let median = |values: &[u64]| {
-        let mut sorted = values.to_vec();
-        sorted.sort_unstable();
-        sorted[sorted.len() / 2] as f64
-    };
-    let gap = median(&gaps);
-    let durations: Vec<u64> = layer.events.iter().map(|event| event.dur).collect();
-    let long = median(&durations) * SAWARI_LONG_NOTE;
-    let bar = context.bar_samples().max(1);
-    let tolerance = context.beat_samples / 8;
-    // The head of each period of the figure: every `per_period`-th onset,
-    // the turn after the longest gaps (the earliest of equals).
-    let per_period = (onsets.len() / layer.cycles_per_loop.max(1) as usize).max(1);
-    let lead = (0..per_period)
-        .max_by_key(|&phase| {
-            (
-                gaps.iter().skip(phase).step_by(per_period).sum::<u64>(),
-                std::cmp::Reverse(phase),
-            )
-        })
-        .unwrap_or(0);
-    let accents: Vec<bool> = layer
-        .events
-        .iter()
-        .map(|event| {
-            let place = onsets.partition_point(|&onset| onset < event.at);
-            let head = gaps[place] as f64 >= SAWARI_PHRASE_GAP * gap;
-            let held = event.dur as f64 >= long && event.dur >= context.beat_samples;
-            let downbeat = event.at % bar < tolerance;
-            head || held || downbeat || place % per_period == lead
-        })
-        .collect();
-    if !accents.iter().any(|accent| *accent) {
-        return None;
-    }
-    if accents.iter().all(|accent| *accent) {
-        layer.voice_id = SAWARI_VOICE.into();
-        return None;
-    }
-    let mut buzzing = layer.clone();
-    buzzing.voice_id = SAWARI_VOICE.into();
-    buzzing.events = layer
-        .events
-        .iter()
-        .zip(&accents)
-        .filter(|(_, accent)| **accent)
-        .map(|(event, _)| event.clone())
-        .collect();
-    let mut index = 0;
-    layer.events.retain(|_| {
-        index += 1;
-        !accents[index - 1]
-    });
-    Some(buzzing)
-}
+/// The buzz takes energy from the string (the barrier stops its swing):
+/// the main melody with a sawari stands this much higher (1/100 dB) so it
+/// keeps its place (6f80d218's main sank 1.6 dB under the rest).
+pub const SAWARI_LIFT_CDB: i16 = 150;
+
+/// The plucked strings that take a sawari, and the suffix of their
+/// buzzing voices.
+pub const SAWARI_STRINGS: [&str; 3] = ["pluck.soft", "pluck.bright", "pluck.harp"];
+pub const SAWARI_SUFFIX: &str = ".sawari";
 
 /// `form.min_layers` ④, round `round` (from 1): the figure one octave lower
 /// on odd rounds and two on even ones, at 2^round times its rate when the
@@ -1128,7 +1043,6 @@ pub fn onpu_from_material(
         kept_index += 1;
         !taken_out.contains(&(kept_index - 1))
     });
-    let buzzing = sawari_layers(&layers, seed, &scale.tradition);
     // process.scraped: every layer of the instruction's own part swells
     // to each note's end (a reversed attack).
     for (layer, owner) in layers.iter_mut().zip(&owners) {
@@ -1264,8 +1178,6 @@ pub fn onpu_from_material(
     notches.truncate(MAX_NOTCHES);
     drone.notches = notches;
     let mut all = vec![drone, ground_tooth(&context, tooth_noise_cdb)];
-    // The layers the sawari buzzes, counted in `all`.
-    let buzzing: Vec<usize> = buzzing.into_iter().map(|index| index + all.len()).collect();
     all.append(&mut layers);
 
     // form.gain_pan (a rest layer sounds nothing and is not counted).
@@ -1276,7 +1188,7 @@ pub fn onpu_from_material(
         .collect();
     let gain = gain_cdb(most_at_once(&windows, length));
     // S6d: a nature sound under the ground (not counted among the layers
-    // sounding at once), and the accents of the buzzing strings apart.
+    // sounding at once).
     let nature = ground_nature(&context, material, &mapping.nature);
     if all.len() + nature.len() <= MAX_LAYERS {
         for mut layer in nature {
@@ -1284,24 +1196,16 @@ pub fn onpu_from_material(
             all.push(layer);
         }
     }
-    let mut split = 0;
-    for index in buzzing {
-        if all.len() >= MAX_LAYERS {
-            break;
-        }
-        let before = all[index].voice_id.clone();
-        if let Some(accents) = buzz_on_accents(&context, &mut all[index]) {
-            all.push(accents);
-            split += 1;
-        } else if all[index].voice_id != before {
-            split += 1;
+    for layer in &mut all {
+        if layer.voice_id == build::LOW_STRINGS_VOICE {
+            layer.gain_cdb = layer.gain_cdb.saturating_add(build::LOW_STRINGS_LIFT_CDB);
         }
     }
-    if split > 0 {
+    if sawari_main(&mut all, &scale.tradition) {
         diagnostics.push(OnpuDiagnostic {
             code: "pluck.sawari".into(),
             layer: None,
-            detail: split.to_string(),
+            detail: "main".into(),
         });
     }
     // S6e: the main melody stands 5 dB above the rest (the ground drone

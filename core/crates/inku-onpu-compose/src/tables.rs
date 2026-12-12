@@ -318,6 +318,22 @@ pub struct NatureKind {
     /// breaking foam).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waves: Option<NatureWaves>,
+    /// S6g: the broad kind this one becomes in some works (the stream a
+    /// great river).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broad: Option<NatureBroad>,
+}
+
+/// S6g (the author: "a great river's version, vaster, with more low
+/// sound, apart"): a work becomes `kind` when one of its keys (as
+/// [`NatureTable::favour`]'s) is in `when` or its canvas is at least
+/// `wide_milli`/1000 times as wide as high.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NatureBroad {
+    pub when: Vec<String>,
+    pub wide_milli: u32,
+    pub kind: Box<NatureKind>,
 }
 
 /// S6e (the author: the waves should come and go every 8 to 14 seconds,

@@ -52,10 +52,11 @@ use crate::types::{
 };
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
-    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, Engine, Envelope, EnvelopeSamples, MAX_PARTIALS,
-    MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, Stage, VOICE_CEILING_HZ, colored_band_l1,
-    colored_band_typical, decay_factor, formant_bands, formants_between, karplus_period,
-    mallet_samples, oscillator_groups, vowel_weight,
+    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, Churn, Engine, Envelope, EnvelopeSamples, MAX_PARTIALS,
+    MAX_SHEPARD_HARMONICS, Piano, PreparedVoice, SYMPATHETIC_HZ, SYMPATHETIC_LINE,
+    SYMPATHETIC_LOSS, Stage, VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor,
+    formant_bands, formants_between, karplus_period, mallet_samples, oscillator_groups,
+    sympathetic_match, vowel_weight,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, voices_asset};
 
@@ -103,6 +104,9 @@ const NOTCH_HALF_WIDTH_CENTS: f64 = 100.0;
 pub const SHEPARD_LEVEL: f64 = 0.075;
 /// The sawari bridge: the string strikes it while it swings below this.
 const SAWARI_BARRIER: f32 = 0.1;
+/// S6g: the softest strength the barrier counts (a softer note barely
+/// reaches it either way).
+const SAWARI_SOFTEST: f32 = 0.1;
 /// An FM voice's index falls for notes above this (Hz) as `(f0/f)^(1/4)`,
 /// to at most 0.6 of itself: high bells stay round (S6b: from `sqrt(f0/f)`
 /// down to 0.35, which thinned the highs).
@@ -385,6 +389,14 @@ struct Voice {
     low_color: ColorFilter,
     bubble_rng: SplitMix64,
     bubbles: Bubbles,
+    /// S6g: a wide noise voice's second rumble (colour, band), and a
+    /// sawari string's sympathetic strings (their write place, delays,
+    /// last samples).
+    low_color_side: ColorFilter,
+    low_filter_side: Svf,
+    sympathetic_write: usize,
+    sympathetic_delay: [(usize, f32); 2],
+    sympathetic_last: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -517,6 +529,11 @@ pub struct Synth {
     controls: Controls,
     voices: Vec<Voice>,
     karplus: Vec<f32>,
+    /// S6g: the sympathetic strings' lines (two a slot, only when a voice
+    /// has them) and their pitches (Hz, 0 for none: the tonic's and the
+    /// scale's fifth's in [`SYMPATHETIC_HZ`]).
+    sympathetic: Vec<f32>,
+    sympathetic_hz: [f64; 2],
     fdn: Fdn,
     reverb_send: f32,
     delay: Option<Delay>,
@@ -547,6 +564,8 @@ pub struct Synth {
     /// S6f: a noise layer's rumble (its colour and low-pass) and bubbles.
     noise_low: Vec<(ColorFilter, Svf)>,
     bubbles: Vec<Bubbles>,
+    /// S6g: a wide noise layer's second rumble.
+    noise_low_side: Vec<(ColorFilter, Svf)>,
     fade: Fade,
     faded_out: bool,
 }
@@ -935,12 +954,16 @@ impl Synth {
             master_gain: master_gain(estimated_rms, estimated_peak) as f32,
         };
 
+        let sympathetic_used = voices_table.iter().any(|voice| {
+            matches!(voice.engine, Engine::Karplus { sympathetic, .. } if sympathetic > 0.0)
+        });
         Ok(Self {
             length,
             noise_filters: vec![(ColorFilter::default(), Svf::default()); layers.len()],
             noise_filters_side: vec![(ColorFilter::default(), Svf::default()); layers.len()],
             noise_low: vec![(ColorFilter::default(), Svf::default()); layers.len()],
             bubbles: vec![Bubbles::default(); layers.len()],
+            noise_low_side: vec![(ColorFilter::default(), Svf::default()); layers.len()],
             layer_block: vec![LayerBlock::default(); layers.len()],
             voices_table,
             layers,
@@ -951,6 +974,12 @@ impl Synth {
             controls: Controls::default(),
             voices: vec![Voice::default(); VOICE_SLOTS],
             karplus: vec![0.0; VOICE_SLOTS * KARPLUS_LINE],
+            sympathetic: if sympathetic_used {
+                vec![0.0; VOICE_SLOTS * 2 * SYMPATHETIC_LINE]
+            } else {
+                Vec::new()
+            },
+            sympathetic_hz: sympathetic_pitches(tonic_hz, degrees),
             fdn: Fdn::new(
                 reverb_time_s(space.absorb_milli),
                 space.reverb_lowpass_milli,
@@ -1539,6 +1568,7 @@ impl Synth {
                 modes,
                 strike,
                 piano,
+                contact,
                 ..
             } => {
                 let mut count = 0;
@@ -1572,7 +1602,7 @@ impl Synth {
                 } else {
                     0.0
                 };
-                voice.mallet = mallet_samples(frequency);
+                voice.mallet = mallet_samples(frequency, *contact);
                 // The half-sine pulse sums to 1 / sin(π / 2W): scale it to 1.
                 voice.mallet_norm =
                     libm::sin(std::f64::consts::PI / (2.0 * f64::from(voice.mallet))) as f32;
@@ -1588,6 +1618,7 @@ impl Synth {
                 pick_milli,
                 pick,
                 slide,
+                sympathetic,
                 ..
             } => {
                 if let Some(pick) = pick {
@@ -1626,6 +1657,41 @@ impl Synth {
                 }
                 voice.write = count;
                 voice.last = 0.0;
+                // S6g: a sympathetic string whose partials the note meets
+                // is set ringing (a noise burst of its period, as strong as
+                // they meet); the others stay at rest.
+                if *sympathetic > 0.0 {
+                    let lines = &mut self.sympathetic
+                        [slot * 2 * SYMPATHETIC_LINE..(slot + 1) * 2 * SYMPATHETIC_LINE];
+                    lines.fill(0.0);
+                    voice.sympathetic_write = 0;
+                    voice.sympathetic_last = [0.0; 2];
+                    let glide = 0.5 * (self.controls.ratio[0] + self.controls.ratio[1]);
+                    let mut burst = SplitMix64::from_parts(&[
+                        u64::from(layer.id),
+                        u64::from(index),
+                        event.at,
+                        4,
+                    ]);
+                    for (string, hz) in self.sympathetic_hz.iter().enumerate() {
+                        let strength = sympathetic_match(frequency, hz * glide);
+                        if strength <= 0.0 {
+                            voice.sympathetic_delay[string] = (0, 0.0);
+                            continue;
+                        }
+                        let (whole, fraction) = sympathetic_period(hz * glide);
+                        voice.sympathetic_delay[string] = (whole, fraction);
+                        let line =
+                            &mut lines[string * SYMPATHETIC_LINE..(string + 1) * SYMPATHETIC_LINE];
+                        // The period before the write place (0), where the
+                        // loop first reads.
+                        let mut smooth = 0.0_f32;
+                        for sample in &mut line[SYMPATHETIC_LINE - whole - 1..] {
+                            smooth += 0.5 * (burst.next_signed_f32() - smooth);
+                            *sample = strength * smooth;
+                        }
+                    }
+                }
             }
             Engine::Noise { decay_s, .. } => {
                 voice.rng = noise_seed;
@@ -2174,10 +2240,15 @@ impl Synth {
                 buzz,
                 pick,
                 slide,
+                sympathetic,
                 ..
             } => {
                 let damping = if voice.sustained { 1.0 } else { *damping };
-                let (smoothing, buzz) = (*smoothing, *buzz);
+                let (smoothing, buzz, sympathetic) = (*smoothing, *buzz, *sympathetic);
+                // S6g: the string swings as wide as it is struck (the
+                // strength), so a strong note strikes the barrier and a soft
+                // one barely; as it dies it leaves the barrier.
+                let barrier = SAWARI_BARRIER / voice.velocity.max(SAWARI_SOFTEST);
                 let (pick, slide) = (*pick, *slide);
                 let ratio = self.pitch_ratio(&voice, &values);
                 if ratio != 1.0 {
@@ -2193,12 +2264,20 @@ impl Synth {
                     let filtered = (1.0 - smoothing) * delayed + smoothing * voice.last;
                     voice.last = delayed;
                     let mut next = damping * filtered;
-                    if buzz > 0.0 && next < -SAWARI_BARRIER {
-                        next = -SAWARI_BARRIER + (next + SAWARI_BARRIER) * (1.0 - buzz);
+                    if buzz > 0.0 && next < -barrier {
+                        next = -barrier + (next + barrier) * (1.0 - buzz);
                     }
                     line[voice.write % KARPLUS_LINE] = flush(next);
                     voice.write = (voice.write + 1) % KARPLUS_LINE;
                     *sample = delayed;
+                }
+                if sympathetic > 0.0 {
+                    self.ring_sympathetic(
+                        &mut voice,
+                        slot,
+                        sympathetic,
+                        &mut buffer[offset..frames],
+                    );
                 }
                 if let Some(pick) = &pick {
                     strike_noise(&mut voice, pick, &mut buffer[offset..frames]);
@@ -2240,57 +2319,57 @@ impl Synth {
                 low,
                 fall,
                 bubbles,
+                rise,
+                churn,
                 ..
             } => {
                 let (color, mut filter, fizz) = (*color, *filter, *fizz);
-                let (low, bubbles) = (*low, *bubbles);
+                let (low, bubbles, churn) = (*low, *bubbles, *churn);
                 // S6f: the band falls after the onset (a wave drawing back),
-                // its place at the block's middle.
-                if let Some((octaves, tau)) = *fall {
-                    let since = 0.5 * (times[0] + times[1]) / SAMPLE_RATE_HZ;
-                    let down = libm::exp2(-octaves * (1.0 - libm::exp(-since / tau)));
+                // its place at the block's middle; S6g: or opens with the
+                // envelope (a wave rising), its level at the block's start.
+                if fall.is_some() || rise.is_some() {
+                    let mut down = 1.0;
+                    if let Some((octaves, tau)) = *fall {
+                        let since = 0.5 * (times[0] + times[1]) / SAMPLE_RATE_HZ;
+                        down *= libm::exp2(-octaves * (1.0 - libm::exp(-since / tau)));
+                    }
+                    if let Some(octaves) = *rise {
+                        let open = f64::from(voice.envelope.level.clamp(0.0, 1.0));
+                        down *= libm::exp2(-octaves * (1.0 - open));
+                    }
                     filter = SvfCoefficients::band(band[0] * down, band[1] * down);
                 }
+                // S6g: the level's churn over the block (from the layer and
+                // the loop position).
+                let churned = churn.map(|churn| {
+                    let id = self.layers[voice.layer as usize].id;
+                    [
+                        churn_at(&churn, id, ends[0], self.length),
+                        churn_at(&churn, id, ends[1], self.length),
+                    ]
+                });
                 if let Some(spec) = &bubbles {
                     voice.bubbles.plan(spec, &mut voice.bubble_rng, frames);
                 }
-                let half = std::f32::consts::FRAC_1_SQRT_2;
-                for frame in offset..frames {
-                    let white = voice.rng.next_signed_f32();
-                    let coloured = voice.color.tick(color, white);
-                    let mut level = voice.noise_level;
-                    if fizz > 0.0 {
-                        // S6e: a fine, irregular flicker (a one-pole of
-                        // noise at about 60 Hz, rectified).
-                        voice.last += FIZZ_POLE * (voice.slide_rng.next_signed_f32() - voice.last);
-                        level *= 1.0 - fizz + fizz * (FIZZ_GAIN * voice.last.abs()).min(1.0);
-                    }
-                    let first = voice.noise_filter.band(&filter, coloured) * level;
-                    // S6f: the rumble and the bubbles, in the middle (a
-                    // bubble leaning a little to a side).
-                    let mut middle = 0.0;
-                    let mut leaning = 0.0;
-                    if let Some(low) = &low {
-                        let brown = voice.low_color.tick(NoiseColor::Brown, white);
-                        middle += low.level * voice.filters[0].band(&low.filter, brown);
-                    }
-                    if let Some(spec) = &bubbles {
-                        let (sum, lean) = voice.bubbles.tick(frame);
-                        middle += spec.level * sum;
-                        leaning += spec.level * lean;
-                    }
-                    if wide {
-                        let other = voice
-                            .slide_color
-                            .tick(color, voice.slide_rng.next_signed_f32());
-                        let second = voice.slide_filter.band(&filter, other) * level;
-                        buffer[frame] = half * (first + second) + middle * level;
-                        side[frame] = half * (first - second) + leaning * level;
-                    } else {
-                        buffer[frame] = first + middle * level;
-                    }
-                    voice.noise_level = flush(voice.noise_level * voice.noise_decay);
-                }
+                let churn_step = churned.map_or(0.0, |[from, to]| (to - from) / span as f32);
+                let block = NoiseBlock {
+                    color,
+                    filter,
+                    fizz,
+                    low,
+                    bubbles,
+                    churn: churned.map_or(1.0, |[from, _]| from),
+                    churn_step,
+                };
+                noise_voice(
+                    &mut voice,
+                    &block,
+                    &mut buffer,
+                    &mut side,
+                    offset..frames,
+                    wide,
+                );
             }
         }
 
@@ -2339,6 +2418,35 @@ impl Synth {
         self.voices[slot] = voice;
     }
 
+    /// S6g: a sawari string's sympathetic strings (Karplus loops at the
+    /// tonic and the fifth, [`SYMPATHETIC_HZ`]) that the note set ringing;
+    /// `share` of them joins it (`out`).
+    #[inline(never)]
+    fn ring_sympathetic(&mut self, voice: &mut Voice, slot: usize, share: f32, out: &mut [f32]) {
+        let lines =
+            &mut self.sympathetic[slot * 2 * SYMPATHETIC_LINE..(slot + 1) * 2 * SYMPATHETIC_LINE];
+        for sample in out {
+            let write = voice.sympathetic_write;
+            let mut ring = 0.0;
+            for string in 0..2 {
+                let (whole, fraction) = voice.sympathetic_delay[string];
+                if whole == 0 {
+                    continue;
+                }
+                let line = &mut lines[string * SYMPATHETIC_LINE..(string + 1) * SYMPATHETIC_LINE];
+                let read = (write + 2 * SYMPATHETIC_LINE - whole) % SYMPATHETIC_LINE;
+                let before = (read + SYMPATHETIC_LINE - 1) % SYMPATHETIC_LINE;
+                let delayed = line[read] + fraction * (line[before] - line[read]);
+                let filtered = 0.5 * (delayed + voice.sympathetic_last[string]);
+                voice.sympathetic_last[string] = delayed;
+                line[write] = flush(SYMPATHETIC_LOSS * filtered);
+                ring += delayed;
+            }
+            voice.sympathetic_write = (write + 1) % SYMPATHETIC_LINE;
+            *sample += share * ring;
+        }
+    }
+
     fn render_noise_layers(&mut self, start: u64, frames: usize) {
         let inverse = 1.0 / frames as f32;
         for (index, layer) in self.layers.iter().enumerate() {
@@ -2364,11 +2472,26 @@ impl Synth {
             let mut other = SplitMix64::from_parts(&[u64::from(layer.id), start, 1]);
             let (other_colour, other_filter) = &mut self.noise_filters_side[index];
             // S6f: the voice's rumble and bubbles (born from the position).
-            let (low, bubbles) = match &voice.engine {
-                Engine::Noise { low, bubbles, .. } => (*low, *bubbles),
-                _ => (None, None),
+            let (low, bubbles, churn) = match &voice.engine {
+                Engine::Noise {
+                    low,
+                    bubbles,
+                    churn,
+                    ..
+                } => (*low, *bubbles, *churn),
+                _ => (None, None, None),
             };
             let (low_colour, low_filter) = &mut self.noise_low[index];
+            let (low_colour_side, low_filter_side) = &mut self.noise_low_side[index];
+            // S6g: the level's churn over the block.
+            let churned = churn.map(|churn| {
+                [
+                    churn_at(&churn, layer.id, start, self.length),
+                    churn_at(&churn, layer.id, start + frames as u64, self.length),
+                ]
+            });
+            let churn_step = churned.map_or(0.0, |[from, to]| (to - from) * inverse);
+            let mut churn_level = churned.map_or(1.0, |[from, _]| from);
             let pool = &mut self.bubbles[index];
             if let Some(spec) = &bubbles {
                 let mut draw = SplitMix64::from_parts(&[u64::from(layer.id), start, 3]);
@@ -2380,9 +2503,13 @@ impl Synth {
                 let sample = filter.band(&coefficients, coloured);
                 let mut centre = 0.0;
                 let mut leaning = 0.0;
+                let mut low_first = 0.0;
                 if let Some(low) = &low {
                     let brown = low_colour.tick(NoiseColor::Brown, white);
-                    centre += low.level * low_filter.band(&low.filter, brown);
+                    low_first = low.level * low_filter.band(&low.filter, brown);
+                    if !wide {
+                        centre += low_first;
+                    }
                 }
                 if let Some(spec) = &bubbles {
                     let (sum, lean) = pool.tick(frame);
@@ -2390,10 +2517,16 @@ impl Synth {
                     leaning += spec.level * lean;
                 }
                 let (sample_left, sample_right) = if wide {
-                    let second = other_filter.band(
-                        &coefficients,
-                        other_colour.tick(color, other.next_signed_f32()),
-                    );
+                    let other_white = other.next_signed_f32();
+                    let second =
+                        other_filter.band(&coefficients, other_colour.tick(color, other_white));
+                    // S6g: the rumble differs left and right too.
+                    if let Some(low) = &low {
+                        let brown = low_colour_side.tick(NoiseColor::Brown, other_white);
+                        let low_second = low.level * low_filter_side.band(&low.filter, brown);
+                        centre += half * (low_first + low_second);
+                        leaning += half * (low_first - low_second);
+                    }
                     let (sum, difference) = (
                         middle * (half * (sample + second) + centre),
                         lean * (half * (sample - second) + leaning),
@@ -2403,6 +2536,9 @@ impl Synth {
                     (sample + centre, sample + centre)
                 };
                 let t = frame as f32 * inverse;
+                let (sample_left, sample_right) =
+                    (sample_left * churn_level, sample_right * churn_level);
+                churn_level += churn_step;
                 let left = sample_left * (left0 + (left1 - left0) * t);
                 let right = sample_right * (right0 + (right1 - right0) * t);
                 self.dry[0][frame] += left;
@@ -3012,6 +3148,146 @@ fn pitch_cycles(motion: ShapeMotion, frequency: f64, length: u64) -> f64 {
 
 /// A note's frequency, folded by octaves into the voice's register and the
 /// range it can play.
+/// S6g: a noise voice's block's settings (its band at the block, its
+/// churn at the block's start and its step a sample).
+struct NoiseBlock {
+    color: NoiseColor,
+    filter: SvfCoefficients,
+    fizz: f32,
+    low: Option<crate::voice::LowBand>,
+    bubbles: Option<crate::voice::BubbleSpec>,
+    churn: f32,
+    churn_step: f32,
+}
+
+/// A noise voice's samples over `frames` of the block (S6g: out of
+/// [`Synth::render_voice`], which it slowed for the other methods).
+#[inline(never)]
+fn noise_voice(
+    voice: &mut Voice,
+    block: &NoiseBlock,
+    buffer: &mut [f32],
+    side: &mut [f32],
+    frames: std::ops::Range<usize>,
+    wide: bool,
+) {
+    let NoiseBlock {
+        color,
+        filter,
+        fizz,
+        low,
+        bubbles,
+        churn: mut churn_level,
+        ..
+    } = *block;
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    for frame in frames {
+        let white = voice.rng.next_signed_f32();
+        let coloured = voice.color.tick(color, white);
+        let mut level = voice.noise_level * churn_level;
+        churn_level += block.churn_step;
+        if fizz > 0.0 {
+            // S6e: a fine, irregular flicker (a one-pole of
+            // noise at about 60 Hz, rectified).
+            voice.last += FIZZ_POLE * (voice.slide_rng.next_signed_f32() - voice.last);
+            level *= 1.0 - fizz + fizz * (FIZZ_GAIN * voice.last.abs()).min(1.0);
+        }
+        let first = voice.noise_filter.band(&filter, coloured) * level;
+        // S6f: the rumble and the bubbles, in the middle (a
+        // bubble leaning a little to a side).
+        let mut middle = 0.0;
+        let mut leaning = 0.0;
+        let mut low_first = 0.0;
+        if let Some(low) = &low {
+            let brown = voice.low_color.tick(NoiseColor::Brown, white);
+            low_first = low.level * voice.filters[0].band(&low.filter, brown);
+            if !wide {
+                middle += low_first;
+            }
+        }
+        if let Some(spec) = &bubbles {
+            let (sum, lean) = voice.bubbles.tick(frame);
+            middle += spec.level * sum;
+            leaning += spec.level * lean;
+        }
+        if wide {
+            let other_white = voice.slide_rng.next_signed_f32();
+            let other = voice.slide_color.tick(color, other_white);
+            let second = voice.slide_filter.band(&filter, other) * level;
+            // S6g: the rumble differs left and right too (from
+            // the second stream's noise).
+            if let Some(low) = &low {
+                let brown = voice.low_color_side.tick(NoiseColor::Brown, other_white);
+                let low_second = low.level * voice.low_filter_side.band(&low.filter, brown);
+                middle += half * (low_first + low_second);
+                leaning += half * (low_first - low_second);
+            }
+            buffer[frame] = half * (first + second) + middle * level;
+            side[frame] = half * (first - second) + leaning * level;
+        } else {
+            buffer[frame] = first + middle * level;
+        }
+        voice.noise_level = flush(voice.noise_level * voice.noise_decay);
+    }
+}
+
+/// S6g: a noise's churn at a loop position ([`Churn`]): a value a knot
+/// (whole knots a loop) from the layer and the knot, joined by a smooth
+/// step; the level `1 − depth + depth·value`.
+#[inline(never)]
+fn churn_at(churn: &Churn, layer: u16, position: u64, length: u64) -> f32 {
+    let knots = libm::round(length as f64 / churn.knot_samples as f64).max(1.0) as u64;
+    let x = (position % length) as f64 * knots as f64 / length as f64;
+    let knot = libm::floor(x);
+    let t = x - knot;
+    let value = |knot: u64| {
+        f64::from(
+            SplitMix64::from_parts(&[CHURN_SALT, u64::from(layer), knot % knots]).next_unit_f32(),
+        )
+    };
+    let (a, b) = (value(knot as u64), value(knot as u64 + 1));
+    let smooth = t * t * (3.0 - 2.0 * t);
+    let depth = f64::from(churn.depth);
+    (1.0 - depth + depth * (a + (b - a) * smooth)) as f32
+}
+
+/// S6g: the churn's draws apart from the noises'.
+const CHURN_SALT: u64 = 0x0063_6875_726e;
+
+/// S6g: a sympathetic string's delay (whole samples and the fraction; its
+/// loop filter adds half a sample).
+fn sympathetic_period(hz: f64) -> (usize, f32) {
+    let period = (SAMPLE_RATE_HZ / hz - 0.5).clamp(2.0, (SYMPATHETIC_LINE - 2) as f64);
+    let whole = libm::floor(period);
+    (whole as usize, (period - whole) as f32)
+}
+
+/// S6g: the sympathetic strings' pitches: the tonic, and the scale's step
+/// nearest a fifth (within 60 cents; else none), each in the octave
+/// [`SYMPATHETIC_HZ`].
+fn sympathetic_pitches(tonic_hz: f64, degrees: &[i32]) -> [f64; 2] {
+    let place = |mut hz: f64| {
+        if !(hz.is_finite() && hz > 0.0) {
+            return 0.0;
+        }
+        while hz >= SYMPATHETIC_HZ.1 {
+            hz *= 0.5;
+        }
+        while hz < SYMPATHETIC_HZ.0 {
+            hz *= 2.0;
+        }
+        hz
+    };
+    let fifth = degrees
+        .iter()
+        .min_by_key(|cents| (i64::from(**cents) - 70_000).abs())
+        .filter(|cents| (i64::from(**cents) - 70_000).abs() <= 6_000)
+        .map_or(0.0, |cents| {
+            place(tonic_hz * libm::exp2(f64::from(*cents) / 120_000.0))
+        });
+    [place(tonic_hz), fifth]
+}
+
 fn note_frequency(tonic_hz: f64, cents_x100: i64, voice: &PreparedVoice) -> f64 {
     let mut cents = cents_x100;
     if let Some([low, high]) = voice.register_cents {

@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "b13412e15c5dc73bef03ecb2b4ba60c92ac978c8fde0c8428d9519c9aa07fbac";
+    "1615c1fa76ec9228c429cdd5fabfe07adea8a01d1f23764e9beea2c252830213";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 
@@ -192,6 +192,10 @@ impl VoiceAlgorithm {
                 ("buzz_milli", Integer(0, 1000)),
                 ("pick_noise_milli", Integer(0, 1000)),
                 ("slide_noise_milli", Integer(0, 1000)),
+                // S6g: two sympathetic strings (the tonic and the scale's
+                // fifth) ringing with the notes whose partials meet theirs,
+                // at this share.
+                ("sympathetic_milli", Integer(0, 1000)),
             ],
             // [ratio × 1000, strength × 1000, decay ms]
             // S6e: a hammer's short thump of noise at the strike.
@@ -206,7 +210,11 @@ impl VoiceAlgorithm {
                 // struck by the hammer whatever the note.
                 ("stretch_ppm", Integer(0, 20_000)),
                 ("hardness_milli", Integer(0, 3000)),
-                ("board", Rows(0, 4, &[(20, 5000), (0, 1000), (1, 20_000)])),
+                ("board", Rows(0, 6, &[(20, 5000), (0, 1000), (1, 20_000)])),
+                // S6g: the mallet's or hammer's contact, thousandths of the
+                // note's period (250 before; a piano's hammer is quicker and
+                // harder: the half-sine's first null at 1.5/contact partials).
+                ("mallet_milli", Integer(50, 1000)),
             ],
             // The vowel moves to `vowel_to` and back `vowel_cycles` times a
             // loop; `breath_milli` mixes breath noise in (S6b).
@@ -258,6 +266,15 @@ impl VoiceAlgorithm {
                 ("bubble_low_hz", Integer(50, 8000)),
                 ("bubble_high_hz", Integer(50, 8000)),
                 ("bubble_milli", Integer(0, 1000)),
+                // S6g: the band this far below while the note is quiet,
+                // opening with its envelope (a wave brightening as it rises
+                // and darkening as it draws back), and the level churning
+                // irregularly by up to this share, a new value every
+                // `churn_ms` (the author heard a wave that only swelled as a
+                // PSG's noise).
+                ("rise_cents_x100", Integer(0, 360_000)),
+                ("churn_milli", Integer(0, 900)),
+                ("churn_ms", Integer(0, 10_000)),
             ],
             Self::Membrane => &[
                 ("pitch_drop_cents_x100", Integer(0, 120_000)),

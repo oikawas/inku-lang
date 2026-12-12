@@ -20,7 +20,7 @@ fn the_synthesizer_refuses_another_schema_engine_or_voices_table() {
     assert_eq!(code(|o| o.schema = "inku.onpu.v0".into()), Some("schema"));
     assert_eq!(code(|o| o.engine_version = 2), Some("engine_version"));
     // The Onpu of S1–S3b said 1; the engine is 0 until music-core is done.
-    assert_eq!(code(|o| o.engine_version = 1), Some("engine_version"));
+    assert_eq!(code(|o| o.engine_version = 0), Some("engine_version"));
     assert_eq!(
         code(|o| o.provenance.voices_asset_sha256 = "0".repeat(64)),
         Some("voices_asset")

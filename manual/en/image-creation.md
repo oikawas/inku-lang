@@ -361,13 +361,13 @@ While the 3D view is prepared it shows `Preparing 3D…`. A work that cannot be 
 
 The 3D view opens in `Solids`. In the viewer's `View` option, `Glass` shows each layer of the work as a glass sheet, and `Solids` shows the forms. This browser keeps the last view you used, so the next 3D view opens in it, across works and page reloads. The viewer's `Save PNG` saves the picture as it is on screen. `Save GLB` saves the forms with plain materials that carry the picture's colours, without the viewer's shading.
 
-### 7.2 Listen to the Onpu (trial)
+### 7.2 Listen to the Onpu
 
-On the development Web server, choose “Onpu (looping WAV)” in a saved work's export menu to save one turn. The 48 kHz, 24-bit stereo file carries a loop marker. Changing works cancels the export.
+On the Web, choose “Onpu (looping WAV)” in a saved work's export menu to save one turn. The 48 kHz, 24-bit stereo file carries a loop marker. Changing works cancels the export.
 
-`Listen` at the lower right of the work plays a sound (the Onpu) made from a saved work. The picture does not change. This is a trial feature for development for now.
+`Listen` at the lower right of the work plays a sound (the Onpu) made from a saved work. The picture does not change.
 
-- It appears only on the development server (`vite dev`), not in a public release build. This stays so until the sound engine's version becomes 1. macOS, iOS and Android do not have `Listen` yet.
+
 - The Onpu is a sound that loops about every 3 minutes, made from the saved work's Score, drawn forms and DDL. It enters the next loop without a seam and keeps going until you stop it. It is not saved with the work; it is made each time you listen. With the same engine version, the same work gives the same sound. When the engine's version goes up, the sound of the same work may change.
 - Pressing `Listen` plays it, and the same button turns into `Stop`. Only a saved work can be listened to. An unsaved work says `Save the work first to listen to it.`, a work being painted says `Not while painting.`, and a work in the trash says `A work in the trash cannot be listened to.`
 - The sound stops when you open another work, show an unsaved candidate, leave the work tab, sign out, or when the system interrupts the audio.

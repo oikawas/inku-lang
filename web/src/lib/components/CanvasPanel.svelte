@@ -15,7 +15,6 @@
 	import Ddl3DModeSwitch from '$lib/features/experimental-3d/Ddl3DModeSwitch.svelte';
 	import { configuredViewer } from '$lib/features/experimental-3d/input';
 	import ListenButton from '$lib/features/onpu/ListenButton.svelte';
-	import { onpuListenEnabled } from '$lib/features/onpu/listen-flag';
 	import CanvasGenerationInfo from '$lib/features/canvas/CanvasGenerationInfo.svelte';
 	import { pressChoosesWork } from '$lib/features/canvas/generation-info-follow';
 	import { generationInfoSettings } from '$lib/features/canvas/generation-info-settings.svelte';
@@ -621,9 +620,6 @@
 
 	const canvasMaxRatio = $derived(Math.max(canvasAspectWidth, canvasAspectHeight, 1));
 	const ddl3dViewer = configuredViewer(import.meta.env.VITE_DDL_3D_VIEWER_URL);
-	// Listen (Onpu) shows on the development server 5173, never in a release
-	// bundle, while S5 and S6 run (Q3). See $lib/features/onpu/listen-flag.
-	const onpuListen = onpuListenEnabled(import.meta.env);
 	// The saved work Listen plays. An unsaved candidate over its parent is not
 	// the parent: its sound must not play under a picture it does not belong to.
 	const listenWorkId = $derived(unsavedRefinementPreview || !result ? null : currentHistoryId);
@@ -898,7 +894,7 @@
 
 		{#if outputTab === 'canvas'}
 			<CanvasArtworkWorkspace
-				listenControl={onpuListen ? listenControl : undefined}
+				{listenControl}
 				leadingCornerControls={modeControl}
 				topRightControls={workActions}
 				artworkContent={ddl3dActive ? threeDimensionalContent : undefined}

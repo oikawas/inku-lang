@@ -79,7 +79,7 @@ DDLは単にグラフィックを記述する言語ではなく、**視覚的な
 
 `/api/info` の `score_version` は、共有 core が読み書きできる最も新しい Score の版である。
 
-決定的な層だけが版を持つ。指示書を書く送信と補完の送信（LLM の層）は同じ入力でも揺らぐため、版ではなく実際に送信した prompt の digest を来歴として記録する（§12.7.1の実行の記録。作品の`stage1_prompt_digest`・`stage1_prompt_base_digest`・`stage2_prompt_digest`は2026-09-14より前の作品だけが持つ読み取り専用の値で、新しい作品には書かない）。`render_engine_version` は同じ Score と seed の演奏結果が変わるとき、または演奏できる語彙が増えるときに上げる。語や道具の改名だけでは上げず、参照記録の更新もそれだけでは要求しない。`ddl_engine_version` は決定的変換の出力が変わるときに加え、`Instruction` のフィールド宣言順が変わるときにも上げる。宣言順を変えるときは移すfieldだけでなく席を譲るfieldも測る。`ddl_version` は文法または語彙が追加・変更・廃止されるとき、Score の `version` はschema構造が変わるときに上げる。`ddl_version` と `ddl_engine_version` は1から数える。`onpu_engine_version`（音譜を作り鳴らす音の engine の版。音譜の JSON の `engine_version`、`/api/info` の `onpu_engine_version`）は、描画・DDL の engine と同じく、同じ入力の音譜か音が変わるとき、または鳴らせる語彙が増えるときに上げる。ただし音譜の開発の間（music-core の全ての段が済むまで）は 0 で、音が変わっても上げない。全ての段が済んだ時に 1 とし、その後はこの決まりで上げる。合成器と client は、自分の版と違う音譜を鳴らさない。`MODEL_CONFIG_VERSION` は計測値・推奨度・選択可否が変わるときに上げ、同じidの保存済みcatalogへ組み込みmetadataを反映する。`APP_VERSION` は `web/APP_VERSION` を唯一の正本とし、UI、`/api/info` の `version`、CLIが同じ値を読む。`server/pyproject.toml` の配布版はrelease tag時だけ更新する。`web/BUILD_NUMBER` はUI変更でも進む共有連番で、同一性には含めない。現在の値は実装と保存済み作品が正本である。新しい版の値、理由、結果は[変更履歴](CHANGELOG.ja.md)だけへ記録する。[描画エンジンの版史](docs/spec/render-engine-history.ja.md)は既存の版記録を保存するhistorical recordであり、新しい節を追加しない。
+決定的な層だけが版を持つ。指示書を書く送信と補完の送信（LLM の層）は同じ入力でも揺らぐため、版ではなく実際に送信した prompt の digest を来歴として記録する（§12.7.1の実行の記録。作品の`stage1_prompt_digest`・`stage1_prompt_base_digest`・`stage2_prompt_digest`は2026-09-14より前の作品だけが持つ読み取り専用の値で、新しい作品には書かない）。`render_engine_version` は同じ Score と seed の演奏結果が変わるとき、または演奏できる語彙が増えるときに上げる。語や道具の改名だけでは上げず、参照記録の更新もそれだけでは要求しない。`ddl_engine_version` は決定的変換の出力が変わるときに加え、`Instruction` のフィールド宣言順が変わるときにも上げる。宣言順を変えるときは移すfieldだけでなく席を譲るfieldも測る。`ddl_version` は文法または語彙が追加・変更・廃止されるとき、Score の `version` はschema構造が変わるときに上げる。`ddl_version` と `ddl_engine_version` は1から数える。`onpu_engine_version`（音譜を作り鳴らす音の engine の版。音譜の JSON の `engine_version`、`/api/info` の `onpu_engine_version`）は、描画・DDL の engine と同じく、同じ入力の音譜か音が変わるとき、または鳴らせる語彙が増えるときに上げる。音譜の開発中は 0 としていたが、music-core の全ての段が済んだため、2026-12-12 に 1 とした。その後はこの決まりで上げる。合成器と client は、自分の版と違う音譜を鳴らさない。`MODEL_CONFIG_VERSION` は計測値・推奨度・選択可否が変わるときに上げ、同じidの保存済みcatalogへ組み込みmetadataを反映する。`APP_VERSION` は `web/APP_VERSION` を唯一の正本とし、UI、`/api/info` の `version`、CLIが同じ値を読む。`server/pyproject.toml` の配布版はrelease tag時だけ更新する。`web/BUILD_NUMBER` はUI変更でも進む共有連番で、同一性には含めない。現在の値は実装と保存済み作品が正本である。新しい版の値、理由、結果は[変更履歴](CHANGELOG.ja.md)だけへ記録する。[描画エンジンの版史](docs/spec/render-engine-history.ja.md)は既存の版記録を保存するhistorical recordであり、新しい節を追加しない。
 
 版と同一性 ID は別の名前空間である。作品エディション ID は `rh3` で、`score`、`render_seed`、`render_wild`、render engine の ID / 版、`render_color_catalog_id` から決まる。`render_build_number` と Score側の `vary_seed` は同一性に含めない。保存済み `rh2` はlegacyとして保持し、再計算も `rh3` との比較もしない。
 
@@ -2943,7 +2943,7 @@ CLI は指示文の言語を `--instruction-lang auto|ja|en` で送る。既定�
 
 ## 25. 音譜
 
-Web の開発用起動では、保存作品の書き出しメニューから音譜の一回りを 48 kHz・24 bit・ステレオ PCM の WAV として保存できる。WAV は先頭から最終フレームまでの前向きループを `smpl` に記録する。音は Worker 内の共有 core が作る。`inku-cli onpu --work <id> --out onpu.json` は Server が返す音譜 JSON をそのまま保存する。429 は `Retry-After` を示して終了する。
+Web では、保存作品の書き出しメニューから音譜の一回りを 48 kHz・24 bit・ステレオ PCM の WAV として保存できる。WAV は先頭から最終フレームまでの前向きループを `smpl` に記録する。音は Worker 内の共有 core が作る。`inku-cli onpu --work <id> --out onpu.json` は Server が返す音譜 JSON をそのまま保存する。429 は `Retry-After` を示して終了する。
 
 **絵は静止画のまま。音譜は絵とは別の、音の演奏である**（2026-12-11 作者裁定）。設計原則 5「出力は静止画」は変えない。音譜は作品の絵を動かさず、絵に何も足さない。
 
@@ -2967,7 +2967,7 @@ Web の開発用起動では、保存作品の書き出しメニューから音�
 - Server は `GET /api/history/{item_id}/onpu` で音譜を返す。見える範囲は作品の SVG と同じである。Server は音譜を作るだけで、音は作らない。音は client が共有の core の合成器（Web は wasm32）で鳴らす。合成器は 48 kHz で音を作り、出口の周波数が違う端末では client が出口の周波数へ変える。
 - Server は音譜を作る時、作品の DDL・Score と描き直しに要る値（seed・色・紙・上限）の欄だけを読み、SVG は読まない。DDL が 100,000 字を超える作品と、Score が 16 MiB を超える作品は、読む前に断る（422 `onpu_unavailable`、理由 `input_budget_exceeded`）。入れ子と字句の多さは core が断る。音譜を同時に作るのは 1 人 1 つ、Server 全体で 4 つまでで、越えた要求は待たせずに 429 `onpu_busy`（`Retry-After: 1`）で断る。作り始めた音譜は、client が切れても core が終えるまで枠を持つ。応答は全て `Cache-Control: no-store` である。
 - Web では作品の右下の「聴く」で鳴らし、同じボタンが「止める」に替わる。保存した作品だけを聴ける。別の作品を開く、未保存の候補を表示する、作品のタブを離れる、サインアウトする、OS が音を中断すると止まる。
-- 音の engine の版が 1 になるまで（§2.1。音譜の全ての段が済むまで）、「聴く」は開発用だけに出す（2026-12-12 作者裁定）。Web は開発の server（`vite dev`）にだけ出し、公開のリリースの build（`vite build`）には出さない。
+- Web の「聴く」と WAV の書き出しは公開リリースでも使える。継ぎ目の 10 秒前へ移る操作は開発者モードだけに出す。
 - macOS・iOS では、開発者モードの時だけ「聴く」を出す。iPhone・iPad はマナーモードでも鳴らし、鳴らす間は他のアプリの音を止める。Mac のメニューの「聴く／止める」には近道の鍵を付けない（2026-12-12 作者裁定）。macOS・iOS・Android の「聴く」はまだ無い。
 
 ---

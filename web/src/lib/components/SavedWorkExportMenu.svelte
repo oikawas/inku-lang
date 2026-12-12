@@ -4,7 +4,6 @@
 	import { onDestroy } from 'svelte';
 	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 	import { ONPU_WEB_BUILD } from '$lib/features/onpu/build.generated';
-	import { onpuListenEnabled } from '$lib/features/onpu/listen-flag';
 	import { savedWorkFilename } from '$lib/features/export/saved-work-actions';
 	import { saveBlob } from '$lib/features/export/save-target';
 	import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
@@ -366,11 +365,9 @@
 						<button type="button" role="menuitem" disabled={busy} onclick={() => void run((target) => onDownloadDdl?.(target))}>{t().savedWorkExportDdl}</button>
 					</div>
 				{/if}
-				{#if onpuListenEnabled(import.meta.env)}
-					<div class="saved-work-export-group">
-						<button type="button" role="menuitem" disabled={busy} onclick={() => void run(exportWav)}>{busy ? t().onpuPreparing : t().onpuExportWav}</button>
-					</div>
-				{/if}
+				<div class="saved-work-export-group">
+					<button type="button" role="menuitem" disabled={busy} onclick={() => void run(exportWav)}>{busy ? t().onpuPreparing : t().onpuExportWav}</button>
+				</div>
 			{/if}
 			<div class="saved-work-export-group">
 				{#if onDownloadWorkPack}<button type="button" role="menuitem" disabled={busy} onclick={() => void run(onDownloadWorkPack)}>{t().savedWorkExportWorkPack}</button>{/if}

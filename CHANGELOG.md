@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Onpu: with all music-core stages complete, the sound engine version rises from 0 to 1. The sound and the rest of the Onpu are unchanged. Web Listen and looping WAV export are public, and the About window shows the sound engine version.
+
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture and Onpu playback.
 
 - Android: tap Build seven times in settings to reveal the Developer mode switch. Enable it to listen to a saved work from the creation screen or the full-screen viewer. Onpu (engine 0) is made from the work's drawing conditions and played at media volume. Manual stop fades out; playback stops when the app goes to the background or loses audio focus.

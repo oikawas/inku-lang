@@ -334,6 +334,7 @@ export const ja: LangPack = {
 	appInfoHintDdlEngine: '指示書をScoreへ変換する層の、いま動いている版。上がると、同じ指示書から違うScoreになることがある。',
 	appInfoHintScoreVersion: 'このアプリが読み書きできるScoreの最も新しい版。作品のScoreは、使う道具に応じてこれより前の版で書かれることがある。',
 	appInfoHintRenderEngine: 'Scoreを絵（SVG）に演奏するengineの、いま動いている版。上がると、保存した作品を描き直したときの絵が変わることがある。作品には、描いたときの版が残る。',
+	appInfoHintOnpuEngine: '音譜を作り鳴らす音のengineの、いま動いている版。上がると、同じ作品の音が変わることがある。',
 	appInfoHintBindingProtocol: 'Serverが共有の描画core（パイプライン）とやりとりする取り決めの版。',
 	appInfoClose: '閉じる',
 	appInfoLicenseTitle: 'ライセンス',

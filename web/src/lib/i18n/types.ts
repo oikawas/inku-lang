@@ -181,6 +181,7 @@ export interface LangPack {
 	appInfoHintDdlEngine: string;
 	appInfoHintScoreVersion: string;
 	appInfoHintRenderEngine: string;
+	appInfoHintOnpuEngine: string;
 	appInfoHintBindingProtocol: string;
 	appInfoClose: string;
 	appInfoLicenseTitle: string;

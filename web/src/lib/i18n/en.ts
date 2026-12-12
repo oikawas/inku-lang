@@ -336,6 +336,7 @@ export const en: LangPack = {
 	appInfoHintDdlEngine: 'The version of the layer that turns the instructions into a score, as it runs now. When it rises, the same instructions can become a different score.',
 	appInfoHintScoreVersion: 'The newest Score version this app can read and write. A work may use an earlier version depending on its tools.',
 	appInfoHintRenderEngine: 'The version of the engine that performs the score as a picture (SVG), as it runs now. When it rises, a saved work performed again can look different. Each work keeps the version it was performed with.',
+	appInfoHintOnpuEngine: 'The version of the sound engine that makes and plays Onpu, as it runs now. When it rises, the same work may sound different.',
 	appInfoHintBindingProtocol: 'The version of the agreement by which the Server talks to the shared drawing core (the pipeline).',
 	appInfoClose: 'Close',
 	appInfoLicenseTitle: 'License',

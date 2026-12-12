@@ -6,8 +6,7 @@
 // L-2: it stands first on the right corner row, before the 3D switch, with the
 //      fullscreen button still last.
 // L-3: it answers to work_tools, by its own class (T-102's rule).
-// L-4: it shows on the development server 5173 and never in a release bundle;
-//      nothing on the release path sets VITE_ONPU_LISTEN (Q3).
+// L-4: Listen and WAV export are available in release builds.
 // L-5: a keyboard presses it, a screen reader hears what it does, and the
 //      seam jump is offered in developer mode only.
 // L-6: the page names a synthesizer directory that is there.
@@ -15,11 +14,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { onpuListenEnabled } from './features/onpu/listen-flag.ts';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const web = path.resolve(here, '../..');
-const product = path.resolve(web, '..');
 const read = (relative: string) => fs.readFileSync(path.join(here, relative), 'utf8');
 
 const BUTTON = read('./features/onpu/ListenButton.svelte');
@@ -47,7 +44,7 @@ test('L-2: first on the right corner row, before the 3D switch', () => {
 	const threeD = right.indexOf('{@render leadingCornerControls?.()}');
 	const fullscreen = right.indexOf('canvas-presentation-btn');
 	assert.ok(listen > 0 && listen < threeD && threeD < fullscreen);
-	assert.match(PANEL, /listenControl=\{onpuListen \? listenControl : undefined\}/);
+	assert.match(PANEL, /\{listenControl\}/);
 	assert.match(PANEL, /<ListenButton workId=\{listenWorkId\} blockedReason=\{listenBlockedReason\} \{developerMode\} \/>/);
 	// An unsaved candidate over its parent plays nothing.
 	assert.match(PANEL, /const listenWorkId = \$derived\(unsavedRefinementPreview \|\| !result \? null : currentHistoryId\);/);
@@ -63,27 +60,17 @@ test('L-3: Listen answers to work_tools by its own class', () => {
 	}
 });
 
-test('L-4: the development server shows Listen, a release bundle does not', () => {
-	assert.equal(onpuListenEnabled({ DEV: true }), true, '5173 runs vite dev');
-	assert.equal(onpuListenEnabled({ DEV: false }), false, 'a release is vite build');
-	assert.equal(onpuListenEnabled({}), false);
-	assert.equal(onpuListenEnabled({ DEV: false, VITE_ONPU_LISTEN: '1' }), true);
-	assert.equal(onpuListenEnabled({ DEV: true, VITE_ONPU_LISTEN: 'off' }), false);
-	assert.match(PANEL, /const onpuListen = onpuListenEnabled\(import\.meta\.env\);/);
+test('L-4: Listen and saved-work WAV export are available in release builds', () => {
+	const exportMenu = read('./components/SavedWorkExportMenu.svelte');
+	assert.doesNotMatch(PANEL + exportMenu, /onpuListenEnabled|VITE_ONPU_LISTEN|import\.meta\.env\.DEV/);
+	assert.match(PANEL, /\{listenControl\}/);
+	assert.match(exportMenu, /onclick=\{\(\) => void run\(exportWav\)\}/);
+	assert.match(exportMenu, /\{#if single\}[\s\S]*?run\(exportWav\)/);
+});
 
-	// The release path: the image builds with `npm run build` (vite build,
-	// DEV false) and nothing on it sets the override.
-	const dockerfile = fs.readFileSync(path.join(web, 'Dockerfile'), 'utf8');
-	assert.match(dockerfile, /RUN npm run build/);
-	const release = [
-		path.join(web, 'Dockerfile'),
-		path.join(product, 'compose.yaml'),
-		...fs.readdirSync(path.join(product, 'deploy')).filter((name) => /\.ya?ml$/.test(name)).map((name) => path.join(product, 'deploy', name)),
-		...fs.readdirSync(path.join(product, '.github/workflows')).map((name) => path.join(product, '.github/workflows', name))
-	];
-	for (const file of release) {
-		assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /VITE_ONPU_LISTEN/, `${path.relative(product, file)} sets the Listen flag`);
-	}
+test('the info panel shows the runtime Onpu version with a missing-value fallback', () => {
+	assert.match(PAGE, /typeof data\.onpu_engine_version === 'string' \? data\.onpu_engine_version : null/);
+	assert.match(PAGE, /Render engine ver\.[\s\S]*?Onpu engine ver\.[\s\S]*?currentOnpuEngineVersion \?\? t\(\)\.historyVersionNotRecorded/);
 });
 
 test('L-5: the keyboard presses it and the screen reader hears it', () => {

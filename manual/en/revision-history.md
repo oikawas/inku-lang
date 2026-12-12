@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-12 — Onpu on the public Web
+
+[Creating Images](image-creation.md) now describes Listen and looping WAV export in public releases.
+
 ## 2026-12-12 — Exporting Onpu
 
 Added the looping WAV export in Web development builds and the CLI's Onpu JSON export.

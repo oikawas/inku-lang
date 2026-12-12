@@ -263,6 +263,7 @@
 	let aclShareStatus = $state<Record<string, boolean>>({});
 	let groupShareStatus = $state<Record<string, boolean>>({});
 	let currentRenderEngineVersion = $state<string | null>(null);
+	let currentOnpuEngineVersion = $state<string | null>(null);
 	let currentDdlVersion = $state<string | null>(null);
 	let currentDdlEngineVersion = $state<string | null>(null);
 	let currentScoreVersion = $state<string | null>(null);
@@ -1236,6 +1237,7 @@
 	async function loadPublicAppInfo() {
 		chatgptPlanAvailable = false;
 		currentRenderEngineVersion = null;
+		currentOnpuEngineVersion = null;
 		currentDdlVersion = null;
 		currentDdlEngineVersion = null;
 		currentScoreVersion = null;
@@ -1245,7 +1247,7 @@
 				credentials: 'same-origin'
 			});
 			if (!r.ok) throw new Error(`HTTP ${r.status}`);
-			const data = await r.json() as { developer_mode?: boolean; single_user_mode?: boolean; chatgpt_plan_available?: boolean; thumbnail_hidpi?: boolean; render_engine_version?: string; ddl_version?: string; ddl_engine_version?: string; score_version?: string };
+			const data = await r.json() as { developer_mode?: boolean; single_user_mode?: boolean; chatgpt_plan_available?: boolean; thumbnail_hidpi?: boolean; render_engine_version?: string; onpu_engine_version?: string; ddl_version?: string; ddl_engine_version?: string; score_version?: string };
 			developerMode = data.developer_mode === true;
 			singleUserMode = data.single_user_mode === true;
 			if (singleUserMode) {
@@ -1264,6 +1266,7 @@
 			currentRenderEngineVersion = typeof data.render_engine_version === 'string'
 				? data.render_engine_version
 				: null;
+			currentOnpuEngineVersion = typeof data.onpu_engine_version === 'string' ? data.onpu_engine_version : null;
 			// The layer versions come from the same public info response.
 			currentDdlVersion = typeof data.ddl_version === 'string' ? data.ddl_version : null;
 			currentDdlEngineVersion = typeof data.ddl_engine_version === 'string' ? data.ddl_engine_version : null;
@@ -3642,6 +3645,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 					<dd>{currentScoreVersion ?? t().historyVersionNotRecorded}</dd>
 					<dt><Tooltip placement="bottom" text={t().appInfoHintRenderEngine}><span>Render engine ver.</span></Tooltip></dt>
 					<dd>{currentRenderEngineVersion ?? t().historyVersionNotRecorded}</dd>
+					<dt><Tooltip placement="bottom" text={t().appInfoHintOnpuEngine}><span>Onpu engine ver.</span></Tooltip></dt>
+					<dd>{currentOnpuEngineVersion ?? t().historyVersionNotRecorded}</dd>
 					<dt><Tooltip placement="bottom" text={t().appInfoHintBindingProtocol}><span>Binding protocol ver.</span></Tooltip></dt>
 					<dd>{bindingProtocolVersion ?? '—'}</dd>
 				</div>

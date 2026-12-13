@@ -15,9 +15,14 @@ use crate::digest::{hash01, pick};
 use crate::harmony::nearest_tone;
 use crate::material::{MaterialInstruction, MaterialMark};
 
-/// The closed figure's degrees above its base: the scale's 1st, 3rd and 5th
-/// steps up and back.
-pub const CLOSED_STEPS: [i32; 4] = [0, 2, 4, 2];
+const CLOSED_STEPS: [i32; 4] = [0, 2, 4, 2];
+const CLOSED_CELLS: [&[i32]; 5] = [
+    &CLOSED_STEPS,
+    &[0, 4, 2, 3],
+    &[0, 2, 2, 4],
+    &[0, 3, 2, 4],
+    &[0, 2, 4, 5, 4, 2],
+];
 /// A glide step is at least this long (0.4 s), and there are at most 32.
 pub const GLIDE_STEP_SAMPLES: f64 = 19_200.0;
 pub const GLIDE_STEPS_MAX: f64 = 32.0;
@@ -73,6 +78,18 @@ fn closed_pattern(
     let count = instruction.marks.len().clamp(3, 8) as u64;
     let (_, y, s) = mean_mark(instruction);
     let low = base.center + context.y_degrees(y) + shift;
+    let pair = rule == "motif.ostinato.pair";
+    let cell_index = if pair {
+        0
+    } else {
+        pick(
+            i64::from(instruction.index),
+            context.seed,
+            "onpu:closed.cell",
+            CLOSED_CELLS.len(),
+        )
+    };
+    let cell = CLOSED_CELLS[cell_index];
     let velocity = mark_velocity(s, base.intensity_milli);
     let onsets: Vec<u64> = (0..count)
         .map(|j| (j * steps + count / 2) / count)
@@ -84,11 +101,19 @@ fn closed_pattern(
         .map(|(j, &onset)| {
             let at = onset as f64 * step;
             let next = onsets.get(j + 1).map_or(period, |&next| next as f64 * step);
-            let last = j + 1 == onsets.len();
+            let step_index = j % cell.len();
+            let degree = if pair && j + 1 == onsets.len() {
+                low
+            } else if cell_index == 2 && step_index == 2 {
+                context
+                    .nearest_of_class(low + cell[step_index], i32::from(context.color_degrees[0]))
+            } else {
+                low + cell[step_index]
+            };
             Note {
                 at,
                 dur: next - at,
-                degree: low + if last { 0 } else { CLOSED_STEPS[j % 4] },
+                degree,
                 detune_cents_x100: 0,
                 velocity_milli: velocity * if j == 0 { 1.0 } else { 0.85 },
                 mark: None,
@@ -107,8 +132,8 @@ fn closed_pattern(
 }
 
 /// `motif.ostinato.closed` (circle): on the beat grid with a period of two
-/// bars, `m` notes (the marks, 3 to 8) evenly on the density's grid, up and
-/// back the scale's 1st, 3rd and 5th steps, the last back on the first.
+/// bars, `m` notes (the marks, 3 to 8) evenly on the density's grid,
+/// with one of five degree cells chosen by the instruction and seed.
 #[must_use]
 pub fn motif_ostinato_closed(
     context: &RuleContext,
@@ -117,6 +142,26 @@ pub fn motif_ostinato_closed(
 ) -> Pattern {
     let bars = context.grid_period_bars(2);
     closed_pattern(context, instruction, base, bars, 0, "motif.ostinato.closed")
+}
+
+/// Articulate struck circle figures after harmonizing. Simultaneous
+/// notes share the gap to the next onset, including across the seam.
+pub fn gate_closed(layer: &mut Layer, length: u64) {
+    if layer.origin.rule != "motif.ostinato.closed"
+        || !(layer.voice_id.starts_with("pluck.") || layer.voice_id.starts_with("keys."))
+        || layer.events.is_empty()
+    {
+        return;
+    }
+    let wrapped = layer.events[0].at + length;
+    let mut onsets = layer.events.chunk_by_mut(|a, b| a.at == b.at).peekable();
+    while let Some(events) = onsets.next() {
+        let next = onsets.peek().map_or(wrapped, |next| next[0].at);
+        let gate = ((next - events[0].at) * 82 / 100).max(MINIMUM_NOTE_SAMPLES);
+        for event in events {
+            event.dur = event.dur.min(gate);
+        }
+    }
 }
 
 /// The ellipse's width : height (or height : width), at least 1; 1.5 when
@@ -320,11 +365,6 @@ pub fn motif_line(
 /// The notes of a whole arch in one mark's share.
 pub const ARCH_NOTES: usize = 7;
 
-/// `round(3·sin(π·t))`, the arch's rise at `t` in [0, 1].
-fn arch_step(t: f64) -> i32 {
-    (3.0 * (std::f64::consts::PI * t).dsin()).round() as i32
-}
-
 fn arch_notes(
     context: &RuleContext,
     instruction: &MaterialInstruction,
@@ -332,35 +372,56 @@ fn arch_notes(
     notes_per_mark: usize,
 ) -> Vec<Note> {
     let slot = mark_slot(context, base, instruction.marks.len());
-    let step = slot / notes_per_mark as f64;
+    let whole = notes_per_mark == ARCH_NOTES;
+    let step = slot / (notes_per_mark + usize::from(whole)) as f64;
     let mut notes = Vec::new();
     for (index, mark) in instruction.marks.iter().enumerate() {
         let (_, y, s) = mark_values(mark);
         let low = base.center + context.y_degrees(y);
         let velocity = mark_velocity(s, base.intensity_milli);
+        let rise = 3 + (2.0 * s) as i32;
+        let top = low + rise;
+        let peak = if whole {
+            let salt = format!("onpu:arch.peak:{}", instruction.index);
+            2 + pick(index as i64, context.seed, &salt, 2)
+        } else {
+            notes_per_mark - 1
+        };
         // S6c: the whole arch's last note ends a phrase, a question on the
         // scale's first stable degree (even marks of two or more) or an
         // answer on the tonic.
-        let close = |degree: i32| {
+        let end = if whole {
             let class = if index % 2 == 0 && instruction.marks.len() > 1 {
                 context.question_class
             } else {
                 0
             };
-            context.nearest_of_class(degree, class)
+            let candidate = context.nearest_of_class(low, class);
+            if candidate > top - 2 {
+                candidate - context.degrees
+            } else {
+                candidate
+            }
+        } else {
+            top
         };
         for i in 0..notes_per_mark {
-            let degree = low + arch_step(i as f64 / 6.0);
+            let (degree, shape) = if i <= peak {
+                let u = i as f64 / peak as f64;
+                (low + (f64::from(rise) * u).round() as i32, 0.78 + 0.22 * u)
+            } else {
+                let u = (i - peak) as f64 / (notes_per_mark - 1 - peak) as f64;
+                (
+                    top - (f64::from(top - end) * u).round() as i32,
+                    1.0 - 0.28 * u,
+                )
+            };
             notes.push(Note {
                 at: index as f64 * slot + i as f64 * step,
                 dur: step,
-                degree: if i + 1 == ARCH_NOTES && notes_per_mark == ARCH_NOTES {
-                    close(degree)
-                } else {
-                    degree
-                },
+                degree,
                 detune_cents_x100: 0,
-                velocity_milli: velocity,
+                velocity_milli: velocity * if whole { shape } else { 1.0 },
                 mark: Some(index),
             });
         }
@@ -368,8 +429,8 @@ fn arch_notes(
     notes
 }
 
-/// `motif.arch` (arc): in each mark's share of the period, 7 notes rising
-/// and falling `round(3·sin(π·t))` degrees from the mark's height.
+/// `motif.arch` (arc): seven rising and falling notes with a single
+/// high point and a rest at the end of each mark's share of the period.
 #[must_use]
 pub fn motif_arch(
     context: &RuleContext,
@@ -383,8 +444,7 @@ pub fn motif_arch(
     )
 }
 
-/// `motif.half_arch` (arc with the crescent form): the arch's first half,
-/// its 4 rising notes.
+/// `motif.half_arch` (arc with the crescent form): four rising notes.
 #[must_use]
 pub fn motif_half_arch(
     context: &RuleContext,
@@ -400,62 +460,80 @@ pub fn motif_half_arch(
 
 /// The steps of a phrase of the walk: the question takes the first half of
 /// a mark's [`WALK_NOTES`] steps, the answer the second.
-pub const PHRASE_STEPS: usize = WALK_NOTES / 2;
-/// Of a phrase's steps, the notes sounded: the last is held two steps.
-pub const PHRASE_NOTES: usize = PHRASE_STEPS - 1;
+const PHRASE_STEPS: usize = WALK_NOTES / 2;
+/// Seven sounding steps and one rest in each half of the mark.
+const WALK_CELLS: [&[u8]; 4] = [
+    &[1, 1, 2, 1, 1, 1],
+    &[2, 1, 1, 1, 1, 1],
+    &[1, 2, 1, 1, 2],
+    &[1, 1, 1, 2, 1, 1],
+];
 /// The answer begins with the question's first notes.
 pub const ANSWER_ECHO: usize = 3;
 /// How often a free step of the walk leaps (two or three degrees).
 pub const LEAP_CHANCE: f64 = 0.3;
 
-/// One phrase's degrees above the walk's start: `head` repeated, then free
-/// steps (a step up or down, turned back beyond 3; a leap of two or three
-/// degrees now and then, always followed by a step back the other way),
-/// then a step toward the end and the end itself, the degree of class
-/// `end_class` nearest where the phrase has come to.
+/// One phrase's degrees above the start. The question visits a color
+/// degree and ends on a stable degree. The answer echoes its head and
+/// approaches the tonic through the scale's cadence degree.
 fn phrase(
     context: &RuleContext,
     start: i32,
-    head: &[i32],
-    end_class: i32,
+    question: Option<&[i32]>,
+    notes: usize,
     draw_index: usize,
     salt: &str,
+    direction: i32,
 ) -> Vec<i32> {
-    let mut offsets: Vec<i32> = head.to_vec();
-    if offsets.is_empty() {
-        offsets.push(0);
-    }
+    let answering = question.is_some();
+    let mut offsets = question.map_or_else(|| vec![0], |notes| notes[..ANSWER_ECHO].to_vec());
+    let color_step = if answering { notes } else { notes - 3 };
     let mut leapt = 0_i32;
-    while offsets.len() < PHRASE_NOTES - 2 {
-        let i = draw_index + offsets.len();
-        let offset = *offsets.last().unwrap_or(&0);
+    while offsets.len() < notes - 2 {
+        let position = offsets.len();
+        let i = draw_index + position;
+        let offset = offsets[position - 1];
         let draw = hash01(i as i64, context.seed, salt);
         let up = if offset >= 3 {
             false
         } else if offset <= -3 {
             true
         } else {
-            draw >= 0.5
+            draw >= 0.5 - 0.15 * f64::from(direction)
         };
-        let next = if leapt != 0 {
+        let next = if position == color_step {
+            let color = context.color_degrees[pick(
+                i as i64,
+                context.seed,
+                "onpu:walk.color",
+                context.color_degrees.len(),
+            )];
+            context.nearest_of_class(start + offset + if up { 1 } else { -1 }, i32::from(color))
+                - start
+        } else if leapt != 0 {
             // After a leap, a step back the other way.
-            let back = offset - leapt.signum();
-            leapt = 0;
-            back
-        } else if hash01(i as i64, context.seed, &format!("{salt}:leap")) < LEAP_CHANCE {
+            offset - leapt.signum()
+        } else if position + 1 < notes - 2
+            && position + 1 != color_step
+            && hash01(i as i64, context.seed, &format!("{salt}:leap")) < LEAP_CHANCE
+        {
             let size = 2 + pick(i as i64, context.seed, &format!("{salt}:size"), 2) as i32;
-            leapt = if up { size } else { -size };
-            (offset + leapt).clamp(-4, 4)
+            (offset + if up { size } else { -size }).clamp(-4, 4)
         } else {
             offset + if up { 1 } else { -1 }
         };
+        let delta = next - offset;
+        leapt = if delta.abs() >= 2 { delta } else { 0 };
         offsets.push(next);
     }
     let here = start + *offsets.last().unwrap_or(&0);
+    let end_class = if answering { 0 } else { context.question_class };
     let end = context.nearest_of_class(here, end_class);
-    // A step into the end: from the next degree on the way, or, when the
-    // phrase has come to the end or next to it, from the other side.
-    let approach = if end == here {
+    let approach = if answering {
+        context.nearest_of_class(end, i32::from(context.cadence_degree))
+    } else if leapt != 0 {
+        here - leapt.signum()
+    } else if end == here {
         end + 1
     } else if (end - here).abs() >= 2 {
         end - (end - here).signum()
@@ -468,12 +546,8 @@ fn phrase(
 }
 
 /// `motif.walk` (free line): in each mark's share of the period, a question
-/// and an answer (S6c; the author found the keys' walk no melody). Each is
-/// seven notes over eight of the share's sixteen steps, its last note held
-/// two. The question walks from the degree of the line's start and ends on
-/// the scale's first stable degree above the tonic; the answer begins with
-/// the question's first three notes and ends on the tonic, the nearest of
-/// each. A leap of two or three degrees is followed by a step back.
+/// and an answer. Each sounds for seven steps and leaves a step of rest.
+/// The line's ends bias the direction of the walk.
 #[must_use]
 pub fn motif_walk(
     context: &RuleContext,
@@ -486,36 +560,41 @@ pub fn motif_walk(
     let mut notes = Vec::new();
     for (index, mark) in instruction.marks.iter().enumerate() {
         let (_, _, s) = mark_values(mark);
-        let (y0, _) = mark_ends_y(mark);
+        let (y0, y1) = mark_ends_y(mark);
+        let direction = (((y0 - y1) * 1024.0) as i32).signum();
         let start = base.center + context.y_degrees(y0);
         let velocity = mark_velocity(s, base.intensity_milli);
+        let cell = WALK_CELLS[pick(index as i64, context.seed, &salt, WALK_CELLS.len())];
         let question = phrase(
             context,
             start,
-            &[0],
-            context.question_class,
+            None,
+            cell.len(),
             index * WALK_NOTES,
             &salt,
+            direction,
         );
         let answer = phrase(
             context,
             start,
-            &question[..ANSWER_ECHO.min(question.len())],
-            0,
+            Some(&question),
+            cell.len(),
             index * WALK_NOTES + PHRASE_STEPS,
             &salt,
+            direction,
         );
         for (half, offsets) in [question, answer].into_iter().enumerate() {
-            for (i, offset) in offsets.iter().enumerate() {
-                let last = i + 1 == offsets.len();
+            let mut step_index = half * PHRASE_STEPS;
+            for (offset, &steps) in offsets.into_iter().zip(cell) {
                 notes.push(Note {
-                    at: index as f64 * slot + (half * PHRASE_STEPS + i) as f64 * step,
-                    dur: if last { 2.0 * step } else { step },
+                    at: index as f64 * slot + step_index as f64 * step,
+                    dur: f64::from(steps) * step,
                     degree: start + offset,
                     detune_cents_x100: 0,
                     velocity_milli: velocity,
                     mark: Some(index),
                 });
+                step_index += usize::from(steps);
             }
         }
     }

@@ -16,7 +16,9 @@ use crate::material::{MaterialInstruction, OnpuMaterial};
 use crate::relations::{self, PATTERN_RELATIONS, Voice};
 use crate::rules::arrange::arrange;
 use crate::rules::dynamics::{main_arc, rubato, shape, texture_motion};
-use crate::rules::motif::{CLOUD_MAX_EVENTS, motif_cloud, motif_patterns, place_cloud};
+use crate::rules::motif::{
+    CLOUD_MAX_EVENTS, gate_closed, motif_cloud, motif_patterns, place_cloud,
+};
 use crate::rules::process::{MAX_NOTCHES, carve, hocket, process_reserved, process_restated};
 use crate::rules::texture::{Texture, WET_SEND_MILLI, texture};
 use crate::rules::{
@@ -338,6 +340,8 @@ pub fn onpu_from_material(
             .find(|&degree| degree != 0)
             .unwrap_or(scale.cadence_degree)
             .into(),
+        color_degrees: scale.color_degrees.clone(),
+        cadence_degree: scale.cadence_degree,
     };
     let progression = side.and_then(|_| harmony::progression(&context, scale, &mapping.harmony));
 
@@ -1117,6 +1121,7 @@ pub fn onpu_from_material(
     // notes off the beat come a little late.
     let mut shaped = 0;
     for layer in &mut layers {
+        gate_closed(layer, length);
         if layer.voice_id.starts_with(STRINGS_PREFIX) {
             for event in &mut layer.events {
                 event.velocity_milli = ((u32::from(event.velocity_milli) * STRINGS_STRENGTH_MILLI

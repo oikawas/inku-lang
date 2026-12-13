@@ -154,17 +154,17 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "e7d72ce624091fcfdfc51ee81dff63492cd834c72f6f74ad174c7a2a360097da",
+        "654468ccb8c7157037733dc4e66539dcf724a71804091b8ebe16bb718d4f1a51",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "31b4888d48d16c71a5d643ae774a5bafed6eb159f17aa206778c1587404b26d9",
+        "a4abcace9ff09bcbe8408e03d58a306a55f1563b10f871f9cc2f0c27b7ac83fb",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "f04f62be1af163723c3c8406eec77caad94f8c8be4076162fad389625471090a",
+        "575ef7194e7f46ff8d1941d098836f6b65069f3e1ab1a0d74f7e6b643ce2bf36",
     ),
     (
         "w04",
@@ -174,12 +174,12 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "62e2ec6a3d2566a117a1110a29f6ec82edc8843e492a806abcd684f8643f825b",
+        "d8bd7866016c8da761f2b25be2bfa385bb33d9894fd76c68b14a5cdd52b7694b",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "6498b6c6df8c1a3272de4e86133d4e25042f59e541969d2fc4fc357a17c97331",
+        "d0a170f6daa1573c18e89321e0e840c7967b3bb743e000dd249403e74c1d1c56",
     ),
     (
         "w07",
@@ -189,12 +189,12 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "22491a65d5bb4d77a378ad4367232b92316be2e7177753e8192e7ccc1c89a322",
+        "833298dcfd0af0c1582668e9c7ad92eb2e57737450aa17cec6a285369aec067d",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "98baea584cbc0b4153ba9f8f1a0d7890579d47407bc9537f66b418451f4f9603",
+        "4fb34406a965820ee10d5434a9de4fd878b8f3d48965bdd77163180076f97f63",
     ),
     (
         "w10",
@@ -209,7 +209,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "070bee826c25bf5e673fccdc6b1afdbca7198c28b9ca225231b9cf07cf634bcb",
+        "f442606e9f452d9dfe1f373f3e29896fa786c6c0dcd9d24780b1d787da122acb",
     ),
 ];
 

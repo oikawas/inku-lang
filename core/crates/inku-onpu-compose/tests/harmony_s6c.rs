@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use inku_onpu::{Layer, LayerRole, Onpu};
 use inku_onpu_compose::harmony::{self, nearest_tone, plain_triad, soft_chord};
 use inku_onpu_compose::material::MaterialInstruction;
-use inku_onpu_compose::rules::motif::{PHRASE_NOTES, motif_walk};
+use inku_onpu_compose::rules::motif::motif_walk;
 use inku_onpu_compose::rules::{MotifBase, RuleContext};
 use inku_onpu_compose::select::{choose, equal_tempered, variants};
 use inku_onpu_compose::{OnpuMaterial, mapping_asset, onpu_from_material, scales_asset};
@@ -75,6 +75,8 @@ fn context_of(onpu: &Onpu) -> RuleContext {
             .find(|&degree| degree != 0)
             .unwrap_or(scale.cadence_degree)
             .into(),
+        color_degrees: scale.color_degrees.clone(),
+        cadence_degree: scale.cadence_degree,
     }
 }
 
@@ -265,6 +267,8 @@ fn every_chord_scale_has_plain_progressions() {
                 .map(|cents| (cents * 100.0).round() as i32)
                 .collect(),
             question_class: 4,
+            color_degrees: vec![2, 6],
+            cadence_degree: 6,
         };
         let class = &scale.chords.as_ref().unwrap().class;
         let plain = mapping.harmony.progressions[class]
@@ -282,11 +286,8 @@ fn every_chord_scale_has_plain_progressions() {
     }
 }
 
-/// The walk of a free line: per mark, a question and an answer of
-/// [`PHRASE_NOTES`] notes each; the question ends on the scale's first
-/// stable degree, the answer begins with the question's first three notes
-/// and ends on the tonic, each end held two steps; a leap (two or more
-/// degrees) inside a phrase is followed by a step back the other way.
+/// The walk visits a color degree, leaves a step of rest, echoes its
+/// start, and approaches the tonic through the scale's cadence degree.
 #[test]
 fn the_walk_asks_and_answers() {
     let source = material(11);
@@ -307,6 +308,8 @@ fn the_walk_asks_and_answers() {
         bars: 60,
         scale_cents_x100: vec![0, 20_000, 40_000, 50_000, 70_000, 90_000, 110_000],
         question_class: 4,
+        color_degrees: vec![2, 6],
+        cadence_degree: 6,
     };
     let base = MotifBase {
         voice_id: "keys.soft".into(),
@@ -315,40 +318,53 @@ fn the_walk_asks_and_answers() {
         free_cycles: 9,
         subdivision: 16,
     };
+    let mut lengths = BTreeSet::new();
     for seed in 0..20 {
         let context = RuleContext {
             seed,
             ..context.clone()
         };
         let pattern = motif_walk(&context, &instruction, &base);
-        assert_eq!(
-            pattern.notes.len(),
-            instruction.marks.len() * 2 * PHRASE_NOTES
-        );
-        for mark in pattern.notes.chunks(2 * PHRASE_NOTES) {
-            let (question, answer) = mark.split_at(PHRASE_NOTES);
-            assert_eq!(question[PHRASE_NOTES - 1].degree.rem_euclid(7), 4);
-            assert_eq!(answer[PHRASE_NOTES - 1].degree.rem_euclid(7), 0);
+        let slot =
+            context.length as f64 / f64::from(base.free_cycles) / instruction.marks.len() as f64;
+        let step = slot / 16.0;
+        let marks: Vec<_> = pattern.notes.chunk_by(|a, b| a.mark == b.mark).collect();
+        assert_eq!(marks.len(), instruction.marks.len());
+        for mark in marks {
+            let notes = mark.len() / 2;
+            lengths.insert(notes);
+            assert!((5..=6).contains(&notes));
+            assert_eq!(mark.len(), 2 * notes);
+            let (question, answer) = mark.split_at(notes);
+            assert_eq!(question[notes - 1].degree.rem_euclid(7), 4);
+            assert_eq!(answer[notes - 1].degree.rem_euclid(7), 0);
+            assert_eq!(answer[notes - 2].degree.rem_euclid(7), 6);
+            let color = question[notes - 3].degree.rem_euclid(7);
+            assert!(context.color_degrees.contains(&(color as u8)));
             for i in 0..3 {
                 assert_eq!(question[i].degree, answer[i].degree);
             }
             for phrase in [question, answer] {
-                let step = phrase[1].at - phrase[0].at;
-                let last = &phrase[PHRASE_NOTES - 1];
-                assert!((last.dur - 2.0 * step).abs() < 1e-6);
+                let last = &phrase[notes - 1];
+                let sounded = last.at + last.dur - phrase[0].at;
+                assert!((sounded - 7.0 * step).abs() < 1e-6);
+                assert!(
+                    phrase
+                        .iter()
+                        .all(|note| (step..=2.0 * step).contains(&note.dur))
+                );
             }
-            // A leap among the free steps is followed by a step back (the
-            // question's steps 1 to 4, the answer's 3 and 4, its first three
-            // being the question's).
-            for (phrase, free) in [(question, 1..4), (answer, 3..4)] {
-                for i in free {
-                    let leap = phrase[i].degree - phrase[i - 1].degree;
-                    if leap.abs() >= 2 {
-                        let back = phrase[i + 1].degree - phrase[i].degree;
-                        assert_eq!(back, -leap.signum(), "seed {seed}");
-                    }
+            let last = &question[notes - 1];
+            assert!((answer[0].at - last.at - last.dur - step).abs() < 1e-6);
+            // An interior leap is followed by one degree back.
+            for i in 1..notes - 2 {
+                let leap = question[i].degree - question[i - 1].degree;
+                if leap.abs() >= 2 {
+                    let back = question[i + 1].degree - question[i].degree;
+                    assert_eq!(back, -leap.signum(), "seed {seed}");
                 }
             }
         }
     }
+    assert_eq!(lengths, BTreeSet::from([5, 6]));
 }

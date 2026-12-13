@@ -138,6 +138,8 @@ fn context() -> RuleContext {
         bars: 8,
         scale_cents_x100: vec![0, 20_000, 40_000, 50_000, 70_000, 90_000, 110_000],
         question_class: 4,
+        color_degrees: vec![2, 6],
+        cadence_degree: 6,
     }
 }
 

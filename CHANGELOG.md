@@ -10,6 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Onpu: the overall swell has a dip and smaller peaks, and strings, pads, and choirs can take longer to enter and leave. Ordinary accompaniment sends a little less to reverb. The sound engine advances from 5 to 6 because the composition changes.
 - Onpu: the main melody now swells and falls, with fewer short offbeat notes at the end of the loop. Strings, singing voices, and pulse layers have more varied dynamics. Some pads and grain layers move slowly.
+- Onpu: free-line melodies pause between question and answer and use the scale’s characteristic and cadence degrees. Circles draw from five recurring figures, and arches have a single peak and a rest at the end.
 
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 

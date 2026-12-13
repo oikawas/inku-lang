@@ -46,6 +46,9 @@ pub struct RuleContext {
     /// scale's first stable degree above the tonic (S6c). The answer ends
     /// on the tonic.
     pub question_class: i32,
+    /// Characteristic and penultimate cadence degree classes of the scale.
+    pub color_degrees: Vec<u8>,
+    pub cadence_degree: u8,
 }
 
 impl RuleContext {

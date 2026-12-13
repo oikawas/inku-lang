@@ -5,11 +5,11 @@
 //! Both work on a written-out layer, by each note's place in the layer's
 //! period, so every period is shaped and moved alike (T-LOOP-1).
 
-use inku_onpu::{Layer, LayerRole};
+use inku_onpu::{Layer, LayerRole, Motion, MotionShape, MotionTarget};
 use inku_score::math::DetFloat;
 
 use super::RuleContext;
-use crate::digest::hash01;
+use crate::digest::{hash01, pick};
 
 /// The voices whose melodies are shaped: plucked strings, keys, struck
 /// bars and FM bells.
@@ -42,8 +42,12 @@ pub fn struck(voice_id: &str) -> bool {
         .any(|prefix| voice_id.starts_with(prefix))
 }
 
-fn shaped(role: LayerRole, voice_id: &str) -> bool {
+fn rubato_eligible(role: LayerRole, voice_id: &str) -> bool {
     matches!(role, LayerRole::Melody | LayerRole::Ostinato) && struck(voice_id)
+}
+
+fn velocity_shaped(role: LayerRole, voice_id: &str) -> bool {
+    role == LayerRole::Pulse || voice_id.starts_with("strings.") || voice_id.starts_with("formant.")
 }
 
 /// The period of a written-out layer: its notes per period, or `None`
@@ -54,35 +58,14 @@ fn per_period(layer: &Layer) -> Option<usize> {
         .then(|| layer.events.len() / cycles)
 }
 
-/// A struck melody's strengths, shaped (after the voices are settled, so a
-/// held voice turned into keys is shaped too): each phrase's head is
-/// accented, the phrase swells to its middle and falls away, on a layer
-/// whose period is whole bars the bar heads are stronger and the notes
-/// between the beats softer, and every onset varies a little. The work is
-/// done on the layer's first period and copied to every period (the notes
-/// of each period, in order, are the same), and the mean strength stays
-/// what it was. Returns whether the layer changed.
-pub fn shape(context: &RuleContext, layer: &mut Layer) -> bool {
-    if !shaped(layer.role, &layer.voice_id)
-        || layer.procedural.is_some()
-        || layer.origin.instruction_index.is_none()
-    {
-        return false;
-    }
-    let Some(count) = per_period(layer) else {
-        return false;
-    };
-    let length = context.length;
-    let cycles = u64::from(layer.cycles_per_loop.max(1));
-    let events = &layer.events;
-    // The onsets of the first period, and the gap after each (the last to
-    // the next period's first).
-    let mut onsets: Vec<u64> = events[..count].iter().map(|event| event.at).collect();
-    onsets.dedup();
+/// Shape the onsets of the first period, using the next period's first
+/// note to find a phrase that starts or ends at the period boundary.
+fn phrase_factors(
+    onsets: &[u64],
+    next_first: u64,
+    factor: impl Fn(usize, usize, bool) -> f64,
+) -> Vec<f64> {
     let groups = onsets.len();
-    let next_first = events
-        .get(count)
-        .map_or(events[0].at + length, |event| event.at);
     let gaps: Vec<u64> = (0..groups)
         .map(|index| {
             if index + 1 < groups {
@@ -113,16 +96,74 @@ pub fn shape(context: &RuleContext, layer: &mut Layer) -> bool {
             phrase += 1;
         }
         for step in 0..phrase {
-            let r = (step as f64 + 0.5) / phrase as f64;
-            let mut factor = ARC_LOW + ARC_SPAN * (std::f64::consts::PI * r).dsin();
-            if step == 0 && groups > 1 {
-                factor *= PHRASE_HEAD;
-            }
-            factors[(start + step) % groups] = factor;
+            factors[(start + step) % groups] = factor(step, phrase, groups > 1);
         }
         done += phrase;
     }
+    factors
+}
+
+/// Shape strengths after voices settle. Struck melodies keep their mean
+/// strength. String and vowel phrases and pulse accents only soften notes.
+/// Each period repeats the first period's dynamics.
+pub fn shape(context: &RuleContext, layer: &mut Layer) -> bool {
+    let gentle = velocity_shaped(layer.role, &layer.voice_id);
+    if (!gentle && !rubato_eligible(layer.role, &layer.voice_id))
+        || layer.procedural.is_some()
+        || layer.origin.instruction_index.is_none()
+    {
+        return false;
+    }
+    let Some(count) = per_period(layer) else {
+        return false;
+    };
+    let length = context.length;
+    let cycles = u64::from(layer.cycles_per_loop.max(1));
+    let events = &layer.events;
+    let mut onsets: Vec<u64> = events[..count].iter().map(|event| event.at).collect();
+    onsets.dedup();
+    let next_first = events
+        .get(count)
+        .map_or(events[0].at + length, |event| event.at);
     let bar = context.bar_samples();
+    if gentle {
+        let factors = if layer.role == LayerRole::Pulse {
+            onsets
+                .iter()
+                .map(|at| {
+                    if at.is_multiple_of(bar) {
+                        1.0
+                    } else if at.is_multiple_of(context.beat_samples) {
+                        0.90
+                    } else {
+                        0.78
+                    }
+                })
+                .collect()
+        } else {
+            phrase_factors(&onsets, next_first, |step, phrase, _| {
+                let u = (step as f64 + 0.5) / phrase as f64;
+                0.85 + 0.15 * (std::f64::consts::PI * u).dsin()
+            })
+        };
+        let note_factors: Vec<_> = events[..count]
+            .iter()
+            .map(|event| factors[onsets.partition_point(|&at| at < event.at)])
+            .collect();
+        for (index, event) in layer.events.iter_mut().enumerate() {
+            event.velocity_milli =
+                (f64::from(event.velocity_milli) * note_factors[index % count]).round() as u16;
+        }
+        return true;
+    }
+    let mut factors = phrase_factors(&onsets, next_first, |step, phrase, multiple| {
+        let r = (step as f64 + 0.5) / phrase as f64;
+        let mut factor = ARC_LOW + ARC_SPAN * (std::f64::consts::PI * r).dsin();
+        if step == 0 && multiple {
+            factor *= PHRASE_HEAD;
+        }
+        factor
+    });
     let whole_bars = length.is_multiple_of(cycles) && (length / cycles).is_multiple_of(bar);
     let salt = format!(
         "onpu:dynamics:{}:{}",
@@ -173,7 +214,7 @@ pub fn shape(context: &RuleContext, layer: &mut Layer) -> bool {
 /// the loop, and layers whose notes do not divide into their periods stay.
 /// Returns whether the layer changed.
 pub fn rubato(context: &RuleContext, layer: &mut Layer) -> bool {
-    if !shaped(layer.role, &layer.voice_id)
+    if !rubato_eligible(layer.role, &layer.voice_id)
         || layer.procedural.is_some()
         || layer.events.is_empty()
         || layer.origin.instruction_index.is_none()
@@ -223,4 +264,49 @@ pub fn rubato(context: &RuleContext, layer: &mut Layer) -> bool {
             .sort_by_key(|event| (event.at, event.degree, event.detune_cents_x100));
     }
     changed
+}
+
+/// Give the main melody one arc per window. Cull a fifth of eligible
+/// late, short offbeat onsets by their position in the whole loop.
+pub fn main_arc(context: &RuleContext, layer: &mut Layer, vertical: bool) {
+    layer.cycles_per_loop = 1;
+    let [enter, leave] = layer.window;
+    let span = leave.saturating_sub(enter).max(1);
+    if !vertical {
+        let instruction = layer.origin.instruction_index.unwrap_or(0);
+        let salt = format!("onpu:main-arc:{instruction}");
+        let late = context.length * 88 / 100;
+        layer.events.retain(|event| {
+            event.at <= late
+                || event.dur >= context.beat_samples
+                || event.at.is_multiple_of(context.beat_samples)
+                || hash01(event.at as i64, context.seed, &salt) >= 0.20
+        });
+    }
+    for event in &mut layer.events {
+        let u = event.at.saturating_sub(enter).min(span) as f64 / span as f64;
+        let factor = 0.82 + 0.18 * (std::f64::consts::PI * u.dpowf(0.85)).dsin();
+        event.velocity_milli = (f64::from(event.velocity_milli) * factor).round() as u16;
+    }
+}
+
+/// Add a slow whole-loop motion to a pad or cloud that has no motion yet.
+pub fn texture_motion(context: &RuleContext, layer: &mut Layer) {
+    if layer.motion.is_some() {
+        return;
+    }
+    let (target, shape, depth_milli, rates) = match layer.origin.rule.as_str() {
+        "texture.pad" => (MotionTarget::Brightness, MotionShape::Smooth, 220, 3),
+        "texture.grain" | "motif.cloud" => (MotionTarget::Pan, MotionShape::Sine, 200, 2),
+        _ => return,
+    };
+    let index = i64::from(layer.origin.instruction_index.unwrap_or(0));
+    layer.motion = Some(Motion {
+        target,
+        shape,
+        depth_milli,
+        depth_cents_x100: 0,
+        cycles_per_loop: 2 + pick(index, context.seed, "onpu:texture-motion.rate", rates) as u32,
+        phase_milli: pick(index, context.seed, "onpu:texture-motion.phase", 1000) as u16,
+    });
 }

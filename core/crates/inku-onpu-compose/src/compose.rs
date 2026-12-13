@@ -15,7 +15,7 @@ use crate::harmony;
 use crate::material::{MaterialInstruction, OnpuMaterial};
 use crate::relations::{self, PATTERN_RELATIONS, Voice};
 use crate::rules::arrange::arrange;
-use crate::rules::dynamics::{rubato, shape};
+use crate::rules::dynamics::{main_arc, rubato, shape, texture_motion};
 use crate::rules::motif::{CLOUD_MAX_EVENTS, motif_cloud, motif_patterns, place_cloud};
 use crate::rules::process::{MAX_NOTCHES, carve, hocket, process_reserved, process_restated};
 use crate::rules::texture::{Texture, WET_SEND_MILLI, texture};
@@ -1141,6 +1141,16 @@ pub fn onpu_from_material(
                 detail: format!("{factor:.2}"),
             });
         }
+        let layer = &mut layers[main];
+        let vertical = layer
+            .origin
+            .instruction_index
+            .and_then(|index| material.instructions.get(index as usize))
+            .is_some_and(|instruction| instruction.layout.as_deref() == Some("vertical"));
+        main_arc(&context, layer, vertical);
+    }
+    for layer in &mut layers {
+        texture_motion(&context, layer);
     }
     if shaped > 0 {
         diagnostics.push(OnpuDiagnostic {

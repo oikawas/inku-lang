@@ -40,9 +40,9 @@
 use std::f64::consts::TAU;
 
 use crate::dsp::{
-    ColorFilter, DcBlocker, Fdn, MASTER_LOWPASS_HZ, MASTER_LOWPASS_Q, NoiseColor, PRESENCE_DIP_CUT,
-    PRESENCE_DIP_HZ, PRESENCE_DIP_Q, SAMPLE_RATE_HZ, Svf, SvfCoefficients, TapeDelayLine, flush,
-    reverb_time_s, sin_cycles, soft_limit,
+    BandBank, ColorFilter, DcBlocker, Fdn, MASTER_LOWPASS_HZ, MASTER_LOWPASS_Q, NoiseColor,
+    PRESENCE_DIP_CUT, PRESENCE_DIP_HZ, PRESENCE_DIP_Q, SAMPLE_RATE_HZ, Svf, SvfCoefficients,
+    TapeDelayLine, flush, reverb_time_s, sin_cycles, soft_limit,
 };
 use crate::loudness::{NoteSpan, master_gain, note_energy, peak_bound};
 use crate::rng::SplitMix64;
@@ -2075,124 +2075,23 @@ impl Synth {
                     }
                 }
             }
-            Engine::Formant {
-                bands,
-                gains,
-                from,
-                to,
-                vowel_cycles,
-                breath,
-                breath_band,
-                onset_breath,
-                chest,
-                release_breath,
-                ..
-            } => {
-                let onset_breath = *onset_breath;
-                let chest = *chest;
-                // S6f: as a note dies the tone gives way to breath (the
-                // breath grows to `1 + release_breath` times, the tone sinks
-                // to a quarter, as the release ends).
-                let fading = if voice.envelope.stage == Stage::Release && *release_breath > 0.0 {
-                    (1.0 - voice.envelope.level).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
-                let dying = fading * *release_breath;
-                let scale = voice.norm * (1.0 - RELEASE_TONE_SINK * fading);
-                let chest_pole = (1.0 - libm::exp(-TAU * CHEST_HZ / SAMPLE_RATE_HZ)) as f32;
-                // The vowel's place at the block's middle: a raised cosine
-                // over the loop position, so it closes at the seam.
-                let bands = if *vowel_cycles > 0 && from != to {
-                    let middle = start + (offset + frames) as u64 / 2;
-                    let turn =
-                        cycle_fraction(*vowel_cycles, middle, self.length) + voice.vowel_phase;
-                    formant_bands(formants_between(
-                        *from,
-                        *to,
-                        0.5 - 0.5 * libm::cos(TAU * turn),
-                    ))
-                } else {
-                    *bands
-                };
-                // S6d: more breath at the onset, dying away.
-                let since = 0.5 * (times[0] + times[1]);
-                let breath = *breath
-                    * (1.0
-                        + (onset_breath
-                            * libm::exp(-since / (ONSET_BREATH_S * SAMPLE_RATE_HZ)) as f32)
-                            .max(dying));
-                let breath_band = *breath_band;
-                let mut phases = [0.0_f32; MAX_PARTIALS];
-                let mut increments = [0.0_f32; MAX_PARTIALS];
-                let mut singer_gain = [0.0_f32; MAX_PARTIALS];
-                let mut singer_step = [0.0_f32; MAX_PARTIALS];
-                let played = (frames - offset) as f32;
-                for oscillator in 0..voice.count {
-                    let (mut phase, mut advance) =
-                        self.phase_span(&voice, oscillator, first, fraction, span, values.shape);
-                    let (from, to) = self.extra_phase(&voice, oscillator, ends, times);
-                    phase += from;
-                    advance += to - from;
-                    phases[oscillator] = (phase - libm::floor(phase)) as f32;
-                    increments[oscillator] = (advance / span) as f32;
-                    // Each singer comes in after its entry and sways slowly.
-                    let sway = self.controls.chorus[(oscillator + 5) % MAX_PARTIALS];
-                    let gain = |side: usize| {
-                        let entered = ((times[side] - voice.entry[oscillator])
-                            / SINGER_RAMP_SAMPLES)
-                            .clamp(0.0, 1.0) as f32;
-                        let place = if side == 0 {
-                            sway[0] + (sway[1] - sway[0]) * fraction
-                        } else {
-                            sway[1]
-                        };
-                        entered * (1.0 - SINGER_SWAY * (0.5 + 0.5 * place as f32))
-                    };
-                    singer_gain[oscillator] = gain(0);
-                    singer_step[oscillator] = (gain(1) - singer_gain[oscillator]) / played;
-                }
-                let count = voice.count;
-                // S6e: each singer's side (+1 left, −1 right, 0 the middle).
-                let signs: [f32; MAX_PARTIALS] =
-                    std::array::from_fn(|singer| 2.0 * voice.lean[singer] - 1.0);
-                for frame in offset..frames {
-                    let mut sum = 0.0;
-                    let mut difference = 0.0;
-                    for oscillator in 0..count {
-                        let phase = phases[oscillator];
-                        let increment = increments[oscillator];
-                        let wave = singer_gain[oscillator] * saw(phase, increment);
-                        sum += wave;
-                        difference += signs[oscillator] * wave;
-                        singer_gain[oscillator] += singer_step[oscillator];
-                        let next = phase + increment;
-                        phases[oscillator] = if next >= 1.0 { next - 1.0 } else { next };
-                    }
-                    if wide {
-                        side[frame] =
-                            gains[0] * voice.side_filter.band(&bands[0], difference * voice.norm);
-                    }
-                    let mut x = sum * scale;
-                    let mut out = 0.0;
-                    if breath > 0.0 {
-                        let noise = voice
-                            .color
-                            .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
-                        x += breath * noise;
-                        out += BREATH_HIGH_SHARE
-                            * breath
-                            * voice.noise_filter.band(&breath_band, noise);
-                    }
-                    for band in 0..3 {
-                        out += gains[band] * voice.filters[band].band(&bands[band], x);
-                    }
-                    if chest > 0.0 {
-                        voice.last = flush(voice.last + chest_pole * (x - voice.last));
-                        out += chest * voice.last;
-                    }
-                    buffer[frame] = out;
-                }
+            engine @ Engine::Formant { .. } => {
+                self.formant_block(
+                    &mut voice,
+                    engine,
+                    start,
+                    frames,
+                    offset,
+                    first,
+                    fraction,
+                    span,
+                    ends,
+                    times,
+                    &values,
+                    &mut buffer,
+                    &mut side,
+                    wide,
+                );
             }
             Engine::Fm {
                 strike,
@@ -2481,6 +2380,167 @@ impl Synth {
             voice.active = false;
         }
         self.voices[slot] = voice;
+    }
+
+    /// Draw one formant block separately to keep the other render paths small.
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn formant_block(
+        &self,
+        voice: &mut Voice,
+        engine: &Engine,
+        start: u64,
+        frames: usize,
+        offset: usize,
+        first: u64,
+        fraction: f64,
+        span: f64,
+        ends: [u64; 2],
+        times: [f64; 2],
+        values: &LayerBlock,
+        buffer: &mut [f32],
+        side: &mut [f32],
+        wide: bool,
+    ) {
+        let Engine::Formant {
+            bands,
+            gains,
+            from,
+            to,
+            vowel_cycles,
+            breath,
+            breath_band,
+            onset_breath,
+            chest,
+            release_breath,
+            ..
+        } = engine
+        else {
+            unreachable!("formant block requires a formant voice");
+        };
+        let onset_breath = *onset_breath;
+        let chest = *chest;
+        // S6f: as a note dies the tone gives way to breath (the
+        // breath grows to `1 + release_breath` times, the tone sinks
+        // to a quarter, as the release ends).
+        let fading = if voice.envelope.stage == Stage::Release && *release_breath > 0.0 {
+            (1.0 - voice.envelope.level).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let dying = fading * *release_breath;
+        let scale = voice.norm * (1.0 - RELEASE_TONE_SINK * fading);
+        let chest_pole = (1.0 - libm::exp(-TAU * CHEST_HZ / SAMPLE_RATE_HZ)) as f32;
+        // The vowel's place at the block's middle: a raised cosine
+        // over the loop position, so it closes at the seam.
+        let bands = if *vowel_cycles > 0 && from != to {
+            let middle = start + (offset + frames) as u64 / 2;
+            let turn = cycle_fraction(*vowel_cycles, middle, self.length) + voice.vowel_phase;
+            formant_bands(formants_between(
+                *from,
+                *to,
+                0.5 - 0.5 * libm::cos(TAU * turn),
+            ))
+        } else {
+            *bands
+        };
+        // S6d: more breath at the onset, dying away.
+        let since = 0.5 * (times[0] + times[1]);
+        let breath = *breath
+            * (1.0
+                + (onset_breath * libm::exp(-since / (ONSET_BREATH_S * SAMPLE_RATE_HZ)) as f32)
+                    .max(dying));
+        let breath_band = *breath_band;
+        let mut phases = [0.0_f32; MAX_PARTIALS];
+        let mut increments = [0.0_f32; MAX_PARTIALS];
+        let mut singer_gain = [0.0_f32; MAX_PARTIALS];
+        let mut singer_step = [0.0_f32; MAX_PARTIALS];
+        let played = (frames - offset) as f32;
+        for oscillator in 0..voice.count {
+            let (mut phase, mut advance) =
+                self.phase_span(voice, oscillator, first, fraction, span, values.shape);
+            let (from, to) = self.extra_phase(voice, oscillator, ends, times);
+            phase += from;
+            advance += to - from;
+            phases[oscillator] = (phase - libm::floor(phase)) as f32;
+            increments[oscillator] = (advance / span) as f32;
+            // Each singer comes in after its entry and sways slowly.
+            let sway = self.controls.chorus[(oscillator + 5) % MAX_PARTIALS];
+            let gain = |side: usize| {
+                let entered = ((times[side] - voice.entry[oscillator]) / SINGER_RAMP_SAMPLES)
+                    .clamp(0.0, 1.0) as f32;
+                let place = if side == 0 {
+                    sway[0] + (sway[1] - sway[0]) * fraction
+                } else {
+                    sway[1]
+                };
+                entered * (1.0 - SINGER_SWAY * (0.5 + 0.5 * place as f32))
+            };
+            singer_gain[oscillator] = gain(0);
+            singer_step[oscillator] = (gain(1) - singer_gain[oscillator]) / played;
+        }
+        let groups: [usize; MAX_PARTIALS / 4] =
+            std::array::from_fn(|i| voice.count.saturating_sub(i * 4).min(4));
+        let phase_groups = phases.as_chunks_mut::<4>().0;
+        let increment_groups = increments.as_chunks::<4>().0;
+        let gain_groups = singer_gain.as_chunks_mut::<4>().0;
+        let step_groups = singer_step.as_chunks::<4>().0;
+        let signs = voice.lean.map(|lean| 2.0 * lean - 1.0);
+        let sign_groups = signs.as_chunks::<4>().0;
+        let [f0, f1, f2] = voice.filters;
+        let mut band_bank = BandBank::new(
+            [bands[0], bands[1], bands[2], bands[0]],
+            [f0, f1, f2, voice.side_filter],
+        );
+        for frame in offset..frames {
+            let mut sum = 0.0;
+            let mut difference = 0.0;
+            for group in 0..voice.count.div_ceil(4) {
+                let phase = &mut phase_groups[group];
+                let step = &increment_groups[group];
+                let gain = &mut gain_groups[group];
+                let gains_step = &step_groups[group];
+                let sign = &sign_groups[group];
+                let wave = formant_saws(*phase, *step);
+                let wave: [f32; 4] = std::array::from_fn(|i| gain[i] * wave[i]);
+                // Keep the original left-to-right floating-point sums.
+                for i in 0..groups[group] {
+                    sum += wave[i];
+                    difference += sign[i] * wave[i];
+                }
+                *gain = std::array::from_fn(|i| gain[i] + gains_step[i]);
+                *phase = std::array::from_fn(|i| {
+                    let next = phase[i] + step[i];
+                    if next >= 1.0 { next - 1.0 } else { next }
+                });
+            }
+            let mut x = sum * scale;
+            let mut out = 0.0;
+            if breath > 0.0 {
+                let noise = voice
+                    .color
+                    .tick(NoiseColor::Pink, voice.rng.next_signed_f32());
+                x += breath * noise;
+                out += BREATH_HIGH_SHARE * breath * voice.noise_filter.band(&breath_band, noise);
+            }
+            let filtered = band_bank.band([x, x, x, difference * voice.norm]);
+            if wide {
+                side[frame] = gains[0] * filtered[3];
+            }
+            out += gains[0] * filtered[0];
+            out += gains[1] * filtered[1];
+            out += gains[2] * filtered[2];
+            if chest > 0.0 {
+                voice.last = flush(voice.last + chest_pole * (x - voice.last));
+                out += chest * voice.last;
+            }
+            buffer[frame] = out;
+        }
+        let [f0, f1, f2, side_filter] = band_bank.states();
+        voice.filters = [f0, f1, f2];
+        if wide {
+            voice.side_filter = side_filter;
+        }
     }
 
     /// S6h: an FM piano's block (its oscillators' phases, then
@@ -2819,6 +2879,34 @@ fn blep(t: f32, dt: f32) -> f32 {
 #[inline]
 fn saw(t: f32, dt: f32) -> f32 {
     2.0 * t - 1.0 - blep(t, dt)
+}
+
+/// Evaluate four independent formant oscillators. The divisions are needed
+/// only when a phase is near a wrap. Each corrected lane uses the same
+/// arithmetic as `blep`.
+#[inline]
+fn formant_saws(phase: [f32; 4], step: [f32; 4]) -> [f32; 4] {
+    let naive = phase.map(|p| 2.0 * p - 1.0);
+    let lower: [bool; 4] = std::array::from_fn(|i| phase[i] < step[i]);
+    let upper: [bool; 4] = std::array::from_fn(|i| phase[i] > 1.0 - step[i]);
+    if lower.into_iter().zip(upper).all(|(l, u)| !(l | u)) {
+        return naive;
+    }
+    let x: [f32; 4] = std::array::from_fn(|i| {
+        let numerator = if lower[i] { phase[i] } else { phase[i] - 1.0 };
+        numerator / step[i]
+    });
+    std::array::from_fn(|i| {
+        let x = x[i];
+        let correction = if lower[i] {
+            x + x - x * x - 1.0
+        } else if upper[i] {
+            x * x + x + x + 1.0
+        } else {
+            0.0
+        };
+        naive[i] - correction
+    })
 }
 
 /// A band-limited square at phase `t`.

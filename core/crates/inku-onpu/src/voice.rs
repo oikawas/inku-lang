@@ -1800,15 +1800,13 @@ impl Envelope {
 
     #[inline]
     pub fn step(&mut self) -> f32 {
-        let level = if self.curved && self.stage == Stage::Attack {
-            self.level * self.level
-        } else if self.curved_release && self.stage == Stage::Release {
-            self.release_start * self.level * self.level
-        } else {
-            self.level
-        };
-        match self.stage {
+        let level = match self.stage {
             Stage::Attack => {
+                let level = if self.curved {
+                    self.level * self.level
+                } else {
+                    self.level
+                };
                 self.level += self.attack_step;
                 if self.level >= 1.0 {
                     self.level = 1.0;
@@ -1818,8 +1816,10 @@ impl Envelope {
                         Stage::Sustain
                     };
                 }
+                level
             }
             Stage::Decay => {
+                let level = self.level;
                 let excess = (self.level - self.sustain) * self.decay_factor;
                 if excess < 1e-6 {
                     self.level = self.sustain;
@@ -1831,16 +1831,23 @@ impl Envelope {
                 } else {
                     self.level = self.sustain + excess;
                 }
+                level
             }
-            Stage::Sustain | Stage::Done => {}
+            Stage::Sustain | Stage::Done => self.level,
             Stage::Release => {
+                let level = if self.curved_release {
+                    self.release_start * self.level * self.level
+                } else {
+                    self.level
+                };
                 self.level -= self.release_step;
                 if self.level <= 0.0 {
                     self.level = 0.0;
                     self.stage = Stage::Done;
                 }
+                level
             }
-        }
+        };
         level
     }
 }

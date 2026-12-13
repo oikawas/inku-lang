@@ -131,6 +131,50 @@ impl Svf {
     }
 }
 
+/// Four independent band filters with their states laid out by operation,
+/// so the compiler can evaluate the lanes together without reordering sums.
+pub(crate) struct BandBank {
+    a1: [f32; 4],
+    a2: [f32; 4],
+    a3: [f32; 4],
+    k: [f32; 4],
+    ic1: [f32; 4],
+    ic2: [f32; 4],
+}
+
+impl BandBank {
+    #[inline]
+    pub(crate) fn new(coefficients: [SvfCoefficients; 4], states: [Svf; 4]) -> Self {
+        Self {
+            a1: coefficients.map(|c| c.a1),
+            a2: coefficients.map(|c| c.a2),
+            a3: coefficients.map(|c| c.a3),
+            k: coefficients.map(|c| c.k),
+            ic1: states.map(|s| s.ic1),
+            ic2: states.map(|s| s.ic2),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn band(&mut self, input: [f32; 4]) -> [f32; 4] {
+        let v3: [f32; 4] = std::array::from_fn(|i| input[i] - self.ic2[i]);
+        let v1: [f32; 4] = std::array::from_fn(|i| self.a1[i] * self.ic1[i] + self.a2[i] * v3[i]);
+        let v2: [f32; 4] =
+            std::array::from_fn(|i| self.ic2[i] + self.a2[i] * self.ic1[i] + self.a3[i] * v3[i]);
+        self.ic1 = std::array::from_fn(|i| flush(2.0 * v1[i] - self.ic1[i]));
+        self.ic2 = std::array::from_fn(|i| flush(2.0 * v2[i] - self.ic2[i]));
+        std::array::from_fn(|i| self.k[i] * v1[i])
+    }
+
+    #[inline]
+    pub(crate) fn states(&self) -> [Svf; 4] {
+        std::array::from_fn(|i| Svf {
+            ic1: self.ic1[i],
+            ic2: self.ic2[i],
+        })
+    }
+}
+
 /// The colour of a noise: pink falls 3 dB an octave, brown 6 dB (white
 /// noise is not offered: it tires the ear, S5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1080,8 +1080,14 @@ pub fn onpu_from_material(
     }
     let harmony_detail = match (side, &progression) {
         (Some(scope), Some(progression)) => {
-            let done =
-                harmony::harmonize(&context, &mut layers, progression, scope, &mapping.harmony);
+            let done = harmony::harmonize(
+                &context,
+                &mut layers,
+                progression,
+                scope,
+                &mapping.harmony,
+                scale.harmony == "stacked",
+            );
             let roots = |chords: &[harmony::Chord]| {
                 chords
                     .iter()
@@ -1097,7 +1103,7 @@ pub fn onpu_from_material(
                     .join("-")
             };
             format!(
-                "strength={};side=chords;scope={};progression={};chord_bars={};colors={};progression_b={};colors_b={};section_b={}-{};rotated_b={};snapped={};divided={};tuned={}",
+                "strength={};side=chords;scope={};progression={};chord_bars={};colors={};progression_b={};colors_b={};section_b={}-{};rotated_b={};snapped={};divided={};tuned={};unisons={}",
                 strength.milli,
                 if scope == harmony::Scope::Full {
                     "full"
@@ -1115,6 +1121,7 @@ pub fn onpu_from_material(
                 done.snapped,
                 done.divided,
                 done.tuned,
+                done.unisons,
             )
         }
         _ => format!("strength={};side=modes", strength.milli),

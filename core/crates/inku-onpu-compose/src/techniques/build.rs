@@ -204,9 +204,11 @@ pub fn pedal_chords(context: &RuleContext, base: &MotifBase, harmony: &str) -> V
     let chord_bars = period_bars / chords;
     let span = (chord_bars * context.bar_samples()) as f64;
     let low = base.center - context.degrees;
+    let bass_max = low - context.degrees + roots.iter().copied().max().unwrap_or(0);
     let velocity = f64::from(base.intensity_milli) * 0.35;
     let mut notes = Vec::new();
     let mut bass = Vec::new();
+    let mut previous = None;
     for (index, root) in roots.iter().enumerate() {
         let note = |degree, detune, velocity| Note {
             at: index as f64 * span,
@@ -217,7 +219,11 @@ pub fn pedal_chords(context: &RuleContext, base: &MotifBase, harmony: &str) -> V
             mark: None,
         };
         if harmony == "stacked" {
-            notes.extend([0, 2, 4].map(|step| note(low + root + step, 0, velocity)));
+            let triad = [0, 2, 4].map(|step| low + root + step);
+            let voiced =
+                crate::harmony::voice_triad(context, triad, previous.unwrap_or(triad), bass_max);
+            notes.extend(voiced.map(|degree| note(degree, 0, velocity)));
+            previous = Some(voiced);
         } else {
             notes.push(note(low, 0, velocity));
             notes.push(note(low + root, 1000, velocity));

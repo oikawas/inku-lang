@@ -7,6 +7,8 @@
 //! key instead of gliding. A weaker work keeps its modes and their
 //! dissonance.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use inku_onpu::{Event, Layer, LayerRole, MAX_EVENTS};
 use inku_score::math::DetFloat;
 
@@ -15,6 +17,7 @@ use crate::material::OnpuMaterial;
 use crate::rules::RuleContext;
 use crate::select::pick_weighted;
 use crate::tables::{HarmonyTable, HarmonyTerm, ScaleEntry};
+use crate::techniques::build::{LOW_STRINGS_VOICE, STRINGS_VOICE};
 
 /// The strength toward harmony and its four values, each 0 to 1000.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,6 +171,7 @@ pub struct Chord {
     pub root: i32,
     pub color: String,
     pub tones: Vec<i32>,
+    triad: [i32; 3],
 }
 
 /// A chord over a half-open range of bars in the loop.
@@ -378,6 +382,7 @@ pub fn progression(
             root,
             color: color.name.clone(),
             tones: classes,
+            triad: std::array::from_fn(|index| root + color.steps[index]),
         });
     }
     let section_b = [38, 72].map(|percent| {
@@ -446,6 +451,8 @@ pub struct Harmonized {
     pub divided: usize,
     /// Layers whose voice took its whole-number-ratio twin.
     pub tuned: usize,
+    /// Simultaneous unisons separated within one layer.
+    pub unisons: usize,
 }
 
 /// The rules whose notes [`harmonize`] never divides at a chord change: a
@@ -453,6 +460,133 @@ pub struct Harmonized {
 /// df08241b at 84 and 120 s). The ground and the procedural layers are not
 /// laid over the chords at all.
 pub const UNDIVIDED_RULES: [&str; 1] = ["tech.braam"];
+
+/// The inversion and octave that minimize upper-voice travel above the bass.
+pub(crate) fn voice_triad(
+    context: &RuleContext,
+    chord: [i32; 3],
+    previous: [i32; 3],
+    bass_max: i32,
+) -> [i32; 3] {
+    let octave = context.degrees.max(1);
+    (0..3)
+        .flat_map(|inversion| {
+            let notes: [i32; 3] = std::array::from_fn(|voice| {
+                let index = voice + inversion;
+                chord[index % 3] + (index / 3) as i32 * octave
+            });
+            let mut distances: [i64; 3] = std::array::from_fn(|voice| {
+                context.cents_x100(previous[voice]) - context.cents_x100(notes[voice])
+            });
+            distances.sort_unstable();
+            // The median of the three pitch displacements minimizes their
+            // sum of absolute distances. Try the adjacent whole octaves.
+            let middle = distances[1].div_euclid(120_000) as i32;
+            let floor = (bass_max - notes[0]).div_euclid(octave) + 1;
+            [middle.max(floor), (middle + 1).max(floor)]
+                .map(|shift| notes.map(|degree| degree + shift * octave))
+        })
+        .min_by_key(|voiced| {
+            let movement: u64 = voiced
+                .iter()
+                .zip(previous)
+                .map(|(&next, prev)| context.cents_x100(next).abs_diff(context.cents_x100(prev)))
+                .sum();
+            (movement, *voiced)
+        })
+        .unwrap_or(chord)
+}
+
+fn harmonizable(layer: &Layer) -> bool {
+    // The ground, the shō's clusters, and the glides keep their own shapes.
+    layer.origin.instruction_index.is_some()
+        && layer.procedural.is_none()
+        && !matches!(layer.role, LayerRole::Shepard | LayerRole::Rest)
+        && !layer.events.is_empty()
+        && layer.origin.rule != "motif.gliss"
+        && !layer.voice_id.starts_with("noise.")
+}
+
+fn voice_and_separate(
+    context: &RuleContext,
+    progression: &Progression,
+    layer: &mut Layer,
+    bass_max: Option<i32>,
+) -> (usize, bool) {
+    let octave = context.degrees.max(1);
+    let floor = bass_max.map_or(i32::from(i16::MIN), |bass| bass + 1);
+    let mut previous = None;
+    let mut changes = false;
+    let mut unisons = 0;
+    for group in layer.events.chunk_by_mut(|left, right| left.at == right.at) {
+        if let (Some(bass), [first, second, third]) = (bass_max, &mut *group) {
+            let chord = progression.chord_for_note(context, first.at, first.at + first.dur);
+            let mut original = [first.degree, second.degree, third.degree].map(i32::from);
+            original.sort_unstable();
+            let voiced = voice_triad(context, chord.triad, previous.unwrap_or(original), bass);
+            for (note, degree) in group.iter_mut().zip(voiced) {
+                changes |= i32::from(note.degree) != degree;
+                note.degree = degree as i16;
+            }
+            previous = Some(voiced);
+            continue;
+        }
+        for note in &mut *group {
+            let degree = i32::from(note.degree);
+            if degree < floor {
+                note.degree = (degree + (floor - degree + octave - 1) / octave * octave) as i16;
+                changes = true;
+            }
+        }
+        if group.len() < 2 || group.windows(2).all(|pair| pair[0].degree < pair[1].degree) {
+            continue;
+        }
+        let mut occupied: BTreeSet<_> = group.iter().map(|note| i32::from(note.degree)).collect();
+        let mut seen = BTreeSet::new();
+        for note in group {
+            let degree = i32::from(note.degree);
+            if seen.insert(degree) {
+                continue;
+            }
+            let chord = progression.chord_for_note(context, note.at, note.at + note.dur);
+            let unavailable = &occupied;
+            let nearest = chord
+                .tones
+                .iter()
+                .flat_map(|&class| {
+                    let center = context.nearest_of_class(degree, class);
+                    [-octave, octave].into_iter().filter_map(move |step| {
+                        let mut candidate = center;
+                        if step > 0 && candidate < floor {
+                            candidate += (floor - candidate + octave - 1) / octave * octave;
+                        }
+                        while (floor..=i32::from(i16::MAX)).contains(&candidate) {
+                            if !unavailable.contains(&candidate) {
+                                return Some(candidate);
+                            }
+                            candidate += step;
+                        }
+                        None
+                    })
+                })
+                .min_by_key(|&candidate| {
+                    (
+                        context
+                            .cents_x100(candidate)
+                            .abs_diff(context.cents_x100(degree)),
+                        candidate,
+                    )
+                });
+            if let Some(nearest) = nearest {
+                note.degree = nearest as i16;
+                occupied.insert(nearest);
+                changes = true;
+                unisons += 1;
+            }
+        }
+    }
+    (unisons, changes)
+}
 
 /// Lays the layers over the progression (S6c). The ground, the procedural
 /// layers (Shepard, grains, noise), rests and glides (`motif.gliss`) keep
@@ -480,6 +614,7 @@ pub fn harmonize(
     progression: &Progression,
     scope: Scope,
     table: &HarmonyTable,
+    stacked: bool,
 ) -> Harmonized {
     let mut done = Harmonized::default();
     let beat = context.beat_samples.max(1);
@@ -502,15 +637,7 @@ pub fn harmonize(
             layer.voice_id.clone_from(tuned);
             done.tuned += 1;
         }
-        // S6f: the shō's clusters keep their own fall.
-        if layer.origin.instruction_index.is_none()
-            || layer.procedural.is_some()
-            || layer.role == LayerRole::Shepard
-            || layer.role == LayerRole::Rest
-            || layer.events.is_empty()
-            || layer.origin.rule == "motif.gliss"
-            || layer.voice_id.starts_with("noise.")
-        {
+        if !harmonizable(layer) {
             continue;
         }
         let held_part = matches!(layer.role, LayerRole::Texture | LayerRole::Vocal);
@@ -598,6 +725,37 @@ pub fn harmonize(
         if changed {
             events.sort_by_key(|event| (event.at, event.degree, event.detune_cents_x100));
             layer.events = events;
+            layer.cycles_per_loop = 1;
+        }
+    }
+    let mut bass_by_instruction = BTreeMap::<_, i32>::new();
+    if stacked {
+        for layer in layers.iter().filter(|layer| {
+            layer.origin.rule == "tech.pedal_chords" && layer.voice_id == LOW_STRINGS_VOICE
+        }) {
+            if let Some(degree) = layer.events.iter().map(|note| i32::from(note.degree)).max() {
+                let highest = bass_by_instruction
+                    .entry(layer.origin.instruction_index)
+                    .or_insert(degree);
+                *highest = (*highest).max(degree);
+            }
+        }
+    }
+    for layer in layers.iter_mut().filter(|layer| harmonizable(layer)) {
+        let bass_max =
+            if layer.origin.rule == "tech.pedal_chords" && layer.voice_id == STRINGS_VOICE {
+                bass_by_instruction
+                    .get(&layer.origin.instruction_index)
+                    .copied()
+            } else {
+                None
+            };
+        let (unisons, changed) = voice_and_separate(context, progression, layer, bass_max);
+        done.unisons += unisons;
+        if changed {
+            layer
+                .events
+                .sort_by_key(|event| (event.at, event.degree, event.detune_cents_x100));
             layer.cycles_per_loop = 1;
         }
     }

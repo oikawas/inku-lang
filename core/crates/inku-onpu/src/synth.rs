@@ -2791,6 +2791,7 @@ impl Synth {
     }
 
     fn render_shepard_layers(&mut self, start: u64, frames: usize) {
+        const PAN_DEPTH: f64 = 0.35;
         let length = self.length;
         let inverse = 1.0 / frames as f32;
         for (index, layer) in self.layers.iter().enumerate() {
@@ -2803,6 +2804,9 @@ impl Synth {
             }
             let buffer = &mut self.buffer[..frames];
             buffer.fill(0.0);
+            let side = &mut self.side[..frames];
+            side.fill(0.0);
+            let norm = shepard.norm / (1.0 + PAN_DEPTH);
             let travel = shepard.cycles as f64 * frames as f64 / length as f64;
             let u = cycle_fraction(shepard.cycles, start, length);
             let end = start + frames as u64;
@@ -2859,10 +2863,17 @@ impl Synth {
                 let mut y1 = libm::sin(TAU * phase) as f32;
                 let mut y0 = libm::sin(TAU * phase - omega) as f32;
                 let coefficient = (2.0 * libm::cos(omega)) as f32;
-                let a0 = (w0 * shepard.norm) as f32;
-                let step = ((w1 - w0) * shepard.norm) as f32 * inverse;
-                for (frame, sample) in buffer.iter_mut().enumerate() {
-                    *sample += (a0 + step * frame as f32) * y1;
+                let [pan0, pan1] = [x0, x1].map(|x| PAN_DEPTH * libm::cos(0.5 * TAU * x));
+                let a0 = (w0 * norm) as f32;
+                let step = ((w1 - w0) * norm) as f32 * inverse;
+                let side0 = (w0 * pan0 * norm) as f32;
+                let side_step = ((w1 * pan1 - w0 * pan0) * norm) as f32 * inverse;
+                // Interpolate the weighted pan, so each channel stays
+                // within the unpanned amplitude bound at both endpoints.
+                for (frame, (sample, lean)) in buffer.iter_mut().zip(side.iter_mut()).enumerate() {
+                    let frame = frame as f32;
+                    *sample += (a0 + step * frame) * y1;
+                    *lean += (side0 + side_step * frame) * y1;
                     let next = coefficient * y1 - y0;
                     y0 = y1;
                     y1 = next;
@@ -2870,10 +2881,10 @@ impl Synth {
             }
             let [[left0, right0], [left1, right1]] = values.gain;
             let send = layer.send;
-            for (frame, sample) in buffer.iter().enumerate() {
+            for (frame, (&sample, &lean)) in buffer.iter().zip(side.iter()).enumerate() {
                 let t = frame as f32 * inverse;
-                let left = sample * (left0 + (left1 - left0) * t);
-                let right = sample * (right0 + (right1 - right0) * t);
+                let left = (sample - lean) * (left0 + (left1 - left0) * t);
+                let right = (sample + lean) * (right0 + (right1 - right0) * t);
                 self.dry[0][frame] += left;
                 self.dry[1][frame] += right;
                 self.wet[0][frame] += left * send;

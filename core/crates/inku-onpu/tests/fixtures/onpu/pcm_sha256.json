@@ -72,11 +72,11 @@
  {
   "name": "all_voices",
   "frames": 1152000,
-  "sha256": "8a5cfefb9b2f822aeb484a0a9aa28e223316bb39232c5f63d32043b464620689"
+  "sha256": "ff1ea61e51d46196afe7ef02386ca96f0944b0e2202bb62482b2ea10c6b6d1b7"
  },
  {
   "name": "worst_48",
   "frames": 96000,
-  "sha256": "956ad0c7cc139532af5719b5b99c284b476b99ae1707709dce5a42b75858dd72"
+  "sha256": "b83ca2c2e885a0850df6494e155a4f2b0e699aec31ea5522b8b59a063cb13436"
  }
 ]

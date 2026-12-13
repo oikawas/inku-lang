@@ -4,6 +4,10 @@
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
 export const INKU_ICON_SHAPES = {
+	"btn-onpu-play": '<path d="M2.4 5.5l5.2 3.5-5.2 3.5Z" fill="currentColor" /><path d="M11.3 11.2V3.2l2.3.9" stroke-width="1.35" /><circle cx="10.2" cy="11.9" r="1.45" fill="currentColor" stroke="none" />',
+	"btn-onpu-pause": '<rect x="3.8" y="2.3" width="2.9" height="11.4" rx="0.9" fill="currentColor" stroke="none" /><rect x="9.3" y="2.3" width="2.9" height="11.4" rx="0.9" fill="currentColor" stroke="none" />',
+	"btn-onpu-forward-10": '<path d="M2.6 3.1L7.5 8.0 2.6 12.9Z" fill="currentColor" /><path d="M8.5 3.1L13.4 8.0 8.5 12.9Z" fill="currentColor" />',
+	"btn-onpu-last-10": '<path d="M3.4 3.5L9.6 8.0 3.4 12.5Z" fill="currentColor" /><path d="M12.4 3.2v9.6" stroke-width="1.7" />',
 	"tab-describe": "<path d=\"M3 3.2h6.5M3 5.8h4.8M3 8.4h3.2\" /><path d=\"M11.6 6.2l1.4 1.4-4.7 4.7-2.1.6.6-2.1Z\" />",
 	"tab-image": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M3 11.2l2.9-2.9 2.2 2.2 1.8-1.8 3.1 2.5\" /><circle cx=\"5.6\" cy=\"5.9\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\" />",
 	"tab-batch": "<rect x=\"3\" y=\"3\" width=\"7.4\" height=\"8\" rx=\"1.2\" /><path d=\"M5.1 5.6h3.2M5.1 7.8h2.2\" /><path d=\"M10.4 5h1.6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-1\" />",

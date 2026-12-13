@@ -378,7 +378,7 @@ On the Web, choose “Onpu (looping WAV)” in a saved work's export menu to sav
   - `Could not load the Onpu. Press again.`: press `Listen` again.
   - `The Onpu was interrupted. Press Listen again.`: press `Listen` again.
   - `This browser cannot play sound.`: open it in a browser that can play sound.
-- In developer mode, `−10s` jumps to 10 seconds before the seam, and `+10s` advances 10 seconds from the current position. The current and total loop time stay visible while paused.
+- In developer mode, use the “10 seconds before the seam” icon to jump near the end of the loop, or the “Advance 10 seconds” icon to move forward from the current position. The current and total loop time stay visible while paused.
 
 ## 8. Refine
 

@@ -34,7 +34,7 @@ test('L-1: one button offers Listen, Pause and Resume', () => {
 	assert.match(BUTTON, /if \(playing\) player\.pause\(\)/);
 	assert.match(BUTTON, /if \(paused\) player\.resume\(\)/);
 	assert.match(markup, /disabled=\{!loading && !playing && \(!workId \|\| !!blockedReason\)\}/);
-	assert.match(markup, /\{:else if playing\}\s*<path class="listen-pause-mark"/);
+	assert.match(markup, /<InkuIcon name=\{loading \|\| playing \? 'btn-onpu-pause' : 'btn-onpu-play'\} \/>/);
 });
 
 test('L-2: first on the right corner row, before the 3D switch', () => {
@@ -79,8 +79,8 @@ test('L-5: the keyboard presses it and the screen reader hears it', () => {
 	assert.match(BUTTON, /\.canvas-listen-btn:focus-visible/);
 	assert.match(BUTTON, /canSeek = \$derived\(developerMode && \(playing \|\| paused\)\)/);
 	const developer = markup.slice(markup.indexOf('{#if canSeek}'), markup.indexOf('<span class="listen-live"'));
-	assert.match(developer, /player\.skipToSeam\(\)/);
-	assert.match(developer, /player\.skipForward\(\)/);
+	assert.match(developer, /<Tooltip[^>]+text=\{t\(\)\.onpuSeekBeforeSeam\}>\s*<button[^]*?aria-label=\{t\(\)\.onpuSeekBeforeSeam\}[^]*?player\.skipToSeam\(\)[^]*?<InkuIcon name="btn-onpu-last-10"/);
+	assert.match(developer, /<Tooltip[^>]+text=\{t\(\)\.onpuSeekForward\}>\s*<button[^]*?aria-label=\{t\(\)\.onpuSeekForward\}[^]*?player\.skipForward\(\)[^]*?<InkuIcon name="btn-onpu-forward-10"/);
 	assert.match(developer, /class="canvas-listen-position"[^>]*>\{formatOnpuPosition/);
 });
 

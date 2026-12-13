@@ -4,6 +4,7 @@
 	import { onDestroy } from 'svelte';
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n/index.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 	import { ONPU_WEB_BUILD } from './build.generated';
@@ -126,15 +127,7 @@
 				<circle cx="17" cy="17" r="16" stroke-dasharray="{RIM * loopFraction} {RIM}" />
 			</svg>
 		{/if}
-		<svg class="listen-mark" viewBox="0 0 24 24" aria-hidden="true">
-			{#if loading}
-				<rect x="7" y="7" width="10" height="10" rx="1.5" />
-			{:else if playing}
-				<path class="listen-pause-mark" d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z" />
-			{:else}
-				<path d="M8.5 6.2v11.6L18 12z" />
-			{/if}
-		</svg>
+		<InkuIcon name={loading || playing ? 'btn-onpu-pause' : 'btn-onpu-play'} />
 	</button>
 </Tooltip>
 {#if canSeek}
@@ -147,7 +140,9 @@
 				event.stopPropagation();
 				player.skipToSeam();
 			}}
-		>−10s</button>
+		>
+			<InkuIcon name="btn-onpu-last-10" />
+		</button>
 	</Tooltip>
 	<Tooltip placement="top-left" text={t().onpuSeekForward}>
 		<button
@@ -158,7 +153,9 @@
 				event.stopPropagation();
 				player.skipForward();
 			}}
-		>+10s</button>
+		>
+			<InkuIcon name="btn-onpu-forward-10" />
+		</button>
 	</Tooltip>
 	<span class="canvas-listen-position">{formatOnpuPosition(loopFraction ?? 0, snapshot.cycleLength)}</span>
 {/if}
@@ -208,14 +205,8 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
-	.canvas-listen-btn.failed .listen-mark {
+	.canvas-listen-btn.failed :global(.inku-icon) {
 		opacity: 0.6;
-	}
-	.listen-mark {
-		width: 18px;
-		height: 18px;
-		fill: currentColor;
-		stroke: none;
 	}
 	.listen-rim {
 		position: absolute;
@@ -227,11 +218,6 @@
 		stroke: var(--accent);
 		stroke-width: 1.6;
 		pointer-events: none;
-	}
-	.canvas-listen-seam-btn {
-		font-family: inherit;
-		font-size: var(--ui-font-size-11, 11px);
-		font-weight: 600;
 	}
 	.listen-live {
 		position: absolute;

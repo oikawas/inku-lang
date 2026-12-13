@@ -50,10 +50,10 @@ class OnpuJniTest {
 
     @Test
     fun savedWorkFixturesMatchOnpuAndPcm() {
-        assertEquals("1", app.inku.mobile.render.NativeRenderBridge.onpuEngineVersion())
         val root = File("../../core/crates")
         val works = root.resolve("inku-onpu-compose/tests/fixtures/works")
         val onpu = root.resolve("inku-onpu/tests/fixtures/onpu")
+        val engineVersion = app.inku.mobile.render.NativeRenderBridge.onpuEngineVersion()
         val goldens = JSONArray(onpu.resolve("pcm_sha256.json").readText())
         val cases = works.listFiles()!!.filter { it.extension == "json" }.sortedBy { it.name }
         assertEquals(12, cases.size)
@@ -62,6 +62,7 @@ class OnpuJniTest {
             val expected = onpu.resolve("$name.json").readBytes().let {
                 if (it.last() == 10.toByte()) it.copyOf(it.size - 1) else it
             }
+            assertEquals("$name engine version", JSONObject(expected.decodeToString()).getInt("engine_version").toString(), engineVersion)
             assertArrayEquals(name, expected, NativePipelineBridge.onpuFromWork(file.readBytes()))
             val golden = (0 until goldens.length()).map { goldens.getJSONObject(it) }
                 .first { it.getString("name") == name }

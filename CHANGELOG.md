@@ -10,6 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Onpu: works on the harmony side switch to a different chord progression in the middle and return to the opening progression at the end. The sound engine advances from 6 to 7 because the composition changes.
 - Onpu: the upper strings move less between held chords and stay above the bass strings. Harmonization places simultaneous unisons within one part on different chord tones.
+- Onpu: the men's voices enter slightly behind the choir or solo voice, and vocal brightness varies slowly.
 
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 

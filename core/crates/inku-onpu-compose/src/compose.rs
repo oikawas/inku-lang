@@ -1171,6 +1171,7 @@ pub fn onpu_from_material(
     }
     for layer in &mut layers {
         texture_motion(&context, layer);
+        sequenced_scales::vocal_motion(layer);
     }
     if shaped > 0 {
         diagnostics.push(OnpuDiagnostic {

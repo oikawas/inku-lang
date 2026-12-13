@@ -2,7 +2,7 @@
 //! chosen scale (`tech.sequenced_scales`), layered voices
 //! (`tech.layered_vocal`) and a step up in key (`tech.step_modulation`).
 
-use inku_onpu::{Cycle, LayerRole, TonicShift};
+use inku_onpu::{Cycle, Layer, LayerRole, Motion, MotionShape, MotionTarget, TonicShift};
 
 use crate::form::seam_bars;
 use crate::harmony::Progression;
@@ -155,7 +155,30 @@ pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Ve
             .collect(),
         motion: None,
     };
-    vec![upper, men]
+    let mut parts = vec![upper, men];
+    let stagger = (0.08 * period).min(context.beat_samples as f64);
+    for (order, pattern) in parts.iter_mut().enumerate() {
+        for note in &mut pattern.notes {
+            note.at += order as f64 * stagger;
+            note.dur = note.dur.min(period - note.at);
+        }
+    }
+    parts
+}
+
+/// Give each layer of the choir a slow change of brightness unless the
+/// score has already given it a motion.
+pub(crate) fn vocal_motion(layer: &mut Layer) {
+    if layer.origin.rule == "tech.layered_vocal" && layer.motion.is_none() {
+        layer.motion = Some(Motion {
+            target: MotionTarget::Brightness,
+            shape: MotionShape::Smooth,
+            depth_milli: 220,
+            depth_cents_x100: 0,
+            cycles_per_loop: 2,
+            phase_milli: 0,
+        });
+    }
 }
 
 /// `tech.step_modulation`: once a loop, the tonic rises by the scale's first

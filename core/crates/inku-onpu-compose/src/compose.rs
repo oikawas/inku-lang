@@ -1124,7 +1124,12 @@ pub fn onpu_from_material(
                 done.unisons,
             )
         }
-        _ => format!("strength={};side=modes", strength.milli),
+        _ => {
+            if strength.milli < mapping.harmony.side_milli {
+                harmony::color_modes(&context, &mut layers, scale);
+            }
+            format!("strength={};side=modes", strength.milli)
+        }
     };
     diagnostics.push(OnpuDiagnostic {
         code: "harmony".into(),

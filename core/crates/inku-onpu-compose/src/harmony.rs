@@ -337,26 +337,22 @@ pub fn progression(
         })
         .collect();
     let rotated_b = alternatives.is_empty();
-    let b = if rotated_b {
-        let mut roots = a.clone();
-        roots.rotate_left(1);
-        roots
-    } else {
+    let b = (!rotated_b).then(|| {
         alternatives[pick(
             0,
             context.seed,
             "onpu:harmony.progression.b",
             alternatives.len(),
         )]
-        .clone()
-    };
+    });
+    let b_len = b.map_or(a.len(), Vec::len);
     let bar_seconds = context.bar_samples() as f64 / 48_000.0;
     let chord_bars = (f64::from(table.chord_seconds_milli) / 1000.0 / bar_seconds.max(1e-9))
         .round()
         .clamp(1.0, 4.0) as u64;
     let n = context.degrees.max(1);
-    let mut chords = Vec::with_capacity(a.len() + b.len());
-    for (index, &root) in a.iter().chain(&b).enumerate() {
+    let mut chords = Vec::with_capacity(a.len() + b_len);
+    for (index, &root) in a.iter().chain(b.into_iter().flatten()).enumerate() {
         let allowed: Vec<_> = table
             .colors
             .iter()
@@ -385,6 +381,12 @@ pub fn progression(
             triad: std::array::from_fn(|index| root + color.steps[index]),
         });
     }
+    if rotated_b {
+        // Rotate the chosen chords, carrying their colors along with the roots.
+        let mut rotated = chords.clone();
+        rotated.rotate_left(1);
+        chords.append(&mut rotated);
+    }
     let section_b = [38, 72].map(|percent| {
         (context.bars * percent + 50 * chord_bars) / (100 * chord_bars) * chord_bars
     });
@@ -392,7 +394,7 @@ pub fn progression(
     let mut slots = Vec::new();
     for (start, end, first, size) in [
         (0, b_start, 0, a.len()),
-        (b_start, b_end, a.len(), b.len()),
+        (b_start, b_end, a.len(), b_len),
         (b_end, context.bars, 0, a.len()),
     ] {
         for (index, from_bar) in (start..end).step_by(chord_bars as usize).enumerate() {
@@ -760,4 +762,83 @@ pub fn harmonize(
         }
     }
     done
+}
+
+/// Let the modes have a contrasting middle and their own inflections.
+pub(crate) fn color_modes(context: &RuleContext, layers: &mut [Layer], scale: &ScaleEntry) {
+    let middle = context.length * 38..=context.length * 72;
+    let second = scale.stable_degrees.get(1).copied().map(i32::from);
+    for layer in layers {
+        if layer.origin.rule == "motif.sustain"
+            && let Some(class) = second
+        {
+            let mut changed = false;
+            for note in &mut layer.events {
+                if middle.contains(&(note.at * 100)) {
+                    let degree = context.nearest_of_class(i32::from(note.degree), class);
+                    let moved = i16::try_from(degree).unwrap_or(note.degree);
+                    changed |= moved != note.degree;
+                    note.degree = moved;
+                }
+            }
+            if changed {
+                layer.cycles_per_loop = 1;
+            }
+        }
+        if layer.origin.rule == "motif.gliss"
+            || !matches!(layer.role, LayerRole::Melody | LayerRole::Vocal)
+        {
+            continue;
+        }
+        if let Some(inflections) = &scale.inflections {
+            inflect_notes(context, &mut layer.events, inflections);
+        }
+    }
+}
+
+fn inflect_notes(
+    context: &RuleContext,
+    events: &mut [Event],
+    inflections: &[crate::tables::Inflection],
+) {
+    let Some(last) = events.last() else { return };
+    // For simultaneous notes, read the previous onset, not another note
+    // in the current chord. Use the closest preceding pitch as its voice.
+    let mut previous: Vec<i32> = events
+        .iter()
+        .rev()
+        .take_while(|note| note.at == last.at)
+        .map(|note| i32::from(note.degree))
+        .collect();
+    for group in events.chunk_by_mut(|left, right| left.at == right.at) {
+        for note in &mut *group {
+            let degree = i32::from(note.degree);
+            let class = degree.rem_euclid(context.degrees.max(1));
+            if let Some(inflection) = inflections
+                .iter()
+                .find(|item| i32::from(item.degree) == class)
+            {
+                let prior = previous
+                    .iter()
+                    .copied()
+                    .min_by_key(|&candidate| {
+                        (
+                            context
+                                .cents_x100(candidate)
+                                .abs_diff(context.cents_x100(degree)),
+                            candidate,
+                        )
+                    })
+                    .unwrap_or(degree);
+                let cents = match degree.cmp(&prior) {
+                    std::cmp::Ordering::Less => inflection.range_cents[0],
+                    std::cmp::Ordering::Equal => 0,
+                    std::cmp::Ordering::Greater => inflection.range_cents[1],
+                };
+                note.detune_cents_x100 += cents * 100;
+            }
+        }
+        previous.clear();
+        previous.extend(group.iter().map(|note| i32::from(note.degree)));
+    }
 }

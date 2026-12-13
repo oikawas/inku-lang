@@ -296,16 +296,9 @@ fn every_chord_scale_has_plain_progressions() {
         assert!(plain >= 1, "{}", scale.id);
         let progression = harmony::progression(&context, scale, &mapping.harmony).unwrap();
         if progression.rotated_b {
-            let mut rotated: Vec<_> = progression.a().iter().map(|chord| chord.root).collect();
+            let mut rotated = progression.a().to_vec();
             rotated.rotate_left(1);
-            assert_eq!(
-                rotated,
-                progression
-                    .b()
-                    .iter()
-                    .map(|chord| chord.root)
-                    .collect::<Vec<_>>()
-            );
+            assert_eq!(rotated, progression.b());
         }
         for chord in progression.a().iter().chain(progression.b()) {
             assert!(plain_triad(&context, chord.root), "{}", scale.id);

@@ -199,7 +199,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "4747060360717e8c2c9acf93bab5fafc61250bc8304119d3d52dbd075624f6d3",
+        "7b208db8580f6835c353f2b4b7913f0cff6ea759d636c7e1d6e79345300905c3",
     ),
     (
         "w11",

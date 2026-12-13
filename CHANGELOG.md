@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Onpu: restored the FM piano sound from before the low-register adjustment. The sound engine advances from 4 to 5.
 
+- Onpu: relative note strength within a layer now affects timbre. Plucked strings have more consistent brightness across pitches, bowed strings have more bow noise at the onset, and vowel voices spread wider. Shepard glides move gradually across the stereo field, and membrane pitches fall in finer steps. The output keeps the 3.8 kHz dip and moves the master low-pass setting from 11 to 13 kHz.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

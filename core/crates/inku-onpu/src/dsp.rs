@@ -234,11 +234,10 @@ pub fn sin_cycles(x: f32) -> f32 {
         + t2 * (-1.0 / 6.0 + t2 * (1.0 / 120.0 + t2 * (-1.0 / 5040.0 + t2 * (1.0 / 362_880.0)))))
 }
 
-/// The master low-pass that rounds the highs: critically damped (Q 0.5, no
-/// overshoot: its impulse response is positive, so it never raises a peak),
-/// −3 dB at about 7 kHz (S6b: from 8 kHz, −3 dB at 5 kHz, which left the
-/// sound low-fi).
-pub const MASTER_LOWPASS_HZ: f64 = 11_000.0;
+/// The master low-pass that rounds the highs. At a 48 kHz sample rate the
+/// critically damped response (Q 0.5) reaches −3 dB at about 9.7 kHz.
+/// The discrete impulse response has a small negative tail at this cutoff.
+pub const MASTER_LOWPASS_HZ: f64 = 13_000.0;
 pub const MASTER_LOWPASS_Q: f64 = 0.5;
 /// A presence dip on the output: −6.9 dB at 3.8 kHz (Q 0.9), where the ear
 /// is most sensitive, so the highs above it can open without the 3–6 kHz

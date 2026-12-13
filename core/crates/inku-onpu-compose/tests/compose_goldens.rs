@@ -154,62 +154,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "b569fe48f25ff12437a4c493c60d714a13e7d6959ed1051390d0b6ce79ef811b",
+        "87df40b58e4b788080ca8c2e93d25d07693987c693e137238392ee9a371c90ab",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "34f9b971879cceee3c5e23af9b9d0161c43aaf95aa475d1c929664fb43695e82",
+        "2b72b23cfe28aefb048a7316060482f0c859c168281dba268f3dbbb6522c77bb",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "21ff5698acc38abe42c56dd2c405403dc380d796c250585dcacbdb1b4e998ef3",
+        "afa9e2f0e1bd42df719c84dd2bdfaecd3a37df4795f98f071ce2c50a94b0b144",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "8369d63911d003e81833442a4cc7b5fc655c6391cab59d91cb7a01d668ab1b2a",
+        "c3243fa744084ab289016b56af21f18940eeb6088ada8b5a81e8d70021d8834f",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "a49aaa49e8141222772b08cb890de8a5316c92ee641f299f3dbaec8128a1f516",
+        "d4f4f21e340fc3387f2c3c1c1ecde09d0a467c1bc6abb3d1c38e680d3f3c2415",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "05e422fcbcbf89965432063a16def39d81c7c1a8b81be1b31ad512c4ccc77888",
+        "8b4be35372582d241b2858f667214a0ebb0322d93a620a20e2a130488c7eee08",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "7ce719373f542c3ce078d3ae780bc756716d07e31382692fa041185f2e99c510",
+        "1148275e3cf377e552f9eedbf076d310e8dc965d292d43dd0bb648d69817c989",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "72fa61d0c25c4647a853e2b94c69b8152bb22ba9bd494c7b06fff0d2295ac755",
+        "606cd08b065f0ab69a8125a4f77999e87877dc2cf4000d759c9fa986f6364f98",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "eac135af4a611ca12b1be5e2e1e22eb6142eadbcd7685af7f52f86ee3dc80593",
+        "9e4f536276e35cbeca00d16346f82396ed1f53fd76214f5df14565cc14a195ce",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "9fd97db327452e23c870ec63e395bd235268bd33af43c4cc0ac26c4f82ea6340",
+        "241d837e5d8f25d3a4c53599453ed32fe203847007d8d2804748f7681f86eb36",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "c8db54889a2431c21600ef9d8b4cb4c34759592f66c70c8a00657bfcc3810a49",
+        "23afffd0b1e8adf0ac2a89808894089a02997522dd776bcb975deac606427594",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "144189df92b5e88f552c764ca39b1b80455b9033710c0c1944751c06e2851cbc",
+        "6272386acfa97fcf79b60edc9dc67986d09f90b76149cc7da09c9b5a5b607c32",
     ),
 ];
 

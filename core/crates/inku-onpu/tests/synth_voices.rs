@@ -201,7 +201,7 @@ fn the_plucked_strings_keep_their_pitch_with_compensated_smoothing() {
             // Isolate the fundamental so that its harmonics do not add zero crossings.
             let band = SvfCoefficients::new(hz, 8.0);
             let mut filters = [Svf::default(); 3];
-            let fundamental = pcm.chunks_exact(2).map(|frame| {
+            let fundamental = pcm.as_chunks::<2>().0.iter().map(|frame| {
                 filters
                     .iter_mut()
                     .fold(frame[0], |sample, f| f.band(&band, sample))
@@ -214,6 +214,10 @@ fn the_plucked_strings_keep_their_pitch_with_compensated_smoothing() {
                 }
                 previous = sample;
             }
+            assert!(
+                upward.len() >= 2,
+                "{voice} {hz} Hz: not enough upward crossings"
+            );
             let periods = (upward.len() - 1) as f64;
             let duration = upward.last().unwrap() - upward[0];
             let measured = 48_000.0 * periods / duration;

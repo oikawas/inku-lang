@@ -33,7 +33,7 @@
 //! - **Output.** Dry mix + tape delay (ping-pong, from the instrument layers)
 //!   → FDN reverb → master gain (from the loudness estimate, `loudness.rs`:
 //!   every Onpu to the same RMS) → 20 Hz DC blocker → a presence dip (−6.9
-//!   dB at 3.8 kHz) and a soft master low-pass (11 kHz) →
+//!   dB at 3.8 kHz) and a soft master low-pass (13 kHz) →
 //!   soft limiter → fades.
 //! - `render` allocates nothing; `new` allocates every buffer.
 

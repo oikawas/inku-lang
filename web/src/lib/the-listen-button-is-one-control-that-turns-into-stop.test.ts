@@ -2,7 +2,7 @@
 //
 // Listen (music-core S5): a saved work's Onpu, played from the canvas.
 //
-// L-1: one button turns from Listen into Stop; the two never stand side by side.
+// L-1: one button offers Listen, Pause and Resume.
 // L-2: it stands first on the right corner row, before the 3D switch, with the
 //      fullscreen button still last.
 // L-3: it answers to work_tools, by its own class (T-102's rule).
@@ -26,16 +26,15 @@ const PAGE = read('../routes/+page.svelte');
 
 const markup = BUTTON.slice(BUTTON.indexOf('</script>'), BUTTON.indexOf('<style>'));
 
-test('L-1: one button turns from Listen into Stop', () => {
-	assert.equal((markup.match(/<button\b/g) ?? []).length, 2, 'Listen and the developer seam jump, nothing else');
+test('L-1: one button offers Listen, Pause and Resume', () => {
+	assert.equal((markup.match(/<button\b/g) ?? []).length, 3, 'one playback button and two developer seeks');
 	assert.equal((markup.match(/class="canvas-listen-btn"/g) ?? []).length, 1);
-	assert.match(markup, /aria-label=\{sounding \? t\(\)\.canvasListenStop : t\(\)\.canvasListen\}/);
-	assert.match(markup, /aria-pressed=\{sounding\}/);
-	assert.match(BUTTON, /if \(sounding\) player\.stop\(\);\s*else if \(workId && !blockedReason\) player\.play\(workId\);/);
-	// Stop can always be pressed: a draw that starts while the sound plays
-	// must not leave a sound with no way to end it.
-	assert.match(markup, /disabled=\{!sounding && \(!workId \|\| !!blockedReason\)\}/);
-	assert.doesNotMatch(BUTTON, /canvasListenStop[^}]*canvasListen[^}]*<button/s, 'no second button for Stop');
+	assert.match(markup, /aria-label=\{buttonLabel\}/);
+	assert.match(BUTTON, /playing \? t\(\)\.canvasListenPause : paused \? t\(\)\.canvasListenResume/);
+	assert.match(BUTTON, /if \(playing\) player\.pause\(\)/);
+	assert.match(BUTTON, /if \(paused\) player\.resume\(\)/);
+	assert.match(markup, /disabled=\{!loading && !playing && \(!workId \|\| !!blockedReason\)\}/);
+	assert.match(markup, /\{:else if playing\}\s*<path class="listen-pause-mark"/);
 });
 
 test('L-2: first on the right corner row, before the 3D switch', () => {
@@ -53,7 +52,7 @@ test('L-2: first on the right corner row, before the 3D switch', () => {
 test('L-3: Listen answers to work_tools by its own class', () => {
 	const rules = PAGE.slice(PAGE.indexOf('/* UI modes change visibility only.'));
 	const block = rules.slice(0, rules.indexOf('display: none;'));
-	for (const cls of ['canvas-listen-btn', 'canvas-listen-seam-btn']) {
+	for (const cls of ['canvas-listen-btn', 'canvas-listen-seam-btn', 'canvas-listen-position']) {
 		const named = block.match(new RegExp(`\\.(ui-hide-[a-z-]+) :global\\(\\.${cls}\\)`, 'g')) ?? [];
 		assert.equal(named.length, 1, `${cls} is named ${named.length} times`);
 		assert.match(named[0], /^\.ui-hide-work-tools /);
@@ -76,9 +75,13 @@ test('the info panel shows the runtime Onpu version with a missing-value fallbac
 test('L-5: the keyboard presses it and the screen reader hears it', () => {
 	assert.match(markup, /<button\s+type="button"\s+class="canvas-listen-btn"/, 'a real button: Enter and Space press it');
 	assert.match(markup, /<span class="listen-live" role="status" aria-live="polite">\{liveText\}<\/span>/);
-	for (const key of ['onpuPreparing', 'onpuPlaying', 'onpuStopped', 'onpuInterrupted']) assert.match(BUTTON, new RegExp(`t\\(\\)\\.${key}`));
+	for (const key of ['onpuPreparing', 'onpuPlaying', 'onpuPaused', 'onpuResumed', 'onpuStopped', 'onpuInterrupted']) assert.match(BUTTON, new RegExp(`t\\(\\)\\.${key}`));
 	assert.match(BUTTON, /\.canvas-listen-btn:focus-visible/);
-	assert.match(markup, /\{#if developerMode && snapshot\.status === 'playing'\}\s*<Tooltip[^>]*>\s*<button\s+type="button"\s+class="canvas-listen-seam-btn"/);
+	assert.match(BUTTON, /canSeek = \$derived\(developerMode && \(playing \|\| paused\)\)/);
+	const developer = markup.slice(markup.indexOf('{#if canSeek}'), markup.indexOf('<span class="listen-live"'));
+	assert.match(developer, /player\.skipToSeam\(\)/);
+	assert.match(developer, /player\.skipForward\(\)/);
+	assert.match(developer, /class="canvas-listen-position"[^>]*>\{formatOnpuPosition/);
 });
 
 test('L-6: the page names a synthesizer directory that is there', () => {

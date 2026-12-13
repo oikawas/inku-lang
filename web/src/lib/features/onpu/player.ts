@@ -5,7 +5,8 @@
 //          ─▶ the Worker (inku_onpu.wasm) renders half a second at a time
 //          ─▶ each chunk becomes an AudioBufferSourceNode, laid end to end
 //             on the audio clock, up to four seconds ahead
-//   Stop   ─▶ the output fades over 1.5 s, then the context closes
+//   Pause  ─▶ fade to silence, then suspend the audio clock and its sources
+//   Resume ─▶ resume the same clock and fade back in
 //
 // Generations. Every start, cut and seek takes a new generation number, and
 // the Worker stamps each chunk with the one it was rendered for. A chunk of an
@@ -30,8 +31,14 @@ export const START_LEAD_SECONDS = 0.1;
 export const SEAM_LEAD_FRAMES = 10 * SYNTH_RATE;
 /** The fade after a developer seek: short, it is a jump the developer asked for. */
 export const SEEK_FADE_SECONDS = 0.05;
+export const PAUSE_FADE_SECONDS = 0.05;
 
-export type OnpuStatus = 'idle' | 'loading' | 'playing' | 'stopping' | 'error';
+export function formatOnpuPosition(position: number, cycleLength: number): string {
+	const seconds = cycleLength / SYNTH_RATE;
+	return `${(position * seconds).toFixed(1)} / ${seconds.toFixed(1)} s`;
+}
+
+export type OnpuStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'stopping' | 'error';
 /** Why the last start failed. */
 export type OnpuProblem =
 	/** 422: the work cannot make an Onpu. */
@@ -44,7 +51,7 @@ export type OnpuProblem =
 	| 'audio'
 	| 'failed';
 /** What the live region says. */
-export type OnpuNotice = 'loading' | 'playing' | 'stopped' | 'interrupted' | null;
+export type OnpuNotice = 'loading' | 'playing' | 'paused' | 'resumed' | 'stopped' | 'interrupted' | null;
 
 export type OnpuSnapshot = Readonly<{
 	status: OnpuStatus;
@@ -95,6 +102,7 @@ export interface AudioContextLike {
 	createBuffer(channels: number, length: number, sampleRate: number): AudioBufferLike;
 	createBufferSource(): BufferSourceLike;
 	resume(): Promise<void>;
+	suspend(): Promise<void>;
 	close(): Promise<void>;
 }
 export interface WorkerLike {
@@ -117,7 +125,7 @@ export type OnpuPlayerDeps = Readonly<{
 	clearTimer: (handle: unknown) => void;
 }>;
 
-type Scheduled = { source: BufferSourceLike; start: number; cyclePosition: number };
+type Scheduled = { source: BufferSourceLike; start: number; end: number; cyclePosition: number };
 
 const IDLE: OnpuSnapshot = {
 	status: 'idle',
@@ -148,6 +156,11 @@ export class OnpuPlayer {
 	private runStarted = false;
 	private fadeIn = FADE_IN_SECONDS;
 	private stopTimer: unknown = null;
+	private pauseTimer: unknown = null;
+	private pauseEpoch = 0;
+	private manualSuspend = false;
+	private pausedSeek: number | null = null;
+	private lastPosition = 0;
 	private contextRan = false;
 
 	constructor(deps: OnpuPlayerDeps) {
@@ -191,6 +204,7 @@ export class OnpuPlayer {
 		this.resampler = new StreamResampler(SYNTH_RATE, context.sampleRate);
 		this.fadeIn = FADE_IN_SECONDS;
 		this.runStarted = false;
+		this.lastPosition = 0;
 		this.set({ ...IDLE, status: 'loading', workId, notice: 'loading', outputRate: context.sampleRate });
 		this.request = new AbortController();
 		void this.load(gen, workId, this.request.signal);
@@ -214,6 +228,47 @@ export class OnpuPlayer {
 		}, FADE_OUT_SECONDS * 1000 + 50);
 	}
 
+	/** Fade down before freezing the clock. Scheduled chunks stay in place. */
+	pause(): void {
+		const context = this.context;
+		const output = this.output;
+		if (this.state.status !== 'playing' || !context || !output) return;
+		const epoch = ++this.pauseEpoch;
+		const now = context.currentTime;
+		this.holdGain(now);
+		output.gain.linearRampToValueAtTime(0, now + PAUSE_FADE_SECONDS);
+		this.set({ ...this.state, status: 'paused', notice: 'paused' });
+		this.pauseTimer = this.deps.setTimer(() => {
+			if (epoch !== this.pauseEpoch) return;
+			this.pauseTimer = null;
+			this.manualSuspend = true;
+			void context.suspend().catch(() => {
+				if (epoch === this.pauseEpoch) this.fail(this.generation, 'audio');
+			});
+		}, PAUSE_FADE_SECONDS * 1000 + 20);
+	}
+
+	/** Call from the user's press so Safari can resume its audio context. */
+	resume(): void {
+		const context = this.context;
+		if (this.state.status !== 'paused' || !context || !this.output) return;
+		const epoch = ++this.pauseEpoch;
+		if (this.pauseTimer !== null) this.deps.clearTimer(this.pauseTimer);
+		this.pauseTimer = null;
+		const now = context.currentTime;
+		this.holdGain(now);
+		this.output.gain.linearRampToValueAtTime(1, now + PAUSE_FADE_SECONDS);
+		this.set({ ...this.state, status: 'playing', notice: 'resumed' });
+		void context.resume().catch(() => {
+			if (epoch === this.pauseEpoch) this.fail(this.generation, 'audio');
+		});
+		if (this.pausedSeek !== null) {
+			const target = this.pausedSeek;
+			this.pausedSeek = null;
+			this.seek(target);
+		}
+	}
+
 	/**
 	 * The work the screen shows now, or null when it shows nothing that can be
 	 * listened to (an unsaved candidate, nothing drawn). Another work than the
@@ -227,13 +282,30 @@ export class OnpuPlayer {
 
 	/** Developer mode: jump to ten seconds before the loop's seam. */
 	skipToSeam(): void {
-		if (this.state.status !== 'playing' || !this.worker || !this.context) return;
+		this.seek(Math.max(0, this.state.cycleLength - SEAM_LEAD_FRAMES));
+	}
+
+	/** Developer mode: advance ten seconds from the heard position, wrapping. */
+	skipForward(): void {
+		const length = this.state.cycleLength;
+		const position = this.position();
+		if (position === null || length <= 0) return;
+		this.seek((Math.round(position * length) + SEAM_LEAD_FRAMES) % length);
+	}
+
+	private seek(target: number): void {
+		if (!this.worker || !this.context) return;
+		if (this.state.status === 'paused') {
+			this.pausedSeek = target;
+			return;
+		}
+		if (this.state.status !== 'playing') return;
 		const gen = ++this.generation;
 		this.silenceScheduled();
 		this.resampler = new StreamResampler(SYNTH_RATE, this.context.sampleRate);
 		this.runStarted = false;
 		this.fadeIn = SEEK_FADE_SECONDS;
-		const target = Math.max(0, this.state.cycleLength - SEAM_LEAD_FRAMES);
+		this.lastPosition = target;
 		this.set({ ...this.state, status: 'loading', notice: 'loading' });
 		this.worker.postMessage({ type: 'seek', gen, target });
 	}
@@ -244,16 +316,18 @@ export class OnpuPlayer {
 		this.listeners.clear();
 	}
 
-	/** Where in the loop the output is now, 0..1; null when nothing sounds. */
+	/** Where in the loop the output is now, including when paused. */
 	position(): number | null {
 		const context = this.context;
 		const length = this.state.cycleLength;
-		if (!context || length <= 0 || (this.state.status !== 'playing' && this.state.status !== 'stopping')) return null;
+		if (!context || length <= 0 || (this.state.status !== 'playing' && this.state.status !== 'paused' && this.state.status !== 'stopping')) return null;
+		if (this.pausedSeek !== null) return this.pausedSeek / length;
 		const now = context.currentTime;
 		let current: Scheduled | null = null;
 		for (const entry of this.scheduled) if (entry.start <= now && (!current || entry.start > current.start)) current = entry;
-		if (!current) return null;
-		const frames = current.cyclePosition + (now - current.start) * SYNTH_RATE;
+		const frames = current
+			? current.cyclePosition + (Math.min(now, current.end) - current.start) * SYNTH_RATE
+			: this.lastPosition;
 		return (((frames % length) + length) % length) / length;
 	}
 
@@ -324,7 +398,7 @@ export class OnpuPlayer {
 		const output = this.output;
 		const resampler = this.resampler;
 		if (!context || !output || !resampler) return;
-		if (this.state.status !== 'loading' && this.state.status !== 'playing') return;
+		if (this.state.status !== 'loading' && this.state.status !== 'playing' && this.state.status !== 'paused') return;
 		const rate = context.sampleRate;
 		const now = context.currentTime;
 		const [left, right] = resampler.push(chunk.pcm);
@@ -349,8 +423,9 @@ export class OnpuPlayer {
 			const source = context.createBufferSource();
 			source.buffer = buffer;
 			source.connect(output);
-			const entry: Scheduled = { source, start, cyclePosition: chunk.cyclePosition };
+			const entry: Scheduled = { source, start, end: start + left.length / rate, cyclePosition: chunk.cyclePosition };
 			source.onended = () => {
+				this.lastPosition = entry.cyclePosition + (entry.end - entry.start) * SYNTH_RATE;
 				this.scheduled = this.scheduled.filter((other) => other !== entry);
 				source.disconnect();
 			};
@@ -366,12 +441,13 @@ export class OnpuPlayer {
 		if (this.context !== context) return;
 		if (context.state === 'running') {
 			this.contextRan = true;
+			if (this.state.status !== 'paused') this.manualSuspend = false;
 			return;
 		}
 		// The system took the audio (a call, another app, a locked phone). The
 		// clock stops under the schedule; rather than leave a button that says
 		// Stop over silence, stop and say so. Listen starts again from the top.
-		if (context.state === 'interrupted' || (context.state === 'suspended' && this.contextRan)) {
+		if (context.state === 'interrupted' || (context.state === 'suspended' && this.contextRan && !this.manualSuspend)) {
 			this.cut('interrupted');
 		}
 	}
@@ -414,6 +490,11 @@ export class OnpuPlayer {
 		this.generation += 1;
 		if (this.stopTimer !== null) this.deps.clearTimer(this.stopTimer);
 		this.stopTimer = null;
+		this.pauseEpoch += 1;
+		if (this.pauseTimer !== null) this.deps.clearTimer(this.pauseTimer);
+		this.pauseTimer = null;
+		this.manualSuspend = false;
+		this.pausedSeek = null;
 		this.request?.abort();
 		this.request = null;
 		const worker = this.worker;

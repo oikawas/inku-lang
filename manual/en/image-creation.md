@@ -369,7 +369,7 @@ On the Web, choose “Onpu (looping WAV)” in a saved work's export menu to sav
 
 
 - The Onpu is a sound that loops about every 3 minutes, made from the saved work's Score, drawn forms and DDL. It enters the next loop without a seam and keeps going until you stop it. It is not saved with the work; it is made each time you listen. With the same engine version, the same work gives the same sound. When the engine's version goes up, the sound of the same work may change.
-- Pressing `Listen` plays it, and the same button turns into `Stop`. Only a saved work can be listened to. An unsaved work says `Save the work first to listen to it.`, a work being painted says `Not while painting.`, and a work in the trash says `A work in the trash cannot be listened to.`
+- Press `Listen` to play it. Use the same button to pause and then resume from that position. Only a saved work can be listened to. An unsaved work says `Save the work first to listen to it.`, a work being painted says `Not while painting.`, and a work in the trash says `A work in the trash cannot be listened to.`
 - The sound stops when you open another work, show an unsaved candidate, leave the work tab, sign out, or when the system interrupts the audio.
 - Messages and what to do:
   - `The Server is busy making Onpu. Wait a moment, then press again.`: wait a moment and press `Listen` again.
@@ -378,7 +378,7 @@ On the Web, choose “Onpu (looping WAV)” in a saved work's export menu to sav
   - `Could not load the Onpu. Press again.`: press `Listen` again.
   - `The Onpu was interrupted. Press Listen again.`: press `Listen` again.
   - `This browser cannot play sound.`: open it in a browser that can play sound.
-- In developer mode, `10 seconds before the seam (developer mode)` jumps to 10 seconds before the loop's seam.
+- In developer mode, `−10s` jumps to 10 seconds before the seam, and `+10s` advances 10 seconds from the current position. The current and total loop time stay visible while paused.
 
 ## 8. Refine
 

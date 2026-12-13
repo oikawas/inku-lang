@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-13 — Pausing and resuming Onpu on the Web
+
+[Creating Images](image-creation.md) now describes how to pause and resume Listen, and how to use `+10s` and see the current playback position in developer mode.
+
 ## 2026-12-12 — Onpu on the public Web
 
 [Creating Images](image-creation.md) now describes Listen and looping WAV export in public releases.

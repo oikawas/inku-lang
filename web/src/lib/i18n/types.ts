@@ -561,6 +561,13 @@ export interface LangPack {
 	// Onpu (音譜): Listen on the canvas (music-core S5).
 	canvasListen: string;
 	canvasListenStop: string;
+	canvasListenPause: string;
+	canvasListenResume: string;
+	tooltipCanvasListenPause: string;
+	tooltipCanvasListenResume: string;
+	onpuPaused: string;
+	onpuResumed: string;
+	onpuSeekForward: string;
 	tooltipCanvasListen: string;
 	tooltipCanvasListenStop: string;
 	tooltipCanvasListenUnsaved: string;

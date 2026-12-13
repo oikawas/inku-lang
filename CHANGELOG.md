@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Onpu: soft and low strings swell a little sooner, low FM piano notes sound fuller, and the foam of breaking waves has less rumble. The sound engine advances from 3 to 4 because the same work now sounds different.
 
+- Web Listen: press during playback to pause, then press again to continue from that point. Developer mode shows the loop position in seconds and adds a `+10s` button.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

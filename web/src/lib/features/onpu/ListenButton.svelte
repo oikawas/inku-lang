@@ -1,18 +1,13 @@
 <script lang="ts">
-	// Listen / Stop on the canvas's right corner row (music-core S5, PLAN §13.1).
-	//
-	// One button that turns into the other: a triangle to Listen, a square to
-	// Stop, never the two side by side. Its thin rim shows where in the loop
-	// the sound is. The player lives as long as this button does, so leaving
-	// the canvas tab, closing the screen and signing out (which unmounts the
-	// page) all stop the sound.
+	// Listen, pause and resume on the canvas's right corner row.
+	// The player lives as long as this button does.
 	import { onDestroy } from 'svelte';
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n/index.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 	import { ONPU_WEB_BUILD } from './build.generated';
-	import { OnpuPlayer, type AudioContextLike, type OnpuSnapshot, type WorkerLike } from './player';
+	import { formatOnpuPosition, OnpuPlayer, type AudioContextLike, type OnpuSnapshot, type WorkerLike } from './player';
 
 	type Props = {
 		/** The saved work on screen; null for an unsaved candidate or nothing drawn. */
@@ -45,11 +40,14 @@
 		player.follow(workId);
 	});
 
-	const sounding = $derived(snapshot.status === 'loading' || snapshot.status === 'playing');
+	const loading = $derived(snapshot.status === 'loading');
+	const playing = $derived(snapshot.status === 'playing');
+	const paused = $derived(snapshot.status === 'paused');
+	const canSeek = $derived(developerMode && (playing || paused));
 
 	// The rim follows the audio clock while the sound plays.
 	$effect(() => {
-		if (snapshot.status !== 'playing' && snapshot.status !== 'stopping') {
+		if (!playing && !paused && snapshot.status !== 'stopping') {
 			loopFraction = null;
 			return;
 		}
@@ -78,32 +76,38 @@
 	}
 
 	const showsError = $derived(snapshot.status === 'error' && snapshot.workId === workId);
+	const buttonLabel = $derived(loading ? t().canvasListenStop
+		: playing ? t().canvasListenPause : paused ? t().canvasListenResume : t().canvasListen);
 	const tooltip = $derived(
-		sounding
-			? t().tooltipCanvasListenStop
-			: blockedReason ?? (showsError ? problemText(snapshot.problem) : t().tooltipCanvasListen)
+		loading ? t().tooltipCanvasListenStop
+			: playing ? t().tooltipCanvasListenPause
+				: blockedReason ?? (paused ? t().tooltipCanvasListenResume
+					: showsError ? problemText(snapshot.problem) : t().tooltipCanvasListen)
 	);
 	// What the screen reader is told; polite, so it waits for a pause.
-	const liveText = $derived(
-		showsError
-			? problemText(snapshot.problem)
-			: snapshot.notice === 'loading'
-				? t().onpuPreparing
-				: snapshot.notice === 'playing'
-					? t().onpuPlaying
-					: snapshot.notice === 'stopped'
-						? t().onpuStopped
-						: snapshot.notice === 'interrupted'
-							? t().onpuInterrupted
-							: ''
-	);
+	const liveText = $derived.by(() => {
+		if (showsError) return problemText(snapshot.problem);
+		switch (snapshot.notice) {
+			case 'loading': return t().onpuPreparing;
+			case 'playing': return t().onpuPlaying;
+			case 'paused': return t().onpuPaused;
+			case 'resumed': return t().onpuResumed;
+			case 'stopped': return t().onpuStopped;
+			case 'interrupted': return t().onpuInterrupted;
+			default: return '';
+		}
+	});
 
 	const RIM = 2 * Math.PI * 16;
 
 	function press(event: MouseEvent) {
 		event.stopPropagation();
-		if (sounding) player.stop();
-		else if (workId && !blockedReason) player.play(workId);
+		if (loading) player.stop();
+		else if (playing) player.pause();
+		else if (workId && !blockedReason) {
+			if (paused) player.resume();
+			else player.play(workId);
+		}
 	}
 </script>
 
@@ -111,11 +115,10 @@
 	<button
 		type="button"
 		class="canvas-listen-btn"
-		class:active={sounding}
+		class:active={loading || playing}
 		class:failed={showsError}
-		disabled={!sounding && (!workId || !!blockedReason)}
-		aria-pressed={sounding}
-		aria-label={sounding ? t().canvasListenStop : t().canvasListen}
+		disabled={!loading && !playing && (!workId || !!blockedReason)}
+		aria-label={buttonLabel}
 		onclick={press}
 	>
 		{#if loopFraction !== null}
@@ -124,15 +127,17 @@
 			</svg>
 		{/if}
 		<svg class="listen-mark" viewBox="0 0 24 24" aria-hidden="true">
-			{#if sounding}
+			{#if loading}
 				<rect x="7" y="7" width="10" height="10" rx="1.5" />
+			{:else if playing}
+				<path class="listen-pause-mark" d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z" />
 			{:else}
 				<path d="M8.5 6.2v11.6L18 12z" />
 			{/if}
 		</svg>
 	</button>
 </Tooltip>
-{#if developerMode && snapshot.status === 'playing'}
+{#if canSeek}
 	<Tooltip placement="top-left" text={t().onpuSeekBeforeSeam}>
 		<button
 			type="button"
@@ -144,6 +149,18 @@
 			}}
 		>−10s</button>
 	</Tooltip>
+	<Tooltip placement="top-left" text={t().onpuSeekForward}>
+		<button
+			type="button"
+			class="canvas-listen-seam-btn"
+			aria-label={t().onpuSeekForward}
+			onclick={(event) => {
+				event.stopPropagation();
+				player.skipForward();
+			}}
+		>+10s</button>
+	</Tooltip>
+	<span class="canvas-listen-position">{formatOnpuPosition(loopFraction ?? 0, snapshot.cycleLength)}</span>
 {/if}
 <span class="listen-live" role="status" aria-live="polite">{liveText}</span>
 
@@ -165,6 +182,15 @@
 		align-items: center;
 		justify-content: center;
 		padding: 0;
+	}
+	.canvas-listen-position {
+		padding: 3px 7px;
+		border-radius: 999px;
+		background: var(--floating-control-bg);
+		color: var(--floating-control-fg);
+		font-size: var(--ui-font-size-11, 11px);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 	.canvas-listen-btn:hover:not(:disabled),
 	.canvas-listen-btn.active,

@@ -23,8 +23,11 @@ import { test } from 'node:test';
 import {
 	CHUNK_FRAMES,
 	FADE_OUT_SECONDS,
+	formatOnpuPosition,
 	OnpuPlayer,
+	PAUSE_FADE_SECONDS,
 	SEAM_LEAD_FRAMES,
+	START_LEAD_SECONDS,
 	type AudioBufferLike,
 	type AudioContextLike,
 	type BufferSourceLike,
@@ -132,6 +135,10 @@ class FakeContext implements AudioContextLike {
 	}
 	resume() {
 		this.become('running');
+		return Promise.resolve();
+	}
+	suspend() {
+		this.become('suspended');
 		return Promise.resolve();
 	}
 	close() {
@@ -287,6 +294,76 @@ test('P-1: Listen loads, plays, and Stop fades to idle', async () => {
 	assert.equal(context.closed, true);
 	assert.equal(worker.terminated, true);
 	assert.deepEqual(seen, ['loading:loading', 'playing:playing', 'stopping:null', 'idle:stopped']);
+});
+
+test('Pause and Resume fade on the same clock and keep the work and its queue', async () => {
+	const h = harness();
+	const { context, worker } = await started(h, 'work-a');
+	worker.reply(worker.chunk(worker.gen, 0.25, 73 * 48_000));
+	const recordedSource = context.sources[0];
+	context.currentTime = START_LEAD_SECONDS + 0.3;
+	h.player.pause();
+	assert.equal(h.player.snapshot.status, 'paused');
+	assert.equal(h.player.snapshot.notice, 'paused');
+	assert.ok(context.gains[0].gain.events.includes('ramp 0@0.450'));
+
+	context.currentTime = START_LEAD_SECONDS + 0.3 + PAUSE_FADE_SECONDS + 0.02;
+	h.timers.at(-1)!();
+	assert.equal(context.state, 'suspended');
+	assert.equal(h.player.snapshot.status, 'paused', 'our suspend is not an interruption');
+	const paused = h.player.position()!;
+	assert.equal(formatOnpuPosition(paused, CYCLE), '73.4 / 180.0 s');
+	assert.equal(recordedSource.stopped, false);
+	assert.equal(worker.terminated, false);
+
+	h.player.resume();
+	assert.equal(context.state, 'running');
+	assert.equal(h.player.snapshot.status, 'playing');
+	assert.equal(h.player.snapshot.notice, 'resumed');
+	assert.equal(h.player.position(), paused);
+	assert.ok(context.gains[0].gain.events.includes('ramp 1@0.520'));
+	assert.deepEqual(h.fetched, ['work-a']);
+	assert.deepEqual(context.sources, [recordedSource]);
+	assert.equal(worker.sent.some((message) => message.type === 'seek'), false);
+	context.currentTime += 0.02;
+	assert.ok(h.player.position()! > paused);
+});
+
+test('Resume during the fade cancels suspension, and switching works still stops a pause', async () => {
+	const h = harness();
+	const { context, worker } = await started(h, 'work-a');
+	worker.reply(worker.chunk(worker.gen, 0.25));
+	h.player.pause();
+	const pendingSuspend = h.timers.at(-1)!;
+	h.player.resume();
+	pendingSuspend();
+	assert.equal(context.state, 'running');
+	h.player.pause();
+	h.player.follow(null);
+	h.timers.at(-1)!();
+	assert.equal(context.closed, true);
+	assert.equal(worker.terminated, true);
+	assert.equal(h.player.snapshot.status, 'idle');
+});
+
+test('+10s uses the heard loop position, wraps, and defers a paused seek until Resume', async () => {
+	const h = harness();
+	const { context, worker } = await started(h, 'work-a');
+	worker.reply(worker.chunk(worker.gen, 0.25, 175 * 48_000));
+	context.currentTime = START_LEAD_SECONDS + 0.25;
+	h.player.skipForward();
+	const seek = worker.sent.at(-1);
+	assert.deepEqual(seek, { type: 'seek', gen: worker.gen + 1, target: 5.25 * 48_000 });
+	worker.reply(worker.chunk(worker.gen + 1, 0.5, 5.25 * 48_000));
+	context.currentTime += START_LEAD_SECONDS + 0.125;
+	h.player.pause();
+	h.timers.at(-1)!();
+	const previousMessage = worker.sent.at(-1);
+	h.player.skipForward();
+	assert.equal(worker.sent.at(-1), previousMessage);
+	assert.equal(formatOnpuPosition(h.player.position()!, CYCLE), '15.4 / 180.0 s');
+	h.player.resume();
+	assert.deepEqual(worker.sent.at(-1), { type: 'seek', gen: worker.gen + 2, target: 15.375 * 48_000 });
 });
 
 test('P-2: a failed fetch, a 422 and a 429 end in error with their own problem', async () => {
@@ -456,7 +533,9 @@ test('P-9: developer mode seeks to ten seconds before the seam', async () => {
 	worker.reply(worker.chunk(seek.gen, 0.75, CYCLE - SEAM_LEAD_FRAMES));
 	assert.equal(h.player.snapshot.status, 'playing');
 	assert.equal(context.sources.at(-1)?.startedAt, 0.4);
-	context.currentTime = 1.4;
+	context.currentTime = 0.75;
 	const fraction = h.player.position()!;
-	assert.ok(Math.abs(fraction - (CYCLE - SEAM_LEAD_FRAMES + 48000) / CYCLE) < 1e-9, 'the ring reads the new place');
+	assert.ok(Math.abs(fraction - (CYCLE - SEAM_LEAD_FRAMES + 0.35 * 48000) / CYCLE) < 1e-9, 'the ring reads the new place');
+	context.currentTime = 1.4;
+	assert.ok(Math.abs(h.player.position()! - (CYCLE - SEAM_LEAD_FRAMES + CHUNK_FRAMES) / CYCLE) < 1e-9, 'a silent gap cannot advance the position');
 });

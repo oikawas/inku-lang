@@ -68,6 +68,46 @@ fn grid(
     }
 }
 
+/// An occasional call, counted with the instruction's other pitched layers.
+pub(crate) fn creature(
+    context: &RuleContext,
+    instruction: &MaterialInstruction,
+    base: &MotifBase,
+    voice: &str,
+) -> Pattern {
+    let (first, last) = crate::form::seam_bars(context.bars);
+    let seed = context.seed;
+    let index = i64::from(instruction.index);
+    let bar = context.bar_samples();
+    let mut notes = Vec::new();
+    let mut call = first + 2 + pick(index, seed, "onpu:creature.entry", 3) as u64;
+    while call < last {
+        let key = index * context.bars as i64 + call as i64;
+        let count = 2 + pick(key, seed, "onpu:creature.notes", 2);
+        let pitch =
+            base.center + context.degrees / 2 + pick(key, seed, "onpu:creature.pitch", 4) as i32;
+        for step in 0..count {
+            notes.push(Note {
+                at: (call * bar + step as u64 * MINIMUM_ONSET_GAP) as f64,
+                dur: (context.beat_samples / 8).clamp(2400, 4800) as f64,
+                degree: pitch + if step % 2 == 0 { 0 } else { 2 },
+                detune_cents_x100: 0,
+                velocity_milli: 0.2 * f64::from(base.intensity_milli),
+                mark: None,
+            });
+        }
+        call += 4 + pick(key, seed, "onpu:creature.interval", 5) as u64;
+    }
+    grid(
+        context,
+        "ornament.creature",
+        LayerRole::Texture,
+        voice,
+        context.bars,
+        notes,
+    )
+}
+
 /// `tech.ostinato_build`: even ticks on the ostinato steps an octave below
 /// the centre, in the string ensemble, over [`OSTINATO_BARS`] bars each on
 /// its root of [`OSTINATO_ROOTS`], the last tick a step above the base

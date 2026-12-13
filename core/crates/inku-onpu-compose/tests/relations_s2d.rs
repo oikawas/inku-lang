@@ -193,15 +193,15 @@ fn t_rel_1_relations_bend_a_to_b() {
     }
 
     // rel.between: passing notes strictly between b and the ground's drone
-    // (two octaves below the tonic, −14), stepping up.
+    // (two octaves below the tonic, −14), rising and falling.
     let between = related("between", &b);
-    let mut last = i32::MIN;
     for note in &between[0].notes {
         let upper = b_at(&between[0], note);
         assert!(-14 < note.degree && note.degree < upper, "{note:?}");
-        assert!(note.degree > last);
-        last = note.degree;
     }
+    let notes = &between[0].notes;
+    assert!(notes.windows(2).any(|pair| pair[0].degree < pair[1].degree));
+    assert!(notes.windows(2).any(|pair| pair[0].degree > pair[1].degree));
 
     // rel.resting_on: one held note an octave below b's most frequent
     // degree (2), softer than a's notes.

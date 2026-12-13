@@ -238,6 +238,16 @@ pub fn expand(
     instruction: Option<&MaterialInstruction>,
     pattern: &Pattern,
 ) -> Layer {
+    expand_with_colors(context, instruction, pattern, &[])
+}
+
+/// Expand the original periods, shifting each centre by its color in turn.
+pub(crate) fn expand_with_colors(
+    context: &RuleContext,
+    instruction: Option<&MaterialInstruction>,
+    pattern: &Pattern,
+    color_steps: &[i32],
+) -> Layer {
     let length = context.length as f64;
     let period = pattern.period(context);
     let offset = pattern_offset(
@@ -247,14 +257,15 @@ pub fn expand(
     );
     let n = context.degrees.max(1);
     let highest = pattern.notes.iter().map(|note| note.degree).max();
-    let shift = match highest {
-        Some(highest) if highest > context.ceiling() => {
-            -n * (highest - context.ceiling() + n - 1).div_euclid(n)
-        }
-        _ => 0,
-    };
     let mut events = Vec::with_capacity(pattern.notes.len() * pattern.cycles as usize);
     for repeat in 0..pattern.cycles {
+        let color = if color_steps.is_empty() {
+            0
+        } else {
+            color_steps[repeat as usize % color_steps.len()]
+        };
+        let excess = highest.map_or(0, |highest| (highest + color - context.ceiling()).max(0));
+        let shift = color - n * (excess + n - 1).div_euclid(n);
         for note in &pattern.notes {
             let at = (offset + f64::from(repeat) * period + note.at).round() as u64
                 % context.length.max(1);
@@ -278,7 +289,11 @@ pub fn expand(
         origin: origin(instruction, &pattern.rule),
         role: pattern.role,
         voice_id: pattern.voice_id.clone(),
-        cycles_per_loop: pattern.cycles,
+        cycles_per_loop: if color_steps.is_empty() {
+            pattern.cycles
+        } else {
+            1
+        },
         window: [0, context.length],
         window_fade_samples: 0,
         gain_cdb: 0,

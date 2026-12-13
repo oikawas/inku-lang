@@ -256,7 +256,7 @@ pub fn relate(
                 }
             }
         }
-        // Passing notes stepping up the gap between b and the other voice
+        // Passing notes rising and falling between b and the other voice
         // (the ground's drone two octaves below the tonic without one).
         "between" => {
             let places = a_voice(patterns);
@@ -268,6 +268,7 @@ pub fn relate(
                         .total_cmp(&pattern.notes[right].at)
                         .then(left.cmp(&right))
                 });
+                let last = order.len().saturating_sub(1);
                 for (step, index) in order.into_iter().enumerate() {
                     let note = &mut pattern.notes[index];
                     let at = offset + note.at;
@@ -278,7 +279,9 @@ pub fn relate(
                     let (low, high) = (upper.min(lower), upper.max(lower));
                     let gap = high - low - 1;
                     note.degree = if gap >= 1 {
-                        low + 1 + (step as i32).rem_euclid(gap)
+                        let rise = 2 * step.min(last - step);
+                        let span = last.max(1);
+                        low + 1 + ((gap - 1) as usize * rise + span / 2) as i32 / span as i32
                     } else {
                         low
                     };

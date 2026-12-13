@@ -9,6 +9,7 @@ This file records changes chronologically. If a historical note conflicts with t
 ## Unreleased
 
 - Onpu: drums and clock ticks follow the rhythm table for scales from nine matching traditions. Repeating strings take the table's accents. The sound engine advances from 7 to 8 because the composition changes.
+- Onpu: creature-like works can make short calls. Circles and free lines cycle through pitches drawn from their colors, and the surface scale controls grain length. Symmetry guides panning, and a figure placed between two others moves up and down between their pitches.
 
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 

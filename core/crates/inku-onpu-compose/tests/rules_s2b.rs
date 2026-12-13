@@ -518,6 +518,15 @@ fn every_s2b_rule_makes_its_layer() {
         }
         for layer in &onpu.layers {
             rules.insert(layer.origin.rule.clone());
+            if layer.origin.rule == "texture.grain" {
+                assert!(matches!(
+                    layer.procedural,
+                    Some(inku_onpu::Procedural::Grain {
+                        grain_samples: 4320,
+                        ..
+                    })
+                ));
+            }
             if matches!(layer.role, LayerRole::Pulse | LayerRole::Ostinato) {
                 assert_eq!(
                     u32::from(onpu.cycle.bars) % layer.cycles_per_loop,

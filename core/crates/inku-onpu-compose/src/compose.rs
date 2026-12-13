@@ -22,8 +22,8 @@ use crate::rules::motif::{
 use crate::rules::process::{MAX_NOTCHES, carve, hocket, process_reserved, process_restated};
 use crate::rules::texture::{Texture, WET_SEND_MILLI, texture};
 use crate::rules::{
-    FREE_CYCLES, MotifBase, Pattern, RuleContext, expand, ground_drone, ground_nature,
-    ground_tooth, layer_place, sustain_layer, wrap,
+    FREE_CYCLES, MotifBase, Pattern, RuleContext, expand, expand_with_colors, ground_drone,
+    ground_nature, ground_tooth, layer_place, sustain_layer, wrap,
 };
 use crate::select::{choose, light_pitch_hz, nearest_degree};
 use crate::tables::{MappingAsset, ScaleEntry};
@@ -256,6 +256,17 @@ fn figure(entries: &[Entry], index: u32) -> Option<(u32, i32, Vec<Pattern>)> {
     })
 }
 
+fn color_degree(
+    color: &str,
+    mapping: &MappingAsset,
+    scale: &ScaleEntry,
+    tonic_hz: f64,
+) -> Option<i32> {
+    let wavelengths = mapping.light_wavelength_nm.get(color)?;
+    let wavelength = *wavelengths.first()?;
+    Some(nearest_degree(scale, tonic_hz, light_pitch_hz(wavelength)))
+}
+
 /// The instruction's centre degree: the scale degree nearest its colour's
 /// pitch (0 for an achromatic colour), plus its thinness in octaves.
 fn center_degree(
@@ -265,11 +276,7 @@ fn center_degree(
     tonic_hz: f64,
 ) -> i32 {
     let degrees = scale.degrees_cents.len() as i32;
-    let color = mapping
-        .light_wavelength_nm
-        .get(&instruction.color)
-        .and_then(|wavelengths| wavelengths.first())
-        .map_or(0, |&nm| nearest_degree(scale, tonic_hz, light_pitch_hz(nm)));
+    let color = color_degree(&instruction.color, mapping, scale, tonic_hz).unwrap_or(0);
     let octave = mapping
         .thinness_octave
         .get(instruction.thinness.as_deref().unwrap_or("none"))
@@ -550,11 +557,44 @@ pub fn onpu_from_material(
             Entry::Figure(instruction, base, patterns) => {
                 let mut part = Vec::new();
                 let mut echoes = Vec::new();
+                let colors: Vec<_> = if instruction.color_cycle.is_empty() {
+                    Vec::new()
+                } else {
+                    let original_color =
+                        color_degree(&instruction.color, mapping, scale, choice.tonic_hz)
+                            .unwrap_or(0);
+                    instruction
+                        .color_cycle
+                        .iter()
+                        .filter_map(|color| color_degree(color, mapping, scale, choice.tonic_hz))
+                        .map(|degree| degree - original_color)
+                        .collect()
+                };
                 for pattern in &patterns {
                     if instruction.process.as_deref() == Some("restated") {
                         echoes.extend(process_restated(&context, pattern));
                     }
-                    part.push(expand(&context, Some(instruction), pattern));
+                    let colored = matches!(
+                        pattern.rule.as_str(),
+                        "motif.ostinato.closed" | "motif.walk"
+                    ) && colors
+                        .iter()
+                        .take(pattern.cycles as usize)
+                        .any(|&step| step != 0);
+                    if colored {
+                        part.push(expand_with_colors(
+                            &context,
+                            Some(instruction),
+                            pattern,
+                            &colors,
+                        ));
+                        applied.push(format!(
+                            "color_cycle:{}:{}",
+                            instruction.index, pattern.rule
+                        ));
+                    } else {
+                        part.push(expand(&context, Some(instruction), pattern));
+                    }
                 }
                 part.extend(
                     echoes
@@ -567,6 +607,19 @@ pub fn onpu_from_material(
                 own_parts.push((parts.len(), instruction.index));
                 parts.push(part);
             }
+        }
+    }
+    if let Some(presence) = &material.presence
+        && presence.kind == "creature_like"
+        && let Some(Some(voice)) = mapping.presence_voice.get(&presence.kind)
+        && let Some((instruction, base)) = bases.first()
+        && let Some(&(part, _)) = own_parts
+            .iter()
+            .find(|(_, index)| *index == instruction.index)
+    {
+        let pattern = build::creature(&context, instruction, base, voice);
+        if !pattern.notes.is_empty() {
+            parts[part].push(expand(&context, Some(instruction), &pattern));
         }
     }
     parts.append(&mut surfaces);
@@ -1307,7 +1360,10 @@ pub fn onpu_from_material(
         .iter()
         .map(|layer| layer_place(layer, material))
         .collect();
-    let pans = focus::pans(&places, &is_main);
+    let mut pans = focus::pans(&places, &is_main);
+    if let Some(presence) = &material.presence {
+        focus::symmetrize_pans(&mut pans, &places, &is_main, &presence.symmetry);
+    }
     let long_fade = (4 * bar_samples).min(8 * u64::from(inku_onpu::SAMPLE_RATE));
     for (id, layer) in all.iter_mut().enumerate() {
         layer.id = id as u16;

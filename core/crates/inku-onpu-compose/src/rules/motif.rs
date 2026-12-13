@@ -708,6 +708,16 @@ pub fn grain_layer(
     [low, high]: [i32; 2],
 ) -> Layer {
     let clamp = |degree: i32| degree.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
+    let scale = instruction
+        .surface
+        .as_ref()
+        .map_or(350, |surface| surface.scale_milli.min(1000));
+    let stretch = if scale < 350 {
+        0.7_f64.dpowf(f64::from(350 - scale) / 350.0)
+    } else {
+        1.5_f64.dpowf(f64::from(scale - 350) / 650.0)
+    };
+    let grain_samples = ((2880.0 * stretch).round() as u32).max(MINIMUM_NOTE_SAMPLES as u32);
     Layer {
         id: 0,
         origin: origin(Some(instruction), rule),
@@ -722,7 +732,7 @@ pub fn grain_layer(
         motion: None,
         procedural: Some(Procedural::Grain {
             grains_per_beat_milli,
-            grain_samples: 2880,
+            grain_samples,
             degree_low: clamp(low),
             degree_high: clamp(high),
             salt: instruction.index,

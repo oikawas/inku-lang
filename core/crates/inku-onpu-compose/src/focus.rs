@@ -417,6 +417,47 @@ pub fn pans(places: &[Option<f64>], main: &[bool]) -> Vec<i16> {
         .collect()
 }
 
+/// Mirror the positioned parts or space them evenly, keeping the main and
+/// the unpositioned ground in the centre.
+pub(crate) fn symmetrize_pans(
+    pans: &mut [i16],
+    places: &[Option<f64>],
+    main: &[bool],
+    symmetry: &str,
+) {
+    if !matches!(symmetry, "bilateral" | "radial") {
+        return;
+    }
+    let mut parts: Vec<usize> = (0..pans.len())
+        .filter(|&index| places[index].is_some() && !main[index])
+        .collect();
+    parts.sort_by_key(|&index| (pans[index], index));
+    if parts.len() < 2 {
+        for index in parts {
+            pans[index] = 0;
+        }
+        return;
+    }
+    if symmetry == "bilateral" {
+        for pair in 0..parts.len() / 2 {
+            let left = parts[pair];
+            let right = parts[parts.len() - 1 - pair];
+            let distance = (pans[right] - pans[left]) / 2;
+            pans[left] = -distance;
+            pans[right] = distance;
+        }
+        if parts.len() % 2 == 1 {
+            pans[parts[parts.len() / 2]] = 0;
+        }
+    } else {
+        let last = (parts.len() - 1) as f64;
+        for (position, index) in parts.into_iter().enumerate() {
+            pans[index] =
+                (1000.0 * PAN_REACH * (2.0 * position as f64 / last - 1.0)).round() as i16;
+        }
+    }
+}
+
 /// S6e: raises the main melody `main`'s notes so their mean strength in its
 /// window is at least [`MAIN_STRENGTH_SHARE`] of the largest mean of the
 /// other counted layers sounding over at least half of that window (by at

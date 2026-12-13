@@ -19,7 +19,8 @@
 //! measured level (`level_cdb` in the voices table: the power the
 //! synthesizer gives the voice's reference notes over what this estimate
 //! reckons for them, [`measured_level_cdb`]). The envelope is the voice's
-//! decay steps, ramped by its attack (`∫(t/A)²`) and by its linear release.
+//! decay steps, ramped by its attack and release, with the same curves as
+//! the synthesizer.
 //! The master gain is [`TARGET_RMS`] over the square root of the mean power,
 //! at most [`MASTER_GAIN_MAX`] and at most what puts the estimated peak (the
 //! bound summed as power, not amplitude) at [`PEAK_CEILING`]. Only `+ − × ÷`, `sqrt` and libm, so every
@@ -30,6 +31,7 @@ use serde_json::json;
 
 use crate::synth::Synth;
 use crate::types::Onpu;
+use crate::voice::EnvelopeCurve;
 use crate::voices::{VoiceAlgorithm, VoicesAsset};
 
 /// The output level every Onpu is set to: −28 dBFS RMS over its loop.
@@ -89,11 +91,22 @@ pub fn release_square_integral(from: f64, to: f64, release: f64) -> f64 {
 /// ramp while the note is held (`duration`), then a linear release from where
 /// the attack ramp reached.
 #[must_use]
-pub fn note_energy(steps: &[(u64, f64)], duration: f64, attack: f64, release: f64) -> f64 {
+pub(crate) fn note_energy(
+    steps: &[(u64, f64)],
+    duration: f64,
+    attack: f64,
+    release: f64,
+    curve: EnvelopeCurve,
+) -> f64 {
     let reached = if attack > 0.0 {
         (duration / attack).min(1.0)
     } else {
         1.0
+    };
+    let reached = if curve.smooth_attack {
+        reached * reached * (3.0 - 2.0 * reached)
+    } else {
+        reached
     };
     let end = duration + release;
     let mut energy = 0.0;
@@ -105,12 +118,36 @@ pub fn note_energy(steps: &[(u64, f64)], duration: f64, attack: f64, release: f6
         let until = steps
             .get(index + 1)
             .map_or(end, |next| (next.0 as f64).min(end));
-        let held = ramp_square_integral(from, until.min(duration), attack);
-        let released =
-            reached * reached * release_square_integral(from - duration, until - duration, release);
-        energy += factor * factor * (held + released);
+        let held = if curve.smooth_attack && attack > 0.0 {
+            smooth_attack_power(from, until.min(duration), attack)
+        } else {
+            ramp_square_integral(from, until.min(duration), attack)
+        };
+        let released = if curve.curved_release && release > 0.0 {
+            let rest5 = |position: f64| {
+                let t = 1.0 - (position / release).clamp(0.0, 1.0);
+                let t2 = t * t;
+                t2 * t2 * t
+            };
+            release * (rest5(from - duration) - rest5(until - duration)) / 5.0
+        } else {
+            release_square_integral(from - duration, until - duration, release)
+        };
+        energy += factor * factor * (held + reached * reached * released);
     }
     energy
+}
+
+fn smooth_attack_power(from: f64, to: f64, attack: f64) -> f64 {
+    if to <= from {
+        return 0.0;
+    }
+    let integral = |sample: f64| {
+        let t = (sample / attack).min(1.0);
+        let t2 = t * t;
+        t2 * t2 * t * (9.0 / 5.0 + t * (-2.0 + (4.0 / 7.0) * t))
+    };
+    attack * (integral(to) - integral(from)) + (to - from.max(attack)).max(0.0)
 }
 
 /// The master gain for an estimated RMS and an estimated peak (both before
@@ -368,6 +405,9 @@ mod tests {
     #[test]
     fn note_energy_integrates_the_ramps_and_the_steps() {
         let close = |a: f64, b: f64| (a - b).abs() < 1e-9 * b.abs().max(1.0);
+        let note_energy = |steps: &[(u64, f64)], duration, attack, release| {
+            super::note_energy(steps, duration, attack, release, EnvelopeCurve::default())
+        };
         assert!(close(note_energy(&[(0, 1.0)], 100.0, 0.0, 0.0), 100.0));
         assert!(close(note_energy(&[(0, 1.0)], 100.0, 30.0, 0.0), 80.0));
         assert!(close(note_energy(&[(0, 1.0)], 100.0, 0.0, 30.0), 110.0));
@@ -382,5 +422,18 @@ mod tests {
         ));
         assert!(close(ramp_square_integral(10.0, 10.0, 5.0), 0.0));
         assert!(close(release_square_integral(-5.0, 0.0, 10.0), 0.0));
+        let curved = EnvelopeCurve {
+            smooth_attack: true,
+            curved_release: true,
+        };
+        assert!(close(
+            super::note_energy(&[(0, 1.0)], 100.0, 100.0, 25.0, curved),
+            100.0 * 13.0 / 35.0 + 5.0
+        ));
+        let attack_half = 100.0 * (9.0 / 160.0 - 2.0 / 64.0 + 4.0 / 896.0);
+        assert!(close(
+            super::note_energy(&[(0, 1.0)], 50.0, 100.0, 25.0, curved),
+            attack_half + 0.25 * 5.0
+        ));
     }
 }

@@ -50,6 +50,7 @@ use crate::types::{
     Layer, MAX_EVENTS, MAX_LAYERS, MotionShape, MotionTarget, ONPU_ENGINE_VERSION, ONPU_SCHEMA,
     Onpu, Procedural, SAMPLE_RATE,
 };
+use crate::voice::EnvelopeCurve;
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
     BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, CRASH_CAP, CRASH_HIT_DECAY, CRASH_SMOOTH_POLE, Churn,
@@ -893,7 +894,8 @@ impl Synth {
                 } else {
                     f64::from(voice.envelope.release)
                 };
-                note_energy(steps, duration, attack, release)
+                let curve = EnvelopeCurve::for_note(voice, layer.reverse, event.grain);
+                note_energy(steps, duration, attack, release, curve)
             };
             let mut swell_gain = swell_at(&swell, event.at, length);
             if layer.duck > 0.0 {
@@ -1335,7 +1337,7 @@ impl Synth {
     /// struck mode its slowest mode's decay.
     fn level_estimate(&self, slot: usize, now: u64) -> f32 {
         let voice = &self.voices[slot];
-        let mut level = voice.envelope.level * voice.velocity;
+        let mut level = voice.envelope.output() * voice.velocity;
         match self.voices_table[voice.voice as usize].engine {
             Engine::Karplus { damping, .. } if !voice.sustained => {
                 let passes = now.saturating_sub(voice.start) as f32 / (voice.delay_int + 2) as f32;
@@ -1360,7 +1362,7 @@ impl Synth {
         let event = self.events[index as usize];
         let layer = &self.layers[event.layer as usize];
         let prepared = &self.voices_table[layer.voice];
-        let envelope = if event.grain {
+        let mut envelope = if event.grain {
             Envelope::start(&grain_envelope(prepared, event.dur))
         } else if layer.reverse {
             Envelope::reversed(
@@ -1370,6 +1372,11 @@ impl Synth {
         } else {
             Envelope::start(&prepared.envelope)
         };
+        envelope.set_curves(EnvelopeCurve::for_note(
+            prepared,
+            layer.reverse,
+            event.grain,
+        ));
         let mut voice = Voice {
             active: true,
             event: index,
@@ -1594,7 +1601,6 @@ impl Synth {
                     let longer = FmPiano::sustain(frequency);
                     voice.partial_decay[0] = decay_factor(piano.decay_s * longer);
                     voice.partial_decay[1] = decay_factor(piano.bell_decay_s * longer);
-                    voice.envelope.set_curved_release();
                 }
                 if let Some(strike) = strike {
                     voice.rng = noise_seed;
@@ -2298,7 +2304,7 @@ impl Synth {
                         down *= libm::exp2(-octaves * (1.0 - libm::exp(-since / tau)));
                     }
                     if let Some(octaves) = *rise {
-                        let open = f64::from(voice.envelope.level.clamp(0.0, 1.0));
+                        let open = f64::from(voice.envelope.output().clamp(0.0, 1.0));
                         down *= libm::exp2(-octaves * (1.0 - open));
                     }
                     filter = SvfCoefficients::band(band[0] * down, band[1] * down);
@@ -2424,7 +2430,7 @@ impl Synth {
         // breath grows to `1 + release_breath` times, the tone sinks
         // to a quarter, as the release ends).
         let fading = if voice.envelope.stage == Stage::Release && *release_breath > 0.0 {
-            (1.0 - voice.envelope.level).clamp(0.0, 1.0)
+            (1.0 - voice.envelope.output()).clamp(0.0, 1.0)
         } else {
             0.0
         };

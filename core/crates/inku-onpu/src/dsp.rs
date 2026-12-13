@@ -417,13 +417,13 @@ impl Fdn {
             self.er_write = 0;
         }
         for (channel, sample) in input.iter_mut().enumerate() {
-            for line in (2 * channel)..(2 * channel + 2) {
+            for (line, &length) in FDN_DIFFUSE.iter().enumerate().skip(2 * channel).take(2) {
                 let index = self.ap_write[line];
                 let delayed = self.ap_lines[line][index];
                 let output = -DIFFUSE_G * *sample + delayed;
                 self.ap_lines[line][index] = flush(*sample + DIFFUSE_G * output);
                 self.ap_write[line] += 1;
-                if self.ap_write[line] == FDN_DIFFUSE[line] {
+                if self.ap_write[line] == length {
                     self.ap_write[line] = 0;
                 }
                 *sample = output;

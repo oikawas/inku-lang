@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Onpu: added early reflections and input diffusion to the reverb and reduced low frequencies at its send. The same work sounds different, so the sound engine version rises from 2 to 3.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

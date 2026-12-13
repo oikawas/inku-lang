@@ -521,15 +521,6 @@ const FM_PIANO_KEY: f64 = 0.6;
 pub const FM_PIANO_SUSTAIN_RANGE: (f64, f64) = (0.4, 2.2);
 
 impl FmPiano {
-    /// Initial body and bell amplitudes. Give the body of low notes more
-    /// weight without changing the bell at the strike or either decay.
-    #[must_use]
-    pub fn amplitudes(&self, frequency: f64, touch: f64) -> [f64; 2] {
-        let bell = self.bell * touch;
-        let low = ((600.0 - frequency) / (600.0 - 220.0)).clamp(0.0, 1.0);
-        [(1.0 - bell) * (1.0 + 0.26 * low), bell]
-    }
-
     /// How much longer a note rings at a pitch.
     #[must_use]
     pub fn sustain(frequency: f64) -> f64 {

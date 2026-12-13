@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Onpu: restored the FM piano sound from before the low-register adjustment. The sound engine advances from 4 to 5.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

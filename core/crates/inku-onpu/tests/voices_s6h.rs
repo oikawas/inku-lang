@@ -241,38 +241,6 @@ fn bright(out: &[f32], from: usize, to: usize) -> f64 {
     change / left.iter().map(|value| value * value).sum::<f64>()
 }
 
-#[test]
-fn only_the_fm_piano_body_grows_in_the_low_register() {
-    use inku_onpu::voice::{Engine, PreparedVoice};
-
-    let patch = voices_asset()
-        .voices
-        .iter()
-        .find(|patch| patch.id == "keys.soft")
-        .unwrap();
-    let Engine::Fm {
-        piano: Some(piano), ..
-    } = PreparedVoice::from_patch(patch).unwrap().engine
-    else {
-        panic!("expected an FM piano");
-    };
-    for velocity in [0.3, 1.0] {
-        let touch = piano.touched(velocity);
-        let bell = piano.bell * touch;
-        for (hz, gain) in [
-            (110.0, 1.26),
-            (220.0, 1.26),
-            (410.0, 1.13),
-            (600.0, 1.0),
-            (880.0, 1.0),
-        ] {
-            let [body, strike] = piano.amplitudes(hz, touch);
-            assert_eq!(strike, bell);
-            assert!((body - (1.0 - bell) * gain).abs() < 1e-12);
-        }
-    }
-}
-
 /// The FM piano's strike is brighter for a harder touch, and brighter than
 /// its aftersound (the bell and the deep index die away).
 #[test]

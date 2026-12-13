@@ -12,7 +12,7 @@ fn steady_wav_has_pcm_and_loop_headers() {
         ),
         (
             "w02",
-            "49e13f24381bc0072d5d36d8fe9e65fb5c5175587cb117d74e3403527e8afaf7",
+            "067f7f77bb8f8f880ff4268e9dc8d130be09a1113fc62d5c8ae84e2794a51f8b",
         ),
     ] {
         let onpu = common::onpu(name);

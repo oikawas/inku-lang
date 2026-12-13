@@ -7,7 +7,7 @@
  {
   "name": "w02",
   "frames": 96000,
-  "sha256": "798a196456fa2ee025c5fa5e936514aec864e78580aef47de354dd01d3c12070"
+  "sha256": "ce1783dc2cd5ce27a5a085f1abd27f96993fc3d943cd835f0f1e9b9e433d761a"
  },
  {
   "name": "w03",
@@ -17,7 +17,7 @@
  {
   "name": "w04",
   "frames": 96000,
-  "sha256": "64e3cff79810e5e9ab48f542a58293268a730c19ce757bd75af164d76926086b"
+  "sha256": "757a6ea89e03b4a6efb09cd7c0565742a2a1e90b60571e6f380aca6482799bc7"
  },
  {
   "name": "w05",
@@ -37,7 +37,7 @@
  {
   "name": "w08",
   "frames": 96000,
-  "sha256": "4cbfbc66cee411dcf207b560c058a35eff4fe2addcfc6de0ba64bd73ab684a80"
+  "sha256": "bfe7a47ce2c33324438208f57ff15e70050f37ed77300a8c2d5a9d1b467eeb51"
  },
  {
   "name": "w09",
@@ -72,7 +72,7 @@
  {
   "name": "all_voices",
   "frames": 1152000,
-  "sha256": "375fa56d8bdcf262c99b44ab8ff2fe2d7c1a5ed71fc3ab8dde90a53bf8417757"
+  "sha256": "de133eca693b50f04659a2d3bcba4552d2c1cd0092d6fe55c67dfdddcb159b90"
  },
  {
   "name": "worst_48",

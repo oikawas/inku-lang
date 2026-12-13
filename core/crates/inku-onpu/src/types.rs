@@ -19,7 +19,7 @@ pub const ONPU_SCHEMA: &str = "inku.onpu.v1";
 /// input sounds otherwise or the engine can play more. 0 while music-core
 /// is being built: the sound may change without a raise, and it becomes 1
 /// when the last stage (S9) is done.
-pub const ONPU_ENGINE_VERSION: u32 = 4;
+pub const ONPU_ENGINE_VERSION: u32 = 5;
 pub const SAMPLE_RATE: u32 = 48_000;
 
 /// Upper bounds of one Onpu; the composer drops whole trailing layers past

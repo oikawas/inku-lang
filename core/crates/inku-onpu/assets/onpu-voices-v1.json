@@ -208,7 +208,7 @@
         "touch_milli": 0 },
       "envelope": { "attack_ms": 5, "decay_ms": 180, "sustain_milli": 0, "release_ms": 120 }, "register_cents": [0, 2400],
       "note": "Short chirps (a creature-like presence)" },
-    { "id": "keys.soft", "algorithm": "fm2", "level_cdb": -1208, "reverb_milli": 2200, "width_milli": 450,
+    { "id": "keys.soft", "algorithm": "fm2", "level_cdb": -1229, "reverb_milli": 2200, "width_milli": 450,
       "params": { "ratio_milli": 1000,
         "index_milli": 2600,
         "index_decay_milli": 6000,

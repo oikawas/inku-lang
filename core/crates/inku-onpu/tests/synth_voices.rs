@@ -243,6 +243,36 @@ fn brightness(samples: &[f32]) -> f64 {
     rms(&difference) / rms(&left)
 }
 
+#[test]
+fn a_formant_brightness_motion_only_darkens_below_neutral() {
+    use inku_onpu::{Motion, MotionShape};
+
+    let mut score = solo("formant.solo");
+    score.space.reverb_send_milli = 0;
+    // Isolate the glottal source from the independent breath noise.
+    let table = with_parameter("formant.solo", "breath_milli", 0);
+    let render_note = |score: &Onpu| {
+        render(
+            &mut Synth::with_voices(score, &table).unwrap(),
+            48_000,
+            4800,
+        )
+    };
+    let neutral = render_note(&score);
+    score.layers[0].motion = Some(Motion {
+        target: MotionTarget::Brightness,
+        shape: MotionShape::Sine,
+        depth_milli: 1000,
+        depth_cents_x100: 0,
+        cycles_per_loop: 1,
+        phase_milli: 250,
+    });
+    assert_eq!(render_note(&score), neutral);
+    score.layers[0].motion.as_mut().unwrap().phase_milli = 750;
+    let dark = render_note(&score);
+    assert!(brightness(&dark[19200..]) < brightness(&neutral[19200..]));
+}
+
 /// S6b: a plucked string whose pitch moves scrapes (its slide noise) and
 /// stays within its loudness bound; with no motion the scrape is silent.
 #[test]

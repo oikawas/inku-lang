@@ -454,7 +454,7 @@ pub enum Engine {
         /// at any point of the vowel's move.
         l1: f64,
         /// The first band's alone (the width's difference passes it only).
-        first_l1: f64,
+        side_l1: f64,
         /// S6f: the chest's share (the source through a one-pole low-pass
         /// at [`CHEST_HZ`]) and the breath's extra share at a note's end.
         chest: f32,
@@ -1253,12 +1253,19 @@ impl PreparedVoice {
                     })
                     .fold(0.0, f64::max)
                     * 1.05;
-                let first_l1 = (0..=points)
-                    .map(|point| {
+                let side_l1 = (0..=points)
+                    .flat_map(|point| {
                         let bands =
                             formant_bands(formants_between(from, to, f64::from(point) / 8.0));
-                        let mut filter = Svf::default();
-                        impulse_l1(16_384, |x| filter.band(&bands[0], x))
+                        // As for the mid filter, the absolute response is
+                        // convex in the touch-dependent F2 gain.
+                        [0.75, 1.0].map(|touch| {
+                            let [mut first, mut second] = [Svf::default(); 2];
+                            impulse_l1(16_384, |x| {
+                                gains[0] * first.band(&bands[0], x)
+                                    + (0.5 * (gains[1] * touch)) * second.band(&bands[1], x)
+                            })
+                        })
                     })
                     .fold(0.0, f64::max)
                     * 1.05;
@@ -1290,7 +1297,7 @@ impl PreparedVoice {
                     onset_breath: int("onset_breath_milli") as f32 / 1000.0,
                     portamento_s: int("portamento_ms") as f64 / 3000.0,
                     l1,
-                    first_l1,
+                    side_l1,
                     chest: int("chest_milli") as f32 / 1000.0,
                     release_breath: int("release_breath_milli") as f32 / 1000.0,
                 }
@@ -1515,7 +1522,7 @@ fn width_reach(engine: &Engine, width: f64) -> f64 {
         }
         Engine::Formant {
             l1,
-            first_l1,
+            side_l1,
             breath,
             breath_l1,
             onset_breath,
@@ -1530,7 +1537,7 @@ fn width_reach(engine: &Engine, width: f64) -> f64 {
                 onset_breath.max(*release_breath),
                 *breath_l1,
             );
-            (peak + width * BLEP_PEAK * first_l1) / peak
+            (peak + width * BLEP_PEAK * side_l1) / peak
         }
         Engine::Noise { .. } => 2.0 / std::f64::consts::SQRT_2,
         _ => 1.0,

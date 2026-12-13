@@ -391,9 +391,10 @@ struct Voice {
     sub_level: f32,
     /// A formant voice's singers' entries (samples after the onset).
     entry: [f64; MAX_PARTIALS],
-    /// S6e: the filter of a wide formant voice's difference, and each
+    /// The first two formants of a wide voice's difference, and each
     /// part's share in the left-leaning group (the rest leans right).
-    side_filter: Svf,
+    side_filters: [Svf; 2],
+    glottal: [f32; 2],
     lean: [f32; MAX_PARTIALS],
     /// S6f: a noise voice's rumble colour and its bubbles.
     low_color: ColorFilter,
@@ -1574,8 +1575,14 @@ impl Synth {
                 voice.vibrato_ramp = FORMANT_VIBRATO_S * SAMPLE_RATE_HZ;
                 voice.norm = if count > 0 { 1.0 / count as f32 } else { 0.0 };
                 voice.rng = noise_seed;
-                // Each layer moves its vowel at its own phase.
-                voice.vowel_phase = (f64::from(layer.id) * VOWEL_PHASE_STEP).fract();
+                // Voices in a chord share the layer's vowel motion with a
+                // small note-specific offset. The fourth part separates it
+                // from the noise seed.
+                let phase_offset =
+                    SplitMix64::from_parts(&[u64::from(layer.id), u64::from(index), event.at, 6])
+                        .next_signed_f32();
+                voice.vowel_phase = (f64::from(layer.id) * VOWEL_PHASE_STEP).fract()
+                    + 0.05 * f64::from(phase_offset);
             }
             Engine::Fm {
                 ratio,
@@ -2108,7 +2115,13 @@ impl Synth {
                 }
             }
             engine @ Engine::Formant { .. } => {
-                self.formant_block(
+                let block = if values.bright[0] + values.bright[1] < 2.0 {
+                    Self::formant_block::<true>
+                } else {
+                    Self::formant_block::<false>
+                };
+                block(
+                    self,
                     &mut voice,
                     engine,
                     start,
@@ -2416,7 +2429,7 @@ impl Synth {
     /// Draw one formant block separately to keep the other render paths small.
     #[inline(never)]
     #[allow(clippy::too_many_arguments)]
-    fn formant_block(
+    fn formant_block<const DARK: bool>(
         &self,
         voice: &mut Voice,
         engine: &Engine,
@@ -2489,6 +2502,16 @@ impl Synth {
         let mut singer_gain = [0.0_f32; MAX_PARTIALS];
         let mut singer_step = [0.0_f32; MAX_PARTIALS];
         let played = (frames - offset) as f32;
+        // A brightness motion can darken the glottal source. Blend in a
+        // one-pole low pass continuously as brightness falls, with the
+        // neutral path compiled without the filter and its state updates.
+        let bright = (0.5 * f64::from(values.bright[0] + values.bright[1])).clamp(0.25, 1.0);
+        let darkness = (1.0 - bright) as f32;
+        let glottal_pole = if DARK {
+            (1.0 - libm::exp(-TAU * 750.0 * bright / SAMPLE_RATE_HZ)) as f32
+        } else {
+            0.0
+        };
         for oscillator in 0..voice.count {
             let (mut phase, mut advance) =
                 self.phase_span(voice, oscillator, first, fraction, span, values.shape);
@@ -2521,10 +2544,12 @@ impl Synth {
         let signs = voice.lean.map(|lean| 2.0 * lean - 1.0);
         let sign_groups = signs.as_chunks::<4>().0;
         let [f0, f1, f2] = voice.filters;
+        let [side_f1, mut side_f2] = voice.side_filters;
         let mut band_bank = BandBank::new(
             [bands[0], bands[1], bands[2], bands[0]],
-            [f0, f1, f2, voice.side_filter],
+            [f0, f1, f2, side_f1],
         );
+        let side_f2_gain = 0.5 * gains[1];
         for frame in offset..frames {
             let mut sum = 0.0;
             let mut difference = 0.0;
@@ -2548,6 +2573,13 @@ impl Synth {
                 });
             }
             let mut x = sum * scale;
+            let mut leaning = difference * voice.norm;
+            if DARK {
+                for (memory, sample) in voice.glottal.iter_mut().zip([&mut x, &mut leaning]) {
+                    *memory = flush(*memory + glottal_pole * (*sample - *memory));
+                    *sample += darkness * (*memory - *sample);
+                }
+            }
             let mut out = 0.0;
             if breath > 0.0 {
                 let noise = voice
@@ -2556,9 +2588,10 @@ impl Synth {
                 x += breath * noise;
                 out += BREATH_HIGH_SHARE * breath * voice.noise_filter.band(&breath_band, noise);
             }
-            let filtered = band_bank.band([x, x, x, difference * voice.norm]);
+            let filtered = band_bank.band([x, x, x, leaning]);
             if wide {
-                side[frame] = gains[0] * filtered[3];
+                side[frame] =
+                    gains[0] * filtered[3] + side_f2_gain * side_f2.band(&bands[1], leaning);
             }
             out += gains[0] * filtered[0];
             out += gains[1] * filtered[1];
@@ -2572,7 +2605,7 @@ impl Synth {
         let [f0, f1, f2, side_filter] = band_bank.states();
         voice.filters = [f0, f1, f2];
         if wide {
-            voice.side_filter = side_filter;
+            voice.side_filters = [side_filter, side_f2];
         }
     }
 

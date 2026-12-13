@@ -18,7 +18,7 @@ pub const VOICES_ASSET_BYTES: &[u8] = include_bytes!("../assets/onpu-voices-v1.j
 /// made with another table (an old cache); this crate has no SHA-256, so
 /// `inku-onpu-compose`'s tests check the value against the bytes.
 pub const VOICES_ASSET_SHA256: &str =
-    "ef1c6a0a4beb9b64597bffb3cb1b4c2e6c3ee702bd9a1a5ac95aa4f7e6c8ffdb";
+    "c8d60496c3872b4879a18edd554d1c9bd001edd1b50e1b18350a4ba150fa5c90";
 
 static VOICES_ASSET: OnceLock<VoicesAsset> = OnceLock::new();
 

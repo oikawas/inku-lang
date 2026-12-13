@@ -96,42 +96,6 @@ fn rhythm_events(rhythm: &RhythmEntry) -> Vec<Hit> {
     hits
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn groups_sound_each_pulse_with_the_written_accents_and_khali() {
-        for (id, accents, empty) in [
-            ("hindustani.teental", &[0, 4, 12][..], Some(8)),
-            ("turkish.aksak9", &[0, 2, 4, 6][..], None),
-            ("carnatic.misra_chapu", &[0, 3, 5][..], None),
-            ("korean.semachi", &[0, 3, 6][..], None),
-        ] {
-            let entry = rhythms_asset()
-                .rhythms
-                .iter()
-                .find(|entry| entry.id == id)
-                .unwrap();
-            let hits = rhythm_events(entry);
-            let expected: Vec<_> = (0..entry.pulses)
-                .map(|pulse| Hit {
-                    pulse,
-                    weight: if empty == Some(pulse) {
-                        0.6
-                    } else if accents.contains(&pulse) {
-                        1.0
-                    } else {
-                        0.8
-                    },
-                    degree_offset: 0,
-                })
-                .collect();
-            assert_eq!(hits, expected, "{id}");
-        }
-    }
-}
-
 pub(crate) struct Rhythm {
     pub id: &'static str,
     bars: u64,
@@ -218,6 +182,42 @@ impl Rhythm {
             let pulse = ((within + 1) * self.pulses - 1) / span;
             event.velocity_milli =
                 (f64::from(event.velocity_milli) * self.weights[pulse as usize]).round() as u16;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_sound_each_pulse_with_the_written_accents_and_khali() {
+        for (id, accents, empty) in [
+            ("hindustani.teental", &[0, 4, 12][..], Some(8)),
+            ("turkish.aksak9", &[0, 2, 4, 6][..], None),
+            ("carnatic.misra_chapu", &[0, 3, 5][..], None),
+            ("korean.semachi", &[0, 3, 6][..], None),
+        ] {
+            let entry = rhythms_asset()
+                .rhythms
+                .iter()
+                .find(|entry| entry.id == id)
+                .unwrap();
+            let hits = rhythm_events(entry);
+            let expected: Vec<_> = (0..entry.pulses)
+                .map(|pulse| Hit {
+                    pulse,
+                    weight: if empty == Some(pulse) {
+                        0.6
+                    } else if accents.contains(&pulse) {
+                        1.0
+                    } else {
+                        0.8
+                    },
+                    degree_offset: 0,
+                })
+                .collect();
+            assert_eq!(hits, expected, "{id}");
         }
     }
 }

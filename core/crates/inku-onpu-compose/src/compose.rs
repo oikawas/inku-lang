@@ -917,9 +917,7 @@ pub fn onpu_from_material(
                     .chain(scale.stable_degrees.iter().map(|&degree| i32::from(degree)))
                     .collect();
                 let tones = |at: u64| match &progression {
-                    Some(progression) => {
-                        progression.tones[progression.chord_at(&context, at)].clone()
-                    }
+                    Some(progression) => progression.chord_at(&context, at).tones.clone(),
                     None => stable.clone(),
                 };
                 place_cloud(&context, &mut layer, &tones);
@@ -1064,13 +1062,9 @@ pub fn onpu_from_material(
 
     // On the harmony side the key switches at a turn of the progression
     // instead of gliding (S6c).
-    let switch = progression.as_ref().map(|progression| {
-        (
-            progression.bars(),
-            progression.chord_bars,
-            mapping.harmony.switch_ramp_samples,
-        )
-    });
+    let switch = progression
+        .as_ref()
+        .map(|progression| (progression, mapping.harmony.switch_ramp_samples));
     let tonic_shifts = if plan.has("tech.step_modulation") {
         sequenced_scales::step_modulation(&context, &cycle, kind, switch).unwrap_or_default()
     } else {
@@ -1088,22 +1082,36 @@ pub fn onpu_from_material(
         (Some(scope), Some(progression)) => {
             let done =
                 harmony::harmonize(&context, &mut layers, progression, scope, &mapping.harmony);
+            let roots = |chords: &[harmony::Chord]| {
+                chords
+                    .iter()
+                    .map(|chord| chord.root.to_string())
+                    .collect::<Vec<_>>()
+                    .join("-")
+            };
+            let colors = |chords: &[harmony::Chord]| {
+                chords
+                    .iter()
+                    .map(|chord| chord.color.as_str())
+                    .collect::<Vec<_>>()
+                    .join("-")
+            };
             format!(
-                "strength={};side=chords;scope={};progression={};chord_bars={};colors={};snapped={};divided={};tuned={}",
+                "strength={};side=chords;scope={};progression={};chord_bars={};colors={};progression_b={};colors_b={};section_b={}-{};rotated_b={};snapped={};divided={};tuned={}",
                 strength.milli,
                 if scope == harmony::Scope::Full {
                     "full"
                 } else {
                     "strong"
                 },
-                progression
-                    .roots
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("-"),
+                roots(progression.a()),
                 progression.chord_bars,
-                progression.colors.join("-"),
+                colors(progression.a()),
+                roots(progression.b()),
+                colors(progression.b()),
+                progression.section_b[0],
+                progression.section_b[1],
+                progression.rotated_b,
                 done.snapped,
                 done.divided,
                 done.tuned,

@@ -181,32 +181,50 @@ fn each_side_does_its_own_things() {
                 .all(|layer| layer.voice_id != "fm.metallophone")
         );
         let context = context_of(&onpu);
-        let roots: Vec<i32> = field(&fields, "progression")
-            .split('-')
-            .map(|root| root.parse().unwrap())
-            .collect();
-        let colors: Vec<&str> = field(&fields, "colors").split('-').collect();
-        let chord_bars: u64 = field(&fields, "chord_bars").parse().unwrap();
-        let span = chord_bars * context.bar_samples();
+        let progression = harmony::progression(&context, scale, &mapping.harmony).unwrap();
+        let roots = |key| {
+            field(&fields, key)
+                .split('-')
+                .map(|root| root.parse().unwrap())
+                .collect::<Vec<i32>>()
+        };
+        let a = roots("progression");
+        let b = roots("progression_b");
+        assert_ne!(a, b);
+        let [start, end] = progression.section_b;
+        let bar = context.bar_samples();
+        assert_eq!(field(&fields, "section_b"), format!("{start}-{end}"));
+        assert_eq!(progression.chord_at(&context, 0).root, a[0]);
+        assert_eq!(progression.chord_at(&context, start * bar).root, b[0]);
+        assert_eq!(progression.chord_at(&context, end * bar).root, a[0]);
+        for boundary in [start, end] {
+            assert_eq!(
+                progression.next_boundary(&context, boundary * bar - 1),
+                boundary * bar
+            );
+        }
+        assert_eq!(progression.slots.first().unwrap().from_bar, 0);
+        assert_eq!(progression.slots.last().unwrap().to_bar, context.bars);
+        assert!(
+            progression
+                .slots
+                .windows(2)
+                .all(|slots| slots[0].to_bar == slots[1].from_bar)
+        );
         let n = context.degrees;
-        let tones: Vec<Vec<i32>> = roots
-            .iter()
-            .zip(&colors)
-            .map(|(root, color)| {
-                let steps = &mapping
-                    .harmony
-                    .colors
-                    .iter()
-                    .find(|known| known.name == *color)
-                    .unwrap()
-                    .steps;
-                assert!(soft_chord(&context, *root, steps), "{color}");
-                steps
-                    .iter()
-                    .map(|step| (root + step).rem_euclid(n))
-                    .collect()
-            })
-            .collect();
+        for chord in progression.a().iter().chain(progression.b()) {
+            let color = mapping
+                .harmony
+                .colors
+                .iter()
+                .find(|color| color.name == chord.color)
+                .unwrap();
+            assert!(
+                soft_chord(&context, chord.root, &color.steps),
+                "{}",
+                chord.color
+            );
+        }
         let checked = |layer: &Layer| {
             layer.origin.instruction_index.is_some()
                 && layer.procedural.is_none()
@@ -222,13 +240,13 @@ fn each_side_does_its_own_things() {
                     // The chords the note overlaps (it takes the one it
                     // overlaps most).
                     let class = i32::from(event.degree).rem_euclid(n);
-                    let first = event.at / span;
-                    let last = (event.at + event.dur - 1) / span;
+                    let first = event.at / bar;
+                    let last = (event.at + event.dur - 1) / bar;
                     assert!(
-                        (first..=last).any(|chord| {
-                            let within = (chord * span) % context.length / span;
-                            tones[within as usize % roots.len()].contains(&class)
-                        }),
+                        (first..=last).any(|at| progression
+                            .chord_at(&context, at * bar)
+                            .tones
+                            .contains(&class)),
                         "w{:02} {} at {}",
                         index + 1,
                         layer.origin.rule,
@@ -277,10 +295,22 @@ fn every_chord_scale_has_plain_progressions() {
             .count();
         assert!(plain >= 1, "{}", scale.id);
         let progression = harmony::progression(&context, scale, &mapping.harmony).unwrap();
-        for (root, tones) in progression.roots.iter().zip(&progression.tones) {
-            assert!(plain_triad(&context, *root), "{}", scale.id);
+        if progression.rotated_b {
+            let mut rotated: Vec<_> = progression.a().iter().map(|chord| chord.root).collect();
+            rotated.rotate_left(1);
+            assert_eq!(
+                rotated,
+                progression
+                    .b()
+                    .iter()
+                    .map(|chord| chord.root)
+                    .collect::<Vec<_>>()
+            );
+        }
+        for chord in progression.a().iter().chain(progression.b()) {
+            assert!(plain_triad(&context, chord.root), "{}", scale.id);
             for degree in -10..10 {
-                assert!((nearest_tone(&context, degree, tones) - degree).abs() <= 2);
+                assert!((nearest_tone(&context, degree, &chord.tones) - degree).abs() <= 2);
             }
         }
     }

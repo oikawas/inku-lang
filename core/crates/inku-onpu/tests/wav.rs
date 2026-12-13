@@ -8,11 +8,11 @@ fn steady_wav_has_pcm_and_loop_headers() {
     for (name, expected) in [
         (
             "w01",
-            "3404489195d176d99dd9fbbeafceea33269914317326d174c29da3639fb68a6b",
+            "17bf0f82afb1c5de22f45de67400959f092ed689acf417083faf628c26945170",
         ),
         (
             "w02",
-            "475ec1e727f230bca0d64c26a652125e0f37bf148a47c092b3cb486344005885",
+            "40f3414556d7d29f2bed11c958db8db4ac1a4a5bf1fb4f8b3c50ddde3ccbeb87",
         ),
     ] {
         let onpu = common::onpu(name);

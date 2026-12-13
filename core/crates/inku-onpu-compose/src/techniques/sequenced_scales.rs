@@ -5,6 +5,7 @@
 use inku_onpu::{Cycle, LayerRole, TonicShift};
 
 use crate::form::seam_bars;
+use crate::harmony::Progression;
 use crate::material::MaterialInstruction;
 use crate::rules::motif::euclid;
 use crate::rules::{MotifBase, Note, Pattern, RuleContext};
@@ -164,8 +165,7 @@ pub fn layered_vocal(context: &RuleContext, base: &MotifBase, voice: &str) -> Ve
 /// ground sounds; the ground's held note keeps its pitch throughout. `None`
 /// when the scale has one degree or the loop has no room.
 ///
-/// `switch` (the harmony side, S6c): `(progression bars, chord bars,
-/// ramp)`: the rise moves to the nearest start of a turn of the progression
+/// `switch` (the harmony side, S6c): the rise moves to the nearest start of a turn of the progression
 /// (else of a chord) inside the seam margins, and both changes take `ramp`
 /// samples, a switch rather than a glide.
 #[must_use]
@@ -173,7 +173,7 @@ pub fn step_modulation(
     context: &RuleContext,
     cycle: &Cycle,
     kind: &str,
-    switch: Option<(u64, u64, u32)>,
+    switch: Option<(&Progression, u32)>,
 ) -> Option<Vec<TonicShift>> {
     let cents = (*context.scale_cents_x100.get(1)?).min(MAXIMUM_SHIFT_CENTS_X100);
     let bars = u64::from(cycle.bars);
@@ -182,20 +182,19 @@ pub fn step_modulation(
     let mut up = ((peak * bars as f64).round() as u64)
         .saturating_sub(SHIFT_LEAD_BARS)
         .max(first);
-    if let Some((turn, chord, _)) = switch {
+    if let Some((progression, _)) = switch {
         // The nearest start of a turn of the progression inside the
         // margins, else the nearest chord change.
-        let nearest = |unit: u64| {
-            let unit = unit.max(1);
-            let below = up - up % unit;
-            let at = if up - below <= below + unit - up {
-                below
-            } else {
-                below + unit
-            };
-            Some(at).filter(|&at| at >= first && at < last)
+        let nearest = |turn_only: bool| {
+            progression
+                .slots
+                .iter()
+                .filter(|slot| !turn_only || slot.turn_start)
+                .map(|slot| slot.from_bar)
+                .filter(|&at| (first..last).contains(&at))
+                .min_by_key(|&at| (at.abs_diff(up), at))
         };
-        if let Some(at) = nearest(turn).or_else(|| nearest(chord)) {
+        if let Some(at) = nearest(true).or_else(|| nearest(false)) {
             up = at;
         }
     }
@@ -203,10 +202,7 @@ pub fn step_modulation(
         return None;
     }
     let bar = context.bar_samples();
-    let ramp = switch.map_or_else(
-        || u32::try_from(bar).unwrap_or(u32::MAX),
-        |(_, _, ramp)| ramp,
-    );
+    let ramp = switch.map_or_else(|| u32::try_from(bar).unwrap_or(u32::MAX), |(_, ramp)| ramp);
     Some(vec![
         TonicShift {
             at: up * bar,

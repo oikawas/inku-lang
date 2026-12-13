@@ -2204,43 +2204,57 @@ impl Synth {
                 }
             }
             Engine::Modal { sweep, strike, .. } => {
-                let mut ratio = self.pitch_ratio(&voice, &values);
-                if let Some(sweep) = sweep {
-                    let middle = (block_absolute + (offset + frames) as u64 / 2)
-                        .saturating_sub(voice.start) as f64
-                        / SAMPLE_RATE_HZ;
-                    ratio *= 1.0 + voice.pitch_drop * libm::exp(-middle / sweep.tau_s.max(1e-4));
-                }
-                let mut rotation = [(0.0_f32, 0.0_f32); MAX_PARTIALS];
-                for mode in 0..voice.count {
-                    let omega = TAU
-                        * (voice.mode_hz[mode] * ratio / SAMPLE_RATE_HZ).min(PARTIAL_CEILING_RATIO);
-                    let decay = f64::from(voice.partial_decay[mode]);
-                    rotation[mode] = (
-                        (decay * libm::cos(omega)) as f32,
-                        (decay * libm::sin(omega)) as f32,
-                    );
-                }
+                let base_ratio = self.pitch_ratio(&voice, &values);
+                let elapsed = |start: usize, end: usize| {
+                    (block_absolute + (start + end) as u64 / 2).saturating_sub(voice.start) as f64
+                        / SAMPLE_RATE_HZ
+                };
+                let block_middle = elapsed(offset, frames);
+                let chunk_size = if sweep.is_some_and(|sweep| block_middle < 8.0 * sweep.tau_s) {
+                    32
+                } else {
+                    (frames - offset).max(1)
+                };
                 let mallet = voice.mallet;
-                for sample in &mut buffer[offset..frames] {
-                    let hit = if voice.struck < mallet {
-                        let x = sin_cycles((voice.struck as f32 + 0.5) / (2 * mallet) as f32)
-                            * voice.mallet_norm;
-                        voice.struck += 1;
-                        x
-                    } else {
-                        0.0
-                    };
-                    let mut out = 0.0;
-                    for mode in 0..voice.count {
-                        let (c, s) = rotation[mode];
-                        let re = voice.re[mode];
-                        let im = voice.im[mode];
-                        voice.re[mode] = c * re - s * im + voice.amplitude[mode] * hit;
-                        voice.im[mode] = s * re + c * im;
-                        out += voice.im[mode];
+                for (chunk, samples) in buffer[offset..frames].chunks_mut(chunk_size).enumerate() {
+                    let start = offset + chunk * chunk_size;
+                    let mut ratio = base_ratio;
+                    if let Some(sweep) = sweep {
+                        let middle = elapsed(start, start + samples.len());
+                        ratio *=
+                            1.0 + voice.pitch_drop * libm::exp(-middle / sweep.tau_s.max(1e-4));
                     }
-                    *sample = out * voice.norm;
+                    let mut rotation = [(0.0_f32, 0.0_f32); MAX_PARTIALS];
+                    for mode in 0..voice.count {
+                        let omega = TAU
+                            * (voice.mode_hz[mode] * ratio / SAMPLE_RATE_HZ)
+                                .min(PARTIAL_CEILING_RATIO);
+                        let decay = f64::from(voice.partial_decay[mode]);
+                        rotation[mode] = (
+                            (decay * libm::cos(omega)) as f32,
+                            (decay * libm::sin(omega)) as f32,
+                        );
+                    }
+                    for sample in samples {
+                        let hit = if voice.struck < mallet {
+                            let x = sin_cycles((voice.struck as f32 + 0.5) / (2 * mallet) as f32)
+                                * voice.mallet_norm;
+                            voice.struck += 1;
+                            x
+                        } else {
+                            0.0
+                        };
+                        let mut out = 0.0;
+                        for mode in 0..voice.count {
+                            let (c, s) = rotation[mode];
+                            let re = voice.re[mode];
+                            let im = voice.im[mode];
+                            voice.re[mode] = c * re - s * im + voice.amplitude[mode] * hit;
+                            voice.im[mode] = s * re + c * im;
+                            out += voice.im[mode];
+                        }
+                        *sample = out * voice.norm;
+                    }
                 }
                 for mode in 0..voice.count {
                     voice.re[mode] = flush(voice.re[mode]);

@@ -514,7 +514,7 @@
         "swell_milli": 0 },
       "envelope": { "attack_ms": 0, "release_ms": 0 },
       "note": "Paper-grain noise bed (its band comes from the layer)" },
-    { "id": "membrane.low", "algorithm": "membrane", "level_cdb": -1284, "reverb_milli": 500,
+    { "id": "membrane.low", "algorithm": "membrane", "level_cdb": -1285, "reverb_milli": 500,
       "params": { "pitch_drop_cents_x100": 70000,
         "drop_ms": 60,
         "decay_ms": 700 },

@@ -1484,6 +1484,7 @@ impl Synth {
                 vibrato_cents,
                 vibrato_delay_s,
                 noise,
+                rosin_boost,
                 sub,
                 scoop_cents,
                 scoop_s,
@@ -1491,7 +1492,11 @@ impl Synth {
             } => {
                 let mut count = 0;
                 for oscillator_index in 0..*oscillators {
-                    let cents = spread(*detune_cents, oscillator_index, *oscillators);
+                    let cents = if *rosin_boost > 1.0 {
+                        bow_spread(*detune_cents, oscillator_index, *oscillators)
+                    } else {
+                        spread(*detune_cents, oscillator_index, *oscillators)
+                    };
                     let hz = frequency * libm::exp2(cents / 1200.0);
                     if oscillator(&mut voice, count, hz, *drift_cents) {
                         voice.lean[count] = oscillator_groups(oscillator_index, *oscillators)[0];
@@ -1996,6 +2001,7 @@ impl Synth {
                 q,
                 sweep_octaves,
                 sweep_s,
+                rosin_boost,
                 ..
             } => {
                 let mut phases = [0.0_f32; MAX_PARTIALS];
@@ -2011,7 +2017,13 @@ impl Synth {
                     increments[oscillator] = (advance / span) as f32;
                 }
                 let (sub_slot, sub_level) = (voice.sub_slot, voice.sub_level);
-                let noise = voice.noise_level;
+                let mut noise = voice.noise_level;
+                if *rosin_boost > 1.0 && noise > 0.0 {
+                    let attack = f64::from(self.voices_table[prepared_voice].envelope.attack);
+                    let tau = (0.35 * attack).max(0.080 * SAMPLE_RATE_HZ);
+                    let since = 0.5 * (times[0] + times[1]);
+                    noise *= 1.0 + (rosin_boost - 1.0) * libm::exp(-since / tau) as f32;
+                }
                 let cutoff_hz = cutoff_hz * touch_cutoff(voice.touch);
                 let bright = 0.5 * f64::from(values.bright[0] + values.bright[1]);
                 if *sweep_octaves > 0.0 {
@@ -2989,6 +3001,22 @@ fn spread(cents: f64, index: usize, count: usize) -> f64 {
         return 0.0;
     }
     cents * (2.0 * index as f64 / (count - 1) as f64 - 1.0)
+}
+
+/// Keep the centre pitch of a section while spacing its bows unevenly.
+fn bow_spread(cents: f64, index: usize, count: usize) -> f64 {
+    let offsets: &[f64] = match count {
+        1 => &[0.0],
+        2 => &[-1.0, 1.0],
+        3 => &[-1.0, 0.12, 0.88],
+        4 => &[-1.0, -0.29, 0.29, 1.0],
+        5 => &[-1.0, -0.45, -0.03, 0.48, 1.0],
+        6 => &[-1.0, -0.61, -0.18, 0.18, 0.61, 1.0],
+        7 => &[-1.0, -0.68, -0.29, 0.0, 0.29, 0.68, 1.0],
+        8 => &[-1.0, -0.76, -0.39, -0.11, 0.11, 0.39, 0.76, 1.0],
+        _ => unreachable!("subtractive oscillator count must be in 1..=8"),
+    };
+    cents * offsets[index]
 }
 
 /// 12 dB an octave above [`VOICE_CEILING_HZ`].

@@ -2,7 +2,7 @@
  {
   "name": "w01",
   "frames": 96000,
-  "sha256": "87c8f8b432455c3a50b6bd270c006499cdb8c4fbd0598fe8f07c72183a8130c8"
+  "sha256": "1ef6387edb04020d088224bcf2e5199becc7e31c63b5af8f533c0250e6ce263b"
  },
  {
   "name": "w02",
@@ -22,37 +22,37 @@
  {
   "name": "w05",
   "frames": 96000,
-  "sha256": "34441f119b11c1b6bef170ca9f688f96b44c9f1075fea73bbbd7eda5d97931a7"
+  "sha256": "0194ffd39574de1b4dc81855978934ddbdf00df1cbe15c59360bf886a7a1be54"
  },
  {
   "name": "w06",
   "frames": 96000,
-  "sha256": "63f21c38016fadbfc9435072f80b2d6c0265eb17b8a6f4e4de7d35f09fd1cd59"
+  "sha256": "fdd46820fd3d33c3c83adbb2c7d375c660a653098b21339be98d07a04e1e0a6a"
  },
  {
   "name": "w07",
   "frames": 96000,
-  "sha256": "6970d205292c697bff96c9d1aaa5a0cf0bb7d69f456c5324a3cfa04c2b26c16e"
+  "sha256": "f8b6787804760d5b33bce1ef817e140ac7c8dff92b9460a11330eaf300ca3a2c"
  },
  {
   "name": "w08",
   "frames": 96000,
-  "sha256": "bfe7a47ce2c33324438208f57ff15e70050f37ed77300a8c2d5a9d1b467eeb51"
+  "sha256": "93bcc9a2ca4b6ba5bcf80d8017f0ae425a3b49bcbcbc3cce0a1b7a0aa9e5dae5"
  },
  {
   "name": "w09",
   "frames": 96000,
-  "sha256": "bc63bdd74beef2bed8282bcafd0a1342ce35a8c793852355fbebb5c30aefd710"
+  "sha256": "c668f3ee71fcfc4e78c62a06921e9eb5444227a9b66525247acccb46826888de"
  },
  {
   "name": "w10",
   "frames": 96000,
-  "sha256": "55edcd0bca2f5632eb61e49cab90381f426ecbf75d543f328e7ac599bd58e63e"
+  "sha256": "0cbbe6e45f185db0b6a623bee419a4bcb5d187e39732eff66d0cfaa04da1a9a1"
  },
  {
   "name": "w11",
   "frames": 96000,
-  "sha256": "ce179277e4a92d5016c5b6b745492c3b1931bc02b883a0ff29bf6136eefbcad6"
+  "sha256": "6d79d6fa077eb29fd59dfb901f2c727fde179bfc6ff7e43d5084d4c946b559d4"
  },
  {
   "name": "w12",
@@ -67,16 +67,16 @@
  {
   "name": "seam_hits",
   "frames": 1152000,
-  "sha256": "de42a84cfb8b60b41a2a6d3049d1aab25d946264fad459e9b99cbc621609d00e"
+  "sha256": "7b5e2c052004bf5b5cf1f57338e4ce93c7ec30058fec6a2d3efcfcb1c8ef75fd"
  },
  {
   "name": "all_voices",
   "frames": 1152000,
-  "sha256": "67fd94878b246c85804129221f7af94fcc016447bbe6bb251f68333300b67989"
+  "sha256": "8a5cfefb9b2f822aeb484a0a9aa28e223316bb39232c5f63d32043b464620689"
  },
  {
   "name": "worst_48",
   "frames": 96000,
-  "sha256": "bb0e9f62a0b3370ea9a335715bcd62f974c4ce639f8fe3c8d66eeb90289a5672"
+  "sha256": "956ad0c7cc139532af5719b5b99c284b476b99ae1707709dce5a42b75858dd72"
  }
 ]

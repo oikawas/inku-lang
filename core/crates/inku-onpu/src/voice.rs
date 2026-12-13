@@ -373,6 +373,7 @@ pub enum Engine {
         vibrato_cents: f64,
         vibrato_delay_s: f64,
         noise: f32,
+        rosin_boost: f32,
         sub: f32,
         scoop_cents: f64,
         scoop_s: f64,
@@ -749,13 +750,17 @@ impl PreparedVoice {
             } => 1.0 + f64::from(strike.level) * strike.l1,
             Engine::Fm { strike: None, .. } => 1.0,
             Engine::Subtractive {
-                l1, drive, noise, ..
+                l1,
+                drive,
+                noise,
+                rosin_boost,
+                ..
             } => {
                 // The drive's tanh holds its input within 1/tanh(drive).
                 let input = if *drive > 1.0 {
                     BLEP_PEAK.max(1.0 / libm::tanh(f64::from(*drive)))
                 } else {
-                    BLEP_PEAK + f64::from(*noise) * pink_l1()
+                    BLEP_PEAK + f64::from(noise * rosin_boost) * pink_l1()
                 };
                 input * l1
             }
@@ -809,8 +814,14 @@ impl PreparedVoice {
             // only while the pitch moves.
             Engine::Karplus { .. } => 1.0,
             Engine::Subtractive {
-                l1, drive, noise, ..
-            } if *drive <= 1.0 => (BLEP_PEAK + f64::from(*noise) * pink_typical()) * l1,
+                l1,
+                drive,
+                noise,
+                rosin_boost,
+                ..
+            } if *drive <= 1.0 => {
+                (BLEP_PEAK + f64::from(noise * rosin_boost) * pink_typical()) * l1
+            }
             Engine::Formant {
                 l1,
                 breath,
@@ -1106,6 +1117,11 @@ impl PreparedVoice {
                     vibrato_cents: int("vibrato_cents_x100") as f64 / 100.0,
                     vibrato_delay_s: int("vibrato_delay_ms") as f64 / 1000.0,
                     noise: int("noise_milli") as f32 / 1000.0,
+                    rosin_boost: if patch.id.starts_with("strings.") {
+                        3.2
+                    } else {
+                        1.0
+                    },
                     sub: int("sub_milli") as f32 / 1000.0,
                     scoop_cents: int("scoop_cents_x100") as f64 / 100.0,
                     scoop_s: int("scoop_ms") as f64 / 1000.0,

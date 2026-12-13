@@ -8,7 +8,7 @@ fn steady_wav_has_pcm_and_loop_headers() {
     for (name, expected) in [
         (
             "w01",
-            "22b18ede6f3ade0a0ca6f6643d3e29a3a918b10ce114a448edf911dc3f84ab9c",
+            "ae249ce36968de8936a50ba568a369f088a524f7bc6762b0e913ecf53311aed6",
         ),
         (
             "w02",

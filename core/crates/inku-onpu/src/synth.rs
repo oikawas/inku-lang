@@ -57,8 +57,8 @@ use crate::voice::{
     Engine, Envelope, EnvelopeSamples, FmPiano, MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano,
     PreparedVoice, SYMPATHETIC_HZ, SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swells,
     VOICE_CEILING_HZ, colored_band_l1, colored_band_typical, decay_factor, formant_bands,
-    formants_between, karplus_period, mallet_samples, oscillator_groups, sympathetic_match,
-    vowel_weight,
+    formants_between, karplus_period, karplus_smoothing, mallet_samples, oscillator_groups,
+    sympathetic_match, vowel_weight,
 };
 use crate::voices::{VOICES_ASSET_SHA256, VoicesAsset, voices_asset};
 
@@ -365,6 +365,7 @@ struct Voice {
     // Karplus–Strong.
     delay_int: usize,
     delay_frac: f32,
+    karplus_smoothing: f32,
     write: usize,
     last: f32,
     // A plucked string's scrape (its noise, colour, band and the level at
@@ -1701,7 +1702,8 @@ impl Synth {
                         1,
                     ]);
                 }
-                let (whole, fraction) = karplus_period(frequency, *smoothing);
+                voice.karplus_smoothing = karplus_smoothing(frequency, *smoothing);
+                let (whole, fraction) = karplus_period(frequency, voice.karplus_smoothing);
                 voice.delay_int = whole;
                 voice.delay_frac = fraction;
                 let line = &mut self.karplus[slot * KARPLUS_LINE..(slot + 1) * KARPLUS_LINE];
@@ -2225,7 +2227,6 @@ impl Synth {
             }
             Engine::Karplus {
                 damping,
-                smoothing,
                 buzz,
                 pick,
                 slide,
@@ -2233,7 +2234,7 @@ impl Synth {
                 ..
             } => {
                 let damping = if voice.sustained { 1.0 } else { *damping };
-                let (smoothing, buzz, sympathetic) = (*smoothing, *buzz, *sympathetic);
+                let (smoothing, buzz, sympathetic) = (voice.karplus_smoothing, *buzz, *sympathetic);
                 // S6g: the string swings as wide as it is struck (the
                 // strength), so a strong note strikes the barrier and a soft
                 // one barely; as it dies it leaves the barrier.

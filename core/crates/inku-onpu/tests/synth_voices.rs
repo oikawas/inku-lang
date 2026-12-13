@@ -187,6 +187,43 @@ fn a_plucked_string_takes_the_pitch_motion() {
     assert_ne!(a, b);
 }
 
+#[test]
+fn the_plucked_strings_keep_their_pitch_with_compensated_smoothing() {
+    use inku_onpu::dsp::{Svf, SvfCoefficients};
+
+    for voice in ["pluck.soft", "pluck.bright", "pluck.harp", "pluck.sawari"] {
+        for hz in [220.0, 440.0, 880.0, 1500.0, 2000.0] {
+            let mut value = solo(voice);
+            value.tuning.tonic_millihz = (1000.0 * hz) as u32;
+            value.layers[0].events = vec![event(0, 48_000, 0)];
+            value.space.reverb_send_milli = 0;
+            let pcm = render(&mut Synth::new(&value).unwrap(), 26_400, 4800);
+            // Isolate the fundamental so that its harmonics do not add zero crossings.
+            let band = SvfCoefficients::new(hz, 8.0);
+            let mut filters = [Svf::default(); 3];
+            let fundamental = pcm.chunks_exact(2).map(|frame| {
+                filters
+                    .iter_mut()
+                    .fold(frame[0], |sample, f| f.band(&band, sample))
+            });
+            let mut previous = 0.0;
+            let mut upward = Vec::new();
+            for (frame, sample) in fundamental.enumerate() {
+                if frame >= 10_560 && previous < 0.0 && sample >= 0.0 {
+                    upward.push(frame as f64 - 1.0 + f64::from(-previous / (sample - previous)));
+                }
+                previous = sample;
+            }
+            let periods = (upward.len() - 1) as f64;
+            let duration = upward.last().unwrap() - upward[0];
+            let measured = 48_000.0 * periods / duration;
+            let cents = 1200.0 * libm::log2(measured / hz);
+            println!("{voice} {hz} Hz: {cents:+.3} cents");
+            assert!(cents.abs() < 1.0, "{voice} {hz} Hz: {cents:+.3} cents");
+        }
+    }
+}
+
 /// A table whose `voice` has its integer parameter `name` set to `value`.
 fn with_parameter(voice: &str, name: &str, value: i64) -> VoicesAsset {
     let mut table = voices_asset().clone();

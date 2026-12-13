@@ -928,7 +928,7 @@ impl PreparedVoice {
             Engine::Karplus {
                 damping, smoothing, ..
             } if damping < 1.0 => {
-                let (whole, _) = karplus_period(frequency, smoothing);
+                let (whole, _) = karplus_period(frequency, karplus_smoothing(frequency, smoothing));
                 Some((f64::from(damping), whole as u64 + 2))
             }
             _ => None,
@@ -1668,6 +1668,33 @@ pub fn karplus_period(frequency: f64, smoothing: f32) -> (usize, f32) {
         (SAMPLE_RATE_HZ / frequency - f64::from(smoothing)).clamp(2.0, (KARPLUS_LINE - 2) as f64);
     let whole = libm::floor(period);
     (whole as usize, (period - whole) as f32)
+}
+
+/// Bring the per-pass loss at 4 kHz close to the nominal smoothing plus
+/// the mean loss of linear interpolation. Both filters are two-tap convex
+/// combinations. Changing the smoothing also changes the fractional delay,
+/// so compare the joint response, including that shift in the delay.
+pub(crate) fn karplus_smoothing(frequency: f64, nominal: f32) -> f32 {
+    const LOSS_AT_4_KHZ: f64 = 0.267_949_192_431_122_7; // 2 · (1 − cos(π / 6))
+    let power = |mix: f64| 1.0 - LOSS_AT_4_KHZ * mix * (1.0 - mix);
+    let target = power(f64::from(nominal)) * (1.0 - LOSS_AT_4_KHZ / 6.0);
+    let error = |smoothing: f32| {
+        let (_, fraction) = karplus_period(frequency, smoothing);
+        (power(f64::from(smoothing)) * power(f64::from(fraction)) - target).abs()
+    };
+    let mut best = nominal;
+    let mut best_error = error(nominal);
+    let mut consider = |smoothing: f32| {
+        let difference = error(smoothing);
+        if difference < best_error {
+            best = smoothing;
+            best_error = difference;
+        }
+    };
+    for step in 0..=64 {
+        consider(step as f32 / 128.0);
+    }
+    best
 }
 
 /// The Karplus–Strong delay line (down to 23.4 Hz).

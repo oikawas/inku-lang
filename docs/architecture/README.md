@@ -4,6 +4,11 @@ This document set records the DDL design layers, the current implementation, and
 
 These documents describe the architecture after the 2026-09-14 switch to the shared Rust pipeline, aligned with the current core and all hosts. The central structure comprises an **11-crate shared Rust core** (7 host-independent crates plus 4 binding/host crates centered on the `inku-app-logic` facade for Python, JNI, and UniFFI), **three authoring entry paths** (the default "In words" route, structured "With a plan", and "From an image", alongside Direct DDL), two-step anchored color-catalog selection (`catalog_reading`) and automatic work titles (`work_title`), composition/laws/colors stages, Saijiki v4 (16 categories plus 11 relations), 10 primitives, 13 color catalogs, data-only plugins in `inku.plugin-package.v2` (including bundled `Nature.leaves` `2.1.0`), four SVG profiles (`display` / `editable` / `compat` / `live`) with canvas-ratio declarations and fitting, Skia screen display (including the separate macOS zoom process `inku-display-gpu`) and the optional 3D viewer, work packs (`.inkupack`), Sign in with ChatGPT and local LLMs (Ollama, MLX, and on-device Android LiteRT-LM), and the 2026-11-13 removal of AI autonomous refinement and juxtaposition across all apps.
 
+## Core Architecture Overviews
+
+- [Render core overview (HTML)](draw-core-overview.html)
+- [Onpu core overview (HTML)](onpu-core-overview.html)
+
 ## Recommended Reading Order
 
 1. `evidence-inventory.md` — IDs and primary evidence

@@ -4,6 +4,11 @@
 
 2026-09-14 の共有 Rust パイプライン切替後の構造に、現行までのコアと各ホストの更新を揃えて記す。現在の中心構造は、ホスト非依存 7 crate＋バインディング・ホスト実行体 4 crate から成る **11 crate の共有 Rust コア**（統合ファサード `inku-app-logic` を中心に Python・JNI・UniFFI が接続）、**3 つの生成入口**（既定の「言葉で描く」・構造化の「型で描く」・「画像から書く」、および Direct DDL）、2 段階アンカー付き色カタログ選択（`catalog_reading`）と自動作品名（`work_title`）、構図・法則・配色の各段、歳時記 v4（16 分類＋11 関係）・10 プリミティブ・13 色カタログ、データ専用プラグイン `inku.plugin-package.v2`（同梱 `Nature.leaves` `2.1.0`）、4 種の SVG プロファイル（`display` / `editable` / `compat` / `live`）と画面比宣言・はめ込み、Skia 画面表示（macOS 拡大表示用別プロセス `inku-display-gpu` を含む）と実験的 3D ビューア、作品パック（`.inkupack`）、ChatGPT でサインインおよびローカル LLM（Ollama・MLX・Android 端末内 LiteRT-LM）、ならびに 2026-11-13 の AI 自動推敲と取り合わせの全アプリからの廃止である。
 
+## コアのアーキテクチャ概説
+
+- [描画コア概説（HTML）](draw-core-overview.ja.html)
+- [音譜（Onpu）コア概説（HTML）](onpu-core-overview.ja.html)
+
 ## 推奨閲覧順
 
 1. `evidence-inventory.ja.md` — ID と一次根拠

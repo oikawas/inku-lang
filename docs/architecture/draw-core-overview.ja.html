@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>inku 描画コア・アーキテクチャ概説</title>
+  <meta name="description" content="inku の共有 Rust 描画コア（DDL コンパイラ・JSON Score・Render Engine・表示/ラスタ化）のアーキテクチャ全体を平易かつ正確に解説する付属ドキュメント兼紹介資料。" />
+  <style>
+    /* =========================================================================
+       inku Editorial Stylesheet — Washi & Sumi Palette
+       Standalone, zero external dependencies, print/PDF-ready.
+       ========================================================================= */
+    :root {
+      --bg: #f8f6f1;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f0ece3;
+      --bg-code: #ede8dd;
+      --ink: #1c1b19;
+      --ink-muted: #57534c;
+      --ink-faint: #847e74;
+      --border: #ddd6c8;
+      --border-strong: #c5bca9;
+      --accent-indigo: #2c4b6e;
+      --accent-indigo-soft: #e9eff5;
+      --accent-vermilion: #a84432;
+      --accent-vermilion-soft: #f7e9e6;
+      --accent-moss: #3d614b;
+      --accent-moss-soft: #e8f1eb;
+      --accent-ochre: #8a6428;
+      --accent-ochre-soft: #f5efe2;
+      --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.05);
+      --shadow-md: 0 6px 20px rgba(28, 27, 25, 0.06);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Segoe UI", sans-serif;
+      --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sidebar-w: 256px;
+      --content-max: 820px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #171716;
+      --bg-elevated: #21201e;
+      --bg-subtle: #282623;
+      --bg-code: #2c2a26;
+      --ink: #eee9df;
+      --ink-muted: #b8b1a4;
+      --ink-faint: #8a8377;
+      --border: #35322d;
+      --border-strong: #4b4740;
+      --accent-indigo: #8bb4df;
+      --accent-indigo-soft: #1d2a38;
+      --accent-vermilion: #e08372;
+      --accent-vermilion-soft: #35211d;
+      --accent-moss: #84b898;
+      --accent-moss-soft: #1d2e24;
+      --accent-ochre: #d8b26e;
+      --accent-ochre-soft: #302819;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.72rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-word {
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .pill-btn, .pill-link {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      line-height: 1;
+      padding: 0.48rem 0.78rem;
+      border-radius: 999px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .pill-btn:hover, .pill-link:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+      background: var(--bg-subtle);
+    }
+
+    /* Page layout */
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2.2rem 1.5rem 5rem;
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .toc {
+      position: sticky;
+      top: 4.6rem;
+      font-size: 0.84rem;
+      border-right: 1px solid var(--border);
+      padding-right: 1.25rem;
+    }
+
+    .toc-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin: 0 0 0.75rem;
+    }
+
+    .toc ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .toc a {
+      display: block;
+      padding: 0.34rem 0.6rem;
+      border-radius: var(--radius-sm);
+      color: var(--ink-muted);
+      text-decoration: none;
+      line-height: 1.45;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+    }
+
+    .toc a.active {
+      background: var(--accent-indigo-soft);
+      color: var(--accent-indigo);
+      font-weight: 600;
+    }
+
+    .toc-meta {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--ink-faint);
+      line-height: 1.6;
+    }
+
+    /* Main article */
+    main {
+      max-width: var(--content-max);
+      min-width: 0;
+    }
+
+    /* Hero */
+    .hero {
+      padding-bottom: 2rem;
+      margin-bottom: 2.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--accent-indigo);
+      background: var(--accent-indigo-soft);
+      padding: 0.28rem 0.72rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.85rem, 3.2vw, 2.45rem);
+      line-height: 1.32;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin: 0 0 1rem;
+    }
+
+    .hero-lead {
+      font-size: 1.06rem;
+      color: var(--ink-muted);
+      margin: 0 0 1.4rem;
+      line-height: 1.85;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem 1.2rem;
+      font-size: 0.8rem;
+      color: var(--ink-faint);
+      background: var(--bg-subtle);
+      padding: 0.72rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .meta-strip strong {
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 3.4rem;
+      scroll-margin-top: 4.8rem;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: 1.5rem;
+      line-height: 1.38;
+      font-weight: 600;
+      margin: 0 0 1rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      color: var(--accent-vermilion);
+      font-weight: 600;
+    }
+
+    h3 {
+      font-size: 1.08rem;
+      line-height: 1.45;
+      font-weight: 700;
+      margin: 1.65rem 0 0.6rem;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 1rem;
+    }
+
+    ul, ol {
+      margin: 0 0 1.1rem;
+      padding-left: 1.35rem;
+    }
+
+    li {
+      margin-bottom: 0.4rem;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--bg-code);
+      padding: 0.14em 0.4em;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* Callouts & quote */
+    .callout {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--accent-indigo);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.2rem;
+      margin: 1.35rem 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .callout.vermilion { border-left-color: var(--accent-vermilion); }
+    .callout.moss { border-left-color: var(--accent-moss); }
+    .callout.ochre { border-left-color: var(--accent-ochre); }
+
+    .callout-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin: 0 0 0.35rem;
+      color: var(--ink);
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Cards & grids */
+    .card-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.2rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.16rem 0.52rem;
+      border-radius: 4px;
+      margin-bottom: 0.55rem;
+    }
+
+    .tag-indigo { background: var(--accent-indigo-soft); color: var(--accent-indigo); }
+    .tag-vermilion { background: var(--accent-vermilion-soft); color: var(--accent-vermilion); }
+    .tag-moss { background: var(--accent-moss-soft); color: var(--accent-moss); }
+    .tag-ochre { background: var(--accent-ochre-soft); color: var(--accent-ochre); }
+
+    .card h3 {
+      margin-top: 0.1rem;
+      margin-bottom: 0.45rem;
+      font-size: 1.02rem;
+    }
+
+    .card p {
+      font-size: 0.91rem;
+      color: var(--ink-muted);
+      margin-bottom: 0.5rem;
+      line-height: 1.72;
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Figures (Inline SVG Diagrams) */
+    figure.diagram {
+      margin: 1.5rem 0 1.8rem;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.1rem 0.9rem;
+      box-shadow: var(--shadow-md);
+      overflow-x: auto;
+    }
+
+    figure.diagram svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      font-family: var(--font-sans);
+    }
+
+    figure.diagram figcaption {
+      margin-top: 0.75rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.2rem 0 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.68rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Glossary definition list */
+    .glossary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin: 1.2rem 0;
+    }
+
+    .glossary-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+    }
+
+    .glossary-term {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    .glossary-en {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--ink-faint);
+      font-weight: 400;
+      margin-left: 0.4rem;
+    }
+
+    .glossary-desc {
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      margin: 0;
+      line-height: 1.65;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 3.5rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-faint);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .shell {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        padding-top: 1.5rem;
+      }
+      .toc {
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 0 0 1.2rem;
+      }
+      .toc ol {
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      }
+      .toc-meta {
+        display: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .card-grid-2, .card-grid-3, .glossary {
+        grid-template-columns: 1fr;
+      }
+      .topbar-inner {
+        padding: 0.65rem 1rem;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .shell {
+        padding: 1.25rem 1rem 3.5rem;
+      }
+    }
+
+    /* Print / PDF presentation */
+    @media print {
+      @page {
+        margin: 14mm 14mm 16mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #111111 !important;
+        font-size: 10.5pt;
+      }
+      .topbar, .toc {
+        display: none !important;
+      }
+      .shell {
+        display: block;
+        max-width: 100%;
+        padding: 0;
+      }
+      main {
+        max-width: 100%;
+      }
+      section {
+        margin-bottom: 1.8rem;
+      }
+      figure.diagram, .card, .callout, .table-wrap, .glossary-item {
+        break-inside: avoid;
+        box-shadow: none !important;
+      }
+      h2, h3 {
+        break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-word">inku</span>
+        <span class="brand-sub">描画コア・アーキテクチャ概説</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="pill-link" href="draw-core-overview.html" hreflang="en">English</a>
+        <button class="pill-btn" id="theme-toggle" type="button" aria-label="表示テーマを切り替え">ダーク表示</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell" id="top">
+    <nav class="toc" aria-label="目次">
+      <p class="toc-title">目次</p>
+      <ol>
+        <li><a href="#philosophy">1. 設計思想</a></li>
+        <li><a href="#pipeline">2. 記述から SVG まで</a></li>
+        <li><a href="#shared-core">3. 共有 Rust コアと境界</a></li>
+        <li><a href="#three-crates">4. 描画コアの 3 つの心臓部</a></li>
+        <li><a href="#render-stages">5. 描画エンジンの舞台裏</a></li>
+        <li><a href="#display-repro">6. 表示・書き出し・再現性</a></li>
+        <li><a href="#reference-table">7. 現行アーキテクチャ基準表</a></li>
+        <li><a href="#glossary">8. ミニ用語辞典</a></li>
+      </ol>
+      <!-- UPDATE-POINT: sidebar-snapshot -->
+      <div class="toc-meta">
+        <div><strong>基準版</strong>: v2.15.589 (Build 1667)</div>
+        <div><strong>Render Engine</strong>: 108</div>
+        <div><strong>DDL / Score</strong>: 32 / 0.25.0</div>
+        <div><strong>更新日</strong>: 2026-12-13</div>
+      </div>
+    </nav>
+
+    <main>
+      <header class="hero">
+        <div class="hero-kicker">Architecture Overview · 描画コア</div>
+        <h1>読むのは LLM、描くのは inku。<br />共有 Rust 描画コアのアーキテクチャ</h1>
+        <p class="hero-lead">
+          inku は、文章や画像からベクター絵画を描くアプリケーションです。AI に完成画を直接出力させるのではなく、
+          「何を描くかの解釈」と「どう描くかの描画」を明確に分離しています。本資料は、Web・CLI・Android・macOS / iPadOS / iOS のすべてを支える
+          <strong>共有 Rust 描画コア</strong>の全体構造を、初めて触れる方にも見通せる形で解説するものです。
+        </p>
+        <!-- UPDATE-POINT: hero-snapshot -->
+        <div class="meta-strip">
+          <span><strong>対象版</strong>: v2.15.589 / Build 1667</span>
+          <span><strong>Render Engine</strong>: 108</span>
+          <span><strong>DDL / Engine</strong>: 32 / 80</span>
+          <span><strong>Score</strong>: 0.10.0–0.25.0</span>
+          <span><strong>正本</strong>: 日本語版（アーキテクチャ変更に合わせて継続更新）</span>
+        </div>
+      </header>
+
+      <!-- ===================================================================
+           SECTION 1: 設計思想
+           =================================================================== -->
+      <section id="philosophy">
+        <h2><span class="sec-num">01</span>設計思想 — なぜ「読む」と「描く」を分けるのか</h2>
+        <p>
+          一般的な画像生成 AI に文章を渡すと、過程が見えないまま 1 枚のピクセル画像が出力されます。
+          「色だけ替えたい」「鉛筆を水彩に替えたい」「構図を保ったまま線だけ直したい」と思っても、
+          もう一度頼み直せば絵全体が変わってしまいます。
+        </p>
+        <p>
+          inku はこの課題に対し、現代美術家ソル・ルウィットの「指示書そのものが作品である」という思想と、
+          短歌や盆栽が持つ「限られた型と語彙が創造を支える」という考え方を取り入れ、役割を二つに分けました。
+        </p>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-vermilion">非決定的 · LLM の役割</span>
+            <h3>読む（解釈して指示書を書く）</h3>
+            <p>
+              LLM が文章や画像を読み取り、<strong>DDL（Drawing Description Language）</strong>という人が読めるテキストの指示書を書きます。
+              何を主題とし、どこに何を置くか。解釈はモデルや実行ごとに変わり、作品に一回性を与えます。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-indigo">決定的 · inku 描画コアの役割</span>
+            <h3>描く（指示書をコンパイルして描き出す）</h3>
+            <p>
+              指示書（DDL）から先は LLM を使いません。Rust で書かれた描画コアが指示書を型検査し、
+              <strong>楽譜（JSON Score）</strong>へ変換し、11 種の画材と 7 種の支持体（紙やカンバス）で
+              <strong>SVG として決定的に描き出します</strong>。
+            </p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <p class="callout-title">人が介在できる「テキストの境界」</p>
+          <p>
+            DDL には「美しく」「悲しげに」といった感情や評価の語を置かず、形・画材・色・配置・動きといった
+            <strong>見て確かめられる物理語彙（歳時記）</strong>だけを持たせています。
+            だからこそ、指示書を人が直接読み書きでき、画材だけ・色だけ・支持体だけを替えて何度でも推敲できます。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 2: 記述から SVG まで
+           =================================================================== -->
+      <section id="pipeline">
+        <h2><span class="sec-num">02</span>全体像 — 4 つの入口から 1 枚の SVG が生まれるまで</h2>
+        <p>
+          inku には作品を作り始めるための <strong>4 つの入口</strong>があります。どの入口から入っても、
+          最終的には <strong>可視 DDL の原子的保存（CAS: Compare-And-Swap）</strong> で一本の道に合流し、
+          以降はまったく同じ決定的な描画コアを通ります。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 330" role="img" aria-label="4つの入口からCAS保存を経て決定的な描画コアでSVGが描き出されるまでの全体フロー図">
+            <defs>
+              <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+              <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--ink-faint)" />
+              </marker>
+            </defs>
+
+            <!-- Zone backgrounds -->
+            <rect x="8" y="10" width="330" height="308" rx="10" fill="var(--accent-vermilion-soft)" stroke="var(--accent-vermilion)" stroke-opacity="0.35" stroke-dasharray="5 4" />
+            <text x="22" y="32" font-size="11.5" font-weight="700" fill="var(--accent-vermilion)">非決定的な「読み」の層（LLM ＋ フロー制御）</text>
+
+            <rect x="358" y="10" width="454" height="308" rx="10" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" stroke-opacity="0.35" />
+            <text x="372" y="32" font-size="11.5" font-weight="700" fill="var(--accent-indigo)">決定的な「描き」の層（共有 Rust 描画コア）</text>
+
+            <!-- 4 Entry boxes -->
+            <g>
+              <rect x="24" y="48" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+              <text x="36" y="70" font-size="12" font-weight="700" fill="var(--ink)">1. 言葉で描く（既定）</text>
+              <text x="36" y="88" font-size="10.5" fill="var(--ink-muted)">記述 → DDL 執筆 → 見比べ</text>
+
+              <rect x="24" y="112" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+              <text x="36" y="134" font-size="12" font-weight="700" fill="var(--ink)">2. 型で描く（構造化）</text>
+              <text x="36" y="152" font-size="10.5" fill="var(--ink-muted)">下絵 JSON → DDL 印字</text>
+
+              <rect x="24" y="176" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+              <text x="36" y="198" font-size="12" font-weight="700" fill="var(--ink)">3. 画像から書く</text>
+              <text x="36" y="216" font-size="10.5" fill="var(--ink-muted)">Vision 解釈 → 見比べ修正</text>
+
+              <rect x="24" y="240" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+              <text x="36" y="262" font-size="12" font-weight="700" fill="var(--ink)">4. 手書き・編集 DDL</text>
+              <text x="36" y="280" font-size="10.5" fill="var(--accent-moss)">LLM なしで直接合流</text>
+            </g>
+
+            <!-- Workflow controller -->
+            <rect x="218" y="96" width="104" height="140" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-vermilion)" stroke-width="1.3" />
+            <text x="270" y="138" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">制作フロー</text>
+            <text x="270" y="155" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">制御エンジン</text>
+            <text x="270" y="176" text-anchor="middle" font-size="10" fill="var(--ink-muted)">inku-pipeline</text>
+            <text x="270" y="196" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">1 Effect =</text>
+            <text x="270" y="210" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">1 ホスト転送</text>
+
+            <!-- Connectors entries -> state machine -->
+            <path d="M 194 74 L 206 74 L 206 130 L 216 130" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+            <path d="M 194 138 L 216 138" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+            <path d="M 194 202 L 216 202" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+            <path d="M 194 266 L 206 266 L 206 218 L 216 218" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+
+            <!-- CAS Boundary -->
+            <rect x="374" y="114" width="96" height="104" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.6" />
+            <text x="422" y="144" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-indigo)">CAS 保存</text>
+            <text x="422" y="164" text-anchor="middle" font-size="10.5" fill="var(--ink)">可視 DDL</text>
+            <text x="422" y="182" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">authority &amp;</text>
+            <text x="422" y="196" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">リビジョン確定</text>
+
+            <path d="M 322 166 L 372 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.6" marker-end="url(#arr-indigo)" />
+
+            <!-- Compiler -->
+            <rect x="492" y="64" width="136" height="92" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="560" y="90" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">型付きコンパイラ</text>
+            <text x="560" y="108" text-anchor="middle" font-size="10" fill="var(--accent-indigo)">inku-ddl</text>
+            <text x="560" y="126" text-anchor="middle" font-size="10" fill="var(--ink-muted)">検証・マクロ展開</text>
+            <text x="560" y="141" text-anchor="middle" font-size="10" fill="var(--ink-muted)">資源検査・楽譜化</text>
+
+            <!-- Score -->
+            <rect x="492" y="178" width="136" height="72" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="560" y="203" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">楽譜 (JSON Score)</text>
+            <text x="560" y="220" text-anchor="middle" font-size="10" fill="var(--accent-ochre)">inku-score</text>
+            <text x="560" y="236" text-anchor="middle" font-size="10" fill="var(--ink-muted)">再現レシピ＋予算</text>
+
+            <!-- Render Engine -->
+            <rect x="652" y="64" width="144" height="92" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="724" y="90" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Render Engine</text>
+            <text x="724" y="108" text-anchor="middle" font-size="10" fill="var(--accent-indigo)">inku-render (v108)</text>
+            <text x="724" y="126" text-anchor="middle" font-size="10" fill="var(--ink-muted)">11 画材・7 種の地</text>
+            <text x="724" y="141" text-anchor="middle" font-size="10" fill="var(--ink-muted)">決定的 SVG 描画</text>
+
+            <!-- Outputs -->
+            <rect x="652" y="178" width="144" height="72" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="724" y="202" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">SVG / 画面 / PNG</text>
+            <text x="724" y="220" text-anchor="middle" font-size="10" fill="var(--accent-moss)">Skia・resvg</text>
+            <text x="724" y="236" text-anchor="middle" font-size="10" fill="var(--ink-muted)">正本 SVG と派生出力</text>
+
+            <!-- Deterministic arrows -->
+            <path d="M 470 144 L 490 120" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+            <path d="M 560 156 L 560 176" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+            <path d="M 628 214 L 640 214 L 640 110 L 650 110" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+            <path d="M 724 156 L 724 176" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+
+            <!-- Hole completion note -->
+            <rect x="374" y="268" width="422" height="36" rx="6" fill="var(--bg-elevated)" stroke="var(--border)" stroke-dasharray="4 3" />
+            <text x="585" y="290" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">※ 読めない句（known hole）がある時だけ補完案を提示し、作者の承認後に CAS 再保存します</text>
+          </svg>
+          <figcaption>
+            <strong>図 1. 4 つの入口から SVG 描画までの全体フロー。</strong>
+            破線で囲まれた左側（非決定的な「読み」）と、実線で囲まれた右側（決定的な「描き」）が CAS 保存の境界で明確に分かれています。
+          </figcaption>
+        </figure>
+
+        <p>
+          制作フローの制御エンジン（<code>inku-pipeline</code>）は、現在状態のスナップショットと入力を受け取り、
+          「次の状態」と「最大 1 件の型付き Effect（LLM への送信、見比べ用の仮描画、DB への CAS 保存）」だけを返します。
+          各プラットフォームのホストは命じられた Effect を 1 回だけ実行して結果を返すため、再試行・フォールバック・権限遷移の判断が
+          プラットフォームごとにバラつくことはありません。
+        </p>
+
+        <div class="callout ochre">
+          <p class="callout-title">CAS（Compare-And-Swap：一致確認つきの保存）とは</p>
+          <p>
+            保存する前に「自分が読み込んだ時点から内容が書き換わっていないか」を照合し、一致したときだけ一度に確定する安全な保存方式です。
+            編集操作や再試行が重なっても、意図しない上書きや途中半端な状態を防ぎます。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 3: 共有 Rust コアとホスト境界
+           =================================================================== -->
+      <section id="shared-core">
+        <h2><span class="sec-num">03</span>どの端末でも同じ絵を描く — 共有 Rust コアと 4 クライアントの境界</h2>
+        <p>
+          inku は Web、CLI、Android、Apple（macOS / iPadOS / iOS）の 4 系統のクライアントを持ちます。
+          Web と CLI は FastAPI サーバー経由で、Android と Apple はサーバーを介さず端末内で完結して動作しますが、
+          <strong>すべての環境がまったく同じ Rust コアをネイティブ結合して呼び出します</strong>。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 278" role="img" aria-label="Web・CLI・Android・Apple の 4 クライアントが Python/JNI/UniFFI を介して単一の共有 Rust コアに接続する境界図">
+            <defs>
+              <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Top row: 4 clients -->
+            <rect x="16" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="107" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Web UI / CLI</text>
+            <text x="107" y="56" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">SvelteKit 2 / inku-cli</text>
+            <text x="107" y="72" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">公開 HTTP API 経由</text>
+
+            <rect x="218" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="309" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Server ホスト</text>
+            <text x="309" y="56" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">FastAPI + SQLite</text>
+            <text x="309" y="72" text-anchor="middle" font-size="9.5" fill="var(--accent-indigo)">PyO3 wheel 結合</text>
+
+            <rect x="420" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="511" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Android ホスト</text>
+            <text x="511" y="56" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">Kotlin / Compose + Room</text>
+            <text x="511" y="72" text-anchor="middle" font-size="9.5" fill="var(--accent-moss)">端末完結 · JNI 結合</text>
+
+            <rect x="622" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="713" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Apple ホスト</text>
+            <text x="713" y="56" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">SwiftUI (macOS/iOS) + GRDB</text>
+            <text x="713" y="72" text-anchor="middle" font-size="9.5" fill="var(--accent-ochre)">端末完結 · UniFFI 結合</text>
+
+            <!-- HTTP arrow -->
+            <path d="M 198 49 L 216 49" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+
+            <!-- Binding bar -->
+            <rect x="218" y="108" width="586" height="36" rx="6" fill="var(--bg-subtle)" stroke="var(--border)" />
+            <text x="309" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">inku-render-python</text>
+            <text x="511" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">inku-render-android</text>
+            <text x="713" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">inku-pipeline-uniffi (+ display-gpu)</text>
+
+            <!-- Vertical connectors to bindings -->
+            <path d="M 309 84 L 309 106" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 511 84 L 511 106" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 713 84 L 713 106" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+
+            <!-- Shared Rust Core Box -->
+            <rect x="16" y="168" width="788" height="96" rx="10" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="34" y="191" font-size="12" font-weight="700" fill="var(--accent-indigo)">共有 Rust コア（ホスト非依存 7 クレート · #![forbid(unsafe_code)]）</text>
+
+            <rect x="34" y="204" width="138" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="103" y="224" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">inku-app-logic</text>
+            <text x="103" y="239" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">統合ファサード・規約</text>
+
+            <rect x="184" y="204" width="138" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="253" y="224" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">inku-pipeline</text>
+            <text x="253" y="239" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">フロー制御・電文・推敲</text>
+
+            <rect x="334" y="204" width="112" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="390" y="224" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">inku-ddl</text>
+            <text x="390" y="239" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">型付きコンパイラ</text>
+
+            <rect x="458" y="204" width="104" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="510" y="224" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">inku-score</text>
+            <text x="510" y="239" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">楽譜型・資源</text>
+
+            <rect x="574" y="204" width="106" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-vermilion)" />
+            <text x="627" y="224" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">inku-render</text>
+            <text x="627" y="239" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">SVG 描画エンジン</text>
+
+            <rect x="692" y="204" width="96" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="740" y="224" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">display / raster</text>
+            <text x="740" y="239" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Skia / resvg</text>
+
+            <!-- Connectors bindings -> core -->
+            <path d="M 309 144 L 309 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 511 144 L 511 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 713 144 L 713 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+          </svg>
+          <figcaption>
+            <strong>図 2. 4 クライアントと共有 Rust コアの責務境界。</strong>
+            Python・Kotlin・Swift のホスト側には描画ロジックや意味分岐の写しを持たず、すべて共有コアへ委譲します。
+          </figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>責務の領域</th>
+                <th>共有 Rust コアが所有するもの</th>
+                <th>各ホスト（Python / Kotlin / Swift）が所有するもの</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>意味と描画</strong></td>
+                <td>DDL 解析、歳時記語彙、マクロ展開、Score 変換、資源上限検査、Render Engine、同一性ハッシュ（<code>dh1</code> / <code>rh3</code>）</td>
+                <td>持たない（コアの実行結果を受け取るだけ）</td>
+              </tr>
+              <tr>
+                <td><strong>LLM 連携</strong></td>
+                <td>プロンプト構築、プロバイダー別要求本文・応答読取り（<code>provider_wire</code>）、再試行・フォールバック判定</td>
+                <td>API キー / OAuth トークン保管、HTTP 通信（1 Effect = 1 転送）、ローカルモデル接続（端末内 LiteRT-LM 等）</td>
+              </tr>
+              <tr>
+                <td><strong>永続化と UI</strong></td>
+                <td>作品パック規則、保存済み作品の差し替え規則、既定値マニフェスト</td>
+                <td>SQLite / Room / GRDB への保存、認証・権限、画面 UI・操作体験・書き出し先管理</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          ホスト非依存の 7 クレートはすべて <code>#![forbid(unsafe_code)]</code> を宣言しており、メモリ安全性をコンパイル時に保証しています。
+          また、同じ共有 Rust ワークスペース内には音楽領域を担う音譜（Onpu）用の 3 クレート（<code>inku-onpu</code> / <code>inku-onpu-compose</code> / <code>inku-onpu-wasm</code>）も同居していますが、描画コアとは独立した領域として分離されています。
+        </p>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 4: 描画コアの 3 つの心臓部
+           =================================================================== -->
+      <section id="three-crates">
+        <h2><span class="sec-num">04</span>描画コアの 3 つの心臓部</h2>
+        <p>
+          描画コアの設計で特徴的なのは、<strong>言葉を読む層（<code>inku-ddl</code>）と、絵を描く層（<code>inku-render</code>）が互いに直接依存していない</strong>点です。
+          両者は最下層のデータ型である <strong><code>inku-score</code></strong> だけを介して疎結合に結ばれています。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 196" role="img" aria-label="inku-ddl と inku-render が互いに依存せず、最下層の inku-score を介して接続する疎結合構造図">
+            <defs>
+              <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Upper orchestrators -->
+            <rect x="260" y="12" width="300" height="44" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+            <text x="410" y="32" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">inku-app-logic / inku-pipeline</text>
+            <text x="410" y="48" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">上位の制作フロー制御とアプリ規則が両者を束ねる</text>
+
+            <!-- Middle: ddl and render -->
+            <rect x="44" y="84" width="290" height="60" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="189" y="108" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-indigo)">inku-ddl（言語・コンパイラ）</text>
+            <text x="189" y="128" text-anchor="middle" font-size="10" fill="var(--ink-muted)">日英 DDL 解析 → 意味検証 → Plan → 楽譜化</text>
+
+            <rect x="486" y="84" width="290" height="60" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-vermilion)" stroke-width="1.5" />
+            <text x="631" y="108" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-vermilion)">inku-render（描画エンジン）</text>
+            <text x="631" y="128" text-anchor="middle" font-size="10" fill="var(--ink-muted)">楽譜 + seed → 筆致・地・揺らぎ → SVG</text>
+
+            <!-- No direct dependency badge -->
+            <line x1="342" y1="114" x2="478" y2="114" stroke="var(--border-strong)" stroke-dasharray="4 4" />
+            <rect x="366" y="101" width="88" height="24" rx="12" fill="var(--bg)" stroke="var(--border)" />
+            <text x="410" y="117" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--ink-faint)">直接依存なし</text>
+
+            <!-- Bottom: inku-score -->
+            <rect x="210" y="156" width="400" height="32" rx="7" fill="var(--accent-ochre-soft)" stroke="var(--accent-ochre)" stroke-width="1.4" />
+            <text x="410" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-ochre)">inku-score（最下層：Score スキーマ・互換性・キャンバス形式・資源 authority）</text>
+
+            <!-- Arrows -->
+            <path d="M 330 56 L 230 82" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+            <path d="M 490 56 L 590 82" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+            <path d="M 240 144 L 300 155" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+            <path d="M 580 144 L 520 155" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+          </svg>
+          <figcaption>
+            <strong>図 3. 描画コアの一方向依存。</strong>
+            <code>inku-ddl</code> と <code>inku-render</code> が分離されているため、文法や語彙の拡張と、筆致や地の物理表現の進化を独立して検証・発展させられます。
+          </figcaption>
+        </figure>
+
+        <div class="card-grid-3">
+          <div class="card">
+            <span class="card-tag tag-indigo">inku-ddl</span>
+            <h3>型付きコンパイラ</h3>
+            <p>
+              日英の DDL を原文位置つきで解析し、歳時記 v4（17 カテゴリ＋11 関係）とデータ専用プラグイン（例: <code>Nature.leaves</code>）を有界展開します。
+            </p>
+            <p>
+              読めない句を推測で埋めず、4 状態のロックで厳密に判定。回復可能な不成立は最小単位だけを診断つきで省略し、独立した後続を止めません。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-ochre">inku-score</span>
+            <h3>コンパクトな楽譜</h3>
+            <p>
+              コンパイル結果を運ぶ共通の中間表現（現行 Score 0.10〜0.25）です。大量の図形を並べた場合でも、個々の座標配列を保存せず
+              <strong>再演可能なレシピ</strong>として軽量に保ちます。
+            </p>
+            <p>
+              11 種のキャンバス形式定義と、安全に描くための資源上限ポリシーもここで一元管理します。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-vermilion">inku-render</span>
+            <h3>Render Engine (v108)</h3>
+            <p>
+              楽譜と <code>render_seed</code> から SVG を描き出します。11 種の画材、7 種の支持体、9 種の面の質感、3 種の工程（相の筆）を物理的な振る舞いとして再現します。
+            </p>
+            <p>
+              浮動小数点の環境差を防ぐため、計算と出力は決定的格子に揃えられ、どの機械でも同じ結果を返します。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 5: 描画エンジンの舞台裏
+           =================================================================== -->
+      <section id="render-stages">
+        <h2><span class="sec-num">05</span>描画エンジンの舞台裏 — Score から SVG への 5 段階</h2>
+        <p>
+          <code>inku-render</code> の中心である <code>render.rs</code> は、受け取った楽譜を 5 つの段階を通して 1 枚のベクター作品へと組み上げます。
+          内部モジュールは「幾何計算（副作用なし）」「画材・筆致と支持体の相互作用」「地と色」「出力シリアライズ」に明確に分かれています。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 156" role="img" aria-label="Render Engine 内部の5段階パイプライン図">
+            <defs>
+              <marker id="arr-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-vermilion)" />
+              </marker>
+            </defs>
+
+            <!-- Step 1 -->
+            <rect x="10" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="24" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 1</text>
+            <text x="24" y="60" font-size="12" font-weight="700" fill="var(--ink)">検査と個体化</text>
+            <text x="24" y="80" font-size="10" fill="var(--ink-muted)">資源ポリシー再検査</text>
+            <text x="24" y="96" font-size="10" fill="var(--ink-muted)">レシピから個体展開</text>
+            <text x="24" y="114" font-size="9.5" fill="var(--ink-faint)">checked / typed_perf</text>
+
+            <!-- Step 2 -->
+            <rect x="174" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="188" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 2</text>
+            <text x="188" y="60" font-size="12" font-weight="700" fill="var(--ink)">地と支持体</text>
+            <text x="188" y="80" font-size="10" fill="var(--ink-muted)">7 種の地を純ベクター化</text>
+            <text x="188" y="96" font-size="10" fill="var(--ink-muted)">吸い・歯の強さを決定</text>
+            <text x="188" y="114" font-size="9.5" fill="var(--ink-faint)">ground / support</text>
+
+            <!-- Step 3 -->
+            <rect x="338" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="352" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 3</text>
+            <text x="352" y="60" font-size="12" font-weight="700" fill="var(--ink)">配置・幾何・揺らぎ</text>
+            <text x="352" y="80" font-size="10" fill="var(--ink-muted)">短辺基準の寸法解決</text>
+            <text x="352" y="96" font-size="10" fill="var(--ink-muted)">関係・線幅基準の揺れ</text>
+            <text x="352" y="114" font-size="9.5" fill="var(--ink-faint)">geometry / placement</text>
+
+            <!-- Step 4 -->
+            <rect x="502" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="516" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 4</text>
+            <text x="516" y="60" font-size="12" font-weight="700" fill="var(--ink)">画材・面・相の筆</text>
+            <text x="516" y="80" font-size="10" fill="var(--ink-muted)">11 画材・9 種の面質感</text>
+            <text x="516" y="96" font-size="10" fill="var(--ink-muted)">削り跡/塗り残し/重ね</text>
+            <text x="516" y="114" font-size="9.5" fill="var(--ink-faint)">marks / surfaces / process</text>
+
+            <!-- Step 5 -->
+            <rect x="666" y="18" width="144" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.4" />
+            <text x="680" y="40" font-size="10" font-weight="700" fill="var(--accent-indigo)">STAGE 5</text>
+            <text x="680" y="60" font-size="12" font-weight="700" fill="var(--ink)">クリップ・SVG 出力</text>
+            <text x="680" y="80" font-size="10" fill="var(--ink-muted)">輪郭クリップ・量子化</text>
+            <text x="680" y="96" font-size="10" fill="var(--ink-muted)">4 プロファイル書き出し</text>
+            <text x="680" y="114" font-size="9.5" fill="var(--ink-faint)">compat_clip / svg.rs</text>
+
+            <!-- Arrows -->
+            <path d="M 156 77 L 172 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+            <path d="M 320 77 L 336 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+            <path d="M 484 77 L 500 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+            <path d="M 648 77 L 664 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+          </svg>
+          <figcaption>
+            <strong>図 4. Render Engine 内部の 5 段階パイプライン。</strong>
+            すべての段階が副作用のない決定的計算として設計されており、途中の失敗や上限超過は元ソース単位で安全に処理されます。
+          </figcaption>
+        </figure>
+
+        <ul>
+          <li>
+            <strong>支持体（地）が筆の走り方を変える</strong> —
+            紙・和紙・薄墨地・木炭地・カンバス・画用紙・メゾチントの 7 種は、背景の模様だけでなく「インクの吸い方」と「紙の歯の強さ」という物理パラメータを持ちます。
+            同じ一本の線でも、和紙とカンバスでは掠れや滲みの出方が変わります。しかも地の肌理は <code>&lt;filter&gt;</code> を使わず純粋なベクター要素だけで構成されるため、どの環境・プロファイルでも同じ地が出ます。
+          </li>
+          <li>
+            <strong>解像度と縦横比に依存しない設計</strong> —
+            図形の大きさや揺らぎの幅はキャンバスの短辺と画材の線幅を基準に決まります。そのため正方形でも横長でも形のバランスが歪まず、
+            宣言と異なる縦横比の紙に描くときも「はめ込み（<code>contain</code>）」で構図を保ったまま描き出せます。
+          </li>
+          <li>
+            <strong>11 種の画材・9 種の面・3 種の工程（相の筆）</strong> —
+            銀筆・鉛筆・ペン・チョーク・オイルパステル・ガッシュ・水彩・油彩・ペインティングナイフ・エッチング・デジタルの 11 画材に加え、
+            塗り・刷き・刷毛目・点描・平行線・交差線・メゾチントなどの面質感、さらに削り跡・塗り残し・重ね描きといった工程表現（<code>process.rs</code>）までベクターで描き分けます。
+          </li>
+          <li>
+            <strong>用途に合わせた 4 種の SVG プロファイル</strong> —
+            画面鑑賞用の <code>display</code>、Illustrator 等の外部編集ソフトで扱いやすい <code>editable</code>、
+            広い互換性を保つ <code>compat</code>、動きを添える <code>live</code> の 4 形式を同一エンジンから書き出せます。
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 6: 表示・書き出し・再現性
+           =================================================================== -->
+      <section id="display-repro">
+        <h2><span class="sec-num">06</span>画面表示・書き出し・再現性の約束</h2>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-moss">表示とラスタ化</span>
+            <h3>Skia と resvg の適材適所</h3>
+            <p>
+              Android と Apple アプリの通常画面表示は <code>inku-display</code>（Skia）が担い、Web（Chrome）と揃った見え方を実現します。
+              さらに macOS（Apple Silicon）の拡大表示ウィンドウは独立プロセス <code>inku-display-gpu</code>（Skia Graphite）で描画するため、
+              万一 GPU ドライバ側で障害が起きてもアプリ本体は落ちません。
+            </p>
+            <p>
+              一方、PNG 書き出し・サムネイル・見比べ画は全環境共通で <code>inku-svg-raster</code>（同梱 <code>resvg</code>）が正本 SVG をそのままピクセル化します。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-ochre">再現性と歴史の保全</span>
+            <h3>版木は後戻りしない</h3>
+            <p>
+              同じ Score、同じ <code>render_seed</code>、同じ描画条件からは、どの端末でも同一の作品が再現されます。
+              記述の同一性は <code>dh1</code>、作品エディションの同一性は <code>rh3</code> として厳密に区別します。
+            </p>
+            <p>
+              一方で、描画エンジンは版木を彫り進めるように前へだけ進み、過去エンジンへの切替機能は持ちません。
+              過去バージョンの作品の姿は<strong>当時の保存済み SVG そのもの</strong>を正本として残すことで永続的に守ります。
+            </p>
+          </div>
+        </div>
+
+        <div class="callout moss">
+          <p class="callout-title">安全な上限管理（資源予算）</p>
+          <p>
+            SVG のファイルサイズや描画要素数が際限なく膨らむのを防ぐため、描画コアは論理オブジェクト数・配置数・塗り数・SVG バイト数などの上限を
+            個体化の前と描画時の双方で検査します。上限を超える指示があってもアプリを止めず、該当単位だけを診断付きで省略して独立した後続を描き切ります。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 7: 現行アーキテクチャ基準表（アップデート前提）
+           =================================================================== -->
+      <section id="reference-table">
+        <h2><span class="sec-num">07</span>現行アーキテクチャ基準表</h2>
+        <p>
+          本ドキュメントはアーキテクチャの進化に合わせて更新される前提です。
+          現在の構成と各バージョンの正本ファイルは以下のとおりです。
+        </p>
+
+        <!-- UPDATE-POINT: version-table -->
+        <h3>バージョン基準スナップショット（2026-12-13 時点）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>対象</th>
+                <th>現行値</th>
+                <th>正本ファイル</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>アプリケーション</td>
+                <td><code>v2.15.589</code> / Build <code>1667</code></td>
+                <td><code>web/APP_VERSION</code>, <code>web/BUILD_NUMBER</code></td>
+              </tr>
+              <tr>
+                <td>Render Engine</td>
+                <td><code>108</code>（ID: <code>default</code>）</td>
+                <td><code>core/crates/inku-render/src/lib.rs</code></td>
+              </tr>
+              <tr>
+                <td>DDL / DDL Engine</td>
+                <td><code>32</code> / <code>80</code></td>
+                <td><code>server/src/inku_server/layer_versions.py</code></td>
+              </tr>
+              <tr>
+                <td>JSON Score</td>
+                <td><code>0.10.0</code>〜<code>0.25.0</code></td>
+                <td><code>core/crates/inku-score/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>語彙（歳時記）</td>
+                <td>歳時記 v4（17 カテゴリ＋11 関係）</td>
+                <td><code>core/crates/inku-ddl/assets/saijiki-v4.json</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- UPDATE-POINT: crate-table -->
+        <h3>共有 Rust ワークスペース（描画コア 11 クレート＋音譜 3 クレート）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>クレート</th>
+                <th>区分</th>
+                <th>主な責務</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>inku-score</code></td>
+                <td>ホスト非依存</td>
+                <td>Score データ型、正準ダイジェスト、互換性、11 キャンバス形式、資源 authority</td>
+              </tr>
+              <tr>
+                <td><code>inku-ddl</code></td>
+                <td>ホスト非依存</td>
+                <td>日英 DDL 型付きコンパイラ、歳時記 v4、マクロ展開、中間フィルタ、Plan、資源選択、楽譜化</td>
+              </tr>
+              <tr>
+                <td><code>inku-render</code></td>
+                <td>ホスト非依存</td>
+                <td>Render Engine（v108）。11 画材・7 種の地・面質感・相の筆・クリップ・4 種 SVG 出力</td>
+              </tr>
+              <tr>
+                <td><code>inku-pipeline</code></td>
+                <td>ホスト非依存</td>
+                <td>制作フロー制御（状態遷移管理）、プロンプト、<code>provider_wire</code>、構図/法則/配色/画像/3D、保存作品推敲</td>
+              </tr>
+              <tr>
+                <td><code>inku-app-logic</code></td>
+                <td>ホスト非依存</td>
+                <td>統合ファサード、既定値マニフェスト、作品パック（<code>.inkupack</code>）、プラグインパッケージ検査</td>
+              </tr>
+              <tr>
+                <td><code>inku-svg-raster</code></td>
+                <td>ホスト非依存</td>
+                <td>同梱 <code>resvg</code> による決定的 SVG → PNG / RGBA8 ラスタ化</td>
+              </tr>
+              <tr>
+                <td><code>inku-display</code></td>
+                <td>ホスト非依存</td>
+                <td>Skia による画面表示（CPU / Graphite feature）</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-python</code></td>
+                <td>ホスト結合</td>
+                <td>Server 向け PyO3 ネイティブ wheel（描画・パイプライン・ラスタ化）</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-android</code></td>
+                <td>ホスト結合</td>
+                <td>Android 向け JNI バインディング</td>
+              </tr>
+              <tr>
+                <td><code>inku-pipeline-uniffi</code></td>
+                <td>ホスト結合</td>
+                <td>Apple（macOS / iPadOS / iOS）向け UniFFI XCFramework ファサード</td>
+              </tr>
+              <tr>
+                <td><code>inku-display-gpu</code></td>
+                <td>ホスト実行体</td>
+                <td>macOS（Apple Silicon）拡大表示用の独立 Graphite GPU プロセス</td>
+              </tr>
+              <tr>
+                <td><code>inku-onpu*</code>（3 クレート）</td>
+                <td>別領域（音譜）</td>
+                <td>同一ワークスペース内の音譜合成・再生コア（<code>inku-onpu</code> / <code>-compose</code> / <code>-wasm</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 8: ミニ用語辞典
+           =================================================================== -->
+      <section id="glossary">
+        <h2><span class="sec-num">08</span>ミニ用語辞典</h2>
+        <div class="glossary">
+          <div class="glossary-item">
+            <div class="glossary-term">記述 <span class="glossary-en">description</span></div>
+            <p class="glossary-desc">作者が入力する詩歌や日常の文章。作品世界の最上層であり、詞書（ことばがき）として残る。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">指示書（正規化 DDL） <span class="glossary-en">instructions</span></div>
+            <p class="glossary-desc">形・画材・色・配置を物理語彙で記したテキスト。人が読め、編集して描き直せる持続的な作品本体。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">楽譜（JSON Score） <span class="glossary-en">score</span></div>
+            <p class="glossary-desc">型付きコンパイラが指示書から決定的に作る中間表現。個体座標ではなく再演レシピと予算を運ぶ。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">描画結果（SVG） <span class="glossary-en">performance</span></div>
+            <p class="glossary-desc">楽譜と seed から Render Engine が描き出す 1 回の結果。保存済み SVG が当時の刷りの正本になる。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">CAS 保存 <span class="glossary-en">Compare-And-Swap</span></div>
+            <p class="glossary-desc">読み込み時点から内容が変わっていないことを照合してから一度に書き換える安全な保存方式。競合や途中半端な書き込みを防ぐ。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">歳時記 <span class="glossary-en">Saijiki</span></div>
+            <p class="glossary-desc">DDL で使える有限の語彙辞書（現行 v4・17 カテゴリ＋11 関係）。感情語を排し、観察可能な語だけを収める。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">地（支持体） <span class="glossary-en">ground</span></div>
+            <p class="glossary-desc">紙・和紙・カンバス・メゾチントなど 7 種の土台。見た目だけでなくインクの吸い方や紙の歯として筆致に影響する。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">相の筆（こうてい） <span class="glossary-en">processes</span></div>
+            <p class="glossary-desc">削り跡・塗り残し・重ね描きの 3 語。描く過程の痕跡を静止画の状態として表現する。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">作品パック <span class="glossary-en">Work pack</span></div>
+            <p class="glossary-desc">作品・指示書・系譜・権限情報をひとまとめにして他環境へ持ち運べる交換形式（<code>.inkupack</code>）。</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>inku 描画コア・アーキテクチャ概説（日本語正本）</span>
+        <span>外部依存なし・オフライン閲覧 / 印刷対応 · <a href="draw-core-overview.html" style="color: inherit;">English edition</a></span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("theme-toggle");
+      const storageKey = "inku-doc-theme";
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        if (btn) {
+          btn.textContent = theme === "dark" ? "ライト表示" : "ダーク表示";
+        }
+      }
+
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+        }
+      } catch (_) {}
+
+      if (btn) {
+        btn.addEventListener("click", function () {
+          const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          applyTheme(next);
+          try { localStorage.setItem(storageKey, next); } catch (_) {}
+        });
+      }
+
+      // Active TOC highlight
+      const links = Array.from(document.querySelectorAll(".toc a"));
+      const sections = links
+        .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+        .filter(Boolean);
+
+      if ("IntersectionObserver" in window && sections.length > 0) {
+        const observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                const id = "#" + entry.target.id;
+                links.forEach(function (a) {
+                  a.classList.toggle("active", a.getAttribute("href") === id);
+                });
+              }
+            });
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+        sections.forEach(function (sec) { observer.observe(sec); });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>inku render core — Architecture overview</title>
+  <meta name="description" content="A plain-language, technically accurate overview of the inku shared Rust render core (typed DDL compiler, JSON Score, Render engine, and display/rasterization)." />
+  <style>
+    /* =========================================================================
+       inku Editorial Stylesheet — Washi & Sumi
+       Standalone, zero external dependencies, print/PDF-ready.
+       ========================================================================= */
+    :root {
+      --bg: #f8f6f1;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f0ece3;
+      --bg-code: #ede8dd;
+      --ink: #1c1b19;
+      --ink-muted: #57534c;
+      --ink-faint: #847e74;
+      --border: #ddd6c8;
+      --border-strong: #c5bca9;
+      --accent-indigo: #2c4b6e;
+      --accent-indigo-soft: #e9eff5;
+      --accent-vermilion: #a84432;
+      --accent-vermilion-soft: #f7e9e6;
+      --accent-moss: #3d614b;
+      --accent-moss-soft: #e8f1eb;
+      --accent-ochre: #8a6428;
+      --accent-ochre-soft: #f5efe2;
+      --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.05);
+      --shadow-md: 0 6px 20px rgba(28, 27, 25, 0.06);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sidebar-w: 256px;
+      --content-max: 820px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #171716;
+      --bg-elevated: #21201e;
+      --bg-subtle: #282623;
+      --bg-code: #2c2a26;
+      --ink: #eee9df;
+      --ink-muted: #b8b1a4;
+      --ink-faint: #8a8377;
+      --border: #35322d;
+      --border-strong: #4b4740;
+      --accent-indigo: #8bb4df;
+      --accent-indigo-soft: #1d2a38;
+      --accent-vermilion: #e08372;
+      --accent-vermilion-soft: #35211d;
+      --accent-moss: #84b898;
+      --accent-moss-soft: #1d2e24;
+      --accent-ochre: #d8b26e;
+      --accent-ochre-soft: #302819;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.74;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.72rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-word {
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.01em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .pill-btn, .pill-link {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      line-height: 1;
+      padding: 0.48rem 0.78rem;
+      border-radius: 999px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .pill-btn:hover, .pill-link:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+      background: var(--bg-subtle);
+    }
+
+    /* Page layout */
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2.2rem 1.5rem 5rem;
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .toc {
+      position: sticky;
+      top: 4.6rem;
+      font-size: 0.84rem;
+      border-right: 1px solid var(--border);
+      padding-right: 1.25rem;
+    }
+
+    .toc-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin: 0 0 0.75rem;
+    }
+
+    .toc ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .toc a {
+      display: block;
+      padding: 0.34rem 0.6rem;
+      border-radius: var(--radius-sm);
+      color: var(--ink-muted);
+      text-decoration: none;
+      line-height: 1.42;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+    }
+
+    .toc a.active {
+      background: var(--accent-indigo-soft);
+      color: var(--accent-indigo);
+      font-weight: 600;
+    }
+
+    .toc-meta {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--ink-faint);
+      line-height: 1.6;
+    }
+
+    /* Main article */
+    main {
+      max-width: var(--content-max);
+      min-width: 0;
+    }
+
+    /* Hero */
+    .hero {
+      padding-bottom: 2rem;
+      margin-bottom: 2.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--accent-indigo);
+      background: var(--accent-indigo-soft);
+      padding: 0.28rem 0.72rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.9rem, 3.2vw, 2.5rem);
+      line-height: 1.24;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0 0 1rem;
+    }
+
+    .hero-lead {
+      font-size: 1.05rem;
+      color: var(--ink-muted);
+      margin: 0 0 1.4rem;
+      line-height: 1.78;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem 1.2rem;
+      font-size: 0.8rem;
+      color: var(--ink-faint);
+      background: var(--bg-subtle);
+      padding: 0.72rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .meta-strip strong {
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 3.4rem;
+      scroll-margin-top: 4.8rem;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: 1.48rem;
+      line-height: 1.32;
+      font-weight: 600;
+      margin: 0 0 1rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      color: var(--accent-vermilion);
+      font-weight: 600;
+    }
+
+    h3 {
+      font-size: 1.06rem;
+      line-height: 1.4;
+      font-weight: 700;
+      margin: 1.65rem 0 0.6rem;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 1rem;
+    }
+
+    ul, ol {
+      margin: 0 0 1.1rem;
+      padding-left: 1.35rem;
+    }
+
+    li {
+      margin-bottom: 0.42rem;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--bg-code);
+      padding: 0.14em 0.4em;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* Callouts */
+    .callout {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--accent-indigo);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.2rem;
+      margin: 1.35rem 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .callout.vermilion { border-left-color: var(--accent-vermilion); }
+    .callout.moss { border-left-color: var(--accent-moss); }
+    .callout.ochre { border-left-color: var(--accent-ochre); }
+
+    .callout-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin: 0 0 0.35rem;
+      color: var(--ink);
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Cards & grids */
+    .card-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.2rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.16rem 0.52rem;
+      border-radius: 4px;
+      margin-bottom: 0.55rem;
+    }
+
+    .tag-indigo { background: var(--accent-indigo-soft); color: var(--accent-indigo); }
+    .tag-vermilion { background: var(--accent-vermilion-soft); color: var(--accent-vermilion); }
+    .tag-moss { background: var(--accent-moss-soft); color: var(--accent-moss); }
+    .tag-ochre { background: var(--accent-ochre-soft); color: var(--accent-ochre); }
+
+    .card h3 {
+      margin-top: 0.1rem;
+      margin-bottom: 0.45rem;
+      font-size: 1.02rem;
+    }
+
+    .card p {
+      font-size: 0.91rem;
+      color: var(--ink-muted);
+      margin-bottom: 0.5rem;
+      line-height: 1.66;
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Figures (Inline SVG Diagrams) */
+    figure.diagram {
+      margin: 1.5rem 0 1.8rem;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.1rem 0.9rem;
+      box-shadow: var(--shadow-md);
+      overflow-x: auto;
+    }
+
+    figure.diagram svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      font-family: var(--font-sans);
+    }
+
+    figure.diagram figcaption {
+      margin-top: 0.75rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      line-height: 1.58;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.2rem 0 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      line-height: 1.56;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.68rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Glossary */
+    .glossary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin: 1.2rem 0;
+    }
+
+    .glossary-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+    }
+
+    .glossary-term {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    .glossary-ja {
+      font-size: 0.78rem;
+      color: var(--ink-faint);
+      font-weight: 400;
+      margin-left: 0.4rem;
+    }
+
+    .glossary-desc {
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      margin: 0;
+      line-height: 1.6;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 3.5rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-faint);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .shell {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        padding-top: 1.5rem;
+      }
+      .toc {
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 0 0 1.2rem;
+      }
+      .toc ol {
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      }
+      .toc-meta {
+        display: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .card-grid-2, .card-grid-3, .glossary {
+        grid-template-columns: 1fr;
+      }
+      .topbar-inner {
+        padding: 0.65rem 1rem;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .shell {
+        padding: 1.25rem 1rem 3.5rem;
+      }
+    }
+
+    /* Print / PDF presentation */
+    @media print {
+      @page {
+        margin: 14mm 14mm 16mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #111111 !important;
+        font-size: 10.5pt;
+      }
+      .topbar, .toc {
+        display: none !important;
+      }
+      .shell {
+        display: block;
+        max-width: 100%;
+        padding: 0;
+      }
+      main {
+        max-width: 100%;
+      }
+      section {
+        margin-bottom: 1.8rem;
+      }
+      figure.diagram, .card, .callout, .table-wrap, .glossary-item {
+        break-inside: avoid;
+        box-shadow: none !important;
+      }
+      h2, h3 {
+        break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-word">inku</span>
+        <span class="brand-sub">Render core architecture overview</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="pill-link" href="draw-core-overview.ja.html" hreflang="ja">日本語（正本）</a>
+        <button class="pill-btn" id="theme-toggle" type="button" aria-label="Toggle color theme">Dark view</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell" id="top">
+    <nav class="toc" aria-label="Contents">
+      <p class="toc-title">Contents</p>
+      <ol>
+        <li><a href="#philosophy">1. Design philosophy</a></li>
+        <li><a href="#pipeline">2. Description to SVG</a></li>
+        <li><a href="#shared-core">3. Shared Rust core &amp; hosts</a></li>
+        <li><a href="#three-crates">4. Three core crates</a></li>
+        <li><a href="#render-stages">5. Inside the Render engine</a></li>
+        <li><a href="#display-repro">6. Display, export &amp; replay</a></li>
+        <li><a href="#reference-table">7. Architecture baseline</a></li>
+        <li><a href="#glossary">8. Mini glossary</a></li>
+      </ol>
+      <!-- UPDATE-POINT: sidebar-snapshot -->
+      <div class="toc-meta">
+        <div><strong>App</strong>: v2.15.589 (Build 1667)</div>
+        <div><strong>Render engine</strong>: 108</div>
+        <div><strong>DDL / Score</strong>: 32 / 0.25.0</div>
+        <div><strong>Updated</strong>: 2026-12-13</div>
+      </div>
+    </nav>
+
+    <main>
+      <header class="hero">
+        <div class="hero-kicker">Architecture overview · Render core</div>
+        <h1>The LLM reads; inku paints.<br />Architecture of the shared Rust render core</h1>
+        <p class="hero-lead">
+          inku is an application for painting vector works from written descriptions or reference images.
+          Instead of asking a model to output pixels directly, inku separates interpretive reading from deterministic rendering.
+          This document explains the <strong>shared Rust render core</strong> that powers the Web, CLI, Android, and Apple (macOS / iPadOS / iOS) apps in plain, technically accurate terms.
+        </p>
+        <!-- UPDATE-POINT: hero-snapshot -->
+        <div class="meta-strip">
+          <span><strong>App</strong>: v2.15.589 / Build 1667</span>
+          <span><strong>Render engine</strong>: 108</span>
+          <span><strong>DDL / Engine</strong>: 32 / 80</span>
+          <span><strong>Score</strong>: 0.10.0–0.25.0</span>
+          <span><strong>Canonical source</strong>: Japanese edition (maintained alongside architecture changes)</span>
+        </div>
+      </header>
+
+      <!-- ===================================================================
+           SECTION 1: Design philosophy
+           =================================================================== -->
+      <section id="philosophy">
+        <h2><span class="sec-num">01</span>Design philosophy — Why reading and painting are separated</h2>
+        <p>
+          When a conventional model outputs a finished picture directly from text, the process stays opaque.
+          If you want to swap pencil for watercolor, adjust a single color, or keep the composition while editing one line,
+          asking again tends to alter the entire work.
+        </p>
+        <p>
+          inku draws on Sol LeWitt's wall-drawing instructions—where the written directions themselves are the enduring work—and on
+          the discipline of tanka poetry and bonsai, where a finite form sharpens expression. The architecture splits the work into two distinct halves:
+        </p>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-vermilion">Non-deterministic · LLM role</span>
+            <h3>Reading (interpreting into instructions)</h3>
+            <p>
+              An LLM reads a written description or reference image and writes human-readable
+              <strong>instructions (normalized DDL — Drawing Description Language)</strong>.
+              Each model and each run brings a different reading, giving the work its singularity.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-indigo">Deterministic · inku render core</span>
+            <h3>Painting (compiling and rendering)</h3>
+            <p>
+              Once instructions are written, no LLM is involved. The shared Rust core type-checks the DDL,
+              lowers it to a <strong>JSON Score</strong>, and deterministically renders an <strong>SVG</strong>
+              using 11 drawing media and 7 physical grounds.
+            </p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <p class="callout-title">A readable boundary for human refinement</p>
+          <p>
+            DDL excludes evaluative or emotional words such as "beautiful" or "melancholy".
+            Its vocabulary—called the <strong>Saijiki</strong>—contains only observable physical terms for shapes, media, colors, placement, and motion.
+            Because instructions remain plain text, authors can edit them directly and refine touches, colors, or grounds independently.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 2: Description to SVG
+           =================================================================== -->
+      <section id="pipeline">
+        <h2><span class="sec-num">02</span>End-to-end flow — Four entry routes to one SVG</h2>
+        <p>
+          A work in inku can begin from <strong>four entry routes</strong>. Regardless of how it starts,
+          every route converges at an <strong>atomic Compare-And-Swap (CAS) commit of visible DDL</strong>,
+          after which the exact same deterministic render core takes over.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 330" role="img" aria-label="End-to-end flow from four entry routes through CAS commit into the deterministic Rust render core and SVG output">
+            <defs>
+              <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+              <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--ink-faint)" />
+              </marker>
+            </defs>
+
+            <!-- Zone backgrounds -->
+            <rect x="8" y="10" width="330" height="308" rx="10" fill="var(--accent-vermilion-soft)" stroke="var(--accent-vermilion)" stroke-opacity="0.35" stroke-dasharray="5 4" />
+            <text x="22" y="32" font-size="11.5" font-weight="700" fill="var(--accent-vermilion)">Non-deterministic reading layer (LLM + flow control)</text>
+
+            <rect x="358" y="10" width="454" height="308" rx="10" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" stroke-opacity="0.35" />
+            <text x="372" y="32" font-size="11.5" font-weight="700" fill="var(--accent-indigo)">Deterministic painting layer (shared Rust render core)</text>
+
+            <!-- 4 Entry boxes -->
+            <g>
+              <rect x="24" y="48" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+              <text x="36" y="70" font-size="11.5" font-weight="700" fill="var(--ink)">1. In words (default)</text>
+              <text x="36" y="88" font-size="10" fill="var(--ink-muted)">Description → DDL → Review</text>
+
+              <rect x="24" y="112" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+              <text x="36" y="134" font-size="11.5" font-weight="700" fill="var(--ink)">2. Structured (plan)</text>
+              <text x="36" y="152" font-size="10" fill="var(--ink-muted)">Underdrawing JSON → DDL</text>
+
+              <rect x="24" y="176" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+              <text x="36" y="198" font-size="11.5" font-weight="700" fill="var(--ink)">3. From an image</text>
+              <text x="36" y="216" font-size="10" fill="var(--ink-muted)">Vision DDL → Picture review</text>
+
+              <rect x="24" y="240" width="170" height="52" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+              <text x="36" y="262" font-size="11.5" font-weight="700" fill="var(--ink)">4. Direct DDL</text>
+              <text x="36" y="280" font-size="10" fill="var(--accent-moss)">Bypasses LLM entirely</text>
+            </g>
+
+            <!-- Workflow controller -->
+            <rect x="218" y="96" width="104" height="140" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-vermilion)" stroke-width="1.3" />
+            <text x="270" y="136" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">Workflow</text>
+            <text x="270" y="152" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">controller</text>
+            <text x="270" y="174" text-anchor="middle" font-size="10" fill="var(--ink-muted)">inku-pipeline</text>
+            <text x="270" y="194" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">1 effect =</text>
+            <text x="270" y="208" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">1 host call</text>
+
+            <!-- Connectors entries -> state machine -->
+            <path d="M 194 74 L 206 74 L 206 130 L 216 130" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+            <path d="M 194 138 L 216 138" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+            <path d="M 194 202 L 216 202" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+            <path d="M 194 266 L 206 266 L 206 218 L 216 218" fill="none" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#arr-muted)" />
+
+            <!-- CAS Boundary -->
+            <rect x="374" y="114" width="96" height="104" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.6" />
+            <text x="422" y="144" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-indigo)">CAS commit</text>
+            <text x="422" y="164" text-anchor="middle" font-size="10.5" fill="var(--ink)">Visible DDL</text>
+            <text x="422" y="182" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">authority &amp;</text>
+            <text x="422" y="196" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">revision lock</text>
+
+            <path d="M 322 166 L 372 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.6" marker-end="url(#arr-indigo)" />
+
+            <!-- Compiler -->
+            <rect x="492" y="64" width="136" height="92" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="560" y="90" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Typed compiler</text>
+            <text x="560" y="108" text-anchor="middle" font-size="10" fill="var(--accent-indigo)">inku-ddl</text>
+            <text x="560" y="126" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Validate &amp; transcribe</text>
+            <text x="560" y="141" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Budget check &amp; lower</text>
+
+            <!-- Score -->
+            <rect x="492" y="178" width="136" height="72" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="560" y="203" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">JSON Score</text>
+            <text x="560" y="220" text-anchor="middle" font-size="10" fill="var(--accent-ochre)">inku-score</text>
+            <text x="560" y="236" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Compact recipe + limits</text>
+
+            <!-- Render Engine -->
+            <rect x="652" y="64" width="144" height="92" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="724" y="90" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Render engine</text>
+            <text x="724" y="108" text-anchor="middle" font-size="10" fill="var(--accent-indigo)">inku-render (v108)</text>
+            <text x="724" y="126" text-anchor="middle" font-size="10" fill="var(--ink-muted)">11 media · 7 grounds</text>
+            <text x="724" y="141" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Deterministic SVG</text>
+
+            <!-- Outputs -->
+            <rect x="652" y="178" width="144" height="72" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="724" y="202" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">SVG / Display / PNG</text>
+            <text x="724" y="220" text-anchor="middle" font-size="10" fill="var(--accent-moss)">Skia · resvg</text>
+            <text x="724" y="236" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Canonical SVG + raster</text>
+
+            <!-- Deterministic arrows -->
+            <path d="M 470 144 L 490 120" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+            <path d="M 560 156 L 560 176" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+            <path d="M 628 214 L 640 214 L 640 110 L 650 110" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+            <path d="M 724 156 L 724 176" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-indigo)" />
+
+            <!-- Hole completion note -->
+            <rect x="374" y="268" width="422" height="36" rx="6" fill="var(--bg-elevated)" stroke="var(--border)" stroke-dasharray="4 3" />
+            <text x="585" y="290" text-anchor="middle" font-size="10.2" fill="var(--ink-muted)">Only when a known hole exists does completion propose a patch; approval re-commits via CAS</text>
+          </svg>
+          <figcaption>
+            <strong>Figure 1. End-to-end flow from four entry routes to SVG output.</strong>
+            The non-deterministic reading layer on the left and the deterministic render core on the right meet cleanly at the CAS commit boundary.
+          </figcaption>
+        </figure>
+
+        <p>
+          The workflow controller (<code>inku-pipeline</code>, implemented as a deterministic state machine) accepts a snapshot and an event, and returns the next snapshot
+          along with at most one typed effect (a single provider transfer, a review rasterization, or a CAS save).
+          Each host executes that effect once and returns the outcome, keeping retry budgets, fallbacks, and authority transitions identical across every platform.
+        </p>
+
+        <div class="callout ochre">
+          <p class="callout-title">What is a CAS (Compare-And-Swap) commit?</p>
+          <p>
+            Compare-And-Swap is a safe write mechanism that first verifies nothing has changed since the document was last read, and commits the update atomically only when it matches.
+            Even if edits or retries overlap, it prevents accidental overwrites and half-written states.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 3: Shared Rust core & host boundaries
+           =================================================================== -->
+      <section id="shared-core">
+        <h2><span class="sec-num">03</span>One core across every platform — Shared Rust core and host boundaries</h2>
+        <p>
+          inku runs across four client families: Web, CLI, Android, and Apple (macOS / iPadOS / iOS).
+          Web and CLI talk to the FastAPI server over HTTP, whereas Android and Apple run completely on-device without a server.
+          In every case, <strong>the exact same Rust core is invoked through native bindings</strong>.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 278" role="img" aria-label="Four client families connecting through PyO3, JNI, and UniFFI to a single shared Rust core">
+            <defs>
+              <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Top row: 4 clients -->
+            <rect x="16" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="107" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Web UI / CLI</text>
+            <text x="107" y="56" text-anchor="middle" font-size="10" fill="var(--ink-muted)">SvelteKit 2 / inku-cli</text>
+            <text x="107" y="72" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">Public HTTP API</text>
+
+            <rect x="218" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="309" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Server host</text>
+            <text x="309" y="56" text-anchor="middle" font-size="10" fill="var(--ink-muted)">FastAPI + SQLite</text>
+            <text x="309" y="72" text-anchor="middle" font-size="9.5" fill="var(--accent-indigo)">PyO3 native wheel</text>
+
+            <rect x="420" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="511" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Android host</text>
+            <text x="511" y="56" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Kotlin / Compose + Room</text>
+            <text x="511" y="72" text-anchor="middle" font-size="9.5" fill="var(--accent-moss)">On-device · JNI binding</text>
+
+            <rect x="622" y="14" width="182" height="70" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="713" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">Apple host</text>
+            <text x="713" y="56" text-anchor="middle" font-size="10" fill="var(--ink-muted)">SwiftUI (macOS/iOS) + GRDB</text>
+            <text x="713" y="72" text-anchor="middle" font-size="9.5" fill="var(--accent-ochre)">On-device · UniFFI</text>
+
+            <!-- HTTP arrow -->
+            <path d="M 198 49 L 216 49" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+
+            <!-- Binding bar -->
+            <rect x="218" y="108" width="586" height="36" rx="6" fill="var(--bg-subtle)" stroke="var(--border)" />
+            <text x="309" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">inku-render-python</text>
+            <text x="511" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">inku-render-android</text>
+            <text x="713" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink-muted)">inku-pipeline-uniffi (+ display-gpu)</text>
+
+            <!-- Vertical connectors -->
+            <path d="M 309 84 L 309 106" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 511 84 L 511 106" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 713 84 L 713 106" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+
+            <!-- Shared Rust Core Box -->
+            <rect x="16" y="168" width="788" height="96" rx="10" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="34" y="191" font-size="11.5" font-weight="700" fill="var(--accent-indigo)">Shared Rust core (7 host-independent crates · #![forbid(unsafe_code)])</text>
+
+            <rect x="34" y="204" width="138" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="103" y="224" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">inku-app-logic</text>
+            <text x="103" y="239" text-anchor="middle" font-size="9.3" fill="var(--ink-muted)">Facade &amp; app rules</text>
+
+            <rect x="184" y="204" width="138" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="253" y="224" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">inku-pipeline</text>
+            <text x="253" y="239" text-anchor="middle" font-size="9.3" fill="var(--ink-muted)">Workflow &amp; wire</text>
+
+            <rect x="334" y="204" width="112" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="390" y="224" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">inku-ddl</text>
+            <text x="390" y="239" text-anchor="middle" font-size="9.3" fill="var(--ink-muted)">Typed compiler</text>
+
+            <rect x="458" y="204" width="104" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="510" y="224" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">inku-score</text>
+            <text x="510" y="239" text-anchor="middle" font-size="9.3" fill="var(--ink-muted)">Score &amp; limits</text>
+
+            <rect x="574" y="204" width="106" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-vermilion)" />
+            <text x="627" y="224" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">inku-render</text>
+            <text x="627" y="239" text-anchor="middle" font-size="9.3" fill="var(--ink-muted)">SVG engine</text>
+
+            <rect x="692" y="204" width="96" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="740" y="224" text-anchor="middle" font-size="10.3" font-weight="700" fill="var(--ink)">display / raster</text>
+            <text x="740" y="239" text-anchor="middle" font-size="9.3" fill="var(--ink-muted)">Skia / resvg</text>
+
+            <!-- Connectors bindings -> core -->
+            <path d="M 309 144 L 309 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 511 144 L 511 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+            <path d="M 713 144 L 713 166" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-b)" />
+          </svg>
+          <figcaption>
+            <strong>Figure 2. Responsibility boundaries across the four client families and the shared Rust core.</strong>
+            Python, Kotlin, and Swift hosts keep no duplicate semantics or rendering logic; they delegate all core decisions to Rust.
+          </figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Area</th>
+                <th>Owned by the shared Rust core</th>
+                <th>Owned by each host (Python / Kotlin / Swift)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Semantics &amp; painting</strong></td>
+                <td>DDL parsing, Saijiki vocabulary, macro transcription, Score lowering, budget checks, Render engine, identity hashes (<code>dh1</code> / <code>rh3</code>)</td>
+                <td>None (receives compiled and rendered outputs only)</td>
+              </tr>
+              <tr>
+                <td><strong>LLM transport</strong></td>
+                <td>Request payload assembly and response parsing (<code>provider_wire</code>), retry and fallback decisions</td>
+                <td>Credential storage, HTTP transport (1 effect = 1 attempt), on-device local models (such as LiteRT-LM on Android)</td>
+              </tr>
+              <tr>
+                <td><strong>Storage &amp; UI</strong></td>
+                <td>Work pack rules, saved-work refinement rules, shipping defaults manifest</td>
+                <td>SQLite / Room / GRDB persistence, authentication and permission groups, UI and export targets</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          All seven host-independent crates declare <code>#![forbid(unsafe_code)]</code>, enforcing memory safety at compile time.
+          The same Rust workspace also hosts three separate crates for the Onpu musical score subsystem
+          (<code>inku-onpu</code>, <code>inku-onpu-compose</code>, and <code>inku-onpu-wasm</code>), kept cleanly decoupled from the render core.
+        </p>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 4: Three core crates
+           =================================================================== -->
+      <section id="three-crates">
+        <h2><span class="sec-num">04</span>Three core crates at the heart of painting</h2>
+        <p>
+          A deliberate architectural choice in inku is that <strong>the language layer (<code>inku-ddl</code>) and the Render engine (<code>inku-render</code>) do not depend on each other</strong>.
+          Both depend only downward on <strong><code>inku-score</code></strong>, keeping language evolution and physical brush simulation cleanly decoupled.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 196" role="img" aria-label="One-way dependency graph showing inku-ddl and inku-render decoupled above inku-score">
+            <defs>
+              <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Upper orchestrators -->
+            <rect x="260" y="12" width="300" height="44" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+            <text x="410" y="32" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">inku-app-logic / inku-pipeline</text>
+            <text x="410" y="48" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Upper workflow controller and shared app rules</text>
+
+            <!-- Middle: ddl and render -->
+            <rect x="44" y="84" width="290" height="60" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="189" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-indigo)">inku-ddl (language &amp; compiler)</text>
+            <text x="189" y="128" text-anchor="middle" font-size="10" fill="var(--ink-muted)">JA/EN DDL parse → validate → Plan → Score</text>
+
+            <rect x="486" y="84" width="290" height="60" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-vermilion)" stroke-width="1.5" />
+            <text x="631" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-vermilion)">inku-render (Render engine)</text>
+            <text x="631" y="128" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Score + seed → media, ground, sway → SVG</text>
+
+            <!-- No direct dependency badge -->
+            <line x1="342" y1="114" x2="478" y2="114" stroke="var(--border-strong)" stroke-dasharray="4 4" />
+            <rect x="358" y="101" width="104" height="24" rx="12" fill="var(--bg)" stroke="var(--border)" />
+            <text x="410" y="117" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--ink-faint)">No direct link</text>
+
+            <!-- Bottom: inku-score -->
+            <rect x="190" y="156" width="440" height="32" rx="7" fill="var(--accent-ochre-soft)" stroke="var(--accent-ochre)" stroke-width="1.4" />
+            <text x="410" y="176" text-anchor="middle" font-size="11.2" font-weight="700" fill="var(--accent-ochre)">inku-score (base layer: Score schema, compatibility, canvas formats, resource authority)</text>
+
+            <!-- Arrows -->
+            <path d="M 330 56 L 230 82" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+            <path d="M 490 56 L 590 82" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+            <path d="M 240 144 L 300 155" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+            <path d="M 580 144 L 520 155" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-c)" />
+          </svg>
+          <figcaption>
+            <strong>Figure 3. One-way dependency structure of the render core.</strong>
+            Because <code>inku-ddl</code> and <code>inku-render</code> never import each other, grammar extensions and physical drawing refinements can be tested and evolved independently.
+          </figcaption>
+        </figure>
+
+        <div class="card-grid-3">
+          <div class="card">
+            <span class="card-tag tag-indigo">inku-ddl</span>
+            <h3>Typed compiler</h3>
+            <p>
+              Parses Japanese and English DDL with exact source spans, checks against Saijiki v4 (17 categories + 11 relations),
+              and performs bounded transcription of data-only plugins (such as <code>Nature.leaves</code>).
+            </p>
+            <p>
+              Never guesses over ambiguous clauses: a four-state compiler lock isolates recoverable issues with diagnostics while preserving independent statements.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-ochre">inku-score</span>
+            <h3>Compact JSON Score</h3>
+            <p>
+              The canonical intermediate representation (Score 0.10–0.25). Rather than storing raw coordinate lists for repeated marks,
+              it stores <strong>compact recipes</strong> that expand deterministically at render time.
+            </p>
+            <p>
+              Also owns the 11 canvas format definitions and the resource policy authority that bounds every run.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-vermilion">inku-render</span>
+            <h3>Render engine (v108)</h3>
+            <p>
+              Renders a Score and a <code>render_seed</code> into SVG. Models 11 drawing media, 7 grounds, 9 surface textures,
+              and 3 processes (scraped, reserved, restated) in pure vector geometry.
+            </p>
+            <p>
+              Coordinates and contact lengths snap to a deterministic 6-decimal master grid so different machines count identical paper grain.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 5: Inside the Render engine
+           =================================================================== -->
+      <section id="render-stages">
+        <h2><span class="sec-num">05</span>Inside the Render engine — Five stages from Score to SVG</h2>
+        <p>
+          Orchestrated by <code>render.rs</code>, the Render engine transforms a Score into a finished vector impression across five stages.
+          Internal modules separate pure geometry calculation, material/ground interaction, layer assembly, and SVG serialization.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 156" role="img" aria-label="Five internal stages of the Render engine from resource check to SVG emission">
+            <defs>
+              <marker id="arr-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-vermilion)" />
+              </marker>
+            </defs>
+
+            <!-- Step 1 -->
+            <rect x="10" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="24" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 1</text>
+            <text x="24" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Check &amp; sample</text>
+            <text x="24" y="80" font-size="10" fill="var(--ink-muted)">Re-check resource policy</text>
+            <text x="24" y="96" font-size="10" fill="var(--ink-muted)">Expand compact recipes</text>
+            <text x="24" y="114" font-size="9.5" fill="var(--ink-faint)">checked / typed_perf</text>
+
+            <!-- Step 2 -->
+            <rect x="174" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="188" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 2</text>
+            <text x="188" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Ground &amp; grain</text>
+            <text x="188" y="80" font-size="10" fill="var(--ink-muted)">7 filter-free vector grounds</text>
+            <text x="188" y="96" font-size="10" fill="var(--ink-muted)">Set absorption &amp; tooth</text>
+            <text x="188" y="114" font-size="9.5" fill="var(--ink-faint)">ground / support</text>
+
+            <!-- Step 3 -->
+            <rect x="338" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="352" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 3</text>
+            <text x="352" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Geometry &amp; sway</text>
+            <text x="352" y="80" font-size="10" fill="var(--ink-muted)">Short-edge relative sizing</text>
+            <text x="352" y="96" font-size="10" fill="var(--ink-muted)">Relations &amp; stroke sway</text>
+            <text x="352" y="114" font-size="9.5" fill="var(--ink-faint)">geometry / placement</text>
+
+            <!-- Step 4 -->
+            <rect x="502" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="516" y="40" font-size="10" font-weight="700" fill="var(--accent-vermilion)">STAGE 4</text>
+            <text x="516" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Media &amp; processes</text>
+            <text x="516" y="80" font-size="10" fill="var(--ink-muted)">11 media · 9 surfaces</text>
+            <text x="516" y="96" font-size="10" fill="var(--ink-muted)">Scraped / reserved / restated</text>
+            <text x="516" y="114" font-size="9.5" fill="var(--ink-faint)">marks / surfaces / process</text>
+
+            <!-- Step 5 -->
+            <rect x="666" y="18" width="144" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.4" />
+            <text x="680" y="40" font-size="10" font-weight="700" fill="var(--accent-indigo)">STAGE 5</text>
+            <text x="680" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Clip &amp; emit SVG</text>
+            <text x="680" y="80" font-size="10" fill="var(--ink-muted)">Contour clipping &amp; grid</text>
+            <text x="680" y="96" font-size="10" fill="var(--ink-muted)">4 output SVG profiles</text>
+            <text x="680" y="114" font-size="9.5" fill="var(--ink-faint)">compat_clip / svg.rs</text>
+
+            <!-- Arrows -->
+            <path d="M 156 77 L 172 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+            <path d="M 320 77 L 336 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+            <path d="M 484 77 L 500 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+            <path d="M 648 77 L 664 77" fill="none" stroke="var(--accent-vermilion)" stroke-width="1.5" marker-end="url(#arr-s)" />
+          </svg>
+          <figcaption>
+            <strong>Figure 4. Five internal stages of the Render engine.</strong>
+            Each stage is pure and deterministic; if a fill cannot be clipped within resource limits, the whole source unit is omitted and the work re-rendered cleanly.
+          </figcaption>
+        </figure>
+
+        <ul>
+          <li>
+            <strong>Named grounds shape how marks behave</strong> —
+            The 7 grounds (paper, washi, ink wash, charcoal ground, canvas, drawing paper, and mezzotint) carry physical absorption and tooth parameters that feed directly into stroke synthesis.
+            Because grounds use pure vector patterns rather than SVG <code>&lt;filter&gt;</code> primitives, every output profile renders the exact same surface.
+          </li>
+          <li>
+            <strong>Resolution- and aspect-independent geometry</strong> —
+            Mark dimensions scale from the canvas short edge and sway amplitude scales from the tool's stroke width, keeping proportions intact across square, wide, or tall papers.
+            When rendered on a different aspect ratio than declared in DDL, <code>canvas_fit: contain</code> preserves the composition inside a centered frame while extending the ground across the full sheet.
+          </li>
+          <li>
+            <strong>11 drawing media, 9 surfaces, and 3 processes</strong> —
+            Covers silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, and digital,
+            paired with interior surfaces (solid, sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint) and process marks (scraped, reserved, restated in <code>process.rs</code>).
+          </li>
+          <li>
+            <strong>Four SVG profiles from one engine</strong> —
+            Emits <code>display</code> for viewing, <code>editable</code> for external vector editors, <code>compat</code> for broad compatibility, and <code>live</code> for animated presentation.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 6: Display, export & reproducibility
+           =================================================================== -->
+      <section id="display-repro">
+        <h2><span class="sec-num">06</span>Display, rasterization, and the reproducibility contract</h2>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-moss">Display &amp; rasterization</span>
+            <h3>Skia for viewing, resvg for exports</h3>
+            <p>
+              Android and Apple apps render the main canvas through <code>inku-display</code> (Skia) so the screen matches Chrome on the Web.
+              On Apple Silicon Macs, zoomed windows run in an isolated process (<code>inku-display-gpu</code> using Skia Graphite) so a GPU driver fault can never crash the host app.
+            </p>
+            <p>
+              PNG exports, thumbnails, and review rasters across all hosts use <code>inku-svg-raster</code> (vendored <code>resvg</code>) directly from the canonical SVG.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-ochre">Reproducibility &amp; permanence</span>
+            <h3>The block never moves backward</h3>
+            <p>
+              The same JSON Score, the same <code>render_seed</code>, and the same rendering options always reproduce the exact same work on any machine.
+              Description identity (<code>dh1</code>) and edition identity (<code>rh3</code>) remain strictly separated.
+            </p>
+            <p>
+              Like a woodblock carved forward, the Render engine never ships legacy engine switches.
+              Historical editions are preserved permanently by returning their <strong>stored canonical SVG</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="callout moss">
+          <p class="callout-title">Bounded resource safety</p>
+          <p>
+            To prevent runaway file sizes or unbounded path counts, the core checks structural limits (logical objects, placements, fills, and SVG byte budgets)
+            both before sampling and during rendering. When a unit exceeds the budget, it is omitted cleanly with a diagnostic while independent statements continue.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 7: Architecture baseline
+           =================================================================== -->
+      <section id="reference-table">
+        <h2><span class="sec-num">07</span>Current architecture baseline</h2>
+        <p>
+          This document is maintained alongside architecture updates. The table below records the current versions and their canonical source files.
+        </p>
+
+        <!-- UPDATE-POINT: version-table -->
+        <h3>Version snapshot (as of 2026-12-13)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Current value</th>
+                <th>Canonical source</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Application</td>
+                <td><code>v2.15.589</code> / Build <code>1667</code></td>
+                <td><code>web/APP_VERSION</code>, <code>web/BUILD_NUMBER</code></td>
+              </tr>
+              <tr>
+                <td>Render engine</td>
+                <td><code>108</code> (ID: <code>default</code>)</td>
+                <td><code>core/crates/inku-render/src/lib.rs</code></td>
+              </tr>
+              <tr>
+                <td>DDL / DDL engine</td>
+                <td><code>32</code> / <code>80</code></td>
+                <td><code>server/src/inku_server/layer_versions.py</code></td>
+              </tr>
+              <tr>
+                <td>JSON Score</td>
+                <td><code>0.10.0</code>–<code>0.25.0</code></td>
+                <td><code>core/crates/inku-score/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>Vocabulary (Saijiki)</td>
+                <td>Saijiki v4 (17 categories + 11 relations)</td>
+                <td><code>core/crates/inku-ddl/assets/saijiki-v4.json</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- UPDATE-POINT: crate-table -->
+        <h3>Shared Rust workspace (11 render-core crates + 3 Onpu crates)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Crate</th>
+                <th>Layer</th>
+                <th>Primary responsibility</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>inku-score</code></td>
+                <td>Host-independent</td>
+                <td>Score types, canonical digests, compatibility, 11 canvas formats, resource authority</td>
+              </tr>
+              <tr>
+                <td><code>inku-ddl</code></td>
+                <td>Host-independent</td>
+                <td>JA/EN typed DDL compiler, Saijiki v4, macro transcription, intermediate filter, Plan, resource selection, Score materialization</td>
+              </tr>
+              <tr>
+                <td><code>inku-render</code></td>
+                <td>Host-independent</td>
+                <td>Render engine (v108): 11 media, 7 grounds, surface textures, processes, contour clipping, 4 SVG profiles</td>
+              </tr>
+              <tr>
+                <td><code>inku-pipeline</code></td>
+                <td>Host-independent</td>
+                <td>Workflow controller (state machine), <code>provider_wire</code>, composition/laws/colors/image/3D, saved-work refinement</td>
+              </tr>
+              <tr>
+                <td><code>inku-app-logic</code></td>
+                <td>Host-independent</td>
+                <td>Unified facade, shipping defaults manifest, Work pack (<code>.inkupack</code>), plugin package validation</td>
+              </tr>
+              <tr>
+                <td><code>inku-svg-raster</code></td>
+                <td>Host-independent</td>
+                <td>Deterministic SVG → PNG / RGBA8 rasterization via vendored <code>resvg</code></td>
+              </tr>
+              <tr>
+                <td><code>inku-display</code></td>
+                <td>Host-independent</td>
+                <td>Skia canvas display (CPU and Graphite features)</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-python</code></td>
+                <td>Host binding</td>
+                <td>PyO3 native wheel for the FastAPI server (rendering, pipeline, rasterization)</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-android</code></td>
+                <td>Host binding</td>
+                <td>JNI binding for Android</td>
+              </tr>
+              <tr>
+                <td><code>inku-pipeline-uniffi</code></td>
+                <td>Host binding</td>
+                <td>UniFFI XCFramework facade for Apple platforms (macOS / iPadOS / iOS)</td>
+              </tr>
+              <tr>
+                <td><code>inku-display-gpu</code></td>
+                <td>Host executable</td>
+                <td>Isolated Graphite GPU helper process for zoomed windows on Apple Silicon macOS</td>
+              </tr>
+              <tr>
+                <td><code>inku-onpu*</code> (3 crates)</td>
+                <td>Separate domain</td>
+                <td>Onpu musical score synthesis and playback crates in the same workspace (<code>inku-onpu</code>, <code>-compose</code>, <code>-wasm</code>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 8: Mini glossary
+           =================================================================== -->
+      <section id="glossary">
+        <h2><span class="sec-num">08</span>Mini glossary</h2>
+        <div class="glossary">
+          <div class="glossary-item">
+            <div class="glossary-term">Description <span class="glossary-ja">記述</span></div>
+            <p class="glossary-desc">The poem or plain text written by the author—the top layer of a work, preserved as its headnote.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Instructions (normalized DDL) <span class="glossary-ja">指示書</span></div>
+            <p class="glossary-desc">Human-readable physical directions for shapes, media, colors, and placement—the enduring editable source of the work.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">JSON Score <span class="glossary-ja">楽譜</span></div>
+            <p class="glossary-desc">The deterministic intermediate representation lowered by the typed compiler, carrying compact recipes and resource limits.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Rendered SVG <span class="glossary-ja">描画結果（SVG）</span></div>
+            <p class="glossary-desc">A single vector impression drawn by the Render engine from a Score and a seed; stored SVGs preserve past editions.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">CAS commit <span class="glossary-ja">CAS 保存</span></div>
+            <p class="glossary-desc">Compare-And-Swap: verifies that the stored document has not changed since it was read before committing atomically, preventing overwrite conflicts.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Saijiki <span class="glossary-ja">歳時記</span></div>
+            <p class="glossary-desc">The finite vocabulary of DDL (v4: 17 categories + 11 relations), restricted to observable physical terms with zero emotional words.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Ground <span class="glossary-ja">地（支持体）</span></div>
+            <p class="glossary-desc">One of 7 named supports (paper, washi, canvas, mezzotint, and more) whose absorption and tooth physically shape every stroke.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Processes <span class="glossary-ja">相の筆（こうてい）</span></div>
+            <p class="glossary-desc">Scraped, reserved, and restated marks that record the trace of making inside a still impression.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Work pack <span class="glossary-ja">作品パック</span></div>
+            <p class="glossary-desc">A portable archive (<code>.inkupack</code>) bundling a work, its instructions, lineage, and saved authority across hosts.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>inku render core — Architecture overview (English edition)</span>
+        <span>Zero external dependencies · Offline &amp; print-ready · <a href="draw-core-overview.ja.html" style="color: inherit;">日本語（正本）</a></span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("theme-toggle");
+      const storageKey = "inku-doc-theme";
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        if (btn) {
+          btn.textContent = theme === "dark" ? "Light view" : "Dark view";
+        }
+      }
+
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+        }
+      } catch (_) {}
+
+      if (btn) {
+        btn.addEventListener("click", function () {
+          const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          applyTheme(next);
+          try { localStorage.setItem(storageKey, next); } catch (_) {}
+        });
+      }
+
+      // Active TOC highlight
+      const links = Array.from(document.querySelectorAll(".toc a"));
+      const sections = links
+        .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+        .filter(Boolean);
+
+      if ("IntersectionObserver" in window && sections.length > 0) {
+        const observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                const id = "#" + entry.target.id;
+                links.forEach(function (a) {
+                  a.classList.toggle("active", a.getAttribute("href") === id);
+                });
+              }
+            });
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+        sections.forEach(function (sec) { observer.observe(sec); });
+      }
+    })();
+  </script>
+</body>
+</html>

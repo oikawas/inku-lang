@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Onpu: the overall swell has a dip and smaller peaks, and strings, pads, and choirs can take longer to enter and leave. Ordinary accompaniment sends a little less to reverb. The sound engine advances from 5 to 6 because the composition changes.
-- Onpu: the main melody now swells and falls, with fewer short offbeat notes at the end of the loop. Strings, singing voices, and pulse layers have more varied dynamics. Some pads and grain layers move slowly.
-- Onpu: free-line melodies pause between question and answer and use the scale’s characteristic and cadence degrees. Circles draw from five recurring figures, and arches have a single peak and a rest at the end.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1095,6 +1091,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.594 (2026-12-13 / Build 1672)
+
+- Onpu: the overall swell has a dip and smaller peaks, and strings, pads, and choirs can take longer to enter and leave. Ordinary accompaniment sends a little less to reverb. The sound engine advances from 5 to 6 because the composition changes.
+- Onpu: the main melody now swells and falls, with fewer short offbeat notes at the end of the loop. Strings, singing voices, and pulse layers have more varied dynamics. Some pads and grain layers move slowly.
+- Onpu: free-line melodies pause between question and answer and use the scale’s characteristic and cadence degrees. Circles draw from five recurring figures, and arches have a single peak and a rest at the end.
 
 ## v2.15.593 (2026-12-13 / Build 1671)
 

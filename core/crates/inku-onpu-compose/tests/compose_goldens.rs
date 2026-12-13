@@ -133,71 +133,83 @@
 //! sea's swells). Under the waves (w01, w03, w05, w06, w08) the paper grain
 //! is silent, the break 1 dB higher and 0.8 s longer, and the far waves 12
 //! dB louder with a tide of two to four turns a loop.
+//!
+//! All twelve changed again on 2026-12-12 (wave-refinement, 80s FM piano,
+//! mild Shepard & shō): the voices table and mapping table digests changed;
+//! `noise.foam` uses smoothed 8 ms band-limited stereo water splashes, heavy
+//! low-end impact, gentle bubbles, and a 1.5-octave downward spectral fall;
+//! `noise.waves` sits deeper (50–480 Hz, full sub-rumble below 130 Hz) and
+//! ~5.5 dB stronger; near waves arrive every ~8–16 s (mean 12 s) in macro
+//! waxing-and-waning sets synchronized with `far`'s tide; `keys.soft` takes
+//! an 80s DX7-style FM attack (1 ms, 7x glassy tine, brisk index decay),
+//! curved damper release (650 ms), subtle stereo width (450), and richer
+//! hall/plate reverb send (2200); and `shepard.*` and `sho` roll off harsh
+//! upper harmonics/formants (warm vowel o/u formants, softer shō breath
+//! and stereo width with chest resonance, milder shō strength).
 
 use inku_onpu_compose::digest::onpu_digest;
 use inku_onpu_compose::{OnpuMaterial, onpu_from_material};
 
-// 2026-12-12: engine version 0 -> 1; composition and sound are unchanged.
 const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "1de342144eaa74145373b7ab2198d5878ab4234c44227408ec35b33c02d93db4",
+        "82cc3699f560406cbeb9d59eeae1e777e9af924b2776a662581d52780f6784ca",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "2c5bd3c6a5dc2c354482ab2bb33402023142ef896a1ffd87a47b71baf5c63f03",
+        "3e9bbdb822b545d833689659955e80bbf6e8323399a107a1f454fb2e825f172b",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "dab8639e04511f47c213648d905241aa12ca5c4c876f8497f3cc17ce6ad318cb",
+        "62f4bcf91c12afccf92b55c83e4f8652c47d1ec58f9568a18f7089bbf4c47738",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "ce712f2ea4d3f9d64edb118c427fb666f153f6d4d853f44fc5e32d9630dd2fbf",
+        "6d4ac19c61ea74efee8cf2e9bcb7b253e6d00f051dda723ff7b9d1dccff55827",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "1008e8d838eb6e21de347ea17fccdfe0f84dbc1ac9b808e72f362f75a15046e5",
+        "dd116ea8fc749c872e92d152eedc8d06b4fa1c966a13e93f369f23e2e976bd78",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "855699e0b6a734367b98eeed43945ff98b2b100c3fbeb752712c37bf232072ec",
+        "8c794cb41ddbec809c0af00756c9ac3c9b1405ff29742f07f286f22164642259",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "925ab4572a9f52f2adff724933f2e94703674de293bdbb157b039efa74d4f972",
+        "12a1a1b51a0e1b958506d968c910f07110ab7d2511cc0a4e623bd43d8f30d5d7",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "ac8043c8828b875560fca3bd74909cf5c00e0d4b0a5320b2b36e716bf674ccc5",
+        "602050f0631c340d768098592525a8134dd0bb24a8f3c68d4552bb43d34d510a",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "8e2135d635a5fcd2dbf74a3fefe42f3718488f9736cdc4505986fe75f7ed24fa",
+        "6f502911235bfa735c5e13bbcc4c9bf4aa05c2f8bd1ea02a9956788bb9afc389",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "67dff7122cddc5387753021afc01646c57519ef5271366a5781ada6572a9e28b",
+        "0f6fab84387bcf3c3d08f5d2d83b8347ae20b71a430765d671548beb593fe842",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "668c01b444255e9c9bf9837c1c44aa02ae395b1864481a158f08bde6533a4753",
+        "f2f7866b762112f8b3da97b4c5237303f3b3680b04b48a43535875ed5297e81c",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "f7f145433cec43f71894957d1e52724feb1e19da5d1d083c3ac4da16e753a890",
+        "85b973216430a3d383c7bcd7e1e2a4ba5f74a60bdecf013dd0f8f398abd57cfa",
     ),
 ];
 

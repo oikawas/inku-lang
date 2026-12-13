@@ -167,9 +167,10 @@ fn the_layers_spread_from_left_to_right() {
 }
 
 /// No rain any more (drawn as before, it sounds as the stream; leaves as
-/// the waves); the waves come every 10 to 20 seconds (S6f: 8 to 14 before),
-/// each swelling and then breaking into foam where its swell ends, then
-/// drawing back before the next comes in.
+/// the waves); the waves come every 8 to 16 seconds (mean 12 s) in macro
+/// waxing-and-waning sets synchronized with the far sea-roar's tide, each
+/// swelling and then breaking into foam where its swell ends, then drawing
+/// back before the next comes in.
 #[test]
 fn the_waves_come_and_go_and_break() {
     let mapping = mapping_asset();
@@ -206,7 +207,7 @@ fn the_waves_come_and_go_and_break() {
                 onsets[0] + context.length - onsets[onsets.len() - 1],
             ));
         for gap in gaps {
-            assert!((10 * 48_000..=20 * 48_000).contains(&gap), "{gap}");
+            assert!((8 * 48_000..=16 * 48_000).contains(&gap), "{gap}");
         }
         // Each backwash starts after its break and ends before the next
         // wave comes in.
@@ -228,6 +229,19 @@ fn the_waves_come_and_go_and_break() {
             .map(|event| (event.at + event.dur) % context.length)
             .collect();
         assert!(foam.iter().all(|event| breaks.contains(&event.at)));
+        // Smaller waves break more gently than their swell, while peak-set
+        // waves have stronger swells than trough waves (ebb and flow).
+        let min_swell = swells.iter().map(|e| e.velocity_milli).min().unwrap();
+        let max_swell = swells.iter().map(|e| e.velocity_milli).max().unwrap();
+        assert!(max_swell > min_swell + 200, "{min_swell} {max_swell}");
+        let mean_foam = foam.iter().map(|e| f64::from(e.velocity_milli)).sum::<f64>()
+            / foam.len() as f64;
+        let mean_swell = swells
+            .iter()
+            .map(|e| f64::from(e.velocity_milli))
+            .sum::<f64>()
+            / swells.len() as f64;
+        assert!(mean_foam < mean_swell, "{mean_foam} {mean_swell}");
     }
 }
 

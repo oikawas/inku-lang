@@ -52,7 +52,8 @@ use crate::types::{
 };
 pub use crate::voice::KARPLUS_LINE;
 use crate::voice::{
-    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, CRASH_CAP, CRASH_HIT_DECAY, Churn, Engine, Envelope,
+    BREATH_HIGH_SHARE, Bubbles, CHEST_HZ, CRASH_CAP, CRASH_HIT_DECAY, CRASH_SMOOTH_POLE, Churn,
+    Engine, Envelope,
     EnvelopeSamples, FmPiano, MAX_PARTIALS, MAX_SHEPARD_HARMONICS, Piano, PreparedVoice,
     SYMPATHETIC_HZ, SYMPATHETIC_LINE, SYMPATHETIC_LOSS, Stage, Swells, VOICE_CEILING_HZ,
     colored_band_l1, colored_band_typical, decay_factor, formant_bands, formants_between,
@@ -401,9 +402,12 @@ struct Voice {
     sympathetic_delay: [(usize, f32); 2],
     sympathetic_last: [f32; 2],
     /// S6h: an FM piano's bell index (dying with the body's), and a
-    /// breaking wave's hits (their sum and their draws).
+    /// breaking wave's hits (their smoothed sums left/right and their draws).
     bell_index: f32,
     crash: f32,
+    crash_smooth: f32,
+    crash_side: f32,
+    crash_side_smooth: f32,
     crash_rng: SplitMix64,
 }
 
@@ -1590,6 +1594,7 @@ impl Synth {
                     let longer = FmPiano::sustain(frequency);
                     voice.partial_decay[0] = decay_factor(piano.decay_s * longer);
                     voice.partial_decay[1] = decay_factor(piano.bell_decay_s * longer);
+                    voice.envelope.set_curved_release();
                 }
                 if let Some(strike) = strike {
                     voice.rng = noise_seed;
@@ -2201,6 +2206,8 @@ impl Synth {
                         [fraction, span],
                         &values,
                         &mut buffer[offset..frames],
+                        &mut side[offset..frames],
+                        wide,
                     );
                 }
                 if let Some(strike) = strike {
@@ -2480,6 +2487,7 @@ impl Synth {
     /// [`fm_piano`]), out of [`Self::render_voice`]: `first` is the first
     /// played sample, `place` its share of the block and the samples played.
     #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
     fn fm_piano_block(
         &self,
         voice: &mut Voice,
@@ -2487,13 +2495,15 @@ impl Synth {
         place: [f64; 2],
         values: &LayerBlock,
         out: &mut [f32],
+        side: &mut [f32],
+        wide: bool,
     ) {
         let [fraction, span] = place;
         let spans = [0, 1, 2].map(|oscillator| {
             self.phase_span(voice, oscillator, first, fraction, span, values.shape)
         });
         let bright = 0.5 * (values.bright[0] + values.bright[1]);
-        fm_piano(voice, &spans, span, bright, out);
+        fm_piano(voice, &spans, span, bright, out, side, wide);
     }
 
     /// S6g: a sawari string's sympathetic strings (Karplus loops at the
@@ -3287,16 +3297,22 @@ fn noise_voice(
             voice.last += FIZZ_POLE * (voice.slide_rng.next_signed_f32() - voice.last);
             level *= 1.0 - fizz + fizz * (FIZZ_GAIN * voice.last.abs()).min(1.0);
         }
-        // S6h: the water's hits (on the band, not the rumble).
-        let mut band_level = level;
-        if let Some((chance, scale)) = block.hits {
+        // S6h / wave-refinement: the water's hits (smoothed and applied before
+        // the band filter so transients stay liquid and band-limited, with
+        // independent left/right splashes for wide voices).
+        let first = if let Some((chance, scale)) = block.hits {
             if voice.crash_rng.next_unit_f32() < chance {
                 voice.crash += voice.crash_rng.next_unit_f32();
             }
             voice.crash = flush(voice.crash * CRASH_HIT_DECAY);
-            band_level *= (voice.crash * scale).min(CRASH_CAP);
-        }
-        let first = voice.noise_filter.band(&filter, coloured) * band_level;
+            voice.crash_smooth = flush(
+                voice.crash_smooth + CRASH_SMOOTH_POLE * (voice.crash - voice.crash_smooth),
+            );
+            let hit = (voice.crash_smooth * scale).min(CRASH_CAP);
+            voice.noise_filter.band(&filter, coloured * hit) * level
+        } else {
+            voice.noise_filter.band(&filter, coloured) * level
+        };
         // S6f: the rumble and the bubbles, in the middle (a
         // bubble leaning a little to a side).
         let mut middle = 0.0;
@@ -3317,7 +3333,20 @@ fn noise_voice(
         if wide {
             let other_white = voice.slide_rng.next_signed_f32();
             let other = voice.slide_color.tick(color, other_white);
-            let second = voice.slide_filter.band(&filter, other) * band_level;
+            let second = if let Some((chance, scale)) = block.hits {
+                if voice.crash_rng.next_unit_f32() < chance {
+                    voice.crash_side += voice.crash_rng.next_unit_f32();
+                }
+                voice.crash_side = flush(voice.crash_side * CRASH_HIT_DECAY);
+                voice.crash_side_smooth = flush(
+                    voice.crash_side_smooth
+                        + CRASH_SMOOTH_POLE * (voice.crash_side - voice.crash_side_smooth),
+                );
+                let hit = (voice.crash_side_smooth * scale).min(CRASH_CAP);
+                voice.slide_filter.band(&filter, other * hit) * level
+            } else {
+                voice.slide_filter.band(&filter, other) * level
+            };
             // S6g: the rumble differs left and right too (from
             // the second stream's noise).
             if let Some(low) = &low {
@@ -3341,7 +3370,15 @@ fn noise_voice(
 /// oscillator 2), each dying at its own rate; `spans` are the oscillators'
 /// phases and advances over the block's `span` samples.
 #[inline(never)]
-fn fm_piano(voice: &mut Voice, spans: &[(f64, f64); 3], span: f64, bright: f32, out: &mut [f32]) {
+fn fm_piano(
+    voice: &mut Voice,
+    spans: &[(f64, f64); 3],
+    span: f64,
+    bright: f32,
+    out: &mut [f32],
+    side: &mut [f32],
+    wide: bool,
+) {
     let phase = |(phase, _): (f64, f64)| (phase - libm::floor(phase)) as f32;
     let step = |(_, advance): (f64, f64)| (advance / span) as f32;
     let (mut carrier, mut modulator, mut bell_modulator) =
@@ -3352,9 +3389,13 @@ fn fm_piano(voice: &mut Voice, spans: &[(f64, f64); 3], span: f64, bright: f32, 
     let (body_decay, ring_decay) = (voice.partial_decay[0], voice.partial_decay[1]);
     let (mut index, mut bell) = (voice.index, voice.bell_index);
     let (floor, index_decay) = (voice.index_floor, voice.index_decay);
-    for sample in out {
-        *sample = body * sin_cycles(carrier + (floor + index) * bright * sin_cycles(modulator))
-            + ring * sin_cycles(carrier + bell * bright * sin_cycles(bell_modulator));
+    for (sample, diff) in out.iter_mut().zip(side.iter_mut()) {
+        let body_out = body * sin_cycles(carrier + (floor + index) * bright * sin_cycles(modulator));
+        let ring_out = ring * sin_cycles(carrier + bell * bright * sin_cycles(bell_modulator));
+        *sample = body_out + ring_out;
+        if wide {
+            *diff = body_out - ring_out;
+        }
         carrier += carrier_step;
         if carrier >= 1.0 {
             carrier -= 1.0;

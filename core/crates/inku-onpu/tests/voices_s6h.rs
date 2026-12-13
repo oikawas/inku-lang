@@ -140,8 +140,8 @@ fn a_breaking_wave_comes_in_hits() {
     assert!(later < 0.25 * crash, "{later} {crash}");
 }
 
-/// A breaking wave carries heavy low-end water impact and darkens as its
-/// crest collapses into foam (rather than sitting as static high-band noise).
+/// A breaking wave keeps some low water impact and darkens as its crest
+/// collapses into foam.
 #[test]
 fn a_breaking_wave_darkens_and_carries_low_weight() {
     let value = alone("noise.foam", vec![note(0, 2 * 48_000, 0, 900)]);
@@ -149,8 +149,24 @@ fn a_breaking_wave_darkens_and_carries_low_weight() {
     let early = bright(&out, 4800, 24_000);
     let late = bright(&out, 72_000, 120_000);
     assert!(late < 0.65 * early, "{early} {late}");
-    // Substantial energy sits below 300 Hz (heavy water impact, not thin hiss).
-    let left = channel(&out, 0, 4800, 96_000);
+    let rumble = |level| with_parameters("noise.foam", &[("low_milli", level)]);
+    let old = play(&value, &rumble(850), 3);
+    let off = play(&value, &rumble(0), 3);
+    // The former heavy impact put most power below 300 Hz. Keep a
+    // substantial share, but no longer let the low end dominate.
+    assert!(low_share(&old, 4800, 96_000) > 0.5);
+    let share = low_share(&out, 4800, 96_000);
+    assert!((0.4..0.5).contains(&share), "low share {share}");
+    // Keep the first 200 ms heavier than a crash with no rumble, then
+    // cut at least 20 percentage points from the old foam (0.2–1.4 s).
+    assert!(low_share(&out, 0, 9600) > low_share(&off, 0, 9600) + 0.05);
+    assert!(low_share(&out, 9600, 67_200) < low_share(&old, 9600, 67_200) - 0.2);
+}
+
+/// Left channel power through a one-pole low-pass at 300 Hz, as a
+/// fraction of its full-band power (independent of master gain).
+fn low_share(out: &[f32], from: usize, to: usize) -> f64 {
+    let left = channel(out, 0, from, to);
     let pole = 1.0 - libm::exp(-std::f64::consts::TAU * 300.0 / 48_000.0);
     let mut low = 0.0;
     let (mut below, mut all) = (0.0, 0.0);
@@ -159,7 +175,7 @@ fn a_breaking_wave_darkens_and_carries_low_weight() {
         below += low * low;
         all += value * value;
     }
-    assert!(below / all > 0.5, "low share {}", below / all);
+    below / all
 }
 
 /// The sea's ground (a procedural layer) swells apart left and right and
@@ -223,6 +239,38 @@ fn bright(out: &[f32], from: usize, to: usize) -> f64 {
         .map(|pair| (pair[1] - pair[0]) * (pair[1] - pair[0]))
         .sum();
     change / left.iter().map(|value| value * value).sum::<f64>()
+}
+
+#[test]
+fn only_the_fm_piano_body_grows_in_the_low_register() {
+    use inku_onpu::voice::{Engine, PreparedVoice};
+
+    let patch = voices_asset()
+        .voices
+        .iter()
+        .find(|patch| patch.id == "keys.soft")
+        .unwrap();
+    let Engine::Fm {
+        piano: Some(piano), ..
+    } = PreparedVoice::from_patch(patch).unwrap().engine
+    else {
+        panic!("expected an FM piano");
+    };
+    for velocity in [0.3, 1.0] {
+        let touch = piano.touched(velocity);
+        let bell = piano.bell * touch;
+        for (hz, gain) in [
+            (110.0, 1.26),
+            (220.0, 1.26),
+            (410.0, 1.13),
+            (600.0, 1.0),
+            (880.0, 1.0),
+        ] {
+            let [body, strike] = piano.amplitudes(hz, touch);
+            assert_eq!(strike, bell);
+            assert!((body - (1.0 - bell) * gain).abs() < 1e-12);
+        }
+    }
 }
 
 /// The FM piano's strike is brighter for a harder touch, and brighter than

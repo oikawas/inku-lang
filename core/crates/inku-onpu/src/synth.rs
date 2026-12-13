@@ -838,9 +838,20 @@ impl Synth {
             } else {
                 release + u64::from(STEAL_FADE_SAMPLES)
             };
-            let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_max;
-            let usual_scale =
-                layer.gain * f64::from(event.velocity) * voice.typical_peak() * swell_max;
+            // The FM piano's two carriers can add in phase. Count the
+            // stronger low body in both peak estimates and the RMS below.
+            let velocity = f64::from(event.velocity);
+            let gain = match voice.engine {
+                Engine::Fm {
+                    piano: Some(piano), ..
+                } => {
+                    let [body, bell] = piano.amplitudes(event.frequency, piano.touched(velocity));
+                    layer.gain * velocity * (body + bell)
+                }
+                _ => layer.gain * velocity,
+            };
+            let scale = gain * voice.peak() * swell_max;
+            let usual_scale = gain * voice.typical_peak() * swell_max;
             let pan = pan_bound(layer);
             let life = event.dur + tail;
             for (step, &(from, factor)) in steps.iter().enumerate() {
@@ -901,7 +912,7 @@ impl Synth {
             if layer.duck > 0.0 {
                 swell_gain *= 1.0 - layer.duck * activity(&layers, event.at, length);
             }
-            let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_gain;
+            let scale = gain * voice.peak() * swell_gain;
             for channel in 0..2 {
                 let amplitude = scale * pan[channel];
                 energy[usize::from(layer.delayed)][channel] +=
@@ -1595,9 +1606,9 @@ impl Synth {
                     } else {
                         0.0
                     };
-                    let share = piano.bell * touch;
-                    voice.amplitude[0] = (1.0 - share) as f32;
-                    voice.amplitude[1] = share as f32;
+                    let [body, bell] = piano.amplitudes(frequency, touch);
+                    voice.amplitude[0] = body as f32;
+                    voice.amplitude[1] = bell as f32;
                     let longer = FmPiano::sustain(frequency);
                     voice.partial_decay[0] = decay_factor(piano.decay_s * longer);
                     voice.partial_decay[1] = decay_factor(piano.bell_decay_s * longer);

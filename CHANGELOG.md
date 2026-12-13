@@ -8,11 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Onpu: works on the harmony side switch to a different chord progression in the middle and return to the opening progression at the end. The sound engine advances from 6 to 7 because the composition changes.
-- Onpu: the upper strings move less between held chords and stay above the bass strings. Harmonization places simultaneous unisons within one part on different chord tones.
-- Onpu: the men's voices enter slightly behind the choir or solo voice, and vocal brightness varies slowly.
-- Onpu: on the modes side, held line figures move to the second stable degree in the middle section. Some scales shade selected pitches according to the melody's direction.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1096,6 +1091,13 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.595 (2026-12-13 / Build 1673)
+
+- Onpu: works on the harmony side switch to a different chord progression in the middle and return to the opening progression at the end. The sound engine advances from 6 to 7 because the composition changes.
+- Onpu: the upper strings move less between held chords and stay above the bass strings. Harmonization places simultaneous unisons within one part on different chord tones.
+- Onpu: the men's voices enter slightly behind the choir or solo voice, and vocal brightness varies slowly.
+- Onpu: on the modes side, held line figures move to the second stable degree in the middle section. Some scales shade selected pitches according to the melody's direction.
 
 ## v2.15.594 (2026-12-13 / Build 1672)
 

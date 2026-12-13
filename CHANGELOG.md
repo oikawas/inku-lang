@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Updated the Onpu engine from 8 to 9. Creature calls are added after the other layers are settled, preserving their notes, voices, windows, pan, and send. Calls are omitted if their window would exceed the concurrent-layer limit.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1093,6 +1091,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.597 (2026-12-13 / Build 1675)
+
+- Updated the Onpu engine from 8 to 9. Creature calls are added after the other layers are settled, preserving their notes, voices, windows, pan, and send. Calls are omitted if their window would exceed the concurrent-layer limit.
 
 ## v2.15.596 (2026-12-13 / Build 1674)
 

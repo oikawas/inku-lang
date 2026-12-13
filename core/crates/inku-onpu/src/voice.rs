@@ -1076,8 +1076,8 @@ impl PreparedVoice {
                 let q = 0.6 + 0.6 * int("resonance_milli") as f64 / 1000.0;
                 let cutoff_hz = int("cutoff_hz") as f64;
                 let sweep_octaves = int("sweep_cents_x100") as f64 / 120_000.0;
-                // The largest response over the sweep, from the cutoffs a
-                // quarter octave apart (the opened ones ring for less long).
+                // Include the darkest touch and the open sweep, sampling
+                // between them in quarter-octave steps.
                 let quarters = libm::ceil(4.0 * sweep_octaves) as i32;
                 let l1 = (0..=quarters)
                     .map(|quarter| {
@@ -1087,6 +1087,11 @@ impl PreparedVoice {
                         let samples = if quarter == 0 { 16_384 } else { 4096 };
                         impulse_l1(samples, |x| filter.low(&coefficients, x))
                     })
+                    .chain([0.65, libm::exp2(-0.5), libm::exp2(-0.25)].map(|touch| {
+                        let coefficients = SvfCoefficients::new(cutoff_hz * touch, q);
+                        let mut filter = Svf::default();
+                        impulse_l1(16_384, |x| filter.low(&coefficients, x))
+                    }))
                     .fold(0.0, f64::max);
                 Engine::Subtractive {
                     square: name("waveform") == "square",
@@ -1230,15 +1235,20 @@ impl PreparedVoice {
                 // The largest response at nine points of the move (it is
                 // slow: a few turns a loop).
                 let points = if vowel_cycles > 0 && from != to { 8 } else { 0 };
+                // The L1 norm is convex in the gains of F2 and F3, so
+                // its maximum over the touch range is at one of the ends.
                 let l1 = (0..=points)
-                    .map(|point| {
+                    .flat_map(|point| {
                         let bands =
                             formant_bands(formants_between(from, to, f64::from(point) / 8.0));
-                        let mut filters = [Svf::default(); 3];
-                        impulse_l1(16_384, |x| {
-                            (0..3)
-                                .map(|band| gains[band] * filters[band].band(&bands[band], x))
-                                .sum()
+                        [0.75, 1.0].map(|touch| {
+                            let gains = [gains[0], gains[1] * touch, gains[2] * touch];
+                            let mut filters = [Svf::default(); 3];
+                            impulse_l1(16_384, |x| {
+                                (0..3)
+                                    .map(|band| gains[band] * filters[band].band(&bands[band], x))
+                                    .sum()
+                            })
                         })
                     })
                     .fold(0.0, f64::max)

@@ -62,17 +62,17 @@
  {
   "name": "seam_sustain",
   "frames": 1152000,
-  "sha256": "720ad40fa75d6aab2652e2dd846a363fe5087e26eef4e7aa4b3f0ffd7494f598"
+  "sha256": "545336f1bb103b3bb142f1cf9bd07d0f26df7b9b894d954929e326c65be9017f"
  },
  {
   "name": "seam_hits",
   "frames": 1152000,
-  "sha256": "acc6876516667c67552f1c6255a70f37a20a1c604edcc0e01134e8aa1e3c6fea"
+  "sha256": "33997f740d983f8a2b8df2d9308fbf1f3936e0d2b97cbd249a8c1a3286d88af9"
  },
  {
   "name": "all_voices",
   "frames": 1152000,
-  "sha256": "de133eca693b50f04659a2d3bcba4552d2c1cd0092d6fe55c67dfdddcb159b90"
+  "sha256": "ca90878024245df5fd576cc5ad48af225a95779c85667a7998d0b31431ccea98"
  },
  {
   "name": "worst_48",

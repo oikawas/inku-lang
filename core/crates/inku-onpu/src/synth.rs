@@ -268,6 +268,7 @@ struct PreparedLayer {
     voice: usize,
     gain: f64,
     pan: f64,
+    max_velocity: f32,
     window_enter: u64,
     /// 0 for a layer that always sounds.
     window_length: u64,
@@ -316,6 +317,8 @@ struct Voice {
     /// The first sample inside the current block (only the start block).
     offset: usize,
     velocity: f32,
+    /// The note's velocity relative to the strongest note in this layer.
+    touch: f32,
     envelope: Envelope,
     /// 1 until stolen, then down to 0 over the steal fade.
     steal_gain: f32,
@@ -336,6 +339,7 @@ struct Voice {
     glide_hz: [f64; MAX_PARTIALS],
     /// Each mode's frequency (Hz) before glide, motion and sweep.
     mode_hz: [f64; MAX_PARTIALS],
+    pitch_drop: f64,
     re: [f32; MAX_PARTIALS],
     im: [f32; MAX_PARTIALS],
     norm: f32,
@@ -753,6 +757,10 @@ impl Synth {
                     });
                 }
             }
+        }
+        for event in &events {
+            let maximum = &mut layers[usize::from(event.layer)].max_velocity;
+            *maximum = maximum.max(event.velocity);
         }
         events.sort_by_key(|event| (event.at, event.layer));
         tie_notes(&mut events, &layers, length);
@@ -1386,6 +1394,11 @@ impl Synth {
             end: note_start + event.dur,
             offset,
             velocity: event.velocity,
+            touch: if layer.max_velocity > 0.0 {
+                event.velocity / layer.max_velocity
+            } else {
+                1.0
+            },
             envelope,
             steal_gain: 1.0,
             sustained: layer.reverse && !event.grain,
@@ -1496,7 +1509,7 @@ impl Synth {
                     weight += *sub;
                 }
                 voice.norm = if weight > 0.0 { 1.0 / weight } else { 0.0 };
-                voice.lowpass = SvfCoefficients::new(*cutoff_hz, *q);
+                voice.lowpass = SvfCoefficients::new(*cutoff_hz * touch_cutoff(voice.touch), *q);
                 let slots = count + usize::from(voice.sub_level > 0.0);
                 set_vibrato(&mut voice, slots, *vibrato_cents, length);
                 voice.vibrato_delay = vibrato_delay_s * SAMPLE_RATE_HZ;
@@ -1511,6 +1524,7 @@ impl Synth {
                 }
                 if *noise > 0.0 {
                     voice.rng = noise_seed;
+                    voice.noise_level = noise * (0.5 + 0.5 * voice.touch);
                 }
             }
             Engine::Formant {
@@ -1601,6 +1615,8 @@ impl Synth {
                     let longer = FmPiano::sustain(frequency);
                     voice.partial_decay[0] = decay_factor(piano.decay_s * longer);
                     voice.partial_decay[1] = decay_factor(piano.bell_decay_s * longer);
+                } else {
+                    voice.index *= 0.55 + 0.45 * voice.touch;
                 }
                 if let Some(strike) = strike {
                     voice.rng = noise_seed;
@@ -1613,8 +1629,11 @@ impl Synth {
                 strike,
                 piano,
                 contact,
-                ..
+                sweep,
             } => {
+                if let Some(sweep) = sweep {
+                    voice.pitch_drop = sweep.depth * (0.6 + 0.4 * f64::from(voice.touch));
+                }
                 let mut count = 0;
                 let mut total = 0.0;
                 for mode in modes {
@@ -1623,13 +1642,17 @@ impl Synth {
                     // S6f: a piano's partials stretch with its strings'
                     // stiffness, soften with a soft touch and ring longer low
                     // (the soundboard's modes, ratio 0, keep theirs).
-                    if let Some(piano) = piano
-                        && mode.ratio > 0.0
-                    {
-                        let n = libm::round(mode.ratio).max(1.0);
-                        hz *= piano.stretch_of(frequency, n);
-                        strength *= piano.felt(f64::from(event.velocity), n);
-                        decay *= Piano::sustain(frequency);
+                    match piano {
+                        Some(piano) if mode.ratio > 0.0 => {
+                            let n = libm::round(mode.ratio).max(1.0);
+                            hz *= piano.stretch_of(frequency, n);
+                            strength *= piano.felt(f64::from(event.velocity), n);
+                            decay *= Piano::sustain(frequency);
+                        }
+                        None if mode.ratio > 1.2 => {
+                            strength *= 0.5 + 0.5 * f64::from(voice.touch);
+                        }
+                        _ => {}
                     }
                     if hz > PARTIAL_CEILING_RATIO * SAMPLE_RATE_HZ || mode.strength <= 0.0 {
                         continue;
@@ -1667,7 +1690,7 @@ impl Synth {
             } => {
                 if let Some(pick) = pick {
                     voice.rng = noise_seed;
-                    voice.noise_level = pick.level;
+                    voice.noise_level = pick.level * (0.4 + 0.6 * voice.touch);
                     voice.noise_decay = decay_factor(pick.decay_s);
                 }
                 if slide.is_some() {
@@ -1686,6 +1709,7 @@ impl Synth {
                 let mut noise = noise_seed;
                 let mut smooth = 0.0_f32;
                 let count = voice.delay_int + 1;
+                let excitation = excitation * (0.45 + 0.55 * voice.touch);
                 for sample in line.iter_mut().take(count) {
                     smooth += excitation * (noise.next_signed_f32() - smooth);
                     *sample = smooth;
@@ -1963,7 +1987,6 @@ impl Synth {
                 q,
                 sweep_octaves,
                 sweep_s,
-                noise,
                 ..
             } => {
                 let mut phases = [0.0_f32; MAX_PARTIALS];
@@ -1979,7 +2002,8 @@ impl Synth {
                     increments[oscillator] = (advance / span) as f32;
                 }
                 let (sub_slot, sub_level) = (voice.sub_slot, voice.sub_level);
-                let noise = *noise;
+                let noise = voice.noise_level;
+                let cutoff_hz = cutoff_hz * touch_cutoff(voice.touch);
                 let bright = 0.5 * f64::from(values.bright[0] + values.bright[1]);
                 if *sweep_octaves > 0.0 {
                     // The cutoff opens over the attack and closes again
@@ -2158,7 +2182,7 @@ impl Synth {
                     let middle = (block_absolute + (offset + frames) as u64 / 2)
                         .saturating_sub(voice.start) as f64
                         / SAMPLE_RATE_HZ;
-                    ratio *= 1.0 + sweep.depth * libm::exp(-middle / sweep.tau_s.max(1e-4));
+                    ratio *= 1.0 + voice.pitch_drop * libm::exp(-middle / sweep.tau_s.max(1e-4));
                 }
                 let mut rotation = [(0.0_f32, 0.0_f32); MAX_PARTIALS];
                 for mode in 0..voice.count {
@@ -2452,7 +2476,9 @@ impl Synth {
         };
         // S6d: more breath at the onset, dying away.
         let since = 0.5 * (times[0] + times[1]);
-        let breath = *breath
+        let touch = 0.75 + 0.25 * voice.touch;
+        let gains = [gains[0], gains[1] * touch, gains[2] * touch];
+        let breath = (*breath * touch)
             * (1.0
                 + (onset_breath * libm::exp(-since / (ONSET_BREATH_S * SAMPLE_RATE_HZ)) as f32)
                     .max(dying));
@@ -3248,6 +3274,7 @@ fn prepare_layer(
         voice: voice_index,
         gain: libm::exp(f64::from(layer.gain_cdb) / 2000.0 * libm::log(10.0)),
         pan: f64::from(layer.pan_milli) / 1000.0,
+        max_velocity: 0.0,
         window_enter: enter,
         window_length: (leave + length - enter) % length,
         window_fade: u64::from(layer.window_fade_samples),
@@ -3261,6 +3288,10 @@ fn prepare_layer(
         reverse: layer.reverse_attack,
         notches,
     })
+}
+
+fn touch_cutoff(touch: f32) -> f64 {
+    0.65 + 0.35 * f64::from(touch)
 }
 
 /// Equal-power pan; −1 is left.

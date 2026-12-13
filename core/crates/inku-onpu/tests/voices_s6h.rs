@@ -241,6 +241,26 @@ fn bright(out: &[f32], from: usize, to: usize) -> f64 {
     change / left.iter().map(|value| value * value).sum::<f64>()
 }
 
+#[test]
+fn relative_touch_brightens_the_attack_of_an_accented_layer() {
+    for voice in [
+        "pluck.bright",
+        "strings.ensemble",
+        "fm.metallophone",
+        "modal.wood",
+    ] {
+        let mut score = alone(
+            voice,
+            vec![note(0, 48_000, 0, 1000), note(5 * 48_000, 48_000, 0, 1000)],
+        );
+        let accent = play(&score, voices_asset(), 1);
+        score.layers[0].events[0].velocity_milli = 300;
+        let soft = play(&score, voices_asset(), 1);
+        let (accent, soft) = (bright(&accent, 96, 4800), bright(&soft, 96, 4800));
+        assert!(accent > soft, "{voice}: accent {accent}, soft {soft}");
+    }
+}
+
 /// The FM piano's strike is brighter for a harder touch, and brighter than
 /// its aftersound (the bell and the deep index die away).
 #[test]

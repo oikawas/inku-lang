@@ -1710,6 +1710,31 @@ pub enum Stage {
     Release,
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct EnvelopeCurve {
+    pub(crate) smooth_attack: bool,
+    pub(crate) curved_release: bool,
+}
+
+impl EnvelopeCurve {
+    pub(crate) fn for_note(voice: &PreparedVoice, reverse: bool, grain: bool) -> Self {
+        Self {
+            smooth_attack: !reverse && !grain && voice.envelope.attack >= 4800,
+            // Keep the FM piano's existing release. The other curves are
+            // for struck and plucked voices, including modal membranes.
+            curved_release: matches!(voice.engine, Engine::Fm { piano: Some(_), .. })
+                || (!reverse
+                    && !grain
+                    && matches!(
+                        voice.engine,
+                        Engine::Karplus { .. }
+                            | Engine::Modal { .. }
+                            | Engine::Fm { piano: None, .. }
+                    )),
+        }
+    }
+}
+
 /// An ADSR envelope stepped once a sample; its peak is 1. A curved envelope
 /// (a reversed attack) gives the square of its attack ramp, so it swells
 /// slowly and rises fastest at its end, as a struck sound played backwards.
@@ -1718,6 +1743,7 @@ pub struct Envelope {
     pub level: f32,
     pub stage: Stage,
     curved: bool,
+    smooth_attack: bool,
     curved_release: bool,
     attack_step: f32,
     decay_factor: f32,
@@ -1728,11 +1754,9 @@ pub struct Envelope {
 }
 
 impl Envelope {
-    /// Enable an exponential-like curved release (`start * (1 - t/R)^2`),
-    /// giving an 80s FM synth damper release that clears cleanly while
-    /// gliding smoothly to zero.
-    pub fn set_curved_release(&mut self) {
-        self.curved_release = true;
+    pub(crate) fn set_curves(&mut self, curves: EnvelopeCurve) {
+        self.smooth_attack = curves.smooth_attack;
+        self.curved_release = curves.curved_release;
     }
 
     /// A reversed attack: the note swells over its whole length `samples`
@@ -1756,6 +1780,7 @@ impl Envelope {
             level: 0.0,
             stage: Stage::Attack,
             curved: false,
+            smooth_attack: false,
             curved_release: false,
             attack_step: if shape.attack == 0 {
                 1.0
@@ -1785,8 +1810,8 @@ impl Envelope {
         if matches!(self.stage, Stage::Release | Stage::Done) {
             return;
         }
-        if self.curved && self.stage == Stage::Attack {
-            self.level *= self.level;
+        if self.stage == Stage::Attack {
+            self.level = self.attack_output();
         }
         self.stage = Stage::Release;
         if self.curved_release {
@@ -1799,16 +1824,41 @@ impl Envelope {
     }
 
     #[inline]
-    pub fn step(&mut self) -> f32 {
-        let level = if self.curved && self.stage == Stage::Attack {
-            self.level * self.level
-        } else if self.curved_release && self.stage == Stage::Release {
+    fn attack_output(&self) -> f32 {
+        let t = self.level;
+        if self.curved {
+            t * t
+        } else if self.smooth_attack {
+            t * t * (3.0 - 2.0 * t)
+        } else {
+            t
+        }
+    }
+
+    #[inline]
+    fn release_output(&self) -> f32 {
+        if self.curved_release {
             self.release_start * self.level * self.level
         } else {
             self.level
-        };
+        }
+    }
+
+    /// The current audible amplitude, including the attack or release curve.
+    #[must_use]
+    pub fn output(&self) -> f32 {
+        match self.stage {
+            Stage::Attack => self.attack_output(),
+            Stage::Release => self.release_output(),
+            _ => self.level,
+        }
+    }
+
+    #[inline]
+    pub fn step(&mut self) -> f32 {
         match self.stage {
             Stage::Attack => {
+                let level = self.attack_output();
                 self.level += self.attack_step;
                 if self.level >= 1.0 {
                     self.level = 1.0;
@@ -1818,8 +1868,10 @@ impl Envelope {
                         Stage::Sustain
                     };
                 }
+                level
             }
             Stage::Decay => {
+                let level = self.level;
                 let excess = (self.level - self.sustain) * self.decay_factor;
                 if excess < 1e-6 {
                     self.level = self.sustain;
@@ -1831,23 +1883,49 @@ impl Envelope {
                 } else {
                     self.level = self.sustain + excess;
                 }
+                level
             }
-            Stage::Sustain | Stage::Done => {}
+            Stage::Sustain | Stage::Done => self.level,
             Stage::Release => {
+                let level = self.release_output();
                 self.level -= self.release_step;
                 if self.level <= 0.0 {
                     self.level = 0.0;
                     self.stage = Stage::Done;
                 }
+                level
             }
         }
-        level
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn release_starts_at_the_audible_level_during_smooth_attack() {
+        for curved_release in [false, true] {
+            let mut envelope = Envelope::start(&EnvelopeSamples {
+                attack: 4800,
+                decay: None,
+                sustain_milli: 1000,
+                release: 4800,
+            });
+            envelope.set_curves(EnvelopeCurve {
+                smooth_attack: true,
+                curved_release,
+            });
+            for _ in 0..1199 {
+                envelope.step();
+            }
+            let previous = envelope.step();
+            let reached = envelope.output();
+            envelope.release();
+            assert_eq!(envelope.step(), reached);
+            assert!((envelope.output() - reached).abs() <= 2.0 * (reached - previous).abs());
+        }
+    }
 
     /// S6d: a vowel's weight is highest at its formants, never above 1 and
     /// never below its floor, so a Shepard glide through it stays within

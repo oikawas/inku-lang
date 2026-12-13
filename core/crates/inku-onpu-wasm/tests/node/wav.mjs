@@ -6,8 +6,8 @@ const wasm = await readFile(process.argv[2]);
 const { instance } = await WebAssembly.instantiate(wasm, {});
 const abi = instance.exports;
 for (const [name, expected] of [
-  ['w01', '4812feef3f8f79bd2cd035e441c8b2c9d1e7fc3873c6f930cf20b83008be4c97'],
-  ['w02', 'cfc1c6411132bc2ac1a37f67d9de99ca2583dc7da2c1be03c004adf9027b4378'],
+  ['w01', '0f6ab1590a2475b021a2ef651edb20f17d601663a9363b84f592ca18c4c0bd26'],
+  ['w02', '067f7f77bb8f8f880ff4268e9dc8d130be09a1113fc62d5c8ae84e2794a51f8b'],
 ]) {
   const json = await readFile(new URL(`../../../inku-onpu/tests/fixtures/onpu/${name}.json`, import.meta.url));
   const input = abi.onpu_alloc(json.length);

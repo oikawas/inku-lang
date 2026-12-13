@@ -37,6 +37,13 @@ pub const FDN_FEEDBACK_MAX: f32 = 0.95;
 /// The longest reverb time: 60 dB down within 8 seconds.
 pub const REVERB_TIME_MAX_S: f64 = 8.0;
 const FDN_OUTPUT_GAIN: f32 = 0.25;
+const FDN_HP_POLE: f32 = 0.9935;
+const ER_CAPACITY: usize = 1600;
+const ER_TAPS: [[usize; 4]; 2] = [[419, 683, 1031, 1381], [461, 743, 1103, 1459]];
+const ER_TAP_GAIN: [f32; 4] = [0.22, -0.17, 0.13, -0.09];
+const ER_GAIN: f32 = 0.35;
+const FDN_DIFFUSE: [usize; 4] = [149, 317, 173, 353];
+const DIFFUSE_G: f32 = 0.55;
 
 #[inline]
 #[must_use]
@@ -128,6 +135,50 @@ impl Svf {
         self.ic1 = flush(2.0 * v1 - self.ic1);
         self.ic2 = flush(2.0 * v2 - self.ic2);
         (v1, v2)
+    }
+}
+
+/// Four independent band filters with their states laid out by operation,
+/// so the compiler can evaluate the lanes together without reordering sums.
+pub(crate) struct BandBank {
+    a1: [f32; 4],
+    a2: [f32; 4],
+    a3: [f32; 4],
+    k: [f32; 4],
+    ic1: [f32; 4],
+    ic2: [f32; 4],
+}
+
+impl BandBank {
+    #[inline]
+    pub(crate) fn new(coefficients: [SvfCoefficients; 4], states: [Svf; 4]) -> Self {
+        Self {
+            a1: coefficients.map(|c| c.a1),
+            a2: coefficients.map(|c| c.a2),
+            a3: coefficients.map(|c| c.a3),
+            k: coefficients.map(|c| c.k),
+            ic1: states.map(|s| s.ic1),
+            ic2: states.map(|s| s.ic2),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn band(&mut self, input: [f32; 4]) -> [f32; 4] {
+        let v3: [f32; 4] = std::array::from_fn(|i| input[i] - self.ic2[i]);
+        let v1: [f32; 4] = std::array::from_fn(|i| self.a1[i] * self.ic1[i] + self.a2[i] * v3[i]);
+        let v2: [f32; 4] =
+            std::array::from_fn(|i| self.ic2[i] + self.a2[i] * self.ic1[i] + self.a3[i] * v3[i]);
+        self.ic1 = std::array::from_fn(|i| flush(2.0 * v1[i] - self.ic1[i]));
+        self.ic2 = std::array::from_fn(|i| flush(2.0 * v2[i] - self.ic2[i]));
+        std::array::from_fn(|i| self.k[i] * v1[i])
+    }
+
+    #[inline]
+    pub(crate) fn states(&self) -> [Svf; 4] {
+        std::array::from_fn(|i| Svf {
+            ic1: self.ic1[i],
+            ic2: self.ic2[i],
+        })
     }
 }
 
@@ -294,6 +345,12 @@ pub struct Fdn {
     gain: [f32; 8],
     lowpass: [f32; 8],
     lowpass_coefficient: f32,
+    hp_x: [f32; 2],
+    hp_y: [f32; 2],
+    er_lines: [Vec<f32>; 2],
+    er_write: usize,
+    ap_lines: [Vec<f32>; 4],
+    ap_write: [usize; 4],
 }
 
 impl Fdn {
@@ -318,6 +375,12 @@ impl Fdn {
             gain,
             lowpass: [0.0; 8],
             lowpass_coefficient: (f32::from(lowpass_milli) / 1000.0).clamp(0.01, 1.0),
+            hp_x: [0.0; 2],
+            hp_y: [0.0; 2],
+            er_lines: std::array::from_fn(|_| vec![0.0; ER_CAPACITY]),
+            er_write: 0,
+            ap_lines: FDN_DIFFUSE.map(|length| vec![0.0; length]),
+            ap_write: [0; 4],
         }
     }
 
@@ -329,6 +392,43 @@ impl Fdn {
 
     #[inline]
     pub fn tick(&mut self, left: f32, right: f32) -> (f32, f32) {
+        // The high-pass belongs to the send, not the feedback: low frequencies
+        // enter more quietly but retain the room's original decay time.
+        let mut input = [left, right];
+        for (channel, sample) in input.iter_mut().enumerate() {
+            let original = *sample;
+            *sample = flush(
+                0.5 * (1.0 + FDN_HP_POLE) * (original - self.hp_x[channel])
+                    + FDN_HP_POLE * self.hp_y[channel],
+            );
+            self.hp_x[channel] = original;
+            self.hp_y[channel] = *sample;
+        }
+        let mut early = [0.0; 2];
+        for channel in 0..2 {
+            self.er_lines[channel][self.er_write] = input[channel];
+            for (delay, gain) in ER_TAPS[channel].iter().zip(ER_TAP_GAIN) {
+                let read = (self.er_write + ER_CAPACITY - delay) % ER_CAPACITY;
+                early[channel] += self.er_lines[channel][read] * gain;
+            }
+        }
+        self.er_write += 1;
+        if self.er_write == ER_CAPACITY {
+            self.er_write = 0;
+        }
+        for (channel, sample) in input.iter_mut().enumerate() {
+            for (line, &length) in FDN_DIFFUSE.iter().enumerate().skip(2 * channel).take(2) {
+                let index = self.ap_write[line];
+                let delayed = self.ap_lines[line][index];
+                let output = -DIFFUSE_G * *sample + delayed;
+                self.ap_lines[line][index] = flush(*sample + DIFFUSE_G * output);
+                self.ap_write[line] += 1;
+                if self.ap_write[line] == length {
+                    self.ap_write[line] = 0;
+                }
+                *sample = output;
+            }
+        }
         let out: [f32; 8] =
             std::array::from_fn(|line| self.buffer[self.starts[line] + self.index[line]]);
         let sum = out[0] + out[1] + out[2] + out[3] + out[4] + out[5] + out[6] + out[7];
@@ -337,16 +437,17 @@ impl Fdn {
             let feedback = (out[line] - householder) * self.gain[line];
             let state = &mut self.lowpass[line];
             *state = flush(*state + self.lowpass_coefficient * (feedback - *state));
-            let input = if line % 2 == 0 { left } else { right };
-            self.buffer[self.starts[line] + self.index[line]] = flush(*state + input);
+            self.buffer[self.starts[line] + self.index[line]] = flush(*state + input[line % 2]);
             self.index[line] += 1;
             if self.index[line] == FDN_LINES[line] {
                 self.index[line] = 0;
             }
         }
         (
-            (out[0] + out[2] + out[4] + out[6]) * FDN_OUTPUT_GAIN,
-            (out[1] + out[3] + out[5] + out[7]) * FDN_OUTPUT_GAIN,
+            (out[0] + out[2] + out[4] + out[6]) * FDN_OUTPUT_GAIN
+                + ER_GAIN * (early[0] + 0.30 * early[1]),
+            (out[1] + out[3] + out[5] + out[7]) * FDN_OUTPUT_GAIN
+                + ER_GAIN * (early[1] + 0.30 * early[0]),
         )
     }
 }
@@ -354,6 +455,20 @@ impl Fdn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn early_reflections_cross_channels_before_the_first_fdn_delay() {
+        let mut fdn = Fdn::new(2.0, 270);
+        let mut left_energy = 0.0_f64;
+        let mut right_energy = 0.0_f64;
+        for i in 0..FDN_LINES[0] {
+            let (left, right) = fdn.tick(if i == 0 { 1.0 } else { 0.0 }, 0.0);
+            left_energy += f64::from(left) * f64::from(left);
+            right_energy += f64::from(right) * f64::from(right);
+        }
+        assert!(left_energy > 0.0 && right_energy > 0.0);
+        assert!((right_energy / left_energy - 0.09).abs() < 1e-5);
+    }
 
     #[test]
     fn the_safety_stages_hold_their_limits() {

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Onpu: drums and clock ticks follow the rhythm table for scales from nine matching traditions. Repeating strings take the table's accents. The sound engine advances from 7 to 8 because the composition changes.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

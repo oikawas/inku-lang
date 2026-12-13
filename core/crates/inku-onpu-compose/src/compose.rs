@@ -28,6 +28,7 @@ use crate::rules::{
 use crate::select::{choose, light_pitch_hz, nearest_degree};
 use crate::tables::{MappingAsset, ScaleEntry};
 use crate::techniques::phase_loops::quick_voices;
+use crate::techniques::rhythm::Rhythm;
 use crate::techniques::{self, TECHNIQUES, build, phase_loops, sequenced_scales};
 use crate::{
     ComposeError, mapping_asset_sha256_hex, rhythms_asset_sha256_hex, scales_asset_sha256_hex,
@@ -573,6 +574,7 @@ pub fn onpu_from_material(
     // The three techniques (PLAN §7, §6.5 S2c): each rule's layers are one
     // part, after the surfaces and before form.min_layers.
     let plan = techniques::plan(material, weights, mapping.technique_weights.dominant_milli);
+    let rhythm = Rhythm::for_tradition(&context, &scale.tradition);
     let tonic_millihz = (choice.tonic_hz * 1000.0).round() as u32;
     // The instruction a rule reads: the first whose material strengthens
     // it, else the first that sounds.
@@ -588,7 +590,14 @@ pub fn onpu_from_material(
             continue;
         };
         let instruction = *instruction;
-        let pattern_part = |patterns: Vec<Pattern>| -> Vec<Layer> {
+        let pattern_part = |mut patterns: Vec<Pattern>| -> Vec<Layer> {
+            if let Some(rhythm) = &rhythm
+                && Rhythm::places_onsets(rule)
+            {
+                for pattern in &mut patterns {
+                    rhythm.place_hits(&context, pattern);
+                }
+            }
             patterns
                 .iter()
                 .map(|pattern| expand(&context, Some(instruction), pattern))
@@ -1149,9 +1158,24 @@ pub fn onpu_from_material(
                     / 1000) as u16;
             }
         }
-        if shape(&context, layer) | rubato(&context, layer) {
+        let shaped_velocity = shape(&context, layer);
+        // Leave the table's pulse positions intact even for a struck voice.
+        let shaped_timing = (rhythm.is_none() || !Rhythm::places_onsets(&layer.origin.rule))
+            && rubato(&context, layer);
+        if shaped_velocity || shaped_timing {
             shaped += 1;
         }
+    }
+    if let Some(rhythm) = &rhythm
+        && layers.iter().any(|layer| {
+            Rhythm::places_onsets(&layer.origin.rule) || layer.origin.rule == "tech.ostinato_build"
+        })
+    {
+        diagnostics.push(OnpuDiagnostic {
+            code: "rhythm_table".into(),
+            layer: None,
+            detail: rhythm.id.into(),
+        });
     }
     // S6e: a quiet main melody is raised (after its phrases' strengths).
     if let Some(main) = layers
@@ -1175,6 +1199,11 @@ pub fn onpu_from_material(
         main_arc(&context, layer, vertical);
     }
     for layer in &mut layers {
+        if let Some(rhythm) = &rhythm
+            && layer.origin.rule == "tech.ostinato_build"
+        {
+            rhythm.accent_ostinato(&context, layer);
+        }
         texture_motion(&context, layer);
         sequenced_scales::vocal_motion(layer);
     }

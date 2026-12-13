@@ -22,6 +22,7 @@
 
 pub mod build;
 pub mod phase_loops;
+pub(crate) mod rhythm;
 pub mod sequenced_scales;
 
 use crate::material::{MaterialInstruction, OnpuMaterial};

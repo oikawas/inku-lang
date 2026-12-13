@@ -8,9 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Onpu: added early reflections and input diffusion to the reverb and reduced low frequencies at its send. The same work sounds different, so the sound engine version rises from 2 to 3.
-- Onpu: long attacks start more gently, and struck and plucked voices fade along a curve. The loudness estimate uses the same envelope shapes.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1094,6 +1091,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.590 (2026-12-13 / Build 1668)
+
+- Onpu: added early reflections and input diffusion to the reverb and reduced low frequencies at its send. The same work sounds different, so the sound engine version rises from 2 to 3.
+- Onpu: long attacks start more gently, and struck and plucked voices fade along a curve. The loudness estimate uses the same envelope shapes.
 
 ## v2.15.589 (2026-12-13 / Build 1667)
 

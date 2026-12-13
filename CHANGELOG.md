@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Onpu: restored the FM piano sound from before the low-register adjustment. The sound engine advances from 4 to 5.
-
-- Onpu: relative note strength within a layer now affects timbre. Plucked strings have more consistent brightness across pitches, bowed strings have more bow noise at the onset, and vowel voices spread wider. Shepard glides move gradually across the stereo field, and membrane pitches fall in finer steps. The output keeps the 3.8 kHz dip and moves the master low-pass setting from 11 to 13 kHz.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1095,6 +1091,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.593 (2026-12-13 / Build 1671)
+
+- Onpu: restored the FM piano sound from before the low-register adjustment. The sound engine advances from 4 to 5.
+- Onpu: relative note strength within a layer now affects timbre. Plucked strings have more consistent brightness across pitches, bowed strings have more bow noise at the onset, and vowel voices spread wider. Shepard glides move gradually across the stereo field, and membrane pitches fall in finer steps. The output keeps the 3.8 kHz dip and moves the master low-pass setting from 11 to 13 kHz.
 
 ## v2.15.592 (2026-12-13 / Build 1670)
 

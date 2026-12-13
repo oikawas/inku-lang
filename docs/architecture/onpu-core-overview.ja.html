@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>inku 音譜（Onpu）コア・アーキテクチャ概説</title>
+  <meta name="description" content="inku の共有 Rust 音譜コア（inku-onpu / inku-onpu-compose / inku-onpu-wasm）のアーキテクチャ全体を、平易かつ正確に解説する付属ドキュメント兼紹介資料。" />
+  <style>
+    /* =========================================================================
+       inku Editorial Stylesheet — Washi & Sumi Palette
+       Standalone, zero external dependencies, print/PDF-ready.
+       ========================================================================= */
+    :root {
+      --bg: #f8f6f1;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f0ece3;
+      --bg-code: #ede8dd;
+      --ink: #1c1b19;
+      --ink-muted: #57534c;
+      --ink-faint: #847e74;
+      --border: #ddd6c8;
+      --border-strong: #c5bca9;
+      --accent-indigo: #2c4b6e;
+      --accent-indigo-soft: #e9eff5;
+      --accent-vermilion: #a84432;
+      --accent-vermilion-soft: #f7e9e6;
+      --accent-moss: #3d614b;
+      --accent-moss-soft: #e8f1eb;
+      --accent-ochre: #8a6428;
+      --accent-ochre-soft: #f5efe2;
+      --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.05);
+      --shadow-md: 0 6px 20px rgba(28, 27, 25, 0.06);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Segoe UI", sans-serif;
+      --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sidebar-w: 256px;
+      --content-max: 820px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #171716;
+      --bg-elevated: #21201e;
+      --bg-subtle: #282623;
+      --bg-code: #2c2a26;
+      --ink: #eee9df;
+      --ink-muted: #b8b1a4;
+      --ink-faint: #8a8377;
+      --border: #35322d;
+      --border-strong: #4b4740;
+      --accent-indigo: #8bb4df;
+      --accent-indigo-soft: #1d2a38;
+      --accent-vermilion: #e08372;
+      --accent-vermilion-soft: #35211d;
+      --accent-moss: #84b898;
+      --accent-moss-soft: #1d2e24;
+      --accent-ochre: #d8b26e;
+      --accent-ochre-soft: #302819;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.82;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.72rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-word {
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .pill-btn, .pill-link {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      line-height: 1;
+      padding: 0.48rem 0.78rem;
+      border-radius: 999px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .pill-btn:hover, .pill-link:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+      background: var(--bg-subtle);
+    }
+
+    /* Page layout */
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2.2rem 1.5rem 5rem;
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .toc {
+      position: sticky;
+      top: 4.6rem;
+      font-size: 0.84rem;
+      border-right: 1px solid var(--border);
+      padding-right: 1.25rem;
+    }
+
+    .toc-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin: 0 0 0.75rem;
+    }
+
+    .toc ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .toc a {
+      display: block;
+      padding: 0.34rem 0.6rem;
+      border-radius: var(--radius-sm);
+      color: var(--ink-muted);
+      text-decoration: none;
+      line-height: 1.45;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+    }
+
+    .toc a.active {
+      background: var(--accent-indigo-soft);
+      color: var(--accent-indigo);
+      font-weight: 600;
+    }
+
+    .toc-meta {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--ink-faint);
+      line-height: 1.6;
+    }
+
+    /* Main article */
+    main {
+      max-width: var(--content-max);
+      min-width: 0;
+    }
+
+    /* Hero */
+    .hero {
+      padding-bottom: 2rem;
+      margin-bottom: 2.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--accent-moss);
+      background: var(--accent-moss-soft);
+      padding: 0.28rem 0.72rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.85rem, 3.2vw, 2.45rem);
+      line-height: 1.32;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin: 0 0 1rem;
+    }
+
+    .hero-lead {
+      font-size: 1.06rem;
+      color: var(--ink-muted);
+      margin: 0 0 1.4rem;
+      line-height: 1.85;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem 1.2rem;
+      font-size: 0.8rem;
+      color: var(--ink-faint);
+      background: var(--bg-subtle);
+      padding: 0.72rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .meta-strip strong {
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 3.4rem;
+      scroll-margin-top: 4.8rem;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: 1.5rem;
+      line-height: 1.38;
+      font-weight: 600;
+      margin: 0 0 1rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      color: var(--accent-vermilion);
+      font-weight: 600;
+    }
+
+    h3 {
+      font-size: 1.08rem;
+      line-height: 1.45;
+      font-weight: 700;
+      margin: 1.65rem 0 0.6rem;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 1rem;
+    }
+
+    ul, ol {
+      margin: 0 0 1.1rem;
+      padding-left: 1.35rem;
+    }
+
+    li {
+      margin-bottom: 0.42rem;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--bg-code);
+      padding: 0.14em 0.4em;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* Callouts */
+    .callout {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--accent-indigo);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.2rem;
+      margin: 1.35rem 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .callout.vermilion { border-left-color: var(--accent-vermilion); }
+    .callout.moss { border-left-color: var(--accent-moss); }
+    .callout.ochre { border-left-color: var(--accent-ochre); }
+
+    .callout-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin: 0 0 0.35rem;
+      color: var(--ink);
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Cards & grids */
+    .card-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.2rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.16rem 0.52rem;
+      border-radius: 4px;
+      margin-bottom: 0.55rem;
+    }
+
+    .tag-indigo { background: var(--accent-indigo-soft); color: var(--accent-indigo); }
+    .tag-vermilion { background: var(--accent-vermilion-soft); color: var(--accent-vermilion); }
+    .tag-moss { background: var(--accent-moss-soft); color: var(--accent-moss); }
+    .tag-ochre { background: var(--accent-ochre-soft); color: var(--accent-ochre); }
+
+    .card h3 {
+      margin-top: 0.1rem;
+      margin-bottom: 0.45rem;
+      font-size: 1.02rem;
+    }
+
+    .card p {
+      font-size: 0.91rem;
+      color: var(--ink-muted);
+      margin-bottom: 0.5rem;
+      line-height: 1.72;
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Figures (Inline SVG Diagrams) */
+    figure.diagram {
+      margin: 1.5rem 0 1.8rem;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.1rem 0.9rem;
+      box-shadow: var(--shadow-md);
+      overflow-x: auto;
+    }
+
+    figure.diagram svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      font-family: var(--font-sans);
+    }
+
+    figure.diagram figcaption {
+      margin-top: 0.75rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.2rem 0 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.68rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Glossary */
+    .glossary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin: 1.2rem 0;
+    }
+
+    .glossary-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+    }
+
+    .glossary-term {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    .glossary-en {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--ink-faint);
+      font-weight: 400;
+      margin-left: 0.4rem;
+    }
+
+    .glossary-desc {
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      margin: 0;
+      line-height: 1.65;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 3.5rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-faint);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .shell {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        padding-top: 1.5rem;
+      }
+      .toc {
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 0 0 1.2rem;
+      }
+      .toc ol {
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      }
+      .toc-meta {
+        display: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .card-grid-2, .card-grid-3, .glossary {
+        grid-template-columns: 1fr;
+      }
+      .topbar-inner {
+        padding: 0.65rem 1rem;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .shell {
+        padding: 1.25rem 1rem 3.5rem;
+      }
+    }
+
+    /* Print / PDF presentation */
+    @media print {
+      @page {
+        margin: 14mm 14mm 16mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #111111 !important;
+        font-size: 10.5pt;
+      }
+      .topbar, .toc {
+        display: none !important;
+      }
+      .shell {
+        display: block;
+        max-width: 100%;
+        padding: 0;
+      }
+      main {
+        max-width: 100%;
+      }
+      section {
+        margin-bottom: 1.8rem;
+      }
+      figure.diagram, .card, .callout, .table-wrap, .glossary-item {
+        break-inside: avoid;
+        box-shadow: none !important;
+      }
+      h2, h3 {
+        break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-word">inku</span>
+        <span class="brand-sub">音譜（Onpu）コア・アーキテクチャ概説</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="pill-link" href="draw-core-overview.ja.html">描画コア概説</a>
+        <a class="pill-link" href="onpu-core-overview.html" hreflang="en">English</a>
+        <button class="pill-btn" id="theme-toggle" type="button" aria-label="表示テーマを切り替え">ダーク表示</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell" id="top">
+    <nav class="toc" aria-label="目次">
+      <p class="toc-title">目次</p>
+      <ol>
+        <li><a href="#philosophy">1. 設計思想</a></li>
+        <li><a href="#pipeline">2. 作品から音になるまで</a></li>
+        <li><a href="#shared-core">3. 共有コアと 4 クライアント</a></li>
+        <li><a href="#three-crates">4. 音譜コアの 3 クレート</a></li>
+        <li><a href="#compose-synth">5. 作曲と合成の 5 段階</a></li>
+        <li><a href="#safety-repro">6. 安全性・上限・再現性</a></li>
+        <li><a href="#reference-table">7. 現行アーキテクチャ基準表</a></li>
+        <li><a href="#glossary">8. ミニ用語辞典</a></li>
+      </ol>
+      <!-- UPDATE-POINT: sidebar-snapshot -->
+      <div class="toc-meta">
+        <div><strong>基準版</strong>: v2.15.589 (Build 1667)</div>
+        <div><strong>Onpu Engine</strong>: 2</div>
+        <div><strong>Schema</strong>: inku.onpu.v1</div>
+        <div><strong>Sample Rate</strong>: 48,000 Hz</div>
+        <div><strong>更新日</strong>: 2026-12-13</div>
+      </div>
+    </nav>
+
+    <main>
+      <header class="hero">
+        <div class="hero-kicker">Architecture Overview · 音譜（Onpu）コア</div>
+        <h1>絵は静止画のまま。<br />作品そのものから音を編む、共有 Rust 音譜コア</h1>
+        <p class="hero-lead">
+          <strong>音譜（Onpu）</strong>は、inku で描かれた保存作品から、その作品固有の音を決定的に組み立てて鳴らす仕組みです。
+          録音音源も生成 AI も使わず、作品の楽譜（Score）・描かれた形・指示書（DDL）を読み取って
+          約 3 分の継ぎ目のないループ音楽をゼロから合成します。本資料では、Web・CLI・Android・Apple の全環境を支える
+          <strong>共有 Rust 音譜コア</strong>の全体構造を平易に解説します。
+        </p>
+        <!-- UPDATE-POINT: hero-snapshot -->
+        <div class="meta-strip">
+          <span><strong>対象版</strong>: v2.15.589 / Build 1667</span>
+          <span><strong>Onpu Engine</strong>: 2</span>
+          <span><strong>Schema</strong>: inku.onpu.v1</span>
+          <span><strong>Audio</strong>: 48 kHz / 24-bit WAV</span>
+          <span><strong>正本</strong>: 日本語版（アーキテクチャ変更に合わせて継続更新）</span>
+        </div>
+      </header>
+
+      <!-- ===================================================================
+           SECTION 1: 設計思想
+           =================================================================== -->
+      <section id="philosophy">
+        <h2><span class="sec-num">01</span>設計思想 — 絵を動かさず、作品から音を聴く</h2>
+        <p>
+          inku の基本原則のひとつに「<strong>出力は静止画</strong>」があります。
+          音譜（Onpu）はこの原則を一切崩しません。音譜は絵にアニメーションを重ねたり、SVG に何かを足したりするのではなく、
+          <strong>保存された絵と同じ設計図から立ち上がる、もうひとつの独立した響き</strong>として設計されています。
+        </p>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-indigo">LLM なし · 録音サンプルなし</span>
+            <h3>すべてが決定的な規則と手続き合成</h3>
+            <p>
+              音譜の作成には LLM を呼び出しません。また、あらかじめ録音した楽器ファイルも同梱していません。
+              作品の幾何・色・画材・地・関係性から規則に沿って作曲し、10 方式の手続き型シンセサイザーが毎秒 48,000 サンプルの波形を直接計算します。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-moss">保存しない設計 · 毎回再現</span>
+            <h3>聴くたびに保存作品から組み立てる</h3>
+            <p>
+              音譜 JSON や音声データはデータベースや作品パック（<code>.inkupack</code>）には保存しません。
+              同じ作品と、同じ版のコアがあれば、いつ・どの端末で「聴く」を押してもまったく同じ音譜と音が再現されます。
+            </p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <p class="callout-title">なぜ DB に保存しないのか</p>
+          <p>
+            作品の正本はあくまで指示書（DDL）・楽譜（Score）・保存済み SVG です。
+            音譜を保存物に混ぜないことで DB や交換形式を肥大化させず、音譜エンジンが進歩した際にも、過去の作品をそのまま新しい響きで聴き直すことができます。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 2: 作品から音になるまで
+           =================================================================== -->
+      <section id="pipeline">
+        <h2><span class="sec-num">02</span>全体像 — 保存作品からステレオ音声・WAV が生まれるまで</h2>
+        <p>
+          音譜コアの処理は大きく <strong>「作曲（作品 → 音譜 JSON）」</strong> と <strong>「合成（音譜 JSON → 音声波形）」</strong> の 2 段階に分かれています。
+          両者をつなぐのが、<strong>整数値だけで構成された共通データ形式 <code>inku.onpu.v1</code></strong> です。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 264" role="img" aria-label="保存作品から素材抽出・作曲・整数音譜JSONを経て48kHzステレオ音声とWAVが生成される全体フロー図">
+            <defs>
+              <marker id="arr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Zone 1: Compose -->
+            <rect x="8" y="10" width="440" height="244" rx="10" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" stroke-opacity="0.35" />
+            <text x="22" y="32" font-size="11.5" font-weight="700" fill="var(--accent-indigo)">前半：作曲フェーズ（inku-onpu-compose）</text>
+
+            <!-- Zone 2: Synthesize -->
+            <rect x="466" y="10" width="346" height="244" rx="10" fill="var(--accent-moss-soft)" stroke="var(--accent-moss)" stroke-opacity="0.35" />
+            <text x="480" y="32" font-size="11.5" font-weight="700" fill="var(--accent-moss)">後半：合成・再生フェーズ（inku-onpu / wasm）</text>
+
+            <!-- Saved work inputs -->
+            <rect x="22" y="52" width="126" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="85" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">保存作品の入力</text>
+            <text x="85" y="98" text-anchor="middle" font-size="10" fill="var(--ink-muted)">・JSON Score</text>
+            <text x="85" y="114" text-anchor="middle" font-size="10" fill="var(--ink-muted)">・描いた幾何情報</text>
+            <text x="85" y="130" text-anchor="middle" font-size="10" fill="var(--ink-muted)">・DDL の題名塊</text>
+            <text x="85" y="150" text-anchor="middle" font-size="9.5" fill="var(--accent-vermilion)">※ SVG 文字列は不使用</text>
+
+            <!-- Material extraction -->
+            <rect x="168" y="52" width="124" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="230" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">素材抽出</text>
+            <text x="230" y="96" text-anchor="middle" font-size="10" fill="var(--accent-indigo)">material_from_work</text>
+            <text x="230" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">明るさ・彩度・鋭さ</text>
+            <text x="230" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">形・面・関係・塊</text>
+            <text x="230" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">geometry-export 利用</text>
+
+            <!-- Compose -->
+            <rect x="312" y="52" width="122" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.4" />
+            <text x="373" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">作曲・編曲</text>
+            <text x="373" y="96" text-anchor="middle" font-size="10" fill="var(--accent-indigo)">onpu_from_material</text>
+            <text x="373" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">67 旋法・和声判定</text>
+            <text x="373" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">3 技法・声部選別</text>
+            <text x="373" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">約 3 分のループ設計</text>
+
+            <!-- Onpu JSON bridge -->
+            <rect x="482" y="52" width="144" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" stroke-width="1.5" />
+            <text x="554" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-ochre)">音譜 JSON</text>
+            <text x="554" y="96" text-anchor="middle" font-size="10" fill="var(--ink)">inku.onpu.v1</text>
+            <text x="554" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">整数値のみで記述</text>
+            <text x="554" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">時間・音高・強さ</text>
+            <text x="554" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">engine_version: 2</text>
+
+            <!-- Synth + Output -->
+            <rect x="648" y="52" width="148" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-moss)" stroke-width="1.5" />
+            <text x="722" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">手続き合成器</text>
+            <text x="722" y="96" text-anchor="middle" font-size="10" fill="var(--accent-moss)">Synth (48 kHz)</text>
+            <text x="722" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">10 方式合成・残響</text>
+            <text x="722" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">RMS 約 −28 dBFS</text>
+            <text x="722" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">再生 / 24-bit WAV</text>
+
+            <!-- Arrows -->
+            <path d="M 148 109 L 166 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-o)" />
+            <path d="M 292 109 L 310 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-o)" />
+            <path d="M 434 109 L 480 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.6" marker-end="url(#arr-o)" />
+            <path d="M 626 109 L 646 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-o)" />
+
+            <!-- Bottom note bar -->
+            <rect x="22" y="192" width="774" height="44" rx="7" fill="var(--bg-elevated)" stroke="var(--border)" stroke-dasharray="4 3" />
+            <text x="409" y="210" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink)">継ぎ目のない約 3 分のループ設計</text>
+            <text x="409" y="227" text-anchor="middle" font-size="10" fill="var(--ink-muted)">一周の両端 3% ずつ（多くの作品で 11〜17 秒）に地の音だけを残し、止めるまで自然に次の周回へつながります</text>
+          </svg>
+          <figcaption>
+            <strong>図 1. 保存作品から音譜 JSON・音声波形までの全体フロー。</strong>
+            前半（作曲）と後半（合成）が <code>inku.onpu.v1</code> JSON で明確に分離されているため、Web 環境ではサーバーが前半・ブラウザが後半と分担できます。
+          </figcaption>
+        </figure>
+
+        <div class="callout ochre">
+          <p class="callout-title">なぜ「整数値だけの JSON（<code>inku.onpu.v1</code>）」なのか</p>
+          <p>
+            音譜 JSON の数値は、時間はループ内のサンプル番号、音高は 1/100 セント、強さは 1/1000、音量は 1/100 dB というように、
+            <strong>すべて整数で表現</strong>されています。浮動小数点の表記揺れや機種間の丸め差をデータ境界から排除し、
+            さらに合成器側でも <code>libm</code> ベースの決定的浮動小数点（<code>DetFloat32</code>）を使うことで、どの環境でも同じ波形を再現します。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 3: 共有コアと 4 クライアントの境界
+           =================================================================== -->
+      <section id="shared-core">
+        <h2><span class="sec-num">03</span>どの端末でも同じ音が鳴る — 共有コアと 4 クライアントの境界</h2>
+        <p>
+          描画コアと同様に、音譜コアも Web・CLI・Android・Apple のすべてで同じ Rust 実装を共有します。
+          ただし、<strong>「誰が作曲し、誰が音を合成するか」</strong>は実行形態に合わせて合理的に設計されています。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 264" role="img" aria-label="Web・CLI・Android・Apple の 4 クライアントにおける音譜コアの実行境界図">
+            <defs>
+              <marker id="arr-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Web + Server column -->
+            <rect x="14" y="14" width="384" height="236" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+            <text x="28" y="36" font-size="11.5" font-weight="700" fill="var(--ink)">サーバー経由クライアント（Web / CLI）</text>
+
+            <rect x="28" y="50" width="166" height="82" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="111" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Server (FastAPI)</text>
+            <text x="111" y="90" text-anchor="middle" font-size="10" fill="var(--accent-indigo)">GET /api/history/{id}/onpu</text>
+            <text x="111" y="108" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">音譜 JSON のみ作成</text>
+            <text x="111" y="122" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">（音声は作らない）</text>
+
+            <rect x="216" y="50" width="168" height="82" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="300" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Web (Browser Worker)</text>
+            <text x="300" y="90" text-anchor="middle" font-size="10" fill="var(--accent-moss)">inku_onpu.wasm</text>
+            <text x="300" y="108" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">48 kHz リアルタイム合成</text>
+            <text x="300" y="122" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">24-bit WAV 書き出し</text>
+
+            <path d="M 194 91 L 214 91" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-p)" />
+
+            <rect x="28" y="152" width="166" height="80" rx="7" fill="var(--bg-elevated)" stroke="var(--border)" />
+            <text x="111" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">inku-cli</text>
+            <text x="111" y="195" text-anchor="middle" font-size="10" fill="var(--ink-muted)">inku-cli onpu --work &lt;id&gt;</text>
+            <text x="111" y="214" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">音譜 JSON を保存・検証</text>
+
+            <path d="M 111 132 L 111 150" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-p)" />
+
+            <rect x="216" y="152" width="168" height="80" rx="7" fill="var(--bg-elevated)" stroke="var(--border)" />
+            <text x="300" y="176" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">PyO3 + WASM 分担</text>
+            <text x="300" y="195" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Server: inku-render-python</text>
+            <text x="300" y="212" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Web: inku-onpu-wasm</text>
+
+            <!-- Device clients column -->
+            <rect x="418" y="14" width="388" height="236" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+            <text x="432" y="36" font-size="11.5" font-weight="700" fill="var(--ink)">端末完結クライアント（サーバー不要）</text>
+
+            <rect x="432" y="50" width="174" height="106" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="519" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Android アプリ</text>
+            <text x="519" y="93" text-anchor="middle" font-size="10" fill="var(--accent-moss)">JNI (inku-render-android)</text>
+            <text x="519" y="112" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">端末内で作曲＋合成を完結</text>
+            <text x="519" y="128" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">OnpuPlayer.kt</text>
+            <text x="519" y="144" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">出力周波数へ自動変換</text>
+
+            <rect x="618" y="50" width="174" height="106" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="705" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Apple (macOS / iOS)</text>
+            <text x="705" y="93" text-anchor="middle" font-size="10" fill="var(--accent-ochre)">UniFFI (XCFramework)</text>
+            <text x="705" y="112" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">端末内で作曲＋合成を完結</text>
+            <text x="705" y="128" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">OnpuPlayer.swift</text>
+            <text x="705" y="144" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">iOS マナーモードでも再生</text>
+
+            <rect x="432" y="172" width="360" height="60" rx="7" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" />
+            <text x="612" y="196" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-indigo)">共通 Rust 音譜コア（inku-onpu-compose + inku-onpu）</text>
+            <text x="612" y="216" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Server / Web / Android / Apple がまったく同じ作曲規則・合成アルゴリズムを実行</text>
+          </svg>
+          <figcaption>
+            <strong>図 2. 4 クライアントにおける音譜コアの配置。</strong>
+            Web ではサーバーに音声合成の負荷を掛けず、軽量な音譜 JSON だけを転送してブラウザの Web Worker（WASM）で鳴らします。
+          </figcaption>
+        </figure>
+
+        <p>
+          合成器は常に <strong>48 kHz</strong> でステレオ音声を生成し、出力デバイスのサンプリング周波数が異なる端末では
+          クライアント側のオーディオ層が安全にリサンプリングして再生します。
+          再生の停止条件（別作品を開く、タブを離れる、サインアウト、OS による音声中断）も各クライアントで一貫して管理されます。
+        </p>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 4: 音譜コアの 3 クレート構成
+           =================================================================== -->
+      <section id="three-crates">
+        <h2><span class="sec-num">04</span>音譜コアの 3 クレート構成</h2>
+        <p>
+          音譜コアは共有 Rust ワークスペース内の <strong>3 つのクレート</strong>で構成されています。
+          描画コアのクレートを参照するのは「作曲側（<code>inku-onpu-compose</code>）」だけであり、
+          <strong>合成器本体（<code>inku-onpu</code>）は描画側のクレートに一切依存しない</strong>軽量な構造になっています。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 198" role="img" aria-label="inku-onpu-compose・inku-onpu-wasm・inku-onpu の3クレートと描画コアとの依存関係図">
+            <defs>
+              <marker id="arr-d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Draw core reference (left) -->
+            <rect x="20" y="20" width="224" height="68" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-dasharray="4 3" />
+            <text x="132" y="44" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">描画コア（参照のみ）</text>
+            <text x="132" y="63" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">inku-score / inku-ddl</text>
+            <text x="132" y="78" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">inku-render (geometry-export)</text>
+
+            <!-- inku-onpu-compose -->
+            <rect x="284" y="20" width="252" height="68" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="410" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-indigo)">inku-onpu-compose</text>
+            <text x="410" y="63" text-anchor="middle" font-size="10" fill="var(--ink-muted)">作品 → 素材 → 音譜 JSON</text>
+            <text x="410" y="78" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">#![forbid(unsafe_code)]</text>
+
+            <!-- inku-onpu-wasm -->
+            <rect x="576" y="20" width="224" height="68" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" stroke-width="1.5" />
+            <text x="688" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ochre)">inku-onpu-wasm</text>
+            <text x="688" y="63" text-anchor="middle" font-size="10" fill="var(--ink-muted)">ブラウザ向け wasm32 C ABI</text>
+            <text x="688" y="78" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">unsafe をここに局所隔離</text>
+
+            <!-- Base: inku-onpu -->
+            <rect x="190" y="124" width="440" height="58" rx="8" fill="var(--accent-moss-soft)" stroke="var(--accent-moss)" stroke-width="1.6" />
+            <text x="410" y="148" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent-moss)">inku-onpu（最下層：音譜型・手続き合成器・WAV 出力）</text>
+            <text x="410" y="168" text-anchor="middle" font-size="10" fill="var(--ink-muted)">#![forbid(unsafe_code)] · 外部依存は libm と serde のみ（描画コア非依存）</text>
+
+            <!-- Arrows -->
+            <path d="M 284 54 L 246 54" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-d)" />
+            <path d="M 410 88 L 410 122" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-d)" />
+            <path d="M 650 88 L 540 122" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-d)" />
+          </svg>
+          <figcaption>
+            <strong>図 3. 音譜コアの 3 クレート依存関係。</strong>
+            ブラウザへ配信する <code>inku_onpu.wasm</code> は <code>inku-onpu</code> だけを含むため、描画コアのコードや辞書を一切抱えず軽量に保てます。
+          </figcaption>
+        </figure>
+
+        <div class="card-grid-3">
+          <div class="card">
+            <span class="card-tag tag-moss">inku-onpu</span>
+            <h3>音譜型と手続き合成器</h3>
+            <p>
+              <code>inku.onpu.v1</code> の整数データ型、<code>DetFloat32</code>（環境非依存の数学演算）、10 方式の手続き合成エンジン（<code>Synth</code>）、
+              音量正規化（<code>loudness.rs</code>）、24 bit ループ WAV 出力（<code>wav.rs</code>）を持ちます。
+            </p>
+            <p>
+              <code>#![forbid(unsafe_code)]</code> かつ描画コア非依存。単体で安全・高速に動作します。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-indigo">inku-onpu-compose</span>
+            <h3>作品からの作曲エンジン</h3>
+            <p>
+              保存作品の Score・幾何（<code>geometry-export</code>）・DDL の題名塊を読み取り、
+              内蔵テーブル（67 旋法・リズム・対応表、各 SHA-256 を来歴に記録）を用いて音譜 JSON を組み立てます。
+            </p>
+            <p>
+              入力バイト数・JSON 深さ・トークン数をパース前に検査し、過大な入力を安全に遮断します。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-ochre">inku-onpu-wasm</span>
+            <h3>ブラウザ向け WASM 境界</h3>
+            <p>
+              <code>wasm-bindgen</code> に頼らない手書きの C ABI（<code>onpu_alloc</code> / <code>onpu_synth_new</code> / <code>onpu_synth_render</code> / <code>onpu_steady_cycle_wav</code>）を提供します。
+            </p>
+            <p>
+              生ポインタを扱う <code>unsafe</code> コードをこの薄い境界クレートだけに閉じ込めています。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 5: 作曲と合成の 5 段階
+           =================================================================== -->
+      <section id="compose-synth">
+        <h2><span class="sec-num">05</span>絵の要素はどう音になるのか — 作曲から合成までの 5 段階</h2>
+        <p>
+          音譜は「絵をそれっぽい BGM に割り当てる」仕組みではなく、<strong>絵を構成する一つひとつの形・面・関係・地の性質を、音楽の構造へ対応づける</strong>仕組みです。
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 156" role="img" aria-label="音譜の作曲から合成までの5段階パイプライン図">
+            <defs>
+              <marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-moss)" />
+              </marker>
+            </defs>
+
+            <!-- Step 1 -->
+            <rect x="10" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="24" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 1</text>
+            <text x="24" y="60" font-size="12" font-weight="700" fill="var(--ink)">素材の読み取り</text>
+            <text x="24" y="80" font-size="10" fill="var(--ink-muted)">Score・幾何・DDL 塊</text>
+            <text x="24" y="96" font-size="10" fill="var(--ink-muted)">明るさ・彩度・線の鋭さ</text>
+            <text x="24" y="114" font-size="9.5" fill="var(--ink-faint)">material / chunks</text>
+
+            <!-- Step 2 -->
+            <rect x="174" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="188" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 2</text>
+            <text x="188" y="60" font-size="12" font-weight="700" fill="var(--ink)">旋法と和声の決定</text>
+            <text x="188" y="80" font-size="10" fill="var(--ink-muted)">和声度 0〜1 を算出</text>
+            <text x="188" y="96" font-size="10" fill="var(--ink-muted)">67 の世界旋法から選択</text>
+            <text x="188" y="114" font-size="9.5" fill="var(--ink-faint)">harmony / scales</text>
+
+            <!-- Step 3 -->
+            <rect x="338" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="352" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 3</text>
+            <text x="352" y="60" font-size="12" font-weight="700" fill="var(--ink)">形・関係・3 技法</text>
+            <text x="352" y="80" font-size="10" fill="var(--ink-muted)">図形 → 音型・関係 10 種</text>
+            <text x="352" y="96" font-size="10" fill="var(--ink-muted)">位相・積み上げ・旋法列</text>
+            <text x="352" y="114" font-size="9.5" fill="var(--ink-faint)">rules / techniques</text>
+
+            <!-- Step 4 -->
+            <rect x="502" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="516" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 4</text>
+            <text x="516" y="60" font-size="12" font-weight="700" fill="var(--ink)">主旋律と空間配置</text>
+            <text x="516" y="80" font-size="10" fill="var(--ink-muted)">主旋律 1 声＋上限選別</text>
+            <text x="516" y="96" font-size="10" fill="var(--ink-muted)">左右定位・自然音と地</text>
+            <text x="516" y="114" font-size="9.5" fill="var(--ink-faint)">focus / select / form</text>
+
+            <!-- Step 5 -->
+            <rect x="666" y="18" width="144" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.4" />
+            <text x="680" y="40" font-size="10" font-weight="700" fill="var(--accent-indigo)">STAGE 5</text>
+            <text x="680" y="60" font-size="12" font-weight="700" fill="var(--ink)">手続き合成・出力</text>
+            <text x="680" y="80" font-size="10" fill="var(--ink-muted)">10 方式合成・残響 2.0s</text>
+            <text x="680" y="96" font-size="10" fill="var(--ink-muted)">−28 dBFS・48 kHz 出力</text>
+            <text x="680" y="114" font-size="9.5" fill="var(--ink-faint)">synth / dsp / wav</text>
+
+            <!-- Arrows -->
+            <path d="M 156 77 L 172 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+            <path d="M 320 77 L 336 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+            <path d="M 484 77 L 500 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+            <path d="M 648 77 L 664 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+          </svg>
+          <figcaption>
+            <strong>図 4. 作曲から合成までの 5 段階。</strong>
+            すべての判断は作品の素材と決定的なシードから一意に導かれ、聴き疲れしにくい音量・声部密度・空間バランスに整えられます。
+          </figcaption>
+        </figure>
+
+        <ul>
+          <li>
+            <strong>形と関係が音型を決める</strong> —
+            円は往復の音型、楕円は周期の違う 2 つの音型、三角・四角・多角形は辺の数のリズム、線は持続音や滑る音、弧は山なりの旋律、
+            自由な線は「問いと答え」の 2 句からなる旋律、点は位置の音、雲形は柔らかい粒の雲へと写ります。
+            さらに図形どうしの関係（重なる・沿う・接するなど 10 種）や鏡写し、DDL の題名行によるまとまり（塊）も声部の出入りや変化に反映されます。
+          </li>
+          <li>
+            <strong>和声と旋法の連続的な振り分け（67 旋法）</strong> —
+            地の明るさ・彩度・痕の数・線の鋭さから「和声に寄せる強さ（0〜1）」を計算します。
+            0.5 以上では長調・短調・ミクソリディアなど和音を持つ旋法へ進み、0.5 未満では不協和を含む旋法的な響きに留まります。
+            旋法は世界の 67 種類から選ばれ、作品素材に応じて 3 つの作曲技法（位相ループ・積み上げ・旋法シーケンス）の重みが決まります。
+          </li>
+          <li>
+            <strong>聴きやすさを守る主旋律・声部上限・定位</strong> —
+            作品ごとに主旋律を 1 つ選び、中央・+5 dB・少なめの残響で手前に置きます。
+            同時発音数は旋律 6 声・持続 4 声までに抑え、横の位置から左右 ±0.85 の範囲へ自然に振り分けます。
+          </li>
+          <li>
+            <strong>10 方式の手続き合成と、地の自然音・雅楽の笙</strong> —
+            加算・減算・FM（鐘のような倍音を持つ FM ピアノ等）・撥弦・さわり（日本・ヒンドゥスターニー伝統の共鳴唸り）・共鳴体・フォルマント（母音を移す独唱と合唱）・雑音・膜・Shepard の 10 方式で音色を合成します（白い雑音は不使用）。
+            さらに作品の素材から 4 種の自然音（風・水の流れ・大河・波）や地のドローン、Shepard の滑りと雅楽の笙を重ね、全作品の音量を RMS 約 −28 dBFS に揃えます。
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 6: 安全性・上限管理・再現性
+           =================================================================== -->
+      <section id="safety-repro">
+        <h2><span class="sec-num">06</span>安全性・上限管理・再現性の約束</h2>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-vermilion">入力上限と同時実行制御</span>
+            <h3>サーバーと端末を守る二重のガード</h3>
+            <p>
+              Server は音譜を作成する前に、DDL が 100,000 字を超える作品や Score が 16 MiB を超える作品を拒否します（<code>422 onpu_unavailable</code>）。
+              さらに Rust コア側でもパース前に JSON の深さ（最大 64）とトークン数（最大 200 万）を検査します。
+            </p>
+            <p>
+              Server の同時作成枠は <strong>1 人 1 件・サーバー全体 4 件まで</strong>とし、超過時は待たせず <code>429 onpu_busy</code>（<code>Retry-After: 1</code>）を返します。応答は常に <code>Cache-Control: no-store</code> です。
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-indigo">版管理と再現契約</span>
+            <h3>版が一致すれば、いつも同じ響き</h3>
+            <p>
+              音譜 JSON には <code>engine_version</code>（現行 <code>2</code>）と使用した各テーブルの SHA-256 が記録されます。
+              合成器とクライアントは自分の版と異なる音譜を鳴らしません。
+            </p>
+            <p>
+              同じ作品・同じ版のコアなら、いつ・どの端末で聴いても同一の音譜と波形が得られます。
+              描画エンジンまたは音譜エンジンの版が上がると、音も新しく進化しうる点は仕様として明示されています。
+            </p>
+          </div>
+        </div>
+
+        <div class="callout moss">
+          <p class="callout-title">WAV 書き出しのループ仕様</p>
+          <p>
+            Web の書き出しメニューから保存できる WAV ファイルは、<strong>48 kHz・24 bit・ステレオ PCM</strong> 形式で、
+            先頭から最終フレームまでの前向きループ情報を <code>smpl</code> チャンクに記録します。
+            対応するオーディオプレイヤーやサンプラーに読み込むだけで、約 3 分の継ぎ目のないループとしてそのまま再生できます。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 7: 現行アーキテクチャ基準表（アップデート前提）
+           =================================================================== -->
+      <section id="reference-table">
+        <h2><span class="sec-num">07</span>現行アーキテクチャ基準表</h2>
+        <p>
+          本ドキュメントは音譜コアの進化に合わせて更新される前提です。
+          現在の構成と各バージョンの正本ファイルは以下のとおりです。
+        </p>
+
+        <!-- UPDATE-POINT: version-table -->
+        <h3>バージョン基準スナップショット（2026-12-13 時点）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>対象</th>
+                <th>現行値</th>
+                <th>正本ファイル</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>アプリケーション</td>
+                <td><code>v2.15.589</code> / Build <code>1667</code></td>
+                <td><code>web/APP_VERSION</code>, <code>web/BUILD_NUMBER</code></td>
+              </tr>
+              <tr>
+                <td>Onpu Engine</td>
+                <td><code>2</code></td>
+                <td><code>core/crates/inku-onpu/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>音譜スキーマ</td>
+                <td><code>inku.onpu.v1</code>（整数表現 JSON）</td>
+                <td><code>core/crates/inku-onpu/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>合成サンプリング周波数</td>
+                <td><code>48,000 Hz</code>（ステレオ・24-bit WAV）</td>
+                <td><code>core/crates/inku-onpu/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>参照する描画エンジン</td>
+                <td>Render Engine <code>108</code>（<code>geometry-export</code>）</td>
+                <td><code>core/crates/inku-render/src/lib.rs</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- UPDATE-POINT: crate-table -->
+        <h3>音譜コア・クライアント接続一覧</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>クレート / モジュール</th>
+                <th>区分</th>
+                <th>主な責務</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>inku-onpu</code></td>
+                <td>ホスト非依存</td>
+                <td><code>inku.onpu.v1</code> 整数型、<code>DetFloat32</code>、10 方式手続き合成器 <code>Synth</code>、音量正規化、24-bit ループ WAV 出力</td>
+              </tr>
+              <tr>
+                <td><code>inku-onpu-compose</code></td>
+                <td>ホスト非依存</td>
+                <td>保存作品からの素材抽出、67 旋法・和声・3 技法・関係性・声部選別による作曲、入力上限ガード</td>
+              </tr>
+              <tr>
+                <td><code>inku-onpu-wasm</code></td>
+                <td>Web 向け境界</td>
+                <td>ブラウザ Worker 用の手書き C ABI（<code>wasm32-unknown-unknown</code>）。再生合成と WAV 書き出し</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-python</code> / <code>api_core/onpu.py</code></td>
+                <td>Server 結合</td>
+                <td><code>GET /api/history/{id}/onpu</code> で音譜 JSON を生成・返却（同時実行枠・入力上限管理）</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-android</code> / <code>OnpuPlayer.kt</code></td>
+                <td>Android 結合</td>
+                <td>JNI 経由で端末内の作曲・合成・再生を完結</td>
+              </tr>
+              <tr>
+                <td><code>inku-pipeline-uniffi</code> / <code>OnpuPlayer.swift</code></td>
+                <td>Apple 結合</td>
+                <td>UniFFI 経由で macOS / iPadOS / iOS 内の作曲・合成・再生を完結</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 8: ミニ用語辞典
+           =================================================================== -->
+      <section id="glossary">
+        <h2><span class="sec-num">08</span>ミニ用語辞典</h2>
+        <div class="glossary">
+          <div class="glossary-item">
+            <div class="glossary-term">音譜（Onpu） <span class="glossary-en">inku.onpu.v1</span></div>
+            <p class="glossary-desc">保存された作品から共有コアが組み立てる音の設計図。時間・音高・強さ・音量をすべて整数で記述した JSON。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">手続き合成 <span class="glossary-en">procedural synthesis</span></div>
+            <p class="glossary-desc">録音素材を使わず、数式と物理モデル（10 方式）から音声波形をリアルタイムに計算して作り出す手法。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">和声度と 67 旋法 <span class="glossary-en">harmony &amp; 67 scales</span></div>
+            <p class="glossary-desc">絵の明るさ・彩度・線の鋭さから和声寄りの度合い（0〜1）を決め、世界の 67 旋法から作品の音階を選ぶ仕組み。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">3 つの作曲技法 <span class="glossary-en">3 techniques</span></div>
+            <p class="glossary-desc">位相ループ・積み上げ・旋法シーケンスの 3 技法。作品の素材に応じてそれぞれの重みが決まる。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">さわり <span class="glossary-en">sawari</span></div>
+            <p class="glossary-desc">日本・ヒンドゥスターニーの伝統に基づく弦の共鳴唸り。主旋律が撥弦のときに強く弾いた音ほど響く。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">地の自然音とドローン <span class="glossary-en">ground &amp; nature layers</span></div>
+            <p class="glossary-desc">地の色や素材から選ばれる風・水の流れ・大河・波の自然音と、持続するドローン・Shepard 滑り・雅楽の笙。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">smpl ループ WAV <span class="glossary-en">24-bit loop WAV</span></div>
+            <p class="glossary-desc">Web から書き出せる 48 kHz / 24 bit ステレオ WAV。先頭から末尾までの前向きループ情報をメタデータに持つ。</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">WASM 合成器 <span class="glossary-en">inku-onpu-wasm</span></div>
+            <p class="glossary-desc">Rust の合成器を WebAssembly 化し、ブラウザの Web Worker 内でオフラインかつ高速に音を鳴らす実行体。</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>inku 音譜（Onpu）コア・アーキテクチャ概説（日本語正本）</span>
+        <span>外部依存なし・オフライン閲覧 / 印刷対応 · <a href="draw-core-overview.ja.html" style="color: inherit;">描画コア概説</a> · <a href="onpu-core-overview.html" style="color: inherit;">English edition</a></span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("theme-toggle");
+      const storageKey = "inku-doc-theme";
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        if (btn) {
+          btn.textContent = theme === "dark" ? "ライト表示" : "ダーク表示";
+        }
+      }
+
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+        }
+      } catch (_) {}
+
+      if (btn) {
+        btn.addEventListener("click", function () {
+          const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          applyTheme(next);
+          try { localStorage.setItem(storageKey, next); } catch (_) {}
+        });
+      }
+
+      const links = Array.from(document.querySelectorAll(".toc a"));
+      const sections = links
+        .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+        .filter(Boolean);
+
+      if ("IntersectionObserver" in window && sections.length > 0) {
+        const observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                const id = "#" + entry.target.id;
+                links.forEach(function (a) {
+                  a.classList.toggle("active", a.getAttribute("href") === id);
+                });
+              }
+            });
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+        sections.forEach(function (sec) { observer.observe(sec); });
+      }
+    })();
+  </script>
+</body>
+</html>

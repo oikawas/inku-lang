@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>inku Onpu core — Architecture overview</title>
+  <meta name="description" content="A plain-language, technically accurate overview of the inku shared Rust Onpu core (inku-onpu, inku-onpu-compose, and inku-onpu-wasm)." />
+  <style>
+    /* =========================================================================
+       inku Editorial Stylesheet — Washi & Sumi
+       Standalone, zero external dependencies, print/PDF-ready.
+       ========================================================================= */
+    :root {
+      --bg: #f8f6f1;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f0ece3;
+      --bg-code: #ede8dd;
+      --ink: #1c1b19;
+      --ink-muted: #57534c;
+      --ink-faint: #847e74;
+      --border: #ddd6c8;
+      --border-strong: #c5bca9;
+      --accent-indigo: #2c4b6e;
+      --accent-indigo-soft: #e9eff5;
+      --accent-vermilion: #a84432;
+      --accent-vermilion-soft: #f7e9e6;
+      --accent-moss: #3d614b;
+      --accent-moss-soft: #e8f1eb;
+      --accent-ochre: #8a6428;
+      --accent-ochre-soft: #f5efe2;
+      --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.05);
+      --shadow-md: 0 6px 20px rgba(28, 27, 25, 0.06);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sidebar-w: 256px;
+      --content-max: 820px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #171716;
+      --bg-elevated: #21201e;
+      --bg-subtle: #282623;
+      --bg-code: #2c2a26;
+      --ink: #eee9df;
+      --ink-muted: #b8b1a4;
+      --ink-faint: #8a8377;
+      --border: #35322d;
+      --border-strong: #4b4740;
+      --accent-indigo: #8bb4df;
+      --accent-indigo-soft: #1d2a38;
+      --accent-vermilion: #e08372;
+      --accent-vermilion-soft: #35211d;
+      --accent-moss: #84b898;
+      --accent-moss-soft: #1d2e24;
+      --accent-ochre: #d8b26e;
+      --accent-ochre-soft: #302819;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.74;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0.72rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-word {
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.01em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .pill-btn, .pill-link {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      line-height: 1;
+      padding: 0.48rem 0.78rem;
+      border-radius: 999px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .pill-btn:hover, .pill-link:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+      background: var(--bg-subtle);
+    }
+
+    /* Page layout */
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2.2rem 1.5rem 5rem;
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .toc {
+      position: sticky;
+      top: 4.6rem;
+      font-size: 0.84rem;
+      border-right: 1px solid var(--border);
+      padding-right: 1.25rem;
+    }
+
+    .toc-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin: 0 0 0.75rem;
+    }
+
+    .toc ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .toc a {
+      display: block;
+      padding: 0.34rem 0.6rem;
+      border-radius: var(--radius-sm);
+      color: var(--ink-muted);
+      text-decoration: none;
+      line-height: 1.42;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+    }
+
+    .toc a.active {
+      background: var(--accent-indigo-soft);
+      color: var(--accent-indigo);
+      font-weight: 600;
+    }
+
+    .toc-meta {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--ink-faint);
+      line-height: 1.6;
+    }
+
+    /* Main article */
+    main {
+      max-width: var(--content-max);
+      min-width: 0;
+    }
+
+    /* Hero */
+    .hero {
+      padding-bottom: 2rem;
+      margin-bottom: 2.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--accent-moss);
+      background: var(--accent-moss-soft);
+      padding: 0.28rem 0.72rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.9rem, 3.2vw, 2.5rem);
+      line-height: 1.24;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0 0 1rem;
+    }
+
+    .hero-lead {
+      font-size: 1.05rem;
+      color: var(--ink-muted);
+      margin: 0 0 1.4rem;
+      line-height: 1.78;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem 1.2rem;
+      font-size: 0.8rem;
+      color: var(--ink-faint);
+      background: var(--bg-subtle);
+      padding: 0.72rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .meta-strip strong {
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 3.4rem;
+      scroll-margin-top: 4.8rem;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: 1.48rem;
+      line-height: 1.32;
+      font-weight: 600;
+      margin: 0 0 1rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      color: var(--accent-vermilion);
+      font-weight: 600;
+    }
+
+    h3 {
+      font-size: 1.06rem;
+      line-height: 1.4;
+      font-weight: 700;
+      margin: 1.65rem 0 0.6rem;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 1rem;
+    }
+
+    ul, ol {
+      margin: 0 0 1.1rem;
+      padding-left: 1.35rem;
+    }
+
+    li {
+      margin-bottom: 0.42rem;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--bg-code);
+      padding: 0.14em 0.4em;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* Callouts */
+    .callout {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--accent-indigo);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.2rem;
+      margin: 1.35rem 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .callout.vermilion { border-left-color: var(--accent-vermilion); }
+    .callout.moss { border-left-color: var(--accent-moss); }
+    .callout.ochre { border-left-color: var(--accent-ochre); }
+
+    .callout-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin: 0 0 0.35rem;
+      color: var(--ink);
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Cards & grids */
+    .card-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.2rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.16rem 0.52rem;
+      border-radius: 4px;
+      margin-bottom: 0.55rem;
+    }
+
+    .tag-indigo { background: var(--accent-indigo-soft); color: var(--accent-indigo); }
+    .tag-vermilion { background: var(--accent-vermilion-soft); color: var(--accent-vermilion); }
+    .tag-moss { background: var(--accent-moss-soft); color: var(--accent-moss); }
+    .tag-ochre { background: var(--accent-ochre-soft); color: var(--accent-ochre); }
+
+    .card h3 {
+      margin-top: 0.1rem;
+      margin-bottom: 0.45rem;
+      font-size: 1.02rem;
+    }
+
+    .card p {
+      font-size: 0.91rem;
+      color: var(--ink-muted);
+      margin-bottom: 0.5rem;
+      line-height: 1.66;
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Figures (Inline SVG Diagrams) */
+    figure.diagram {
+      margin: 1.5rem 0 1.8rem;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.1rem 0.9rem;
+      box-shadow: var(--shadow-md);
+      overflow-x: auto;
+    }
+
+    figure.diagram svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      font-family: var(--font-sans);
+    }
+
+    figure.diagram figcaption {
+      margin-top: 0.75rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      line-height: 1.58;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.2rem 0 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      line-height: 1.56;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.68rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Glossary */
+    .glossary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin: 1.2rem 0;
+    }
+
+    .glossary-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+    }
+
+    .glossary-term {
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    .glossary-ja {
+      font-size: 0.78rem;
+      color: var(--ink-faint);
+      font-weight: 400;
+      margin-left: 0.4rem;
+    }
+
+    .glossary-desc {
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      margin: 0;
+      line-height: 1.6;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 3.5rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--ink-faint);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .shell {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        padding-top: 1.5rem;
+      }
+      .toc {
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 0 0 1.2rem;
+      }
+      .toc ol {
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      }
+      .toc-meta {
+        display: none;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .card-grid-2, .card-grid-3, .glossary {
+        grid-template-columns: 1fr;
+      }
+      .topbar-inner {
+        padding: 0.65rem 1rem;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .shell {
+        padding: 1.25rem 1rem 3.5rem;
+      }
+    }
+
+    /* Print / PDF presentation */
+    @media print {
+      @page {
+        margin: 14mm 14mm 16mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #111111 !important;
+        font-size: 10.5pt;
+      }
+      .topbar, .toc {
+        display: none !important;
+      }
+      .shell {
+        display: block;
+        max-width: 100%;
+        padding: 0;
+      }
+      main {
+        max-width: 100%;
+      }
+      section {
+        margin-bottom: 1.8rem;
+      }
+      figure.diagram, .card, .callout, .table-wrap, .glossary-item {
+        break-inside: avoid;
+        box-shadow: none !important;
+      }
+      h2, h3 {
+        break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-word">inku</span>
+        <span class="brand-sub">Onpu core architecture overview</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="pill-link" href="draw-core-overview.html">Render core</a>
+        <a class="pill-link" href="onpu-core-overview.ja.html" hreflang="ja">日本語（正本）</a>
+        <button class="pill-btn" id="theme-toggle" type="button" aria-label="Toggle color theme">Dark view</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell" id="top">
+    <nav class="toc" aria-label="Contents">
+      <p class="toc-title">Contents</p>
+      <ol>
+        <li><a href="#philosophy">1. Design philosophy</a></li>
+        <li><a href="#pipeline">2. Saved work to audio</a></li>
+        <li><a href="#shared-core">3. Shared core &amp; clients</a></li>
+        <li><a href="#three-crates">4. Three Onpu crates</a></li>
+        <li><a href="#compose-synth">5. Five stages of Onpu</a></li>
+        <li><a href="#safety-repro">6. Safety, limits &amp; replay</a></li>
+        <li><a href="#reference-table">7. Architecture baseline</a></li>
+        <li><a href="#glossary">8. Mini glossary</a></li>
+      </ol>
+      <!-- UPDATE-POINT: sidebar-snapshot -->
+      <div class="toc-meta">
+        <div><strong>App</strong>: v2.15.589 (Build 1667)</div>
+        <div><strong>Onpu engine</strong>: 2</div>
+        <div><strong>Schema</strong>: inku.onpu.v1</div>
+        <div><strong>Sample rate</strong>: 48,000 Hz</div>
+        <div><strong>Updated</strong>: 2026-12-13</div>
+      </div>
+    </nav>
+
+    <main>
+      <header class="hero">
+        <div class="hero-kicker">Architecture overview · Onpu core</div>
+        <h1>The picture stays still.<br />A shared Rust sound core composed from the work itself</h1>
+        <p class="hero-lead">
+          <strong>Onpu</strong> (音譜) is the sound score inku builds deterministically from any saved work.
+          Using zero recorded samples and zero LLMs, it reads the work's JSON Score, drawn geometry, and DDL chunks
+          to synthesize a seamless, roughly three-minute stereo loop from scratch. This document explains the
+          <strong>shared Rust Onpu core</strong> powering Web, CLI, Android, and Apple apps.
+        </p>
+        <!-- UPDATE-POINT: hero-snapshot -->
+        <div class="meta-strip">
+          <span><strong>App</strong>: v2.15.589 / Build 1667</span>
+          <span><strong>Onpu engine</strong>: 2</span>
+          <span><strong>Schema</strong>: inku.onpu.v1</span>
+          <span><strong>Audio</strong>: 48 kHz / 24-bit WAV</span>
+          <span><strong>Canonical source</strong>: Japanese edition (maintained alongside architecture changes)</span>
+        </div>
+      </header>
+
+      <!-- ===================================================================
+           SECTION 1: Design philosophy
+           =================================================================== -->
+      <section id="philosophy">
+        <h2><span class="sec-num">01</span>Design philosophy — Sound alongside a still work</h2>
+        <p>
+          One of inku's foundational principles is that <strong>the visual output is a still picture</strong>.
+          Onpu keeps that principle intact: it never animates the SVG or alters the visual work.
+          Instead, it reads the same underlying structure as the drawing to produce an independent musical companion.
+        </p>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-indigo">No LLM · No recorded samples</span>
+            <h3>Purely deterministic rules and synthesis</h3>
+            <p>
+              Onpu makes no network calls to an LLM and ships no recorded instrument files.
+              Every melody, harmony, and timbre is computed deterministically from the work's geometry, colors, media, ground, and relations, then synthesized at 48,000 samples per second across 10 procedural synthesis methods.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-moss">Unstored · Reproducible on demand</span>
+            <h3>Built fresh whenever you listen</h3>
+            <p>
+              Onpu JSON and audio files are never stored in the database or inside a Work pack (<code>.inkupack</code>).
+              Given the same saved work and the same engine version, any host reproduces the exact same Onpu and waveform on demand.
+            </p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <p class="callout-title">Why Onpu is not stored in the database</p>
+          <p>
+            The enduring record of a work remains its instructions (DDL), JSON Score, and stored SVG.
+            Keeping Onpu out of storage prevents database bloat and lets older works benefit naturally whenever the Onpu engine advances.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 2: Saved work to audio
+           =================================================================== -->
+      <section id="pipeline">
+        <h2><span class="sec-num">02</span>End-to-end flow — From a saved work to stereo audio and WAV</h2>
+        <p>
+          The Onpu pipeline splits cleanly into two halves: <strong>composition (saved work → Onpu JSON)</strong>
+          and <strong>synthesis (Onpu JSON → stereo audio)</strong>. Bridging the two is an
+          <strong>integer-only schema (<code>inku.onpu.v1</code>)</strong>.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 264" role="img" aria-label="End-to-end Onpu pipeline from saved work to material extraction, composition, integer JSON, and 48 kHz stereo synthesis">
+            <defs>
+              <marker id="arr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Zone 1: Compose -->
+            <rect x="8" y="10" width="440" height="244" rx="10" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" stroke-opacity="0.35" />
+            <text x="22" y="32" font-size="11.5" font-weight="700" fill="var(--accent-indigo)">Part 1: Composition phase (inku-onpu-compose)</text>
+
+            <!-- Zone 2: Synthesize -->
+            <rect x="466" y="10" width="346" height="244" rx="10" fill="var(--accent-moss-soft)" stroke="var(--accent-moss)" stroke-opacity="0.35" />
+            <text x="480" y="32" font-size="11.5" font-weight="700" fill="var(--accent-moss)">Part 2: Synthesis &amp; playback (inku-onpu / wasm)</text>
+
+            <!-- Saved work inputs -->
+            <rect x="22" y="52" width="126" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="85" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Saved work input</text>
+            <text x="85" y="98" text-anchor="middle" font-size="10" fill="var(--ink-muted)">· JSON Score</text>
+            <text x="85" y="114" text-anchor="middle" font-size="10" fill="var(--ink-muted)">· Drawn geometry</text>
+            <text x="85" y="130" text-anchor="middle" font-size="10" fill="var(--ink-muted)">· DDL title chunks</text>
+            <text x="85" y="150" text-anchor="middle" font-size="9.5" fill="var(--accent-vermilion)">SVG text is not read</text>
+
+            <!-- Material extraction -->
+            <rect x="168" y="52" width="124" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="230" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Material extract</text>
+            <text x="230" y="96" text-anchor="middle" font-size="9.8" fill="var(--accent-indigo)">material_from_work</text>
+            <text x="230" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Lightness &amp; chroma</text>
+            <text x="230" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Shapes, relations</text>
+            <text x="230" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">via geometry-export</text>
+
+            <!-- Compose -->
+            <rect x="312" y="52" width="122" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.4" />
+            <text x="373" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Compose</text>
+            <text x="373" y="96" text-anchor="middle" font-size="9.8" fill="var(--accent-indigo)">onpu_from_material</text>
+            <text x="373" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">67 scales · harmony</text>
+            <text x="373" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">3 techniques · voices</text>
+            <text x="373" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">~3 min loop form</text>
+
+            <!-- Onpu JSON bridge -->
+            <rect x="482" y="52" width="144" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" stroke-width="1.5" />
+            <text x="554" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent-ochre)">Onpu JSON</text>
+            <text x="554" y="96" text-anchor="middle" font-size="10" fill="var(--ink)">inku.onpu.v1</text>
+            <text x="554" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Integer-only values</text>
+            <text x="554" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Samples · cents · dB</text>
+            <text x="554" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">engine_version: 2</text>
+
+            <!-- Synth + Output -->
+            <rect x="648" y="52" width="148" height="114" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-moss)" stroke-width="1.5" />
+            <text x="722" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Procedural synth</text>
+            <text x="722" y="96" text-anchor="middle" font-size="10" fill="var(--accent-moss)">Synth (48 kHz)</text>
+            <text x="722" y="116" text-anchor="middle" font-size="10" fill="var(--ink-muted)">10 synth methods</text>
+            <text x="722" y="132" text-anchor="middle" font-size="10" fill="var(--ink-muted)">RMS ≈ −28 dBFS</text>
+            <text x="722" y="150" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">Playback / 24-bit WAV</text>
+
+            <!-- Arrows -->
+            <path d="M 148 109 L 166 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-o)" />
+            <path d="M 292 109 L 310 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-o)" />
+            <path d="M 434 109 L 480 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.6" marker-end="url(#arr-o)" />
+            <path d="M 626 109 L 646 109" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-o)" />
+
+            <!-- Bottom note bar -->
+            <rect x="22" y="192" width="774" height="44" rx="7" fill="var(--bg-elevated)" stroke="var(--border)" stroke-dasharray="4 3" />
+            <text x="409" y="210" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink)">Seamless ~3-minute continuous loop</text>
+            <text x="409" y="227" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Only ground layers sound in the outer 3% at each end (11–17 s for most works), allowing effortless wrap-around until stopped</text>
+          </svg>
+          <figcaption>
+            <strong>Figure 1. End-to-end Onpu pipeline from saved work to stereo audio.</strong>
+            Separating composition from synthesis at the <code>inku.onpu.v1</code> JSON boundary lets the server compose while the browser synthesizes locally.
+          </figcaption>
+        </figure>
+
+        <div class="callout ochre">
+          <p class="callout-title">Why <code>inku.onpu.v1</code> uses integers only</p>
+          <p>
+            Every numeric field in an Onpu JSON is an integer: times are sample indices within the loop, pitches are 1/100 cents,
+            strengths are 1/1000, and gains are 1/100 dB. Combined with <code>libm</code>-backed deterministic floats (<code>DetFloat32</code>) inside the synthesizer,
+            this eliminates cross-platform floating-point drift across CPUs and browsers.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 3: Shared core & clients
+           =================================================================== -->
+      <section id="shared-core">
+        <h2><span class="sec-num">03</span>Identical sound on every platform — Shared core and client boundaries</h2>
+        <p>
+          All four client families share the exact same Rust Onpu implementation, while placing composition and synthesis where each runtime works best.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 264" role="img" aria-label="Deployment boundaries for Onpu across Web, CLI, Android, and Apple clients">
+            <defs>
+              <marker id="arr-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Web + Server column -->
+            <rect x="14" y="14" width="384" height="236" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+            <text x="28" y="36" font-size="11.5" font-weight="700" fill="var(--ink)">Server-backed clients (Web / CLI)</text>
+
+            <rect x="28" y="50" width="166" height="82" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" />
+            <text x="111" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Server (FastAPI)</text>
+            <text x="111" y="90" text-anchor="middle" font-size="9.5" fill="var(--accent-indigo)">GET /api/history/{id}/onpu</text>
+            <text x="111" y="108" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Composes Onpu JSON only</text>
+            <text x="111" y="122" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">(never synthesizes audio)</text>
+
+            <rect x="216" y="50" width="168" height="82" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="300" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Web (Browser Worker)</text>
+            <text x="300" y="90" text-anchor="middle" font-size="10" fill="var(--accent-moss)">inku_onpu.wasm</text>
+            <text x="300" y="108" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">48 kHz live synthesis</text>
+            <text x="300" y="122" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">24-bit WAV export</text>
+
+            <path d="M 194 91 L 214 91" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-p)" />
+
+            <rect x="28" y="152" width="166" height="80" rx="7" fill="var(--bg-elevated)" stroke="var(--border)" />
+            <text x="111" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">inku-cli</text>
+            <text x="111" y="195" text-anchor="middle" font-size="9.8" fill="var(--ink-muted)">inku-cli onpu --work &lt;id&gt;</text>
+            <text x="111" y="214" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">Saves Onpu JSON directly</text>
+
+            <path d="M 111 132 L 111 150" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-p)" />
+
+            <rect x="216" y="152" width="168" height="80" rx="7" fill="var(--bg-elevated)" stroke="var(--border)" />
+            <text x="300" y="176" text-anchor="middle" font-size="10.8" font-weight="700" fill="var(--ink)">PyO3 + WASM split</text>
+            <text x="300" y="195" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Server: inku-render-python</text>
+            <text x="300" y="212" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Web: inku-onpu-wasm</text>
+
+            <!-- Device clients column -->
+            <rect x="418" y="14" width="388" height="236" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+            <text x="432" y="36" font-size="11.5" font-weight="700" fill="var(--ink)">On-device clients (no server needed)</text>
+
+            <rect x="432" y="50" width="174" height="106" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-moss)" />
+            <text x="519" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Android app</text>
+            <text x="519" y="93" text-anchor="middle" font-size="9.8" fill="var(--accent-moss)">JNI (inku-render-android)</text>
+            <text x="519" y="112" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Composes &amp; synthesizes locally</text>
+            <text x="519" y="128" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">OnpuPlayer.kt</text>
+            <text x="519" y="144" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">Resamples to device rate</text>
+
+            <rect x="618" y="50" width="174" height="106" rx="7" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" />
+            <text x="705" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Apple (macOS / iOS)</text>
+            <text x="705" y="93" text-anchor="middle" font-size="9.8" fill="var(--accent-ochre)">UniFFI (XCFramework)</text>
+            <text x="705" y="112" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Composes &amp; synthesizes locally</text>
+            <text x="705" y="128" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">OnpuPlayer.swift</text>
+            <text x="705" y="144" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">Plays even in iOS silent mode</text>
+
+            <rect x="432" y="172" width="360" height="60" rx="7" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" />
+            <text x="612" y="196" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent-indigo)">Shared Rust Onpu core (inku-onpu-compose + inku-onpu)</text>
+            <text x="612" y="216" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Identical composition rules and synthesis DSP across Server, Web, Android, and Apple</text>
+          </svg>
+          <figcaption>
+            <strong>Figure 2. Execution boundaries across the four client families.</strong>
+            On the Web, the server offloads all audio synthesis to the browser's Web Worker (WASM), sending only compact Onpu JSON over HTTP.
+          </figcaption>
+        </figure>
+
+        <p>
+          The synthesizer always renders stereo audio at <strong>48 kHz</strong>; if an output device runs at another sample rate,
+          the client audio layer resamples cleanly before playback. Playback stops consistently whenever the user opens another work,
+          leaves the work view, signs out, or receives an OS audio interruption.
+        </p>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 4: Three Onpu crates
+           =================================================================== -->
+      <section id="three-crates">
+        <h2><span class="sec-num">04</span>Three crates inside the Onpu core</h2>
+        <p>
+          The Onpu subsystem lives in <strong>three Rust crates</strong> inside the shared workspace.
+          Only the composition crate (<code>inku-onpu-compose</code>) reads from the render core;
+          <strong>the synthesizer crate (<code>inku-onpu</code>) has zero dependency on any drawing crate</strong>.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 198" role="img" aria-label="Dependency graph of inku-onpu-compose, inku-onpu-wasm, and inku-onpu">
+            <defs>
+              <marker id="arr-d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-indigo)" />
+              </marker>
+            </defs>
+
+            <!-- Draw core reference (left) -->
+            <rect x="20" y="20" width="224" height="68" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-dasharray="4 3" />
+            <text x="132" y="44" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ink)">Render core (read-only)</text>
+            <text x="132" y="63" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">inku-score / inku-ddl</text>
+            <text x="132" y="78" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">inku-render (geometry-export)</text>
+
+            <!-- inku-onpu-compose -->
+            <rect x="284" y="20" width="252" height="68" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.5" />
+            <text x="410" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-indigo)">inku-onpu-compose</text>
+            <text x="410" y="63" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Work → material → Onpu JSON</text>
+            <text x="410" y="78" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">#![forbid(unsafe_code)]</text>
+
+            <!-- inku-onpu-wasm -->
+            <rect x="576" y="20" width="224" height="68" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-ochre)" stroke-width="1.5" />
+            <text x="688" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ochre)">inku-onpu-wasm</text>
+            <text x="688" y="63" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Browser wasm32 C ABI</text>
+            <text x="688" y="78" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">Isolates raw-pointer unsafe</text>
+
+            <!-- Base: inku-onpu -->
+            <rect x="190" y="124" width="440" height="58" rx="8" fill="var(--accent-moss-soft)" stroke="var(--accent-moss)" stroke-width="1.6" />
+            <text x="410" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-moss)">inku-onpu (base: types, procedural Synth, WAV encoder)</text>
+            <text x="410" y="168" text-anchor="middle" font-size="10" fill="var(--ink-muted)">#![forbid(unsafe_code)] · depends only on libm &amp; serde (no render crates)</text>
+
+            <!-- Arrows -->
+            <path d="M 284 54 L 246 54" fill="none" stroke="var(--accent-indigo)" stroke-width="1.4" marker-end="url(#arr-d)" />
+            <path d="M 410 88 L 410 122" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-d)" />
+            <path d="M 650 88 L 540 122" fill="none" stroke="var(--accent-indigo)" stroke-width="1.5" marker-end="url(#arr-d)" />
+          </svg>
+          <figcaption>
+            <strong>Figure 3. Dependency graph of the three Onpu crates.</strong>
+            Because <code>inku_onpu.wasm</code> bundles only <code>inku-onpu</code>, the browser download stays small and carries none of the drawing compiler or vocabulary tables.
+          </figcaption>
+        </figure>
+
+        <div class="card-grid-3">
+          <div class="card">
+            <span class="card-tag tag-moss">inku-onpu</span>
+            <h3>Types &amp; procedural synth</h3>
+            <p>
+              Owns the <code>inku.onpu.v1</code> integer types, <code>DetFloat32</code> math, the 10-method synthesizer (<code>Synth</code>),
+              loudness normalization (<code>loudness.rs</code>), and 24-bit looping WAV output (<code>wav.rs</code>).
+            </p>
+            <p>
+              Declares <code>#![forbid(unsafe_code)]</code> and depends only on <code>libm</code> and <code>serde</code>.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-indigo">inku-onpu-compose</span>
+            <h3>Composition engine</h3>
+            <p>
+              Reads the saved Score, exported geometry (<code>geometry-export</code>), and DDL title chunks, then composes an Onpu
+              using embedded mapping, 67-scale, and rhythm tables (each recorded by SHA-256).
+            </p>
+            <p>
+              Enforces byte, nesting-depth, and JSON token caps before parsing.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-ochre">inku-onpu-wasm</span>
+            <h3>Browser WASM boundary</h3>
+            <p>
+              A hand-written C ABI (<code>onpu_alloc</code>, <code>onpu_synth_new</code>, <code>onpu_synth_render</code>, <code>onpu_steady_cycle_wav</code>) without <code>wasm-bindgen</code>.
+            </p>
+            <p>
+              Keeps all raw-pointer <code>unsafe</code> code confined to this single thin adapter crate.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 5: Five stages of Onpu
+           =================================================================== -->
+      <section id="compose-synth">
+        <h2><span class="sec-num">05</span>How visual structure becomes sound — Five stages</h2>
+        <p>
+          Rather than assigning a stock soundtrack to a picture, Onpu maps each visual shape, surface, spatial relation, and ground into musical form.
+        </p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 820 156" role="img" aria-label="Five stages of Onpu from material extraction to procedural synthesis">
+            <defs>
+              <marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--accent-moss)" />
+              </marker>
+            </defs>
+
+            <!-- Step 1 -->
+            <rect x="10" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="24" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 1</text>
+            <text x="24" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Read material</text>
+            <text x="24" y="80" font-size="10" fill="var(--ink-muted)">Score, geometry, chunks</text>
+            <text x="24" y="96" font-size="10" fill="var(--ink-muted)">Lightness, chroma, edge</text>
+            <text x="24" y="114" font-size="9.5" fill="var(--ink-faint)">material / chunks</text>
+
+            <!-- Step 2 -->
+            <rect x="174" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="188" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 2</text>
+            <text x="188" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Scale &amp; harmony</text>
+            <text x="188" y="80" font-size="10" fill="var(--ink-muted)">Harmonic pull (0 to 1)</text>
+            <text x="188" y="96" font-size="10" fill="var(--ink-muted)">67 world scales</text>
+            <text x="188" y="114" font-size="9.5" fill="var(--ink-faint)">harmony / scales</text>
+
+            <!-- Step 3 -->
+            <rect x="338" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="352" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 3</text>
+            <text x="352" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Figures &amp; craft</text>
+            <text x="352" y="80" font-size="10" fill="var(--ink-muted)">Shape → figure · 10 rels</text>
+            <text x="352" y="96" font-size="10" fill="var(--ink-muted)">Phase · build · sequence</text>
+            <text x="352" y="114" font-size="9.5" fill="var(--ink-faint)">rules / techniques</text>
+
+            <!-- Step 4 -->
+            <rect x="502" y="18" width="146" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)" />
+            <text x="516" y="40" font-size="10" font-weight="700" fill="var(--accent-moss)">STAGE 4</text>
+            <text x="516" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Lead &amp; space</text>
+            <text x="516" y="80" font-size="10" fill="var(--ink-muted)">1 lead voice + voice caps</text>
+            <text x="516" y="96" font-size="10" fill="var(--ink-muted)">Pan · ground · nature</text>
+            <text x="516" y="114" font-size="9.5" fill="var(--ink-faint)">focus / select / form</text>
+
+            <!-- Step 5 -->
+            <rect x="666" y="18" width="144" height="118" rx="8" fill="var(--bg-elevated)" stroke="var(--accent-indigo)" stroke-width="1.4" />
+            <text x="680" y="40" font-size="10" font-weight="700" fill="var(--accent-indigo)">STAGE 5</text>
+            <text x="680" y="60" font-size="11.5" font-weight="700" fill="var(--ink)">Synthesize</text>
+            <text x="680" y="80" font-size="10" fill="var(--ink-muted)">10 methods · 2.0s reverb</text>
+            <text x="680" y="96" font-size="10" fill="var(--ink-muted)">−28 dBFS · 48 kHz out</text>
+            <text x="680" y="114" font-size="9.5" fill="var(--ink-faint)">synth / dsp / wav</text>
+
+            <!-- Arrows -->
+            <path d="M 156 77 L 172 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+            <path d="M 320 77 L 336 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+            <path d="M 484 77 L 500 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+            <path d="M 648 77 L 664 77" fill="none" stroke="var(--accent-moss)" stroke-width="1.5" marker-end="url(#arr-m)" />
+          </svg>
+          <figcaption>
+            <strong>Figure 4. Five stages from visual material to stereo audio.</strong>
+            Every musical choice follows deterministic rules, balancing lead clarity, polyphony limits, stereo spread, and steady loudness.
+          </figcaption>
+        </figure>
+
+        <ul>
+          <li>
+            <strong>Shapes and relations become musical figures</strong> —
+            Circles become reciprocating figures, ellipses pair two different cycle lengths, polygons count rhythms by their sides,
+            lines sustain or glide, arcs trace arched melodies, free lines form question-and-answer phrases, points sound by position, and cloudforms scatter soft grain clouds.
+            Ten spatial relations, mirror pairs, and DDL title chunks shape how voices interact, enter, and exit together.
+          </li>
+          <li>
+            <strong>Continuous harmony vs. modality across 67 world scales</strong> —
+            From the work's lightness, chroma, mark count, and line sharpness, Onpu computes a harmonic pull between 0 and 1.
+            Works at 0.5 or above adopt chordal scales (such as major, minor, or Mixolydian) and clean harmonic progressions;
+            works below 0.5 stay on the modal, dissonant side. Three compositional techniques—phase loops, additive build, and sequenced scales—are weighted from the work's material.
+          </li>
+          <li>
+            <strong>Clarity through lead focus, voice caps, and stereo panning</strong> —
+            Each work selects one lead melody placed center-stage (+5 dB with drier reverb).
+            Simultaneous voices are capped at 6 melodic and 4 sustained parts, panned up to ±0.85 from each mark's horizontal position.
+          </li>
+          <li>
+            <strong>Ten procedural synthesis methods, nature layers, and Gagaku Shō</strong> —
+            Timbres are built via additive, subtractive, FM (including bell-transient FM electric piano), plucked string, sawari (Japanese and Hindustani sympathetic buzz), resonator, formant (vowel-shifting solo and choir), filtered noise (no white noise), membrane, and Shepard synthesis.
+            Ground drones, Shepard glides, Gagaku Shō clusters, and four procedural nature beds (wind, stream, great river, and breaking ocean waves) sit beneath, normalized to roughly −28 dBFS RMS.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 6: Safety, limits & replay
+           =================================================================== -->
+      <section id="safety-repro">
+        <h2><span class="sec-num">06</span>Safety, resource limits, and reproducibility</h2>
+
+        <div class="card-grid-2">
+          <div class="card">
+            <span class="card-tag tag-vermilion">Input caps &amp; concurrency</span>
+            <h3>Guarding both server and device</h3>
+            <p>
+              Before reading a work, the server rejects DDL over 100,000 characters or Scores over 16 MiB (<code>422 onpu_unavailable</code>).
+              Inside Rust, the composer also checks JSON nesting depth (max 64) and token count (max 2 million) before deserializing.
+            </p>
+            <p>
+              Server concurrency is capped at <strong>1 job per user and 4 across the server</strong>; excess requests receive an immediate <code>429 onpu_busy</code> (<code>Retry-After: 1</code>) and every response carries <code>Cache-Control: no-store</code>.
+            </p>
+          </div>
+          <div class="card">
+            <span class="card-tag tag-indigo">Versioning &amp; determinism</span>
+            <h3>Same version, identical sound</h3>
+            <p>
+              Every Onpu JSON records its <code>engine_version</code> (currently <code>2</code>) along with the SHA-256 digests of its embedded tables.
+              Synthesizers and clients refuse to play an Onpu whose engine version differs from their own.
+            </p>
+            <p>
+              With the same work and the same core version, every device produces the exact same Onpu and waveform; advancing either the Render engine or the Onpu engine may evolve the sound.
+            </p>
+          </div>
+        </div>
+
+        <div class="callout moss">
+          <p class="callout-title">Looping 24-bit WAV export</p>
+          <p>
+            From the Web export menu, users can download one full cycle as a <strong>48 kHz, 24-bit stereo PCM WAV</strong> file
+            computed inside the browser Worker. The file embeds a forward loop from the first frame to the last in its <code>smpl</code> chunk so loop-aware players and samplers repeat it seamlessly.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 7: Architecture baseline
+           =================================================================== -->
+      <section id="reference-table">
+        <h2><span class="sec-num">07</span>Current architecture baseline</h2>
+        <p>
+          This overview is maintained alongside Onpu core updates. The tables below record the current baseline and canonical sources.
+        </p>
+
+        <!-- UPDATE-POINT: version-table -->
+        <h3>Version snapshot (as of 2026-12-13)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Current value</th>
+                <th>Canonical source</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Application</td>
+                <td><code>v2.15.589</code> / Build <code>1667</code></td>
+                <td><code>web/APP_VERSION</code>, <code>web/BUILD_NUMBER</code></td>
+              </tr>
+              <tr>
+                <td>Onpu engine</td>
+                <td><code>2</code></td>
+                <td><code>core/crates/inku-onpu/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>Onpu schema</td>
+                <td><code>inku.onpu.v1</code> (integer-only JSON)</td>
+                <td><code>core/crates/inku-onpu/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>Synthesis sample rate</td>
+                <td><code>48,000 Hz</code> (stereo · 24-bit WAV)</td>
+                <td><code>core/crates/inku-onpu/src/types.rs</code></td>
+              </tr>
+              <tr>
+                <td>Referenced Render engine</td>
+                <td>Render engine <code>108</code> (<code>geometry-export</code>)</td>
+                <td><code>core/crates/inku-render/src/lib.rs</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- UPDATE-POINT: crate-table -->
+        <h3>Onpu crates and client bindings</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Crate / module</th>
+                <th>Layer</th>
+                <th>Primary responsibility</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>inku-onpu</code></td>
+                <td>Host-independent</td>
+                <td><code>inku.onpu.v1</code> integer types, <code>DetFloat32</code>, 10-method procedural <code>Synth</code>, loudness normalization, 24-bit loop WAV encoder</td>
+              </tr>
+              <tr>
+                <td><code>inku-onpu-compose</code></td>
+                <td>Host-independent</td>
+                <td>Saved-work material extraction, 67-scale harmony, 3 techniques, relations, voice selection, and input budget guards</td>
+              </tr>
+              <tr>
+                <td><code>inku-onpu-wasm</code></td>
+                <td>Web boundary</td>
+                <td>Hand-written C ABI for <code>wasm32-unknown-unknown</code> browser Worker playback and WAV export</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-python</code> / <code>api_core/onpu.py</code></td>
+                <td>Server binding</td>
+                <td><code>GET /api/history/{id}/onpu</code> endpoint (Onpu JSON composition, concurrency caps, input limits)</td>
+              </tr>
+              <tr>
+                <td><code>inku-render-android</code> / <code>OnpuPlayer.kt</code></td>
+                <td>Android binding</td>
+                <td>On-device composition, synthesis, and playback via JNI</td>
+              </tr>
+              <tr>
+                <td><code>inku-pipeline-uniffi</code> / <code>OnpuPlayer.swift</code></td>
+                <td>Apple binding</td>
+                <td>On-device composition, synthesis, and playback on macOS / iPadOS / iOS via UniFFI</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SECTION 8: Mini glossary
+           =================================================================== -->
+      <section id="glossary">
+        <h2><span class="sec-num">08</span>Mini glossary</h2>
+        <div class="glossary">
+          <div class="glossary-item">
+            <div class="glossary-term">Onpu <span class="glossary-ja">音譜</span></div>
+            <p class="glossary-desc">The integer-only sound score (<code>inku.onpu.v1</code>) built deterministically from a saved work's Score, geometry, and DDL.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Procedural synthesis <span class="glossary-ja">手続き合成</span></div>
+            <p class="glossary-desc">Computing audio waveforms directly from mathematical and physical models (10 methods) with zero recorded samples.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Harmony &amp; 67 scales <span class="glossary-ja">和声度と 67 旋法</span></div>
+            <p class="glossary-desc">A 0–1 harmonic pull derived from lightness, chroma, and edge sharpness, selecting among 67 world scales.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Three techniques <span class="glossary-ja">3 つの作曲技法</span></div>
+            <p class="glossary-desc">Phase loops, additive build, and sequenced scales, weighted automatically from the work's visual material.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Sawari <span class="glossary-ja">さわり</span></div>
+            <p class="glossary-desc">Sympathetic string buzz inspired by Japanese and Hindustani traditions, applied when a plucked lead voice is struck strongly.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">Ground &amp; nature layers <span class="glossary-ja">地の自然音とドローン</span></div>
+            <p class="glossary-desc">Procedural wind, stream, great river, or ocean wave beds paired with ground drones, Shepard glides, and Gagaku Shō.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">24-bit loop WAV <span class="glossary-ja">smpl ループ WAV</span></div>
+            <p class="glossary-desc">A 48 kHz / 24-bit stereo WAV exported from the Web app with a full-cycle forward loop recorded in its <code>smpl</code> chunk.</p>
+          </div>
+          <div class="glossary-item">
+            <div class="glossary-term">WASM synthesizer <span class="glossary-ja">WASM 合成器</span></div>
+            <p class="glossary-desc">The <code>inku-onpu-wasm</code> WebAssembly module that runs the exact Rust synthesizer inside a browser Web Worker.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>inku Onpu core — Architecture overview (English edition)</span>
+        <span>Zero external dependencies · Offline &amp; print-ready · <a href="draw-core-overview.html" style="color: inherit;">Render core</a> · <a href="onpu-core-overview.ja.html" style="color: inherit;">日本語（正本）</a></span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("theme-toggle");
+      const storageKey = "inku-doc-theme";
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        if (btn) {
+          btn.textContent = theme === "dark" ? "Light view" : "Dark view";
+        }
+      }
+
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved === "dark" || saved === "light") {
+          applyTheme(saved);
+        }
+      } catch (_) {}
+
+      if (btn) {
+        btn.addEventListener("click", function () {
+          const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          applyTheme(next);
+          try { localStorage.setItem(storageKey, next); } catch (_) {}
+        });
+      }
+
+      const links = Array.from(document.querySelectorAll(".toc a"));
+      const sections = links
+        .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+        .filter(Boolean);
+
+      if ("IntersectionObserver" in window && sections.length > 0) {
+        const observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                const id = "#" + entry.target.id;
+                links.forEach(function (a) {
+                  a.classList.toggle("active", a.getAttribute("href") === id);
+                });
+              }
+            });
+          },
+          { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
+        );
+        sections.forEach(function (sec) { observer.observe(sec); });
+      }
+    })();
+  </script>
+</body>
+</html>

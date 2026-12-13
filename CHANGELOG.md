@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Updated the Onpu engine from 8 to 9. Creature calls are added after the other layers are settled, preserving their notes, voices, windows, pan, and send. Calls are omitted if their window would exceed the concurrent-layer limit.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

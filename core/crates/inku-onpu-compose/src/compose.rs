@@ -609,19 +609,6 @@ pub fn onpu_from_material(
             }
         }
     }
-    if let Some(presence) = &material.presence
-        && presence.kind == "creature_like"
-        && let Some(Some(voice)) = mapping.presence_voice.get(&presence.kind)
-        && let Some((instruction, base)) = bases.first()
-        && let Some(&(part, _)) = own_parts
-            .iter()
-            .find(|(_, index)| *index == instruction.index)
-    {
-        let pattern = build::creature(&context, instruction, base, voice);
-        if !pattern.notes.is_empty() {
-            parts[part].push(expand(&context, Some(instruction), &pattern));
-        }
-    }
     parts.append(&mut surfaces);
 
     // The three techniques (PLAN §7, §6.5 S2c): each rule's layers are one
@@ -1391,6 +1378,37 @@ pub fn onpu_from_material(
                 (i32::from(gain) + shift + i32::from(layer.gain_cdb)).clamp(-12_000, 0) as i16;
         }
         layer.pan_milli = pans[id];
+    }
+    // An optional call uses the finished arrangement. It cannot move a window,
+    // displace another voice or contribute to the existing layers' gains.
+    if all.len() < MAX_LAYERS
+        && let Some(presence) = &material.presence
+        && presence.kind == "creature_like"
+        && let Some(Some(voice)) = mapping.presence_voice.get(&presence.kind)
+        && let Some((instruction, base)) = bases.first()
+        && let Some((_, window)) = own_windows
+            .iter()
+            .find(|(index, _)| *index == instruction.index)
+        && let Some(pan) = focus::ornament_pan(&all, *window, length)
+    {
+        let pattern = build::creature(&context, instruction, base, voice);
+        let mut layer = expand(&context, Some(instruction), &pattern);
+        let [enter, leave] = *window;
+        layer
+            .events
+            .retain(|event| enter <= event.at && event.at < leave);
+        if !layer.events.is_empty()
+            && all.iter().map(|layer| layer.events.len()).sum::<usize>() + layer.events.len()
+                <= MAX_EVENTS
+        {
+            layer.id = all.len() as u16;
+            layer.window = *window;
+            layer.window_fade_samples = u64::from(fade).min((leave - enter) / 5) as u32;
+            layer.gain_cdb = (i32::from(gain) + OTHER_CUT_CDB).clamp(-12_000, 0) as i16;
+            layer.pan_milli = pan;
+            layer.send_milli = 900;
+            all.push(layer);
+        }
     }
     let material_digest =
         material_digest(material).map_err(|error| ComposeError::internal(error.to_string()))?;

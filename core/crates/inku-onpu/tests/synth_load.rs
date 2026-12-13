@@ -19,7 +19,7 @@ fn the_synthesizer_refuses_another_schema_engine_or_voices_table() {
     assert_eq!(code(|_| {}), None);
     assert_eq!(code(|o| o.schema = "inku.onpu.v0".into()), Some("schema"));
     assert_eq!(code(|o| o.engine_version += 1), Some("engine_version"));
-    assert_eq!(code(|o| o.engine_version = 7), Some("engine_version"));
+    assert_eq!(code(|o| o.engine_version = 8), Some("engine_version"));
     assert_eq!(code(|o| o.engine_version = 6), Some("engine_version"));
     assert_eq!(code(|o| o.engine_version = 5), Some("engine_version"));
     assert_eq!(code(|o| o.engine_version = 4), Some("engine_version"));

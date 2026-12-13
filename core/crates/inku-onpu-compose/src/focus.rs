@@ -144,6 +144,54 @@ fn covers(window: [u64; 2], position: u64, length: u64) -> bool {
     (position + length - window[0]) % length < span(window, length)
 }
 
+/// Place an optional melodic ornament only where the existing arrangement
+/// has room throughout its window. Pick the side farthest from nearby layers.
+pub(crate) fn ornament_pan(layers: &[Layer], window: [u64; 2], length: u64) -> Option<i16> {
+    let nearby: Vec<_> = layers
+        .iter()
+        .filter(|layer| {
+            layer.role != LayerRole::Rest
+                && (covers(window, layer.window[0], length)
+                    || covers(layer.window, window[0], length))
+        })
+        .collect();
+    let melodic: Vec<_> = nearby
+        .iter()
+        .copied()
+        .filter(|layer| counted(layer) && !held_layer(layer))
+        .collect();
+    // Counts can rise only at a window opening.
+    let openings = std::iter::once(window[0]).chain(
+        melodic
+            .iter()
+            .map(|layer| layer.window[0])
+            .filter(|&start| covers(window, start, length)),
+    );
+    for at in openings {
+        if melodic
+            .iter()
+            .filter(|layer| covers(layer.window, at, length))
+            .count()
+            >= MELODIC_AT_ONCE
+        {
+            return None;
+        }
+    }
+    let side = (PAN_REACH * 1000.0) as i16;
+    let clearance = |pan: i16| {
+        nearby
+            .iter()
+            .map(|layer| pan.abs_diff(layer.pan_milli))
+            .min()
+            .unwrap_or(u16::MAX)
+    };
+    Some(if clearance(-side) > clearance(side) {
+        -side
+    } else {
+        side
+    })
+}
+
 /// The loop position of a layer's first onset in its window (from the
 /// loop's start), `None` without one.
 fn first_onset(layer: &Layer, length: u64) -> Option<u64> {
@@ -502,4 +550,27 @@ pub fn lift_main(context: &RuleContext, layers: &mut [Layer], main: usize) -> f6
         }
     }
     factor
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ornament_respects_later_openings_and_uses_the_free_side() {
+        let score: inku_onpu::Onpu = serde_json::from_str(include_str!(
+            "../../inku-onpu/tests/fixtures/onpu/example.json"
+        ))
+        .unwrap();
+        let mut melodic = score.layers[1].clone();
+        melodic.window = [10, 30];
+        melodic.pan_milli = 600;
+        let mut layers = vec![melodic.clone(); MELODIC_AT_ONCE - 1];
+        melodic.window = [20, 25];
+        layers.push(melodic);
+
+        assert_eq!(ornament_pan(&layers, [15, 20], 100), Some(-850));
+        assert_eq!(ornament_pan(&layers, [15, 23], 100), None);
+        assert_eq!(ornament_pan(&layers, [25, 35], 100), Some(-850));
+    }
 }

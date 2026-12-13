@@ -2,62 +2,62 @@
  {
   "name": "w01",
   "frames": 96000,
-  "sha256": "ff654195840ee62f5677694642b2ed9aefaee4a706b3506001c9d26c9e233ff1"
+  "sha256": "c4f4fcb4a8e77c092ec84d774bc05a7d3c7ba255cea72702c0cbc3751fa9eccb"
  },
  {
   "name": "w02",
   "frames": 96000,
-  "sha256": "42f20d177c339486a2837e7f92f76dd04bebdb753efac68aee584d806ce6571a"
+  "sha256": "b842600a0b8f4744ad24fa775f14ad1b18a627a4515360435ac16c992994dcda"
  },
  {
   "name": "w03",
   "frames": 96000,
-  "sha256": "c4a2b6db80de54e7fa99e4374a6700f79917519bf35df7cd0fea4cbaadf0acd0"
+  "sha256": "038735afcebc1fb13d02127d8fa994ed1342db379c689b22775ea3e9804b24df"
  },
  {
   "name": "w04",
   "frames": 96000,
-  "sha256": "86cab867aa3328095d9169551a2c0474a43aad1cac15f3902ee9ab73a5975765"
+  "sha256": "7d0c06010595d059fa5b221f5d727636aca5c38a97bb74d0e7849c125ed57177"
  },
  {
   "name": "w05",
   "frames": 96000,
-  "sha256": "d47b5e36cee22d49d9696c969b83dcc91832e8f229bd7ef16d6c171467cad56a"
+  "sha256": "93afc8074fd08e62e5046609ecb99598ed14e24156dfc3bbc0241c4b73beebd0"
  },
  {
   "name": "w06",
   "frames": 96000,
-  "sha256": "8f392b3926225841140665e11e0997d8b8e69f206baac653d8b2956137441e47"
+  "sha256": "bcbbb8a61a04128b8a9c7bdaaac65a0f4bc0060311d343a0d0c4c238fc153742"
  },
  {
   "name": "w07",
   "frames": 96000,
-  "sha256": "e43c617e5dc9a9fcb9ca9110fed01e0aed2389585e994c3b7f039ee81c7b0275"
+  "sha256": "e2ef34857b39ca1361e4d3388eef19086309bc3849a4c3173f894004c3b9d82a"
  },
  {
   "name": "w08",
   "frames": 96000,
-  "sha256": "32ad477a2b3441452c09088fd91f3057c340b37d9e7018750b2ba3092eb7800d"
+  "sha256": "fabd97f1a8ad1725cb2ace65a26eee2208221364d13142b56964a0a5564e499e"
  },
  {
   "name": "w09",
   "frames": 96000,
-  "sha256": "577f6e34a326dc2f598dd6a806b9051c36f7a468c49e4d31efb3652440e7dca2"
+  "sha256": "8dae88d82db7d835c73642864e52f7dcbbef19156f6fa8ec61a0c44e86d02e1f"
  },
  {
   "name": "w10",
   "frames": 96000,
-  "sha256": "554bdd908ddfe698ee80aa76a05ad61903d2bcfea7cf7fe50d4d0ce3aa6a9790"
+  "sha256": "59b9b8342e7d2ecdef38caf15ab2155143d0ce32616ba6f1a5bab992668074c0"
  },
  {
   "name": "w11",
   "frames": 96000,
-  "sha256": "64fe00c6a3f7f4556a300686303c554169711854311c1426f7bb75a7a3e1c6b9"
+  "sha256": "0c4de70102629400f9677e95b9e54ef587200f06cdf0d20f419eff1e17e8dca1"
  },
  {
   "name": "w12",
   "frames": 96000,
-  "sha256": "8e7e2de609837d2a619bf75dee98a7e9fb6f0f05aca51a5eebc70f435e4c669b"
+  "sha256": "5f7c85aea46ef9f3b6bd04f5aa850ddfbff24d63cc65eba19a60de28ffff21d2"
  },
  {
   "name": "seam_sustain",

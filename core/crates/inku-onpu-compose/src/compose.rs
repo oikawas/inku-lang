@@ -1032,8 +1032,13 @@ pub fn onpu_from_material(
             },
         ),
     });
-    if let Some(index) = main {
-        layers[index].send_milli = MAIN_SEND_MILLI;
+    // The cap still refers to the original layer indices here.
+    for (index, layer) in layers.iter_mut().enumerate() {
+        if Some(index) == main {
+            layer.send_milli = MAIN_SEND_MILLI;
+        } else if !capped.back.contains(&index) && layer.send_milli == 1000 {
+            layer.send_milli = 900;
+        }
     }
     let mut kept_index = 0;
     layers.retain(|_| {
@@ -1238,8 +1243,22 @@ pub fn onpu_from_material(
         .map(|layer| layer_place(layer, material))
         .collect();
     let pans = focus::pans(&places, &is_main);
+    let long_fade = (4 * bar_samples).min(8 * u64::from(inku_onpu::SAMPLE_RATE));
     for (id, layer) in all.iter_mut().enumerate() {
         layer.id = id as u16;
+        let [enter, leave] = layer.window;
+        let voice = layer.voice_id.as_str();
+        let span = leave.saturating_sub(enter);
+        // Resolve the final voice and window after the cap and voice swaps.
+        if enter > 0
+            && (voice == "sho"
+                || ["pad.", "strings.", "formant.choir", "shepard."]
+                    .iter()
+                    .any(|prefix| voice.starts_with(prefix)))
+        {
+            layer.window_fade_samples = long_fade as u32;
+        }
+        layer.window_fade_samples = u64::from(layer.window_fade_samples).min(span / 5) as u32;
         if layer.origin.rule != "ground.tooth" && layer.origin.rule != "ground.nature" {
             let shift = if is_main[id] {
                 MAIN_LIFT_CDB

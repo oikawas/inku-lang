@@ -247,15 +247,23 @@ pub fn swell(kind: &str, peak_milli: u16, phase_weight: f64) -> Vec<SwellPoint> 
         vec![
             point(0, 550),
             point(100, 550),
+            point(380, 780),
+            point(530, 680),
             point(660, peak_milli),
-            point(780, 700),
-            point(900, 550),
+            point(840, 660),
+            point(960, 550),
             point(1000, 550),
         ]
     } else {
+        let rise = (200.0 * phase_weight).round() as u16;
+        let share = |percent| 700 + (rise * percent + 50) / 100;
         vec![
             point(0, 700),
-            point(500, 700 + (200.0 * phase_weight).round() as u16),
+            point(220, share(55)),
+            point(380, share(25)),
+            point(500, 700 + rise),
+            point(760, share(35)),
+            point(900, 700),
             point(1000, 700),
         ]
     }

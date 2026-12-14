@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The CLI now accepts `--placement words` for read and draw. It writes positions with their words. Direct drawing places edited or empty phrases, and explicit replacement creates a child work. Line deviations use short-side units and partial measurements no longer move whole objects.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

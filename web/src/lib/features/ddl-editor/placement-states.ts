@@ -1,3 +1,4 @@
+import type { CompletionRangeWork } from './completion-range-states';
 import type { LangPack } from '../../i18n/types';
 import type { ApiFetch } from '../../transport/api-fetch';
 
@@ -43,6 +44,12 @@ export function tagAction(label: string, t: LangPack): PlacementAction | undefin
 	if (label === t.placementOff) return 'refit';
 	if (label === t.placementReference) return 'again';
 }
+// A new editor has source but no saved work. Core still supplies its word and fold spans.
+export function placementStateBody(source: string, work: CompletionRangeWork | null, draft?: string | null) {
+	if (!source) return null;
+	return work ? { ...work, source, placement_draft: draft } : { source };
+}
+
 export async function placementRequest(fetch: ApiFetch, path: string, body: object, signal?: AbortSignal) {
 	const response = await fetch('/api/pipeline/' + path, {
 		method: 'POST',

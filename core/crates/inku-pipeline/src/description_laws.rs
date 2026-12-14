@@ -2444,6 +2444,30 @@ mod tests {
             }
             doc
         };
+        let mut conflicting = answer("B1", json!({"targets":[{"thing":1,"at":"point_ul"}]}));
+        for (offset, state) in [
+            (0.01999, MeasureState::Ok),
+            (0.02001, MeasureState::Fitted),
+            (0.14999, MeasureState::Fitted),
+            (0.15001, MeasureState::Far),
+        ] {
+            check(
+                &conflicting,
+                make(&[(1, &circle(0.381966 + offset, 0.381966, 0.05))]),
+                state,
+            );
+        }
+        conflicting.laws.insert(
+            "B3".into(),
+            json!({"targets":[{"thing":1,"at":"point_ul"}]}),
+        );
+        let mut disputed = make(&[(1, &circle(0.42, 0.42, 0.05))]);
+        let attempts = measure(&mut disputed, &conflicting, true);
+        assert_eq!(attempts.len(), 2);
+        assert_eq!(disputed.writers[&0].0, "B3");
+        let settled = disputed.lines.clone();
+        measure(&mut disputed, &conflicting, true);
+        assert_eq!(disputed.lines, settled);
         let empty = "「物」（）に、赤い円を1個置く。";
         for (law, goal) in [
             ("B1", 0.381966),
@@ -2499,6 +2523,10 @@ mod tests {
         let b7 = answer("B7", json!({"thing":1,"against":2}));
         for (size, state) in [
             (0.123607, MeasureState::Ok),
+            (0.12978, MeasureState::Ok),
+            (0.12980, MeasureState::Fitted),
+            (0.18540, MeasureState::Fitted),
+            (0.18542, MeasureState::Far),
             (0.14, MeasureState::Fitted),
             (0.04, MeasureState::Far),
         ] {
@@ -2531,7 +2559,17 @@ mod tests {
         check(&a, make(&[(1, scatter)]), MeasureState::Unmeasurable);
         let row = "画面の横0.06、縦0.58から横0.94、縦0.58まで、幅0.05、高さ0.3の回転0度の塗りの四角を18個並べる。";
         let mut doc = check(&a, make(&[(1, row)]), MeasureState::Ok);
-        doc.parsed[0].as_mut().unwrap().count = 1;
+        let mut c = crate::focused_flow::config().compiler;
+        c.operational_resource_budget.0.maximum.primitive_marks = 1;
+        let compiled = crate::core_boundary::compile_with_resources(
+            locked_document(row, ResolvedInstructionLanguage::Ja, &[]).unwrap(),
+            &[],
+            &c,
+        )
+        .unwrap();
+        doc.resolved_rows(row, &compiled);
+        assert_eq!(doc.parsed[0].as_ref().unwrap().count, 1);
+
         check(&a, doc, MeasureState::Unmeasurable);
     }
 }

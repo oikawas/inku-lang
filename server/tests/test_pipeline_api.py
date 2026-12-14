@@ -34,7 +34,7 @@ _fixture_config = runpy.run_path(
 @pytest.mark.parametrize(("kind", "expected"), [
     ("composition_form_change", True), ("model_comparison", True),
     ("description_edit", False), ("reinterpretation", False),
-    ("layout_change", False), (None, False),
+    ("layout_change", False), ("placement_change", False), ("ddl_edit", False), (None, False),
 ])
 def test_unchanged_description_rereading_uses_core_kind_policy(kind, expected):
     from inku_server.pipeline_api import _rereads
@@ -1315,3 +1315,15 @@ def test_an_unreadable_run_with_a_running_job_stays_and_a_full_pool_warns(caplog
         assert ("owner", "bad") not in service._runs
     finally:
         service.close()
+
+def test_placement_modes_and_reposition_are_distinct():
+    from pydantic import ValidationError
+    from inku_server.pipeline_api import RepositionBody
+
+    assert RunOptions().placement is None
+    assert RunOptions(placement="words", route="read_and_draw").placement == "words"
+    assert RepositionBody().indices == []
+    with pytest.raises(ValidationError):
+        RepositionBody(placement="words")
+    with pytest.raises(ValidationError):
+        RunOptions(placement="reposition")

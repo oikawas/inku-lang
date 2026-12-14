@@ -154,6 +154,13 @@ mod tests {
         )))
         .expect("JSON");
         assert_eq!(answer["schema"], COMPLETION_RANGE_STATES_SCHEMA_ID);
+        let quoted: Value = serde_json::from_slice(&completion_range_states_json(&request(
+            json!(source.replace("左上", "「左上」")),
+            record.clone(),
+        )))
+        .unwrap();
+        assert_eq!(quoted["ranges"].as_array().unwrap().len(), 1);
+        assert_eq!(quoted["ranges"][0]["state"], "numbers_changed");
         let ranges = answer["ranges"].as_array().expect("ranges");
         assert_eq!(ranges.len(), 2, "{answer}");
         for (range, words, state) in [

@@ -98,6 +98,8 @@ def test_the_cli_names_every_paint_field_or_excuses_it():
     assert len(fields) >= 32, f"PaintRequest のフィールドが {len(fields)} 件しか見えていない"
     assert len(sent) >= 20, f"_paint_payload の鍵が {len(sent)} 件しか読めていない"
 
+    assert "placement" in fields & sent
+    assert "indices" not in sent
     missing = sorted(fields - sent - set(EXCUSED))
     assert not missing, (
         f"PaintRequest {len(fields)} 件のうち {len(missing)} 件が CLI から送られず、"

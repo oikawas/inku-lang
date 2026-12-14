@@ -180,7 +180,14 @@ pub(crate) fn ack(state: &PipelineSnapshot) -> PipelineInput {
 
 use serde_json::Value;
 fn start(source: &str, selection: Option<Vec<usize>>, record: Option<Value>) -> PipelineSnapshot {
-    let mut c = config();
+    begin(config(), source, selection, record).snapshot
+}
+fn begin(
+    mut c: PipelineConfig,
+    source: &str,
+    selection: Option<Vec<usize>>,
+    record: Option<Value>,
+) -> StepOutput {
     c.reposition = selection;
     c.placement_reader = Some("script/model".into());
     let input = envelope(
@@ -201,7 +208,7 @@ fn start(source: &str, selection: Option<Vec<usize>>, record: Option<Value>) -> 
         },
     );
     let initial = run(None, &input).snapshot;
-    commit(&initial)
+    run(Some(&initial), &envelope(Some(&initial), ack(&initial)))
 }
 fn commit(s: &PipelineSnapshot) -> PipelineSnapshot {
     run(Some(s), &envelope(Some(s), ack(s))).snapshot
@@ -302,8 +309,9 @@ fn failed_requests_and_competing_commits_do_not_publish_positions() {
         let done = run(
             Some(&state),
             &envelope(Some(&state), PipelineInput::EffectResult { result: fail }),
-        )
-        .snapshot;
+        );
+        assert!(done.events.iter().any(|e| e.tag == "placement_fallback"));
+        let done = done.snapshot;
         assert_eq!(
             matches!(done.phase, PipelinePhase::Failed { .. }),
             selection.is_some()
@@ -351,6 +359,7 @@ fn retry_preserves_earlier_accepted_answers_and_checks_dependencies() {
         (format!("place one red circle.\n{source}"), false),
         (source.replacen("0.3", "0.4", 1), true),
     ] {
+        assert!(start(&src, None, Some(record.clone())).action.is_none());
         let req = json!({"source":src,"placement_record":record,"config":config()});
         let states: Value = serde_json::from_slice(
             &inku_pipeline::placement::placement_states_json(&serde_json::to_vec(&req).unwrap()),
@@ -451,4 +460,135 @@ fn degenerate_segments_and_marks_outside_the_paper_are_retried() {
         );
         assert_eq!(message(&retry)["placement_feedback"][0]["code"], reason);
     }
+}
+
+#[test]
+fn numbering_and_geometry_match_the_instructions() {
+    let mut c = config();
+    let mut host = serde_json::to_value(&c.compiler.host).unwrap();
+    host["canvas_format_id"] = json!("golden");
+    c.compiler.host = serde_json::from_value(host).unwrap();
+    let src = format!(
+        "Aspect ratio 809:500.\n\n\"Moon\"\nplace one red horizontal line with length 0.4 at horizontal 0.5, vertical 0.5.\n{SOURCE}\nplace one red circle.\nscatter ten small orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
+    );
+    let s = begin(c, &src, None, None).snapshot;
+    let m = message(&s);
+    let system = s.action.as_ref().unwrap().payload["prompt"]["system"]
+        .as_str()
+        .unwrap();
+    assert!(system.contains(
+        "one-based excluding title lines, canvas aspect ratio declarations and blank lines"
+    ));
+    assert_eq!(m["canvas"]["ratio"], "809:500");
+    let placed = m["placed"].as_array().unwrap();
+    assert_eq!(placed.len(), 2, "{m}");
+    assert_eq!(placed[0]["sentence"], 1);
+    let ends = &placed[0]["ends"];
+    assert!(
+        ((ends[1][0].as_f64().unwrap() - ends[0][0].as_f64().unwrap()).abs() - 0.4 * 500. / 809.)
+            .abs()
+            < 1e-6,
+        "{m}"
+    );
+    assert_eq!(placed[1]["sentence"], 4);
+    assert_eq!(placed[1].as_object().unwrap().len(), 3);
+    assert!(placed[1]["box"].is_array());
+    let done = commit(&answer(
+        &s,
+        json!({"id":1,"kind":"point","numbers":[0.2,0.3],"refs":[1]}),
+    ));
+    assert_eq!(
+        done.placement_record.unwrap()["placements"][0]["refs"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn multiple_targets_hide_coordinates_even_in_feedback() {
+    let run_pair = |n: &str| {
+        let src = format!("{}\n{}", SOURCE, SOURCE.replace("above", "below"))
+            .replace("()", &format!("(horizontal {n}, vertical {n})"));
+        let s = start(&src, Some(vec![]), None);
+        let retry = answers(&s, json!([]));
+        [message(&s), message(&retry)]
+    };
+    let pair = run_pair("0.213");
+    assert_eq!(pair, run_pair("0.687"));
+    for m in pair {
+        assert_eq!(m["targets"].as_array().unwrap().len(), 2);
+        assert!(
+            m.as_object().unwrap().keys().all(|k| matches!(
+                k.as_str(),
+                "canvas"
+                    | "instructions"
+                    | "language"
+                    | "targets"
+                    | "placed"
+                    | "placement_feedback"
+                    | "accepted"
+            )),
+            "{m}"
+        );
+        assert!(!m.to_string().contains("0.213"));
+    }
+}
+
+#[test]
+fn excluded_phrase_has_a_reason() {
+    let output = begin(
+        config(),
+        &format!(
+            "place one red circle.\n{}",
+            SOURCE.replace("one red circle", "500 red circles")
+        ),
+        None,
+        None,
+    );
+    assert!(
+        output.events.iter().any(|e| e.tag == "placement_skipped"
+            && e.payload["reason"] == "no_allowed_kind"
+            && e.payload["problems"]
+                .as_array()
+                .is_some_and(|problems| !problems.is_empty())
+            && e.payload["sentence"] == 2),
+        "{:?}",
+        output.events
+    );
+}
+
+#[test]
+fn free_line_target_is_absent_from_placed() {
+    let ask = |n: &str| {
+        let src = format!(
+            r#"draw one black free line on "road" (from horizontal {n}, vertical 0.2 to horizontal 0.8, vertical 0.7)."#
+        );
+        message(&start(&src, Some(vec![]), None))
+    };
+    let m = ask("0.234");
+    assert_eq!(m["placed"], json!([]));
+    assert_eq!(m, ask("0.345"));
+}
+#[test]
+fn quoted_range_uses_placement_without_completion_approval() {
+    let source = r#"place one red circle in "shade" (horizontal 0 to 1, vertical 0 to 1)."#;
+    let s = start(source, Some(vec![]), None);
+    let done = commit(&answer(
+        &s,
+        json!({"id":1,"kind":"range","numbers":[0.1,0.9,0.1,0.9],"refs":[]}),
+    ));
+    let src = done.document.unwrap().source.replace("shade", "moon");
+    let changed = start(&src, None, done.placement_record);
+    assert_eq!(message(&changed)["targets"][0]["words"], "moon");
+    let accepted = answer(
+        &changed,
+        json!({"id":1,"kind":"point","numbers":[0.3,0.4],"refs":[]}),
+    );
+    assert_eq!(
+        accepted.action.as_ref().unwrap().tag,
+        "commit_visible_normalized_ddl"
+    );
+    assert!(commit(&accepted).action.is_none());
 }

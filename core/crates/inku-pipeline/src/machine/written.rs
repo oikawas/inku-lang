@@ -496,33 +496,16 @@ impl PipelineSnapshot {
             false,
         );
         let source = joined(&current);
-        if fit_kept
-            && !writers.is_empty()
-            && let Some(record) = self.placement_record.as_mut()
-        {
-            let mut slot = 0;
-            for (i, item) in sentences.iter().enumerate() {
-                for _ in inku_ddl::numeric_range::placement_phrase::phrases(&item.text, language)
-                    .filter(|p| p.body.start_byte != p.body.end_byte)
-                {
-                    if let Some((law, thing)) = writers.get(&i)
-                        && let Some(new) = current.iter().find(|line| {
-                            line.thing == item.thing && line.text == fitted_lines[i].text
-                        })
-                        && let Some(doc) = crate::description_laws::locked_document(
-                            &new.text,
-                            language,
-                            &self.config.definitions,
-                        )
-                        && let Some(p) = inku_ddl::placement_record::written(&doc).first()
-                        && let Some(row) = record["placements"].get_mut(slot)
-                    {
-                        *row = json!({"kind":p.kind,"words":p.words,"numbers":p.numbers,"sentence":p.sentence,"by":"law","law":law,"thing":thing});
-                    }
-                    slot += 1;
-                }
-            }
-        }
+        record_law_writers(
+            self.placement_record.as_mut(),
+            fit_kept,
+            &writers,
+            &sentences,
+            &fitted_lines,
+            &current,
+            language,
+            &self.config.definitions,
+        );
         let composition = self.composition_mut()?;
         composition.measures.push(super::CompositionMeasures {
             stage,
@@ -992,5 +975,74 @@ impl PipelineSnapshot {
                 ) => ImageReviewError::Svg(error),
                 _ => ImageReviewError::Protocol(ProtocolError::SemanticViolation),
             })
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_law_writers(
+    record: Option<&mut serde_json::Value>,
+    fit_kept: bool,
+    writers: &std::collections::BTreeMap<usize, (String, u64)>,
+    sentences: &[ThingSentence],
+    fitted_lines: &[ThingSentence],
+    current: &[ThingSentence],
+    language: inku_ddl::ResolvedInstructionLanguage,
+    definitions: &[inku_ddl::MacroDefinition],
+) {
+    if fit_kept
+        && !writers.is_empty()
+        && let Some(record) = record
+    {
+        let mut slot = 0;
+        for (i, item) in sentences.iter().enumerate() {
+            for _ in inku_ddl::numeric_range::placement_phrase::phrases(&item.text, language)
+                .filter(|p| p.body.start_byte != p.body.end_byte)
+            {
+                if let Some((law, thing)) = writers.get(&i)
+                    && let Some(new) = current
+                        .iter()
+                        .find(|line| line.thing == item.thing && line.text == fitted_lines[i].text)
+                    && let Some(doc) =
+                        crate::description_laws::locked_document(&new.text, language, definitions)
+                    && let Some(p) = inku_ddl::placement_record::written(&doc).first()
+                    && let Some(row) = record["placements"].get_mut(slot)
+                {
+                    *row = json!({"kind":p.kind,"words":p.words,"numbers":p.numbers,"sentence":p.sentence,"by":"law","law":law,"thing":thing});
+                }
+                slot += 1;
+            }
+        }
+    }
+}
+
+#[test]
+fn placement_discarded_fit_never_takes_credit() {
+    let input = [ThingSentence {
+        thing: 1,
+        text: "「左」（横0.4、縦0.4）に、赤い円を1個置く。".into(),
+    }];
+    let fitted = [ThingSentence {
+        thing: 1,
+        text: input[0].text.replace("0.4", "0.381966"),
+    }];
+    let mut record =
+        json!({"placements":[{"by":"placer","stage":"write","numbers":["0.4","0.4"]}]});
+    let old = record.clone();
+    for kept in [false, true] {
+        record_law_writers(
+            Some(&mut record),
+            kept,
+            &[(0, ("B1".into(), 1))].into(),
+            &input,
+            &fitted,
+            &fitted,
+            inku_ddl::ResolvedInstructionLanguage::Ja,
+            &[],
+        );
+        if kept {
+            assert_eq!(record["placements"][0]["by"], "law");
+        } else {
+            assert_eq!(record, old);
+        }
     }
 }

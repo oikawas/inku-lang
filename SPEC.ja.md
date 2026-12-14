@@ -1752,7 +1752,7 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 
 結んだ文を更新し、余った既知の記録は落とす。対応なしは `unrecorded`。数字の変更と記録なしは現状の数字で描く。`placed` で法則の記録なら `law_fitted`、参照先の数字が変われば `reference_moved` を重ねる。`placement_rewrite`（`inku.placement-rewrite.v1`）は句番号を受け、`move` は数字だけを直し不正なら `invalid_request`、`bind` は今の組を `by: author` として `placed` に戻す。host は保存・送信・表示・操作を担い、字句と照合と座標計算を複製しない。
 
-法則の記録は記号 `law` と物の番号 `thing` を持つ。線のずれは両端の移動距離を短辺の単位で測った大きい方とする。カードの元の文は数字で頼み、句を含む場合は展開せず元の文を残す。配色は句をそのまま戻せない変更を採らない。派生の `copies_composition_record` は親の構図と法則の答えを写し、記述の再読を始めない。参照の文が見つからない場合も `reference_moved` を付け、数字だけで結び直さない。新しい補完の `reader` は補完に使ったモデルとし、以前の書き手の欄を引き継がない。
+法則の記録は記号 `law` と物の番号 `thing` を持つ。線のずれは両端の移動距離を短辺の単位で測った大きい方とする。カードの元の文は数字で頼み、句を含む場合は展開せず元の文を残す。配色は句をそのまま戻せない変更を採らない。派生の `copies_composition_record` は親の構図と法則の答えを写し、記述の再読を始めない。写しは保存用で、履歴では子自身の構図にも継承元にも数えない。指示書の編集と置き直しで表示の継承は止まる。置き手の文番号は題の行、画面比の宣言、空行を除き 1 から数える。参照の文が見つからない場合も `reference_moved` を付け、数字だけで結び直さない。新しい補完の `reader` は補完に使ったモデルとし、以前の書き手の欄を引き継がない。
 
 **置き手。** `inku.placement-prompt.v1` は構造化出力を使い、描画モデルと書く回の温度で送る。予算は `placement_retry`、無ければ `stage1_retry`。段は `placement`。effect `place_words` の結果は `words_placed`、出来事は `words_placed`・`placement_fallback`・`placement_skipped`。直接DDLで自動送信するのは置ける形のある `words_changed` と `unplaced` だけ。明示の置き直しは状態を問わない。対象なしなら送らない。`place_words` は紙の比、全文（対象の括弧を番号で伏せる）、原文順の対象とcoreの `allowed_placement_kinds`、確定した他の文の形 `placed` を一度に渡す。対象由来の形、記述、読み、構図と法則、Score、画を渡さない。単体は箱・中心・角度と円の半径、線・弧・自由線は端、群と単体の範囲は箱だけ。数のない文は除く。`box`・`center`・`ends` は画面の各軸に対する割合、`radius` は短辺に対する割合、`angle` は時計回りの度とし、頼む文に単位を書く。
 

@@ -726,12 +726,25 @@ impl PipelineSnapshot {
         let Some((document, compiled)) = self.laws_document(source) else {
             return self.colors_fallback(json!({"failure": "compile"}), events);
         };
+        let retained = chosen
+            .print
+            .changed
+            .iter()
+            .map(|&k| chosen.print.from[k])
+            .filter(|&layer| {
+                !changes
+                    .iter()
+                    .any(|change| change.line == Some(plan.lines[layer]))
+            })
+            .collect::<std::collections::BTreeSet<_>>();
         // The written DDL keeps the sentences left out: its drawn layers are
         // numbered as the colors numbered them.
-        if compiled
-            .score()
-            .is_none_or(|score| !chosen.compiled_as_chosen(&drawn_layers(score).0))
-            || super::shortfalls(&compiled) > before
+        if compiled.score().is_none_or(|score| {
+            !chosen.compiled_with_retained(
+                &drawn_layers(score).0,
+                (!retained.is_empty()).then_some((&context, &retained)),
+            )
+        }) || super::shortfalls(&compiled) > before
         {
             return self.colors_fallback(json!({"failure": "compile"}), events);
         }
@@ -3926,6 +3939,17 @@ mod tests {
         assert_eq!(tag(&next), "write_description_ddl");
         let done = write(&next, empty).snapshot;
         assert!(committed_source(&done).contains(empty));
+        assert!(message(&next).to_string().contains("placement_unplaced"));
+        let malformed = "「左上」（横?、縦0.2）に、赤い円を1個置く。";
+        let retry = write(&start, malformed).snapshot;
+        assert_eq!(tag(&retry), "write_description_ddl");
+        let invalid = HEADLESS.replace("画面の横0.0〜0.3、縦0.0〜1.0の範囲", "「左」（）");
+        let retry = write(&start, &invalid).snapshot;
+        assert_eq!(tag(&retry), "write_description_ddl");
+        let stopped = write(&retry, &invalid).snapshot;
+        assert!(
+            matches!(stopped.phase,PipelinePhase::Failed {ref reason} if reason=="description_ddl_undrawable")
+        );
         assert_eq!(rounds(&done).len(), 2);
     }
 
@@ -3943,5 +3967,45 @@ mod tests {
             done.placement_record.unwrap()["placements"][0]["words"],
             "月の下"
         );
+    }
+
+    #[test]
+    fn placement_color_change_preserves_phrase_and_law() {
+        let mut c = colored_config();
+        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        let s = composed_with(c);
+        let s = answer_text(&s, &composition(golden()).to_string()).snapshot;
+        let woman = WOMAN.replace("画面の横0.4、縦0.4の位置", "「左上」（横0.4、縦0.4）");
+        let shade = SHADE.replace("画面の横0.6、縦0.6の位置", "「影」（横3/5、縦０．６）");
+        let s = sentences(&s, &[(0, "背景を白で埋める。"), (1, &woman), (2, &shade)]).snapshot;
+        let s = reply(&s, drawn(&s)).snapshot;
+        let fitted = woman.replace("0.4", "0.381966");
+        let s = sentences(&s, &[(0, "背景を白で埋める。"), (1, &fitted), (2, &shade)]).snapshot;
+        let chosen=colors_answer(&s,&json!({"main_law":"D5","laws":{"D5":{"hue":"blue","layer":1}},"reason":"影を青に寄せる。"})).snapshot;
+        assert_eq!(colors_record(&chosen).state, CompositionState::Used);
+        let source = committed_source(&chosen);
+        assert!(
+            source.contains("「影」（横3/5、縦０．６）") && source.contains("青"),
+            "{source}"
+        );
+        let rows = &chosen.placement_record.unwrap()["placements"];
+        assert_eq!(rows[0]["by"], "law");
+        assert_eq!(rows[1]["stage"], "write");
+    }
+
+    #[test]
+    fn placement_one_to_many_keeps_the_other_thing() {
+        let mut c = read_config(false);
+        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        let s = composed_with(c);
+        let laws = json!({"B1":{"targets":[{"thing":1,"at":"point_ul"}]},"C4":{"thing":2,"repeats":3,"sequence":["echo"],"path":"row"}});
+        let s = answer_text(&s, &composition(laws).to_string()).snapshot;
+        let woman = WOMAN.replace("画面の横0.4、縦0.4の位置", "「左上」（横0.4、縦0.4）");
+        let done = sentences(&s, &[(0, "背景を白で埋める。"), (1, &woman), (2, SHADE)]).snapshot;
+        let record = composition_record(&done);
+        assert!(record.cards[0].built, "{:?}", record.cards);
+        assert!(record.drawn.iter().filter(|l| l.thing == 2).count() > 1);
+        assert!(committed_source(&done).contains(&woman.replace("0.4", "0.381966")));
+        assert_eq!(done.placement_record.unwrap()["placements"][0]["by"], "law");
     }
 }

@@ -6,6 +6,7 @@ import java.nio.ByteOrder
 import java.security.MessageDigest
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.model.CanvasAspects
+import app.inku.mobile.render.NativeRenderBridge
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -48,21 +49,46 @@ class OnpuJniTest {
             NativePipelineBridge.onpuFromWork(reconstructed.toString().encodeToByteArray()))
     }
 
+    // inku-onpu-compose/src/digest.rs: domain, NUL, big-endian byte length, canonical JSON.
+    private fun materialDigest(material: JSONObject): String {
+        val bytes = CoreIdentityJson.canonical(material).encodeToByteArray()
+        val hash = MessageDigest.getInstance("SHA-256")
+        hash.update("inku.onpu.material.v1\u0000".encodeToByteArray())
+        hash.update(ByteBuffer.allocate(8).putLong(bytes.size.toLong()).array())
+        return hash.digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun expectedOnpu(name: String, frozen: String, material: JSONObject): ByteArray {
+        val score = JSONObject(frozen)
+        val provenance = score.getJSONObject("provenance")
+        assertEquals(name, 9, score.getInt("engine_version"))
+        assertEquals(name, "108", provenance.getString("render_engine_version"))
+        assertEquals(name, "108", material.getString("render_engine_version"))
+        val oldDigest = materialDigest(material)
+        assertEquals(name, oldDigest, provenance.getString("material_digest"))
+        val newDigest = materialDigest(material.put("render_engine_version", "109"))
+        // Preserve the frozen serialization and every musical byte, including field order.
+        return frozen.replaceFirst("\"engine_version\":9", "\"engine_version\":10")
+            .replaceFirst("\"render_engine_version\":\"108\"", "\"render_engine_version\":\"109\"")
+            .replaceFirst("\"material_digest\":\"$oldDigest\"", "\"material_digest\":\"$newDigest\"")
+            .encodeToByteArray()
+    }
+
     @Test
     fun savedWorkFixturesMatchOnpuAndPcm() {
         val root = File("../../core/crates")
         val works = root.resolve("inku-onpu-compose/tests/fixtures/works")
+        val materials = root.resolve("inku-onpu-compose/tests/fixtures/materials")
         val onpu = root.resolve("inku-onpu/tests/fixtures/onpu")
-        val engineVersion = app.inku.mobile.render.NativeRenderBridge.onpuEngineVersion()
+        assertEquals("10", NativeRenderBridge.onpuEngineVersion())
+        assertEquals("109", NativeRenderBridge.renderEngineVersion())
         val goldens = JSONArray(onpu.resolve("pcm_sha256.json").readText())
         val cases = works.listFiles()!!.filter { it.extension == "json" }.sortedBy { it.name }
         assertEquals(12, cases.size)
         cases.forEach { file ->
             val name = file.name.take(3)
-            val expected = onpu.resolve("$name.json").readBytes().let {
-                if (it.last() == 10.toByte()) it.copyOf(it.size - 1) else it
-            }
-            assertEquals("$name engine version", JSONObject(expected.decodeToString()).getInt("engine_version").toString(), engineVersion)
+            val frozen = onpu.resolve("$name.json").readText().removeSuffix("\n")
+            val expected = expectedOnpu(name, frozen, JSONObject(materials.resolve("$name.json").readText()))
             assertArrayEquals(name, expected, NativePipelineBridge.onpuFromWork(file.readBytes()))
             val golden = (0 until goldens.length()).map { goldens.getJSONObject(it) }
                 .first { it.getString("name") == name }

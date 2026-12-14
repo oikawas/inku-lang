@@ -39,7 +39,7 @@ impl<T> Handles<T> {
         self.entries.remove(&id).is_some()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, all(feature = "display", target_os = "android")))]
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }

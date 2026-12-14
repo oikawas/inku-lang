@@ -79,6 +79,18 @@ jobs:
       - name: Rust lint
         working-directory: core
         run: rustup run 1.99.1 cargo-clippy clippy --locked --workspace --all-targets -- -D warnings
+      - name: Check Android display JNI outside the test build
+        working-directory: core
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          tools="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$tools/aarch64-linux-android26-clang"
+          export CXX_aarch64_linux_android="$tools/aarch64-linux-android26-clang++"
+          export AR_aarch64_linux_android="$tools/llvm-ar"
+          export INKU_SKIA_BINARIES_DIR="$RUNNER_TEMP/skia-binaries"
+          SKIA_BINARIES_URL="$(../scripts/skia-binaries.sh aarch64-linux-android)"
+          export SKIA_BINARIES_URL
+          rustup run 1.99.1 cargo check --locked -p inku-render-android --target aarch64-linux-android --features display
       - name: Set up Node
         uses: actions/setup-node@v7
         with:

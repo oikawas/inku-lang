@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- DDL 34 (DDL engine 82) accepts orientation phrases such as `with orientation "tilted to the right" (rotated 30 degrees)`. Leave `()` empty to decide the angle later.
-
-- On the Web, **Show placements** now displays a rotation handle for an orientation phrase when the sentence describes one object with a definite center. Drag the handle to change the angle in the instructions.
-
-- In **New instructions** on the Web, quoted phrases now keep their words free of vocabulary highlighting and their numbers folded. A count appears below the editor when drawing will place any phrases.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1097,6 +1091,14 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.602 (2026-12-14 / Build 1685)
+
+- DDL 34 (DDL engine 82) accepts orientation phrases such as `with orientation "tilted to the right" (rotated 30 degrees)`. Leave `()` empty to decide the angle later.
+
+- On the Web, **Show placements** now displays a rotation handle for an orientation phrase when the sentence describes one object with a definite center. Drag the handle to change the angle in the instructions.
+
+- In **New instructions** on the Web, quoted phrases now keep their words free of vocabulary highlighting and their numbers folded. A count appears below the editor when drawing will place any phrases.
 
 ## v2.15.601 (2026-12-14 / Build 1682)
 

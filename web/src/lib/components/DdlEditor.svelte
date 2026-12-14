@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { Placements } from '$lib/features/ddl-editor/placements.svelte';
+    import {placementCount,placementRequest} from '$lib/features/ddl-editor/placement-states';
+    import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
 	import { resolveInstructionLang } from '$lib/instructionLang';
@@ -14,7 +16,10 @@
 	import { PluginCallsQuery, type PluginCall } from '$lib/features/ddl-editor/plugin-calls';
 
 	type Props = {
-		value?: string;
+		placements?:Placements;
+        historyId?:string;
+        onReposition?:(id:string,node:string)=>Promise<void>;
+        value?: string;
 		isJapanese: boolean;
 		disabled?: boolean;
 		/** The Describe box uses the same editor without the dialog's panels. */
@@ -33,7 +38,8 @@
 	};
 
 	let {
-		value = $bindable(''),
+		placements = new Placements(),historyId,onReposition,
+        value = $bindable(''),
 		isJapanese,
 		disabled = false,
 		compact = false,
@@ -49,7 +55,96 @@
 		onLineHover,
 	}: Props = $props();
 
-	let editorHost = $state<HTMLDivElement | null>(null);
+	const placementWork = $derived(historyId ? { history_id: historyId } : completionWork);
+	const count = $derived(placementCount(placements.rows));
+	const selected = $derived(placements.rows.find((p) => p.index === placements.selected));
+	const active = $derived(placements.hover >= 0 ? placements.hover : placements.selected);
+	const quoted = $derived(placements.rows.filter((p) => p.quoted));
+	const tags = $derived({ source: value, rows: placements.rows, strings: t(), active });
+	let alive = true;
+	onMount(() => {
+		const attached = placements;
+		return () => {
+			alive = false;
+			attached.move = undefined;
+			attached.rows = [];
+		};
+	});
+	$effect(() => {
+		const source = value,
+			work = placementWork,
+			fetch = apiFetch,
+			draft = placements.draft;
+		placements.rows = [];
+		if (!fetch || !source) return;
+		const controller = new AbortController();
+		const timer = setTimeout(async () => {
+			try {
+				const result = await placementRequest(
+					fetch,
+					'placement-states',
+					{ ...work, source, placement_draft: draft },
+					controller.signal
+				);
+				if (!controller.signal.aborted && result.schema === 'inku.placement-states.v1') {
+					placements.rows = result.placements;
+					if (!placements.rows.some((p) => p.quoted && p.index === placements.selected)) placements.selected = -1;
+				}
+			} catch {
+				if (!controller.signal.aborted) placements.failed = true;
+			}
+		}, 140);
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	});
+	async function change(
+		operation: 'bind' | 'move' | 'refit' | 'again',
+		index = placements.selected,
+		drag?: number[]
+	) {
+		if (!apiFetch || disabled || placements.busy || !placements.rows.length) return;
+		const source = value,
+			work = placementWork;
+		placements.busy = true;
+		placements.failed = false;
+		try {
+			const body = { source, placement_draft: placements.draft };
+			if (operation === 'again') {
+				if (!historyId || !onReposition) return;
+				const child = await placementRequest(apiFetch, 'history/' + encodeURIComponent(historyId) + '/reposition', {
+					...body,
+					indices: index < 0 ? [] : [index]
+				});
+				if (alive && source === value && work === placementWork)
+					await onReposition(child.history_id, child.lineage_node_id);
+				return;
+			}
+			const result = await placementRequest(apiFetch, 'placement-rewrite', {
+				...body,
+				...work,
+				operation,
+				index: index < 0 ? undefined : index,
+				drag
+			});
+			if (!alive || disabled || source !== value || work !== placementWork) return;
+			if (result.placement_draft) placements.draft = result.placement_draft;
+			if (result.source && result.source !== value) control?.replaceValueWithHistory(result.source);
+		} catch {
+			placements.failed = true;
+		} finally {
+			placements.busy = false;
+		}
+	}
+	$effect(() => {
+		placements.move = disabled
+			? undefined
+			: (i, d) => {
+					void change('move', i, d);
+				};
+	});
+    let editorHost = $state<HTMLDivElement | null>(null);
 	let control = $state.raw<DdlEditorControl | null>(null);
 	let activeSaijikiPreview = $state<SaijikiPreview | null>(null);
 	let showVocabulary = $state(true);
@@ -103,7 +198,8 @@
 	function configuration(): DdlEditorOptions {
 		return { isJapanese, disabled, pluginEntries: visibleEntries, ranges, previewForWord, previewForPlugin,
 			pluginCallSource: callSource, pluginCalls: calls, pluginReason: reason,
-			completionSource, completionStates, completionLabels,
+			placement:tags,onPlacement:(index,select)=>{if(select)placements.selected=index;else placements.hover=index;},
+            completionSource, completionStates, completionLabels,
 			lineNumbers: !compact, cursorAtEnd: compact,
 			label: t().ddlEditorInstructions, placeholder: t().ddlEditPlaceholder,
 			onChange: (next) => { value = next; onChange?.(next); }, onPreview: (next) => activeSaijikiPreview = next, onRanges: (status) => onRanges?.(status),
@@ -118,8 +214,8 @@
 	});
 
 	$effect(() => {
-		control?.configure(configuration());
 		control?.setValue(value);
+		control?.configure(configuration());
 	});
 
 	$effect(() => { control?.highlightLines(activeLines); });
@@ -159,7 +255,21 @@
 	<div class="ddl-editor-workspace" class:with-vocabulary={!compact && showVocabulary} class:with-support={!compact && (showGuide || unknownNames.length > 0)}>
 		<div class="ddl-editor-main">
 			<div class="ddl-editor-frame" class:readonly={disabled} bind:this={editorHost}></div>
-			{#if completionHint}<p class="ddl-completion-hint" role="status">{completionHint}</p>{/if}
+			{#if count}<p class="ddl-completion-hint" role="status">{t().placementHint(count)}</p>{/if}
+            {#if quoted.length && compact}
+                <div class="placements">
+                    <label><input type="checkbox" bind:checked={placements.show}/>{t().placementShow}</label>
+                    <select aria-label={t().placementSelect} bind:value={placements.selected}>
+                        <option value={-1}>{t().placementAll}</option>
+                        {#each quoted as p}<option value={p.index}>{p.index+1} · {p.label}</option>{/each}
+                    </select>
+                    {#if selected?.overlay}<button type="button" disabled={disabled||placements.busy} onclick={()=>change('bind')}>{t().placementBind}</button>{/if}
+                    {#if (selected?[selected]:quoted).some(p=>p.flags.includes('off_law'))}<button type="button" disabled={disabled||placements.busy} onclick={()=>change('refit')}>{t().placementFit}</button>{/if}
+                    {#if historyId && onReposition}<button type="button" disabled={disabled||placements.busy} onclick={()=>change('again')}>{t().placementAgain}</button>{/if}
+                </div>
+            {/if}
+            {#if placements.failed}<p role="alert">{t().placementFailed}</p>{/if}
+            {#if completionHint}<p class="ddl-completion-hint" role="status">{completionHint}</p>{/if}
 
 			{#if !compact && (unknownNames.length > 0 || showGuide)}
 				<div class="ddl-editor-support">
@@ -203,6 +313,12 @@
 </section>
 
 <style>
+    .placements{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:var(--ui-font-size-12)}
+    .placements label{display:inline-flex;align-items:center;gap:4px}
+    .placements button,.placements select{font:inherit;color:var(--fg);background:var(--bg2);border:1px solid var(--border2);padding:4px 6px;border-radius:4px;max-width:12em}
+    :global(.cm-placement){text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+    :global(.cm-placement-active){background:color-mix(in srgb,currentColor 18%,transparent)}
+
 	.ddl-completion-hint { margin: 6px 0 0; color: var(--fg2); font-size: var(--ui-font-size-12); white-space: normal; }
 	:global(.cm-ddl-completion-tag) { margin-left: 0.35em; padding: 0.08em 0.4em; border: 1px solid var(--border2); border-radius: 4px; color: var(--fg2); background: var(--bg2); font-size: var(--ui-font-size-11); white-space: nowrap; user-select: none; }
 	.ddl-editor {

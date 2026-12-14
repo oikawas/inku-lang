@@ -106,7 +106,8 @@ const EMOTION_WORDS = [
  * `ddl` marks the text as a DDL, whose title lines are cut out whole; a
  * description's quoted line stays ordinary text.
  */
-export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = false): Part[] {
+export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = false, excluded: readonly {utf16_start:number;utf16_end:number}[] = []): Part[] {
+	const skip=new Map(excluded.map(span=>[span.utf16_start,span.utf16_end]));
 	const parts: Part[] = [];
 	const titleAt = new Map(ddl ? ddlTitleLineSpans(text).map((span) => [span.start, span.end]) : []);
 	const references = calls.map((call) => ({ start: call.start_utf16, end: call.end_utf16, text: text.slice(call.start_utf16, call.end_utf16), known: call.status === 'resolved' }));
@@ -129,6 +130,8 @@ export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = 
 	while (i < text.length) {
 		let matched = false;
 
+		const end=skip.get(i);
+		if(end!==undefined && end>i){pushPlain(text.slice(i,end)); i=end; continue;}
 		const titleEnd = titleAt.get(i);
 		if (titleEnd !== undefined && titleEnd > i) {
 			parts.push({ text: text.slice(i, titleEnd), kind: 'title' });

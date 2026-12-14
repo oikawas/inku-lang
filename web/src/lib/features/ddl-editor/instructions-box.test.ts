@@ -35,6 +35,7 @@ function actualMethod(path: string, name: string): string {
 test('box and modal settings choose line numbers and commit complete drafts', async () => {
 	const { setup } = await harness(`export function setup(compact, value, onChange, onRanges) {
 		const isJapanese = true, disabled = false, visibleEntries = [], ranges = [], callSource = '', calls = [], reason = () => '';
+		const tags = {}, placements = {};
 		const completionSource = value, completionStates = [], completionLabels = {};
 		const previewForWord = () => {}, previewForPlugin = () => {};
 		const onLineHover = undefined;
@@ -140,7 +141,7 @@ test('the drawer inserts at the box caret, appends before focus, and only previe
 
 test('discard edits in the box confirms before changing the draft and guards the target', async () => {
 	const { setup } = await harness(`export function setup(props, onConfirmDiscard) {
-		let { ddl, savedDdl, readOnly = false, paintDisabled = false, rangeStatus = { composing: false }, workKey, editor } = props;
+		let { ddl, savedDdl, readOnly = false, paintDisabled = false, rangeStatus = { composing: false }, workKey, editor, placements } = props;
 		${actualFunction('../../components/DdlViewer.svelte', 'canDiscardEdits')}
 		${actualFunction('../../components/DdlViewer.svelte', 'requestDiscardEdits')}
 		return { canDiscardEdits, requestDiscardEdits, set(patch) {
@@ -157,7 +158,8 @@ test('discard edits in the box confirms before changing the draft and guards the
 	let confirmation: { run: () => void; cancel: () => void } | null = null;
 	const view = { get state() { return state; }, composing: false, dispatch(tr: { state: EditorState }) { state = tr.state; workDdl = state.doc.toString(); box.set({ ddl: workDdl }); }, focus() { focuses++; } };
 	const editor = { ...control(view, Reflect.get(ddlControls, 'replaceDdlWithHistory')), focus() { focuses++; } };
-	const box = setup({ ddl: draft, savedDdl: saved, editor, workKey: 'work-1' }, (run: () => void, cancel: () => void) => confirmation = { run, cancel });
+	let resets = 0;
+	const box = setup({ ddl: draft, savedDdl: saved, editor, placements: { reset() { resets++; } }, workKey: 'work-1' }, (run: () => void, cancel: () => void) => confirmation = { run, cancel });
 	assert.equal(box.canDiscardEdits(), true);
 	box.requestDiscardEdits();
 	assert.equal(workDdl, draft, 'asking does not discard or draw');
@@ -168,6 +170,7 @@ test('discard edits in the box confirms before changing the draft and guards the
 	box.requestDiscardEdits();
 	(confirmation as { run: () => void }).run();
 	assert.equal(workDdl, saved);
+	assert.equal(resets, 1);
 	assert.equal(box.canDiscardEdits(), false);
 	assert.equal(undo({ state, dispatch: (tr) => view.dispatch(tr) }), true);
 	assert.equal(workDdl, draft);

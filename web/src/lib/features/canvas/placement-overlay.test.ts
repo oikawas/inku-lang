@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { grab, visibleMarks } from './placement-overlay.ts';
+import type { Placement } from '../ddl-editor/placement-states.ts';
+test('show the core marks and a recorded mark without parsing number strings', () => {
+	const rows = ['cross', 'frame', 'line'].map(
+		(shape, index) =>
+			({
+				index,
+				quoted: true,
+				overlay: { shape, x: 0.125, y: 0.75 },
+				previous: index === 1 ? { shape, x: 0.5, y: 0.5 } : null
+			}) as Placement
+	);
+	const shown = visibleMarks([...rows, { ...rows[0], overlay: null }]);
+	assert.deepEqual(
+		shown.map((p) => p.overlay?.shape),
+		['cross', 'frame', 'line']
+	);
+	assert.equal(shown[1].previous?.x, 0.5);
+	assert.equal(shown[1].overlay?.x, 0.125);
+});
+test('the mark owns its pointer and forwards screen coordinates to move', () => {
+	let pan = true,
+		prevented = false;
+	const calls: unknown[] = [];
+	const finish = grab(
+		{
+			pointerId: 3,
+			clientX: 111,
+			clientY: 222,
+			preventDefault() {
+				prevented = true;
+			},
+			stopPropagation() {
+				pan = false;
+			}
+		},
+		{ width: 320, height: 240 },
+		1,
+		(i, d) => calls.push([i, d])
+	);
+	assert(!pan && prevented);
+	finish({ pointerId: 2, clientX: 1, clientY: 2 });
+	finish({ pointerId: 3, clientX: 151, clientY: 221 });
+	assert.deepEqual(calls, [[1, [111, 222, 151, 221, 320, 240]]]);
+});

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type {Placements} from '$lib/features/ddl-editor/placements.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import InkuIcon from './InkuIcon.svelte';
 	import type { ResolvedInstructionLang } from '$lib/instructionLang';
@@ -29,7 +30,9 @@
 		/** The language the DDL is read in; it names the heading. Omitted = `label`. */
 		lang?: ResolvedInstructionLang | null;
 		ranges?: CompositionRange[];
-		completionWork?: CompletionRangeWork | null;
+		placements?: Placements;
+        historyId?:string; onReposition?:(id:string,node:string)=>Promise<void>;
+        completionWork?: CompletionRangeWork | null;
 		apiFetch?: ApiFetch;
 		workKey?: unknown;
 		onDdlChange?: ((ddl: string) => void) | null;
@@ -42,14 +45,14 @@
 		onLineHover?: ((line: number | null) => void) | null;
 	};
 
-	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, ranges = [], completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
+	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, ranges = [], placements, historyId,onReposition,completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
 	let editor = $state<DdlEditor | null>(null);
 	let rangeStatus = $state<RangeEditorStatus>({ preview: null, invalid: false, composing: false });
 
 	const primaryLabel = $derived(lang ? t().ddlLabelIn(lang) : label);
 	const readOnly = $derived(editDisabled || !onDdlChange);
 	const invalidSource = $derived(rangeStatus.invalid || scanNumericRanges(ddl).some((range) => !range.bounds));
-	const paintBlocked = $derived(paintDisabled || !hasDdlBody(ddl) || invalidSource || rangeStatus.composing);
+	const paintBlocked = $derived(paintDisabled || !hasDdlBody(ddl) || !!placements?.busy || invalidSource || rangeStatus.composing);
 
 	function updateRangeStatus(status: RangeEditorStatus): void {
 		rangeStatus = status;
@@ -65,6 +68,7 @@
 		if (!canDiscardEdits() || !target || original === null) return;
 		onConfirmDiscard?.(() => {
 			if (!canDiscardEdits() || editor !== target || workKey !== targetWork || savedDdl !== original) return;
+			placements?.reset();
 			target.replaceValueWithHistory(original);
 		}, () => { if (editor === target && workKey === targetWork) target.focus(); });
 	}
@@ -100,7 +104,7 @@
 				disabled={readOnly}
 				compact
 				{ranges}
-				{completionWork}
+				{completionWork} {placements} {historyId} {onReposition}
 				{apiFetch}
 				{pluginEntries}
 				{previewForWord}

@@ -1,3 +1,6 @@
+import {placementChanged,placementField} from './placement-tags.ts';
+import {ja} from '../../i18n/ja.ts';
+import type {Placement} from './placement-states.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
@@ -320,4 +323,32 @@ test('blur reaches the range state after the removal that caused it, and never a
 	live = false;
 	await Promise.resolve();
 	assert.deepEqual(reported, [true, false, true, true], 'a destroyed editor takes no blur');
+});
+
+test('placement spans fold points and segments and keep quoted vocabulary plain', () => {
+	for (const body of ['横0.3、縦0.5', '横0.2、縦0.3から横0.7、縦0.8まで']) {
+		const doc = '「円の左」（' + body + '）に、赤い円を置く。';
+		const end = doc.indexOf('）') + 1;
+		const row = {
+			index: 0,
+			quoted: true,
+			span: { utf16_start: 0, utf16_end: end },
+			words_span: { utf16_start: 1, utf16_end: 4 },
+			fold_from: 5,
+			state: 'numbers_changed',
+			flags: ['off_law']
+		} as Placement;
+		let state = editor(doc);
+		state = state.update({
+			effects: placementChanged.of({ source: doc, rows: [row], strings: ja, active: 0 })
+		}).state;
+		const field = state.field(placementField);
+		assert.equal(field.decorations.size, 4);
+		assert(!state.field(ddlSyntax).tokens.some((t) => t.from < 4 && t.to > 1 && t.part.kind === 'saijiki'));
+		assert.equal(state.doc.toString(), doc);
+		state = state.update({ effects: rangeFocusChanged.of(true), selection: { anchor: 2 } }).state;
+		assert.equal(state.field(placementField).decorations.size, 3);
+		state = state.update({ changes: { from: 0, insert: '\n' } }).state;
+		assert.equal(state.field(placementField).decorations.size, 0);
+	}
 });

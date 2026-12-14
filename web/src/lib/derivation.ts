@@ -15,6 +15,7 @@ export type DerivationKind =
 	| 'model_comparison'
 	| 'language_comparison'
 	| 'ddl_edit'
+	| 'placement_change'
 	| 'description_edit'
 	| 'replay'
 	| 'canvas_aspect_change'
@@ -35,6 +36,7 @@ const JA: Record<string, string> = {
 	model_comparison: 'モデル',
 	language_comparison: '言語',
 	ddl_edit: 'DDL編集',
+	placement_change: '置き直し',
 	description_edit: '記述編集',
 	replay: '再描画',
 	canvas_aspect_change: 'キャンバス変更',
@@ -58,6 +60,7 @@ const EN: Record<string, string> = {
 	model_comparison: 'Model',
 	language_comparison: 'Language',
 	ddl_edit: 'DDL edit',
+	placement_change: 'Reposition',
 	description_edit: 'Description edit',
 	replay: 'Replay',
 	canvas_aspect_change: 'Canvas change',

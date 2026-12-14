@@ -90,6 +90,7 @@ export type PipelineView = {
 };
 
 export type PipelineOptions = {
+    placement_draft?:string;
 	imported_plugins?: ImportedPlugin[];
 	/** How a description is drawn; left out, a fork takes its parent's. */
 	route?: DrawRoute;

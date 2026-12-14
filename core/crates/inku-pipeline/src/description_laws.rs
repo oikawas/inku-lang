@@ -828,6 +828,7 @@ struct Measurer<'a> {
     doc: &'a mut ThingDocument,
     answer: &'a CompositionAnswer,
     fit: bool,
+    explicit: bool,
     records: Vec<LawMeasure>,
 }
 
@@ -872,7 +873,7 @@ impl Measurer<'_> {
             self.record(law, thing, Some(deviation), unit, MeasureState::Ok, "");
         } else if !self.fit {
             self.record(law, thing, Some(deviation), unit, MeasureState::Off, "");
-        } else if far {
+        } else if far && !self.explicit {
             self.record(law, thing, Some(deviation), unit, MeasureState::Far, "");
         } else {
             let before = (self.doc.lines.clone(), self.doc.parsed.clone());
@@ -966,7 +967,22 @@ fn move_parts(doc: &mut ThingDocument, moves: &[(Vec<usize>, f64, f64)]) -> Fit 
 /// measured, never fitted.
 #[allow(clippy::too_many_lines)]
 pub fn measure(doc: &mut ThingDocument, answer: &CompositionAnswer, fit: bool) -> Vec<LawMeasure> {
+    measure_mode(doc, answer, fit, false)
+}
+
+pub(crate) fn refit(doc: &mut ThingDocument, answer: &CompositionAnswer) {
+    measure_mode(doc, answer, true, true);
+}
+
+#[allow(clippy::too_many_lines)]
+fn measure_mode(
+    doc: &mut ThingDocument,
+    answer: &CompositionAnswer,
+    fit: bool,
+    explicit: bool,
+) -> Vec<LawMeasure> {
     let mut m = Measurer {
+        explicit,
         doc,
         answer,
         fit,

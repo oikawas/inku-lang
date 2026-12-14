@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+ import {Placements} from '$lib/features/ddl-editor/placements.svelte';
 	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { NoticeReader, EMPTY_NOTICE_STATE, type NoticeState } from '$lib/third-party-notices';
 	import { copyText } from '$lib/clipboardText';
@@ -2017,6 +2018,12 @@ function detachLineage(): void {
 }
 
 const currentLineageNodeId = $derived(work.displayedHistoryItem?.lineage_node_id ?? work.result?.lineage_node_id ?? null);
+const placementWorkKey = $derived(ddlWorkKey(work.displayedHistoryItem?.id, work.result));
+const placements = $derived.by(() => {
+	// A draft record belongs to one work, including while switching tabs.
+	void placementWorkKey;
+	return new Placements();
+});
 const retainCompletionWork = stableCompletionWork();
 const currentCompletionWork: CompletionRangeWork | null = $derived.by(() => {
 	const historyId = work.displayedHistoryItem?.id ?? work.result?.history_id;
@@ -3148,8 +3155,11 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 								lang={shownDdlLang}
 								ranges={compositionRanges}
 								completionWork={currentCompletionWork}
+                                {placements}
+                                historyId={work.displayedHistoryItem?.id ?? work.result?.history_id ?? undefined}
+                                onReposition={async(id,node)=>{await showNewLineageChild(id,node);outputTab='canvas';}}
 								{apiFetch}
-								workKey={ddlWorkKey(work.displayedHistoryItem?.id, work.result)}
+								workKey={placementWorkKey}
 								onDdlChange={(ddl) => { if (canEditCurrentDdl && !rangeEditingLocked) work.ddl = ddl; }}
 								onRangePreview={(preview) => { ddlRangePreview = preview; }}
 								activeLines={work.ddl === thingWork?.ddl ? thingLinks.activeLines : []}
@@ -3159,7 +3169,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 								previewForPlugin={pluginPreview}
 								onEdit={openCurrentDdlEditor}
 								editDisabled={!canEditCurrentDdl || rangeEditingLocked}
-								onPaint={() => { void work.replay(); }}
+								onPaint={() => { void work.replay({placementDraft:placements.draft}); }}
 								paintDisabled={rangeEditingLocked}
 								runStatus={work.reloading ? ddlRunStatus : null}
 							/>
@@ -3284,7 +3294,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				bind:viewMode={canvasViewMode}
 				exportCardOnly={!session.uiVisibility.work_tools}
 				result={work.result}
-				rangePreview={ddlRangePreview}
+				rangePreview={ddlRangePreview} {placements}
 				{thingFrame}
 				onPointCanvas={thingLinks.hasBoxes ? (point) => (point ? thingLinks.pointAt(point.x, point.y) : thingLinks.point(null)) : null}
 				captionQuote={pointedThing?.quote ?? null}

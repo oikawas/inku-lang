@@ -11,6 +11,8 @@ struct Input {
     config: Option<crate::machine::PipelineConfig>,
     placement_record: Option<Value>,
     completion_ranges: Option<Value>,
+    description_ddl: Option<Value>,
+    drag: Option<[f64; 6]>,
     operation: Option<String>,
     index: Option<usize>,
     numbers: Option<Vec<String>>,
@@ -93,9 +95,264 @@ fn flags(
     flags
 }
 
+use crate::description_laws::{self as laws, ThingDocument, ThingSentence};
+use inku_ddl::{
+    numeric_range::{measure, number_text},
+    placement_record::WrittenPlacement,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+fn coordinates(kind: &str, numbers: &[String]) -> Option<Vec<f64>> {
+    let values = numbers
+        .iter()
+        .map(|x| {
+            let v = measure(x, inku_ddl::ResolvedInstructionLanguage::En)?;
+            let f = v.numerator() as f64 / v.denominator() as f64;
+            (0.0..=1.0).contains(&f).then_some(f)
+        })
+        .collect::<Option<Vec<_>>>()?;
+    match (kind, values.as_slice()) {
+        ("point", [_, _]) | ("segment", [_, _, _, _]) => Some(values),
+        ("range", [l, r, t, b]) if l < r && t < b => Some(values),
+        _ => None,
+    }
+}
+
+fn mark(kind: &str, numbers: &[String]) -> Option<Value> {
+    let v = coordinates(kind, numbers)?;
+    let (shape, x, y, u, w) = match kind {
+        "point" => ("cross", v[0], v[1], v[0], v[1]),
+        "range" => ("frame", v[0], v[2], v[1], v[3]),
+        "segment" => ("line", v[0], v[1], v[2], v[3]),
+        _ => return None,
+    };
+    Some(
+        json!({"shape":shape,"x":x,"y":y,"x2":u,"y2":w,"width":u-x,"height":w-y,"cx":(x+u)/2.,"cy":(y+w)/2.}),
+    )
+}
+
+fn translate(p: &WrittenPlacement, [x, y, u, v, width, height]: [f64; 6]) -> Option<Vec<String>> {
+    if width <= 0. || height <= 0. {
+        return None;
+    }
+    let mut values = coordinates(p.kind, &p.numbers)?;
+    for (axis, d) in [(0, (u - x) / width), (1, (v - y) / height)] {
+        let indices: Vec<_> = (0..values.len())
+            .filter(|i| {
+                if p.kind == "range" {
+                    i / 2 == axis
+                } else {
+                    i % 2 == axis
+                }
+            })
+            .collect();
+        let lo = indices.iter().map(|i| values[*i]).fold(1., f64::min);
+        let hi = indices.iter().map(|i| values[*i]).fold(0., f64::max);
+        for i in indices {
+            values[i] += d.clamp(-lo, 1. - hi);
+        }
+    }
+    Some(
+        values
+            .into_iter()
+            .zip(&p.numbers)
+            .map(|(v, old)| {
+                if let Some(original) = measure(old, inku_ddl::ResolvedInstructionLanguage::En)
+                    && v == original.numerator() as f64 / original.denominator() as f64
+                {
+                    return old.clone();
+                }
+                number_text(v)
+            })
+            .collect(),
+    )
+}
+
+fn signature(line: &str, lang: inku_ddl::ResolvedInstructionLanguage) -> String {
+    let mut key = line
+        .trim()
+        .trim_end_matches(['。', '.', '!', '！', '?', '？'])
+        .trim()
+        .to_string();
+    let phrase = inku_ddl::numeric_range::placement_phrase::phrases(&key, lang).next();
+    if let Some(p) = phrase {
+        key.replace_range(p.span.start_byte..p.span.end_byte, "￼");
+    }
+    key
+}
+
+struct Target {
+    law: String,
+    thing: u64,
+    numbers: Vec<String>,
+}
+
+/// Never use an edited line's ordinal to look up the original thing.
+fn targets(
+    input: &Input,
+    doc: &NormalizedDdlDocument,
+    set: &PlacementRecord,
+) -> Option<BTreeMap<usize, Target>> {
+    if !set
+        .phrases
+        .iter()
+        .any(|p| p.quotes.is_some() && !p.numbers.is_empty())
+    {
+        return None;
+    }
+    let composition = &input.description_ddl.as_ref()?["composition"];
+    let answer: crate::description_composition::CompositionAnswer =
+        serde_json::from_value(composition["answer"].clone()).ok()?;
+    let lang = doc.language();
+    let mut by_text: BTreeMap<String, BTreeSet<u64>> = BTreeMap::new();
+    for item in ["known", "drawn"]
+        .iter()
+        .flat_map(|k| composition[*k].as_array().into_iter().flatten())
+    {
+        let key = signature(item["text"].as_str()?, lang);
+        by_text
+            .entry(key)
+            .or_default()
+            .insert(item["thing"].as_u64()?);
+    }
+    let stream = inku_ddl::parse_clause_stream(doc).ok()?;
+    let mut seen = BTreeSet::new();
+    let mut duplicates = BTreeSet::new();
+    let mut lines = Vec::new();
+    for clause in stream.clauses {
+        let text = doc.source()[clause.span.start_byte..clause.span.end_byte]
+            .trim()
+            .to_owned();
+        let key = signature(&text, lang);
+        let thing = by_text
+            .get(&key)
+            .filter(|v| v.len() == 1)
+            .and_then(|v| v.first())
+            .copied()
+            .unwrap_or(0);
+        if !seen.insert(key) {
+            duplicates.insert(thing);
+        }
+        lines.push(ThingSentence { thing, text });
+    }
+    let defs = input
+        .config
+        .as_ref()
+        .map_or(&[][..], |c| c.definitions.as_slice());
+    let ratio = doc
+        .source()
+        .lines()
+        .find_map(|l| inku_ddl::declared_canvas_ratio(l.trim().trim_end_matches(['。', '.']), lang))
+        .map(|r| [r.width_units, r.height_units])
+        .or_else(|| {
+            let f = inku_score::lookup_canvas_format(
+                input.config.as_ref()?.compiler.host.canvas_format_id(),
+            )
+            .ok()?;
+            Some([f.width_units, f.height_units])
+        })
+        .unwrap_or([1, 1]);
+    let units = ratio.map(|v| f64::from(v) / f64::from(ratio[0].min(ratio[1])));
+    // If one member disappeared, measuring the remainder would change
+    // the target for the whole thing. Ignore incomplete or duplicated groups.
+    if let Some(saved) = composition["things"].as_array() {
+        let mut expected = BTreeMap::new();
+        for id in saved.iter().filter_map(Value::as_u64) {
+            *expected.entry(id).or_insert(0usize) += 1;
+        }
+        for (thing, count) in expected {
+            if lines.iter().filter(|l| l.thing == thing).count() != count {
+                duplicates.insert(thing);
+            }
+        }
+    }
+    for line in &mut lines {
+        if duplicates.contains(&line.thing) {
+            line.thing = 0;
+        }
+    }
+    let mut model = ThingDocument::new_with_definitions(&lines, lang, units, defs);
+    laws::refit(&mut model, &answer);
+    let fitted = model.sentences();
+    let mut out = BTreeMap::new();
+    for (i, p) in set.phrases.iter().enumerate() {
+        let j = p.sentence_number - 1;
+        let Some((law, thing)) = model.writers.get(&j) else {
+            continue;
+        };
+        if *thing == 0 || p.quotes.is_none() || p.numbers.is_empty() {
+            continue;
+        }
+        let Some(new) = laws::locked_document(&fitted[j].text, lang, defs) else {
+            continue;
+        };
+        let ps = inku_ddl::placement_record::written(&new);
+        let [changed] = ps.as_slice() else { continue };
+        if changed.kind != p.kind
+            || changed.numbers == p.numbers
+            || signature(&fitted[j].text, lang) != signature(&lines[j].text, lang)
+        {
+            continue;
+        }
+        let mut check = lines.clone();
+        check[j] = fitted[j].clone();
+        let mut verify = ThingDocument::new_with_definitions(&check, lang, units, defs);
+        let measurements = laws::measure(&mut verify, &answer, false);
+        if !measurements
+            .iter()
+            .any(|m| m.thing == *thing && m.law == *law && m.state == laws::MeasureState::Ok)
+        {
+            continue;
+        }
+        laws::refit(&mut verify, &answer);
+        if verify.sentences()[j] != check[j] {
+            continue;
+        }
+        out.insert(
+            i,
+            Target {
+                law: law.clone(),
+                thing: *thing,
+                numbers: changed.numbers.clone(),
+            },
+        );
+    }
+    Some(out)
+}
+
+fn refit(input: &Input, doc: &NormalizedDdlDocument, mut set: PlacementRecord) -> Option<Value> {
+    let goals = targets(input, doc, &set)?;
+    if input.index.is_some_and(|i| i >= set.phrases.len()) {
+        return None;
+    }
+    let mut source = doc.source().to_owned();
+    for (i, target) in goals.into_iter().rev() {
+        if input.index.is_some_and(|n| n != i) {
+            continue;
+        }
+        let p = &set.phrases[i];
+        let moved = p.moved(doc, &target.numbers)?;
+        source.replace_range(
+            p.span.start_byte..p.span.end_byte,
+            &moved[p.span.start_byte..moved.len() - (doc.source().len() - p.span.end_byte)],
+        );
+        let entry = json!({"by":"law","law":target.law,"thing":target.thing,"kind":p.kind,"words":p.words,"numbers":target.numbers,"sentence":p.sentence});
+        let rows = set.record["placements"].as_array_mut()?;
+        if let Some(j) = set.matches[i].index {
+            rows[j] = entry;
+        } else {
+            rows.push(entry);
+        }
+    }
+    Some(
+        json!({"schema":"inku.placement-rewrite.v1","source":source,"placement_record":set.record}),
+    )
+}
+
 fn states(input: Input) -> Option<Value> {
     let doc = input.document()?;
     let set = input.resolve(&doc);
+    let goals = targets(&input, &doc, &set).unwrap_or_default();
     let current = if set.record["placements"]
         .as_array()?
         .iter()
@@ -112,18 +369,17 @@ fn states(input: Input) -> Option<Value> {
         .zip(&set.matches)
         .enumerate()
         .map(|(i, (p, m))| {
-            let shape = match p.kind {
-                "point" => Some("cross"),
-                "range" => Some("frame"),
-                "segment" => Some("line"),
-                _ => None,
-            };
-            let overlay = shape.map(|shape| json!({"shape":shape,"numbers":p.numbers}));
+            let overlay=mark(p.kind,&p.numbers);
+            let record=m.index.map(|j|&set.record["placements"][j]);
+            let previous=record.filter(|_|m.state=="numbers_changed").and_then(|r|mark(r["kind"].as_str()?,&serde_json::from_value::<Vec<String>>(r["numbers"].clone()).ok()?));
+            let mut badges=flags(&current,m.state,record);
+            if goals.contains_key(&i){badges.retain(|f|*f!="law_fitted");badges.push("off_law");}
             json!({
+                "fold_from":p.quotes.map(|(_,q)|doc.source()[..p.words_span.end_byte+q.len_utf8()].encode_utf16().count()),"quoted":p.quotes.is_some(),"label":p.words.chars().take(20).collect::<String>(),"previous":previous,
                 "index": i, "span": spans(p.span), "words_span": spans(p.words_span),
                 "number_spans": p.number_spans.iter().copied().map(spans).collect::<Vec<_>>(),
                 "kind": p.kind, "words": p.words, "numbers": p.numbers,
-                "sentence_number": p.sentence_number, "state": m.state, "flags": flags(&current,m.state,m.index.map(|j|&set.record["placements"][j])),
+                "sentence_number": p.sentence_number, "state": m.state, "flags": badges,
                 "recorded": m.index.map(|j| &set.record["placements"][j]),
                 "overlay": overlay
             })
@@ -135,13 +391,26 @@ fn states(input: Input) -> Option<Value> {
 fn rewrite(input: Input) -> Option<Value> {
     let doc = input.document()?;
     let set = input.resolve(&doc);
+    if input.operation.as_deref() == Some("refit") {
+        return refit(&input, &doc, set);
+    }
     let index = input.index?;
     let schema = "inku.placement-rewrite.v1";
     match input.operation.as_deref()? {
         "bind" => Some(json!({"schema":schema,"placement_record":set.bind(index)?})),
-        "move" => Some(
-            json!({"schema":schema,"source":set.phrases.get(index)?.moved(&doc,input.numbers.as_ref()?)?}),
-        ),
+        "move" => {
+            let p = set.phrases.get(index)?;
+            let numbers = match input.drag {
+                Some(d) => translate(p, d)?,
+                None => input.numbers?,
+            };
+            let source = p.moved(&doc, &numbers)?;
+            let mut out = json!({"schema":schema,"source":source});
+            if set.matches[index].state == "unrecorded" {
+                out["placement_record"] = set.bind(index)?;
+            }
+            Some(out)
+        }
         _ => None,
     }
 }
@@ -251,5 +520,52 @@ mod tests {
             input["numbers"] = json!(["1/3", "0"]);
             assert_eq!(run(input, true)["error"], "invalid_request");
         }
+    }
+
+    #[test]
+    fn refit_tracks_unique_sentences_and_is_stable() {
+        let line = "「月」（横0.8、縦0.8）に、直径0.1の赤い円を1個置く。";
+        let answer = json!({"thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"r"});
+        let mut req = json!({"operation":"refit","source":line,"description_ddl":{"composition":{"answer":answer,"known":[{"thing":1,"text":line.replace("0.8","0.4")}]}}});
+        for src in [
+            format!("「夜」\n青い円を1個置く。\n{line}"),
+            line.to_owned(),
+        ] {
+            req["source"] = json!(src);
+            let state = run(req.clone(), false);
+            assert_eq!(
+                state["placements"][0]["flags"],
+                json!(["off_law"]),
+                "{state}"
+            );
+            let result = run(req.clone(), true);
+            assert_eq!(result["source"], src.replace("0.8", "0.381966"));
+            assert_eq!(result["placement_record"]["placements"][0]["by"], "law");
+            req["placement_record"] = result["placement_record"].clone();
+            req["source"] = result["source"].clone();
+            assert_eq!(run(req.clone(), true), result);
+            assert_eq!(
+                run(req.clone(), false)["placements"][0]["flags"],
+                json!(["law_fitted"])
+            );
+        }
+        req["source"] = json!(format!("{line}\n{line}"));
+        assert!(!run(req.clone(), false).to_string().contains("off_law"));
+        req["source"] = json!(line);
+        req["description_ddl"] = Value::Null;
+        assert!(!run(req, false).to_string().contains("off_law"));
+    }
+    #[test]
+    fn drag_in_screen_units_preserves_old_mark() {
+        let mut req = json!({"source":"「月」（横1/2、縦0.2）に、円。","operation":"move","index":0,"drag":[0,0,100,25,400,250]});
+        let moved = run(req.clone(), true);
+        req["source"] = moved["source"].clone();
+        req["placement_record"] = moved["placement_record"].clone();
+        let out = run(req, false);
+        let p = &out["placements"][0];
+        assert_eq!(p["state"], "numbers_changed");
+        assert_eq!(p["previous"]["x"], 0.5);
+        assert_eq!(p["overlay"]["x"], 0.75);
+        assert_eq!(p["overlay"]["y"], 0.3);
     }
 }

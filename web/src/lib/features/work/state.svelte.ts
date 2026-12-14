@@ -713,8 +713,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		return finishPipeline(() => pipelineController.fromDescription(trimBatchWhitespace(text), pipelineOptions({ ...options, ...(edited ? { sketchText: edited } : {}) }), signal));
 	}
 
-	async function authorDdl(source: string, options: PaintOptions = {}, signal?: AbortSignal): Promise<PipelineView> {
-		return finishPipeline(() => pipelineController.fromDdl(source, pipelineOptions(options), signal));
+	async function authorDdl(source: string, options: PaintOptions = {}, signal?: AbortSignal, placementDraft?:string): Promise<PipelineView> {
+		return finishPipeline(() => pipelineController.fromDdl(source, {...pipelineOptions(options),...(placementDraft?{placement_draft:placementDraft}:{})}, signal));
 	}
 
 	// A new variation from the description of a work its DDL holds. The work
@@ -1187,14 +1187,14 @@ export function createWorkState(deps: WorkStateDeps) {
 		await draw();
 	}
 
-	async function replay(options: { ddlEdit?: boolean } = {}) {
+	async function replay(options: { ddlEdit?: boolean;placementDraft?:string } = {}) {
 		// Reserve the action before the parent/fallback awaits can yield.
 		if (replayStarting) return;
 		replayStarting = true;
 		try { await replayOnce(options); }
 		finally { replayStarting = false; }
 	}
-	async function replayOnce(options: { ddlEdit?: boolean }) {
+	async function replayOnce(options: { ddlEdit?: boolean;placementDraft?:string }) {
 		if (!ddl || !hasDdlBody(ddl) || reloading) return;
 		if (submitWouldRefine() && !(await confirmFallbackRefine(currentRefineParent()))) return;
 		resetTargetScopedState();
@@ -1276,7 +1276,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				derivationKind: replayKind,
 				derivationMetadata: replayDerivationMetadata,
 				renderOverrides: wildOverride(replayParentNodeId ? recordedWild : currentOptions().wild === 'on'),
-			}, abortController.signal);
+			}, abortController.signal,options.placementDraft);
 			if (view.result) {
 				if (canvasAspectDerivation) pendingCanvasAspectDerivation = null;
 				lineageDetached = false;

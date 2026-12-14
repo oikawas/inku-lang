@@ -53,6 +53,11 @@ def test_owned_placement_editor_uses_core_and_never_starts():
             assert row["state"] == "placed" and row["recorded"]["by"] == "completion"
             record = client.post(rewrite, headers=headers, json=bind).json()["placement_record"]
             assert record["placements"][0]["by"] == "author"
+            token = client.post(rewrite, headers=headers, json=bind).json()["placement_draft"]
+            draft = {"source": source, "placement_draft": token}
+            assert client.post(states, headers={"x-owner": "other"}, json=draft).status_code == 409
+            assert client.post(states, headers=headers, json=draft).json()["placements"][0]["recorded"]["by"] == "author"
+            assert saved.placement_record is None
             saved.placement_record = record
             edited = {**body, "source": source.replace("moon", "sun")}
             row = client.post(states, headers=headers, json=edited).json()["placements"][0]

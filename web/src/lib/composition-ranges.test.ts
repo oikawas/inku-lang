@@ -80,6 +80,8 @@ function runeModule(path: string, mode: 'client' | 'server'): string {
 
 test('the actual viewer SSR uses the common editor and keeps its full-source draw guards', async () => {
 	const aliases: Record<string, string> = {
+		'$lib/features/ddl-editor/placements.svelte': runeModule('./features/ddl-editor/placements.svelte.ts','server'),
+		'$lib/features/ddl-editor/placement-states':new URL('./features/ddl-editor/placement-states.ts',import.meta.url).href,
 		'$lib/composition-ranges': new URL('./composition-ranges.ts', import.meta.url).href,
 		'$lib/ddl-source': new URL('./ddl-source.ts', import.meta.url).href,
 		'$lib/instructionLang': new URL('./instructionLang.ts', import.meta.url).href,

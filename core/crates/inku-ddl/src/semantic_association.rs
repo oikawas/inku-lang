@@ -603,6 +603,7 @@ pub enum SemanticAssociationIssueKind {
     IncompleteNumericGeometry,
     IncompleteNumericPosition,
     InvalidNumericPosition,
+    InvalidExactDecimal,
     UnsupportedNumericPosition,
     InvalidNumericRange,
     InvalidNumericSegment,
@@ -651,6 +652,7 @@ impl SemanticAssociationIssueKind {
             }
             Self::IncompleteNumericGeometry => "incomplete_numeric_geometry",
             Self::IncompleteNumericPosition => "incomplete_numeric_position",
+            Self::InvalidExactDecimal => "invalid_exact_decimal",
             Self::InvalidNumericPosition => "invalid_numeric_position",
             Self::UnsupportedNumericPosition => "unsupported_numeric_position",
             Self::InvalidNumericRange => "invalid_numeric_range",
@@ -4337,6 +4339,12 @@ fn append_upstream_issues(
             .into_iter()
             .map(|diagnostic| SemanticAssociationIssue {
                 kind: match diagnostic.kind {
+                    NeutralDiagnosticKind::InvalidNumericPosition => {
+                        SemanticAssociationIssueKind::InvalidNumericPosition
+                    }
+                    NeutralDiagnosticKind::InvalidExactDecimal => {
+                        SemanticAssociationIssueKind::InvalidExactDecimal
+                    }
                     NeutralDiagnosticKind::Hole => SemanticAssociationIssueKind::UpstreamHole,
                     NeutralDiagnosticKind::Conflict => {
                         SemanticAssociationIssueKind::UpstreamConflict
@@ -5001,6 +5009,9 @@ pub(crate) fn semantic_fade_value(fade: &crate::SemanticFade) -> Value {
 }
 
 fn semantic_decimal_value(decimal: crate::ExactDecimal) -> Value {
+    if let Some(d) = decimal.fraction_denominator() {
+        return serde_json::json!({"numerator":decimal.coefficient().to_string(),"denominator":d.to_string()});
+    }
     let mut record = BTreeMap::new();
     record.insert(
         "coefficient".to_owned(),

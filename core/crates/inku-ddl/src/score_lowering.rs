@@ -3066,19 +3066,21 @@ fn lower_verified_stage15_shared<'a>(
             {
                 continue;
             }
-            let Some(count) = instruction
-                .entity
-                .quantity
-                .as_ref()
-                .map(|quantity| quantity.value)
-                .filter(|count| (2..=u64::from(u32::MAX)).contains(count))
-            else {
-                continue;
-            };
-            if instruction.fill_target.is_some()
+            let range = instruction.entity.numeric_range.as_ref();
+            let count = instruction.entity.quantity.as_ref().map_or(1, |q| q.value);
+            // A numeric range owns a whole scene, including a single copy.
+            // Without it preserve the old standalone and mirror representations.
+            if !(1..=u64::from(u32::MAX)).contains(&count)
+                || instruction.fill_target.is_some()
                 || instruction.sequence.is_some()
-                || instruction.relation.is_some()
-                || mirror_takes_body_of(document, projected_index)
+                || instruction
+                    .relation
+                    .as_ref()
+                    .is_some_and(|r| r.kind != SemanticRelationKind::Mirrored)
+                || (range.is_none()
+                    && (count == 1
+                        || instruction.relation.is_some()
+                        || mirror_takes_body_of(document, projected_index)))
                 || group_members.contains_key(&projected_index)
                 || omitted_group_members.contains(&projected_index)
             {
@@ -3089,6 +3091,9 @@ fn lower_verified_stage15_shared<'a>(
                 .as_ref()
                 .map(|term| term.identity.id.as_str())
             {
+                None | Some("place" | "scatter" | "draw" | "line_up" | "tile") if count == 1 => {
+                    inku_score::GroupLayout::Overlap
+                }
                 None | Some("place" | "scatter" | "draw") => inku_score::GroupLayout::Cells,
                 Some("line_up") => inku_score::GroupLayout::HorizontalSourceOrder,
                 Some("tile") => inku_score::GroupLayout::Tile,
@@ -3098,7 +3103,10 @@ fn lower_verified_stage15_shared<'a>(
                 .source_instruction_index(projected_index)
                 .expect("verified source");
             let Some(bounds) = crate::geometry::position_range(
-                crate::geometry::RangeSource::Omitted,
+                range.map_or(
+                    crate::geometry::RangeSource::Omitted,
+                    crate::geometry::RangeSource::Numeric,
+                ),
                 group_range_use(layout),
                 ScoreAngleContext {
                     composition_seed: view.composition_seed(),
@@ -3605,6 +3613,9 @@ fn lower_verified_stage15_shared<'a>(
                     body_caller.action = None;
                     let implicit_repetition = group_members.contains_key(&projected_index)
                         && !coordinated_members.contains(&projected_index);
+                    if implicit_repetition || standalone_fill_members.contains(&projected_index) {
+                        body_caller.entity.numeric_range = None;
+                    }
                     if !implicit_repetition {
                         body_caller.position = None;
                     }
@@ -3970,8 +3981,32 @@ fn lower_verified_stage15_shared<'a>(
             // Performance sizes the cells from the drawn copies.
             inku_score::GroupLayout::Cells => None,
         };
+        // Like a shape, a scene row crosses the canvas through the range's
+        // center. Keep the group's other layouts and unranged rows unchanged.
+        let (axis, region) = if layout == inku_score::GroupLayout::HorizontalSourceOrder
+            && group_index >= document.coordinated_head_groups.len()
+            && document.instructions[group_index - document.coordinated_head_groups.len()]
+                .entity
+                .numeric_range
+                .is_some()
+        {
+            let axis = range_long_axis(bounds);
+            let region = match line_up_chord(bounds, axis, &mut domain)
+                .expect("validated axis-aligned scene row")
+            {
+                Some([x, y]) => {
+                    let x = x.to_f64().expect("bounded chord center");
+                    let y = y.to_f64().expect("bounded chord center");
+                    [x, y, x, y]
+                }
+                None => region,
+            };
+            (axis, region)
+        } else {
+            ([1, 0], region)
+        };
         let recipe = match action {
-            Some(action) => placement_recipe(action, logical_count, domain, [1, 0], false)
+            Some(action) => placement_recipe(action, logical_count, domain, axis, false)
                 .expect("bounded validated group recipe"),
             None => PlacementRecipe::Cells,
         };
@@ -6022,9 +6057,6 @@ fn prepare_single_macro_fill(
     if instruction.entity.numeric_position.is_some() {
         return Err(ScoreFieldGap::InvalidFillTarget);
     }
-    if instruction.entity.numeric_range.is_some() {
-        return Err(ScoreFieldGap::UnsupportedNumericRange);
-    }
     if instruction.entity.numeric_segment.is_some() {
         return Err(ScoreFieldGap::UnsupportedNumericSegment);
     }
@@ -6039,6 +6071,7 @@ fn prepare_single_macro_fill(
     let count = u32::try_from(count)
         .map_err(|_| ScoreFieldGap::ExactCountExceedsScoreRange { value: count })?;
     let input = ScoreLoweringInput {
+        numeric_range: instruction.entity.numeric_range.as_ref(),
         fill_target: project_fill_target(view, instruction.fill_target.as_ref()),
         has_named_position: instruction.position.is_some(),
         named_position: instruction
@@ -8228,7 +8261,7 @@ fn resolve_shape_dimensions(
     resolve_geometry_dimensions(primitive, geometry, scale)
 }
 
-/// DDL decimals have at most six places. Rounding chord and sagitta separately
+/// At six input places (independent of internal precision), rounding chord and sagitta separately
 /// can exceed half the chord by at most 0.75 millionths (0.5 + 0.25).
 const ARC_SAGITTA_ROUNDING_TOLERANCE: Rational = Rational {
     numerator: 1,

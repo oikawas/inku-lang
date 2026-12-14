@@ -77,6 +77,25 @@ fn mirror_preserves_whole_macro_and_ordinary_group_boundaries() {
             .dimensions_fixed
     );
 
+    let range = " in the range horizontal 0 to 1, vertical 0 to 1/3";
+    for (a, b) in [(range, ""), ("", range), (range, range)] {
+        let result = execute(
+            &format!("｛Pair｝{a}. mirrored with the previous shape ｛Pair｝{b}."),
+            ResolvedInstructionLanguage::En,
+            std::slice::from_ref(&definition),
+            vec![macro_lock(&definition)],
+        );
+        let score = complete_score(&result);
+        let relation = &score.mirror_relations[0];
+        assert_eq!(
+            matches!(relation.target, MirrorBodyRef::PlacementGroup { .. }),
+            !a.is_empty()
+        );
+        assert_eq!(
+            matches!(relation.follower, MirrorBodyRef::PlacementGroup { .. }),
+            !b.is_empty()
+        );
+    }
     let group_source = concat!(
         "赤い弧と青い縦の線の組を上に並べる。",
         "灰の弧と黒い縦の線の組を下に並べる、前の形と鏡写し。"

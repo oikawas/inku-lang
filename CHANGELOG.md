@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Scene words accept numeric ranges. Coordinates and dimensions accept fractions such as 1/3 and, in Japanese, full-width numbers. English aspect ratios require ASCII digits and colons. Bare coordinates, dimensions and corresponding Macro arguments reject signs and more than six decimal places. The Server snapshot of 14 December 2026 at 21:53 JST covered 8,404 saved instructions, 4,430 confirmed instructions, 76 image-derived instructions and 4,448 frozen contexts. None used a plus sign, negative zero or seven or more fractional digits in bare coordinates, dimensions or corresponding Macro arguments. The new grammar and drawing results raise DDL to 36 and DDL engine to 84.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

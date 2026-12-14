@@ -1227,6 +1227,7 @@ fn project_deliveries(
             SemanticAssociationIssueKind::MissingEntityHead
             | SemanticAssociationIssueKind::IncompleteNumericGeometry
             | SemanticAssociationIssueKind::IncompleteNumericPosition
+            | SemanticAssociationIssueKind::InvalidExactDecimal
             | SemanticAssociationIssueKind::InvalidNumericPosition
             | SemanticAssociationIssueKind::UnsupportedNumericPosition
             | SemanticAssociationIssueKind::InvalidNumericRange
@@ -1374,7 +1375,7 @@ fn project_deliveries(
                 format!(
                     "cause={}:{}:{}:{}",
                     cause.relation.as_str(),
-                    neutral_diagnostic_kind_key(cause.diagnostic_kind),
+                    cause.diagnostic_kind.as_str(),
                     cause.span.start_byte,
                     cause.span.end_byte
                 )
@@ -1689,14 +1690,6 @@ fn deferred_continuation_clause_spans(
                 .map(|clause| clause.span)
         })
         .collect()
-}
-
-const fn neutral_diagnostic_kind_key(kind: NeutralDiagnosticKind) -> &'static str {
-    match kind {
-        NeutralDiagnosticKind::Hole => "hole",
-        NeutralDiagnosticKind::Conflict => "conflict",
-        NeutralDiagnosticKind::Unknown => "unknown",
-    }
 }
 
 fn span_key(span: SourceSpan) -> (usize, usize) {
@@ -2268,7 +2261,11 @@ fn term_key(term: &SemanticTerm) -> String {
 fn semantic_macro_parameter_value_key(value: &SemanticMacroParameterValue) -> String {
     match value {
         SemanticMacroParameterValue::ExactDecimal(value) => {
-            format!("exact_decimal:{}:{}", value.coefficient(), value.scale())
+            if let Some(d) = value.fraction_denominator() {
+                format!("exact_fraction:{}:{d}", value.coefficient())
+            } else {
+                format!("exact_decimal:{}:{}", value.coefficient(), value.scale())
+            }
         }
         SemanticMacroParameterValue::Integer(value) => format!("integer:{value}"),
         SemanticMacroParameterValue::Number(value) => {
@@ -4114,6 +4111,9 @@ fn expanded_value(value: &ExpandedMacroValue) -> Value {
     let mut record = BTreeMap::new();
     match value {
         ExpandedMacroValue::ExactDecimal(value) => {
+            if let Some(d) = value.fraction_denominator() {
+                return serde_json::json!({"kind":"exact_fraction","numerator":value.coefficient().to_string(),"denominator":d.to_string()});
+            }
             record.insert("kind".to_owned(), Value::String("exact_decimal".to_owned()));
             record.insert(
                 "coefficient".to_owned(),

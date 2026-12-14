@@ -454,7 +454,8 @@
 # 81: Quoted placement and exact fractional angles.
 # 82: Lower orientation phrases to numeric or omitted angles.
 # 83: Compile absolute polyline rows without centroid translation.
-DDL_ENGINE_VERSION = "83"
+# 84: Lower ranges on scene calls and exact nonterminating coordinates and dimensions.
+DDL_ENGINE_VERSION = "84"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -549,4 +550,5 @@ DDL_ENGINE_VERSION = "83"
 # 33: Quoted points, ranges, segments, empty positions and fractional angles.
 # 34: Orientation phrases, including empty angles.
 # 35: Quoted path phrases for standalone rows.
-DDL_VERSION = "35"
+# 36: Shared bare measurements and language-specific aspect ratios.
+DDL_VERSION = "36"

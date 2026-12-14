@@ -289,6 +289,18 @@ test('every shared diagnostic reason has its own sentence in both languages', ()
 	}
 });
 
+test('measurement diagnostics explain signs, precision and overflow in both languages', () => {
+	for (const language of [ja, en]) {
+		for (const key of ['invalid_exact_decimal', 'invalid_numeric_position']) {
+			const text = language.pipelineDiagnosticReason(key);
+			assert.match(text, /符号|sign/);
+			assert.match(text, /6桁|six decimal places/);
+			assert.match(text, /1,000,000/);
+		}
+		assert.match(language.pipelineDiagnosticReason('unsupported_numeric_position'), /桁数|too many digits/);
+	}
+});
+
 test('an imported definition that is missing or changed is said in words', () => {
 	assert.equal(ja.pipelineDiagnosticReason('imported_plugin_not_installed'), '取り込んだ定義はこの機器に導入されていません。');
 	assert.equal(en.pipelineDiagnosticReason('imported_plugin_differs_from_installed'), 'The imported definition differs from the installed definition.');

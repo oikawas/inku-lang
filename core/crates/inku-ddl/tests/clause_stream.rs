@@ -414,11 +414,7 @@ fn project_atom(atom: &ClauseAtom, source: &str) -> ExpectedAtom {
             );
             format!(
                 "diagnostic:{}:{}",
-                match diagnostic.kind {
-                    NeutralDiagnosticKind::Hole => "hole",
-                    NeutralDiagnosticKind::Conflict => "conflict",
-                    NeutralDiagnosticKind::Unknown => "unknown",
-                },
+                diagnostic.kind.as_str(),
                 diagnostic.recognized
             )
         }

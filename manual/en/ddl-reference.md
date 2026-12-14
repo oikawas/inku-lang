@@ -296,7 +296,7 @@ English may place dimensions after the head, as in `circle radius 0.1`. Japanese
 
 Arc sagitta is the bulge from its chord midpoint, positive and no larger than half the chord. A sagitta that exceeds half the chord slightly (by at most 0.000001) due to decimal rounding is read as half. A circle radius does not implicitly supply an arc chord.
 
-Use positive integer or decimal dimensions without `px`, `mm`, `%`, or exponent notation. Decimal meaning is exact base ten until the final numeric drawing boundary, while original spelling remains provenance. Fractions such as `1/3` in numeric ranges do not extend the general dimension grammar.
+Write coordinates and dimensions without signs and with at most six decimal places, including in Macro arguments. Use positive integer, decimal or fractional dimensions, such as `radius 1/3`. Omit `px`, `mm`, `%` and exponent notation. The original spelling remains available and the value stays exact until conversion to Score.
 
 | Form | Normal dimensions, short side = 1 |
 |---|---|
@@ -348,7 +348,7 @@ Do not give one object separate numeric, range, and named position authorities. 
 
 **Quoted position phrases (DDL 33).** Follow `at`, `in` or `on` with words in straight or curly double quotes and numbers in parentheses. Use 1–200 characters on one line. Commas and periods are fine. The numbers determine placement.
 
-- Point — `at "below the moon" (horizontal 1/2, vertical 0.7)`. A coordinate without a terminating decimal, such as 1/3, prevents drawing that sentence.
+- Point — `at "below the moon" (horizontal 1/3, vertical 0.7)`. You can use fractions for bare coordinates and dimensions too, as in `radius 1/3`.
 - Range — `in "sky" (horizontal 0 to 1, vertical 0 to 1/3)`. Editing the numbers preserves the quoted words.
 - Segment — `on "diagonal" (from horizontal 0, vertical 1 to horizontal 1, vertical 0)` gives the endpoints of a line or row.
 - Unplaced — `at "shore" ()` gives a diagnostic and draws at the default for an omitted position.
@@ -711,7 +711,7 @@ Parameters bind uniquely to compatible recognized facts in the same clause. A fi
 
 They require that explanatory `Bind.Integer` definition; they are not core examples for an ordinary installation. Parameter names imply no meaning. Two same-type parameters with two possible assignments are ambiguous. A number in another sentence cannot supply a missing parameter.
 
-Declared parameters are required except for a scene word's count declaration, which controls omitted count. Composition and rules place, size, and count objects through their outer aspect rectangle. Coloring changes a plugin only when its definition accepts color. For a scene call, an undeclared modifier is omitted with a diagnostic while the call itself remains drawable.
+Declared parameters are required except for a scene word's count declaration, which controls omitted count. Composition and rules place, size, and count objects through their outer aspect rectangle. Coloring changes a plugin only when its definition accepts color. For a scene call, an undeclared modifier is omitted with a diagnostic while the call itself remains drawable. A numeric range on a scene word applies once to the whole body. For a single copy its center falls in the central two thirds of each axis of the range. The body keeps its scale, so a page-sized scene placed in the top third can extend above the page. As for shapes, a row of two or more scenes follows the chord crossing the canvas through the center of the range in the direction of the row. Divide the chord into equal intervals and center one copy in each.
 
 As a group or sequence member, a macro retains its internal counts, positions, and transforms while taking one outer placement slot. Keep outer count distinct from internal primitive demand.
 

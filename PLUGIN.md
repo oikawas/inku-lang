@@ -144,7 +144,7 @@ Expression fields—such as `emit` `fields`, `use` `arguments`, `repeat` `count`
 
 ### 3.4 Parameters and Primary-Color Replacement
 
-- **Scene words (`scene`)**: Unbound caller position, size, angle, and similar modifiers are dropped individually with diagnostics while the body remains drawable.
+- **Scene words (`scene`)**: Unbound caller position, size, angle, and similar modifiers are dropped individually with diagnostics while the body remains drawable. A numeric range on a scene word applies once to the whole body. For a single copy its center falls in the central two thirds of each axis of the range. The body keeps its scale, so a page-sized scene placed in the top third can extend above the page. As for shapes, a row of two or more scenes follows the chord crossing the canvas through the center of the range in the direction of the row. Divide the chord into equal intervals and center one copy in each.
 - **Object words (`object`)**: Caller position, dimensions, tilt, count, movement, and relations act on the outer box. Appearance modifiers other than color reach the contents only when declared as parameters.
 
 `parameters` maps parameter names to closed type definitions:
@@ -152,7 +152,7 @@ Expression fields—such as `emit` `fields`, `use` `arguments`, `repeat` `count`
 | `type` | Other fields | What a DDL call binds to it |
 |---|---|---|
 | `semantic_ref` | `category`, optional `dimension` | A word of that category written on the call (e.g. a color parameter receives "red" in `red {color stars}.`) |
-| `exact_decimal` | optional `dimension` | A number written on the call. `dimension` is `radius`, `diameter`, `length`, `side`, `width`, `height`, `chord`, `sagitta`, `position_x`, or `position_y` |
+| `exact_decimal` | optional `dimension` | A number written on the call. `dimension` is `radius`, `diameter`, `length`, `side`, `width`, `height`, `chord`, `sagitta`, `position_x`, or `position_y`. The caller may write a fraction such as `radius 1/3`. Literals inside the definition remain decimal. |
 | `integer` | — | A number written on the call |
 | `integer` (count) | `receives: "count"`, `minimum`, `maximum`, `omitted`, optional `counter` | The count written on a scene word (see below) |
 | `number` | — | A number written on the call |

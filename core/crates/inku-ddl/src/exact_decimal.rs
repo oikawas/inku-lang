@@ -1,15 +1,28 @@
-//! Lossless canonical base-10 decimals for explicit DDL geometry.
+//! Lossless decimal and rational measures for explicit DDL geometry.
 
 use std::fmt;
 
-/// A normalized signed base-10 coefficient and scale.
+/// A normalized decimal or, only for nonterminating source fractions, a reduced ratio.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ExactDecimal {
     coefficient: i128,
-    scale: u32,
+    divisor: Divisor,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum Divisor {
+    Decimal(u32),
+    Fraction(u64),
 }
 
 impl ExactDecimal {
+    pub fn fraction_denominator(self) -> Option<u64> {
+        match self.divisor {
+            Divisor::Decimal(_) => None,
+            Divisor::Fraction(d) => Some(d),
+        }
+    }
+
     /// Parse one complete decimal spelling without exponent or unit syntax.
     pub fn parse(spelling: &str) -> Result<Self, ExactDecimalError> {
         let bytes = spelling.as_bytes();
@@ -59,7 +72,7 @@ impl ExactDecimal {
         Ok(Self::normalized(coefficient, scale))
     }
 
-    /// Convert a reduced fraction only when its decimal expansion terminates.
+    /// Input fractions are bounded by the measure reader. Keep legacy decimals whenever exact.
     pub(crate) fn from_fraction(value: crate::ExactFraction) -> Option<Self> {
         let mut denominator = value.denominator();
         let mut coefficient = i128::from(value.numerator());
@@ -70,10 +83,13 @@ impl ExactDecimal {
             } else if denominator.is_multiple_of(5) {
                 5
             } else {
-                return None;
+                return Some(Self {
+                    coefficient: value.numerator().into(),
+                    divisor: Divisor::Fraction(value.denominator()),
+                });
             };
             denominator /= divisor;
-            coefficient *= i128::from(10 / divisor);
+            coefficient = coefficient.checked_mul(i128::from(10 / divisor))?;
             scale += 1;
         }
         Some(Self::normalized(coefficient, scale))
@@ -83,7 +99,7 @@ impl ExactDecimal {
     pub const fn from_u64(value: u64) -> Self {
         Self {
             coefficient: value as i128,
-            scale: 0,
+            divisor: Divisor::Decimal(0),
         }
     }
 
@@ -91,14 +107,17 @@ impl ExactDecimal {
         if coefficient == 0 {
             return Self {
                 coefficient: 0,
-                scale: 0,
+                divisor: Divisor::Decimal(0),
             };
         }
         while scale > 0 && coefficient % 10 == 0 {
             coefficient /= 10;
             scale -= 1;
         }
-        Self { coefficient, scale }
+        Self {
+            coefficient,
+            divisor: Divisor::Decimal(scale),
+        }
     }
 
     pub const fn coefficient(self) -> i128 {
@@ -107,10 +126,13 @@ impl ExactDecimal {
 
     /// The unique non-exponent spelling used by exact macro literals.
     pub fn canonical_spelling(self) -> String {
+        if let Some(d) = self.fraction_denominator() {
+            return format!("{}/{d}", self.coefficient);
+        }
         let negative = self.coefficient < 0;
         let mut digits = self.coefficient.unsigned_abs().to_string();
-        if self.scale > 0 {
-            let scale = self.scale as usize;
+        if self.scale() > 0 {
+            let scale = self.scale() as usize;
             if digits.len() <= scale {
                 digits = format!("{}{}", "0".repeat(scale + 1 - digits.len()), digits);
             }
@@ -124,7 +146,10 @@ impl ExactDecimal {
     }
 
     pub const fn scale(self) -> u32 {
-        self.scale
+        match self.divisor {
+            Divisor::Decimal(scale) => scale,
+            Divisor::Fraction(_) => 0,
+        }
     }
 
     pub const fn is_positive(self) -> bool {
@@ -132,13 +157,13 @@ impl ExactDecimal {
     }
 
     pub fn is_unit_interval(self) -> Result<bool, ExactDecimalError> {
-        let denominator = checked_power_of_ten(self.scale)?;
+        let denominator = self.denominator()?;
         Ok(0 <= self.coefficient && self.coefficient <= denominator)
     }
 
     /// Convert at the one final Score boundary.
     pub fn to_f64(self) -> Result<f64, ExactDecimalError> {
-        let denominator = checked_power_of_ten(self.scale)?;
+        let denominator = self.denominator()?;
         let value = self.coefficient as f64 / denominator as f64;
         value
             .is_finite()
@@ -147,7 +172,10 @@ impl ExactDecimal {
     }
 
     pub(crate) fn denominator(self) -> Result<i128, ExactDecimalError> {
-        checked_power_of_ten(self.scale)
+        match self.divisor {
+            Divisor::Decimal(scale) => checked_power_of_ten(scale),
+            Divisor::Fraction(d) => Ok(d.into()),
+        }
     }
 }
 

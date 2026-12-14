@@ -757,7 +757,7 @@ fn shared_shape_numeric_anchors_and_conflicts_are_never_repaired() {
         "regular square width 0.4 height 0.2",
         "tall rectangle width 0.4 height 0.2",
         "sides 9 polygon",
-        "equilateral triangle width 0.24 height 0.2078460969",
+        "equilateral triangle width 0.24 height 0.207846",
         "triangle width 0.4 height 0.2 at horizontal 0.01 vertical 0.01",
         "vertical triangle width 0.4 height 0.2 at horizontal 0.01 vertical 0.01",
         "hexagon radius 0.4 at horizontal 0.01 vertical 0.01",
@@ -3099,19 +3099,9 @@ fn eligibility_rejects_partial_repeated_and_invalid_geometry_without_partial_sco
             ScoreFieldGap::NonPositiveDimension,
         ),
         (
-            "place one red pen solid empty circle with radius -1 at horizontal 0.5, vertical 0.5.",
-            Primitive::Circle,
-            ScoreFieldGap::NonPositiveDimension,
-        ),
-        (
             "place one red pen solid empty circle with radius 0.2 at horizontal 0.1, vertical 0.5.",
             Primitive::Circle,
             ScoreFieldGap::GeometryExtentOutOfBounds,
-        ),
-        (
-            "place one red pen solid empty circle with radius 0.0000000000000000000000000000000000000001 at horizontal 0.5, vertical 0.5.",
-            Primitive::Circle,
-            ScoreFieldGap::GeometryRepresentationLimit,
         ),
     ] {
         let result = stage15(source, ResolvedInstructionLanguage::En);
@@ -3970,6 +3960,11 @@ fn flat_use_repeat_and_vary_emits_are_consumed_without_origin_rejection() {
 #[test]
 fn macro_group_delivery_keeps_unsupported_emit_and_caller_stop_policy() {
     let cases = [
+        (
+            complete_flat_emit_definition(),
+            "｛Pair｝ in the range horizontal 0 to 1, vertical 0 to 1/3",
+            ScoreFieldGap::UnboundMacroCallerMeaning,
+        ),
         (
             missing_movement_definition(),
             "｛MissingMovement｝",

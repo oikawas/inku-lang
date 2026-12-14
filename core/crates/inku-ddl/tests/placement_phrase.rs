@@ -151,9 +151,49 @@ fn exact_measures() {
     assert!(numeric_range::measure("０．５", En).is_none());
 }
 #[test]
+fn bare_measures_and_points_are_exact() {
+    for template in [
+        "画面の横X、縦0.5の位置に、半径0.03の赤い円を1個置く。",
+        "「月」（横X、縦0.5）に、半径0.03の赤い円を1個置く。",
+        "半径Xの赤い円を1個置く。",
+    ] {
+        let text = |v: &str| template.replace('X', v);
+        for (a, b) in [
+            ("0.5", "1/2"),
+            ("０．５", "0.5"),
+            ("１／３", "2/6"),
+            ("1/3", "2/6"),
+        ] {
+            same(&text(a), &text(b));
+        }
+        let digest = |v: &str| {
+            compile(&text(v))
+                .compilation()
+                .compiler_lock
+                .as_ref()
+                .unwrap()
+                .canonical_pre_expansion_digest
+                .clone()
+                .unwrap()
+        };
+        assert_ne!(digest("1/3"), digest("0.333333"));
+    }
+    same(
+        "place one red point at horizontal 1/3 vertical 0.50.",
+        "place one red point at horizontal 2/6 vertical 0.5.",
+    );
+    for sep in ["-", "－"] {
+        for template in [
+            "画面の横0〜1、縦0〜1の範囲に、赤い円を1個置く。",
+            "「空」（横0〜1、縦0〜1）に、赤い円を1個置く。",
+        ] {
+            same(template, &template.replace('〜', sep));
+        }
+    }
+}
+#[test]
 fn invalid_points() {
     for (value, reason) in [
-        ("1/3", "unsupported_numeric_position"),
         ("1/0", "invalid_numeric_position"),
         ("-1", "invalid_numeric_position"),
     ] {
@@ -375,7 +415,7 @@ fn quoted_positions_keep_conflicts() {
 }
 #[test]
 fn invalid_does_not_move_to_default() {
-    for body in ["横1/3、縦0", "横0〜0、縦0〜1", "横0、縦0から横0、縦0まで"] {
+    for body in ["横4/3、縦0", "横0〜0、縦0〜1", "横0、縦0から横0、縦0まで"] {
         let r = compile(&format!(
             "「月」（{body}）に、半径0.03の赤い円を1個置く。青い円を1個置く。"
         ));
@@ -387,6 +427,7 @@ fn macro_positions() {
     for kind in ["scene", "object"] {
         let mut json = serde_json::json!({"schema":"inku.macro-definition.v2","namespace":"Trial","id":"Boat","names":{"ja":["舟"],"en":["boat"]},"kind":kind,"version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":null,"fields":{
             "shape":{"expr":"semantic_ref","category":"shape","id":"circle"},
+            "color":{"expr":"semantic_ref","category":"color","id":"black"},
             "movement":{"expr":"semantic_ref","category":"movement","id":"place"},
             "place":{"expr":"semantic_ref","category":"place","id":"center"},
             "count":{"expr":"integer","value":1}}}]});
@@ -426,6 +467,91 @@ fn macro_positions() {
             let q = run(&format!("at \"sea\" ({body})"));
             let b = run(bare);
             parity(&q, &b, kind);
+            if kind == "scene" && bare.starts_with("in the range") {
+                let r = run("at \"sky\" (horizontal 0 to 1, vertical 0 to 1/3)");
+                let score = r.score().unwrap_or_else(|| {
+                    panic!(
+                        "{:?} {:?} {:?}",
+                        r.upstream_diagnostics(),
+                        r.downstream_diagnostics(),
+                        r.compilation().holes
+                    )
+                });
+                assert_eq!(
+                    score.placement_groups.len(),
+                    1,
+                    "{:?}",
+                    r.downstream_diagnostics()
+                );
+                score.validate_placement_groups().unwrap();
+                assert!(r.downstream_diagnostics().is_empty());
+                let bytes = inku_score::canonical_json_bytes(score).unwrap();
+                let saved: inku_score::Score = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(&saved, score);
+                let upper = scene_centers(saved);
+                let lower = run("at \"shore\" (horizontal 0 to 1, vertical 2/3 to 1)");
+                assert_eq!(upper.len(), 1);
+                assert!(upper[0][1] < scene_centers(lower.score().unwrap().clone())[0][1]);
+                for verb in ["place", "tile"] {
+                    let many = with_macros(
+                        &format!(
+                            "{verb} 3 ｛boat｝ in the range horizontal 0 to 1/3, vertical 0 to 1."
+                        ),
+                        vec![lock.clone()],
+                        std::slice::from_ref(&def),
+                    );
+                    assert!(
+                        many.downstream_diagnostics().is_empty(),
+                        "{verb} {:?}",
+                        many.downstream_diagnostics()
+                    );
+                    let marks = scene_centers(many.score().expect(verb).clone());
+                    assert_eq!(marks.len(), 3, "{verb} {marks:?}");
+                }
+                // Full-span ranges keep the previous positions.
+                // Narrower ranges also use all three cells of the canvas chord.
+                for (bounds, along, center) in [
+                    ("horizontal 0 to 1, vertical 0 to 1/3", 0, 1.0 / 6.0),
+                    ("horizontal 0 to 1, vertical 2/3 to 1", 0, 5.0 / 6.0),
+                    ("horizontal 0 to 1, vertical 0 to 0.1", 0, 0.05),
+                    ("horizontal 0 to 1, vertical 0.9 to 1", 0, 0.95),
+                    ("horizontal 0 to 0.1, vertical 0 to 1", 1, 0.05),
+                    ("horizontal 0.9 to 1, vertical 0 to 1", 1, 0.95),
+                    ("horizontal 1/3 to 2/3, vertical 1/3 to 2/3", 0, 0.5),
+                    ("horizontal 0.2 to 0.4, vertical 0.1 to 0.3", 0, 0.2),
+                    ("horizontal 0.1 to 0.3, vertical 0.2 to 0.6", 1, 0.2),
+                ] {
+                    let scene = with_macros(
+                        &format!("line up 3 ｛boat｝ in the range {bounds}."),
+                        vec![lock.clone()],
+                        std::slice::from_ref(&def),
+                    );
+                    let circles = compile(&format!("line up 3 red circles in the range {bounds}."));
+                    let centers = scene_centers(scene.score().unwrap().clone());
+                    let reference = scene_centers(circles.score().unwrap().clone());
+                    assert!(scene.downstream_diagnostics().is_empty(), "{bounds}");
+                    assert_eq!(centers.len(), 3, "{bounds}");
+                    assert_eq!(reference.len(), 3, "{bounds}");
+                    for (i, (point, circle)) in centers.iter().zip(reference).enumerate() {
+                        let cell = (i as f64 + 0.5) / 3.0;
+                        assert!((point[along] - cell).abs() < 1e-12, "{bounds}: {point:?}");
+                        assert!(
+                            (point[1 - along] - center).abs() < 1e-12,
+                            "{bounds}: {point:?}"
+                        );
+                        for axis in 0..2 {
+                            assert!(
+                                (point[axis] - circle[axis]).abs() < 1e-12,
+                                "{bounds}: {point:?} vs {circle:?}"
+                            );
+                        }
+                    }
+                }
+                assert_eq!(
+                    score.placement_groups[0].at.region,
+                    [1. / 6., 1. / 18., 5. / 6., 5. / 18.]
+                );
+            }
             assert!(
                 q.compilation()
                     .semantic_document
@@ -639,5 +765,292 @@ fn unquoted_paths_do_not_activate_the_new_recipe() {
         "Line up 5 blue thin pen empty circles radius 0.03 from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5.",
     ] {
         assert!(compile(text).score().is_none_or(|s| s.version != "0.26.0"));
+    }
+}
+
+fn scene_centers(score: inku_score::Score) -> Vec<[f64; 2]> {
+    use inku_render::{
+        geometry_export::{GeometryShape, export_geometry_marks},
+        types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile},
+    };
+    let hard = policy(240);
+    let req = RenderRequest {
+        score,
+        options: RenderOptions {
+            resolved_color_map: Default::default(),
+            catalog_id: None,
+            canvas: CanvasSize::new(1000., 1000.),
+            canvas_aspect_id: "square".into(),
+            svg_profile: SvgProfile::Display,
+            render_seed: Some(19),
+            composition_seed: Some(19),
+            wild: false,
+            error_policy: Default::default(),
+        },
+    };
+    let scene =
+        export_geometry_marks(&req, &hard, OperationalResourceBudget(hard.budget), 10).unwrap();
+
+    scene
+        .marks
+        .iter()
+        .map(|m| {
+            let GeometryShape::Round { center: [x, y], .. } = m.shape else {
+                panic!("circle")
+            };
+            let [a, b, c, d, e, f] = m.transform;
+            [a * x + c * y + e, b * x + d * y + f]
+        })
+        .collect()
+}
+
+#[test]
+fn rejected_bare_measurements_block_instead_of_using_defaults() {
+    for v in [
+        "+0.5",
+        "-0",
+        "＋0",
+        "－0",
+        "−0",
+        "0.1234567",
+        "0.5000000",
+        "０．１２３４５６７",
+        "＋０．５",
+        "1/0",
+        "1000001/2",
+        "1/1000001",
+        "１０００００１",
+        "１００００００００００００００００００００．５",
+    ] {
+        for source in [
+            format!("画面の横{v}、縦0.5の位置に、赤い点を1個置く。"),
+            format!("画面の横0.5、縦{v}の位置に、赤い点を1個置く。"),
+            format!("半径{v}の赤い円を1個置く。"),
+        ] {
+            let expected = if source.starts_with("半径") {
+                "invalid_exact_decimal"
+            } else {
+                "invalid_numeric_position"
+            };
+            let result = compile(&source);
+            assert!(
+                result
+                    .compilation()
+                    .blocking_diagnostics
+                    .iter()
+                    .any(|d| d.kind == expected),
+                "{source}: {:?}",
+                result.compilation().blocking_diagnostics
+            );
+            assert!(result.compilation().holes.is_empty(), "{source}");
+            assert!(
+                !visible_ddl_patch_available(result.compilation()),
+                "{source}"
+            );
+            assert!(result.score().is_none(), "{source}");
+        }
+    }
+    // Omit the invalid sentence, but retain unrelated instructions.
+    let partial = compile("画面の横+0.5、縦0.5の位置に、赤い点を1個置く。青い円を1個置く。");
+    assert_eq!(partial.score().unwrap().instructions.len(), 1);
+    for v in ["-1", "0.0000000000000000000000000000000000000001"] {
+        let source = format!(
+            "place one red pen solid empty circle with radius {v} at horizontal 0.5, vertical 0.5."
+        );
+        let result = compile(&source);
+        assert!(
+            result
+                .compilation()
+                .blocking_diagnostics
+                .iter()
+                .any(|d| d.kind == "invalid_exact_decimal")
+        );
+        assert!(result.score().is_none());
+    }
+}
+
+#[test]
+fn only_measurements_share_the_fraction_reader() {
+    for (lang, words) in [
+        (
+            Ja,
+            [
+                "横", "縦", "幅", "高さ", "半径", "直径", "一辺", "長さ", "弦長", "矢高",
+            ],
+        ),
+        (
+            En,
+            [
+                "horizontal",
+                "vertical",
+                "width",
+                "height",
+                "radius",
+                "diameter",
+                "side length",
+                "length",
+                "chord",
+                "sagitta",
+            ],
+        ),
+    ] {
+        for word in words {
+            let read = |text: &str| {
+                let doc =
+                    NormalizedDdlDocument::new(format!("{word} {text}."), lang, vec![]).unwrap();
+                parse_neutral_lexemes(&doc)
+                    .tokens
+                    .into_iter()
+                    .find_map(|token| {
+                        if let NeutralTokenKind::ExactDecimal { value } = token.kind {
+                            Some(value.canonical_spelling())
+                        } else {
+                            None
+                        }
+                    })
+            };
+            for (s, v) in [
+                ("2/6", "1/3"),
+                ("1/128", "0.0078125"),
+                ("1.0", "1"),
+                ("0.123456", "0.123456"),
+                ("1000001.5", "1000001.5"),
+            ] {
+                assert_eq!(read(s).as_deref(), Some(v), "{word} {s}");
+            }
+            if lang == Ja {
+                assert_eq!(read("１０００００１．５"), read("1000001.5"), "{word}");
+            }
+            for s in ["1/0", "1000001/2", "1/1000001"] {
+                assert_eq!(read(s), None, "{word} {s}");
+            }
+            let expected = match word {
+                "横" | "縦" | "horizontal" | "vertical" => {
+                    NeutralDiagnosticKind::InvalidNumericPosition
+                }
+                _ => NeutralDiagnosticKind::InvalidExactDecimal,
+            };
+            for s in ["+0.5", "-0", "＋1", "－0", "−0", "0.1234567", "-1/2"] {
+                let doc = NormalizedDdlDocument::new(format!("{word} {s}."), lang, vec![]).unwrap();
+                let parsed = parse_neutral_lexemes(&doc);
+                assert!(
+                    parsed
+                        .diagnostics
+                        .iter()
+                        .any(|d| d.kind == expected && d.surface == s),
+                    "{word} {s}: {:?}",
+                    parsed.diagnostics
+                );
+                assert_eq!(read(s), None, "{word} {s}");
+            }
+            assert_eq!(
+                read("２／６").as_deref(),
+                (lang == Ja).then_some("1/3"),
+                "{word}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_scene_with_a_bound_count_moves_as_one_body() {
+    let package: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/nature-leaves-2.1-v1.json")).unwrap();
+    let defs = package["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            MacroDefinition::from_json(
+                &migrate_macro_definition_from_saijiki_v1(&item["definition"])
+                    .unwrap()
+                    .definition
+                    .to_string(),
+            )
+            .unwrap()
+        })
+        .collect::<Vec<_>>();
+    let locks = defs
+        .iter()
+        .map(|d| {
+            let id = d.identity().unwrap();
+            MacroLock::new(
+                id.qualified_name(),
+                id.version(),
+                format!("sha256:{}", id.full_digest_hex()),
+            )
+            .unwrap()
+            .with_aliases(d.alias_qualified_names())
+            .unwrap()
+        })
+        .collect::<Vec<_>>();
+    for (source, kind) in [
+        (
+            "画面の横+0.5、縦0.5の位置に、｛若葉｝を1枚置く。",
+            "invalid_numeric_position",
+        ),
+        (
+            "幅0.1234567、高さ0.2の｛若葉｝を1枚置く。",
+            "invalid_exact_decimal",
+        ),
+    ] {
+        let result = with_macros(source, locks.clone(), &defs);
+        assert!(
+            result
+                .compilation()
+                .blocking_diagnostics
+                .iter()
+                .any(|d| d.kind == kind),
+            "{source}"
+        );
+        assert!(result.score().is_none());
+    }
+    for source in [
+        "「空」（横0〜1、縦0〜1/3）に、｛若葉｝を2枚置く。",
+        "Place 2 {young leaves} in the range horizontal 0 to 1, vertical 0 to 1/3.",
+    ] {
+        let result = compile_ddl_to_score_with_resources(
+            NormalizedDdlDocument::new(
+                source,
+                resolve_instruction_language(source, Some("auto"), "ja").unwrap(),
+                locks.clone(),
+            )
+            .unwrap(),
+            &defs,
+            Some(37),
+            MacroExpansionLimits {
+                max_invocations: 128,
+                max_depth: 12,
+                max_evaluation_steps: 10000,
+                max_nodes_per_invocation: 1024,
+                max_total_nodes: 4096,
+            },
+            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+            ScoreErrorPolicy::OmitAndContinue,
+            policy(240),
+            OperationalResourceBudget(policy(240).budget),
+        );
+        let score = result.score().unwrap_or_else(|| {
+            panic!(
+                "{source} {:?} {:?}",
+                result.upstream_diagnostics(),
+                result.downstream_diagnostics()
+            )
+        });
+        assert_eq!(score.instructions.len(), 4);
+        assert_eq!(score.placement_groups.len(), 1);
+        assert_eq!(
+            score.placement_groups[0].members[0]
+                .symbolic
+                .as_ref()
+                .unwrap()
+                .instance_count,
+            1
+        );
+        assert!(
+            result.downstream_diagnostics().is_empty(),
+            "{:?}",
+            result.downstream_diagnostics()
+        );
     }
 }

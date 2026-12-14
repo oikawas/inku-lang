@@ -22,7 +22,7 @@ pub struct CanvasRatioDeclaration {
 }
 
 /// The ratio declared by one clause fragment's text, if the whole fragment is
-/// a declaration in the document's language. Terms are ASCII or full-width
+/// a declaration in the document's language. Terms are ASCII or (in Japanese) full-width
 /// digits joined by `:` or `：`; a term of zero or above 10,000 makes the
 /// fragment an ordinary sentence.
 #[must_use]
@@ -35,10 +35,13 @@ pub fn declared_canvas_ratio(
         ResolvedInstructionLanguage::Ja => text.strip_prefix(CANVAS_RATIO_HEAD_JA)?,
         ResolvedInstructionLanguage::En => strip_english_head(text)?,
     };
-    let (width_units, rest) = term(rest.trim_start())?;
+    let ja = language == ResolvedInstructionLanguage::Ja;
+    let (width_units, rest) = term(rest.trim_start(), ja)?;
     let rest = rest.trim_start();
-    let rest = rest.strip_prefix(':').or_else(|| rest.strip_prefix('：'))?;
-    let (height_units, rest) = term(rest.trim_start())?;
+    let rest = rest
+        .strip_prefix(':')
+        .or_else(|| if ja { rest.strip_prefix('：') } else { None })?;
+    let (height_units, rest) = term(rest.trim_start(), ja)?;
     if !rest.trim().is_empty() {
         return None;
     }
@@ -163,7 +166,7 @@ fn strip_english_head(text: &str) -> Option<&str> {
 
 /// Leading decimal digits as one term. More digits than the largest term
 /// has are not a term.
-fn term(text: &str) -> Option<(u32, &str)> {
+fn term(text: &str, ja: bool) -> Option<(u32, &str)> {
     let max_digits = CANVAS_RATIO_MAX_UNITS.to_string().len();
     let mut value = 0_u32;
     let mut digits = 0;
@@ -171,7 +174,7 @@ fn term(text: &str) -> Option<(u32, &str)> {
     for (index, character) in text.char_indices() {
         let digit = match character {
             '0'..='9' => u32::from(character) - u32::from('0'),
-            '０'..='９' => u32::from(character) - u32::from('０'),
+            '０'..='９' if ja => u32::from(character) - u32::from('０'),
             _ => break,
         };
         digits += 1;
@@ -228,6 +231,14 @@ mod tests {
         }
         assert_eq!(declared_canvas_ratio("Aspect ratio 16:9", ja), None);
         assert_eq!(declared_canvas_ratio("画面比16:9", en), None);
+        for s in [
+            "Aspect ratio １:2",
+            "Aspect ratio 1：2",
+            "Aspect ratio 1:２",
+        ] {
+            assert_eq!(declared_canvas_ratio(s, en), None);
+            assert!(declaration_sentences(s, en).is_empty());
+        }
         assert_eq!(declared_canvas_ratio("Aspectratio 16:9", en), None);
         assert_eq!(declared_canvas_ratio("Canvas ratio 16:9", en), None);
     }

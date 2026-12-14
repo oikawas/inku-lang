@@ -374,3 +374,48 @@ fn a_path_is_one_material_instruction_like_a_segment() {
         assert_eq!(material.instructions[0].marks.len(), 8);
     }
 }
+
+#[test]
+fn a_titled_scene_in_a_range_has_performed_music() {
+    use inku_ddl::{
+        MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument,
+        ResolvedInstructionLanguage, ScoreLoweringContext, compile_ddl_to_score_with_resources,
+    };
+    let def=MacroDefinition::from_json(r#"{"schema":"inku.macro-definition.v2","namespace":"Test","id":"Boat","names":{"ja":["舟"],"en":["boat"]},"kind":"scene","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":null,"fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"color":{"expr":"semantic_ref","category":"color","id":"black"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"count":{"expr":"integer","value":1}}}]}"#).unwrap();
+    let id = def.identity().unwrap();
+    let lock = MacroLock::new(
+        id.qualified_name(),
+        id.version(),
+        format!("sha256:{}", id.full_digest_hex()),
+    )
+    .unwrap()
+    .with_aliases(def.alias_qualified_names())
+    .unwrap();
+    let source = "「舟の朝」\n「沖」（横0〜1、縦0〜1/3）に、｛舟｝を置く。";
+    let doc =
+        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, vec![lock]).unwrap();
+    let mut work = input("w01");
+    let result = compile_ddl_to_score_with_resources(
+        doc,
+        &[def],
+        Some(23),
+        MacroExpansionLimits {
+            max_invocations: 8,
+            max_depth: 8,
+            max_evaluation_steps: 64,
+            max_nodes_per_invocation: 32,
+            max_total_nodes: 64,
+        },
+        ScoreLoweringContext::resolve("square", inku_score::Color::White).unwrap(),
+        inku_score::ScoreErrorPolicy::Stop,
+        work.hard_policy.clone(),
+        work.operational_budget,
+    );
+    work.request.score = result.score().expect("scene").clone();
+    assert_eq!(work.request.score.placement_groups.len(), 1);
+    work.ddl = Some(source.to_owned());
+    work.language = Some("ja".into());
+    let material = onpu_material_from_work(&work).unwrap();
+    assert_eq!(material.instructions[0].geometry, "performed");
+    onpu_from_material(&material).unwrap();
+}

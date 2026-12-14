@@ -113,8 +113,8 @@ fn placed(line: &str, id: usize, c: &PipelineConfig, units: [f64; 2]) -> Option<
 fn schema() -> Value {
     let id = json!({"type":"integer","minimum":1});
     json!({"type":"object","additionalProperties":false,"required":["placements"],"properties":{"placements":{"type":"array","items":{"anyOf":[
-      {"type":"object","additionalProperties":false,"required":["id","kind","numbers","refs"],"properties":{"id":id,"kind":{"type":"string","enum":["point","range","segment"]},"numbers":{"type":"array","items":{"type":"number"}},"refs":{"type":"array","items":id}}},
-      {"type":"object","additionalProperties":false,"required":["id","unplaceable"],"properties":{"id":id,"unplaceable":{"type":"string","enum":["no_place"]}}}
+      {"type":"object","additionalProperties":false,"propertyOrdering":["id","kind","numbers","refs"],"required":["id","kind","numbers","refs"],"properties":{"id":id,"kind":{"type":"string","enum":["point","range","segment"]},"numbers":{"type":"array","items":{"type":"number"}},"refs":{"type":"array","items":id}}},
+      {"type":"object","additionalProperties":false,"propertyOrdering":["id","unplaceable"],"required":["id","unplaceable"],"properties":{"id":id,"unplaceable":{"type":"string","enum":["no_place"]}}}
     ]}}}})
 }
 

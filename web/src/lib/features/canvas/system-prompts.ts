@@ -31,7 +31,8 @@ export const PROMPT_STAGES = [
 	'composition',
 	'laws',
 	'colors',
-	'stage2'
+	'stage2',
+	'placement'
 ] as const;
 export type PromptStage = (typeof PROMPT_STAGES)[number];
 
@@ -94,7 +95,8 @@ export async function loadSystemPrompts(
 			composition: sentPrompt(body.composition),
 			laws: sentPrompt(body.laws),
 			colors: sentPrompt(body.colors),
-			stage2: sentPrompt(body.stage2)
+			stage2: sentPrompt(body.stage2),
+			placement: sentPrompt(body.placement)
 		};
 	} catch {
 		return { state: 'unavailable' };

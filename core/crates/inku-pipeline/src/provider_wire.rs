@@ -38,7 +38,8 @@ const OPENAI_API_HOST: &str = "api.openai.com";
 /// sampling (COMPOSITION-PRODUCT-DESIGN section 12), and so are the laws, the
 /// colors and the three stages that read and draw a description (their
 /// prototypes' requests went as Stage 1's).
-const STAGE1_SAMPLED_ACTIONS: [&str; 8] = [
+const STAGE1_SAMPLED_ACTIONS: [&str; 9] = [
+    "place_words",
     "generate_normalized_ddl",
     "read_composition",
     "choose_laws",

@@ -363,3 +363,92 @@ fn retry_preserves_earlier_accepted_answers_and_checks_dependencies() {
         );
     }
 }
+
+#[test]
+fn holes_are_settled_before_placement() {
+    let source = format!("{SOURCE}\nmany square.");
+    let s = start(&source, None, None);
+    let action = s.action.as_ref().unwrap();
+    assert_eq!(action.tag, "complete_visible_ddl_holes");
+    let result = EffectResult::VisibleDdlHolePatchGenerated {
+        identity: action.identity.clone(),
+        response: json!({"results":[{"id":"h1","status":"proposed","replacement":"8"}]})
+            .to_string(),
+        elapsed_ms: DecimalU64::new(1),
+    };
+    let s = run(
+        Some(&s),
+        &envelope(Some(&s), PipelineInput::EffectResult { result }),
+    )
+    .snapshot;
+    let PipelinePhase::AwaitingPatchApproval {
+        proposal_digest, ..
+    } = &s.phase
+    else {
+        panic!("{:?}", s.phase)
+    };
+    let declined = run(
+        Some(&s),
+        &envelope(
+            Some(&s),
+            PipelineInput::DeclinePatch {
+                proposal_digest: proposal_digest.clone(),
+            },
+        ),
+    )
+    .snapshot;
+    assert!(
+        declined.action.is_none() && matches!(declined.phase, PipelinePhase::NeedsUserEdit { .. })
+    );
+    let approved = run(
+        Some(&s),
+        &envelope(
+            Some(&s),
+            PipelineInput::ApprovePatch {
+                proposal_digest: proposal_digest.clone(),
+                expected_revision: DecimalU64::new(s.authority.revision()),
+            },
+        ),
+    )
+    .snapshot;
+    let m = message(&commit(&approved));
+    assert!(m["instructions"].as_str().unwrap().contains("8 square"));
+}
+#[test]
+fn other_shapes_are_in_paper_units() {
+    let source = format!(
+        "{SOURCE}\nplace one red circle with radius 0.05 at horizontal 0.2, vertical 0.4.\nplace one red horizontal line with length 0.4 at horizontal 0.5, vertical 0.5."
+    );
+    let s = start(&source, None, None);
+    let m = message(&s);
+    let shapes = &m["placed"];
+    assert_eq!(shapes[0]["center"], json!([0.2, 0.4]), "{m}");
+    assert_eq!(shapes[0]["radius"], 0.05);
+    assert_eq!(shapes[1]["angle"], 0.0);
+    assert_eq!(shapes[1]["ends"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn degenerate_segments_and_marks_outside_the_paper_are_retried() {
+    for (source, kind, numbers, reason) in [
+        (
+            r#"draw one black thick line on "road" ()."#,
+            "segment",
+            json!([0.4, 0.4, 0.4, 0.4]),
+            "same_point",
+        ),
+        (
+            r#"place one red circle with radius 0.1 at "above" ()."#,
+            "point",
+            json!([0.01, 0.01]),
+            "new_diagnostic",
+        ),
+    ] {
+        let state = start(source, None, None);
+        let retry = answer(
+            &state,
+            json!({"id":1,"kind":kind,"numbers":numbers,"refs":[]}),
+        );
+        assert_eq!(message(&retry)["placement_feedback"][0]["code"], reason);
+    }
+}

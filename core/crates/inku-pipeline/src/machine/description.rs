@@ -3928,4 +3928,20 @@ mod tests {
         assert!(committed_source(&done).contains(empty));
         assert_eq!(rounds(&done).len(), 2);
     }
+
+    #[test]
+    fn placement_line_edits_write_a_complete_record() {
+        let mut c = read_config(false);
+        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        let state = start_with(c, authoring(SketchRequest::Off, false)).snapshot;
+        let state = write(&state, &format!("{GOOD}\n{UNREAD}")).snapshot;
+        let line = "「月の下」（横0.5、縦0.7）に、直径0.2の赤の塗りの円を1個置く。";
+        let text = json!({"edits":[{"line_no":3,"text":line}],"delete":[],"add":[],"figures":[]});
+        let done = answer_text(&state, &text.to_string()).snapshot;
+        assert!(committed_source(&done).contains(line));
+        assert_eq!(
+            done.placement_record.unwrap()["placements"][0]["words"],
+            "月の下"
+        );
+    }
 }

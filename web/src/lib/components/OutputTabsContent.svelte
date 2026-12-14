@@ -62,6 +62,8 @@
 	const compositionSystem = $derived(systemPrompts.state === 'recorded' ? systemPrompts.composition : null);
 	const lawsSystem = $derived(systemPrompts.state === 'recorded' ? systemPrompts.laws : null);
 	const colorsSystem = $derived(systemPrompts.state === 'recorded' ? systemPrompts.colors : null);
+	let placementExpanded = $state(false);
+	const placementSystem = $derived(systemPrompts.state === 'recorded' ? systemPrompts.placement : null);
 	const stage2System = $derived(systemPrompts.state === 'recorded' ? systemPrompts.stage2 : null);
 	// Read and draw's three requests (SPEC 12.6.7), shown only for a work that sent any.
 	let readingSystemExpanded = $state(false);
@@ -112,7 +114,7 @@
 
 <!-- The sketch, the composition reading, the laws stage and the color stage: what each was given, then its system prompt. -->
 {#snippet sentStage(
-	kind: 'catalog_reading' | 'catalog' | 'title' | 'image_catalog' | 'image_ddl' | 'image_review' | 'sketch' | 'composition' | 'laws' | 'colors' | 'reading' | 'description_composition' | 'description_ddl' | 'description_review',
+	kind: 'placement' | 'catalog_reading' | 'catalog' | 'title' | 'image_catalog' | 'image_ddl' | 'image_review' | 'sketch' | 'composition' | 'laws' | 'colors' | 'reading' | 'description_composition' | 'description_ddl' | 'description_review',
 	inputLabel: string,
 	systemLabel: string,
 	sent: SentSystemPrompt | null,
@@ -167,6 +169,9 @@
 			{@render sentStage('image_catalog', t().promptImageCatalogInput, t().promptImageCatalogSystem, imageCatalogSystem, imageCatalogSystemExpanded, () => (imageCatalogSystemExpanded = !imageCatalogSystemExpanded))}
 			{@render sentStage('image_ddl', t().promptImageDdlInput, t().promptImageDdlSystem, imageDdlSystem, imageDdlSystemExpanded, () => (imageDdlSystemExpanded = !imageDdlSystemExpanded))}
 			{@render sentStage('image_review', t().promptImageReviewInput, t().promptImageReviewSystem, imageReviewSystem, imageReviewSystemExpanded, () => (imageReviewSystemExpanded = !imageReviewSystemExpanded))}
+		{/if}
+		{#if placementSystem}
+			{@render sentStage('placement', t().promptPlacementInput, t().promptPlacementSystem, placementSystem, placementExpanded, () => (placementExpanded = !placementExpanded))}
 		{/if}
 		{@render sentStage('title', t().promptTitleInput, t().promptTitleSystem, titleSystem, titleSystemExpanded, () => (titleSystemExpanded = !titleSystemExpanded))}
 		{@render sentStage('sketch', t().promptSketchInput, t().promptSketchSystem, sketchSystem, sketchSystemExpanded, () => (sketchSystemExpanded = !sketchSystemExpanded))}

@@ -90,6 +90,11 @@ def test_reposition_child(tmp_path, monkeypatch):
 
         def __call__(self, action):
             calls.append(action)
+            if action["tag"] == "write_description_ddl":
+                words = "位置の句" in action["payload"]["prompt"]["system"]
+                place = "「左」（横0.41、縦0.5）" if words else "画面の横0.41、縦0.5の位置"
+                return {"tag": "description_ddl_written", "identity": action["identity"], "elapsed_ms": "1",
+                        "response": json.dumps({"ddl": place + "に、赤い円を1個置く。", "figures": []})}
             assert action["tag"] == "place_words"
             return {"tag": "words_placed", "identity": action["identity"], "elapsed_ms": "1",
                     "response": json.dumps({"placements": [{"id": 1, "kind": "point", "numbers": [0.3, 0.6], "refs": []}]})}
@@ -98,6 +103,24 @@ def test_reposition_child(tmp_path, monkeypatch):
     pipeline_runtime.shutdown()
     try:
         service = pipeline_runtime.get_service()
+        from inku_server import model_settings
+        send_target = model_settings.send_target
+
+        def without_review(*args, **kwargs):
+            if kwargs.get("operation") == "vision_advice":
+                return {"offered": False}
+            return send_target(*args, **kwargs)
+
+        monkeypatch.setattr(model_settings, "send_target", without_review)
+        for mode in ["numbers", "words"]:
+            drawn = pipeline_compat.paint("author", {
+                "description": "左に赤い円", "route": "read_and_draw", "placement": mode, "instruction_lang": "ja",
+                "stage1_model": "fixture-model", "catalog_id": "default", "catalog_mode": "fixed",
+                "count_generation": False, "save_history": False, "sketch": "off",
+            }, None)
+            assert [c["tag"] for c in calls] == ["write_description_ddl"]
+            assert ("「左」" in drawn["ddl"]) == (mode == "words")
+            calls.clear()
         source = "「左」（横0.41、縦0.5）に、赤い円を1個置く。"
         parent = pipeline_compat._settled("author", service.start(
             "author", "direct_ddl", source, options={"save_history": True, "save_artifacts": False,
@@ -118,6 +141,8 @@ def test_reposition_child(tmp_path, monkeypatch):
             saved = service.store.read_linked_history("author", child["history_id"])
             assert saved.placement_record["placements"][0]["stage"] == "place"
             assert len(calls) == 1
+            assert saved.history.source == child["ddl"]
+            assert pipeline_product.provider_stage_record("place_words") == "placement"
             assert "0.41" not in calls[0]["payload"]["prompt"]["message"]
     finally:
         pipeline_runtime.shutdown()

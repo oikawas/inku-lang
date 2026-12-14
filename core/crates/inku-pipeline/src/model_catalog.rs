@@ -2035,7 +2035,7 @@ mod tests {
                 "scopes":"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
                 "image_effects":["select_image_catalog","write_image_ddl","review_image_ddl","review_description_ddl"],
                 "effects":["generate_sketch","select_description_catalog","generate_normalized_ddl","read_composition",
-                    "choose_laws","choose_colors","complete_visible_ddl_holes","read_description","compose_description",
+                    "choose_laws","choose_colors","complete_visible_ddl_holes","place_words","read_description","compose_description",
                     "write_description_ddl","generate_title"],
                 "registrations":8,"callback_header_bytes":16384,
                 "public_codes":["subscription_sharing_usage_limit_exceeded","subscription_sharing_user_not_eligible",

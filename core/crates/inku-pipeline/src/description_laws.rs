@@ -2410,4 +2410,128 @@ mod tests {
             assert_eq!(no_law.lines[0], line);
         }
     }
+
+    #[test]
+    fn placement_law_targets_with_and_without_fit() {
+        let circle = |x: f64, y: f64, d: f64| {
+            format!("「物」（横{x:.6}、縦{y:.6}）に、直径{d:.6}の黒の塗りの円を1個置く。")
+        };
+        let answer = |law: &str, rule: Value| -> CompositionAnswer {
+            serde_json::from_value(json!({
+            "thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"}],
+            "main_law":law,"laws":{(law):rule},"reason":"r"
+        })).unwrap()
+        };
+        let make = |lines: &[(u64, &str)]| {
+            ThingDocument::new(&sentences(lines), ResolvedInstructionLanguage::Ja, [1., 1.])
+        };
+        let check = |a: &CompositionAnswer, mut doc: ThingDocument, expected: MeasureState| {
+            let src = doc.lines.clone();
+            let mut off = a.clone();
+            off.laws.clear();
+            assert!(measure(&mut doc, &off, true).is_empty());
+            measure(&mut doc, a, false);
+            assert_eq!(doc.lines, src);
+            let r = measure(&mut doc, a, true);
+            assert_eq!(r[0].state, expected, "{} {r:?}", a.main_law);
+            if expected == MeasureState::Fitted {
+                assert_ne!(doc.lines, src);
+                let fitted = doc.lines.clone();
+                assert_eq!(measure(&mut doc, a, true)[0].state, MeasureState::Ok);
+                assert_eq!(doc.lines, fitted);
+            } else {
+                assert_eq!(doc.lines, src);
+            }
+            doc
+        };
+        let empty = "「物」（）に、赤い円を1個置く。";
+        for (law, goal) in [
+            ("B1", 0.381966),
+            ("B2", 0.414214),
+            ("B3", 0.333333),
+            ("B4", 0.4),
+            ("B5", 0.5),
+            ("B8", 0.5),
+        ] {
+            let a = answer(
+                law,
+                json!({"targets":[{"thing":1,"at":"point_ul","path":"center_vertical","axis":"vertical"}]}),
+            );
+            for (x, state) in [
+                (goal, MeasureState::Ok),
+                (goal + 0.04, MeasureState::Fitted),
+                (0.85, MeasureState::Far),
+            ] {
+                let doc = check(&a, make(&[(1, &circle(x, goal, 0.05))]), state);
+                if state == MeasureState::Fitted {
+                    assert!((doc.numbers(0).values[0] - goal).abs() < 0.000002);
+                }
+            }
+            check(&a, make(&[(1, empty)]), MeasureState::Unmeasurable);
+        }
+        for (law, mid) in [("B9", 0.5), ("B10", 0.6), ("B12", 0.4)] {
+            let a = answer(
+                law,
+                json!({"targets":[{"thing":1,"change":"spacing","toward":"right","ratio":"0.5","group":"2"}]}),
+            );
+            for (x, state) in [
+                (mid, MeasureState::Ok),
+                (mid + 0.04, MeasureState::Fitted),
+                (0.22, MeasureState::Far),
+            ] {
+                let doc = check(
+                    &a,
+                    make(&[
+                        (1, &circle(0.2, 0.5, 0.01)),
+                        (1, &circle(x, 0.5, 0.01)),
+                        (1, &circle(0.8, 0.5, 0.01)),
+                    ]),
+                    state,
+                );
+                if state == MeasureState::Fitted {
+                    assert!((doc.numbers(1).values[0] - mid).abs() < 0.000002);
+                }
+            }
+            check(&a, make(&[(1, empty)]), MeasureState::Unmeasurable);
+        }
+        let main = circle(0.4, 0.5, 0.2);
+        let b6 = answer("B6", json!({"main":2,"secondary":[1]}));
+        let b7 = answer("B7", json!({"thing":1,"against":2}));
+        for (size, state) in [
+            (0.123607, MeasureState::Ok),
+            (0.14, MeasureState::Fitted),
+            (0.04, MeasureState::Far),
+        ] {
+            check(
+                &b6,
+                make(&[(2, &main), (1, &circle(0.7, 0.5, size))]),
+                state,
+            );
+        }
+        for (x, state) in [
+            (0.7618, MeasureState::Ok),
+            (0.72, MeasureState::Fitted),
+            (0.2, MeasureState::Far),
+        ] {
+            check(
+                &b7,
+                make(&[(2, &main), (1, &circle(x, 0.5, 0.076393))]),
+                state,
+            );
+        }
+        for a in [b6, b7] {
+            check(
+                &a,
+                make(&[(2, &main), (1, empty)]),
+                MeasureState::Unmeasurable,
+            );
+        }
+        let a = answer("B9", json!({"targets":[{"thing":1}]}));
+        let scatter = "「影」（横0.1〜0.3、縦0.1〜0.3）に、直径0.02の紫の点を20個散らす。";
+        check(&a, make(&[(1, scatter)]), MeasureState::Unmeasurable);
+        let row = "画面の横0.06、縦0.58から横0.94、縦0.58まで、幅0.05、高さ0.3の回転0度の塗りの四角を18個並べる。";
+        let mut doc = check(&a, make(&[(1, row)]), MeasureState::Ok);
+        doc.parsed[0].as_mut().unwrap().count = 1;
+        check(&a, doc, MeasureState::Unmeasurable);
+    }
 }

@@ -451,7 +451,6 @@ pub(crate) fn parse_neutral_lexemes_in(
                             NeutralDiagnosticKind::InvalidNumericPosition
                         },
                     },
-                    BareMeasure::Hole => Selection::Hole { end_byte },
                 })
             })
             .or_else(|| selection_at(edition, document, cursor, language))

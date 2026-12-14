@@ -397,6 +397,26 @@ fn retry_preserves_earlier_accepted_answers_and_checks_dependencies() {
 }
 
 #[test]
+fn invalid_bare_measurements_never_request_completion() {
+    for source in [
+        "画面の横1/0、縦0.5の位置に、赤い点を1個置く。",
+        "画面の横0.5、縦0.5の位置に、半径1/1000001の赤い円を1個置く。",
+        "半径１０００００１．５の赤い円を1個置く。",
+        "半径１０００００１の赤い円を1個置く。",
+        "半径１００００００００００００００００００００．５の赤い円を1個置く。",
+    ] {
+        let mut c = config();
+        c.language = inku_ddl::ResolvedInstructionLanguage::Ja;
+        let state = begin(c, source, None, None).snapshot;
+        assert!(
+            state.action.is_none(),
+            "{source}: {:?}",
+            state.action.map(|a| a.tag)
+        );
+    }
+}
+
+#[test]
 fn holes_are_settled_before_placement() {
     let source = format!("{SOURCE}\nmany square.");
     let s = start(&source, None, None);

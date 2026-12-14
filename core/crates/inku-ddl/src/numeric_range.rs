@@ -64,7 +64,6 @@ pub fn number_text(value: f64) -> String {
 pub(crate) enum BareMeasure {
     Decimal(crate::ExactDecimal),
     InvalidSpelling,
-    Hole,
 }
 
 pub(crate) const MEASURE_SIGNS: [char; 5] = ['+', '-', '＋', '－', '−'];
@@ -106,7 +105,10 @@ pub(crate) fn bare_measure(
                 None
             }
         });
-    Some((end, decimal.map_or(BareMeasure::Hole, BareMeasure::Decimal)))
+    Some((
+        end,
+        decimal.map_or(BareMeasure::InvalidSpelling, BareMeasure::Decimal),
+    ))
 }
 
 /// Read one complete measured value, without a unit.

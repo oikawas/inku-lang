@@ -257,7 +257,7 @@ Canvasのcanonical ownerはshared coreの`inku.canvas-format-registry.v1`であ�
 
 記述から描く二つの道では、記述に括弧で書かれた語、見直すDDL中の語、記述中に名が現れる語の順に選び、既定8語まで提示する。名は日英の主の名と別名を照らす。要約は最初の一文を100字まで示し、定義本体は送らない。上限で落とした語と選択理由は実行の記録に残す。
 
-語彙pluginはコア語彙の組み合わせに名前を付けるdata-only macroである。Visible invocationは`｛若葉｝`のような括弧の名とし、旧`Namespace.Heading`は移行の関数だけが読む。definition version / canonical digest、document / compiler identity、source / generated provenanceはsidecar lockへ保存する。作者へDDL metadataとして書かせない。 呼び出しの位置・寸法とその引数は §18.1 の測る数で読む。定義 JSON の十進リテラルと次元のない引数は従来のままとする。
+語彙pluginはコア語彙の組み合わせに名前を付けるdata-only macroである。Visible invocationは`｛若葉｝`のような括弧の名とし、旧`Namespace.Heading`は移行の関数だけが読む。definition version / canonical digest、document / compiler identity、source / generated provenanceはsidecar lockへ保存する。作者へDDL metadataとして書かせない。呼び出しの位置・寸法とその引数は §18.1 の測る数で読む。定義 JSON の十進リテラルと次元のない引数は従来のままとする。
 
 全domainはversioned `inku.macro-definition.v1`または`inku.macro-definition.v2`を使う。Tree / human / water等のdomain固有grammar、plugin別parser、plugin codeは作らない。Compilerはvisible invocationをlock解決し、closed typed parameterをbindingした後、attested composition seedとcaller-owned finite boundsでLLMなしにsemantic nodeへlate expansionし、通常のtyped loweringへ合流させる。Rendererはpluginを理解せず、後続の通常Scoreだけを受け取る。Description pathでは選んだ語の名、短い説明と受ける語を渡し、MacroDefinition本文やexpanded DDLは渡さない。Direct DDLのunknown / ambiguous qualified termをhidden LLM fallbackで補わない。その文だけを省略して描き切り、理由を作者に示す（§4.12）。
 
@@ -269,7 +269,7 @@ Canvasのcanonical ownerはshared coreの`inku.canvas-format-registry.v1`であ�
 
 ### 4.6 Generic MacroDefinition v1
 
-v2 は `id`、日英の `names`、`kind` を持つ。物の語は `aspect` と任意の `counter` を持てる。v1 の正準 bytes と digest は変わらない。未束縛の外側の位置・大きさ・傾きなどはその欄だけを `UnboundMacroCallerMeaning` として外し、情景の本体を残す。 数値の範囲は外側の配置に使う（§4.14）。
+v2 は `id`、日英の `names`、`kind` を持つ。物の語は `aspect` と任意の `counter` を持てる。v1 の正準 bytes と digest は変わらない。未束縛の外側の位置・大きさ・傾きなどはその欄だけを `UnboundMacroCallerMeaning` として外し、情景の本体を残す。数値の範囲は外側の配置に使う（§4.14）。
 
 Anchorだけを含むTransformは、解決済みのAnchor全体の外接矩形中心を使う。一点だけならその点自身が中心になる。描画図形を含む場合は従来の描画図形全体の外接矩形中心を使い、Anchorは同じ変換に従う。
 
@@ -402,7 +402,7 @@ v2 定義は日本語・英語それぞれの主の名と別名を持つ。名�
 
 物の語の層は、構図・法則・配色では定義の縦横比に合う四角として扱う。形の名は保ち、形そのものを替える法則は当てない。色は定義が色の引数を持つ場合だけ替えられる。情景の語は引き続き差し込みの形である。
 
-情景の語は定義の中身をそのまま描く。外に添えた未束縛の位置・大きさなどはその語だけを診断付きで外す。物の語は定義の縦横比を持つ見えない四角として通常の四角と同じ位置・数・動き・大きさ・傾き・関係を解き、その輪郭の代わりに中身を描く。普通の大きさと一辺の指定は長い辺を四角の一辺に合わせ、幅と高さを両方指定したときはその値を使う。中身の位置は箱の幅と高さに対する割合、寸法は短い辺に対する割合である。線の太さと質感の細かさは箱の大きさで変えない。見た目の語は定義の引数で受けるものだけを束縛し、受けない語だけを診断付きで外す。同じ呼出しの写しは一度の展開を共有し、配置と描く揺れの種は写しごとに決まる。Score 0.23.0 の `object_templates` は四角の指示 index、縦横比と一つの中身を保持し、render engine 94 がこれを演奏する。旧 Score は従来どおり描く。 情景の語の数値の範囲は本体全体に一度だけ効く。1 個なら範囲を中心から各辺 2/3 に縮めた中に本体の中心を置く。範囲に合わせて縮尺を変えないので、紙ほどの情景を上三分の一に置くと上が紙からはみ出す。 複数の写しは指定領域内で組として配置し、列なら領域の長い軸に沿って並べる。紙を埋めるときは塗る領域に使う。情景の範囲は法則の測りや物の置き場では扱わない。
+情景の語は定義の中身をそのまま描く。外に添えた未束縛の位置・大きさなどはその語だけを診断付きで外す。物の語は定義の縦横比を持つ見えない四角として通常の四角と同じ位置・数・動き・大きさ・傾き・関係を解き、その輪郭の代わりに中身を描く。普通の大きさと一辺の指定は長い辺を四角の一辺に合わせ、幅と高さを両方指定したときはその値を使う。中身の位置は箱の幅と高さに対する割合、寸法は短い辺に対する割合である。線の太さと質感の細かさは箱の大きさで変えない。見た目の語は定義の引数で受けるものだけを束縛し、受けない語だけを診断付きで外す。同じ呼出しの写しは一度の展開を共有し、配置と描く揺れの種は写しごとに決まる。Score 0.23.0 の `object_templates` は四角の指示 index、縦横比と一つの中身を保持し、render engine 94 がこれを演奏する。旧 Score は従来どおり描く。情景の語の数値の範囲は本体全体に一度だけ効く。1 個なら範囲を中心から各辺 2/3 に縮めた中に本体の中心を置く。範囲に合わせて縮尺を変えないので、紙ほどの情景を上三分の一に置くと上が紙からはみ出す。複数の写しは指定領域内で組として配置し、列なら領域の長い軸に沿って並べる。紙を埋めるときは塗る領域に使う。情景の範囲は法則の測りや物の置き場では扱わない。
 
 ## 5. 三層パイプライン
 
@@ -1747,7 +1747,7 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 
 **向き。** `「右へ傾けて」（回転30度）の`、英語では `with orientation "tilted to the right" (rotated 30 degrees)` と書く。空の `「右へ傾けて」（）の` と `with orientation "tilted to the right" ()` は向きの省略として描き、`placement_unplaced` を知らせる。補完の穴にせず置き手が扱う。位置の「に」や `at`・`in`・`on` とは別に結び、同じ文に両方書ける。英語の合図は大文字小文字を問わない独立した二語で、語間と引用の前に半角空白かタブを一つ以上置く。引用の境と長さ、題の保護は§12.4と同じ。従来の語より先に一つの字句として試し、引用や括弧が成立しなければ字を消費せず戻る。
 
-**意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点では画面への収まりを検査し、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。 点の控えと手動の移動は 1/3 も受け、照合では 2/6 と同じ値とする。未配置の情景に置き手が範囲を選べるのは、試しに組んで範囲が使われたときだけである。
+**意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点では画面への収まりを検査し、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。点の控えと手動の移動は 1/3 も受け、照合では 2/6 と同じ値とする。未配置の情景に置き手が範囲を選べるのは、試しに組んで範囲が使われたときだけである。
 
 括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点と道 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
 
@@ -2607,7 +2607,7 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 - 言語モード: 日本語の形は日本語の指示書だけで、英語の形は英語の指示書だけで読む。日本語は、括弧に全角丸括弧「（）」と半角丸括弧「()」、範囲の記号に全角波ダッシュ「〜」・全角チルダ「～」・半角チルダ「~」・半角ハイフン「-」・全角ハイフン「－」（ハイフンは2026-10-05の作者の判断。境界は負にならないので、数と数の間のハイフンはつなぎとしか読めない）、軸の区切りに「、」「，」「,」を受け、数に全角の数字・ピリオド・スラッシュも受ける。英語は、半角丸括弧、範囲は`to`・半角ハイフン`-`・en dash`–`（ハイフンとen dashは2026-10-05の作者の判断）、軸の区切りは`,`、数は半角だけで、「~」は範囲にならない。
 - 数: §18.1に従う。各境界は0〜1で、始まりは終わりより小さい（幅0は断る）。外れた範囲は`invalid_numeric_range`（blocking）。英語では、整数のすぐ後の点は文の終わりで、点の後に数字が続くときだけ小数点と読む（`… vertical 0.66 to 1.` の境界は1。DDL engine 71。それより前は、こう終わる範囲と二点が読めず、既定の位置に落ちていた）。
 - 意味: 4つの境界を正確な有理数で持ち、名前の位置と同じ決まり（上の箇条）で描く。同じ数の名前の位置と数値の範囲は、同じ計画になる。元の言葉は出どころにだけ残り、意味とそのdigestには入らないので、言葉を直しても描き方は変わらない。ただし、補完が書いた範囲の控えを持つ作品で言葉だけを直した範囲は、描くときに補完が数を書き直す（§12.7.1の控え、A3）。compilerの読み方は変わらない。
-- 衝突と未対応: 同じ図形に、名前の位置・数値の位置・数値の範囲のうち二つ以上があれば衝突とする。外形の縦横比（`aspect`）を持つ物の語（§4.14）の呼び出しは、四角と同じく数値の範囲を位置として使う。情景の語の呼び出しとまとまりの成員に書いた数値の範囲は、Scoreへ届ける形がまだ無いので、未対応として診断する。
+- 衝突と未対応: 同じ図形に、名前の位置・数値の位置・数値の範囲のうち二つ以上があれば衝突とする。外形の縦横比（`aspect`）を持つ物の語（§4.14）の呼び出しは、四角と同じく数値の範囲を位置として使う。情景の語の呼び出しに書いた数値の範囲は、本体全体の外側の配置に一度だけ使う（§4.14）。まとまりの成員に書いた数値の範囲は、Scoreへ届ける形がまだ無いので、未対応として診断する。
 - Scoreでは、範囲から求めた数が、`at.region`、`arrangement.resolved`の`anchor`（`named`の領域）と`domain`に入る。
 - 埋める（DDL engine 56、2026-10-02）: 埋める範囲を数値の範囲で書く（`右（横2/3〜1、縦0〜1）に、黄色い四角を埋める。`）と、同じ数の名前の位置と同じく、その範囲そのものを埋める。色などの列で埋める文も同じ。Scoreは、埋める範囲の長方形`bounds`にその数を入れ、範囲の出どころ（`fill_groups[].target.owner`）を`numeric_range`（書いた場所`source`を持つ）として記録する。この出どころを持つScoreは版0.18.0である。描画は範囲の数だけを読むので、同じ数の名前の位置と同じ画になる。埋める対象の図形に書いた数値の範囲は、名前の位置と同じく、その図形を置く範囲になる（Scoreの形は変わらない）。
 - 構図の印（2026-10-03、2026-10-05に廃止）: Build 1155〜1163の構図（§12.6.2）は、範囲の前に印「［構図］」（英語は`[composition]`）を置いた。印は括弧の前の言葉と同じく読まれない語で、意味とdigestに入らない（`［構図］右下（横2/3〜1、縦2/3〜1）に`は`右下（横2/3〜1、縦2/3〜1）に`と同じ計画になる）。DDLの自然言語らしさを下げるため、2026-10-05の作者の判断で書かなくなった。保存済みの作品の印はそのまま読む。
@@ -2704,7 +2704,7 @@ Line / Arcはnormal appearanceで非fill、PointはCircleとは別identityの丸
 
 向きの句の度も測る数で、時計回りに 0 以上 360 未満。`回転45/2度` と `回転22.5度` は同じ意味になる。英語は半角で符号を付けず `rotated 1 degree`、`rotated 45/2 degrees` と書く。範囲外は `invalid_numeric_angle` で止める。
 
-位置の句、範囲、二点、角度、法則の測りと物の置き場は同じ読み手を使う。符号なしの整数、整数部のある小数（小数点以下1〜6桁）、分数（分子0〜1,000,000、分母1〜1,000,000）を受ける。半角の数字・点・スラッシュを使い、日本語では全角も受ける。個数は従来の整数のみ。引用なしの位置・寸法とこれを受ける Macro の引数も同じ数を読む。符号付きの数（負のゼロを含む）と小数部7桁以上は、位置では `invalid_numeric_position`、寸法では `invalid_exact_decimal` の blocking 診断とする。2026年12月14日21時53分（日本時間）の Server の写しで、保存指示書8,404件、確定した指示書4,430件、画像から書いた指示書76件、凍結した文脈4,448件を調べた。旧形の位置・寸法と対応する Macro 引数で、プラス記号、負のゼロ、小数部7桁以上は各0件だった。画面比の全角の数字とコロンは日本語だけで使える。寸法は短辺に対する正の割合、座標は各軸の0〜1、回転は時計回りで0度以上360度未満。量ごとの検査は字句と分ける。
+位置の句、範囲、二点、角度、法則の測りと物の置き場は同じ読み手を使う。符号なしの整数、整数部のある小数（小数点以下1〜6桁）、分数（分子0〜1,000,000、分母1〜1,000,000）を受ける。半角の数字・点・スラッシュを使い、日本語では全角も受ける。個数は従来の整数のみ。引用なしの位置・寸法とこれを受ける Macro の引数も同じ数を読む。符号付きの数（負のゼロを含む）と小数部7桁以上は、位置では `invalid_numeric_position`、寸法では `invalid_exact_decimal` の blocking 診断とする。画面比の全角の数字とコロンは日本語だけで使える。寸法は短辺に対する正の割合、座標は各軸の0〜1、回転は時計回りで0度以上360度未満。量ごとの検査は字句と分ける。
 
 正確な有理数で比べ、Scoreへ下ろすときだけ浮動小数にする。範囲・端・角度は分子と分母、有限小数の点と寸法は従来の係数と桁を保つ。`1/2` と `０．５` は同じで、`1/128` も丸めず `0.0078125` として持つ。有限小数にならない点と寸法は既約分数を保つ。
 
@@ -2782,7 +2782,7 @@ Canvas selectionはvisible DDLやmacroの意味ではなく、shared coreの`ink
 
 Position座標は`0.0`から`1.0`の正規化のままで、Xはcanvas幅、Yはcanvas高さの割合である。左上は`(0.0,0.0)`、右下は`(1.0,1.0)`、exact centerは`(0.5,0.5)`とする。Named center、qualitative region、exact numeric coordinateは別authorityで、exact coordinateをsilent move / clamp / snapしない。Boundary anchorの妥当性と、shape extentがcanvasからclipする診断は別に扱う。
 
-Direct typed DDLは、JAの`半径N` / `直径N` / `幅N、高さN` / `一辺N`と`画面の横X、縦Yの位置`、数値の範囲・数値の端・数値の角度と薄れ（§18）、対応するENの有限構造、および歳時記のおおきさの有限5段階を受け入れる。小数は元のspellingとsource spanをprovenanceに残し、意味では符号付きbase-10係数とscaleへ正規化する。Lock検証済みの中間フィルタ v5 viewとhostが明示したcanvas / backgroundを入口とし、color省略時だけ対応するresolved palette contextも要求する。対応する単独図形・反復配置・組・Macro Emitは、§18の共通geometry・省略解決・resource-awareなcompact materializationを経てactual `Score`へ届き、数値位置または`place:center`のcount1だけには限定しない。面省略・`none` / `solid`の意味を保ち、現行の`sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint`を既存Rendererの`SurfaceSpec`へ配送する。`wash` / `bleed`は保存済みScoreの旧質感であり、現行DDLのにじみは独立した`ink_spread`へ届く。検証済みの`paper` / `washi` / `ink_wash` / `charcoal_ground` / `canvas` / `drawing_paper` / `mezzotint`はhost解決済みaspectを持つ`Canvas::Spec`の既存`CanvasGroundSpec`へ届く。Surface intensityは線・弧・面の道具別normal／dense／faintへ届く。Pointの明示surface、開いた痕の刷毛目などrecoverableな未対応組合せは、旧Stop / OmitAndContinue入力にかかわらず最小fieldまたは実行単位を診断付きで省略し、残るScoreを返す。開いた痕に許される質感の描画効果は§3.1の境界に従う。Groundだけも描画内容であり、Groundを残す場合も元の省略診断を保つ。整合性不良または全省略はstoppedである。この共有Rust経路を通常Server／Web／Androidが使用する。 有限小数にならない測定値の 1/3 は意味と展開値に numerator と denominator の文字列を持ち、展開値の kind は exact_fraction、引数キーは exact_fraction:1:3 とする。
+Direct typed DDLは、JAの`半径N` / `直径N` / `幅N、高さN` / `一辺N`と`画面の横X、縦Yの位置`、数値の範囲・数値の端・数値の角度と薄れ（§18）、対応するENの有限構造、および歳時記のおおきさの有限5段階を受け入れる。小数は元のspellingとsource spanをprovenanceに残し、意味では符号付きbase-10係数とscaleへ正規化する。Lock検証済みの中間フィルタ v5 viewとhostが明示したcanvas / backgroundを入口とし、color省略時だけ対応するresolved palette contextも要求する。対応する単独図形・反復配置・組・Macro Emitは、§18の共通geometry・省略解決・resource-awareなcompact materializationを経てactual `Score`へ届き、数値位置または`place:center`のcount1だけには限定しない。面省略・`none` / `solid`の意味を保ち、現行の`sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint`を既存Rendererの`SurfaceSpec`へ配送する。`wash` / `bleed`は保存済みScoreの旧質感であり、現行DDLのにじみは独立した`ink_spread`へ届く。検証済みの`paper` / `washi` / `ink_wash` / `charcoal_ground` / `canvas` / `drawing_paper` / `mezzotint`はhost解決済みaspectを持つ`Canvas::Spec`の既存`CanvasGroundSpec`へ届く。Surface intensityは線・弧・面の道具別normal／dense／faintへ届く。Pointの明示surface、開いた痕の刷毛目などrecoverableな未対応組合せは、旧Stop / OmitAndContinue入力にかかわらず最小fieldまたは実行単位を診断付きで省略し、残るScoreを返す。開いた痕に許される質感の描画効果は§3.1の境界に従う。Groundだけも描画内容であり、Groundを残す場合も元の省略診断を保つ。整合性不良または全省略はstoppedである。この共有Rust経路を通常Server／Web／Androidが使用する。有限小数にならない測定値の 1/3 は意味と展開値に numerator と denominator の文字列を持ち、展開値の kind は exact_fraction、引数キーは exact_fraction:1:3 とする。
 
 痕のisotropic size、円・弧の半径、`radial`の環、`at.region`の広がり、clusterの帯、pathの交差軸のずれは、そのallocationまたはcanvas短辺を基準に画素へ直す。Circleをaspect-correctに保ち、ellipseは記述したaspectを保つ。置き場所・region中心・cluster中心は幅と高さに比例し、pathの進行量（`margin` / `span`）と`arrangement.margin`は各軸の割合を保つ。この決定は§18の単一`inku.geometry-resolution-policy.v1` ownerに従う。
 

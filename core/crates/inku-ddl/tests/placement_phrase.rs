@@ -780,6 +780,11 @@ fn rejected_bare_measurements_block_instead_of_using_defaults() {
         "0.5000000",
         "０．１２３４５６７",
         "＋０．５",
+        "1/0",
+        "1000001/2",
+        "1/1000001",
+        "１０００００１",
+        "１００００００００００００００００００００．５",
     ] {
         for source in [
             format!("画面の横{v}、縦0.5の位置に、赤い点を1個置く。"),
@@ -800,6 +805,11 @@ fn rejected_bare_measurements_block_instead_of_using_defaults() {
                     .any(|d| d.kind == expected),
                 "{source}: {:?}",
                 result.compilation().blocking_diagnostics
+            );
+            assert!(result.compilation().holes.is_empty(), "{source}");
+            assert!(
+                !visible_ddl_patch_available(result.compilation()),
+                "{source}"
             );
             assert!(result.score().is_none(), "{source}");
         }
@@ -871,6 +881,9 @@ fn only_measurements_share_the_fraction_reader() {
                 ("1000001.5", "1000001.5"),
             ] {
                 assert_eq!(read(s).as_deref(), Some(v), "{word} {s}");
+            }
+            if lang == Ja {
+                assert_eq!(read("１０００００１．５"), read("1000001.5"), "{word}");
             }
             for s in ["1/0", "1000001/2", "1/1000001"] {
                 assert_eq!(read(s), None, "{word} {s}");

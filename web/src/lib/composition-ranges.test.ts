@@ -182,6 +182,7 @@ test('the existing replay action reserves one drawing before awaiting its saved 
 
 test('quoted placements leave point, path and empty bodies to core and keep range words', () => {
 	for (const source of ['「月を、（右）」（横1/2、縦０．５）に', '「端」（横0、縦0から横1、縦1まで）に',
+		'「右」（回転45/2度）の', '「右」（）の', 'with orientation “right” (rotated 22.5 degrees)', 'with orientation “right” ()',
 		'「道」（横0、縦0から横1、縦1から横0、縦1まで）に', '「下」（）に',
 		'at "in, on" (horizontal 0.2, vertical 0.3)', 'on “line” (from horizontal 0, vertical 0 to horizontal 1, vertical 1)', 'in "sky" ()']) {
 		assert.deepEqual(scanNumericRanges(source), [], source);

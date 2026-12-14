@@ -24,6 +24,9 @@ pub struct WrittenPlacement {
 }
 
 fn valid(kind: &str, values: &[ExactFraction]) -> bool {
+    if kind == "angle" {
+        return matches!(values,[x] if u128::from(x.numerator()) < 360*u128::from(x.denominator()));
+    }
     values.iter().all(|x| x.is_at_most_one())
         && match (kind, values) {
             ("point", [x, y]) => [x, y]
@@ -48,7 +51,21 @@ impl WrittenPlacement {
         let start = span.start_byte;
         let phrase = placement_phrase::at(s, start, lang).filter(|p| p.span == span);
         let (kind, words_span, values, number_spans) = match key {
-            Keyword::Unplaced => ("unplaced", phrase?.words, vec![], vec![]),
+            Keyword::NumericAngle => {
+                let a = crate::numeric_range::numeric_angle_at(s, start, lang)?;
+                (
+                    "angle",
+                    phrase?.words,
+                    vec![a.degrees],
+                    vec![a.degrees_span],
+                )
+            }
+            Keyword::Unplaced => (
+                if phrase?.angle { "angle" } else { "unplaced" },
+                phrase?.words,
+                vec![],
+                vec![],
+            ),
             Keyword::NumericPoint => {
                 let p = placement_phrase::point(s, phrase?, lang)?;
                 ("point", phrase?.words, p.values.to_vec(), p.spans.to_vec())
@@ -78,11 +95,14 @@ impl WrittenPlacement {
         // Even an invalid shape is still a phrase while its numbers are being edited.
         let quotes = phrase.and_then(|p| {
             Some((
-                s[start..].chars().next()?,
+                s[..p.words.start_byte].chars().next_back()?,
                 s[p.words.end_byte..].chars().next()?,
             ))
         });
-        let before = s.get(sentence.start_byte..start)?;
+        let before = s.get(
+            sentence.start_byte
+                ..phrase.map_or(start, |p| p.words.start_byte - quotes.unwrap().0.len_utf8()),
+        )?;
         let after = s.get(span.end_byte..sentence.end_byte)?;
         Some(Self {
             kind,
@@ -142,7 +162,8 @@ pub fn written(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
             if let ClauseAtom::FunctionWord {
                 geometry_keyword:
                     Some(
-                        k @ (Keyword::Unplaced
+                        k @ (Keyword::NumericAngle
+                        | Keyword::Unplaced
                         | Keyword::NumericRange
                         | Keyword::NumericSegment
                         | Keyword::NumericPoint),
@@ -299,7 +320,7 @@ impl PlacementRecord {
                 }
                 let mut best = None;
                 for (j, r) in entries.iter().enumerate() {
-                    if !free[j] {
+                    if !free[j] || (p.kind == "angle") != (r["kind"] == "angle") {
                         continue;
                     }
                     let words = r["words"] == p.words;

@@ -207,3 +207,8 @@ test('T-93: the saijiki drawer uses the DDL language when it can insert', () => 
 	assert.match(drawer, /saijikiWordsFor\(cat\.key, wordLang === 'ja'\)/);
 	assert.doesNotMatch(drawer, /resolveInstructionLang/, 'the drawer reads a DDL it does not have');
 });
+
+test('orientation annotations stay outside language detection', () => {
+	assert.equal(resolveInstructionLang('Place one square with orientation “右” (rotated 22.5 degrees).', 'ja'), 'en');
+	assert.equal(resolveInstructionLang('Place one square with orientation “右” ().', 'ja'), 'en');
+});

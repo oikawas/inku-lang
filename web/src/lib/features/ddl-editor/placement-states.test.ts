@@ -22,3 +22,11 @@ test('each active tag offers one operation and information tags offer none', () 
 	]);
 	assert(!JSON.stringify(rows.map((p) => placementLabels(p, en))).includes('left_composition'));
 });
+
+test('an orientation with no overlay still has a tag and a binding action', () => {
+	const angle = { kind: 'angle', quoted: true, flags: [], overlay: null, state: 'numbers_changed' } as unknown as Placement;
+	for (const lang of [ja, en]) {
+		assert.equal(tagAction(placementLabels(angle, lang)[0], lang), 'bind');
+		assert.deepEqual(placementLabels({ ...angle, state: 'unplaced' }, lang), [lang.placementEmpty]);
+	}
+});

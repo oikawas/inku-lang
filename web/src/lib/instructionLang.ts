@@ -37,6 +37,9 @@ export function resolveInstructionLang(
 	// Match the core's English envelope. A missing close must leave the
 	// following sentence visible. Decimal points do not end the sentence.
 	const body = withoutDdlTitleLines(text).replace(
+		/(?<![a-z0-9])with[ \t]+orientation[ \t]+(?:"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)[ \t]*\((?:[^().\r\n。!?！？]|\.(?!\s))*\)/giu,
+		' '
+	).replace(
 		/(?<![a-z0-9])(?:at|in|on)[ \t]+(?:"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)[ \t]*\([ \t]*(?:(?:horizontal|from)(?![a-z0-9])(?:[^().\r\n。!?！？]|\.(?!\s))*)?\)/giu,
 		' '
 	);

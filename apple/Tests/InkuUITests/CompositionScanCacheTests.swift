@@ -37,6 +37,7 @@ final class CompositionScanCacheTests: XCTestCase {
 extension CompositionScanCacheTests {
     func testQuotedPositionsKeepTheAuthorsWords() throws {
         for text in ["「岸」（横1/2、縦０．５）に", "「線」（横0、縦0から横1、縦1まで）に",
+                     "「右」（回転45/2度）の", "「右」（）の", "with orientation “right” (rotated 22.5 degrees)", "with orientation “right” ()",
                      "「道」（横0、縦0から横1、縦1から横1、縦0まで）に", "「空」（）に",
                      #"at "in, on" (horizontal 0.4, vertical 0.5)"#, "on “line” (from horizontal 0, vertical 0 to horizontal 1, vertical 1)", "in “sky” ()"] {
             XCTAssertTrue(CompositionRanges.scan(text).isEmpty, text)

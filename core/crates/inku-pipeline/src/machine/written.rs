@@ -995,16 +995,19 @@ fn record_law_writers(
     {
         let mut slot = 0;
         for (i, item) in sentences.iter().enumerate() {
-            for _ in inku_ddl::numeric_range::placement_phrase::phrases(&item.text, language)
+            for phrase in inku_ddl::numeric_range::placement_phrase::phrases(&item.text, language)
                 .filter(|p| p.body.start_byte != p.body.end_byte)
             {
-                if let Some((law, thing)) = writers.get(&i)
+                if !phrase.angle
+                    && let Some((law, thing)) = writers.get(&i)
                     && let Some(new) = current
                         .iter()
                         .find(|line| line.thing == item.thing && line.text == fitted_lines[i].text)
                     && let Some(doc) =
                         crate::description_laws::locked_document(&new.text, language, definitions)
-                    && let Some(p) = inku_ddl::placement_record::written(&doc).first()
+                    && let Some(p) = inku_ddl::placement_record::written(&doc)
+                        .iter()
+                        .find(|p| p.kind != "angle")
                     && let Some(row) = record["placements"].get_mut(slot)
                 {
                     *row = json!({"kind":p.kind,"words":p.words,"numbers":p.numbers,"sentence":p.sentence,"by":"law","law":law,"thing":thing});

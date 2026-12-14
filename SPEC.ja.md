@@ -1741,13 +1741,15 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 
 ### 12.17 句と置きの控え
 
+**向き。** `「右へ傾けて」（回転30度）の`、英語では `with orientation "tilted to the right" (rotated 30 degrees)` と書く。空の `「右へ傾けて」（）の` と `with orientation "tilted to the right" ()` は向きの省略として描き、`placement_unplaced` を知らせる。補完の穴にせず置き手が扱う。位置の「に」や `at`・`in`・`on` とは別に結び、同じ文に両方書ける。英語の合図は大文字小文字を問わない独立した二語で、語間と引用の前に半角空白かタブを一つ以上置く。引用の境と長さ、題の保護は§12.4と同じ。従来の語より先に一つの字句として試し、引用や括弧が成立しなければ字を消費せず戻る。
+
 **意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点では画面への収まりを検査し、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。
 
 括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
 
 **保存。** core が作る `inku.placement-record.v1` は `schema` と `placements` の列を持つ。compilerは読まず、lock・組み立ての状態・Scoreに影響しない。host は直接DDLの `authoring.placement_record` から渡し、snapshot の `placement_record` を作品の保存文脈と作品パックで往復させる。列は増やさない。編集と置き直しの子は親の構図と法則の答えも写す。
 
-- `kind` は `point`、`range`、`segment`。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
+- `kind` は `point`、`range`、`segment`、`angle`（度を一つ）。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
 - `by` は `placer`（任意の `stage` は `write`・`review`・`place`・`work_plan`）、`completion`、`author`、`composition`、`law`。`reader` は `by` が `placer` か `completion` の記録だけが持ち、読んだ提供者とモデルの名を書く。任意の `words_by` はcoreの名に限り `core`、ほかは省く。任意の `refs` は置き手が頼った図形の文と当時の数字を持つ。行番号は保存しない。
 - `placement_record` を `completion_ranges` より優先する。`inku.completion-ranges.v1` は `range`、`completion`、モデルなしで読み、言葉全体を囲む一組だけを外す。補完の範囲だけ元の囲みのまま旧欄にも書く。旧欄だけを通った他の句は記録を失うが数字は残る。未知の最上位欄と未知の種類・書き手・`stage` の記録は持ち回る。読めない控えは無しとして扱い、過去の作品に推測で補わない。旧入口 `completion_range_states` の答えを保つ。保存済みのScore・SVG・凍結した参照資料は作り直さない。旧端末は新しい句を読めないことがあるため、Webで選択を開く前にAppleとAndroidで読めるようにする。
 
@@ -2557,6 +2559,8 @@ PoC と初期機能の完了記録は [CHANGELOG.ja.md](CHANGELOG.ja.md) と [�
 
 ## 18. JSON Score
 
+向きの句は数値の角度と同じ Score になる。丸い点には使えない。線と自由線は二点で向きを示し、向きの句は使えない。従来の数値の角度の適用範囲は変わらない。
+
 明示揺らぎは§13.6の三次元resolverから既存`Instruction.variation`へ届く。Scoreのdeserialize default（Medium / Medium / None）は従来どおりであり、sourceの一slot以上から解決するdefaultと区別する。作者は内部Variation JSONを自然DDLへ直接書かない。
 
 明示named位置は、通常DDLと宣言済みflat Macroの共通geometry consumerで、次の表の範囲から`at.region`へ解決する。範囲はcanvas各軸0..1で、各軸を3等分した帯（0〜1/3、1/3〜2/3、2/3〜1）を基にする（端と隅は狭い独自の範囲）。
@@ -2687,6 +2691,8 @@ Line / Arcはnormal appearanceで非fill、PointはCircleとは別identityの丸
 システムは **DB の履歴レコードを正本として扱う。** SVG・JSON ファイル・PNG ファイルその他の作品は派生出力である。
 
 ### 18.1 数の書き方
+
+向きの句の度も測る数で、時計回りに 0 以上 360 未満。`回転45/2度` と `回転22.5度` は同じ意味になる。英語は半角で符号を付けず `rotated 1 degree`、`rotated 45/2 degrees` と書く。範囲外は `invalid_numeric_angle` で止める。
 
 位置の句、範囲、二点、角度、法則の測りと物の置き場は同じ読み手を使う。符号なしの整数、整数部のある小数（小数点以下1〜6桁）、分数（分子0〜1,000,000、分母1〜1,000,000）を受ける。半角の数字・点・スラッシュを使い、日本語では全角も受ける。個数は従来の整数のみ。引用なしの数値の位置・寸法とMacroの引数は従来の読み方を保つ。寸法は短辺に対する正の割合、座標は各軸の0〜1、回転は時計回りで0度以上360度未満。量ごとの検査は字句と分ける。
 

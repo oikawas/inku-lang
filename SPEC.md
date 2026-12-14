@@ -2839,13 +2839,15 @@ Render engine 100 reduces the width-direction wobble of oil fills' bristle and m
 
 ### 12.17 Phrases and the Placement Record
 
+**Orientation.** Write `with orientation "tilted to the right" (rotated 30 degrees)` or `「右へ傾けて」（回転30度）の`. Empty `with orientation "tilted to the right" ()` and `「右へ傾けて」（）の` render as omitted orientation and report `placement_unplaced` for the placer, outside compiler holes. Bind independently of position (`at`, `in`, `on` or に), even in one sentence. Use two separate case-insensitive English words with one or more spaces or tabs between them and before the quote. Apply §12.4 quote boundaries, length and title protection. Try the entire token before legacy words and consume nothing if quoting or parentheses fail.
+
 **Meaning.** Points, ranges and segments in §12.4 inherit the acceptance, conflicts and meaning of numeric positions, ranges and endpoints in §18. Points require a fit on the canvas. For a single mark in a range, performance chooses within the region scaled to two thirds about its center. Segments retain order. Words survive only as `annotation` without delimiters. Equal numbers give identical `canonical_ast_bytes`, meaning digests and Score bytes under equal conditions, with or without words. Previously readable quoted ranges change provenance spans by the delimiters. Verify an old compiler lock against its original provenance separately from a new compilation. Quotes formerly interrupted by commas or を can acquire meaning.
 
 Malformed points, ranges and segments produce `invalid_numeric_position`, `invalid_numeric_range` and `invalid_numeric_segment`, respectively. All three block drawing of the sentence. Distinguish malformed points from legacy missing axes (`incomplete_numeric_position`). Empty parentheses mean omitted position. Core emits recoverable `placement_unplaced`. Placing marks and drawing lines use the central region. Lining up, scattering and tiling use the whole canvas. This creates no compiler hole. Host range readers must allow drawing point, segment and empty phrases without range errors. Retyping numbers in a quoted phrase bypasses range renaming (§12.6.3) and preserves every character inside the quotes. Changing the arrangement (§12.6.3) keeps quoted phrases fixed like places named in the description and leaves their range lexemes intact.
 
 **Storage.** Core produces `inku.placement-record.v1` with `schema` and a `placements` array. The compiler ignores it, leaving the lock, compilation state and Score unchanged. Hosts supply `authoring.placement_record` for direct DDL and round-trip snapshot `placement_record` through saved context and work packs without new columns. Edited and newly placed children copy the parent’s composition and laws answers.
 
-- `kind` is `point`, `range` or `segment`. `words` holds the quote contents or words before a legacy range. `numbers` holds reduced fraction strings reread from print in x,y order, x start/end then y start/end, or start x,y then end x,y. `sentence` replaces the opening quote through the closing parenthesis with one U+FFFC in the original sentence. Omit unplaced and purely numeric positions.
+- `kind` is `point`, `range`, `segment` or `angle` (one value in degrees). `words` holds the quote contents or words before a legacy range. `numbers` holds reduced fraction strings reread from print in x,y order, x start/end then y start/end, or start x,y then end x,y. `sentence` replaces the opening quote through the closing parenthesis with one U+FFFC in the original sentence. Omit unplaced and purely numeric positions.
 - `by` is `placer` (optional `stage` of `write`, `review`, `place` or `work_plan`), `completion`, `author`, `composition` or `law`. Only records with `by: placer` or `by: completion` carry the reading provider and model in `reader`. Optional `words_by` is `core` only for core names. Optional `refs` stores the sentences and then-current numbers of figures used by the placer, without line numbers.
 - Prefer `placement_record` over `completion_ranges`. Read `inku.completion-ranges.v1` as `range`, `completion`, no model, stripping just one pair around the entire words. Also write completion ranges alone to the old field with original delimiters. A legacy-only round trip loses other records but keeps numbers. Preserve unknown top-level fields and records with unknown kinds, writers or `stage` values. Treat unreadable records as absent and never infer records for old works. Keep the legacy `completion_range_states` response. Do not regenerate saved Scores, SVGs or frozen references. Older devices may miss new phrases, so Apple and Android must read them before Web selection opens.
 
@@ -4179,6 +4181,8 @@ implementation history, and the [version history](docs/spec/render-engine-histor
 
 ## 18. JSON Score
 
+Orientation phrases yield the same Score as numeric angles. They are unavailable on round dots, lines and free lines. Use endpoints for line direction. Existing numeric angles retain their scope.
+
 Explicit sway reaches the existing `Instruction.variation` through the three-dimensional resolver in §13.6. Score deserialization retains its existing Medium / Medium / None defaults, distinct from defaults resolved when source supplies at least one slot. Authors do not write internal Variation JSON directly in natural DDL.
 
 Explicit named positions reach the same geometry consumer from ordinary DDL and declared flat Macros, which resolves `at.region` from the ranges below. Ranges use canvas axes from zero to one and are built from three equal bands on each axis (0 to 1/3, 1/3 to 2/3, 2/3 to 1); the edges and corners keep their own narrower ranges.
@@ -4405,6 +4409,8 @@ The system treats the DB history record as the source of truth.  SVG, JSON
 files, PNG files, and other artifacts are derived outputs.
 
 ### 18.1 Writing Numbers
+
+Orientation phrases measure clockwise degrees from 0 inclusive to 360 exclusive. Use unsigned ASCII in English, with `degree` or `degrees`. `rotated 45/2 degrees` and `rotated 22.5 degrees` have identical meaning. Out-of-range angles block with `invalid_numeric_angle`.
 
 Position phrases, ranges, segments, angles, law measurements and object moves share a reader. Accept unsigned integers, decimals with an integer part and one to six fractional digits, and fractions with numerator 0–1,000,000 and denominator 1–1,000,000. Use ASCII digits, periods and slashes, also accepting full-width equivalents in Japanese. Counts retain existing integer forms. Bare numeric positions, dimensions and Macro arguments retain existing readers. Dimensions are positive fractions of the shorter side, coordinates span 0 to 1 on each axis and clockwise rotation spans 0 inclusive to 360 degrees exclusive. Validate quantities separately from lexing.
 

@@ -174,7 +174,7 @@ fn signature(line: &str, lang: inku_ddl::ResolvedInstructionLanguage) -> String 
         .trim_end_matches(['。', '.', '!', '！', '?', '？'])
         .trim()
         .to_string();
-    let phrase = inku_ddl::numeric_range::placement_phrase::phrases(&key, lang).next();
+    let phrase = inku_ddl::numeric_range::placement_phrase::phrases(&key, lang).find(|p| !p.angle);
     if let Some(p) = phrase {
         key.replace_range(p.span.start_byte..p.span.end_byte, "￼");
     }
@@ -291,16 +291,22 @@ fn targets(
         let Some((law, thing)) = model.writers.get(&j) else {
             continue;
         };
-        if !edited(i) || *thing == 0 || p.quotes.is_none() || p.numbers.is_empty() {
+        if p.kind == "angle"
+            || !edited(i)
+            || *thing == 0
+            || p.quotes.is_none()
+            || p.numbers.is_empty()
+        {
             continue;
         }
         let Some(new) = laws::locked_document(&fitted[j].text, lang, defs) else {
             continue;
         };
         let ps = inku_ddl::placement_record::written(&new);
-        let [changed] = ps.as_slice() else { continue };
-        if changed.kind != p.kind
-            || changed.numbers == p.numbers
+        let Some(changed) = ps.iter().find(|q| q.kind == p.kind) else {
+            continue;
+        };
+        if changed.numbers == p.numbers
             || signature(&fitted[j].text, lang) != signature(&lines[j].text, lang)
         {
             continue;
@@ -384,6 +390,7 @@ fn states(input: Input) -> Option<Value> {
             if let Some(line) = stream.clauses.get(p.sentence_number - 1)
                 && !crate::machine::placer::allowed_placement_kinds(
                     &doc.source()[line.span.start_byte..line.span.end_byte],
+                    p.span.start_byte - line.span.start_byte,
                     config,
                     &mut Default::default(),
                 )
@@ -473,6 +480,23 @@ mod tests {
         };
         serde_json::from_slice(&op(&input.to_string().into_bytes())).unwrap()
     }
+    #[test]
+    fn identical_words_do_not_bind_a_position_to_an_angle() {
+        let source = "「右」（横0.5、縦0.5）に、一辺0.1の「右」（回転45/2度）の赤い四角を1個置く。";
+        let bound = run(json!({"operation":"bind","source":source,"index":1}), true);
+        for (angle, state) in [("22.5", "placed"), ("30", "numbers_changed")] {
+            let result = run(
+                json!({"source":source.replace("45/2",angle),"placement_record":bound["placement_record"]}),
+                false,
+            );
+            let rows = &result["placements"];
+            assert_eq!(rows[0]["state"], "unrecorded");
+            assert_eq!(rows[1]["state"], state);
+            assert_eq!(rows[1]["kind"], "angle");
+            assert_eq!(rows[0]["overlay"]["shape"], "cross");
+        }
+    }
+
     #[test]
     fn five_states_and_empty_flags() {
         let source = "「月」（横0、縦1）に、赤い円を1個置く。";

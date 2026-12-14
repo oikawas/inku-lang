@@ -1,4 +1,4 @@
-//! Quoted position phrases. All spans refer to the original UTF-8 source.
+//! Quoted position and orientation phrases. All spans refer to the original UTF-8 source.
 use super::*;
 use crate::GeometryKeyword;
 
@@ -7,6 +7,7 @@ pub struct Phrase {
     pub span: SourceSpan,
     pub words: SourceSpan,
     pub body: SourceSpan,
+    pub angle: bool,
     pub keyword: GeometryKeyword,
 }
 
@@ -14,15 +15,34 @@ pub struct Phrase {
 /// body belongs to the corresponding geometry diagnostic.
 pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> Option<Phrase> {
     let ja = language == ResolvedInstructionLanguage::Ja;
-    let open = source.get(start..)?.chars().next()?;
+    let initial = source.get(start..)?.chars().next()?;
+    let quote = if !ja && matches!(initial, 'w' | 'W') {
+        let with = english_word(source, start, "with")?;
+        let orientation = english_word(
+            source,
+            skip_english_space_required(source, with)?,
+            "orientation",
+        )?;
+        skip_english_space_required(source, orientation)?
+    } else {
+        start
+    };
+    let open = source[quote..].chars().next()?;
     let close = match (ja, open) {
-        (true, '「') if japanese_words_left_boundary(source, start) => '」',
-        (false, '"' | '“') if english_follows_place_preposition(source, start) => {
+        (true, '「')
+            if japanese_keyword_left_boundary(source, start)
+                || japanese_words_left_boundary(source, start) =>
+        {
+            '」'
+        }
+        (false, '"' | '“')
+            if quote != start || english_follows_place_preposition(source, start) =>
+        {
             if open == '“' { '”' } else { '"' }
         }
         _ => return None,
     };
-    let first = start + open.len_utf8();
+    let first = quote + open.len_utf8();
     let (len, c) = source[first..]
         .char_indices()
         .take(201)
@@ -58,7 +78,12 @@ pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> 
         return None;
     }
     let end = begin + offset + last.len_utf8();
-    if ja && !followed_by_ni(source, end) {
+    let angle =
+        quote != start || (ja && source[skip_japanese_space(source, end)..].starts_with('の'));
+    if ja
+        && !angle
+        && (!japanese_words_left_boundary(source, start) || !followed_by_ni(source, end))
+    {
         return None;
     }
     let text = source[begin..begin + offset].trim_end_matches(if ja {
@@ -68,6 +93,8 @@ pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> 
     });
     let keyword = if text.is_empty() {
         GeometryKeyword::Unplaced
+    } else if angle {
+        GeometryKeyword::NumericAngle
     } else if ja {
         if !text.starts_with('横') {
             return None;
@@ -112,6 +139,7 @@ pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> 
             start_byte: begin,
             end_byte: begin + text.len(),
         },
+        angle,
         keyword,
     })
 }
@@ -122,7 +150,7 @@ pub fn phrases(
 ) -> impl Iterator<Item = Phrase> + '_ {
     let mut end = 0;
     source.char_indices().filter_map(move |(i, c)| {
-        if i < end || !matches!(c, '「' | '"' | '“') {
+        if i < end || !matches!(c, '「' | '"' | '“' | 'w' | 'W') {
             return None;
         }
         let p = at(source, i, language)?;

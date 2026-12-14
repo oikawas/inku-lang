@@ -255,7 +255,7 @@ export const ja: LangPack = {
 		numeric_joint_position_conflict: '数値で決めた位置のままではこの関係が成り立たないため、その関係を外しました。',
 		invalid_numeric_position: '点の位置が正しくありません。横と縦に0〜1の値を書いてください。',
 		unsupported_numeric_position: 'この点の位置は有限小数で表せません。有限小数で表せる値を指定してください。',
-		placement_unplaced: '位置が未指定のため、既定の位置に描きました。',
+		placement_unplaced: '位置の数字が空の句があります。',
 		invalid_numeric_range: '数値の範囲が正しくありません。値は0〜1で、始めを終わりより小さく書いてください。',
 		unsupported_numeric_range: '塗りの対象や、組み合わせの中の要素には、まだ数値の範囲を書けません。',
 		conflicting_numeric_positions: '同じ印に、食い違う数値の位置や範囲が書かれています。',

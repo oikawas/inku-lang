@@ -31,6 +31,15 @@ const DRAWER = './components/SaijikiDrawer.svelte';
 const PAGE = '../routes/+page.svelte';
 
 // ------------------------------------------------ T-90 (the server's reading)
+test('auto ignores titles and complete placement phrases only', () => {
+	for (const part of ['at "月. aspect ratio 2:1. red" (horizontal 0.4, vertical 0.6)',
+		'in “空” (horizontal 0 to 1, vertical 0 to 1)', 'on "道" (from horizontal 0, vertical 0 to horizontal 1, vertical 1)', 'AT "月" ()']) {
+		assert.equal(resolveInstructionLang('「題」\nplace one red circle ' + part + '.', 'ja'), 'en');
+	}
+	for (const part of ['at "月', 'at "月" (horizontal 0.5. next)', 'at “月” (name)', 'flat "月" ()']) {
+		assert.equal(resolveInstructionLang(part, 'en'), 'ja');
+	}
+});
 
 // server/src/inku_server/language_support/registry.py: Japanese is tested
 // first, Latin second, and a text carrying neither takes the fallback. The

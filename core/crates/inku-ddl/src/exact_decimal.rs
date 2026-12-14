@@ -65,9 +65,9 @@ impl ExactDecimal {
         let mut coefficient = i128::from(value.numerator());
         let mut scale = 0;
         while denominator > 1 {
-            let divisor = if denominator % 2 == 0 {
+            let divisor = if denominator.is_multiple_of(2) {
                 2
-            } else if denominator % 5 == 0 {
+            } else if denominator.is_multiple_of(5) {
                 5
             } else {
                 return None;
@@ -79,6 +79,7 @@ impl ExactDecimal {
         Some(Self::normalized(coefficient, scale))
     }
 
+    /// Construct an exact non-negative integer value.
     pub const fn from_u64(value: u64) -> Self {
         Self {
             coefficient: value as i128,

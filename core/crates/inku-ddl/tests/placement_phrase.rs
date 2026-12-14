@@ -155,6 +155,28 @@ fn invalid_points() {
     }
 }
 #[test]
+fn missing_close_keeps_the_next_sentence() {
+    use numeric_range::placement_phrase::phrases;
+    for (lang, source) in [
+        (
+            En,
+            r#"place one red circle at "moon" (horizontal 0.5, vertical 0.5. place one blue square side length 0.1 at center)."#,
+        ),
+        (
+            Ja,
+            "「月」（横0.5、縦0.5。中心に一辺0.1の青い四角を1個置く）。",
+        ),
+    ] {
+        assert_eq!(phrases(source, lang).count(), 0);
+        let result = compile(source);
+        let score = result.score().expect("the next sentence is still drawn");
+        assert!(
+            serde_json::to_string(score).unwrap().contains("blue"),
+            "{source}"
+        );
+    }
+}
+#[test]
 fn boundaries_and_titles() {
     use numeric_range::placement_phrase::*;
     for s in [

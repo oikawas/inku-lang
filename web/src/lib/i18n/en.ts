@@ -257,7 +257,7 @@ export const en: LangPack = {
 		numeric_joint_position_conflict: 'The relation was omitted because it cannot hold at the position given in numbers.',
 		invalid_numeric_position: 'Invalid point. Give both coordinates as values from 0 to 1.',
 		unsupported_numeric_position: 'This point needs coordinates with terminating decimal expansions.',
-		placement_unplaced: 'No position was supplied. The mark was drawn at the default position.',
+		placement_unplaced: 'A placement phrase has empty parentheses.',
 		invalid_numeric_range: 'The numeric range is not valid. Write values from 0 to 1, with the start smaller than the end.',
 		unsupported_numeric_range: 'A numeric range cannot yet be written for a fill target or for a member of a coordinated group.',
 		conflicting_numeric_positions: 'The same mark is given numeric positions or ranges that disagree.',

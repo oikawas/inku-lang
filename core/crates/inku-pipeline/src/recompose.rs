@@ -849,19 +849,20 @@ mod tests {
         );
     }
 
-    /// The hosts read the named ranges as JSON (Server and Android display): the
-    /// 28 composition ranges and the four corners, each written as the printer
-    /// writes it, so a printed range is found in the table by its words and numbers.
     #[test]
     fn quoted_ranges_are_fixed() {
-        let mut config=crate::focused_flow::config();
-        config.language=inku_ddl::ResolvedInstructionLanguage::Ja;
+        let mut config = crate::focused_flow::config();
+        config.language = inku_ddl::ResolvedInstructionLanguage::Ja;
         let request = json!({"config":config,"source":"「空」（横0〜1、縦0〜1/3）に、赤い円を1個置く。","mode":"principled","seed":"1","work_id":"fixed"});
         let answer: Value =
             serde_json::from_slice(&recompose_json(&serde_json::to_vec(&request).unwrap()))
                 .unwrap();
         assert_eq!(answer["reason"], "nothing_to_move", "{answer}");
     }
+
+    /// The hosts read the named ranges as JSON (Server and Android display): the
+    /// 28 composition ranges and the four corners, each written as the printer
+    /// writes it, so a printed range is found in the table by its words and numbers.
     #[test]
     fn the_named_ranges_are_the_ones_the_printer_writes() {
         let table: Value = serde_json::from_str(&composition_ranges_json()).expect("JSON");

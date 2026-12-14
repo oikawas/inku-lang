@@ -45,8 +45,14 @@ pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> 
         return None;
     }
     let begin = skip_space(source, left + paren.len_utf8());
-    let (offset, last) = source[begin..].char_indices().find(|(_, c)| {
-        matches!(c, ')' | '\n' | '\r' | '(' | '。' | '!' | '?') || (ja && matches!(c, '）' | '（'))
+    let (offset, last) = source[begin..].char_indices().find(|(i, c)| {
+        matches!(c, ')' | '\n' | '\r' | '(' | '。' | '!' | '?' | '！' | '？')
+            || (ja && matches!(c, '）' | '（'))
+            || (*c == '.'
+                && source[begin + i + 1..]
+                    .chars()
+                    .next()
+                    .is_none_or(char::is_whitespace))
     })?;
     if last != ')' && last != '）' {
         return None;

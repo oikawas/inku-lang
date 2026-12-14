@@ -16,3 +16,7 @@ def test_words_and_reposition(monkeypatch):
     assert args.func(args) == 0
     assert calls == [("POST", "/api/pipeline/history/work/reposition", {"indices": [0, 2], "stage1_model": "reader"})]
 
+
+def test_ordinary_paint_omits_placement():
+    args = cli.build_parser().parse_args(["paint", "--route", "read_and_draw"])
+    assert "placement" not in cli._paint_payload(args, "moon")

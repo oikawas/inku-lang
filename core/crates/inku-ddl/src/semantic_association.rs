@@ -4952,6 +4952,18 @@ pub(crate) fn semantic_numeric_segment_value(segment: &crate::SemanticNumericSeg
     };
     let [x0, y0, x1, y1] = segment.ends;
     let mut record = BTreeMap::new();
+    if !segment.via.is_empty() {
+        record.insert(
+            "via".into(),
+            Value::Array(
+                segment
+                    .via
+                    .iter()
+                    .map(|p| Value::Array(p.map(fraction).to_vec()))
+                    .collect(),
+            ),
+        );
+    }
     record.insert("basis".to_owned(), Value::String("canvas_axes".to_owned()));
     record.insert(
         "from".to_owned(),

@@ -283,6 +283,22 @@ fn object_footprint(
     let intervals = f64::from(object.count.saturating_sub(1));
     footprint.centers = match &object.recipe {
         PlacementRecipe::Place => footprint.centers,
+        PlacementRecipe::Polyline { points } => {
+            let mut bounds = [
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            ];
+            for p in points {
+                for i in 0..2 {
+                    let x = p[i].to_f64()? * axes[i];
+                    bounds[i] = bounds[i].min(x);
+                    bounds[i + 2] = bounds[i + 2].max(x);
+                }
+            }
+            bounds
+        }
         PlacementRecipe::HorizontalLine { cell_width } => {
             symmetric(intervals * cell_width.to_f64()?, 0.0)
         }

@@ -20,6 +20,25 @@ pub(crate) struct Pending {
 
 fn body(kind: &str, n: &[String], ja: bool) -> String {
     match (kind, ja) {
+        ("path", _) => {
+            let points = n
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| {
+                    if ja {
+                        format!("横{}、縦{}", p[0], p[1])
+                    } else {
+                        format!("horizontal {}, vertical {}", p[0], p[1])
+                    }
+                })
+                .collect::<Vec<_>>();
+            if ja {
+                format!("{}まで", points.join("から"))
+            } else {
+                format!("from {}", points.join(" to "))
+            }
+        }
         ("angle", true) => format!("回転{}度", n[0]),
         ("angle", false) => format!(
             "rotated {} degree{}",
@@ -55,19 +74,27 @@ pub(crate) fn allowed_placement_kinds(
     let kinds: &[&str] = if p.angle {
         &["angle"]
     } else {
-        &["point", "range", "segment"]
+        &["point", "range", "segment", "path"]
     };
     kinds
         .iter()
         .copied()
         .filter(|kind| {
-            let n = match *kind {
-                "angle" => ["0", "", "", ""],
-                "point" => ["0.5", "0.5", "", ""],
-                "range" => ["0", "1", "0", "1"],
-                _ => ["0.2", "0.2", "0.8", "0.8"],
-            }
-            .map(String::from);
+            let n = if *kind == "path" {
+                vec!["0.2", "0.2", "0.8", "0.2", "0.8", "0.8"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect()
+            } else {
+                match *kind {
+                    "angle" => ["0", "", "", ""],
+                    "point" => ["0.5", "0.5", "", ""],
+                    "range" => ["0", "1", "0", "1"],
+                    _ => ["0.2", "0.2", "0.8", "0.8"],
+                }
+                .map(String::from)
+                .to_vec()
+            };
             let mut probe = line.to_owned();
             probe.replace_range(
                 p.body.start_byte..p.body.end_byte,
@@ -135,6 +162,35 @@ fn placed(line: &str, id: usize, c: &PipelineConfig, units: [f64; 2]) -> Option<
         ]);
     }
 
+    // An isolated free line is trustworthy only as the first instruction:
+    // no earlier obstacle and no renumbering. Never reconstruct it from its ends.
+    if matches!(
+        item.primitive,
+        inku_score::Primitive::Line | inku_score::Primitive::Arc | inku_score::Primitive::FreeLine
+    ) && (id == 1
+        || (item.primitive != inku_score::Primitive::FreeLine && item.variation.is_none()))
+        && item.relation.is_none()
+        && c.compiler.host.canvas_fit().is_none()
+        && let Some(options) = c.placement_render.clone().filter(|v| {
+            v.render_seed.is_some() && v.canvas_aspect_id == c.compiler.host.canvas_format_id()
+        })
+    {
+        let request = inku_render::types::RenderRequest {
+            score,
+            options: options.into(),
+        };
+        if let Ok(scene) = inku_render::geometry_export::export_geometry_marks(
+            &request,
+            &c.compiler.hard_resource_policy,
+            c.compiler.operational_resource_budget,
+            1,
+        ) && let Some(points) =
+            inku_render::geometry_export::reference_path(&scene, request.options.canvas)
+        {
+            row["ends"] = json!([points[0], points[4]]);
+            row["via"] = json!(&points[1..4]);
+        }
+    }
     Some(row)
 }
 
@@ -162,6 +218,26 @@ fn prompt(message: Value, lang: inku_ddl::ResolvedInstructionLanguage) -> LlmPro
         response_schema["properties"]["placements"]["items"]["anyOf"][0]["properties"]["kind"]["enum"] =
             json!(["point", "range", "segment", "angle"]);
         system.push_str(if lang.as_str()=="ja" {" 向きは angle で時計回りの度を一つ、0以上360未満で返す。向きを表す言葉に no_place は使わない。"} else {" For orientation return kind angle with one clockwise degree value in [0,360). Words describing a direction do not qualify for no_place."});
+    }
+    if message["targets"].as_array().is_some_and(|ts| {
+        ts.iter().any(|t| {
+            t["allowed"]
+                .as_array()
+                .is_some_and(|k| k.iter().any(|x| x == "path"))
+        })
+    }) {
+        response_schema["properties"]["placements"]["items"]["anyOf"][0]["properties"]["kind"]["enum"].as_array_mut().unwrap().push(json!("path"));
+        system.push_str(if lang.as_str()=="ja" {" 道は path で横縦を交互に3〜16点。隣接点は異なり、両端が同じなら輪。"}else{" For path give 3–16 alternating x,y pairs. Adjacent points differ. Matching ends form a loop."});
+    }
+    if message["placed"]
+        .as_array()
+        .is_some_and(|shapes| shapes.iter().any(|p| p.get("via").is_some()))
+    {
+        system.push_str(if lang.as_str() == "ja" {
+            " via は線の途中の点を横縦の割合で記す。"
+        } else {
+            " via lists intermediate points on a stroke in fractions of each axis."
+        });
     }
     let encoded = response_schema.to_string();
     crate::prompts::hash_prompt(
@@ -213,7 +289,14 @@ fn validate(
         .iter()
         .map(|x| x.as_f64().ok_or(bad))
         .collect::<Result<Vec<_>, _>>()?;
-    if n.len()
+    if kind == "path" {
+        if n.len() > 32 {
+            return Err("too_many_points");
+        }
+        if n.len() < 6 || !n.len().is_multiple_of(2) {
+            return Err(bad);
+        }
+    } else if n.len()
         != if kind == "angle" {
             1
         } else if kind == "point" {
@@ -237,7 +320,7 @@ fn validate(
         if kind == "range" && (v[0] >= v[1] || v[2] >= v[3]) {
             return Err("empty_range");
         }
-        if kind == "segment" && v[..2] == v[2..] {
+        if matches!(kind, "segment" | "path") && v.windows(4).step_by(2).any(|w| w[..2] == w[2..]) {
             return Err("same_point");
         }
         Ok(())
@@ -259,7 +342,7 @@ fn replace(
     lang: inku_ddl::ResolvedInstructionLanguage,
 ) -> Option<String> {
     let mut out = source.to_owned();
-    if p.kind == kind && !p.numbers.is_empty() {
+    if p.kind == kind && !p.numbers.is_empty() && p.numbers.len() == text.len() {
         for ((span, old), v) in p.number_spans.iter().zip(&p.numbers).zip(text).rev() {
             if inku_ddl::placement_record::recorded_number(kind, old)
                 != inku_ddl::numeric_range::measure(v, lang)

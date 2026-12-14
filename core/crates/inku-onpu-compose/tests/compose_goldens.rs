@@ -219,10 +219,13 @@ fn t_det_2_frozen_materials_compose_to_the_golden_onpu_digests() {
         .iter()
         .map(|(key, text, _)| {
             let material: OnpuMaterial = serde_json::from_str(text).unwrap();
-            (
-                *key,
-                onpu_digest(&onpu_from_material(&material).unwrap()).unwrap(),
-            )
+            (*key, {
+                let mut score = onpu_from_material(&material).unwrap();
+                assert_eq!(score.engine_version, 10);
+                // Preserve the v9 oracle for all musical fields.
+                score.engine_version = 9;
+                onpu_digest(&score).unwrap()
+            })
         })
         .collect();
     let expected: Vec<(&str, String)> = GOLDEN

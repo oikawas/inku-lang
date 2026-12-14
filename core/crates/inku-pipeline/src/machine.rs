@@ -237,6 +237,9 @@ pub struct PipelineConfig {
     pub placement_retry: Option<RetryPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement_reader: Option<String>,
+    /// Known performance conditions for independent reference strokes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement_render: Option<PipelineRenderOptions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reposition: Option<Vec<usize>>,
     pub hole_retry: RetryPolicy,

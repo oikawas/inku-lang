@@ -324,6 +324,32 @@ pub enum GeometryRecovery {
     },
 }
 
+/// Sample a single independent stroke in paper fractions, including its ends.
+/// A transformed or clipped stroke needs the full scene and is not a reference.
+#[must_use]
+pub fn reference_path(scene: &GeometryScene, canvas: CanvasSize) -> Option<Vec<[f64; 2]>> {
+    let [mark] = scene.marks.as_slice() else {
+        return None;
+    };
+    if !mark.clips.is_empty() || mark.transform != [1., 0., 0., 1., 0., 0.] {
+        return None;
+    }
+    let GeometryShape::Path { points } = &mark.shape else {
+        return None;
+    };
+    if points.len() < 2 {
+        return None;
+    }
+    let coords: Vec<_> = points.iter().map(|p| Point::new(p[0], p[1])).collect();
+    let unit = canvas.unit();
+    Some(
+        inku_score::polyline::centers(&coords, 5)
+            .into_iter()
+            .map(|p| [p.x * unit / canvas.width, p.y * unit / canvas.height])
+            .collect(),
+    )
+}
+
 fn xy(point: Point, unit: f64) -> [f64; 2] {
     [point.x / unit, point.y / unit]
 }

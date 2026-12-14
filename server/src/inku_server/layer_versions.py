@@ -453,7 +453,8 @@
 # (`conflicting_surface_processes`). They are performed by render engine 106.
 # 81: Quoted placement and exact fractional angles.
 # 82: Lower orientation phrases to numeric or omitted angles.
-DDL_ENGINE_VERSION = "82"
+# 83: Compile absolute polyline rows without centroid translation.
+DDL_ENGINE_VERSION = "83"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -547,4 +548,5 @@ DDL_ENGINE_VERSION = "82"
 # saijiki. It is not offered to a model.
 # 33: Quoted points, ranges, segments, empty positions and fractional angles.
 # 34: Orientation phrases, including empty angles.
-DDL_VERSION = "34"
+# 35: Quoted path phrases for standalone rows.
+DDL_VERSION = "35"

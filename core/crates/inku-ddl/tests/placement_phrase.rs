@@ -31,8 +31,16 @@ fn with_macros(
     locks: Vec<MacroLock>,
     defs: &[MacroDefinition],
 ) -> CompilerResourceExecutionResult {
+    compile_with_count(s, locks, defs, 240)
+}
+fn compile_with_count(
+    s: &str,
+    locks: Vec<MacroLock>,
+    defs: &[MacroDefinition],
+    limit: u64,
+) -> CompilerResourceExecutionResult {
     let lang = resolve_instruction_language(s, Some("auto"), "ja").unwrap();
-    let hard = policy(240);
+    let hard = policy(limit);
     compile_ddl_to_score_with_resources(
         NormalizedDdlDocument::new(s, lang, locks).unwrap(),
         defs,
@@ -423,4 +431,113 @@ fn macro_positions() {
             );
         }
     }
+}
+
+#[test]
+fn path_phrases() {
+    let en = compile(
+        r#"Line up 5 blue thin pen empty circles radius 0.03 on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5)."#,
+    );
+    assert_eq!(en.score().expect("English path").version, "0.26.0");
+    for source in [
+        "「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。",
+        "「角」（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、白い点を4つ並べる。",
+    ] {
+        let result = compile(source);
+        let score = result.score().unwrap_or_else(|| panic!("{result:?}"));
+        assert_eq!(score.version, "0.26.0");
+        assert_eq!(score.instructions.len(), 1);
+    }
+}
+
+const POND: &str = "「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。";
+
+#[test]
+fn pond_performance() {
+    use inku_render::{
+        geometry_export::{GeometryShape, export_geometry_marks},
+        types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile},
+    };
+    for count in [8, 2, 1] {
+        let result = compile_with_count(POND, vec![], &[], count);
+        let score = result.score().unwrap().clone();
+        assert_eq!(score.instructions.len(), 1);
+        let mut older = score.clone();
+        older.version = "0.25.0".into();
+        assert!(older.validate_schema_edition().is_err());
+        let hard = policy(count);
+        let req = RenderRequest {
+            score,
+            options: RenderOptions {
+                resolved_color_map: Default::default(),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000., 1000.),
+                canvas_aspect_id: "square".into(),
+                svg_profile: SvgProfile::Display,
+                render_seed: Some(19),
+                composition_seed: Some(19),
+                wild: false,
+                error_policy: Default::default(),
+            },
+        };
+        let scene =
+            export_geometry_marks(&req, &hard, OperationalResourceBudget(hard.budget), 10).unwrap();
+        let positions = scene
+            .marks
+            .iter()
+            .map(|m| match m.shape {
+                GeometryShape::Round { center, .. } => center,
+                _ => panic!("expected dot"),
+            })
+            .collect::<Vec<_>>();
+        println!("pond {count} {positions:?}");
+        let expected = match count {
+            8 => vec![
+                [0.3, 0.3],
+                [0.5, 0.3],
+                [0.7, 0.3],
+                [0.7, 0.5],
+                [0.7, 0.7],
+                [0.5, 0.7],
+                [0.3, 0.7],
+                [0.3, 0.5],
+            ],
+            2 => vec![[0.3, 0.3], [0.7, 0.7]],
+            _ => vec![[0.7, 0.7]],
+        };
+        assert_eq!(positions, expected);
+    }
+}
+#[test]
+fn path_limits_and_fade() {
+    let over = POND.replacen(
+        "まで",
+        &format!("{}まで", "から横0.5、縦0.5から横0.3、縦0.3".repeat(6)),
+        1,
+    );
+    assert!(compile(&over).score().is_none());
+    assert_eq!(
+        numeric_range::placement_phrase::clear_overlong_paths(&over, Ja).unwrap(),
+        "「池のまわり」（）に、白い点を8つ並べる。"
+    );
+    assert!(
+        compile(&POND.replacen("横0.7", "横0.3", 1))
+            .score()
+            .is_none()
+    );
+    assert!(
+        compile(&POND.replace("白い", "左から右へ薄れさせて、白い"))
+            .score()
+            .is_none()
+    );
+    assert!(
+        compile(&POND.replace("白い", "中心から外へ薄れさせて、白い"))
+            .score()
+            .is_some()
+    );
+    assert!(
+        compile(&POND.replace("白い点を8つ並べる", "黒い線を1本引く"))
+            .score()
+            .is_none()
+    );
 }

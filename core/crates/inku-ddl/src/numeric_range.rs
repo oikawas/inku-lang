@@ -164,6 +164,7 @@ pub(crate) fn numeric_range_at(
 /// represented within the value limits.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NumericSegmentLexeme {
+    pub via: Vec<SegmentPoint>,
     pub span: SourceSpan,
     pub ends: [Option<ExactFraction>; 4],
     pub end_spans: [SourceSpan; 4],
@@ -188,7 +189,8 @@ pub(crate) fn numeric_segment_at(
 }
 
 /// One point of a segment: its values and their spans, horizontal then vertical.
-pub(crate) struct SegmentPoint {
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SegmentPoint {
     pub(crate) values: [Option<ExactFraction>; 2],
     pub(crate) spans: [SourceSpan; 2],
 }
@@ -200,6 +202,7 @@ fn segment_lexeme(
     to: SegmentPoint,
 ) -> NumericSegmentLexeme {
     NumericSegmentLexeme {
+        via: Vec::new(),
         span: SourceSpan {
             start_byte: start,
             end_byte: end,

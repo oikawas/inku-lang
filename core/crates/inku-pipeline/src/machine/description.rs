@@ -535,6 +535,7 @@ impl PipelineSnapshot {
                 "ja"=>"\n# 位置と向きの句（こちらを優先）\n位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。言葉は改行なしの1〜200字。空の括弧を返さない。回転を指定するときは「右へ傾けて」（回転30.0度）のように向きを句で書く。丸い点・線・自由線には使わない。寸法は数のまま。カードで展開する物は従来の数字だけで位置と回転を書く。直す行も同じ決まりに従い、変えない句を保つ。",
                 _=>"\n# Position and orientation phrases (override earlier position and rotation rules)\nGive both words and ASCII decimals. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Use 1–200 characters on one line. Never leave parentheses empty. For rotation use with orientation \"tilted to the right\" (rotated 30.0 degrees). Omit orientation on points, lines and free lines. Keep sizes numeric. For things expanded by a card use only numeric positions and rotations. Apply these rules to edited lines too and retain unchanged phrases."
             });
+            prompt.system.push_str(if language.as_str()=="ja" {" 単独で2個以上並べるときだけ「川沿い」（横0.1、縦0.3から横0.4、縦0.6から横0.8、縦0.5まで）に、のように3〜16点の道も使える。隣接点は別にする。始終点が同じなら輪。輪には方向の薄れを使わない。カードには使わない。"}else{r#" Only for standalone rows of at least two marks, allow 3–16 points as in on "river" (from horizontal 0.1, vertical 0.3 to horizontal 0.4, vertical 0.6 to horizontal 0.8, vertical 0.5). Adjacent points differ. Matching endpoints form a loop without directional fade. Do not use paths for cards."#});
             let schema = prompt.response_schema.to_string();
             prompt = crate::prompts::hash_prompt(prompt, &schema);
         }
@@ -3938,6 +3939,20 @@ mod tests {
         }
     }
 
+    #[test]
+    fn placement_path_over_budget_keeps_the_line() {
+        let mut c = read_config(false);
+        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        let state = start_with(c, authoring(SketchRequest::Off, false)).snapshot;
+        let long = format!(
+            "「池」（横0.3、縦0.3{}まで）に、白い点を8つ並べる。",
+            "から横0.7、縦0.7から横0.3、縦0.3".repeat(8)
+        );
+        let next = write(&state, &long).snapshot;
+        assert_eq!(tag(&next), "write_description_ddl");
+        let done = write(&next, &long).snapshot;
+        assert!(committed_source(&done).contains("「池」（）に、白い点を8つ並べる。"));
+    }
     #[test]
     fn placement_card_and_empty_retry() {
         let mut c = read_config(false);

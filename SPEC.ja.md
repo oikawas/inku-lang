@@ -2561,6 +2561,10 @@ PoC と初期機能の完了記録は [CHANGELOG.ja.md](CHANGELOG.ja.md) と [�
 
 ## 18. JSON Score
 
+道の句は単独の並べる（2 個以上）に使う。例は「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。英語は引用に続く括弧内で from P to P to P と to を繰り返す。測る数で各軸 0〜1、3〜16 点。隣接する同一点は断る。二点は従来の端の列と同じ版とバイトになる。
+
+Score 0.26.0 の arrangement.resolved.recipe の polyline は絶対位置の配列 points を持ち、一命令を保つ。短辺単位の総長 L を資源制限後の個数 n で等分する。開いた道は両端を含め iL/(n−1)、始点と終点が同じ輪は始点から iL/n（i は 0 から n−1）。1 個なら L/2。重心を移さない。色の巡り・推移と薄れを保ち、方向の薄れは両端の指定軸の差が 0 なら fade_direction_off_axis とする。輪でも外への薄れは使える。
+
 向きの句は数値の角度と同じ Score になる。丸い点には使えない。線と自由線は二点で向きを示し、向きの句は使えない。丸い点・線・自由線の向きの句は `invalid_numeric_angle` で止める。従来の数値の角度の適用範囲は変わらない。
 
 明示揺らぎは§13.6の三次元resolverから既存`Instruction.variation`へ届く。Scoreのdeserialize default（Medium / Medium / None）は従来どおりであり、sourceの一slot以上から解決するdefaultと区別する。作者は内部Variation JSONを自然DDLへ直接書かない。

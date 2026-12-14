@@ -4183,6 +4183,10 @@ implementation history, and the [version history](docs/spec/render-engine-histor
 
 ## 18. JSON Score
 
+Use a path phrase only for a standalone row of at least two marks. Repeat to inside the parentheses after the quote, as in from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2 to horizontal 0.8, vertical 0.4. Use 3–16 points with measured coordinates in [0,1]. Adjacent points must differ. Two points retain the exact edition and bytes of a numeric segment row.
+
+Score 0.26.0 stores absolute points in the polyline recipe of arrangement.resolved.recipe in one instruction. Measure length L in short-side units. For the admitted count n, sample iL/(n−1) including both ends, or iL/n starting at the first point when the ends coincide, for i from 0 through n−1. A sole survivor goes at L/2. Skip centroid translation. Preserve color cycles, transitions and fades. A zero endpoint difference on the requested fade axis gives fade_direction_off_axis. Outward fade works on loops.
+
 Orientation phrases yield the same Score as numeric angles. On round dots, lines and free lines they block with `invalid_numeric_angle`. Use endpoints for line direction. Existing numeric angles retain their scope.
 
 Explicit sway reaches the existing `Instruction.variation` through the three-dimensional resolver in §13.6. Score deserialization retains its existing Medium / Medium / None defaults, distinct from defaults resolved when source supplies at least one slot. Authors do not write internal Variation JSON directly in natural DDL.

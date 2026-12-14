@@ -14,7 +14,10 @@ const EXPECTED: &str = include_str!("fixtures/reference/expected.json");
 #[test]
 fn the_composer_makes_the_frozen_reference_material() {
     let input = read_input(WORK).unwrap();
-    let material = onpu_material_from_work(&input).unwrap();
+    let mut material = onpu_material_from_work(&input).unwrap();
+    // Compare the frozen edition independently of the renderer provenance.
+    assert_eq!(material.render_engine_version, "109");
+    material.render_engine_version = "108".into();
     let bytes = canonical_json_bytes(&material).unwrap();
     assert_eq!(
         String::from_utf8(bytes).unwrap(),

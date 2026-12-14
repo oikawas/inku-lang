@@ -1313,6 +1313,13 @@ fn recipe_centers(
     }
     let target = resolved_anchor(anchor, seed, owner, canvas);
     let mut centers = match recipe {
+        ResolvedPlacementRecipe::Polyline { points } => {
+            let physical: Vec<_> = points
+                .iter()
+                .map(|p| crate::geometry::point_to_short_side_units(*p, canvas))
+                .collect();
+            return inku_score::polyline::centers(&physical, count);
+        }
         ResolvedPlacementRecipe::Place => vec![Point::new(0.0, 0.0); count],
         ResolvedPlacementRecipe::HorizontalLine { cell_width } => (0..count)
             .map(|index| Point::new((index as f64 + 0.5) * cell_width, domain.y / 2.0))

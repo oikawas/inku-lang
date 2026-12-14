@@ -363,6 +363,9 @@ pub enum FillPlanOwner {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlacementRecipe {
+    Polyline {
+        points: Vec<[Rational; 2]>,
+    },
     Place,
     /// x(i) = (i + 1/2) * cell_width; y(i) = domain_height / 2.
     /// Translate the group centroid to the semantic anchor.

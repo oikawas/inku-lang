@@ -1061,6 +1061,18 @@ class PipelineService:
             else:
                 snapshot = run.snapshot()
             request.update({key: snapshot.get(key) for key in ("config", *keys)})
+        elif not isinstance(body, PlacementRewriteBody) and body.placement_draft is None:
+            # New instructions have no saved config. Probe allowed shapes with
+            # the same language and plugin catalog as a new direct DDL run.
+            from .api_core.common import _resolve_instruction_lang
+            from .macro_catalog import work_plugin_context
+
+            language = _resolve_instruction_lang(body.source, "auto")
+            config = {**self.config_for(owner, None), "language": language}
+            catalog = work_plugin_context(work_kind="new", language=language, config=config)
+            config.update(definitions=catalog["definitions"], macro_summaries=catalog["summaries"],
+                          compiler=catalog["compiler"])
+            request["config"] = config
         if body.placement_draft is not None:
             request["placement_record"] = self._draft(owner, body.placement_draft)
         rewrite = isinstance(body, PlacementRewriteBody)

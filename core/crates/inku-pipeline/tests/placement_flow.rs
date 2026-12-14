@@ -646,7 +646,7 @@ fn angle_validation_and_word_edits_are_independent_of_position() {
     );
     assert_eq!(
         message(&retry)["placement_feedback"][0]["code"],
-        "out_of_canvas"
+        "angle_out_of_range"
     );
     let done = commit(&answer(
         &retry,

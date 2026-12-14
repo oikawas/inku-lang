@@ -544,8 +544,60 @@ fn keep_placement(
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
 ) -> Option<()> {
+    use inku_ddl::numeric_range::placement_phrase::phrases;
+    let position = phrases(line, language).find(|p| !p.angle);
+    let angle = phrases(line, language).find(|p| p.angle);
+    let mut candidate = printed.clone();
+    if let Some(p) = angle {
+        let doc = crate::description_laws::locked_document(printed, language, definitions)?;
+        let stream = inku_ddl::parse_clause_stream(&doc).ok()?;
+        let mut spans = stream
+            .clauses
+            .iter()
+            .flat_map(|c| &c.atoms)
+            .filter_map(|a| match a {
+                inku_ddl::ClauseAtom::FunctionWord {
+                    geometry_keyword: Some(inku_ddl::GeometryKeyword::NumericAngle),
+                    span,
+                    ..
+                } => Some(*span),
+                _ => None,
+            });
+        let span = spans.next()?;
+        if spans.next().is_some() {
+            return None;
+        }
+        candidate.replace_range(
+            span.start_byte..span.end_byte,
+            &line[p.span.start_byte..p.span.end_byte],
+        );
+    }
+    if let Some(phrase) = position {
+        restore_position(line, &mut candidate, language, definitions, phrase)?;
+    }
+    let doc = crate::description_laws::locked_document(&candidate, language, definitions)?;
+    let restored = inku_ddl::placement_record::written(&doc);
+    for p in phrases(line, language) {
+        let text = &line[p.span.start_byte..p.span.end_byte];
+        if !restored
+            .iter()
+            .any(|q| candidate.get(q.span.start_byte..q.span.end_byte) == Some(text))
+        {
+            return None;
+        }
+    }
+    *printed = candidate;
+    Some(())
+}
+
+fn restore_position(
+    line: &str,
+    printed: &mut String,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+    phrase: inku_ddl::numeric_range::placement_phrase::Phrase,
+) -> Option<()> {
     use crate::description_laws::{PlaceKind, locks_of, parse_with_locks};
-    let phrase = inku_ddl::numeric_range::placement_phrase::phrases(line, language).next()?;
     let read =
         |s: &str| parse_with_locks(s, language, definitions, locks_of(definitions).as_deref());
     let original = read(line)?;
@@ -591,16 +643,8 @@ fn keep_placement(
         start
     };
     candidate.replace_range(start..end, &replacement);
-    let doc = crate::description_laws::locked_document(&candidate, language, definitions)?;
-    let restored = inku_ddl::placement_record::written(&doc);
-    let [p] = restored.as_slice() else {
-        return None;
-    };
     let parsed = read(&candidate)?;
-    if candidate.get(p.span.start_byte..p.span.end_byte) != Some(text)
-        || parsed.kind != original.kind
-        || parsed.values != original.values
-    {
+    if parsed.kind != original.kind || parsed.values != original.values {
         return None;
     }
     *printed = candidate;
@@ -929,6 +973,18 @@ mod tests {
         for (lang, line) in [
             (
                 Ja,
+                "「左」（横0.3、縦0.3）に、一辺0.1の「右」（回転45/2度）の赤い四角を1個置く。",
+            ),
+            (
+                En,
+                r#"Place one red square side length 0.1 with orientation "right" (rotated 30 degrees) at "left" (horizontal 0.3, vertical 0.3)."#,
+            ),
+            (
+                Ja,
+                "画面の横0.3、縦0.3の位置に、一辺0.1の「右」（回転30度）の赤い四角を1個置く。",
+            ),
+            (
+                Ja,
                 "「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に、半径0.03の赤の円を5個並べる。",
             ),
             (
@@ -967,7 +1023,19 @@ mod tests {
             assert_eq!(changes.len(), 2, "{result}");
             assert_eq!(result.matches(text).count(), 2);
             let doc = crate::description_laws::locked_document(&result, lang, &[]).unwrap();
-            assert_eq!(inku_ddl::placement_record::written(&doc).len(), 2);
+            let phrases = inku_ddl::numeric_range::placement_phrase::phrases(line, lang);
+            assert_eq!(
+                inku_ddl::placement_record::written(&doc).len(),
+                2 * phrases.count()
+            );
+            for phrase in inku_ddl::numeric_range::placement_phrase::phrases(line, lang) {
+                assert_eq!(
+                    result
+                        .matches(&line[phrase.span.start_byte..phrase.span.end_byte])
+                        .count(),
+                    2
+                );
+            }
             chosen.print.printed.numeric[0] = None;
             let (mixed, changes) = super::apply_colors(&src, &plan, &chosen, lang);
             assert_eq!(changes.len(), 1, "{mixed}");

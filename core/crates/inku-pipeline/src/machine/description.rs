@@ -532,8 +532,8 @@ impl PipelineSnapshot {
             .is_some_and(|d| d.placement == super::PlacementMode::Words)
         {
             prompt.system.push_str(match language.as_str(){
-                "ja"=>"\n# 位置の句（位置の書き方はこちらを優先）\n位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。言葉は改行なしの1〜200字。空の括弧を返さない。回転を指定するときは「右へ傾けて」（回転30.0度）のように向きを句で書く。丸い点・線・自由線には使わない。寸法は数のまま。カードで展開する物は従来の数字だけで位置を書く。直す行も同じ決まりに従い、変えない句を保つ。",
-                _=>"\n# Placement phrases (override other position spellings)\nGive both words and ASCII decimals. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Use 1–200 characters on one line. Never leave parentheses empty. For rotation use with orientation \"tilted to the right\" (rotated 30.0 degrees). Omit orientation on points, lines and free lines. Keep sizes numeric. For things expanded by a card use the original numeric positions. Apply these rules to edited lines too and retain unchanged phrases."
+                "ja"=>"\n# 位置と向きの句（こちらを優先）\n位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。言葉は改行なしの1〜200字。空の括弧を返さない。回転を指定するときは「右へ傾けて」（回転30.0度）のように向きを句で書く。丸い点・線・自由線には使わない。寸法は数のまま。カードで展開する物は従来の数字だけで位置と回転を書く。直す行も同じ決まりに従い、変えない句を保つ。",
+                _=>"\n# Position and orientation phrases (override earlier position and rotation rules)\nGive both words and ASCII decimals. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Use 1–200 characters on one line. Never leave parentheses empty. For rotation use with orientation \"tilted to the right\" (rotated 30.0 degrees). Omit orientation on points, lines and free lines. Keep sizes numeric. For things expanded by a card use only numeric positions and rotations. Apply these rules to edited lines too and retain unchanged phrases."
             });
             let schema = prompt.response_schema.to_string();
             prompt = crate::prompts::hash_prompt(prompt, &schema);
@@ -3887,7 +3887,7 @@ mod tests {
             prompt(&state)["system"]
                 .as_str()
                 .unwrap()
-                .contains("位置の句")
+                .contains("位置と向きの句")
         );
         let woman = WOMAN.replace("画面の横0.4、縦0.4の位置", "「左上」（横0.4、縦0.4）");
         let fitted = woman.replace("0.4", "0.381966");
@@ -3904,7 +3904,7 @@ mod tests {
             prompt(&reviewing)["system"]
                 .as_str()
                 .unwrap()
-                .contains("位置の句")
+                .contains("位置と向きの句")
         );
         let fallback = failed(&failed(&reviewing).snapshot).snapshot;
         assert_eq!(fallback.placement_record.as_ref(), Some(record));
@@ -3945,6 +3945,20 @@ mod tests {
         let state = composed_with(c.clone());
         let laws = json!({"B1":{"targets":[{"thing":1,"at":"point_ul"}]},"C1":{"targets":[{"thing":2,"count":20}],"spot":"golden_lr","extent":"0.15"}});
         let state = answer_text(&state, &composition(laws).to_string()).snapshot;
+        assert!(
+            prompt(&state)["system"]
+                .as_str()
+                .unwrap()
+                .contains("数字だけで位置と回転を書く")
+        );
+        let rotated =
+            "画面の横0.1〜0.3、縦0.1〜0.3の範囲に、一辺0.02の回転30度の紫の四角を20個散らす。";
+        let expanded = sentences(
+            &state,
+            &[(0, "背景を白で埋める。"), (1, WOMAN), (2, rotated)],
+        )
+        .snapshot;
+        assert!(composition_record(&expanded).cards[0].built);
         let scatter = "「影」（横0.1〜0.3、縦0.1〜0.3）に、直径0.02の紫の点を20個散らす。";
         let done = sentences(
             &state,

@@ -749,6 +749,21 @@ def test_the_composition_is_sent_with_the_limit_and_recorded_as_read_and_draw(ho
     assert "compose_description" not in provider_wire.IMAGE_EFFECTS
 
 
+def test_new_instructions_count_only_placeable_empty_phrases(host):
+    client, _, _, sent = host
+    for source, count in [
+        ("「右」（）に、赤い円を1個置く。", 1),
+        ("「右」（）に、。", 0),
+        ("「右」（横0.5、縦0.5）に、赤い円を1個置く。", 0),
+        ('Place one red square with orientation "right" () at "above" ().', 2),
+    ]:
+        result = client.post("/api/pipeline/placement-states", headers={"x-owner": "owner"},
+                             json={"source": source}).json()
+        assert result["pending"] == count, result
+        assert all(p["recorded"] is None for p in result["placements"])
+    assert not sent
+
+
 def test_author_placement_refit_uses_saved_answer_without_sending(host, composed, monkeypatch):
     client, service, _, sent = host
     line = WOMAN.replace("画面の横0.4、縦0.4の位置", "「妹」（横0.4、縦0.4）")

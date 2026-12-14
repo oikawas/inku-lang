@@ -229,7 +229,7 @@ fn validate(
             return (0.0..360.0)
                 .contains(&v[0])
                 .then_some(())
-                .ok_or("out_of_canvas");
+                .ok_or("angle_out_of_range");
         }
         if v.iter().any(|x| !(0.0..=1.0).contains(x)) {
             return Err("out_of_canvas");

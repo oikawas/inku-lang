@@ -88,6 +88,14 @@ pub fn completion_range_states(input_bytes: Vec<u8>) -> Vec<u8> {
     inku_app_logic::completion_range_states(input_bytes)
 }
 #[uniffi::export]
+pub fn placement_states(input_bytes: Vec<u8>) -> Vec<u8> {
+    inku_app_logic::placement_states(input_bytes)
+}
+#[uniffi::export]
+pub fn placement_rewrite(input_bytes: Vec<u8>) -> Vec<u8> {
+    inku_app_logic::placement_rewrite(input_bytes)
+}
+#[uniffi::export]
 pub fn composition_ranges() -> String {
     inku_app_logic::composition_ranges()
 }

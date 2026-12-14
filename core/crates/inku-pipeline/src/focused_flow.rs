@@ -251,6 +251,7 @@ fn direct_ddl_run_does_not_inherit_the_parent_offer() {
                 source: "Place a circle.".into(),
                 declare_canvas: false,
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
             },
@@ -291,6 +292,7 @@ fn canonical_macro_crosses_owned_start_and_commit() {
             authoring: AuthoringInput::DirectDdl {
                 source: "{circle}.".into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -320,6 +322,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
             authoring: AuthoringInput::DirectDdl {
                 source: "place one red circle at center.".into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -389,6 +392,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
                 authoring: AuthoringInput::DirectDdl {
                     source: "Saved.Sway.".into(),
                     completion_ranges: None,
+                    placement_record: None,
                     laws_layers: None,
                     laws_basis: None,
                     declare_canvas: false,
@@ -417,6 +421,7 @@ fn unresolved_qualified_macro_blocks_without_stage2_completion() {
             authoring: AuthoringInput::DirectDdl {
                 source: "Nature.若葉 を置く".into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -958,6 +963,7 @@ fn only_a_new_direct_ddl_declares_the_paper_and_an_own_declaration_stays() {
                     authoring: AuthoringInput::DirectDdl {
                         source: source.into(),
                         completion_ranges: None,
+                        placement_record: None,
                         laws_layers: None,
                         laws_basis: None,
                         declare_canvas,
@@ -992,6 +998,7 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
             authoring: AuthoringInput::DirectDdl {
                 source: source.into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: true,
@@ -1381,6 +1388,7 @@ fn committed_hole_with_local_diagnostics_still_requests_bounded_completion() {
             authoring: AuthoringInput::DirectDdl {
                 source: "出力: 黒い背景に、粗筆の黒い四角を中心に置く。面: 粗く塗りつぶす。".into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -1434,6 +1442,7 @@ fn independent_hole_results_keep_valid_subset_without_retry_after_ack() {
                 authoring: AuthoringInput::DirectDdl {
                     source: source.into(),
                     completion_ranges: None,
+                    placement_record: None,
                     laws_layers: None,
                     laws_basis: None,
                     declare_canvas: false,
@@ -1868,6 +1877,7 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
             authoring: AuthoringInput::DirectDdl {
                 source: completed.replace("the bottom right", "the top left"),
                 completion_ranges: Some(record.clone()),
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -1956,6 +1966,7 @@ fn a_renamed_range_that_keeps_its_numbers_settles_without_approval() {
             authoring: AuthoringInput::DirectDdl {
                 source: edited.clone(),
                 completion_ranges: Some(record),
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -2079,6 +2090,7 @@ fn started_direct_ddl_in(
             authoring: AuthoringInput::DirectDdl {
                 source: source.into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -4384,6 +4396,7 @@ fn a_direct_ddl_run_gives_back_the_laws_basis_it_was_given() {
             authoring: AuthoringInput::DirectDdl {
                 source: committed_source(&described.snapshot),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: described.snapshot.laws_layers.clone(),
                 laws_basis: Some(basis.clone()),
                 declare_canvas: false,
@@ -4466,5 +4479,60 @@ fn a_cancelled_stage_leaves_no_pending_value_and_the_snapshot_reads_back() {
         cancelled.run_progress().unwrap();
         let (view, _next) = crate::pipeline_view::project(&cancelled, &Default::default());
         assert!(view.is_object());
+    }
+}
+
+#[test]
+fn placement_commit_reads_legacy_quotes_once_without_completion() {
+    for (lang, src, words) in [
+        (
+            inku_ddl::ResolvedInstructionLanguage::En,
+            "place one red circle in \"moon\" (horizontal 0 to 1, vertical 0 to 1).",
+            "\"moon\"",
+        ),
+        (
+            inku_ddl::ResolvedInstructionLanguage::Ja,
+            "「月」（横0〜1、縦0〜1）に、赤い円を1個置く。",
+            "「月」",
+        ),
+    ] {
+        let mut old=Some(serde_json::from_value(json!({"schema":"inku.completion-ranges.v1","ranges":[{"words":words,"horizontal":["0","1"],"vertical":["0","1"],"sentence":"old"}]})).unwrap());
+        let mut current = None;
+        for index in 0..4 {
+            let mut settings = config();
+            settings.language = lang;
+            let start = envelope(
+                None,
+                PipelineInput::Start {
+                    variation_id: "position".into(),
+                    authoring_nonce: "position-1".into(),
+                    config: Box::new(settings),
+                    authority: VariationAuthorityState::new_direct_ddl(),
+                    authoring: AuthoringInput::DirectDdl {
+                        source: src.into(),
+                        completion_ranges: old.clone(),
+                        placement_record: if index % 2 == 0 {
+                            None
+                        } else {
+                            current.clone()
+                        },
+                        laws_layers: None,
+                        laws_basis: None,
+                        declare_canvas: false,
+                    },
+                },
+            );
+            let pending = run(None, &start).snapshot;
+            let committed = run(Some(&pending), &envelope(Some(&pending), ack(&pending))).snapshot;
+            assert!(committed.action.is_none());
+            assert!(committed.delivery.as_ref().unwrap().score.is_some());
+            old = committed.completion_ranges;
+            current = committed.placement_record;
+            assert_eq!(old.as_ref().unwrap().ranges[0].words, words);
+            assert_eq!(
+                current.as_ref().unwrap()["placements"][0]["by"],
+                "completion"
+            );
+        }
     }
 }

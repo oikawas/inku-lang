@@ -415,6 +415,24 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_comple
 ) -> jbyteArray {
     unary_bytes(env, input, inku_app_logic::completion_range_states)
 }
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_placementStates(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    unary_bytes(env, input, inku_app_logic::placement_states)
+}
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_placementRewrite(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    unary_bytes(env, input, inku_app_logic::placement_rewrite)
+}
 
 /// The experimental 3D viewer's input for one saved work.
 #[unsafe(no_mangle)]

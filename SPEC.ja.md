@@ -1425,6 +1425,8 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 
 ### 12.7.1 共有authoring state machine
 
+引用なしの言葉付き範囲は従来のA3（`range_words_changed`、補完と承認）に限る。引用した句は§12.17だけが扱う。`words_changed` と `placement_unplaced` は補完の穴にしない。
+
 共有Rustは、authoringをversion付きsnapshotへの決定的なcommandとして扱う。通常Server／WebとAndroid経路はこのsnapshotとhostへ接続する。Coreは次のsnapshot、進行event、最大1個の`EffectAction`を返し、hostはLLM呼出またはvisible normalized DDLの保存だけを実行して、action identityをechoするtyped `EffectResult`を返す。Provider transportは一つのactionにつき一回だけ呼び、再試行の要否と次actionはcoreが決める。古いsequence、異なるdigest、遅れて届いたresultを状態へ適用せず、hostの成功をcoreが先取りして主張しない。
 
 `INKU_DEVELOPER_MODE`時だけ、authoring requestはstrict booleanの`developer_disable_llm_retries`・`developer_capture_provider_io`・`developer_colors_stage`を独立に指定できる。1つ目はcatalog、型を埋める工程、hole completionのcore policyを各`max_attempts: 1`へ限定し、transport retryだけでなくcompiler rejection feedbackの再要求も止める。2つ目はproviderへ送る前にowner/execution/action単位のprivate durable recordを作成できた場合だけ送信し、実送信JSON body、provider ID/model/action tag、HTTP status、受信raw body、timeout、usage、elapsedとoutcomeを記録する。responseが途中で切れた又はsize上限で切り詰められた時はpartial/incompleteを明示する。record作成失敗なら送信せず、送信後の記録失敗もcompleteとは表示しない。rawは通常history、public view、logへ入れず、developer modeの同じownerだけが`/api/pipeline/executions/{execution_id}/provider-observations`で読む。URL、header、credential、connection config、exception textはrecordしない。3つ目は、設定に配色の段（§12.6.5）の無い実行にも、作品の描きの種と絵具の名とともにその段を持たせる（配色の段は既定なので、保存した設定に段の無い作品の子に使う）。developer mode外の有効化要求は拒否し、通常requestのretry、prompt、描画意味は変えない。
@@ -1723,6 +1725,21 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 **意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点では画面への収まりを検査し、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。
 
 括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
+
+**保存。** core が作る `inku.placement-record.v1` は `schema` と `placements` の列を持つ。compilerは読まず、lock・組み立ての状態・Scoreに影響しない。host は直接DDLの `authoring.placement_record` から渡し、snapshot の `placement_record` を作品の保存文脈と作品パックで往復させる。列は増やさない。
+
+- `kind` は `point`、`range`、`segment`。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
+- `by` は `placer`（任意の `stage` は `write`・`review`・`place`・`work_plan`）、`completion`、`author`、`composition`、`law`。`reader` は `by` が `placer` か `completion` の記録だけが持ち、読んだ提供者とモデルの名を書く。任意の `words_by` はcoreの名に限り `core`、ほかは省く。任意の `refs` は置き手が頼った図形の文と当時の数字を持つ。行番号は保存しない。
+- `placement_record` を `completion_ranges` より優先する。`inku.completion-ranges.v1` は `range`、`completion`、モデルなしで読み、言葉全体を囲む一組だけを外す。補完の範囲だけ元の囲みのまま旧欄にも書く。旧欄だけを通った他の句は記録を失うが数字は残る。未知の最上位欄と未知の種類・書き手・`stage` の記録は持ち回る。読めない控えは無しとして扱い、過去の作品に推測で補わない。旧入口 `completion_range_states` の答えを保つ。保存済みのScore・SVG・凍結した参照資料は作り直さない。旧端末は新しい句を読めないことがあるため、Webで選択を開く前にAppleとAndroidで読めるようにする。
+
+**照合。** `placement_states`（`inku.placement-states.v1`）は設定、原文、控え、任意の構図と法則の答えから、文が組めなくても字句を拾い、句・言葉・数字の範囲（UTF-8バイトとUTF-16）、種類、今と控えの値、文番号、絵の上の形、状態と印を返す。空は `unplaced`。残りは次の順で一対一に結ぶ。各段で原文順、競合は同じ文を優先して控え順。種類の違いも数字の変更とする。
+
+1. 言葉と数字が同じなら `placed`。
+2. 同じ文で数字が同じなら `words_changed`、違えば `numbers_changed`。
+3. 数字だけ同じなら `words_changed`。
+4. 言葉だけ同じなら `numbers_changed`。
+
+結んだ文を更新し、余った既知の記録は落とす。対応なしは `unrecorded`。数字の変更と記録なしは現状の数字で描く。印の欄は空で、`law_fitted`、`off_law`、`reference_moved`、`clamped` を予約する。`placement_rewrite`（`inku.placement-rewrite.v1`）は句番号を受け、`move` は数字だけを直し不正なら `invalid_request`、`bind` は今の組を `by: author` として `placed` に戻す。host は保存・送信・表示・操作を担い、字句と照合と座標計算を複製しない。
 
 ## 13. 揺らぎの設計
 

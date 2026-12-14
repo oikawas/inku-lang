@@ -19,6 +19,7 @@ mod execution_projection;
 pub mod fluctuation;
 pub mod geometry;
 mod grammar_markers;
+pub mod placement_record;
 pub use grammar_markers::{MarkerCapability, MarkerId};
 mod group_quantity;
 mod shape_constraint;

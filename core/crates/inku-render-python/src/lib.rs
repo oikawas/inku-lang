@@ -466,6 +466,32 @@ fn pipeline_completion_range_states<'py>(
         })
     })
 }
+#[pyfunction]
+fn pipeline_placement_states<'py>(
+    py: Python<'py>,
+    input_bytes: &Bound<'py, PyBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    catch_python_panic(|| {
+        Ok({
+            let input = input_bytes.as_bytes().to_vec();
+            let output = py.detach(|| inku_app_logic::placement_states(input));
+            PyBytes::new(py, &output)
+        })
+    })
+}
+#[pyfunction]
+fn pipeline_placement_rewrite<'py>(
+    py: Python<'py>,
+    input_bytes: &Bound<'py, PyBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    catch_python_panic(|| {
+        Ok({
+            let input = input_bytes.as_bytes().to_vec();
+            let output = py.detach(|| inku_app_logic::placement_rewrite(input));
+            PyBytes::new(py, &output)
+        })
+    })
+}
 
 /// The saved-Score refinements (touches, support, color arrangement) from the shared core.
 #[pyfunction]
@@ -1039,6 +1065,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_retouch, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_composition_ranges, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_completion_range_states, module)?)?;
+    module.add_function(wrap_pyfunction!(pipeline_placement_states, module)?)?;
+    module.add_function(wrap_pyfunction!(pipeline_placement_rewrite, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_canonical_json, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_saved_variants, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_chunk_moves, module)?)?;

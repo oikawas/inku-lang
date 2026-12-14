@@ -1538,6 +1538,7 @@ def api_history_post(
                 linked.ddl_digest, snapshot={
                     "variation_id": linked.variation_id, "authority": {"revision": linked.revision},
                     "document": {"source": body.ddl}, "delivery": {"source_digest": linked.ddl_digest},
+                    "placement_record": linked.placement_record,
                     "config": linked.saved_config, "completion_ranges": linked.completion_ranges,
                     "laws_layers": linked.laws_layers, "laws_basis": linked.laws_basis,
                 }, context={"host_options": linked.host_options, "macro_catalog": linked.macro_catalog},

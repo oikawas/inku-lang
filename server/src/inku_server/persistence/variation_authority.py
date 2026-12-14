@@ -176,6 +176,7 @@ class LinkedHistoryForkRecord:
     macro_catalog: dict[str, object]
     pipeline_diagnostics: dict[str, object] | None
     usable_context_bytes: bytes = b""
+    placement_record: object | None = None
     completion_ranges: object | None = None
     # The layers the laws stage placed, which "change the layout" keeps (2026-10-20).
     laws_layers: object | None = None
@@ -738,6 +739,7 @@ def _linked_history_from_context(
         macro_catalog=payload["macro_catalog"],
         pipeline_diagnostics=pipeline_diagnostics,
         usable_context_bytes=usable_bytes,
+        placement_record=payload.get("placement_record"),
         completion_ranges=payload.get("completion_ranges"),
         laws_layers=payload.get("laws_layers"),
         laws_basis=payload.get("laws_basis"),

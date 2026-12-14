@@ -199,6 +199,18 @@ pub fn completion_range_states(input_bytes: Vec<u8>) -> Vec<u8> {
     }))
     .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
 }
+pub fn placement_states(input_bytes: Vec<u8>) -> Vec<u8> {
+    catch_unwind(AssertUnwindSafe(|| {
+        inku_pipeline::placement::placement_states_json(&input_bytes)
+    }))
+    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+}
+pub fn placement_rewrite(input_bytes: Vec<u8>) -> Vec<u8> {
+    catch_unwind(AssertUnwindSafe(|| {
+        inku_pipeline::placement::placement_rewrite_json(&input_bytes)
+    }))
+    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+}
 
 /// The ranges the composition writes by name (schema `inku.composition-ranges.v1`):
 /// the hosts fold a written range whose words and numbers are one of them, and

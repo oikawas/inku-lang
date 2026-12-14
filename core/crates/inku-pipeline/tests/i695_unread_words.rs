@@ -207,6 +207,7 @@ fn proposed(
             authoring: AuthoringInput::DirectDdl {
                 source: source.into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,

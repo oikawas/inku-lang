@@ -30,14 +30,17 @@ _logger = logging.getLogger(__name__)
 
 
 def _performance_idempotency(settings: dict, snapshot: dict, render_hash: str) -> str:
-    """Two performances with different completion records are distinct works."""
+    """Two performances with different placement records are distinct works."""
     requested = settings.get("request_idempotency_key")
     record = snapshot.get("completion_ranges")
-    if requested and record is None:
+    placement = snapshot.get("placement_record")
+    if requested and record is None and placement is None:
         return requested
     identity = {"variation": snapshot["variation_id"], "revision": snapshot["authority"]["revision"], "render": render_hash}
     if requested:
         identity = {"request": requested}
+    if placement is not None:
+        identity["placement_record"] = placement
     if record is not None:
         identity["completion_ranges"] = record
     return "pipeline:" + hashlib.sha256(_bytes(identity)).hexdigest()

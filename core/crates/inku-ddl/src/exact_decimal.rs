@@ -59,6 +59,26 @@ impl ExactDecimal {
         Ok(Self::normalized(coefficient, scale))
     }
 
+    /// Convert a reduced fraction only when its decimal expansion terminates.
+    pub(crate) fn from_fraction(value: crate::ExactFraction) -> Option<Self> {
+        let mut denominator = value.denominator();
+        let mut coefficient = i128::from(value.numerator());
+        let mut scale = 0;
+        while denominator > 1 {
+            let divisor = if denominator.is_multiple_of(2) {
+                2
+            } else if denominator.is_multiple_of(5) {
+                5
+            } else {
+                return None;
+            };
+            denominator /= divisor;
+            coefficient *= i128::from(10 / divisor);
+            scale += 1;
+        }
+        Some(Self::normalized(coefficient, scale))
+    }
+
     /// Construct an exact non-negative integer value.
     pub const fn from_u64(value: u64) -> Self {
         Self {

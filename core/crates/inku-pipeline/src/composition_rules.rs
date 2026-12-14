@@ -510,14 +510,44 @@ fn lock_of(start: &str, by_id: &HashMap<&str, &LockNode>, complete: bool) -> Opt
 /// in the document's language, as `{"declared": {width_units, height_units}}`
 /// or `{"declared": null}`. Sentences end at `。 . ！ ! ？ ?` and line breaks.
 fn declared_ratio(source: &str, language: inku_ddl::ResolvedInstructionLanguage) -> Value {
-    let declared = source
-        .split(['。', '.', '！', '!', '？', '?', '\n'])
-        .find_map(|fragment| inku_ddl::declared_canvas_ratio(fragment, language));
+    let masked = inku_ddl::numeric_range::placement_phrase::masked(source, language);
+    let mut start = 0;
+    let declared = masked
+        .match_indices(['。', '.', '！', '!', '？', '?', '\n'])
+        .chain(std::iter::once((source.len(), "")))
+        .find_map(|(end, separator)| {
+            let fragment = &source[start..end];
+            start = end + separator.len();
+            inku_ddl::declared_canvas_ratio(fragment, language)
+        });
     match declared {
         Some(ratio) => {
             json!({"declared": {"width_units": ratio.width_units, "height_units": ratio.height_units}})
         }
         None => json!({"declared": null}),
+    }
+}
+
+#[test]
+fn ratio_ignores_titles_and_placement_words() {
+    use inku_ddl::ResolvedInstructionLanguage::{En, Ja};
+    for (lang, source, declaration) in [
+        (
+            Ja,
+            "「題。画面比2:1。」\n「遠く。画面比2:1。月」（）に、赤い円を1個置く。",
+            "画面比3:2。",
+        ),
+        (
+            En,
+            r#"place one red circle at "moon. aspect ratio 2:1. blue" (horizontal 0.4, vertical 0.6)."#,
+            "Aspect ratio 3:2.",
+        ),
+    ] {
+        assert_eq!(declared_ratio(source, lang), json!({"declared":null}));
+        assert_eq!(
+            declared_ratio(&format!("{source} {declaration}"), lang),
+            json!({"declared":{"width_units":3,"height_units":2}})
+        );
     }
 }
 

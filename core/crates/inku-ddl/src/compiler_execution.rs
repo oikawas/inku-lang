@@ -184,14 +184,19 @@ pub fn compile_ddl_to_score(
     error_policy: ScoreErrorPolicy,
 ) -> CompilerExecutionResult {
     let compilation = compile_typed_ddl(document, definitions, composition_seed, limits);
-    execute_compilation(
+    let mut result = execute_compilation(
         compilation,
         definitions,
         composition_seed,
         limits,
         context,
         error_policy,
-    )
+    );
+    append_unplaced(
+        &result.compilation.document,
+        &mut result.upstream_diagnostics,
+    );
+    result
 }
 
 /// Compile exactly once and materialize a compact Score under two caller-owned authorities.
@@ -207,7 +212,7 @@ pub fn compile_ddl_to_score_with_resources(
     operational_budget: OperationalResourceBudget,
 ) -> CompilerResourceExecutionResult {
     let compilation = compile_typed_ddl(document, definitions, composition_seed, limits);
-    execute_compilation_with_resources(
+    let mut result = execute_compilation_with_resources(
         compilation,
         definitions,
         composition_seed,
@@ -216,7 +221,31 @@ pub fn compile_ddl_to_score_with_resources(
         error_policy,
         hard_policy,
         operational_budget,
-    )
+    );
+    append_unplaced(
+        &result.compilation.document,
+        &mut result.upstream_diagnostics,
+    );
+    result
+}
+
+// Missing placement is advisory. Add it after execution so it cannot
+// create a compiler hole or affect the score or the execution digest.
+fn append_unplaced(document: &NormalizedDdlDocument, out: &mut Vec<CompilerExecutionDiagnostic>) {
+    for p in crate::numeric_range::placement_phrase::phrases(document.source(), document.language())
+    {
+        if p.keyword == crate::GeometryKeyword::Unplaced {
+            out.push(CompilerExecutionDiagnostic {
+                issue_kind: crate::CompilerExecutionIssueKind::Placement,
+                issue_id: format!("placement_unplaced:{}", p.span.start_byte),
+                reason: "placement_unplaced".into(),
+                span: Some(p.span),
+                disposition: crate::CompilerExecutionDisposition::Omitted {
+                    unit: crate::CompilerExecutionOmissionUnit::SourceOccurrence { span: p.span },
+                },
+            });
+        }
+    }
 }
 
 struct PreparedStage15Execution {

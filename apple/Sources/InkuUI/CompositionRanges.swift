@@ -123,6 +123,7 @@ public enum CompositionRanges {
         return result
     }
 
+    private static let quoted = try! NSRegularExpression(pattern: #"(?:「[^」\r\n]{1,200}」|"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)(?=[ \t　]*[（(])"#)
     private static let jaScan = try! NSRegularExpression(pattern: "(?:^|[\\n。！？、，,を])([\\t 　]*)([^\\n。！？、，,を（）()]+?)([\\t 　]*[（(])(横[^）)\\n]*)([）)])(?=\\s*に)")
     private static let enScan = try! NSRegularExpression(pattern: "\\b(?:at|in|on)\\s+((?:\\[composition\\]\\s*)?(?:the\\s+)?[^()\\n.,;]+?)(\\s*\\()(horizontal\\s+[^)\\n]*)(\\))",
                                                          options: [.caseInsensitive])
@@ -137,12 +138,20 @@ public enum CompositionRanges {
         let key = text.utf8.count <= 64 * 1024 ? Data(text.utf8) : nil
         if let key, let cached = scanCache.get(key) { return cached }
         let ns = text as NSString
+        let masked = NSMutableString(string: text)
+        for match in quoted.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let inside = NSRange(location: match.range.location + 1, length: match.range.length - 2)
+            masked.replaceCharacters(in: inside, with: String(repeating: "x", count: inside.length))
+        }
+        let scanned = masked as String
         var result: [NumericRange] = []
         for (lang, pattern) in [("ja", jaScan), ("en", enScan)] {
-            for match in pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            for match in pattern.matches(in: scanned, range: NSRange(location: 0, length: ns.length)) {
                 let rawName = ns.substring(with: match.range(at: lang == "ja" ? 2 : 1))
                 let opening = ns.substring(with: match.range(at: lang == "ja" ? 3 : 2))
                 let body = ns.substring(with: match.range(at: lang == "ja" ? 4 : 3))
+                if let first = rawName.first, "「\"“".contains(first),
+                   body.contains("から") || body.range(of: #"[〜～~－–-]|\bto\b"#, options: [.regularExpression, .caseInsensitive]) == nil { continue }
                 let raw = rawName as NSString, open = opening as NSString, bodyNS = body as NSString
                 let nameStart = NSMaxRange(match.range) - raw.length - open.length - bodyNS.length - 1
                 let nameEnd = nameStart + raw.length
@@ -167,6 +176,7 @@ public enum CompositionRanges {
     }
 
     public static func followedName(_ bounds: Bounds?, current: String, opened: String, lang: String, table: [Entry]) -> String {
+        if let first = current.first, "「\"“".contains(first) { return current }
         guard let bounds else { return current }
         if let match = table.first(where: { sameBounds($0.bounds, bounds) }) { return match.words[lang] ?? current }
         let chosen = lang == "ja" ? "指定の範囲" : "chosen place"

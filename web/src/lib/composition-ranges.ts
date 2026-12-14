@@ -71,17 +71,22 @@ export function readCompositionRanges(payload: unknown): CompositionRange[] {
 
 export function scanNumericRanges(text: string): NumericRange[] {
 	const result: NumericRange[] = [];
+	// Keep UTF-16 offsets while hiding punctuation and nested range-like text.
+	const scanned = text.replace(/(?:「[^」\r\n]{1,200}」|"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)(?=[ \t　]*[（(])/gu,
+		words => words[0] + 'x'.repeat(words.length - 2) + words.at(-1));
 	const patterns: ['ja' | 'en', RegExp][] = [
 		['ja', /(?:^|[\n。！？、，,を])([\t 　]*)([^\n。！？、，,を（）()]+?)([\t 　]*[（(])(横[^）)\n]*)([）)])(?=\s*に)/g],
 		['en', /\b(?:at|in|on)\s+((?:\[composition\]\s*)?(?:the\s+)?[^()\n.,;]+?)(\s*\()(horizontal\s+[^)\n]*)(\))/gi]
 	];
 	for (const [lang, pattern] of patterns) {
-		for (const match of text.matchAll(pattern)) {
-			const rawName = lang === 'ja' ? match[2] : match[1];
+		for (const match of scanned.matchAll(pattern)) {
+			const maskedName = lang === 'ja' ? match[2] : match[1];
 			const opening = lang === 'ja' ? match[3] : match[2];
 			const body = lang === 'ja' ? match[4] : match[3];
-			const nameStart = match.index! + match[0].length - rawName.length - opening.length - body.length - 1;
-			const nameEnd = nameStart + rawName.length;
+			const nameStart = match.index! + match[0].length - maskedName.length - opening.length - body.length - 1;
+			const nameEnd = nameStart + maskedName.length;
+			const rawName = text.slice(nameStart, nameEnd);
+			if (/^[「"“]/.test(rawName) && (body.includes('から') || !/[〜～~－–-]|\bto\b/i.test(body))) continue;
 			const bodyStart = nameEnd + opening.length;
 			result.push({ start: nameStart, end: bodyStart + body.length + 1, nameStart, nameEnd, bodyStart, bodyEnd: bodyStart + body.length,
 				name: rawName.replace(lang === 'ja' ? /^［構図］\s*/ : /^\[composition\]\s*/, '').replace(lang === 'en' ? /^the\s+/ : /$^/, '').trim(),
@@ -96,7 +101,7 @@ export function matchingRange(range: NumericRange, ranges: CompositionRange[]): 
 }
 
 export function followedName(bounds: RangeBounds | null, currentName: string, openedName: string, lang: 'ja' | 'en', ranges: readonly CompositionRange[]): string {
-	if (!bounds) return currentName;
+	if (!bounds || /^[「"“]/.test(currentName)) return currentName;
 	const match = ranges.find((entry) => sameBounds(entry.bounds, bounds));
 	if (match) return match.words[lang];
 	const chosen = lang === 'ja' ? '指定の範囲' : 'chosen place';

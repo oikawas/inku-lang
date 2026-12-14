@@ -113,7 +113,8 @@ fn declaration_sentences(source: &str, language: ResolvedInstructionLanguage) ->
     let is_end = |character: char| matches!(character, '。' | '.' | '！' | '!' | '？' | '?');
     let mut spans = Vec::new();
     let mut start = 0;
-    let mut characters = source.char_indices().peekable();
+    let masked = crate::numeric_range::placement_phrase::masked(source, language);
+    let mut characters = masked.char_indices().peekable();
     while let Some((index, character)) = characters.next() {
         if character != '\n' && !is_end(character) {
             continue;

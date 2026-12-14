@@ -495,6 +495,12 @@ fn selection_at(
     language: ResolvedInstructionLanguage,
 ) -> Option<Selection> {
     let source = document.source();
+    if let Some(p) = crate::numeric_range::placement_phrase::at(source, start_byte, language) {
+        return Some(Selection::Token {
+            end_byte: p.span.end_byte,
+            kind: NeutralTokenKind::GeometryKeyword { keyword: p.keyword },
+        });
+    }
     // A numeric segment and a numeric range are each one lexeme (a range may hold
     // the author's own words), so they are tried before any word inside them could be.
     if let Some(segment) = crate::numeric_range::numeric_segment_at(source, start_byte, language) {
@@ -1853,6 +1859,14 @@ fn left_candidate_ends(edition: SaijikiEdition, source: &str) -> Rc<LeftCandidat
         for end_byte in candidates
             .iter()
             .map(|candidate| candidate.end_byte)
+            .chain(
+                crate::numeric_range::placement_phrase::at(
+                    source,
+                    candidate_start,
+                    ResolvedInstructionLanguage::Ja,
+                )
+                .map(|p| p.span.end_byte),
+            )
             .chain(range.map(|range| range.span.end_byte))
             .chain(segment.map(|segment| segment.span.end_byte))
             .chain(angle.map(|angle| angle.span.end_byte))

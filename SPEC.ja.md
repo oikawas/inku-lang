@@ -1064,6 +1064,19 @@ SPEC Section 5 の三層パイプラインに二段階変換を組み込むと�
 
 ### 12.4 正規化DDLの形式
 
+位置の句（DDL 33、DDL engine 81）は一つの字句である。日本語では文頭・読点・「を」の後に置き、最後に「に」を書く。英語では独立した `at`・`in`・`on` に続ける。各言語の形だけを読む。
+
+| 形 | 日本語 | 英語 |
+| --- | --- | --- |
+| 点 | `「月の下」（横0.5、縦0.7）に` | `at "below the moon" (horizontal 0.5, vertical 0.7)` |
+| 範囲 | `「空」（横0〜1、縦0〜1/3）に` | `in "sky" (horizontal 0 to 1, vertical 0 to 1/3)` |
+| 二点 | `「斜め」（横0、縦1から横1、縦0まで）に` | `on "diagonal" (from horizontal 0, vertical 1 to horizontal 1, vertical 0)` |
+| 未配置 | `「岸」（）に` | `at "shore" ()` |
+
+「」・`"…"`・`“…”` は最初の対応する閉じまで、改行なしの1〜200 Unicode スカラー値。中の句読点、前置詞、数字、括弧、語を解釈しない。名を引くには『』を使う。閉じと括弧の間は空白可。日本語の括弧と区切りは§18の範囲と同じ。英語の予約語は大小を問わない。
+
+題だけの行を保護し、引用と括弧の組を引用なしの二点・範囲より先に探す。左の境界、上限内の閉じ、続く括弧、日本語での括弧の後の「に」のどれかが欠けたら、後の文を隠さないよう字を消費せず従来の読みへ戻る。空でない括弧の中が日本語で「横」、英語で `horizontal` か `from` で始まらないときも同じ。これらの頭で始まる数の形が崩れていれば§12.17の誤りとする。「から」か `from` があれば二点、それ以外で「〜」や `to` などの範囲記号があれば範囲、残りは点とする。言語の自動判定から題と句の引用を除き、明示の言語を優先する。文の分割と画面比の検出から題と句を除く。引用内は `unread_words` に入れない。
+
 第一段階の出力である「正規化DDL」の形式は、以下の設計方針で決定する。
 
 **方針: 自然文のリズムを保ちつつ、コア語彙に限定する**
@@ -1370,6 +1383,8 @@ Gemini の `compose_description` に送る関数 schema は大きい制約だけ
 - バージョン: protocol（1.0.0）、binding、core APIのバージョンは変えない。ServerのPythonの出口に`pipeline_image_input_policy`・`pipeline_image_canvas`・`pipeline_image_review_svg`を足す（UniFFI・JNIの呼び出しは変えない）。
 
 ### 12.6.7 読んで描く作品（記述を読み、DDLを直接書く、2026-10-25）
+
+句と、分数か全角の数を持つ文では、法則は動かした成分だけを直す。ほかの文では従来どおり位置の数を全て印字し直す。
 
 Server の `composition_form` と `composition_main_law`（主の法則。B21 を除く 18 の法則の記号、2026-11-13）は言葉で描く＋構図ありでのみ指定でき、親から自動では継がない。core の入力の欄 `composition` には `form`・`main_law` として渡す。主の法則を決めた構図の回は、本文に `composition_main_law` を足し、答えのスキーマの `main_law` をその 1 値にし、決まり 3（主の法則）と決まり 9（理由に書くこと）を差し替える。決めない時の頼む文は変わらない。答えが名指した法則でなければ 1 回だけ聞き直し、だめなら構図なしで描く。記録は `requested_main_law`。主の法則の候補は `composition_form_change` として保存し、派生の記録は `{"main_law_from", "main_law_to", "form"}`（型だけの候補は今までどおり `{"form_from", "form_to"}`）。`composition_thesis`（構図の命題。前後の空白を落として 1〜400 字、2026-11-14）も同じ条件で指定でき、親から継がず、型・主の法則と一緒には受けない（一度の推敲で変えるのは 1 つ）。core の `composition` には `thesis` として渡す。命題を決めた構図の回は、本文に `composition_thesis` を足し、決まり 1（命題）と決まり 9（理由に書くこと）を差し替える。スキーマは変えず、答えの `thesis` が決めた文と違えば聞き直さずに決めた文へ置き換え、構図の係の文を記録の `answered_thesis` に残す。記録は `requested_thesis`。書く回（と、それを含む見比べ）の system の「構図と法則」の節の後ろに「composition の thesis は作者が決めた文である。thesis が物を描かないことを言っていても、things の物は全て描く。」を足す。命題を決めない実行の頼む文は変わらない。`composition_thesis_source` は `author`（作者が書いた）か `proposed`（AI が出した）で、`proposed` の時は `composition_thesis_prompt_digest`（命題の案を出した頼む文の digest）が要る。命題の候補は `composition_form_change` として保存し、派生の記録は `{"thesis_from", "thesis_to", "thesis_source"}`（`proposed` の時は `thesis_prompt_digest` も）。`POST /api/composition/theses`（作品 id とモデル）は、共通 core（`composition_theses_json`、prompt ID `inku.description-theses-prompt.v1`）が記述・読み・今の命題から作る頼む文を、その作品の接続でそのモデルに送信し、互いに違い、今の命題とも違う 4 つの命題と、頼む文の digest を返す。core が断った答えは理由を添えて 1 回だけ聞き直す。何も描かず、保存しない。記述固定の作品は 409。選択した未保存の描画済み実行は所有者が保存でき、構図と読みの記録を保持する。同じ実行の再保存は同じ作品を返し、生成数を二重に数えない。
 
@@ -1702,6 +1717,12 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 描画エンジン 99 は、開いた弧の大きさの確かめ（痕一つが画面の短辺の 8 倍を超えると描画を断る）を、弧の円全体でなく、線が掃く範囲（両端と、その間に入る四分の点）で測る。浅い弧（弦長に比べて矢高がとても小さく、円の半径が大きい弧）を含む作品が描けるようになる。今描ける作品の SVG は変わらない。
 
 描画エンジン 100 は、油彩の塗りの毛と混色の筋の、幅の向きの揺れを、幅を伸ばす前に小さくする。保存済み SVG は変わらず、描き直すと油彩の塗りの筋の揺れが穏やかになる。
+
+### 12.17 句と置きの控え
+
+**意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点では画面への収まりを検査し、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。
+
+括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
 
 ## 13. 揺らぎの設計
 
@@ -2526,7 +2547,7 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 
 - 書き方: 作者の言葉の直後に括弧で範囲を置く（`右下（横0.67〜1、縦0.67〜1）に`、`at the bottom right (horizontal 0.67 to 1, vertical 0.67 to 1)`）か、範囲だけを書く（`画面の横0.2〜0.5、縦0〜0.3の範囲に`、`in the range horizontal 0.2 to 0.5, vertical 0 to 0.3`）。括弧の前の言葉は元の言葉として残すが、compilerは読まない（語彙を増やさない）。言葉は、日本語では節の頭・読点・「を」の後から括弧まで、英語では前置詞`at`・`in`・`on`の後から括弧まで。日本語の範囲の後には「に」が続く。
 - 言語モード: 日本語の形は日本語の指示書だけで、英語の形は英語の指示書だけで読む。日本語は、括弧に全角丸括弧「（）」と半角丸括弧「()」、範囲の記号に全角波ダッシュ「〜」・全角チルダ「～」・半角チルダ「~」・半角ハイフン「-」・全角ハイフン「－」（ハイフンは2026-10-05の作者の判断。境界は負にならないので、数と数の間のハイフンはつなぎとしか読めない）、軸の区切りに「、」「，」「,」を受け、数に全角の数字・ピリオド・スラッシュも受ける。英語は、半角丸括弧、範囲は`to`・半角ハイフン`-`・en dash`–`（ハイフンとen dashは2026-10-05の作者の判断）、軸の区切りは`,`、数は半角だけで、「~」は範囲にならない。
-- 数: 小数（小数点以下6桁まで）か分数（分母は1〜1,000,000）。各境界は0〜1で、始まりは終わりより小さい（幅0は断る）。外れた範囲は`invalid_numeric_range`（blocking）。英語では、整数のすぐ後の点は文の終わりで、点の後に数字が続くときだけ小数点と読む（`… vertical 0.66 to 1.` の境界は1。DDL engine 71。それより前は、こう終わる範囲と二点が読めず、既定の位置に落ちていた）。
+- 数: §18.1に従う。各境界は0〜1で、始まりは終わりより小さい（幅0は断る）。外れた範囲は`invalid_numeric_range`（blocking）。英語では、整数のすぐ後の点は文の終わりで、点の後に数字が続くときだけ小数点と読む（`… vertical 0.66 to 1.` の境界は1。DDL engine 71。それより前は、こう終わる範囲と二点が読めず、既定の位置に落ちていた）。
 - 意味: 4つの境界を正確な有理数で持ち、名前の位置と同じ決まり（上の箇条）で描く。同じ数の名前の位置と数値の範囲は、同じ計画になる。元の言葉は出どころにだけ残り、意味とそのdigestには入らないので、言葉を直しても描き方は変わらない。ただし、補完が書いた範囲の控えを持つ作品で言葉だけを直した範囲は、描くときに補完が数を書き直す（§12.7.1の控え、A3）。compilerの読み方は変わらない。
 - 衝突と未対応: 同じ図形に、名前の位置・数値の位置・数値の範囲のうち二つ以上があれば衝突とする。外形の縦横比（`aspect`）を持つ物の語（§4.14）の呼び出しは、四角と同じく数値の範囲を位置として使う。情景の語の呼び出しとまとまりの成員に書いた数値の範囲は、Scoreへ届ける形がまだ無いので、未対応として診断する。
 - Scoreでは、範囲から求めた数が、`at.region`、`arrangement.resolved`の`anchor`（`named`の領域）と`domain`に入る。
@@ -2535,7 +2556,7 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 
 数値の端（DDL Spec 21、DDL engine 65、2026-10-19 作者の判断「端を数で書く形を足す」）: 列と線の両端を、画面に対する割合の二つの点で書ける。
 
-- 書き方: 日本語は「（画面の）横A、縦Bから横C、縦Dまで」（`画面の横0.118、縦0.5から横0.882、縦0.5まで、半径0.03の青の細いペンの空の円を5個並べる。`）、英語は`from horizontal A, vertical B to horizontal C, vertical D`（`line up 5 blue thin pen empty circles radius 0.03 from horizontal 0.118, vertical 0.5 to horizontal 0.882, vertical 0.5.`）。数値の範囲と同じく一つの字句として、語より先に読む。「画面の」は書かなくてよい。日本語の横と縦の区切り・全角の字・空白は数値の範囲と同じで、英語は語の大文字小文字を問わず、横と縦の間の読点を省ける（数値の位置と同じ）。数は数値の範囲と同じ。
+- 書き方: 日本語は「（画面の）横A、縦Bから横C、縦Dまで」（`画面の横0.118、縦0.5から横0.882、縦0.5まで、半径0.03の青の細いペンの空の円を5個並べる。`）、英語は`from horizontal A, vertical B to horizontal C, vertical D`（`line up 5 blue thin pen empty circles radius 0.03 from horizontal 0.118, vertical 0.5 to horizontal 0.882, vertical 0.5.`）。数値の範囲と同じく一つの字句として、語より先に読む。「画面の」は書かなくてよい。日本語の横と縦の区切り・全角の字・空白は数値の範囲と同じで、英語は語の大文字小文字を問わず、横と縦の間の読点を省ける（数値の位置と同じ）。数は§18.1の範囲と同じ。
 - 検査: 二つの点は画面の上にあり（各値0〜1）、同じ点ではない。外れたら`invalid_numeric_segment`（blocking）。
 - 意味: 二つの点を正確な有理数で持つ（意味の`numeric_segment`は`{"basis":"canvas_axes","from":[横,縦],"to":[横,縦]}`。数値の端の無い文の意味・出典のbytesとdigestは変わらない）。同じ図形に、名前の位置・数値の位置・数値の範囲・数値の端のうち二つ以上があれば衝突とする。
 - 並べる（2個以上）: 最初の痕を一つ目の点に、最後の痕を二つ目の点に置き、間を等しく分ける。錨は二つの点の真ん中の一点（`named`の領域`[x,y,x,y]`）で、数値の位置のmust-fitは持たない。二つの点の縦が同じで一つ目が左なら横の列（区画は二点の横の差を短い辺の単位にして（個数−1）で割った長さ、domainは［区画×個数、画面の高さ］）、横が同じで一つ目が上なら縦の列（domainは［画面の幅、区画×個数］）、ほか（右から左・下から上を含む）は一つ目の点から二つ目の点へ進む斜めの列（一歩は二点の差を短い辺の単位にして（個数−1）で割ったもの、domainは画面）。資源の上限で個数を減らしたときも、減らした個数で区画・一歩を作り直して両端を保ち、1個になったら真ん中に置く。
@@ -2546,7 +2567,7 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 数値の角度（DDL Spec 22、DDL engine 66、2026-10-20、段B-4a）: 痕を回す角度を度の数で書ける。
 
 - 書き方: 日本語は「回転A度」（`画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を1個置く。`）、英語は`rotated A degrees`（`degree`も読む。`place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, vertical 0.5.`）。数値の範囲・数値の端と同じく一つの字句として、語より先に読む（整数を個数として読まない）。日本語は句の頭か「の」「、」などの後に書き、「の」で形に付く。英語は数の寸法と同じく名詞の後に書き、語の大文字小文字を問わない。数のない「回転」「rotated」は、今までどおり種で選ぶ角度の語。
-- 値: 整数か小数（小数点以下6桁まで。日本語は全角の数字と小数点も読む）。符号と分数は書けない。0以上360未満で、外れたら`invalid_numeric_angle`（blocking）。
+- 値: §18.1の測る数を使う。0以上360未満で、外れたら`invalid_numeric_angle`（blocking）。
 - 意味: 楽譜の`rotation`をA度にする（楽譜と同じく時計回り、yは下向き）。一つの文の痕の全て（1個・列・敷き詰め・散らし）に効く。旧歳時記の上弦・下弦の弧（保存互換）は、かたむきの語と同じく、その上に90度・270度を足す。意味の`numeric_angle`は`{"degrees":正確な有理数,"sense":"clockwise"}`で、数値の角度の無い文の意味・出典のbytesとdigestは変わらない。鏡写しの文に書いた数値の角度は、かたむきの語と同じに扱う。
 - 未対応と衝突: 点は角度を持たない（`unsupported_angle_for_primitive`）。かたむきの語と一緒に書いたり、二つ書いたりすると`conflicting_angles`。二つの点で書く1本の線・自由線は二つの点が向きを決めるので`numeric_segment_conflict`。Macroの呼び出しに書いたら`unbound_macro_caller_meaning`。
 - 作品計画（下絵）の語には入らず、作品計画は数値の角度のある文を読まない。数値の位置と同じく、「配置を変える」（§12.6.3）はその作品を選び直さない（法則の記録の層を除く）。Scoreの形は変わらない。
@@ -2585,7 +2606,7 @@ JSON Score は共有lowererが検証済みmeaningから作る機械可読の楽�
 
 Explicit numeric geometryはdimension、basis、canonical base-10 coefficient / scale、source spelling provenanceを保持する。Scoreの`f64`へ変換するのは一つのdeterministic lowering boundaryだけで、silent clamp / rescaleをしない。過去のcircle `0.038` / ellipse `0.06×0.032`という固定寸法 calibration は現役candidateではなく、context前のcandidateはsymbolic size intentを保持する。値と経緯は CHANGELOG に置く。
 
-Sizeとpositionを解決するcanonical policyの単一ownerは`inku-ddl`で、そのidentity / digestは`inku.geometry-resolution-policy.v1`である。Compiler lockはこのidentity / digestを参照・attestし、`ddl_engine_version`はactivation metadataに限定する。`size_rule_version`や二重ownerを作らない。
+寸法の数の読み方と単位は§18.1に従う。Sizeとpositionを解決するcanonical policyの単一ownerは`inku-ddl`で、そのidentity / digestは`inku.geometry-resolution-policy.v1`である。Compiler lockはこのidentity / digestを参照・attestし、`ddl_engine_version`はactivation metadataに限定する。`size_rule_version`や二重ownerを作らない。
 
 同じpolicyは明示angleも所有する。`horizontal=0`、`vertical=90`、`diagonal`は`45 / 135 / 225 / 315`、`rising` / `falling`はそれぞれ整数度`[-37,-23]` / `[23,37]`、`left_rising` / `left_falling`は`[203,217]` / `[143,157]`、`rotated`は各45度境界から5度を超えて離れた整数度を有限一様に選ぶ。SHA-256のangle専用domainへ、lock検証済みoriginal pre / expanded meaning digest、tag付きoptional `composition_seed`、logical occurrence、angle identityをframeして選ぶ。同じmeaningのinline / continuationは同じ選択になり、真の別occurrenceは別keyを持つ。render seed、raw source bytes、full-lock digestは材料にしない。
 
@@ -2620,6 +2641,14 @@ Line / Arcはnormal appearanceで非fill、PointはCircleとは別identityの丸
 `touching` 関係は、かつての緩い距離制約の一様な族を、**1 つの厳密な端点制約と引き換えにした**。その代わり、演奏された座標を Score へ凍結させることなく、二弧の葉のような閉じた有機的輪郭を書けるようになった（その後、§14.2 のとおり `connected`・`resting_on`・`inside`・`overlapping`・`crossing`・`mirrored` を加えて現行 11 語となった）。保留中の `continuing` 候補は現行版の外に在る。
 
 システムは **DB の履歴レコードを正本として扱う。** SVG・JSON ファイル・PNG ファイルその他の作品は派生出力である。
+
+### 18.1 数の書き方
+
+位置の句、範囲、二点、角度、法則の測りと物の置き場は同じ読み手を使う。符号なしの整数、整数部のある小数（小数点以下1〜6桁）、分数（分子0〜1,000,000、分母1〜1,000,000）を受ける。半角の数字・点・スラッシュを使い、日本語では全角も受ける。個数は従来の整数のみ。引用なしの数値の位置・寸法とMacroの引数は従来の読み方を保つ。寸法は短辺に対する正の割合、座標は各軸の0〜1、回転は時計回りで0度以上360度未満。量ごとの検査は字句と分ける。
+
+正確な有理数で比べ、Scoreへ下ろすときだけ浮動小数にする。範囲・端・角度は分子と分母、点と寸法は従来の係数と桁を保つ。`1/2` と `０．５` は同じで、`1/128` も丸めず `0.0078125` として持つ。点の句の値が有限小数で書けないとき（`横1/3` など）は文法上正しいが、`unsupported_numeric_position`（blocking）を出し、その文を描かない。近い小数や既定の位置で置き換えない。
+
+新しい句の数字を作るときは二進の値に最も近い小数第6位までの値へ丸め、等距離なら末位を偶数にする。半角で小数末尾の0と余る点を除き、整数は `1`、負のゼロは `0` とする（`0.0000005` の二進近似は `0` になる）。三等分の境は `1/3` を保ち、近い点 `0.333333` から境を推測しない。英語の整数直後の点は次が数字のときだけ小数点。旧core用の `1.0.` は§12.6.4の文末の整数に限る。上の印字は句の括弧内に使う。言葉で描くときに `placement` を省いた場合（既定の `numbers`）、core が句の外で書き直す数は従来どおり整数を `1.0` の形で印字する。従来の送信バイト、意味、Scoreは引用の読みの変更、分数の角度、分数・全角の測定の変更が及ぶ場合を除き保つ。
 
 ---
 

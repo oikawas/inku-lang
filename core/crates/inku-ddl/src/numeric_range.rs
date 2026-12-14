@@ -10,8 +10,8 @@
 //!
 //! An angle (stage B-4a) turns the marks by a number of degrees, read as one
 //! lexeme so that its whole number is not read as a count: Japanese `回転30度`
-//! and English `rotated 30 degrees`. Its value is a whole or decimal number
-//! without a sign or a fraction, and whether it is below 360 is checked by the
+//! and English `rotated 30 degrees`. Its value is an unsigned integer, decimal
+//! or fraction, and whether it is below 360 is checked by the
 //! geometry analysis.
 //!
 //! A fade (DDL 23, the author's decision of 2026-10-20) makes the marks of a
@@ -43,6 +43,32 @@
 //! ASCII parentheses. English accepts `to`, and the ASCII hyphen and the en dash
 //! (the author's decision of 2026-10-05), ASCII digits, and ASCII parentheses. A value is a decimal or a fraction. Whether a range lies on the
 //! canvas and has a width is checked by the geometry analysis, not here.
+
+#[path = "placement_phrase.rs"]
+pub mod placement_phrase;
+
+/// A number as the laws stage writes it: six decimals, without trailing zeros
+/// (`0.381966`, `0.5`, `1`). The digits are the binary value correctly rounded,
+/// as the prototype's Python `format(value, ".6f")` writes them.
+#[must_use]
+pub fn number_text(value: f64) -> String {
+    let text = format!("{value:.6}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text.is_empty() || text == "-0" {
+        "0".to_owned()
+    } else {
+        text.to_owned()
+    }
+}
+
+/// Read one complete measured value, without a unit.
+pub fn measure(text: &str, language: ResolvedInstructionLanguage) -> Option<ExactFraction> {
+    let (end, value, _) = match language {
+        ResolvedInstructionLanguage::Ja => japanese_number(text, 0),
+        ResolvedInstructionLanguage::En => english_number(text, 0),
+    }?;
+    if end == text.len() { value } else { None }
+}
 
 use crate::{ResolvedInstructionLanguage, SourceSpan};
 
@@ -120,6 +146,9 @@ pub(crate) fn numeric_range_at(
     if !source.is_char_boundary(start) || start >= source.len() {
         return None;
     }
+    if let Some(p) = placement_phrase::at(source, start, language) {
+        return placement_phrase::range(source, p, language);
+    }
     match language {
         ResolvedInstructionLanguage::Ja => {
             japanese_numbers_only(source, start).or_else(|| japanese_with_words(source, start))
@@ -149,6 +178,9 @@ pub(crate) fn numeric_segment_at(
     if !source.is_char_boundary(start) || start >= source.len() {
         return None;
     }
+    if let Some(p) = placement_phrase::at(source, start, language) {
+        return placement_phrase::segment(source, p, language);
+    }
     match language {
         ResolvedInstructionLanguage::Ja => japanese_segment(source, start),
         ResolvedInstructionLanguage::En => english_segment(source, start),
@@ -156,9 +188,9 @@ pub(crate) fn numeric_segment_at(
 }
 
 /// One point of a segment: its values and their spans, horizontal then vertical.
-struct SegmentPoint {
-    values: [Option<ExactFraction>; 2],
-    spans: [SourceSpan; 2],
+pub(crate) struct SegmentPoint {
+    pub(crate) values: [Option<ExactFraction>; 2],
+    pub(crate) spans: [SourceSpan; 2],
 }
 
 fn segment_lexeme(
@@ -339,7 +371,7 @@ fn japanese_angle(source: &str, start: usize) -> Option<NumericAngleLexeme> {
         skip_japanese_space(source, cursor),
         japanese_digit,
         |character| matches!(character, '.' | '．'),
-        |_| false,
+        |c| matches!(c, '/' | '／'),
     )?;
     let end = literal(source, skip_japanese_space(source, cursor), "度")?;
     Some(angle_lexeme(start, end, degrees, degrees_span))
@@ -350,6 +382,9 @@ fn japanese_segment(source: &str, start: usize) -> Option<NumericSegmentLexeme> 
     if !japanese_keyword_left_boundary(source, start) {
         return None;
     }
+    japanese_segment_body(source, start)
+}
+fn japanese_segment_body(source: &str, start: usize) -> Option<NumericSegmentLexeme> {
     let cursor = source[start..]
         .strip_prefix("画面の")
         .map_or(start, |_| start + "画面の".len());
@@ -600,7 +635,7 @@ fn english_angle(source: &str, start: usize) -> Option<NumericAngleLexeme> {
                 .map(u64::from)
         },
         |character| character == '.',
-        |_| false,
+        |c| c == '/',
     )?;
     let cursor = skip_english_space_required(source, cursor)?;
     let end = english_word(source, cursor, "degrees")
@@ -1246,6 +1281,12 @@ mod tests {
     #[test]
     fn a_japanese_angle_reads_its_degrees() {
         let ja = ResolvedInstructionLanguage::Ja;
+        assert_eq!(
+            angle("回転1/3度の四角を1個置く。", "回転", ja)
+                .unwrap()
+                .degrees,
+            fraction(1, 3)
+        );
         let source = "画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を1個置く。";
         let lexeme = angle(source, "回転", ja).unwrap();
         assert_eq!(lexeme.degrees, fraction(30, 1));
@@ -1275,7 +1316,6 @@ mod tests {
         let ja = ResolvedInstructionLanguage::Ja;
         for source in [
             "回転の四角を1個置く。",
-            "回転1/3度の四角を1個置く。",
             "回転-30度の四角を1個置く。",
             "回転30の四角を1個置く。",
             "赤い回転30度の四角を1個置く。",
@@ -1297,6 +1337,16 @@ mod tests {
             angle(source, "rotated", ResolvedInstructionLanguage::Ja),
             None
         );
+        assert_eq!(
+            angle(
+                "Place one square rotated 1/3 degrees at horizontal 0.5, vertical 0.5.",
+                "rotated",
+                en
+            )
+            .unwrap()
+            .degrees,
+            fraction(1, 3)
+        );
         let one = "Place one arc Rotated 1 Degree at horizontal 0.5, vertical 0.5.";
         assert_eq!(angle(one, "Rotated", en).unwrap().degrees, fraction(1, 1));
         let decimal = "Place one ellipse rotated 22.5 degrees at horizontal 0.5, vertical 0.5.";
@@ -1307,7 +1357,6 @@ mod tests {
         for source in [
             "Place one rotated square at horizontal 0.5, vertical 0.5.",
             "Place one square rotated 30 at horizontal 0.5, vertical 0.5.",
-            "Place one square rotated 1/3 degrees at horizontal 0.5, vertical 0.5.",
             "Place one square rotated 30degrees at horizontal 0.5, vertical 0.5.",
             "Place one square unrotated 30 degrees at horizontal 0.5, vertical 0.5.",
         ] {

@@ -141,13 +141,45 @@ pub(crate) fn project_compilation_for_execution(
             CompilerExecutionOmissionUnit::BackgroundCandidates
         } else if let Some(span) = span {
             omitted_spans.push(span);
+            // Dropping only a bad phrase would silently draw the sentence at
+            // the default position. Recover other sentences independently.
+            let invalid_region = crate::numeric_range::placement_phrase::at(
+                compilation.document.source(),
+                span.start_byte,
+                compilation.document.language(),
+            )
+            .filter(|p| {
+                p.span == span
+                    && matches!(
+                        reason.as_str(),
+                        "invalid_numeric_position"
+                            | "unsupported_numeric_position"
+                            | "invalid_numeric_range"
+                            | "invalid_numeric_segment"
+                    )
+            })
+            .and_then(|_| {
+                semantic
+                    .instruction_association
+                    .association
+                    .issues
+                    .iter()
+                    .find(|i| {
+                        i.upstream_diagnostic
+                            .as_ref()
+                            .is_some_and(|d| d.span == span)
+                    })
+            })
+            .map(|i| i.region_index);
             let indices = semantic
                 .ast
                 .instructions
                 .iter()
                 .enumerate()
                 .filter_map(|(index, instruction)| {
-                    (instruction.entity.head.source().span == span).then_some(index)
+                    let owner = instruction.entity.head.source();
+                    (owner.span == span || invalid_region == Some(owner.region_index))
+                        .then_some(index)
                 })
                 .collect::<Vec<_>>();
             if indices.is_empty() {

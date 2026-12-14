@@ -346,6 +346,15 @@ Place wording absent from the named vocabulary, such as “bottom right,” may 
 
 Do not give one object separate numeric, range, and named position authorities. A numeric clause whose owner cannot be uniquely determined among several shapes receives a diagnostic.
 
+**Quoted position phrases (DDL 33).** Follow `at`, `in` or `on` with words in straight or curly double quotes and numbers in parentheses. Use 1–200 characters on one line. Commas and periods are fine. The numbers determine placement.
+
+- Point — `at "below the moon" (horizontal 1/2, vertical 0.7)`. A coordinate without a terminating decimal, such as 1/3, prevents drawing that sentence.
+- Range — `in "sky" (horizontal 0 to 1, vertical 0 to 1/3)`. Editing the numbers preserves the quoted words.
+- Segment — `on "diagonal" (from horizontal 0, vertical 1 to horizontal 1, vertical 0)` gives the endpoints of a line or row.
+- Unplaced — `at "shore" ()` gives a diagnostic and draws at the default for an omitted position.
+
+Use unsigned ASCII integers, decimals with an integer part and up to six fractional digits, or fractions with both parts at most 1,000,000 and a positive denominator. Japanese also accepts full-width digits, decimal points and slashes.
+
 ### 3.9 Two points: row ends and line ends
 
 ```ddl-en
@@ -394,7 +403,7 @@ Place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, verti
 画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を1個置く。
 ```
 
-Numeric rotation is clockwise on the canvas, `0 <= angle < 360`, with up to six decimal places. Japanese also accepts full-width digits. English uses `1 degree` and otherwise `degrees`. Fractions, negative angles, and values of 360 or more are invalid. Bare `rotated` still selects a seeded angle. A numeric angle plus another angle word conflicts. A point does not accept an angle.
+Numeric rotation is clockwise on the canvas, `0 <= angle < 360`, with up to six decimal places. Japanese also accepts full-width digits. English uses `1 degree` and otherwise `degrees`. Fractions such as `rotated 1/2 degrees` are valid. Negative angles and values of 360 or more are invalid. Bare `rotated` still selects a seeded angle. A numeric angle plus another angle word conflicts. A point does not accept an angle.
 
 Omitted row direction is normally horizontal left to right, becoming vertical for a named or numeric region that is taller than it is wide. A multi-mark row over a range follows the segment cut across the canvas by a line through the range center in the row's direction; marks occupy equal cell centers. A narrow range therefore does not fix the first and last marks at its edges. Use §3.9 for explicit row endpoints.
 

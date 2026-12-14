@@ -725,17 +725,28 @@ pub fn parse_composed_description_ddl_response(
 /// Japanese text at each 。 (each part ends with one), an English one where a
 /// sentence's period is followed by white space and a lower-case letter.
 fn cut_sentences(text: &str, language: ResolvedInstructionLanguage) -> Vec<String> {
+    let masked = inku_ddl::numeric_range::placement_phrase::masked(text, language);
     match language {
-        ResolvedInstructionLanguage::Ja => text
-            .split('。')
-            .map(str::trim)
-            .filter(|part| !part.is_empty())
-            .map(|part| format!("{part}。"))
-            .collect(),
+        ResolvedInstructionLanguage::Ja => {
+            let mut start = 0;
+            masked
+                .match_indices('。')
+                .map(|(at, _)| at)
+                .chain(std::iter::once(text.len()))
+                .map(|at| {
+                    let part = &text[start..at];
+                    start = at + '。'.len_utf8();
+                    part
+                })
+                .map(str::trim)
+                .filter(|part| !part.is_empty())
+                .map(|part| format!("{part}。"))
+                .collect()
+        }
         ResolvedInstructionLanguage::En => {
             let mut out = Vec::new();
             let mut start = 0;
-            for (at, character) in text.char_indices() {
+            for (at, character) in masked.char_indices() {
                 if character != '.' || at < start {
                     continue;
                 }
@@ -3094,5 +3105,21 @@ mod tests {
         ] {
             assert_eq!(read(answer.clone()).unwrap_err(), error, "{answer}");
         }
+    }
+}
+
+#[test]
+fn sentence_breaks_outside_phrases() {
+    for (lang, line) in [
+        (
+            ResolvedInstructionLanguage::Ja,
+            "「月。赤い円」（）に、円を置く。",
+        ),
+        (
+            ResolvedInstructionLanguage::En,
+            "place one red circle at \"sky. under\" ().",
+        ),
+    ] {
+        assert_eq!(cut_sentences(&format!("{line} {line}"), lang), [line, line]);
     }
 }

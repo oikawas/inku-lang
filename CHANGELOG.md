@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- DDL 33 and DDL engine 81 support points, ranges and segments in placement phrases. Empty parentheses produce a diagnostic and draw as if the position were omitted. The source span of a quoted range name now excludes the quotation marks without changing its meaning or drawing. Fractional angles such as `1/2` degree now take effect. Composition laws and object placement adjustments now measure fractions and full-width numbers, so affected instructions may produce a different orientation or layout.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

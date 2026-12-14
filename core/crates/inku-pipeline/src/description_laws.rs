@@ -127,6 +127,8 @@ pub(crate) enum PlaceKind {
 /// sentence.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Numbers {
+    phrase: bool,
+    preserve_components: bool,
     pub(crate) kind: PlaceKind,
     pub(crate) values: Vec<f64>,
     pub(crate) spans: Vec<(usize, usize)>,
@@ -188,7 +190,12 @@ pub(crate) fn parse_with_locks(
     let numbers = numbers_of(instruction, line, language)?;
     let written = |(start, end): (usize, usize), value: f64| {
         line.get(start..end)
-            .and_then(|text| text.parse::<f64>().ok())
+            .and_then(|text| {
+                inku_ddl::numeric_range::measure(text, language)
+                    .map(fraction)
+                    // Legacy bare positions and sizes still allow signed or longer decimals.
+                    .or_else(|| inku_ddl::ExactDecimal::parse(text).ok()?.to_f64().ok())
+            })
             .is_some_and(|read| (read - value).abs() < 1e-9)
     };
     let found = numbers
@@ -374,7 +381,17 @@ fn numbers_of(
             text.starts_with("line up") || text.starts_with("line-up")
         }
     };
+    let phrase = inku_ddl::numeric_range::placement_phrase::phrases(line, language)
+        .next()
+        .is_some();
+    let preserve_components = phrase
+        || spans.iter().copied().chain(rotation_span).any(|(a, b)| {
+            line.get(a..b)
+                .is_some_and(|t| t.contains('/') || !t.is_ascii())
+        });
     Some(Numbers {
+        phrase,
+        preserve_components,
         kind,
         values,
         spans,
@@ -487,7 +504,20 @@ pub(crate) fn rewritten(
                 .spans
                 .iter()
                 .zip(values)
-                .map(|(span, value)| (*span, number(*value))),
+                .zip(&numbers.values)
+                .filter(|((_, value), old)| {
+                    !numbers.preserve_components || (*value - *old).abs() > f64::EPSILON
+                })
+                .map(|((span, value), _)| {
+                    (
+                        *span,
+                        if numbers.phrase {
+                            inku_ddl::numeric_range::number_text(*value)
+                        } else {
+                            number(*value)
+                        },
+                    )
+                }),
         );
     }
     if let Some(scale) = scale {
@@ -2117,6 +2147,32 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn fitting_preserves_unmoved_components_only_where_required() {
+        for (place, expected) in [
+            (
+                "「空」（横0.1〜1/3、縦０．６〜0.9）に",
+                "「空」（横0.1〜1/3、縦0.5〜0.8）に",
+            ),
+            (
+                "画面の横0.1〜1/3、縦0.6〜0.9の範囲に",
+                "画面の横0.1〜1/3、縦0.5〜0.8の範囲に",
+            ),
+            (
+                "画面の横0.1〜1、縦0.6〜0.9の範囲に",
+                "画面の横0.1〜1.0、縦0.5〜0.8の範囲に",
+            ),
+        ] {
+            let suffix = "、直径0.05の黒の点を30個散らす。";
+            let line = format!("{place}{suffix}");
+            let n = parse(&line, ResolvedInstructionLanguage::Ja).unwrap();
+            let moved = super::moved_values(&n, 0.0, -0.1, 1.0, [0.0, 0.0]);
+            assert_eq!(
+                super::rewritten(&line, &n, Some(&moved), None),
+                format!("{expected}{suffix}")
+            );
+        }
+    }
     #[test]
     fn a_sentence_is_read_with_the_places_of_its_numbers() {
         let line = "画面の横0.0〜0.3、縦0.2〜1.0の範囲に、直径0.05の黒の点を30個散らす。";

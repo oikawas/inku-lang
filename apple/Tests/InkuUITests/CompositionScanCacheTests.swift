@@ -33,3 +33,23 @@ final class CompositionScanCacheTests: XCTestCase {
         XCTAssertEqual(CompositionRanges.scan(decomposed).first, second)
     }
 }
+
+extension CompositionScanCacheTests {
+    func testQuotedPositionsKeepTheAuthorsWords() throws {
+        for text in ["「岸」（横1/2、縦０．５）に", "「線」（横0、縦0から横1、縦1まで）に",
+                     "「道」（横0、縦0から横1、縦1から横1、縦0まで）に", "「空」（）に",
+                     #"at "in, on" (horizontal 0.4, vertical 0.5)"#, "on “line” (from horizontal 0, vertical 0 to horizontal 1, vertical 1)", "in “sky” ()"] {
+            XCTAssertTrue(CompositionRanges.scan(text).isEmpty, text)
+        }
+        for (text, name, body) in [("「月を、（右）」（横0〜1、縦0〜1）に", "「月を、（右）」", "横0〜1/3、縦0〜1/3"),
+                                   ("in “sky, at night” (horizontal 0 to 1, vertical 0 to 1)", "“sky, at night”", "horizontal 0 to 1/3, vertical 0 to 1/3")] {
+            let range = try XCTUnwrap(CompositionRanges.scan(text).first)
+            XCTAssertEqual(range.name, name)
+            XCTAssertNotNil(range.bounds)
+            let bounds = try XCTUnwrap(CompositionRanges.parseBody(body, lang: range.lang))
+            let table = [CompositionRanges.Entry(key: "corner", words: [range.lang: "corner"], bounds: bounds, corner: true)]
+            XCTAssertEqual(CompositionRanges.edit(text, range: range, body: body, table: table).source,
+                           text.replacingOccurrences(of: range.body, with: body))
+        }
+    }
+}

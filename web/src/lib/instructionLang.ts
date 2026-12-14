@@ -4,8 +4,7 @@
 // server calls (`server/src/inku_server/language_support/registry.py`), ported
 // one for one:
 //
-//     text = text without its title lines (DDL 27; a title quotes a name in
-//            any script)
+//     ignore title lines and complete English placement phrases (DDL 33)
 //     if Japanese script in text: return "ja"
 //     if Latin letters in text:   return "en"
 //     return fallback
@@ -35,7 +34,12 @@ export function resolveInstructionLang(
 	text: string,
 	fallback: ResolvedInstructionLang
 ): ResolvedInstructionLang {
-	const body = withoutDdlTitleLines(text);
+	// Match the core's English envelope. A missing close must leave the
+	// following sentence visible. Decimal points do not end the sentence.
+	const body = withoutDdlTitleLines(text).replace(
+		/(?<![a-z0-9])(?:at|in|on)[ \t]+(?:"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)[ \t]*\([ \t]*(?:(?:horizontal|from)(?![a-z0-9])(?:[^().\r\n。!?！？]|\.(?!\s))*)?\)/giu,
+		' '
+	);
 	if (JAPANESE_TEXT_RE.test(body)) return 'ja';
 	if (LATIN_TEXT_RE.test(body)) return 'en';
 	return fallback;

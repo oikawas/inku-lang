@@ -118,7 +118,10 @@ pub fn resolve_instruction_language(
         RequestedInstructionLanguage::Auto => {
             // A title line (DDL 27) quotes a name in any script, so the
             // language is read from the other lines.
-            let text = crate::without_ddl_title_lines(text);
+            let text = crate::numeric_range::placement_phrase::masked(
+                text,
+                ResolvedInstructionLanguage::En,
+            );
             if text.chars().any(is_japanese_script) {
                 return Ok(ResolvedInstructionLanguage::Ja);
             }

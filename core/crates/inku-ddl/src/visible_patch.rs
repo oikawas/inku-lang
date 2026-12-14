@@ -1298,6 +1298,15 @@ fn matched_range_words(
                 .map(|numeric| (index, numeric))
         })
     {
+        if crate::numeric_range::placement_phrase::at(
+            candidate.document.source(),
+            numeric.source().span.start_byte,
+            language,
+        )
+        .is_some()
+        {
+            continue;
+        }
         let Some(words) = words_of(candidate, numeric) else {
             continue;
         };

@@ -461,7 +461,14 @@ fn read_layers(
             layer,
             // A joined sentence keeps its range: the range sets how far the layer
             // spreads, and the joint sets where it goes.
-            moving: joint.is_none().then_some(span.start_byte..span.end_byte),
+            // A quoted range belongs to the author, even when its
+            // bounds happen to match an entry in the composition table.
+            moving: (joint.is_none()
+                && !range.annotation.is_some_and(|words| {
+                    words.start_byte > span.start_byte
+                        && source[span.start_byte..words.start_byte].starts_with(['「', '"', '“'])
+                }))
+            .then_some(span.start_byte..span.end_byte),
             current: region.filter(|index| is_composition_range(*index)),
             bounds: Some(bounds),
             pinned: None,
@@ -840,6 +847,17 @@ mod tests {
             recompose_json(&request(Value::Null)),
             br#"{"error":"invalid_request"}"#
         );
+    }
+
+    #[test]
+    fn quoted_ranges_are_fixed() {
+        let mut config = crate::focused_flow::config();
+        config.language = inku_ddl::ResolvedInstructionLanguage::Ja;
+        let request = json!({"config":config,"source":"「空」（横0〜1、縦0〜1/3）に、赤い円を1個置く。","mode":"principled","seed":"1","work_id":"fixed"});
+        let answer: Value =
+            serde_json::from_slice(&recompose_json(&serde_json::to_vec(&request).unwrap()))
+                .unwrap();
+        assert_eq!(answer["reason"], "nothing_to_move", "{answer}");
     }
 
     /// The hosts read the named ranges as JSON (Server and Android display): the

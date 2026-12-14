@@ -14,9 +14,8 @@ use inku_ddl::{
     SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID,
     ScoreDiagnosticOwner, ScoreFieldGap, ScoreInstructionOrigin, ScoreMaterializationError,
     TypedDdlCompilation, compile_typed_ddl, migrate_macro_definition_from_saijiki_v1,
-    record_after_patch, record_keeping_numbers, settle_completion_record,
-    validate_visible_ddl_patch, validate_visible_ddl_patch_detailed, visible_ddl_patch_available,
-    with_completion_record,
+    record_after_patch, record_keeping_numbers, validate_visible_ddl_patch,
+    validate_visible_ddl_patch_detailed, visible_ddl_patch_available, with_completion_record,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -752,6 +751,8 @@ pub enum AuthoringInput {
         /// has none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         completion_ranges: Option<CompletionRangeRecord>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        placement_record: Option<serde_json::Value>,
         /// The record of the layers the laws placed, kept with the work this
         /// DDL comes from (2026-10-20). A text alone, or a work without laws,
         /// has none.
@@ -979,6 +980,8 @@ pub struct PipelineSnapshot {
     /// DDL from that work. Absent when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completion_ranges: Option<CompletionRangeRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement_record: Option<serde_json::Value>,
     /// The record of the layers the laws stage placed in this work's DDL
     /// (2026-10-20): a host keeps it with each saved work, brings it back with
     /// a direct DDL from that work, and gives it to "change the layout".
@@ -3347,11 +3350,15 @@ impl PipelineSnapshot {
         &mut self,
         raw: &inku_ddl::TypedDdlCompilation,
     ) -> Result<(), ProtocolError> {
-        let Some(record) = self.completion_ranges.take() else {
-            return Ok(());
-        };
-        let settled = settle_completion_record(raw, &record);
-        self.completion_ranges = (!settled.is_empty()).then_some(settled);
+        if self.placement_record.is_some() || self.completion_ranges.is_some() {
+            (self.placement_record, self.completion_ranges) =
+                inku_ddl::placement_record::PlacementRecord::resolve(
+                    &raw.document,
+                    self.placement_record.as_ref(),
+                    self.completion_ranges.as_ref(),
+                )
+                .settle();
+        }
         Ok(())
     }
 
@@ -4143,6 +4150,10 @@ impl PipelineSnapshot {
             && let Some(record) = &self.completion_ranges
         {
             self.completion_ranges = Some(record_keeping_numbers(&base, record, &unchanged));
+            inku_ddl::placement_record::update_completions(
+                &mut self.placement_record,
+                self.completion_ranges.as_ref(),
+            );
         }
         if settles {
             self.action = None;
@@ -4943,6 +4954,7 @@ fn advance_impl(
             laws: None,
             colors: None,
             completion_ranges: None,
+            placement_record: None,
             laws_layers: None,
             laws_basis: None,
             laws_move: None,
@@ -4963,11 +4975,16 @@ fn advance_impl(
             AuthoringInput::DirectDdl {
                 source,
                 completion_ranges,
+                placement_record,
                 laws_layers,
                 laws_basis,
                 declare_canvas,
             } => {
-                state.completion_ranges = completion_ranges.filter(|record| !record.is_empty());
+                state.placement_record =
+                    placement_record.filter(inku_ddl::placement_record::readable);
+                if state.placement_record.is_none() {
+                    state.completion_ranges = completion_ranges.filter(|record| !record.is_empty());
+                }
                 state.laws_layers = laws_layers.filter(|record| !record.is_empty());
                 state.laws_basis = laws_basis;
                 if matches!(
@@ -5253,6 +5270,10 @@ impl PipelineSnapshot {
                 // An approved patch leaves the record its completion wrote (A3).
                 if reason == "user_approved_patch" {
                     self.completion_ranges = completion_ranges;
+                    inku_ddl::placement_record::update_completions(
+                        &mut self.placement_record,
+                        self.completion_ranges.as_ref(),
+                    );
                 }
                 // Only acknowledged visible bytes enter the actual Score compiler.
                 let (delivery, raw) = match crate::core_boundary::compile_committed_keeping_typed(

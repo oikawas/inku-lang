@@ -268,6 +268,8 @@ class PipelineBinding:
             self.recompose = getattr(module, "pipeline_recompose", None)
             # The display keeps the complete DDL when this table is unavailable.
             self.composition_ranges = getattr(module, "pipeline_composition_ranges", None)
+            self.placement_states = getattr(module, "pipeline_placement_states", None)
+            self.placement_rewrite = getattr(module, "pipeline_placement_rewrite", None)
             self.completion_range_states = getattr(module, "pipeline_completion_range_states", None)
             # Older compatible wheels offer no touch change.
             self.retouch = getattr(module, "pipeline_retouch", None)

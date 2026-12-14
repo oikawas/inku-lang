@@ -270,6 +270,25 @@ class CompletionRangeStatesBody(BaseModel):
         return self
 
 
+class PlacementStatesBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(max_length=100_000, description="The current instructions, before saving.")
+    history_id: str | None = Field(default=None, description="A saved work owned by the caller.")
+    execution_id: str | None = Field(default=None, description="An execution owned by the caller.")
+
+    @model_validator(mode="after")
+    def at_most_one_work(self):
+        if self.history_id is not None and self.execution_id is not None:
+            raise ValueError("choose at most one saved work or execution")
+        return self
+
+
+class PlacementRewriteBody(PlacementStatesBody):
+    operation: Literal["move", "bind"]
+    index: int = Field(ge=0, description="Zero-based phrase index in source order.")
+    numbers: list[str] | None = Field(default=None, max_length=4, description="New coordinate strings for a move.")
+
+
 class PluginCallsBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source: str = Field(max_length=100_000, description="DDL source to inspect without drawing.")
@@ -479,10 +498,9 @@ class PipelineService:
                 host_context.pop("result", None)
                 host_context.pop("render_digest", None)
             elif self.project_result is not None:
-                projection = rendered
-                if snapshot.get("completion_ranges") is not None:
-                    projection = {"rendered": rendered, "completion_ranges": snapshot["completion_ranges"]}
-                ranges = snapshot.get("completion_ranges")
+                ranges = {k: snapshot[k] for k in ("placement_record", "completion_ranges")
+                          if snapshot.get(k) is not None}
+                projection = {"rendered": rendered, **ranges} if ranges else rendered
                 # A saved rendered object is reused unchanged; SVG replacement creates a new dict.
                 if rendered is last_rendered and ranges == last_ranges and last_digest is not None:
                     digest = last_digest
@@ -609,10 +627,10 @@ class PipelineService:
             source_work["core_inherit"] = facts
             metadata = dict(source_work.get("metadata") or {})
             for key in facts:
-                if key not in {"config", "render", "render_options", "draw_options", "completion_ranges", "laws_layers", "laws_basis"}:
+                if key not in {"config", "render", "render_options", "draw_options", "placement_record", "completion_ranges", "laws_layers", "laws_basis"}:
                     metadata[key] = facts[key]
             source_work["metadata"] = metadata
-            for key in ("completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance"):
+            for key in ("placement_record", "completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance"):
                 source_work.pop(key, None)
                 if facts.get(key) is not None:
                     source_work[key] = facts[key]
@@ -682,7 +700,7 @@ class PipelineService:
                     # A new work's DDL declares the paper it is drawn on; a
                     # DDL from a saved work is drawn as written (DDL 26).
                     authoring["declare_canvas"] = True
-            for record in ("completion_ranges", "laws_layers", "laws_basis"):
+            for record in ("placement_record", "completion_ranges", "laws_layers", "laws_basis"):
                 if kind != "description" and source_work and source_work.get(record) is not None:
                     authoring[record] = deepcopy(source_work[record])
             sketch = context.get("sketch_request") or {"mode": "off"}
@@ -750,6 +768,8 @@ class PipelineService:
         # A changed performance configuration is a new edition, just like a
         # DDL fork from saved history. The original source and authority stay
         # intact; the new direct-DDL variation starts with DDL authority.
+        if run.snapshot().get("placement_record") is not None:
+            source_work["placement_record"] = run.snapshot()["placement_record"]
         if run.snapshot().get("completion_ranges") is not None:
             source_work["completion_ranges"] = run.snapshot()["completion_ranges"]
         if run.snapshot().get("laws_layers") is not None:
@@ -983,6 +1003,36 @@ class PipelineService:
             return {"schema": "inku.completion-range-states.v1", "ranges": []}
         request = {"config": config, "source": body.source, "completion_ranges": record}
         return json.loads(states(json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8")))
+
+    def placement(self, owner: str, body: PlacementStatesBody) -> dict:
+        """Use the caller's saved inputs without starting, resuming or saving a run."""
+        request = {"source": body.source}
+        keys = ("placement_record", "completion_ranges", "description_ddl", "laws_basis")
+        if body.history_id is not None:
+            linked = self.store.read_linked_history(owner, body.history_id)
+            if linked is not None:
+                request["config"] = linked.saved_config
+                request.update({key: getattr(linked, key) for key in keys})
+            elif self.store.read_legacy_history(owner, body.history_id) is None:
+                raise HTTPException(404, "history_not_found")
+        elif body.execution_id is not None:
+            with self._lock:
+                run = self._runs.get((owner, body.execution_id))
+            if run is None:
+                saved = self.store.read_execution(owner, body.execution_id)
+                if saved is None:
+                    raise HTTPException(404, "variation_not_found")
+                snapshot = json.loads(saved.state_bytes)["snapshot"]
+            else:
+                snapshot = run.snapshot()
+            request.update({key: snapshot.get(key) for key in ("config", *keys)})
+        rewrite = isinstance(body, PlacementRewriteBody)
+        if rewrite:
+            request.update(operation=body.operation, index=body.index, numbers=body.numbers)
+        call = getattr(self.binding, "placement_rewrite" if rewrite else "placement_states", None)
+        if call is None:
+            raise HTTPException(503, "binding_placement_unavailable")
+        return json.loads(call(json.dumps(request, ensure_ascii=False, allow_nan=False).encode()))
 
     def plugin_calls(self, owner: str, body: PluginCallsBody) -> dict:
         """Inspect a buffer with its work's catalog, without starting an execution."""
@@ -1367,7 +1417,7 @@ def linked_source_work(linked, derivation_kind="ddl_edit") -> dict:
         **history, "saved_config": inherit["config"],
         "plugin_context_bytes": linked.usable_context_bytes,
         "host_options": linked.host_options, "macro_catalog": linked.macro_catalog,
-        **{key: inherit[key] for key in ("completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance")
+        **{key: inherit[key] for key in ("placement_record", "completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance")
            if inherit.get(key) is not None},
         "result": {"lineage_node_id": metadata.get("lineage_node_id")},
     }
@@ -1486,6 +1536,16 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
     def completion_range_states(body: CompletionRangeStatesBody, actor: dict = Depends(actor_dependency)):
         """Read the states of the completion ranges of a DDL source, taken from a saved work or an execution. Nothing is started or resumed; the result has an empty ranges list when the work has no completion ranges. Requires a signed-in user; returns 404 (variation_not_found or history_not_found) when the work or execution is not found."""
         return current_service().completion_range_states(actor["id"], body)
+
+    @router.post("/placement-states", summary="Read placement states")
+    def placement_states(body: PlacementStatesBody, actor: dict = Depends(actor_dependency)):
+        """Match placement phrases against the signed-in user's record without starting a run."""
+        return current_service().placement(actor["id"], body)
+
+    @router.post("/placement-rewrite", summary="Move or bind a placement phrase")
+    def placement_rewrite(body: PlacementRewriteBody, actor: dict = Depends(actor_dependency)):
+        """Return edited instructions or a new record for the signed-in user without saving."""
+        return current_service().placement(actor["id"], body)
 
     @router.post("/plugin-calls", summary="Read plugin calls in DDL")
     def plugin_calls(body: PluginCallsBody, actor: dict = Depends(actor_dependency)):

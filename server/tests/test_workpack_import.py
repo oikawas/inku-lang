@@ -224,6 +224,29 @@ def test_v1_without_saved_ddl_imports_without_refinement(harness):
     assert store.read_linked_history("copy", response.json()["ids"][0]) is None
 
 
+def test_placement_record_survives_import_export_and_fork(harness):
+    factory, store, client, starts, _ = harness
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-refinement.inkupack").read_bytes().splitlines()]
+    refinement = next(r for r in rows if r.get("kind") == "refinement" and r["history_id"] == "work-1")
+    record = {"schema": "inku.placement-record.v1", "future": "preserve", "placements": [
+        {"kind": "point", "words": "moon", "numbers": ["1/2", "1/2"],
+         "by": "author", "sentence": "place one small blue circle at \ufffc."}]}
+    refinement["placement_record"] = record
+    payload = b"".join(json.dumps(r, ensure_ascii=False).encode() + b"\n" for r in rows)
+    response = upload(client, payload)
+    assert response.status_code == 200, response.text
+    assert store.read_linked_history("owner", "work-1").placement_record == record
+    exported = export_workpack(factory, actor("owner"), ["work-1"], app_version="test", build=1)
+    copied = upload(client, exported, "copy")
+    assert copied.status_code == 200, copied.text
+    work = copied.json()["ids"][0]
+    assert store.read_linked_history("copy", work).placement_record == record
+    response = client.post(f"/api/pipeline/history/{work}/fork", headers={"x-owner": "copy"},
+                           json={"kind": "direct_ddl", "text": "place one red circle at center."})
+    assert response.status_code == 200, response.text
+    assert starts[0]["placement_record"] == record
+
+
 def test_v4_round_trip_can_fork_with_the_native_core(harness):
     factory, store, client, _, _ = harness
     binding = PipelineBinding()

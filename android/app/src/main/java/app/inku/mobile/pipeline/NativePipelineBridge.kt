@@ -37,6 +37,8 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun imageCanvas(inputBytes: ByteArray): ByteArray
     external override fun imageReviewSvg(snapshotBytes: ByteArray, requestBytes: ByteArray): ByteArray
     external override fun completionRangeStates(inputBytes: ByteArray): ByteArray
+    external fun placementStates(inputBytes: ByteArray): ByteArray
+    external fun placementRewrite(inputBytes: ByteArray): ByteArray
     external override fun providerAttempt(snapshotBytes: ByteArray): ByteArray
     external override fun runProgress(snapshotBytes: ByteArray): ByteArray
     external override fun pipelineDescription(text: String): String

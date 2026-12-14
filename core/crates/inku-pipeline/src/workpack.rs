@@ -223,7 +223,8 @@ const COLOPHON_REQUIRED: [&str; 9] = [
     "at",
 ];
 const COLOPHON_OPTIONAL: [&str; 3] = ["generated_body", "adopted_body", "signature"];
-const REFINEMENT_OBJECTS: [&str; 5] = [
+const REFINEMENT_OBJECTS: [&str; 6] = [
+    "placement_record",
     "completion_ranges",
     "laws_layers",
     "laws_basis",

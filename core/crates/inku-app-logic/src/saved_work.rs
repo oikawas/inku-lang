@@ -77,7 +77,8 @@ const AUTHORITY_PROTOCOL: &str = "inku.variation-authority.v1";
 const MAXIMUM_INPUT_BYTES: usize = 256 * 1024 * 1024;
 
 /// The core records a context may keep, each only when the work has it.
-const RECORDS: [&str; 6] = [
+const RECORDS: [&str; 7] = [
+    "placement_record",
     "completion_ranges",
     "laws_layers",
     "laws_basis",
@@ -86,14 +87,16 @@ const RECORDS: [&str; 6] = [
     "catalog_reading",
 ];
 /// The records a work pack carries (the Server's `RECORDS`, with the image records).
-const PACK_RECORDS: [&str; 5] = [
+const PACK_RECORDS: [&str; 6] = [
+    "placement_record",
     "completion_ranges",
     "laws_layers",
     "laws_basis",
     "description_ddl",
     "image_ddl",
 ];
-const DROPPABLE: [&str; 8] = [
+const DROPPABLE: [&str; 9] = [
+    "placement_record",
     "completion_ranges",
     "laws_layers",
     "laws_basis",
@@ -103,7 +106,7 @@ const DROPPABLE: [&str; 8] = [
     "image_provenance",
     "diagnostics",
 ];
-const CONTEXT_KEYS: [&str; 17] = [
+const CONTEXT_KEYS: [&str; 18] = [
     "schema",
     "variation_id",
     "revision",
@@ -112,6 +115,7 @@ const CONTEXT_KEYS: [&str; 17] = [
     "document",
     "config",
     "render",
+    "placement_record",
     "completion_ranges",
     "laws_layers",
     "laws_basis",
@@ -452,6 +456,7 @@ fn check_render(value: &Value) -> Check<()> {
 
 fn check_record(name: &str, record: &Value) -> Check<()> {
     match name {
+        "placement_record" => Ok(()),
         "completion_ranges" => typed::<CompletionRangeRecord>(record, name).map(drop),
         "laws_layers" => typed::<LawsLayerRecord>(record, name).map(drop),
         "laws_basis" => typed::<LawsBasis>(record, name).map(drop),
@@ -846,6 +851,9 @@ fn read(request: &Map<String, Value>) -> Check<Value> {
             "render",
         ] {
             inherited.insert(key.into(), context.get(key).cloned().unwrap_or(Value::Null));
+        }
+        if let Some(record) = context.get("placement_record") {
+            inherited.insert("placement_record".into(), record.clone());
         }
         let reads_description = info["reads_description"] == true;
         for key in ["image_ddl", "image_provenance"] {

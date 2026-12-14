@@ -32,6 +32,7 @@ pub mod lineage_generations;
 pub mod machine;
 pub mod model_catalog;
 pub mod pipeline_view;
+pub mod placement;
 pub mod plugin_offer;
 pub mod prompts;
 pub mod protocol;

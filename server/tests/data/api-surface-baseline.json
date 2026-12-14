@@ -1,7 +1,7 @@
 {
-  "endpoint_count": 166,
-  "operation_count": 166,
-  "schema_count": 236,
+  "endpoint_count": 168,
+  "operation_count": 168,
+  "schema_count": 238,
   "operations": [
     {
       "path": "/api/admin/unread-words",
@@ -1647,6 +1647,34 @@
       }
     },
     {
+      "path": "/api/pipeline/placement-rewrite",
+      "method": "POST",
+      "operationId": "placement_rewrite_api_pipeline_placement_rewrite_post",
+      "params": [
+        "cookie:inku_session:opt",
+        "header:authorization:opt"
+      ],
+      "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/PlacementRewriteBody\"}}},\"required\":true}",
+      "responses": {
+        "200": "{\"content\":{\"application/json\":{\"schema\":{}}},\"description\":\"Successful Response\"}",
+        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
+      }
+    },
+    {
+      "path": "/api/pipeline/placement-states",
+      "method": "POST",
+      "operationId": "placement_states_api_pipeline_placement_states_post",
+      "params": [
+        "cookie:inku_session:opt",
+        "header:authorization:opt"
+      ],
+      "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/PlacementStatesBody\"}}},\"required\":true}",
+      "responses": {
+        "200": "{\"content\":{\"application/json\":{\"schema\":{}}},\"description\":\"Successful Response\"}",
+        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
+      }
+    },
+    {
       "path": "/api/pipeline/plugin-calls",
       "method": "POST",
       "operationId": "plugin_calls_api_pipeline_plugin_calls_post",
@@ -2634,6 +2662,8 @@
     "PlaceRecipe": "{\"additionalProperties\":false,\"properties\":{\"kind\":{\"const\":\"place\",\"description\":\"Always \\\"place\\\".\",\"title\":\"Kind\",\"type\":\"string\"}},\"required\":[\"kind\"],\"title\":\"PlaceRecipe\",\"type\":\"object\"}",
     "PlacementGroup": "{\"additionalProperties\":false,\"description\":\"One direct coordinated-group placement over a contiguous Score span.\",\"properties\":{\"at\":{\"$ref\":\"#/components/schemas/AtRegion\",\"description\":\"群全体の中心を一度だけ解決する named 配置領域\"},\"cycle_members\":{\"anyOf\":[{\"$ref\":\"#/components/schemas/CycleMembersV1\"},{\"type\":\"null\"}],\"description\":\"Cycle record when the members repeat as a cycle. Absent otherwise.\"},\"end\":{\"description\":\"配置する Score instruction 範囲の終端 exclusive index\",\"minimum\":0.0,\"title\":\"End\",\"type\":\"integer\"},\"layout\":{\"description\":\"How the group's members are laid out: overlap, horizontal_source_order, scatter, tile or cells.\",\"enum\":[\"overlap\",\"horizontal_source_order\",\"scatter\",\"tile\",\"cells\"],\"title\":\"Layout\",\"type\":\"string\"},\"members\":{\"description\":\"Score 0.9 Macro body boundaries; absent retains the legacy drawable span\",\"items\":{\"$ref\":\"#/components/schemas/PlacementMember\"},\"title\":\"Members\",\"type\":\"array\"},\"resolved\":{\"anyOf\":[{\"$ref\":\"#/components/schemas/ResolvedPlacementGroup\"},{\"type\":\"null\"}],\"description\":\"Resolved placement of the group, filled in when the Score is resolved. Absent when unset.\"},\"start\":{\"description\":\"配置する Score instruction 範囲の開始 index\",\"minimum\":0.0,\"title\":\"Start\",\"type\":\"integer\"}},\"required\":[\"start\",\"end\",\"layout\",\"at\"],\"title\":\"PlacementGroup\",\"type\":\"object\"}",
     "PlacementMember": "{\"additionalProperties\":false,\"description\":\"One atomic source member of a Score 0.9 coordinated placement.\",\"properties\":{\"anchor_indices\":{\"description\":\"Indices of the Score anchors that belong to this member.\",\"items\":{\"minimum\":0.0,\"type\":\"integer\"},\"title\":\"Anchor Indices\",\"type\":\"array\"},\"end\":{\"description\":\"Index just past the last Score instruction of this member (exclusive).\",\"minimum\":0.0,\"title\":\"End\",\"type\":\"integer\"},\"start\":{\"description\":\"Index of the first Score instruction of this member (inclusive).\",\"minimum\":0.0,\"title\":\"Start\",\"type\":\"integer\"},\"symbolic\":{\"anyOf\":[{\"$ref\":\"#/components/schemas/SymbolicMember\"},{\"type\":\"null\"}],\"description\":\"Symbolic description of how many instances this member produces. Absent when not symbolic.\"},\"transform_group_indices\":{\"description\":\"Indices of the Score transform groups that belong to this member.\",\"items\":{\"minimum\":0.0,\"type\":\"integer\"},\"title\":\"Transform Group Indices\",\"type\":\"array\"}},\"required\":[\"start\",\"end\"],\"title\":\"PlacementMember\",\"type\":\"object\"}",
+    "PlacementRewriteBody": "{\"additionalProperties\":false,\"properties\":{\"execution_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"An execution owned by the caller.\",\"title\":\"Execution Id\"},\"history_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"A saved work owned by the caller.\",\"title\":\"History Id\"},\"index\":{\"description\":\"Zero-based phrase index in source order.\",\"minimum\":0.0,\"title\":\"Index\",\"type\":\"integer\"},\"numbers\":{\"anyOf\":[{\"items\":{\"type\":\"string\"},\"maxItems\":4,\"type\":\"array\"},{\"type\":\"null\"}],\"description\":\"New coordinate strings for a move.\",\"title\":\"Numbers\"},\"operation\":{\"enum\":[\"move\",\"bind\"],\"title\":\"Operation\",\"type\":\"string\"},\"source\":{\"description\":\"The current instructions, before saving.\",\"maxLength\":100000,\"title\":\"Source\",\"type\":\"string\"}},\"required\":[\"source\",\"operation\",\"index\"],\"title\":\"PlacementRewriteBody\",\"type\":\"object\"}",
+    "PlacementStatesBody": "{\"additionalProperties\":false,\"properties\":{\"execution_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"An execution owned by the caller.\",\"title\":\"Execution Id\"},\"history_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"A saved work owned by the caller.\",\"title\":\"History Id\"},\"source\":{\"description\":\"The current instructions, before saving.\",\"maxLength\":100000,\"title\":\"Source\",\"type\":\"string\"}},\"required\":[\"source\"],\"title\":\"PlacementStatesBody\",\"type\":\"object\"}",
     "PluginCallsBody": "{\"additionalProperties\":false,\"properties\":{\"execution_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"ID of an execution whose plugin definitions are used. Give at most one of history_id and execution_id; omit both to use the account's settings.\",\"title\":\"Execution Id\"},\"history_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"ID of a saved work whose plugin definitions are used. Give at most one of history_id and execution_id; omit both to use the account's settings.\",\"title\":\"History Id\"},\"language\":{\"anyOf\":[{\"enum\":[\"ja\",\"en\"],\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"Language of the result: ja or en. Omitted, it is chosen from the source text.\",\"title\":\"Language\"},\"source\":{\"description\":\"DDL source to inspect without drawing.\",\"maxLength\":100000,\"title\":\"Source\",\"type\":\"string\"}},\"required\":[\"source\"],\"title\":\"PluginCallsBody\",\"type\":\"object\"}",
     "PluginEnabledBody": "{\"properties\":{\"enabled\":{\"description\":\"True to switch the plugin package on, False to switch it off.\",\"title\":\"Enabled\",\"type\":\"boolean\"}},\"required\":[\"enabled\"],\"title\":\"PluginEnabledBody\",\"type\":\"object\"}",
     "PluginPackageCheckBody": "{\"properties\":{\"archive\":{\"anyOf\":[{\"maxLength\":22400000,\"minLength\":1,\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"A zip as base64: package.json (an inku.plugin-package.v2 file) beside the PNG pictures its words name in preview, up to 16 MiB before encoding. Send this or document, not both.\",\"title\":\"Archive\"},\"document\":{\"anyOf\":[{\"maxLength\":1000000,\"minLength\":1,\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"The full text of an inku.plugin-package.v2 JSON file, 1 to 1,000,000 characters. Send this or archive, not both.\",\"title\":\"Document\"}},\"title\":\"PluginPackageCheckBody\",\"type\":\"object\"}",
@@ -2711,5 +2741,5 @@
     "WorkPackImportResponse": "{\"properties\":{\"count\":{\"description\":\"Number of works the import added; the length of ids.\",\"title\":\"Count\",\"type\":\"integer\"},\"ids\":{\"description\":\"Ids of the works the import added.\",\"items\":{\"type\":\"string\"},\"title\":\"Ids\",\"type\":\"array\"}},\"required\":[\"ids\",\"count\"],\"title\":\"WorkPackImportResponse\",\"type\":\"object\"}",
     "WorkPackPlanResponse": "{\"properties\":{\"annotations\":{\"description\":\"Number of notes on works that the import would add.\",\"title\":\"Annotations\",\"type\":\"integer\"},\"colophons\":{\"description\":\"Number of colophons on lineage nodes that the import would add.\",\"title\":\"Colophons\",\"type\":\"integer\"},\"edges\":{\"description\":\"Number of lineage edges, the links from a parent node to a child node, that the import would add.\",\"title\":\"Edges\",\"type\":\"integer\"},\"nodes\":{\"description\":\"Number of lineage nodes the import would add.\",\"title\":\"Nodes\",\"type\":\"integer\"},\"refinements\":{\"description\":\"Number of refinements that the import would add.\",\"title\":\"Refinements\",\"type\":\"integer\"},\"skipped\":{\"description\":\"Number of works in the pack that the import would skip.\",\"title\":\"Skipped\",\"type\":\"integer\"},\"skipped_trashed\":{\"description\":\"Number of the skipped works that are in the caller's trash. They are counted in skipped as well.\",\"title\":\"Skipped Trashed\",\"type\":\"integer\"},\"titles\":{\"description\":\"The start of the input text of the first five works the import would add, up to 100 characters each.\",\"items\":{\"type\":\"string\"},\"title\":\"Titles\",\"type\":\"array\"},\"works\":{\"description\":\"Number of works the import would add.\",\"title\":\"Works\",\"type\":\"integer\"}},\"required\":[\"works\",\"skipped\",\"skipped_trashed\",\"nodes\",\"edges\",\"annotations\",\"colophons\",\"refinements\",\"titles\"],\"title\":\"WorkPackPlanResponse\",\"type\":\"object\"}"
   },
-  "digest": "f8341e2f7bc9d6f5dd35dc44de29bf102ed131e0bf13c3a45ae0a43b8efc4763"
+  "digest": "726768d1aa5bac69b70ef7d44e30e36ee9d3b1070961d4ea4c695abee4bb29b9"
 }

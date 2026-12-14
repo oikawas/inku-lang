@@ -432,6 +432,22 @@ fn render_request_uses_the_history_columns() {
 }
 
 #[test]
+fn placement_record_round_trips_through_the_pack() {
+    let mut input = request("import-mac-b409");
+    let rec = json!({"schema":"inku.placement-record.v1","placements":[{"kind":"future","by":"future"}],"extra":[1]});
+    input["refinement"]["placement_record"] = rec.clone();
+    let answer = call(&input);
+    let exported = call(
+        &json!({"action":"export_refinement","bytes":ok(&answer)["context"]["bytes"],"history":{"id":"w"}}),
+    );
+    assert_eq!(ok(&exported)["record"]["placement_record"], rec);
+    let read = call(
+        &json!({"action":"read","bytes":ok(&answer)["context"]["bytes"],"derivation_kind":"ddl_edit","history":{}}),
+    );
+    assert_eq!(ok(&read)["inherit"]["placement_record"], rec);
+}
+
+#[test]
 fn export_writes_the_pack_record_of_the_context() {
     let import = request("import-mac-b409");
     let answer = call(&import);

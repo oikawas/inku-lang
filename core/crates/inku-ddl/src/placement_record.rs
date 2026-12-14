@@ -1,0 +1,378 @@
+//! Placement evidence belongs to saved works, never to compiler input.
+use crate::completion_record::{RecordedRange, SENTENCE_RANGE_MARK, fraction_text};
+use crate::numeric_range::{measure, numeric_range_at, placement_phrase};
+use crate::{
+    ClauseAtom, CompletionRangeRecord, ExactDecimal, ExactFraction, GeometryKeyword as Keyword,
+    NormalizedDdlDocument, ResolvedInstructionLanguage as Language, SourceSpan,
+    parse_clause_stream,
+};
+use serde_json::{Value, json};
+
+pub const SCHEMA: &str = "inku.placement-record.v1";
+
+#[derive(Debug)]
+pub struct WrittenPlacement {
+    pub kind: &'static str,
+    pub words: String,
+    pub numbers: Vec<String>,
+    pub sentence: String,
+    pub sentence_number: usize,
+    pub span: SourceSpan,
+    pub words_span: SourceSpan,
+    pub number_spans: Vec<SourceSpan>,
+    pub quotes: Option<(char, char)>,
+}
+
+fn valid(kind: &str, values: &[ExactFraction]) -> bool {
+    values.iter().all(|x| x.is_at_most_one())
+        && match (kind, values) {
+            ("point", [x, y]) => [x, y]
+                .iter()
+                .all(|v| ExactDecimal::from_fraction(**v).is_some()),
+            ("range", [a, b, c, d]) => a.is_below(*b) && c.is_below(*d),
+            ("segment", [a, b, c, d]) => a != c || b != d,
+            _ => false,
+        }
+}
+
+impl WrittenPlacement {
+    fn read(
+        doc: &NormalizedDdlDocument,
+        span: SourceSpan,
+        key: Keyword,
+        sentence: SourceSpan,
+        sentence_number: usize,
+    ) -> Option<Self> {
+        let s = doc.source();
+        let lang = doc.language();
+        let start = span.start_byte;
+        let phrase = placement_phrase::at(s, start, lang).filter(|p| p.span == span);
+        let (kind, words_span, values, number_spans) = match key {
+            Keyword::Unplaced => ("unplaced", phrase?.words, vec![], vec![]),
+            Keyword::NumericPoint => {
+                let p = placement_phrase::point(s, phrase?, lang)?;
+                ("point", phrase?.words, p.values.to_vec(), p.spans.to_vec())
+            }
+            Keyword::NumericSegment => {
+                let seg = crate::numeric_range::numeric_segment_at(s, start, lang)?;
+                (
+                    "segment",
+                    phrase?.words,
+                    seg.ends.to_vec(),
+                    seg.end_spans.to_vec(),
+                )
+            }
+            Keyword::NumericRange => {
+                let r = numeric_range_at(s, start, lang).filter(|r| r.span == span)?;
+                let order = [0, 2, 1, 3];
+                (
+                    "range",
+                    r.annotation?,
+                    order.map(|i| r.bounds[i]).to_vec(),
+                    order.map(|i| r.bound_spans[i]).to_vec(),
+                )
+            }
+            _ => return None,
+        };
+        let values = values.into_iter().collect::<Option<Vec<_>>>()?;
+        if kind != "unplaced" && !valid(kind, &values) {
+            return None;
+        }
+        let quotes = phrase.and_then(|p| {
+            Some((
+                s[start..].chars().next()?,
+                s[p.words.end_byte..].chars().next()?,
+            ))
+        });
+        let before = s.get(sentence.start_byte..start)?;
+        let after = s.get(span.end_byte..sentence.end_byte)?;
+        Some(Self {
+            kind,
+            words: s.get(words_span.start_byte..words_span.end_byte)?.into(),
+            numbers: values.into_iter().map(fraction_text).collect(),
+            sentence: format!("{before}{SENTENCE_RANGE_MARK}{after}"),
+            sentence_number,
+            span,
+            words_span,
+            number_spans,
+            quotes,
+        })
+    }
+
+    /// Keep all punctuation, separators, whitespace and untouched number spellings.
+    pub fn moved(&self, doc: &NormalizedDdlDocument, numbers: &[String]) -> Option<String> {
+        let lang = doc.language();
+        let values = numbers
+            .iter()
+            .map(|s| measure(s, lang))
+            .collect::<Option<Vec<_>>>()?;
+        if !valid(self.kind, &values) {
+            return None;
+        }
+        let mut source = doc.source().to_owned();
+        for ((span, text), (old, v)) in self
+            .number_spans
+            .iter()
+            .zip(numbers)
+            .zip(self.numbers.iter().zip(values))
+            .rev()
+        {
+            if *old != fraction_text(v) {
+                source.replace_range(span.start_byte..span.end_byte, text);
+            }
+        }
+        Some(source)
+    }
+}
+
+pub fn written(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
+    let Ok(stream) = parse_clause_stream(doc) else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for (i, clause) in stream.clauses.iter().enumerate() {
+        for atom in &clause.atoms {
+            if let ClauseAtom::FunctionWord {
+                geometry_keyword:
+                    Some(
+                        k @ (Keyword::Unplaced
+                        | Keyword::NumericRange
+                        | Keyword::NumericSegment
+                        | Keyword::NumericPoint),
+                    ),
+                span,
+                ..
+            } = atom
+                && let Some(p) = WrittenPlacement::read(doc, *span, *k, clause.span, i + 1)
+            {
+                out.push(p)
+            }
+        }
+    }
+    out
+}
+
+fn unquote(words: &str) -> &str {
+    for (a, b) in [('「', '」'), ('"', '"'), ('“', '”')] {
+        if let Some(inner) = words.strip_prefix(a).and_then(|s| s.strip_suffix(b))
+            && !inner.contains(b)
+        {
+            return inner;
+        }
+    }
+    words
+}
+
+fn legacy_entry(r: &RecordedRange) -> Value {
+    let [a, b] = r.horizontal;
+    let [c, d] = r.vertical;
+    json!({"kind":"range","by":"completion","words":unquote(&r.words),"numbers":([a,b,c,d].map(fraction_text)),"sentence":r.sentence})
+}
+
+pub fn from_legacy(old: &CompletionRangeRecord) -> Value {
+    json!({"schema":SCHEMA,"placements":old.ranges.iter().map(legacy_entry).collect::<Vec<_>>()})
+}
+
+/// Unknown entries remain opaque. Never let an unfamiliar writer or stage
+/// participate in a match that could trigger a request.
+fn known(r: &Value) -> bool {
+    let Some(kind) = r["kind"].as_str() else {
+        return false;
+    };
+    let Some(numbers) = r["numbers"].as_array() else {
+        return false;
+    };
+    let Some(values) = numbers
+        .iter()
+        .map(|n| measure(n.as_str()?, Language::En))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return false;
+    };
+    valid(kind, &values)
+        && r["words"].is_string()
+        && r["sentence"].is_string()
+        && matches!(
+            r["by"].as_str(),
+            Some("placer" | "completion" | "composition" | "author" | "law")
+        )
+        && (r.get("stage").is_none()
+            || matches!(
+                r["stage"].as_str(),
+                Some("write" | "review" | "place" | "work_plan")
+            ))
+}
+
+/// A3 edits entries in order and appends newly approved completions.
+/// Keep non-A3 records, future fields and the positions of existing entries.
+pub fn update_completions(record: &mut Option<Value>, old: Option<&CompletionRangeRecord>) {
+    let mut rows = old.into_iter().flat_map(|r| &r.ranges).map(legacy_entry);
+    let Some(value) = record.as_mut().filter(|v| readable(v)) else {
+        *record = old.map(from_legacy);
+        return;
+    };
+    let entries = value["placements"].as_array_mut().unwrap();
+    entries.retain_mut(|r| {
+        if !known(r) || r["kind"] != "range" || r["by"] != "completion" {
+            return true;
+        }
+        let Some(next) = rows.next() else {
+            return false;
+        };
+        r.as_object_mut()
+            .unwrap()
+            .extend(next.as_object().unwrap().clone());
+        true
+    });
+    entries.extend(rows);
+}
+
+pub fn readable(value: &Value) -> bool {
+    value["schema"] == SCHEMA && value["placements"].is_array()
+}
+
+#[derive(Debug)]
+pub struct Match {
+    pub state: &'static str,
+    pub index: Option<usize>,
+}
+
+/// Keep the original objects, including fields added by newer cores.
+pub struct PlacementRecord {
+    pub record: Value,
+    pub phrases: Vec<WrittenPlacement>,
+    pub matches: Vec<Match>,
+}
+
+impl PlacementRecord {
+    pub fn resolve(
+        doc: &NormalizedDdlDocument,
+        record: Option<&Value>,
+        old: Option<&CompletionRangeRecord>,
+    ) -> Self {
+        let record = record
+            .filter(|r| readable(r))
+            .cloned()
+            .or_else(|| old.map(from_legacy))
+            .unwrap_or_else(|| json!({"schema":SCHEMA,"placements":[]}));
+        let entries = record["placements"].as_array().unwrap();
+        let mut free = entries.iter().map(known).collect::<Vec<_>>();
+        let phrases = written(doc);
+        let mut matches = phrases
+            .iter()
+            .map(|p| Match {
+                index: None,
+                state: if p.numbers.is_empty() {
+                    "unplaced"
+                } else {
+                    "unrecorded"
+                },
+            })
+            .collect::<Vec<_>>();
+        for pass in 0..4 {
+            for (p, m) in phrases.iter().zip(&mut matches) {
+                if m.state != "unrecorded" {
+                    continue;
+                }
+                let mut best = None;
+                for (j, r) in entries.iter().enumerate() {
+                    if !free[j] {
+                        continue;
+                    }
+                    let words = r["words"] == p.words;
+                    let same = r["sentence"] == p.sentence;
+                    let numbers = r["kind"] == p.kind
+                        && r["numbers"].as_array().is_some_and(|v| {
+                            v.len() == p.numbers.len()
+                                && v.iter().zip(&p.numbers).all(|(a, b)| a == b)
+                        });
+                    if [words && numbers, same, numbers, words][pass] && (same || best.is_none()) {
+                        best = Some((
+                            j,
+                            if !numbers {
+                                "numbers_changed"
+                            } else if !words {
+                                "words_changed"
+                            } else {
+                                "placed"
+                            },
+                        ));
+                        if same {
+                            break;
+                        }
+                    }
+                }
+                if let Some((j, state)) = best {
+                    free[j] = false;
+                    m.index = Some(j);
+                    m.state = state
+                }
+            }
+        }
+        Self {
+            record,
+            phrases,
+            matches,
+        }
+    }
+
+    pub fn bind(mut self, index: usize) -> Option<Value> {
+        let p = self.phrases.get(index)?;
+        if p.numbers.is_empty() {
+            return None;
+        }
+        let entry = json!({"kind":p.kind,"by":"author","sentence":p.sentence,"words":p.words,"numbers":p.numbers});
+        let entries = self.record["placements"].as_array_mut()?;
+        if let Some(j) = self.matches[index].index {
+            entries[j] = entry
+        } else {
+            entries.push(entry);
+            self.matches[index].index = Some(entries.len() - 1)
+        }
+        self.settle().0
+    }
+
+    /// On commit update only the sentence. Replacing the recorded values here
+    /// would silently accept an author's edits.
+    pub fn settle(mut self) -> (Option<Value>, Option<CompletionRangeRecord>) {
+        let entries = self.record["placements"].as_array_mut().unwrap();
+        let mut tied = vec![None; entries.len()];
+        for (p, m) in self.phrases.iter().zip(&self.matches) {
+            if let Some(j) = m.index {
+                tied[j] = Some(p)
+            }
+        }
+        let mut old = CompletionRangeRecord::default();
+        let mut kept = vec![];
+        for (mut r, p) in entries.drain(..).zip(tied) {
+            if let Some(p) = p {
+                r["sentence"] = json!(p.sentence);
+                if r["by"] == "completion" && r["kind"] == "range" {
+                    let words = r["words"].as_str().unwrap();
+                    let words = match p.quotes {
+                        Some((a, b)) => format!("{a}{words}{b}"),
+                        None => words.to_owned(),
+                    };
+                    let n = |i: usize| {
+                        measure(r["numbers"][i].as_str().unwrap(), Language::En).unwrap()
+                    };
+                    old.ranges.push(RecordedRange {
+                        words,
+                        horizontal: [n(0), n(1)],
+                        vertical: [n(2), n(3)],
+                        sentence: p.sentence.clone(),
+                    });
+                }
+            } else if known(&r) {
+                continue;
+            }
+            kept.push(r);
+        }
+        *entries = kept;
+        let keep = !entries.is_empty() || self.record.as_object().unwrap().len() > 2;
+        (
+            keep.then_some(self.record),
+            (!old.is_empty()).then_some(old),
+        )
+    }
+}

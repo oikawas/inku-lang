@@ -219,6 +219,16 @@ pub fn written_ranges(compilation: &TypedDdlCompilation) -> Vec<WrittenRange> {
             ) else {
                 continue;
             };
+            // Legacy readers include the quote pair in the words.
+            let words =
+                if crate::numeric_range::placement_phrase::at(source, span.start_byte, language)
+                    .is_some()
+                {
+                    let end = words_span.end_byte;
+                    &source[span.start_byte..end + source[end..].chars().next().unwrap().len_utf8()]
+                } else {
+                    words
+                };
             ranges.push(WrittenRange {
                 span: *span,
                 words_span,
@@ -385,7 +395,13 @@ pub fn with_completion_record(
                 let overlaps = |other: SourceSpan| {
                     other.start_byte < span.end_byte && span.start_byte < other.end_byte
                 };
-                !skip.iter().any(|other| overlaps(*other))
+                crate::numeric_range::placement_phrase::at(
+                    compilation.document.source(),
+                    span.start_byte,
+                    compilation.document.language(),
+                )
+                .is_none()
+                    && !skip.iter().any(|other| overlaps(*other))
                     && !compilation.holes.iter().any(|hole| overlaps(hole.span))
                     && !compilation
                         .conflicts

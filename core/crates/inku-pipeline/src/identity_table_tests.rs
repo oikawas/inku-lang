@@ -101,6 +101,7 @@ fn start(definitions: Vec<inku_ddl::MacroDefinition>) -> crate::protocol::Envelo
             authoring: AuthoringInput::DirectDdl {
                 source: "ink wash ground. place one red circle at center.".into(),
                 completion_ranges: None,
+                placement_record: None,
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,

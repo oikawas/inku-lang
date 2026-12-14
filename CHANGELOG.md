@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Scene words accept numeric ranges. Coordinates and dimensions accept fractions such as 1/3 and, in Japanese, full-width numbers. English aspect ratios require ASCII digits and colons. Bare coordinates, dimensions and corresponding Macro arguments reject signs and more than six decimal places. The Server snapshot of 14 December 2026 at 21:53 JST covered 8,404 saved instructions, 4,430 confirmed instructions, 76 image-derived instructions and 4,448 frozen contexts. None used a plus sign, negative zero or seven or more fractional digits in bare coordinates, dimensions or corresponding Macro arguments. The new grammar and drawing results raise DDL to 36 and DDL engine to 84.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1093,6 +1091,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.605 (2026-12-14 / Build 1690)
+
+- Scene words accept numeric ranges. Coordinates and dimensions accept fractions such as 1/3 and, in Japanese, full-width numbers. English aspect ratios require ASCII digits and colons. Bare coordinates, dimensions and corresponding Macro arguments reject signs and more than six decimal places. The Server snapshot of 14 December 2026 at 21:53 JST covered 8,404 saved instructions, 4,430 confirmed instructions, 76 image-derived instructions and 4,448 frozen contexts. None used a plus sign, negative zero or seven or more fractional digits in bare coordinates, dimensions or corresponding Macro arguments. The new grammar and drawing results raise DDL to 36 and DDL engine to 84.
 
 ## v2.15.604 (2026-12-14 / Build 1688)
 

@@ -129,6 +129,14 @@ def test_reposition_child(tmp_path, monkeypatch):
             assert [c["tag"] for c in calls] == ["write_description_ddl"]
             assert ("「左」" in drawn["ddl"]) == (mode == "words")
             calls.clear()
+        placed = pipeline_compat._settled("author", service.start(
+            "author", "direct_ddl", "「左」（）に、赤い円を1個置く。",
+            options={"save_history": False, "save_artifacts": False, "count_generation": False,
+                     "instruction_lang": "ja", "stage1_model": "fixture-model"}),
+            perform=True)["result"]
+        assert [call["tag"] for call in calls] == ["place_words"]
+        assert "横0.3、縦0.6" in placed["ddl"]
+        calls.clear()
         source = "「左」（横0.41、縦0.5）に、赤い円を1個置く。"
         parent = pipeline_compat._settled("author", service.start(
             "author", "direct_ddl", source, options={"save_history": True, "save_artifacts": False,

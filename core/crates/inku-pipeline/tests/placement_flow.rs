@@ -1,5 +1,5 @@
 #![allow(unused_imports)]
-//! One representative authoring flow. This test never calls the native renderer.
+//! Placement requests and local rendering with scripted hosts.
 
 use inku_score::{
     CANVAS_FORMAT_REGISTRY_ID, Color, HardResourcePolicy, OperationalResourceBudget,
@@ -26,16 +26,20 @@ use inku_pipeline::protocol::{
 
 /// A host's run configuration, also what a host sends with a recomposition.
 pub(crate) fn config() -> PipelineConfig {
-    let white = ResolvedPaletteColorDto {
-        abstract_color: Color::White,
-        concrete_rgb: [255; 3],
-        oklch_lightness: 1.0,
+    let palette = inku_render::palette::work_palette_context(
+        &inku_render::palette::default_color_map(),
+        Some(7),
+        Some("default"),
+        Color::White,
+    )
+    .unwrap();
+    let dto = |color: inku_score::ResolvedPaletteColor| ResolvedPaletteColorDto {
+        abstract_color: color.abstract_color(),
+        concrete_rgb: color.concrete_rgb(),
+        oklch_lightness: color.oklch_lightness(),
     };
-    let black = ResolvedPaletteColorDto {
-        abstract_color: Color::Black,
-        concrete_rgb: [0; 3],
-        oklch_lightness: 0.0,
-    };
+    let black = dto(palette.black());
+    let white = dto(palette.white());
     let host = ResolvedHostOptions::new(
         "square",
         CANVAS_FORMAT_REGISTRY_ID,
@@ -164,10 +168,11 @@ pub(crate) fn run(
     serde_json::from_value(output["payload"]["result"].clone()).unwrap()
 }
 
-pub(crate) fn ack(state: &PipelineSnapshot) -> PipelineInput {
+pub(crate) fn ack(state: &PipelineSnapshot, supports_place_words: bool) -> PipelineInput {
     let action = state.action.as_ref().unwrap();
     PipelineInput::EffectResult {
         result: EffectResult::VisibleNormalizedDdlCommitted {
+            supports_place_words,
             identity: action.identity.clone(),
             ddl_digest: action.payload["ddl_digest"].as_str().unwrap().into(),
             revision: serde_json::from_value(
@@ -184,10 +189,19 @@ fn start(source: &str, selection: Option<Vec<usize>>, record: Option<Value>) -> 
     begin(config(), source, selection, record).snapshot
 }
 fn begin(
+    c: PipelineConfig,
+    source: &str,
+    selection: Option<Vec<usize>>,
+    record: Option<Value>,
+) -> StepOutput {
+    begin_with_host(c, source, selection, record, true)
+}
+fn begin_with_host(
     mut c: PipelineConfig,
     source: &str,
     selection: Option<Vec<usize>>,
     record: Option<Value>,
+    supports: bool,
 ) -> StepOutput {
     c.reposition = selection;
     c.placement_reader = Some("script/model".into());
@@ -209,10 +223,18 @@ fn begin(
         },
     );
     let initial = run(None, &input).snapshot;
-    run(Some(&initial), &envelope(Some(&initial), ack(&initial)))
+    let committed = ack(&initial, supports);
+    if !supports {
+        assert!(
+            serde_json::to_value(&committed).unwrap()["result"]
+                .get("supports_place_words")
+                .is_none()
+        );
+    }
+    run(Some(&initial), &envelope(Some(&initial), committed))
 }
 fn commit(s: &PipelineSnapshot) -> PipelineSnapshot {
-    run(Some(s), &envelope(Some(s), ack(s))).snapshot
+    run(Some(s), &envelope(Some(s), ack(s, true))).snapshot
 }
 fn answer(s: &PipelineSnapshot, row: Value) -> PipelineSnapshot {
     answers(s, json!([row]))
@@ -733,5 +755,107 @@ fn stroke_via_requires_independent_performance() {
     ] {
         assert!(input["placed"][0]["ends"].is_array());
         assert!(input["placed"][0].get("via").is_none());
+    }
+}
+
+fn draw_locally(source: &str, record: Option<Value>) -> PipelineSnapshot {
+    use inku_pipeline::{
+        core_boundary::ClipPolicy,
+        machine::{PipelineRenderCanvas, PipelineRenderOptions},
+    };
+    let mut c = config();
+    if source.starts_with('「') {
+        c.language = inku_ddl::ResolvedInstructionLanguage::Ja;
+    }
+    let ready = begin_with_host(c, source, None, record, false);
+    assert!(
+        ready
+            .events
+            .iter()
+            .all(|e| !e.tag.starts_with("placement_") && e.tag != "words_placed")
+    );
+    let state = ready.snapshot;
+    assert!(
+        matches!(state.phase, PipelinePhase::ScoreReady),
+        "{:?}",
+        state.phase
+    );
+    assert!(state.action.is_none());
+    assert_eq!(state.document.as_ref().unwrap().source, source);
+    let compiler = &state.config.compiler;
+    let options = PipelineRenderOptions {
+        resolved_color_map: inku_render::palette::default_color_map(),
+        catalog_id: Some("default".into()),
+        // The core draws at the drawing's size whatever a host gives.
+        canvas: PipelineRenderCanvas {
+            width: 1.0,
+            height: 1.0,
+        },
+        canvas_aspect_id: "square".into(),
+        svg_profile: inku_render::types::SvgProfile::Display,
+        render_seed: Some(DecimalU64::new(7)),
+        composition_seed: compiler.composition_seed,
+        wild: false,
+        error_policy: compiler.error_policy,
+    };
+    let clip = ClipPolicy {
+        tolerance_pixels: 0.1,
+        max_nodes: DecimalU64::new(50_000),
+        max_path_elements: DecimalU64::new(200_000),
+        max_flattened_points: DecimalU64::new(200_000),
+        max_work: DecimalU64::new(10_000_000),
+        max_output_vertices: DecimalU64::new(200_000),
+    };
+
+    let output = run(
+        Some(&state),
+        &envelope(Some(&state), PipelineInput::Render { options, clip }),
+    );
+    assert!(matches!(output.snapshot.phase, PipelinePhase::Completed));
+    assert!(output.snapshot.action.is_none());
+    assert!(output.rendered.unwrap().svg.contains("<svg"));
+    output.snapshot
+}
+
+#[test]
+fn absent_placement_support_draws_locally_and_leaves_automatic_placement_available() {
+    for source in [SOURCE, "「上」（）に、赤い円を1個置く。"] {
+        let done = draw_locally(source, None);
+        assert!(done.placement_record.is_none());
+        let diagnostics = &done.delivery.unwrap().upstream_diagnostics;
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d.to_string().contains("placement_unplaced")),
+            "{diagnostics:?}"
+        );
+    }
+    let prior = commit(&answer(
+        &start(SOURCE, None, None),
+        json!({"id":1,"kind":"point","numbers":[0.2,0.3],"refs":[]}),
+    ));
+    let changed = prior
+        .document
+        .as_ref()
+        .unwrap()
+        .source
+        .replace("above", "below");
+    let local = draw_locally(&changed, prior.placement_record);
+    assert_eq!(
+        local.delivery.as_ref().unwrap().score_digest,
+        prior.delivery.unwrap().score_digest
+    );
+    let pending = start(&changed, None, local.placement_record);
+    assert_eq!(message(&pending)["targets"][0]["words"], "below");
+}
+
+#[test]
+fn absent_placement_support_draws_paths_in_both_languages() {
+    for source in [
+        "「池」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、黒い点を8つ並べる。",
+        r#"Line up 8 black points on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5)."#,
+    ] {
+        let drawn = draw_locally(source, None);
+        assert_eq!(drawn.delivery.unwrap().score.unwrap().version, "0.26.0");
     }
 }

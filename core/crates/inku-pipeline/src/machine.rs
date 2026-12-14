@@ -5292,6 +5292,7 @@ impl PipelineSnapshot {
                 )
             }
             EffectResult::VisibleNormalizedDdlCommitted {
+                supports_place_words,
                 ddl_digest,
                 revision,
                 authority_digest,
@@ -5420,10 +5421,12 @@ impl PipelineSnapshot {
                     }
                     return Ok(());
                 }
-                if matches!(
-                    reason.as_str(),
-                    "direct_ddl" | "user_approved_patch" | "user_ddl_mutation"
-                ) && self.start_placement(&raw, events)?
+                if supports_place_words
+                    && matches!(
+                        reason.as_str(),
+                        "direct_ddl" | "user_approved_patch" | "user_ddl_mutation"
+                    )
+                    && self.start_placement(&raw, events)?
                 {
                     self.delivery = Some(delivery);
                     return Ok(());

@@ -182,6 +182,7 @@ pub(crate) fn ack(state: &PipelineSnapshot) -> PipelineInput {
     let action = state.action.as_ref().unwrap();
     PipelineInput::EffectResult {
         result: EffectResult::VisibleNormalizedDdlCommitted {
+            supports_place_words: false,
             identity: action.identity.clone(),
             ddl_digest: action.payload["ddl_digest"].as_str().unwrap().into(),
             revision: serde_json::from_value(

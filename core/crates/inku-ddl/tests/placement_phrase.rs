@@ -182,15 +182,6 @@ fn bare_measures_and_points_are_exact() {
         "place one red point at horizontal 1/3 vertical 0.50.",
         "place one red point at horizontal 2/6 vertical 0.5.",
     );
-    for v in ["+0.5", "-0", "0.1234567"] {
-        assert!(
-            compile(&format!("画面の横{v}、縦0.5の位置に、赤い点を1個置く。"))
-                .compilation()
-                .blocking_diagnostics
-                .is_empty(),
-            "{v}"
-        );
-    }
     for sep in ["-", "－"] {
         for template in [
             "画面の横0〜1、縦0〜1の範囲に、赤い円を1個置く。",
@@ -778,6 +769,61 @@ fn scene_centers(score: inku_score::Score) -> Vec<[f64; 2]> {
 }
 
 #[test]
+fn rejected_bare_measurements_block_instead_of_using_defaults() {
+    for v in [
+        "+0.5",
+        "-0",
+        "＋0",
+        "－0",
+        "−0",
+        "0.1234567",
+        "0.5000000",
+        "０．１２３４５６７",
+        "＋０．５",
+    ] {
+        for source in [
+            format!("画面の横{v}、縦0.5の位置に、赤い点を1個置く。"),
+            format!("画面の横0.5、縦{v}の位置に、赤い点を1個置く。"),
+            format!("半径{v}の赤い円を1個置く。"),
+        ] {
+            let expected = if source.starts_with("半径") {
+                "invalid_exact_decimal"
+            } else {
+                "invalid_numeric_position"
+            };
+            let result = compile(&source);
+            assert!(
+                result
+                    .compilation()
+                    .blocking_diagnostics
+                    .iter()
+                    .any(|d| d.kind == expected),
+                "{source}: {:?}",
+                result.compilation().blocking_diagnostics
+            );
+            assert!(result.score().is_none(), "{source}");
+        }
+    }
+    // Omit the invalid sentence, but retain unrelated instructions.
+    let partial = compile("画面の横+0.5、縦0.5の位置に、赤い点を1個置く。青い円を1個置く。");
+    assert_eq!(partial.score().unwrap().instructions.len(), 1);
+    for v in ["-1", "0.0000000000000000000000000000000000000001"] {
+        let source = format!(
+            "place one red pen solid empty circle with radius {v} at horizontal 0.5, vertical 0.5."
+        );
+        let result = compile(&source);
+        assert!(
+            result
+                .compilation()
+                .blocking_diagnostics
+                .iter()
+                .any(|d| d.kind == "invalid_exact_decimal")
+        );
+        assert!(result.score().is_none());
+    }
+}
+
+#[test]
 fn only_measurements_share_the_fraction_reader() {
     for (lang, words) in [
         (
@@ -821,12 +867,31 @@ fn only_measurements_share_the_fraction_reader() {
                 ("2/6", "1/3"),
                 ("1/128", "0.0078125"),
                 ("1.0", "1"),
-                ("0.1234567", "0.1234567"),
+                ("0.123456", "0.123456"),
                 ("1000001.5", "1000001.5"),
             ] {
                 assert_eq!(read(s).as_deref(), Some(v), "{word} {s}");
             }
             for s in ["1/0", "1000001/2", "1/1000001"] {
+                assert_eq!(read(s), None, "{word} {s}");
+            }
+            let expected = match word {
+                "横" | "縦" | "horizontal" | "vertical" => {
+                    NeutralDiagnosticKind::InvalidNumericPosition
+                }
+                _ => NeutralDiagnosticKind::InvalidExactDecimal,
+            };
+            for s in ["+0.5", "-0", "＋1", "－0", "−0", "0.1234567", "-1/2"] {
+                let doc = NormalizedDdlDocument::new(format!("{word} {s}."), lang, vec![]).unwrap();
+                let parsed = parse_neutral_lexemes(&doc);
+                assert!(
+                    parsed
+                        .diagnostics
+                        .iter()
+                        .any(|d| d.kind == expected && d.surface == s),
+                    "{word} {s}: {:?}",
+                    parsed.diagnostics
+                );
                 assert_eq!(read(s), None, "{word} {s}");
             }
             assert_eq!(
@@ -870,6 +935,27 @@ fn a_scene_with_a_bound_count_moves_as_one_body() {
             .unwrap()
         })
         .collect::<Vec<_>>();
+    for (source, kind) in [
+        (
+            "画面の横+0.5、縦0.5の位置に、｛若葉｝を1枚置く。",
+            "invalid_numeric_position",
+        ),
+        (
+            "幅0.1234567、高さ0.2の｛若葉｝を1枚置く。",
+            "invalid_exact_decimal",
+        ),
+    ] {
+        let result = with_macros(source, locks.clone(), &defs);
+        assert!(
+            result
+                .compilation()
+                .blocking_diagnostics
+                .iter()
+                .any(|d| d.kind == kind),
+            "{source}"
+        );
+        assert!(result.score().is_none());
+    }
     for source in [
         "「空」（横0〜1、縦0〜1/3）に、｛若葉｝を2枚置く。",
         "Place 2 {young leaves} in the range horizontal 0 to 1, vertical 0 to 1/3.",

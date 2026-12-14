@@ -296,7 +296,7 @@ English may place dimensions after the head, as in `circle radius 0.1`. Japanese
 
 Arc sagitta is the bulge from its chord midpoint, positive and no larger than half the chord. A sagitta that exceeds half the chord slightly (by at most 0.000001) due to decimal rounding is read as half. A circle radius does not implicitly supply an arc chord.
 
-Use positive integer, decimal or fractional dimensions, such as `radius 1/3`. Omit `px`, `mm`, `%` and exponent notation. The original spelling remains available and the value stays exact until conversion to Score.
+Write coordinates and dimensions without signs and with at most six decimal places, including in Macro arguments. Use positive integer, decimal or fractional dimensions, such as `radius 1/3`. Omit `px`, `mm`, `%` and exponent notation. The original spelling remains available and the value stays exact until conversion to Score.
 
 | Form | Normal dimensions, short side = 1 |
 |---|---|

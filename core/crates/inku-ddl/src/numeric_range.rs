@@ -61,31 +61,52 @@ pub fn number_text(value: f64) -> String {
     }
 }
 
+pub(crate) enum BareMeasure {
+    Decimal(crate::ExactDecimal),
+    InvalidSpelling,
+    Hole,
+}
+
+pub(crate) const MEASURE_SIGNS: [char; 5] = ['+', '-', '＋', '－', '−'];
+
 /// Read a bare measurement only after an actual geometry token. Preserve
-/// the old integer token (also used for counts) and long decimal fallback.
+/// the old integer token (also used for counts). Consume rejected signs with
+/// the number so punctuation handling cannot turn a signed value into an unsigned one.
 pub(crate) fn bare_measure(
     source: &str,
     start: usize,
     language: ResolvedInstructionLanguage,
-) -> Option<(usize, Option<crate::ExactDecimal>)> {
+) -> Option<(usize, BareMeasure)> {
+    let unsigned = source[start..].strip_prefix(MEASURE_SIGNS);
+    let digits_start = unsigned.map_or(start, |tail| source.len() - tail.trim_start().len());
     let (end, value, _) = match language {
-        ResolvedInstructionLanguage::Ja => japanese_number(source, start),
-        ResolvedInstructionLanguage::En => english_number(source, start),
+        ResolvedInstructionLanguage::Ja => japanese_number(source, digits_start),
+        ResolvedInstructionLanguage::En => english_number(source, digits_start),
     }?;
+    if unsigned.is_some() {
+        return Some((end, BareMeasure::InvalidSpelling));
+    }
     let text = &source[start..end];
     if text.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
+    if text
+        .split_once(['.', '．'])
+        .is_some_and(|(_, part)| part.chars().count() > MAX_DECIMAL_PLACES as usize)
+    {
+        return Some((end, BareMeasure::InvalidSpelling));
+    }
+    // Large decimal integer parts need not fit the fraction representation.
     let decimal = value
         .and_then(crate::ExactDecimal::from_fraction)
         .or_else(|| {
-            if text.is_ascii() && !text.contains('/') {
+            if text.is_ascii() && text.contains('.') {
                 crate::ExactDecimal::parse(text).ok()
             } else {
                 None
             }
         });
-    Some((end, decimal))
+    Some((end, decimal.map_or(BareMeasure::Hole, BareMeasure::Decimal)))
 }
 
 /// Read one complete measured value, without a unit.

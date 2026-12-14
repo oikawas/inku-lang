@@ -603,6 +603,7 @@ pub enum SemanticAssociationIssueKind {
     IncompleteNumericGeometry,
     IncompleteNumericPosition,
     InvalidNumericPosition,
+    InvalidExactDecimal,
     UnsupportedNumericPosition,
     InvalidNumericRange,
     InvalidNumericSegment,
@@ -651,6 +652,7 @@ impl SemanticAssociationIssueKind {
             }
             Self::IncompleteNumericGeometry => "incomplete_numeric_geometry",
             Self::IncompleteNumericPosition => "incomplete_numeric_position",
+            Self::InvalidExactDecimal => "invalid_exact_decimal",
             Self::InvalidNumericPosition => "invalid_numeric_position",
             Self::UnsupportedNumericPosition => "unsupported_numeric_position",
             Self::InvalidNumericRange => "invalid_numeric_range",
@@ -4337,6 +4339,12 @@ fn append_upstream_issues(
             .into_iter()
             .map(|diagnostic| SemanticAssociationIssue {
                 kind: match diagnostic.kind {
+                    NeutralDiagnosticKind::InvalidNumericPosition => {
+                        SemanticAssociationIssueKind::InvalidNumericPosition
+                    }
+                    NeutralDiagnosticKind::InvalidExactDecimal => {
+                        SemanticAssociationIssueKind::InvalidExactDecimal
+                    }
                     NeutralDiagnosticKind::Hole => SemanticAssociationIssueKind::UpstreamHole,
                     NeutralDiagnosticKind::Conflict => {
                         SemanticAssociationIssueKind::UpstreamConflict

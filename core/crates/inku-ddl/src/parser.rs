@@ -169,9 +169,23 @@ pub enum NeutralTokenKind {
 /// Stable parser diagnostic classes without an aggregate resolution policy.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NeutralDiagnosticKind {
+    InvalidNumericPosition,
+    InvalidExactDecimal,
     Hole,
     Conflict,
     Unknown,
+}
+
+impl NeutralDiagnosticKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidNumericPosition => "invalid_numeric_position",
+            Self::InvalidExactDecimal => "invalid_exact_decimal",
+            Self::Hole => "hole",
+            Self::Conflict => "conflict",
+            Self::Unknown => "unknown",
+        }
+    }
 }
 
 /// One source-preserving parser diagnostic.
@@ -423,12 +437,21 @@ pub(crate) fn parse_neutral_lexemes_in(
                 }
                 let (end_byte, value) =
                     crate::numeric_range::bare_measure(source, cursor, language)?;
+                use crate::numeric_range::BareMeasure;
                 Some(match value {
-                    Some(value) => Selection::Token {
+                    BareMeasure::Decimal(value) => Selection::Token {
                         end_byte,
                         kind: NeutralTokenKind::ExactDecimal { value },
                     },
-                    None => Selection::Hole { end_byte },
+                    BareMeasure::InvalidSpelling => Selection::InvalidMeasure {
+                        end_byte,
+                        kind: if is_numeric_size_keyword(keyword) {
+                            NeutralDiagnosticKind::InvalidExactDecimal
+                        } else {
+                            NeutralDiagnosticKind::InvalidNumericPosition
+                        },
+                    },
+                    BareMeasure::Hole => Selection::Hole { end_byte },
                 })
             })
             .or_else(|| selection_at(edition, document, cursor, language))
@@ -442,6 +465,11 @@ pub(crate) fn parse_neutral_lexemes_in(
                     surface: source[cursor..end_byte].to_owned(),
                     kind,
                 });
+                recognized_delivery_count += 1;
+                cursor = end_byte;
+            }
+            Some(Selection::InvalidMeasure { end_byte, kind }) => {
+                diagnostics.push(diagnostic(source, cursor, end_byte, kind, true));
                 recognized_delivery_count += 1;
                 cursor = end_byte;
             }
@@ -1022,6 +1050,10 @@ impl Drop for ParseMemoGuard {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Selection {
+    InvalidMeasure {
+        end_byte: usize,
+        kind: NeutralDiagnosticKind,
+    },
     Token {
         end_byte: usize,
         kind: NeutralTokenKind,
@@ -1754,7 +1786,7 @@ fn numeric_follows_keyword(
         .next()
         .is_some_and(|c| {
             c.is_ascii_digit()
-                || matches!(c, '+' | '-')
+                || crate::numeric_range::MEASURE_SIGNS.contains(&c)
                 || (language == ResolvedInstructionLanguage::Ja && matches!(c, '０'..='９'))
         })
 }

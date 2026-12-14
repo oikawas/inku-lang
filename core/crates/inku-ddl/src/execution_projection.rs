@@ -141,24 +141,28 @@ pub(crate) fn project_compilation_for_execution(
             CompilerExecutionOmissionUnit::BackgroundCandidates
         } else if let Some(span) = span {
             omitted_spans.push(span);
-            // Dropping only a bad phrase would silently draw the sentence at
+            // Dropping only a bad measurement or phrase would silently draw at
             // the default position. Recover other sentences independently.
-            let invalid_region = crate::numeric_range::placement_phrase::at(
+            let invalid_phrase = crate::numeric_range::placement_phrase::at(
                 compilation.document.source(),
                 span.start_byte,
                 compilation.document.language(),
             )
-            .filter(|p| {
+            .is_some_and(|p| {
                 p.span == span
                     && matches!(
                         reason.as_str(),
-                        "invalid_numeric_position"
-                            | "unsupported_numeric_position"
+                        "unsupported_numeric_position"
                             | "invalid_numeric_range"
                             | "invalid_numeric_segment"
                     )
-            })
-            .and_then(|_| {
+            });
+            let invalid_region = (invalid_phrase
+                || matches!(
+                    reason.as_str(),
+                    "invalid_exact_decimal" | "invalid_numeric_position"
+                ))
+            .then(|| {
                 semantic
                     .instruction_association
                     .association
@@ -170,6 +174,7 @@ pub(crate) fn project_compilation_for_execution(
                             .is_some_and(|d| d.span == span)
                     })
             })
+            .flatten()
             .map(|i| i.region_index);
             let indices = semantic
                 .ast

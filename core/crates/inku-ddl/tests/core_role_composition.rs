@@ -389,12 +389,7 @@ fn project_deferred(token: &inku_ddl::NeutralToken) -> ExpectedDeferred {
 
 fn project_diagnostic(diagnostic: &inku_ddl::NeutralDiagnostic) -> ExpectedDiagnostic {
     ExpectedDiagnostic {
-        kind: match diagnostic.kind {
-            NeutralDiagnosticKind::Hole => "hole",
-            NeutralDiagnosticKind::Conflict => "conflict",
-            NeutralDiagnosticKind::Unknown => "unknown",
-        }
-        .to_owned(),
+        kind: diagnostic.kind.as_str().to_owned(),
         surface: diagnostic.surface.clone(),
         start_byte: diagnostic.span.start_byte,
         end_byte: diagnostic.span.end_byte,

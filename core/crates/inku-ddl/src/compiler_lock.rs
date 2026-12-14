@@ -1227,6 +1227,7 @@ fn project_deliveries(
             SemanticAssociationIssueKind::MissingEntityHead
             | SemanticAssociationIssueKind::IncompleteNumericGeometry
             | SemanticAssociationIssueKind::IncompleteNumericPosition
+            | SemanticAssociationIssueKind::InvalidExactDecimal
             | SemanticAssociationIssueKind::InvalidNumericPosition
             | SemanticAssociationIssueKind::UnsupportedNumericPosition
             | SemanticAssociationIssueKind::InvalidNumericRange
@@ -1374,7 +1375,7 @@ fn project_deliveries(
                 format!(
                     "cause={}:{}:{}:{}",
                     cause.relation.as_str(),
-                    neutral_diagnostic_kind_key(cause.diagnostic_kind),
+                    cause.diagnostic_kind.as_str(),
                     cause.span.start_byte,
                     cause.span.end_byte
                 )
@@ -1689,14 +1690,6 @@ fn deferred_continuation_clause_spans(
                 .map(|clause| clause.span)
         })
         .collect()
-}
-
-const fn neutral_diagnostic_kind_key(kind: NeutralDiagnosticKind) -> &'static str {
-    match kind {
-        NeutralDiagnosticKind::Hole => "hole",
-        NeutralDiagnosticKind::Conflict => "conflict",
-        NeutralDiagnosticKind::Unknown => "unknown",
-    }
 }
 
 fn span_key(span: SourceSpan) -> (usize, usize) {

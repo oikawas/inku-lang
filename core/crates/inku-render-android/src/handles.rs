@@ -39,6 +39,7 @@ impl<T> Handles<T> {
         self.entries.remove(&id).is_some()
     }
 
+    #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }

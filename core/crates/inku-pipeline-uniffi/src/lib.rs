@@ -1,9 +1,8 @@
 //! UniFFI bindings for the shared application rules and pipeline.
 #[cfg(feature = "display")]
 mod display;
-mod raster;
 mod onpu;
-pub use onpu::OnpuSynth;
+mod raster;
 #[cfg(feature = "display")]
 pub use display::{
     DisplayComposite, DisplayFailure, DisplayImage, DisplayLayout, DisplayRect, DisplayRegion,
@@ -18,6 +17,7 @@ pub use inku_app_logic::{
     step_bytes, without_ddl_title_lines, work_title, workpack_encode_line_bytes,
     workpack_encode_line_json, workpack_read_line_bytes,
 };
+pub use onpu::OnpuSynth;
 pub use raster::{
     RasterFailure, RasterFonts, RasterFrame, RasterScene, prepare_raster_fonts,
     prepare_raster_scene, raster_api_version, rasterize_svg,

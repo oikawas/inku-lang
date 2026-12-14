@@ -900,6 +900,17 @@ mod tests {
     }
 
     #[test]
+    fn moving_a_quoted_range_preserves_the_other_axis() {
+        let config = config();
+        let read = Readings::of(&config.definitions);
+        let (paper, _) = paper_of(&config, &read).unwrap();
+        let line = "「空」（横0.1〜1/3、縦０．６〜0.9）に、直径0.05の黒の点を30個散らす。";
+        assert_eq!(
+            paper.transformed(line, 0.0, -0.1, 1.0, [0.5, 0.5]).unwrap(),
+            line.replace("０．６〜0.9", "0.5〜0.8")
+        );
+    }
+    #[test]
     fn place_rewrites_only_the_numbers_of_the_chunk() {
         let (moved, _) = place_at(&config(), LIGHTHOUSE, None, "灯台", "center").unwrap();
         let parent: Vec<_> = LIGHTHOUSE.lines().collect();

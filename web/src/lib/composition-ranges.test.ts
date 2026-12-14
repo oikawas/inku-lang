@@ -175,3 +175,20 @@ test('the existing replay action reserves one drawing before awaiting its saved 
 	await first;
 	assert.deepEqual(drawings, [{ ddl: 'edited numeric DDL', kind: 'ddl_edit' }]);
 });
+
+test('quoted placements leave point, path and empty bodies to core and keep range words', () => {
+	for (const source of ['「月を、（右）」（横1/2、縦０．５）に', '「端」（横0、縦0から横1、縦1まで）に',
+		'「道」（横0、縦0から横1、縦1から横0、縦1まで）に', '「下」（）に',
+		'at "in, on" (horizontal 0.2, vertical 0.3)', 'on “line” (from horizontal 0, vertical 0 to horizontal 1, vertical 1)', 'in "sky" ()']) {
+		assert.deepEqual(scanNumericRanges(source), [], source);
+	}
+	for (const [source, name, next] of [
+		['「月を、（右）」（横0〜1、縦0〜1）に', '「月を、（右）」', '横0〜1/3、縦0〜1/3'],
+		['in "sky, at night" (horizontal 0 to 1, vertical 0 to 1)', '"sky, at night"', 'horizontal 0 to 1/3, vertical 0 to 1/3']
+	]) {
+		const [range] = scanNumericRanges(source);
+		assert.ok(range.bounds);
+		assert.equal(range.name, name);
+		assert.equal(editNumericRange(source, range, next, ranges).source, source.replace(range.body, next));
+	}
+});

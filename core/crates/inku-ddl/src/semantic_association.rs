@@ -602,6 +602,8 @@ pub enum SemanticAssociationIssueKind {
     ConflictingRelativeAndExplicitGeometry,
     IncompleteNumericGeometry,
     IncompleteNumericPosition,
+    InvalidNumericPosition,
+    UnsupportedNumericPosition,
     InvalidNumericRange,
     InvalidNumericSegment,
     InvalidNumericAngle,
@@ -649,6 +651,8 @@ impl SemanticAssociationIssueKind {
             }
             Self::IncompleteNumericGeometry => "incomplete_numeric_geometry",
             Self::IncompleteNumericPosition => "incomplete_numeric_position",
+            Self::InvalidNumericPosition => "invalid_numeric_position",
+            Self::UnsupportedNumericPosition => "unsupported_numeric_position",
             Self::InvalidNumericRange => "invalid_numeric_range",
             Self::InvalidNumericSegment => "invalid_numeric_segment",
             Self::InvalidNumericAngle => "invalid_numeric_angle",
@@ -2488,6 +2492,12 @@ fn build_semantic_entities(
                 }
                 GeometrySyntaxIssueKind::UnownedDecimal => {
                     SemanticAssociationIssueKind::UnownedExactDecimal
+                }
+                GeometrySyntaxIssueKind::InvalidPosition => {
+                    SemanticAssociationIssueKind::InvalidNumericPosition
+                }
+                GeometrySyntaxIssueKind::UnsupportedPosition => {
+                    SemanticAssociationIssueKind::UnsupportedNumericPosition
                 }
                 GeometrySyntaxIssueKind::InvalidRange => {
                     SemanticAssociationIssueKind::InvalidNumericRange

@@ -15,6 +15,21 @@ class DdlRangesTest {
     }
 
     @Test
+    fun quotedPositionsKeepTheAuthorsWords() {
+        for (text in listOf("「空」（横1/2、縦０．５）に", "「線」（横0、縦0から横1、縦1まで）に",
+            "「道」（横0、縦0から横1、縦1から横1、縦0まで）に", "「月」（）に",
+            "at “月, on” (horizontal 0.4, vertical 0.5)", "on “line” (from horizontal 0, vertical 0 to horizontal 1, vertical 1)", "in “sky” ()")) {
+            assertTrue(text, ddlNamedRanges(text, table).isEmpty())
+        }
+        for ((text, next) in listOf("「月を、（右）」（横0〜1、縦0〜1）に" to "（横0〜1/3、縦0〜1/3）",
+            "in “月, at night” (horizontal 0 to 1, vertical 0 to 1)" to "(horizontal 0 to 1/3, vertical 0 to 1/3)")) {
+            val range = ddlNamedRanges(text, table).single()
+            assertNotNull(range.bounds)
+            assertEquals(text.replace(range.numbers, next), DdlRangeEdit.open(text, range).update(next, table).source)
+        }
+    }
+
+    @Test
     fun foldingRequiresTheNameAndExactBoundsAndKeepsTheOriginalSource() {
         val ja = "［構図］右下（横４／６～１、縦２／３~１）に、赤い円を置く。\n"
         val display = displayDdlRanges(ja, table)

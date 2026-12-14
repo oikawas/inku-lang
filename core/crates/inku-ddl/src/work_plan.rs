@@ -1169,19 +1169,7 @@ fn polygon_noun(sides: u8, language: ResolvedInstructionLanguage) -> Option<&'st
         })
 }
 
-/// A number as the laws stage writes it: six decimals, without trailing zeros
-/// (`0.381966`, `0.5`, `1`). The digits are the binary value correctly rounded,
-/// as the prototype's Python `format(value, ".6f")` writes them.
-#[must_use]
-pub fn number(value: f64) -> String {
-    let text = format!("{value:.6}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text.is_empty() || text == "-0" {
-        "0".to_owned()
-    } else {
-        text.to_owned()
-    }
-}
+pub use crate::numeric_range::number_text as number;
 
 /// An arc's chord and sagitta as the laws stage writes them. An arc's compile
 /// takes a sagitta of at most half the chord, and a semicircle's sagitta, half

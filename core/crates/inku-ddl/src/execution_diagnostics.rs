@@ -12,6 +12,7 @@ pub enum CompilerExecutionIssueKind {
     Conflict,
     BlockingDiagnostic,
     Dependency,
+    Placement,
 }
 
 /// A typed source unit removed from the internal recovery projection.

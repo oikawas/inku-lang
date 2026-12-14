@@ -1227,6 +1227,8 @@ fn project_deliveries(
             SemanticAssociationIssueKind::MissingEntityHead
             | SemanticAssociationIssueKind::IncompleteNumericGeometry
             | SemanticAssociationIssueKind::IncompleteNumericPosition
+            | SemanticAssociationIssueKind::InvalidNumericPosition
+            | SemanticAssociationIssueKind::UnsupportedNumericPosition
             | SemanticAssociationIssueKind::InvalidNumericRange
             | SemanticAssociationIssueKind::InvalidNumericSegment
             | SemanticAssociationIssueKind::InvalidNumericAngle

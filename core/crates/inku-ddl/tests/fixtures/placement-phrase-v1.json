@@ -1,0 +1,10 @@
+[
+ ["「月の下」（横1/2、縦０．５）に、半径0.03の青の円を1個置く。","画面の横0.5、縦0.5の位置に、半径0.03の青の円を1個置く。"],
+ ["「月の左下」（横0〜1/3、縦2/3〜1）に、半径0.03の青の円を1個置く。","画面の横0〜1/3、縦2/3〜1の範囲に、半径0.03の青の円を1個置く。"],
+ ["「月を、。画面比2:1。赤い円（2）」（横0.1、縦0.5から横0.9、縦0.5まで）に、半径0.03の青の円を5個並べる。","画面の横0.1、縦0.5から横0.9、縦0.5まで、半径0.03の青の円を5個並べる。"],
+ ["「中央」（）に、半径0.03の青の円を1個置く。","半径0.03の青の円を1個置く。"],
+ ["place one blue circle radius 0.03 at \"月, in. on\" (horizontal 1/2, vertical 0.5).","place one blue circle radius 0.03 at horizontal 0.5, vertical 0.5."],
+ ["place one blue circle radius 0.03 in “sky” (horizontal 0 to 1, vertical 0 to 1/3).","place one blue circle radius 0.03 in the range horizontal 0 to 1, vertical 0 to 1/3."],
+ ["draw one black thick line on \"road\" (from horizontal 0.1, vertical 0.9 to horizontal 0.9, vertical 1).","draw one black thick line from horizontal 0.1, vertical 0.9 to horizontal 0.9, vertical 1."],
+ ["place one blue circle radius 0.03 at \"here\" ().","place one blue circle radius 0.03."]
+]

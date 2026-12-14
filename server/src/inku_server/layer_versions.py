@@ -451,7 +451,8 @@
 # closed shape only and needs no color; elsewhere only the word is left out
 # (`unsupported_process`), and two words on one mark conflict
 # (`conflicting_surface_processes`). They are performed by render engine 106.
-DDL_ENGINE_VERSION = "80"
+# 81: Quoted placement and exact fractional angles.
+DDL_ENGINE_VERSION = "81"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -543,4 +544,5 @@ DDL_ENGINE_VERSION = "80"
 # 32 (2026-12-06): The category こうてい / stages (削り跡 / scraped, 塗り残し /
 # reserved, 重ね描き / restated) joins the Saijiki, read in DDL and listed in the
 # saijiki. It is not offered to a model.
-DDL_VERSION = "32"
+# 33: Quoted points, ranges, segments, empty positions and fractional angles.
+DDL_VERSION = "33"

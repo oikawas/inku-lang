@@ -94,6 +94,7 @@ private const val EnglishSpace = "[ \\t]*"
 private const val EnglishRangeJoin = "(?:[ \\t]+to[ \\t]+|[ \\t]*[-–][ \\t]*)"
 private val JapaneseNumbers = Regex("[（(]${JapaneseSpace}横${JapaneseSpace}([^-〜～~－、，,（）()]+)[-〜～~－]([^、，,（）()]+)[、，,]${JapaneseSpace}縦${JapaneseSpace}([^-〜～~－（）()]+)[-〜～~－]([^（）()]+)[）)]")
 private val EnglishNumbers = Regex("\\(${EnglishSpace}horizontal[ \\t]+(.+?)${EnglishRangeJoin}(.+?),[ \\t]*vertical[ \\t]+(.+?)${EnglishRangeJoin}(.+?)${EnglishSpace}\\)", RegexOption.IGNORE_CASE)
+private val QuotedName = Regex("""(?:「[^」\r\n]{1,200}」|"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)(?=[ \t　]*[（(])""")
 private val EnglishNamed = Regex("\\b(?:at|in|on)[ \\t]+([^,;.!?\\n\\r()（）]+?)[ \\t]*(\\(horizontal[^()\\n\\r]*\\))", RegexOption.IGNORE_CASE)
 private val OldMark = Regex("^(?:［構図］|\\[composition\\])[ \\t\\u3000]*", RegexOption.IGNORE_CASE)
 
@@ -106,6 +107,9 @@ internal fun rangeNumbersBounds(numbers: String, language: String): DdlRangeBoun
 internal fun ddlNamedRanges(source: String, table: CompositionRangeTable): List<DdlNamedRange> {
     if (table.ranges.isEmpty()) return emptyList()
     val language = InstructionLanguages.resolve(source, "auto")
+    val scanned = QuotedName.replace(source) { match ->
+        match.value.first() + "x".repeat(match.value.length - 2) + match.value.last()
+    }
     fun range(start: Int, end: Int, rawName: String, numbers: String): DdlNamedRange? {
         var words = rawName.trim().replace(OldMark, "").trim()
         val article = if (language == "en" && words.startsWith("the ", ignoreCase = true)) {
@@ -118,13 +122,16 @@ internal fun ddlNamedRanges(source: String, table: CompositionRangeTable): List<
         return DdlNamedRange(start, end, language, words, article, numbers, bounds,
             table.matches(words, language, bounds))
     }
-    return if (language == "en") EnglishNamed.findAll(source).mapNotNull { match ->
+    return if (language == "en") EnglishNamed.findAll(scanned).mapNotNull { match ->
         val words = match.groups[1]!!
-        range(words.range.first, match.range.last + 1, words.value, match.groupValues[2])
-    }.toList() else JapaneseNumbers.findAll(source).mapNotNull { match ->
+        val original = source.substring(words.range)
+        if (QuotedName.containsMatchIn(source.substring(words.range.first, match.range.last + 1)) &&
+            !Regex(EnglishRangeJoin, RegexOption.IGNORE_CASE).containsMatchIn(match.groupValues[2])) return@mapNotNull null
+        range(words.range.first, match.range.last + 1, original, match.groupValues[2])
+    }.toList() else JapaneseNumbers.findAll(scanned).mapNotNull { match ->
         val following = source.substring(match.range.last + 1).trimStart(' ', '\t', '\u3000')
         if (!following.startsWith("に")) return@mapNotNull null
-        val stop = source.substring(0, match.range.first).indexOfLast {
+        val stop = scanned.substring(0, match.range.first).indexOfLast {
             it in "、，,を。．.!！?？\n\r）)（(；;"
         }
         var start = stop + 1
@@ -165,7 +172,7 @@ internal fun followedRangeName(
     bounds: DdlRangeBounds?, currentName: String, openedName: String,
     language: String, table: CompositionRangeTable,
 ): String {
-    if (bounds == null) return currentName
+    if (bounds == null || currentName.firstOrNull()?.let { it in "「\"“" } == true) return currentName
     table.at(bounds)?.let { return it.words(language) }
     val chosen = if (language == "en") "chosen place" else "指定の範囲"
     val isTableName = table.ranges.any { it.words(language).equals(openedName, ignoreCase = language == "en") }

@@ -477,6 +477,8 @@ pub enum GeometryKeyword {
     Position,
     /// A whole numeric range, read again from its source span.
     NumericRange,
+    NumericPoint,
+    Unplaced,
     /// A whole numeric segment (two points), read again from its source span.
     NumericSegment,
     /// A whole numeric angle (degrees), read again from its source span.
@@ -500,6 +502,8 @@ impl GeometryKeyword {
             Self::AxisX => "axis_x",
             Self::AxisY => "axis_y",
             Self::Position => "position",
+            Self::NumericPoint => "numeric_point",
+            Self::Unplaced => "unplaced",
             Self::NumericRange => "numeric_range",
             Self::NumericSegment => "numeric_segment",
             Self::NumericAngle => "numeric_angle",
@@ -699,6 +703,8 @@ pub(crate) enum GeometrySyntaxIssueKind {
     UnownedDecimal,
     /// A numeric range off the canvas, without width, or beyond the value limits.
     InvalidRange,
+    InvalidPosition,
+    UnsupportedPosition,
     /// A numeric segment off the canvas, of no length, or beyond the value limits.
     InvalidSegment,
     /// A numeric angle of 360 degrees or more, or beyond the value limits.
@@ -901,6 +907,63 @@ pub(crate) fn analyze_clause_geometry(
                 index,
                 index + 1,
             )),
+            GeometryKeyword::Unplaced => {}
+            GeometryKeyword::NumericPoint => {
+                use crate::numeric_range::placement_phrase;
+                let span = atoms[index].span();
+                let point =
+                    placement_phrase::at(document.source(), span.start_byte, document.language())
+                        .and_then(|p| {
+                            placement_phrase::point(document.source(), p, document.language())
+                        });
+                let Some(point) = point.filter(|p| {
+                    p.values
+                        .iter()
+                        .all(|v| v.is_some_and(|n| n.is_at_most_one()))
+                }) else {
+                    result.issues.push(issue(
+                        GeometrySyntaxIssueKind::InvalidPosition,
+                        atoms,
+                        index,
+                        index + 1,
+                    ));
+                    continue;
+                };
+                let axis = |i: usize, keyword| -> Option<SemanticGeometryValue> {
+                    Some(SemanticGeometryValue {
+                        keyword,
+                        keyword_provenance: occurrence(
+                            document,
+                            span,
+                            region_index,
+                            clause_index,
+                            index,
+                        ),
+                        decimal: SemanticExactDecimal {
+                            value: ExactDecimal::from_fraction(point.values[i]?)?,
+                            provenance: occurrence(
+                                document,
+                                point.spans[i],
+                                region_index,
+                                clause_index,
+                                index,
+                            ),
+                        },
+                    })
+                };
+                match (
+                    axis(0, GeometryKeyword::AxisX),
+                    axis(1, GeometryKeyword::AxisY),
+                ) {
+                    (Some(x), Some(y)) => result.positions.push(SemanticNumericPosition { x, y }),
+                    _ => result.issues.push(issue(
+                        GeometrySyntaxIssueKind::UnsupportedPosition,
+                        atoms,
+                        index,
+                        index + 1,
+                    )),
+                }
+            }
             GeometryKeyword::NumericRange => {
                 let span = atoms[index].span();
                 let lexeme = crate::numeric_range::numeric_range_at(

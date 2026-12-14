@@ -146,7 +146,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 キャンバス形式は語彙でもpluginでもなく、shared core の `inku.canvas-format-registry.v1` が所有する resolved host option である。11形式は `square` / `golden` / `a4` / `b4` / `pillar` / `oban` / `wide` / `byobu` / `vertical` / `sd_monitor` / `hd_monitor` とし、形式の ID は visible DDL やmacro定義へ書かない。形式は描く紙であり、DDL が書くのは、その DDL を組んだ比の宣言「画面比W:H。」である（§19、DDL 26）。
 
-歳時記 v4（DDL 32、DDL engine 80）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score は 0.24.0 のまま（命令が `process` を持つ時だけ 0.25.0。上の欄の項を参照）で、こうていは render engine 106 が描く（§13.5「相の筆」）。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+歳時記 v4（DDL 32、DDL engine 80）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score は三点以上の道があれば 0.26.0、それ以外で命令が `process` を持てば 0.25.0、どちらもなければ従来どおり 0.24.0 を使う。こうていは render engine 106 が描く（§13.5「相の筆」）。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
 
 こうてい（鍵 `kotei`、英語の名 `processes`、束 `with`。DDL 32・DDL engine 80）は、削り跡 / scraped・塗り残し / reserved・重ね描き / restated の 3 語を持つ。歳時記には出すが、読み手と下絵には渡さない（`prompt: false`・`display: true`）。3 語は楽譜の `process` 欄（`scraped`・`reserved`・`restated`。上の `Instruction.process` の項）に落ちる。受理の決まり：塗り残しは閉じた形・点・三日月の弧に付き、線・弧・自由線には付かない（診断 `unsupported_process`、語だけを外す）。3 語とも、物の型の箱とマクロには付かない（呼び出しの側の語は結びつかない語として外れる）。1 つの文に 2 語以上があれば、全てを `conflicting_surface_processes` で外す。塗り残しの文は、色・画材の語が無くても完結する。あれば楽譜に書いて残す。塗り残しが閉じた弧の対に当たるかは compile では見分けられない（描き手が実行時に作る）ので、描く段に委ね、描き手はその対を語の無い時と同じに描く（`process_dropped_on_arc_pair`）。
 
@@ -2173,7 +2173,7 @@ engine 19 まではどの layout も置き場所を seed から決めており�
 
 #### typed配置の中での演奏（render engine 67）
 
-Score 0.10の`arrangement.resolved`（recipe・anchor・domain）は群れの置き場所と広がりを決める。rendererはその内側で、同じ`arrangement`の`density`・`cluster_count`・`rhythm_spacing`・`jitter`・`fade`を演奏する。散らすは`cluster_count`（省略時は密度に応じた数）の群れへ密度に応じて寄り、並べるは`rhythm_spacing`の間で並び、どのrecipeも`jitter`だけ位置がずれ、`fade`は群の中で濃さを減衰させる。置く・引くで一か所に複数を置いた`place` recipeは、同じ点へ重ねず、その場所の周りの有界な束として置く。複製した個体には、道具が持つ既存の個体差（大きさ・回転の手の揺れ）を付ける。敷き詰めの格子はこれらで崩さない。
+Score 0.10の`arrangement.resolved`（recipe・anchor・domain）は群れの置き場所と広がりを決める。rendererはその内側で、同じ`arrangement`の`density`・`cluster_count`・`rhythm_spacing`・`jitter`・`fade`を演奏する。散らすは`cluster_count`（省略時は密度に応じた数）の群れへ密度に応じて寄り、折れ線以外の並べるは`rhythm_spacing`の間で並び、折れ線を除く各recipeは`jitter`だけ位置がずれ、`fade`は群の中で濃さを減衰させる。置く・引くで一か所に複数を置いた`place` recipeは、同じ点へ重ねず、その場所の周りの有界な束として置く。複製した個体には、道具が持つ既存の個体差（大きさ・回転の手の揺れ）を付ける。敷き詰めの格子はこれらで崩さない。
 
 すべて`render_seed`と元ownerに束縛し、Score fieldだけを読む。語・題材・原文による分岐は持たない。`density: none`・`jitter: 0`・`rhythm_spacing: none`・`fade: none`はrecipeの中心点を変えない。compilerは演奏語彙が無ければこれらを明示の既定値で書くので、保存済みScoreの意味は変わらず、再演の見え方だけが本版の演奏に従う。
 
@@ -2567,7 +2567,7 @@ PoC と初期機能の完了記録は [CHANGELOG.ja.md](CHANGELOG.ja.md) と [�
 
 道の句は単独の並べる（2 個以上）に使う。例は「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。英語は引用に続く括弧内で from P to P to P と to を繰り返す。測る数で各軸 0〜1、3〜16 点。隣接する同一点は断る。二点は従来の端の列と同じ版とバイトになる。
 
-Score 0.26.0 の arrangement.resolved.recipe の polyline は絶対位置の配列 points を持ち、一命令を保つ。短辺単位の総長 L を資源制限後の個数 n で等分する。開いた道は両端を含め iL/(n−1)、始点と終点が同じ輪は始点から iL/n（i は 0 から n−1）。1 個なら L/2。重心を移さない。色の巡り・推移と薄れを保ち、方向の薄れは両端の指定軸の差が 0 なら fade_direction_off_axis とする。輪でも外への薄れは使える。
+Score 0.26.0 の arrangement.resolved.recipe の polyline は絶対位置の配列 points を持ち、一命令を保つ。手で書くときも `jitter: 0` を明記する。揺れ、間隔、軌跡、群の錨を伴う折れ線は受け付けない。短辺単位の総長 L を資源制限後の個数 n で等分する。開いた道は両端を含め iL/(n−1)、始点と終点が同じ輪は始点から iL/n（i は 0 から n−1）。1 個なら L/2。重心を移さない。色の巡り・推移と薄れを保ち、方向の薄れは両端の指定軸の差が 0 なら fade_direction_off_axis とする。輪でも外への薄れは使える。
 
 向きの句は数値の角度と同じ Score になる。丸い点には使えない。線と自由線は二点で向きを示し、向きの句は使えない。丸い点・線・自由線の向きの句は `invalid_numeric_angle` で止める。従来の数値の角度の適用範囲は変わらない。
 

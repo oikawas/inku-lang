@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { grab, visibleMarks } from './placement-overlay.ts';
-import type { Placement } from '../ddl-editor/placement-states.ts';
+import { grab, visibleMarks, labelOffset } from './placement-overlay.ts';
+import type { Mark, Placement } from '../ddl-editor/placement-states.ts';
 test('show the core marks and a recorded mark without parsing number strings', () => {
 	const rows = ['cross', 'frame', 'line', 'turn'].map(
 		(shape, index) =>
@@ -44,4 +44,15 @@ test('the mark owns its pointer and forwards screen coordinates to move', () => 
 	finish({ pointerId: 2, clientX: 1, clientY: 2 });
 	finish({ pointerId: 3, clientX: 151, clientY: 221 });
 	assert.deepEqual(calls, [[1, [111, 222, 151, 221, 320, 240]]]);
+});
+
+test('turn labels extend beyond the handle and leave the cross label clear', () => {
+	const turn = { shape: 'turn', x: 0.5, y: 0.5, width: 0.09, height: 0 } as Mark;
+	const cross = { shape: 'cross', cx: 0.5, cy: 0.5 } as Mark;
+	assert.deepEqual(labelOffset(turn, [turn]), { edge: '14px', side: '-50%' });
+	assert.equal(labelOffset(cross, [turn]).side, '23px');
+	const down = { ...turn, width: 0, height: 0.09 };
+	assert.equal(labelOffset(down, [down]).side, '14px');
+	assert.equal(labelOffset(cross, [down]).side, 'calc(-100% - 23px)');
+	assert.equal(labelOffset(cross, [{ ...down, x: 0.7 }]).side, '23px');
 });

@@ -2088,7 +2088,7 @@ Japanese DDL (reference):
 
 **Line up marks along a path**
 
-Line up 8 white dots on "around the pond" (from horizontal 0.3, vertical 0.3 to horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.7 to horizontal 0.3, vertical 0.7 to horizontal 0.3, vertical 0.3).
+Line up 8 black points on "around the pond" (from horizontal 0.3, vertical 0.3 to horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.7 to horizontal 0.3, vertical 0.7 to horizontal 0.3, vertical 0.3).
 
 Repeat `to` for 3–16 points in a standalone row of two or more marks. Adjacent points must differ. Marks are equally spaced along the path, including both ends on an open path. Returning to the start creates a loop with no duplicate mark at the join. On square paper this example puts a dot at each corner and halfway along each side. Loops allow outward fade only. Show placements and drag the polyline to move the whole path.
 

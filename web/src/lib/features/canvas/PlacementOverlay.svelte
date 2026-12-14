@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Placements } from '../ddl-editor/placements.svelte';
 	import type { Mark } from '../ddl-editor/placement-states';
-	import { visibleMarks, grab } from './placement-overlay';
+	import { visibleMarks, grab, labelOffset } from './placement-overlay';
 	let { placements,zoom=1 }: { placements: Placements; zoom?:number } = $props();
 	let paper: HTMLDivElement;
 	let release: ReturnType<typeof grab> | undefined;
@@ -9,6 +9,10 @@
 	let start = [0, 0];
 	let turning = $state(false);
 	let preview = $state<Mark>();
+	const turns = $derived(visibleMarks(placements.rows).flatMap(p => {
+		const mark = dragging === p.index && preview ? preview : p.overlay;
+		return mark?.shape === 'turn' ? [mark] : [];
+	}));
 	let pending: AbortController | undefined;
 	let pointer = -1;
 	function move(e: PointerEvent) {
@@ -72,6 +76,7 @@
  {#each visibleMarks(placements.rows) as p (p.index)}
   {#if p.overlay}
    {@const current = dragging===p.index && preview ? preview : p.overlay}
+   {@const label = labelOffset(current, turns)}
    {#if p.previous}
     {@render mark(p.previous,true)}
     <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><line class="link" x1={p.previous.cx} y1={p.previous.cy} x2={current.cx} y2={current.cy}/></svg>
@@ -81,7 +86,7 @@
     style:transform={dragging===p.index?offset:''}
     onpointerdown={(e)=>down(e,p.index)} onpointerenter={()=>placements.hover=p.index} onpointerleave={()=>placements.hover=-1}>
     {@render mark(current,false)}
-    <span style:left={current.cx*100+'%'} style:top={current.cy*100+'%'} style:--edge={current.cx<=0.5?"14px":"calc(-100% - 14px)"} style:--side={current.cy<=0.5?"23px":"calc(-100% - 23px)"}>{p.label}</span>
+    <span style:left={current.cx*100+'%'} style:top={current.cy*100+'%'} style:--edge={label.edge} style:--side={label.side}>{p.label}</span>
    </div>
   {/if}
  {/each}

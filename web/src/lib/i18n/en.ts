@@ -275,7 +275,7 @@ export const en: LangPack = {
 		unsupported_numeric_range: 'A numeric range cannot yet be written for a fill target or for a member of a coordinated group.',
 		conflicting_numeric_positions: 'The same mark is given numeric positions or ranges that disagree.',
 		named_and_numeric_position_conflict: 'The same mark is given a position word and a numeric position or range that cannot both hold.',
-		invalid_numeric_segment: 'Use coordinates from 0 to 1 and distinct adjacent points. A path needs 3 to 16 points.',
+		invalid_numeric_segment: 'Specify two endpoints or a path of 3 to 16 points. Use coordinates from 0 to 1 and distinct adjacent points.',
 		unsupported_numeric_segment: 'Use a path for a standalone row of two or more marks. Two points can also specify the ends of one line or free line.',
 		numeric_segment_conflict: 'Two points written in numbers (from … to …) already set the direction and the length, so they cannot be written with a line\'s length, size or direction words, a numeric angle, or a row\'s direction word.',
 		invalid_numeric_angle: 'The angle written in numbers (rotated … degrees) is not valid. Write an integer, decimal or fraction of degrees from 0 up to but not including 360.',

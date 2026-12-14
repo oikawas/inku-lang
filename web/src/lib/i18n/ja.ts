@@ -273,7 +273,7 @@ export const ja: LangPack = {
 		unsupported_numeric_range: '塗りの対象や、組み合わせの中の要素には、まだ数値の範囲を書けません。',
 		conflicting_numeric_positions: '同じ印に、食い違う数値の位置や範囲が書かれています。',
 		named_and_numeric_position_conflict: '同じ印に、位置の言葉と数値の位置（または範囲）が両立しない形で書かれています。',
-		invalid_numeric_segment: '座標は0〜1で、隣り合う点は別の位置にしてください。道は3〜16点で書きます。',
+		invalid_numeric_segment: '両端の二点か、道の3〜16点を座標0〜1で書きます。隣り合う点は別の位置にしてください。',
 		unsupported_numeric_segment: '道は2個以上を単独で並べるときに使えます。二点なら1本の線・自由線の両端にも使えます。',
 		numeric_segment_conflict: '数値で書いた二つの点（〜から〜まで）が向きと長さを決めるため、線の長さ・大きさ・向きの言葉や数値の角度、並べる向きの言葉とは一緒に書けません。',
 		invalid_numeric_angle: '数値で書いた角度（回転〜度）が正しくありません。0以上360未満の整数・小数・分数で書いてください。',

@@ -341,6 +341,9 @@ pub enum EffectResult {
     },
     VisibleNormalizedDdlCommitted {
         identity: ActionEcho,
+        /// This host can answer place_words for this commit. Never inherit it from a work.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        supports_place_words: bool,
         ddl_digest: String,
         revision: DecimalU64,
         authority_digest: String,

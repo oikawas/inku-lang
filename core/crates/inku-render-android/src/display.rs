@@ -264,10 +264,10 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_prepare(
             .map_err(|error| {
                 BindingError::state(format!("display scene construction failed: {error}"))
             });
-        if result.is_err() {
-            if let Ok(mut table) = table().lock() {
-                table.remove(id);
-            }
+        if result.is_err()
+            && let Ok(mut table) = table().lock()
+        {
+            table.remove(id);
         }
         result
     })

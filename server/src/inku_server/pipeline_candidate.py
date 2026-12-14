@@ -487,6 +487,8 @@ class CandidateExecution:
                     authoring_context=context,
                 )
                 if result["tag"] == "visible_normalized_ddl_committed":
+                    # Advertise the running host, independently of the saved work or its parent.
+                    result = {**result, "supports_place_words": True}
                     self._fresh = False
                     if context is not None:
                         self.context["committed_description"] = context.description

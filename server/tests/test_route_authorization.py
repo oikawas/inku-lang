@@ -135,6 +135,8 @@ PUBLIC = {  # every entry needs a reason
 #   +3 for POST /api/history/export-svg, /watermark-chunks, and
 #   /watermark-read, the core-backed electronic watermark routes (2026-12-08).
 #   +1 for GET /api/history/{item_id}/onpu, the Onpu of a saved work (music-core S4, 2026-12-11).
+#   +2 for POST /api/pipeline/placement-states and /placement-rewrite,
+#   the core placement editor operations (M2, 2026-12-14).
 EXPECTED_ROUTE_COUNT = 168
 
 

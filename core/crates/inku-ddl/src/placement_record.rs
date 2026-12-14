@@ -1,6 +1,6 @@
 //! Placement evidence belongs to saved works, never to compiler input.
 use crate::completion_record::{RecordedRange, SENTENCE_RANGE_MARK, fraction_text};
-use crate::numeric_range::{measure, numeric_range_at, placement_phrase};
+use crate::numeric_range::{measure, number_text, numeric_range_at, placement_phrase};
 use crate::{
     ClauseAtom, CompletionRangeRecord, ExactDecimal, ExactFraction, GeometryKeyword as Keyword,
     NormalizedDdlDocument, ResolvedInstructionLanguage as Language, SourceSpan,
@@ -75,9 +75,7 @@ impl WrittenPlacement {
             _ => return None,
         };
         let values = values.into_iter().collect::<Option<Vec<_>>>()?;
-        if kind != "unplaced" && !valid(kind, &values) {
-            return None;
-        }
+        // Even an invalid shape is still a phrase while its numbers are being edited.
         let quotes = phrase.and_then(|p| {
             Some((
                 s[start..].chars().next()?,
@@ -110,18 +108,27 @@ impl WrittenPlacement {
             return None;
         }
         let mut source = doc.source().to_owned();
-        for ((span, text), (old, v)) in self
+        let mut printed = values;
+        for ((span, old), value) in self
             .number_spans
             .iter()
-            .zip(numbers)
-            .zip(self.numbers.iter().zip(values))
+            .zip(&self.numbers)
+            .zip(&mut printed)
             .rev()
         {
-            if *old != fraction_text(v) {
-                source.replace_range(span.start_byte..span.end_byte, text);
+            if *old == fraction_text(*value) {
+                continue;
             }
+            let text = if value.denominator() == 3 {
+                fraction_text(*value)
+            } else {
+                number_text(value.numerator() as f64 / value.denominator() as f64)
+            };
+            *value = measure(&text, lang)?;
+            source.replace_range(span.start_byte..span.end_byte, &text);
         }
-        Some(source)
+        // Rounding must not collapse the width or the two endpoints.
+        valid(self.kind, &printed).then_some(source)
     }
 }
 
@@ -190,7 +197,8 @@ fn known(r: &Value) -> bool {
         return false;
     };
     valid(kind, &values)
-        && r["words"].is_string()
+        // Wordless law and composition entries await their own matching rules.
+        && r["words"].as_str().is_some_and(|words| !words.is_empty())
         && r["sentence"].is_string()
         && matches!(
             r["by"].as_str(),
@@ -322,14 +330,17 @@ impl PlacementRecord {
             return None;
         }
         let entry = json!({"kind":p.kind,"by":"author","sentence":p.sentence,"words":p.words,"numbers":p.numbers});
+        if !known(&entry) {
+            return None;
+        }
         let entries = self.record["placements"].as_array_mut()?;
         if let Some(j) = self.matches[index].index {
             entries[j] = entry
         } else {
             entries.push(entry);
-            self.matches[index].index = Some(entries.len() - 1)
         }
-        self.settle().0
+        // Only a commit settles the other entries against the edited source.
+        Some(self.record)
     }
 
     /// On commit update only the sentence. Replacing the recorded values here

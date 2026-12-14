@@ -58,7 +58,7 @@ def test_owned_placement_editor_uses_core_and_never_starts():
             row = client.post(states, headers=headers, json=edited).json()["placements"][0]
             assert row["state"] == "words_changed" and row["recorded"]["by"] == "author"
             move = {**bind, "operation": "move", "numbers": ["0", "1/2", "0", "1"]}
-            assert client.post(rewrite, headers=headers, json=move).json()["source"] == source.replace("1,", "1/2,")
+            assert client.post(rewrite, headers=headers, json=move).json()["source"] == source.replace("1,", "0.5,")
             assert not service._runs
     finally:
         service.close()

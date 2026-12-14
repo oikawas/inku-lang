@@ -52,6 +52,39 @@ fn states(
         .collect()
 }
 
+fn assert_placement_parity(
+    source: &str,
+    lang: ResolvedInstructionLanguage,
+    record: &CompletionRangeRecord,
+) {
+    let compilation = compiled(source, lang);
+    let old = match_completion_ranges(&written_ranges(&compilation), record);
+    let new = inku_ddl::placement_record::PlacementRecord::resolve(
+        &compilation.document,
+        None,
+        Some(record),
+    );
+    let expected = old
+        .iter()
+        .map(|m| match m.state {
+            CompletionRangeState::Completed => "placed",
+            state => state.as_str(),
+        })
+        .collect::<Vec<_>>();
+    let actual = new
+        .matches
+        .iter()
+        .filter(|m| m.index.is_some())
+        .map(|m| m.state)
+        .collect::<Vec<_>>();
+    assert_eq!(actual, expected, "{source}");
+    assert_eq!(
+        new.settle().1.unwrap_or_default(),
+        settle_completion_record(&compilation, record),
+        "{source}"
+    );
+}
+
 /// T1: each edit of a recorded range stands as the author made it, including a
 /// range the hosts renamed after its numbers were retyped.
 #[test]
@@ -70,6 +103,18 @@ fn each_edited_range_stands_against_the_record() {
     let mut mismatches = Vec::new();
     for (edited, expected) in [
         (COMPLETED.to_owned(), vec![("右下", Completed)]),
+        (
+            COMPLETED.replace("横2/3〜1", "横1〜2/3"),
+            vec![("右下", NumbersChanged)],
+        ),
+        (
+            COMPLETED.replace("横2/3〜1", "横2/3〜2/3"),
+            vec![("右下", NumbersChanged)],
+        ),
+        (
+            COMPLETED.replace("横2/3〜1", "横2/3〜1.5"),
+            vec![("右下", NumbersChanged)],
+        ),
         (
             COMPLETED.replace("右下", "左上"),
             vec![("左上", WordsChanged)],
@@ -106,6 +151,7 @@ fn each_edited_range_stands_against_the_record() {
             vec![],
         ),
     ] {
+        assert_placement_parity(&edited, ja, &record);
         let actual = states(&edited, ja, &record);
         let expected = expected
             .into_iter()
@@ -118,6 +164,11 @@ fn each_edited_range_stands_against_the_record() {
     let en = ResolvedInstructionLanguage::En;
     let english = "scatter ten small orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
     let english_record = record_of(english, en);
+    assert_placement_parity(
+        &english.replace("the bottom right", "the top left"),
+        en,
+        &english_record,
+    );
     let actual = states(
         &english.replace("the bottom right", "the top left"),
         en,

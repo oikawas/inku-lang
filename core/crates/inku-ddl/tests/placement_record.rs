@@ -118,3 +118,67 @@ fn empty_numeric_and_unmatched_entries() {
     assert_eq!(resolved.matches[0].state, "unplaced");
     assert_eq!(resolved.settle(), (None, None));
 }
+
+#[test]
+fn readable_edits_keep_the_previous_coordinates() {
+    for (before, after) in [
+        ("横0、縦1", "横1/3、縦1"),
+        ("横0、縦0から横1、縦1まで", "横0、縦0から横0、縦0まで"),
+        ("横0〜1、縦0〜1", "横1〜0、縦0〜1"),
+    ] {
+        let source = format!("「月」（{before}）に、赤い円を1個置く。");
+        let record = bound(&source);
+        let edited = source.replace(before, after);
+        let result = PlacementRecord::resolve(&doc(&edited), Some(&record), None);
+        assert_eq!(result.matches[0].state, "numbers_changed");
+        assert_eq!(result.settle().0, Some(record));
+    }
+}
+
+#[test]
+fn wordless_records_neither_match_nor_expire() {
+    let source = "「月」（横0、縦1）に、赤い円を1個置く。";
+    for by in ["law", "composition"] {
+        let mut record = bound(source);
+        let row = &mut record["placements"][0];
+        row["words"] = json!("");
+        row["by"] = json!(by);
+        row["refs"] = json!(["a"]);
+        let result = PlacementRecord::resolve(&doc(source), Some(&record), None);
+        assert_eq!(result.matches[0].state, "unrecorded");
+        assert_eq!(result.settle().0, Some(record));
+    }
+}
+
+#[test]
+fn binding_does_not_settle_other_phrases() {
+    let a = "「月」（横0、縦1）に、赤い円を1個置く。";
+    let b = "「星」（横1、縦0）に、青い円を1個置く。";
+    let mut record = bound(b);
+    for name in ["月", "空"] {
+        let source = a.replace('月', name);
+        let edited = PlacementRecord::resolve(&doc(&source), Some(&record), None)
+            .bind(0)
+            .unwrap();
+        assert_eq!(edited["placements"][0], record["placements"][0]);
+        assert_eq!(edited["placements"][1]["words"], name);
+        assert_eq!(edited["placements"].as_array().unwrap().len(), 2);
+        record = edited;
+    }
+}
+
+#[test]
+fn moves_use_the_shared_printer_and_check_the_printed_shape() {
+    let source = doc("「月」（横0〜1、縦0〜1）に、赤い円を1個置く。");
+    let phrase = &written(&source)[0];
+    let moved = |nums: [&str; 4]| phrase.moved(&source, &nums.map(String::from));
+    assert_eq!(
+        moved(["１／４", "2/3", "1/7", "０．８"]).unwrap(),
+        "「月」（横0.25〜2/3、縦0.142857〜0.8）に、赤い円を1個置く。"
+    );
+    assert_eq!(
+        moved(["1/3", "2/3", "0.333333", "1"]).unwrap(),
+        "「月」（横1/3〜2/3、縦0.333333〜1）に、赤い円を1個置く。"
+    );
+    assert_eq!(moved(["1/999999", "1/999998", "0", "1"]), None);
+}

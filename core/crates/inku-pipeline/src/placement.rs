@@ -143,7 +143,7 @@ mod tests {
                 "🌒月",
                 "cross",
                 vec!["1/2", "3/4"],
-                "「題」\r\n「🌒月」（横１／２、縦3/4）に、円。",
+                "「題」\r\n「🌒月」（横１／２、縦0.75）に、円。",
             ),
             (
                 "place one circle in \"月\" (horizontal 0 to 1, vertical 0 to 1).",

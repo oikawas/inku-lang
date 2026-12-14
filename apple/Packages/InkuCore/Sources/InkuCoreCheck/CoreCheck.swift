@@ -32,8 +32,45 @@ enum CoreCheck {
         let sha256: String
     }
 
+    // inku-onpu-compose/src/digest.rs: domain, NUL, big-endian length, canonical JSON.
+    private static func materialDigest(_ material: [String: Any]) throws -> String {
+        let json = try JSONSerialization.data(withJSONObject: material, options: [.sortedKeys, .withoutEscapingSlashes])
+        var hash = SHA256()
+        hash.update(data: Data("inku.onpu.material.v1\0".utf8))
+        withUnsafeBytes(of: UInt64(json.count).bigEndian) { hash.update(bufferPointer: $0) }
+        hash.update(data: json)
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func expectedOnpu(_ name: String, frozen: Data, materialURL: URL) throws -> Data {
+        let score = try object(frozen)
+        var material = try object(Data(contentsOf: materialURL))
+        let oldDigest = try materialDigest(material)
+        guard score["engine_version"] as? Int == 9,
+              let provenance = score["provenance"] as? [String: Any],
+              provenance["render_engine_version"] as? String == "108",
+              material["render_engine_version"] as? String == "108",
+              provenance["material_digest"] as? String == oldDigest else {
+            throw CheckFailure(reason: "\(name) unexpected frozen Onpu or material")
+        }
+        material["render_engine_version"] = "109"
+        let newDigest = try materialDigest(material)
+        // Preserve field order and every musical byte of the v9 oracle.
+        var expected = String(decoding: frozen, as: UTF8.self)
+        for (key, old, new) in [("engine_version", "9", "10"), ("render_engine_version", "\"108\"", "\"109\""),
+                                ("material_digest", "\"\(oldDigest)\"", "\"\(newDigest)\"")] {
+            guard let range = expected.range(of: "\"\(key)\":\(old)") else {
+                throw CheckFailure(reason: "\(name) missing frozen \(key)")
+            }
+            expected.replaceSubrange(range, with: "\"\(key)\":\(new)")
+        }
+        return Data(expected.utf8)
+    }
+
     static func checkOnpu(crates: URL) throws {
+        try require(InkuCore.onpuEngineVersion == "10", "unexpected Onpu engine version")
         let works = crates.appendingPathComponent("inku-onpu-compose/tests/fixtures/works")
+        let materials = crates.appendingPathComponent("inku-onpu-compose/tests/fixtures/materials")
         let onpu = crates.appendingPathComponent("inku-onpu/tests/fixtures/onpu")
         let goldens = try JSONDecoder().decode([OnpuGolden].self, from: Data(contentsOf: onpu.appendingPathComponent("pcm_sha256.json")))
         let inputs = try FileManager.default.contentsOfDirectory(at: works, includingPropertiesForKeys: nil)
@@ -45,13 +82,10 @@ enum CoreCheck {
             guard let golden = goldens.first(where: { $0.name == name }), golden.frames == 96_000 else {
                 throw CheckFailure(reason: "missing two-second golden for \(name)")
             }
-            var expected = try Data(contentsOf: onpu.appendingPathComponent(name + ".json"))
+            var frozen = try Data(contentsOf: onpu.appendingPathComponent(name + ".json"))
             // Fixtures add a terminating newline. The Server response is the JSON bytes alone.
-            if expected.last == 10 { expected.removeLast() }
-            guard let fixtureVersion = try object(expected)["engine_version"] as? Int,
-                  String(fixtureVersion) == InkuCore.onpuEngineVersion else {
-                throw CheckFailure(reason: "\(name) engine version differs from the linked core")
-            }
+            if frozen.last == 10 { frozen.removeLast() }
+            let expected = try expectedOnpu(name, frozen: frozen, materialURL: materials.appendingPathComponent(name + ".json"))
             let composed = InkuCore.onpuFromWork(try Data(contentsOf: input))
             if composed != expected {
                 let got = try object(composed)["provenance"] as? [String: Any]

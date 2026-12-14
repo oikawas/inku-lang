@@ -17,11 +17,11 @@ final class OnpuPlaybackTests: XCTestCase {
         let database = try InkuDatabase(url: directory.appendingPathComponent("onpu.sqlite"))
         let host = PipelineHost(database: database)
 
-        // The Server's ProductPipelineEffects.onpu on the corresponding w01 rows
-        // with the shipping defaults, i.e. the test_onpu_route.py seed cases.
+        // Engine 10, Render 109. Hash the complete w01 response for the two
+        // test_onpu_route.py render_seed cases, including its provenance.
         let cases: [(String, String?, String)] = [
-            ("unseeded", nil, "115eb27bc8bf6b0e18f605e8426e620b7324b827ff2ca3dd75238cd8c42acbac"),
-            ("seeded", "9007199254740993", "dd0a605c1a6b5211687b398e204a9d0846a433e42229f129d9d6f07abe6b54bf"),
+            ("unseeded", nil, "6434392ede029d50a8fd5459c0600b8d50ac1c5e86d7810d86f5b4fe597bd022"),
+            ("seeded", "9007199254740993", "e98e06b3d3fa2eb7bc4379bf4d7b2b1821118e08c9d60f849b54988cda406973"),
         ]
         for (id, seed, expected) in cases {
             let work = SavedWork(id: id, at: 1, input: "onpu", score: input["request"]["score"].text, svg: "<svg/>",
@@ -29,11 +29,10 @@ final class OnpuPlaybackTests: XCTestCase {
                                  renderSeed: seed, instructionLangResolved: input["language"].string, lineageNodeID: id)
             try await database.save(work, node: LineageNode(id: id, historyID: id, at: 1))
             let bytes = try await host.onpu(workID: id, drawingLimits: nil)
-            let json = try XCTUnwrap(String(data: bytes, encoding: .utf8))
-            XCTAssertTrue(json.contains("\"engine_version\":1"), id)
-            // Only the engine version changed from the previously checked Server bytes.
-            let oldVersion = Data(json.replacingOccurrences(of: "\"engine_version\":1", with: "\"engine_version\":0").utf8)
-            let hash = SHA256.hash(data: oldVersion).map { String(format: "%02x", $0) }.joined()
+            let json = try ExactJSON(data: bytes)
+            XCTAssertEqual(json["engine_version"], .integer(10), id)
+            XCTAssertEqual(json["provenance"]["render_engine_version"], .string("109"), id)
+            let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
             XCTAssertEqual(hash, expected, id)
         }
     }
@@ -127,7 +126,7 @@ final class OnpuPlaybackTests: XCTestCase {
 
     func testAboutShowsTheLinkedCoreOnpuVersion() {
         XCTAssertEqual(AboutInkuView.onpuVersionRow.title, "Onpu engine ver.")
-        XCTAssertEqual(AboutInkuView.onpuVersionRow.value, "1")
+        XCTAssertEqual(AboutInkuView.onpuVersionRow.value, "10")
     }
 
     private func until(_ done: () -> Bool) async {

@@ -263,13 +263,13 @@ no value at all, which is not the same as carrying the defaults.
 
 ```
 usage: inku-cli [-h]
-                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
                 ...
 
 Control an inku API server from the command line
 
 positional arguments:
-  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
     logout              log out and clear the stored session
     me                  show the current logged-in user
@@ -309,6 +309,7 @@ positional arguments:
     reference           dump implementation vocabulary and constant tables
                         (read-only mirror)
     version             show CLI and server version/build information
+    onpu                export a saved work's Onpu JSON
     workpack            export, preview or import a work pack
     lineage             show or control the lineage of a work
     colophon            recite one root-to-target lineage branch as an append-
@@ -1510,6 +1511,22 @@ options:
   --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
                         HTTP timeout in seconds (default: 600)
+
+```
+
+### `inku-cli onpu`
+
+```
+usage: inku-cli onpu [-h] [--base-url BASE_URL]
+                     [--timeout-seconds TIMEOUT_SECONDS] --work WORK --out OUT
+
+options:
+  -h, --help            show this help message and exit
+  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --timeout-seconds TIMEOUT_SECONDS
+                        HTTP timeout in seconds (default: 600)
+  --work WORK           saved work ID
+  --out OUT             destination JSON file
 
 ```
 

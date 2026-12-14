@@ -301,8 +301,19 @@ fn numbers_of(
     let (kind, values, spans) = if let Some(segment) = &entity.numeric_segment {
         (
             PlaceKind::Segment,
-            segment.ends.map(fraction).to_vec(),
-            segment.end_spans.iter().map(span_of).collect(),
+            segment.ends[..2]
+                .iter()
+                .copied()
+                .chain(segment.via.iter().flatten().copied())
+                .chain(segment.ends[2..].iter().copied())
+                .map(fraction)
+                .collect(),
+            segment.end_spans[..2]
+                .iter()
+                .chain(segment.via_spans.iter().flatten())
+                .chain(segment.end_spans[2..].iter())
+                .map(span_of)
+                .collect(),
         )
     } else if let Some(range) = &entity.numeric_range {
         // The bounds in region order (left, top, right, bottom), as written.
@@ -446,6 +457,25 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
                 (true, Some((width, height))) => (width / 2.0 / ux, height / 2.0 / uy),
                 _ => (0.0, 0.0),
             };
+            if values.len() > 4 {
+                let path: Vec<_> = values
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|p| inku_score::Point::new(p[0] * ux, p[1] * uy))
+                    .collect();
+                let mut bounds = [1.0_f64, 1.0_f64, 0.0_f64, 0.0_f64];
+                for p in inku_score::polyline::centers(
+                    &path,
+                    usize::try_from(numbers.count.min(65536)).unwrap(),
+                ) {
+                    bounds[0] = bounds[0].min(p.x / ux - hx);
+                    bounds[1] = bounds[1].min(p.y / uy - hy);
+                    bounds[2] = bounds[2].max(p.x / ux + hx);
+                    bounds[3] = bounds[3].max(p.y / uy + hy);
+                }
+                return bounds;
+            }
             [
                 values[0].min(values[2]) - hx,
                 values[1].min(values[3]) - hy,
@@ -558,11 +588,15 @@ pub(crate) fn moved_values(
             let (x, y) = point(v[0], v[1]);
             vec![x, y]
         }
-        PlaceKind::Segment => {
-            let (x1, y1) = point(v[0], v[1]);
-            let (x2, y2) = point(v[2], v[3]);
-            vec![x1, y1, x2, y2]
-        }
+        PlaceKind::Segment => v
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .flat_map(|p| {
+                let (x, y) = point(p[0], p[1]);
+                [x, y]
+            })
+            .collect(),
         PlaceKind::Range => {
             let (x0, y0) = point(v[0], v[2]);
             let (x1, y1) = point(v[1], v[3]);

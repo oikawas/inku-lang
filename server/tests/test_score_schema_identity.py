@@ -211,7 +211,7 @@ def test_checked_in_score_schema_matches_the_live_pydantic_model() -> None:
     assert {"version", "canvas", "background", "presence", "instructions", "anchors", "transform_groups", "placement_groups", "repetition_groups", "fill_groups", "mirror_relations", "resource_policy"} <= properties.keys()
 
     assert properties["version"]["default"] == "0.9.0"
-    assert properties["version"]["enum"] == ["0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
+    assert properties["version"]["enum"] == ["0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
     transform_group = schema["$defs"]["TransformGroup"]["properties"]
     assert {"start", "end", "rotation_degrees", "scale_x", "scale_y", "translate_x", "translate_y", "fixed_position_indices", "anchor_indices"} <= transform_group.keys()
     placement_group = schema["$defs"]["PlacementGroup"]["properties"]
@@ -408,3 +408,30 @@ def test_score20_requires_its_edition_for_joint_relations_only() -> None:
             "type": "connected", "target_instruction_index": 0, "position_authority": "named_movable"}},
     ]}
     assert Score.model_validate(older).version == "0.19.0"
+
+
+def test_polyline_is_an_absolute_standalone_row_from_score_026() -> None:
+    resolved = {
+        "owner": {"kind": "source_instruction", "instruction_index": 0},
+        "first_instance_ordinal": 0,
+        "count_origin": {"kind": "explicit"},
+        "domain": [1.0, 1.0],
+        "anchor": {"kind": "named", "region": [0.7, 0.7, 0.7, 0.7]},
+        "recipe": {"kind": "polyline", "points": [[0.3, 0.3], [0.7, 0.7], [0.3, 0.3]]},
+        "ordinal_scheme": "source_member_then_instance_v1",
+    }
+    row = {"count": 8, "resolved": resolved, "jitter": 0.0}
+    data = {
+        "version": "0.26.0",
+        "instructions": [{"primitive": "point", "arrangement": row}],
+        "resource_policy": _NUMERIC_FILL_RANGE_SCORE["resource_policy"],
+    }
+    assert Score.model_validate(data).instructions[0].arrangement.resolved.recipe.kind == "polyline"
+    with pytest.raises(ValueError):
+        Score.model_validate({**data, "version": "0.25.0"})
+    for key, value in (("fade", "directional"), ("jitter", 0.1), ("path", "wave"), ("rhythm_spacing", "loose")):
+        with pytest.raises(ValueError):
+            Score.model_validate({**data, "instructions": [{"primitive": "point", "arrangement": {**row, key: value}}]})
+    resolved["anchor"] = {"kind": "enclosing_group"}
+    with pytest.raises(ValueError):
+        Score.model_validate(data)

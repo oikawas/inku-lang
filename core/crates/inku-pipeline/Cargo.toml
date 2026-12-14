@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 inku-ddl.workspace = true
-inku-render.workspace = true
+inku-render = { workspace = true, features = ["geometry-export"] }
 inku-score.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }

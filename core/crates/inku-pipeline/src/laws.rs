@@ -312,6 +312,7 @@ pub(crate) fn is_row_recipe(instruction: &Instruction) -> bool {
         Some(
             ResolvedPlacementRecipe::HorizontalLine { .. }
                 | ResolvedPlacementRecipe::VerticalLine { .. }
+                | ResolvedPlacementRecipe::Polyline { .. }
                 | ResolvedPlacementRecipe::DiagonalLine { .. }
         )
     )
@@ -377,6 +378,21 @@ fn mark_box(instruction: &Instruction, units: Units) -> [f64; 4] {
     let [mut x0, mut y0, mut x1, mut y1] = region_or_center(instruction);
     let (hx, hy) = extent(instruction, units);
     let spread = match recipe(instruction) {
+        Some(ResolvedPlacementRecipe::Polyline { .. }) => {
+            if let Some(centers) = mark_centers(instruction, units) {
+                x0 = 1.;
+                y0 = 1.;
+                x1 = 0.;
+                y1 = 0.;
+                for [x, y] in centers {
+                    x0 = x0.min(x);
+                    x1 = x1.max(x);
+                    y0 = y0.min(y);
+                    y1 = y1.max(y);
+                }
+            }
+            None
+        }
         Some(ResolvedPlacementRecipe::DiagonalLine { step }) => {
             let steps = f64::from(count_of(instruction) - 1);
             Some([step.x.abs() * steps, step.y.abs() * steps])
@@ -410,6 +426,18 @@ pub(crate) fn mark_centers(instruction: &Instruction, units: Units) -> Option<Ve
     let n = f64::from(count);
     match recipe(instruction)? {
         ResolvedPlacementRecipe::Place => Some(vec![[cx, cy]]),
+        ResolvedPlacementRecipe::Polyline { points } => {
+            let path: Vec<_> = points
+                .iter()
+                .map(|p| inku_score::Point::new(p.x * units.x, p.y * units.y))
+                .collect();
+            Some(
+                inku_score::polyline::centers(&path, count as usize)
+                    .iter()
+                    .map(|p| [p.x / units.x, p.y / units.y])
+                    .collect(),
+            )
+        }
         ResolvedPlacementRecipe::Grid {
             columns,
             rows,
@@ -1344,6 +1372,7 @@ fn arranged_name(recipe: Option<&ResolvedPlacementRecipe>) -> Option<&'static st
         ResolvedPlacementRecipe::HorizontalLine { .. } => "row_horizontal",
         ResolvedPlacementRecipe::VerticalLine { .. } => "row_vertical",
         ResolvedPlacementRecipe::DiagonalLine { .. } => "row_diagonal",
+        ResolvedPlacementRecipe::Polyline { .. } => "row_polyline",
         ResolvedPlacementRecipe::Grid { .. } => "grid",
         ResolvedPlacementRecipe::ScatterUniformWithCentroidTranslation => "scatter",
         ResolvedPlacementRecipe::Cells => "cells",

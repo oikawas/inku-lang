@@ -3563,6 +3563,20 @@ fn numeric_segment_provenance_value(segment: &crate::SemanticNumericSegment) -> 
         "ends".to_owned(),
         Value::Array(segment.end_spans.iter().copied().map(span_value).collect()),
     );
+    if !segment.via_spans.is_empty() {
+        record.insert(
+            "via".into(),
+            Value::Array(
+                segment
+                    .via_spans
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .map(span_value)
+                    .collect(),
+            ),
+        );
+    }
     record.insert(
         "segment".to_owned(),
         source_occurrence_value(&segment.provenance),

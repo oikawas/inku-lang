@@ -8,6 +8,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Path phrases space shapes evenly along open polylines and loops. DDL 35 and DDL engine 83 read these phrases and write them into the Score. Only paths with three or more points require Score 0.26.0. All other Scores, including two-point rows, keep their previous version and bytes. Older cores cannot read Score 0.26.0.
+- Render Engine 109 can perform polylines. Because each Onpu records the render engine version in its provenance, the Onpu engine also advances from 9 to 10. Saved works keep the same picture and sound. The new synthesizer cannot play version 9 Onpu directly.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

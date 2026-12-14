@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-14 — Path phrases
+
+Added open paths and loops to the [DDL reference](ddl-reference.md).
+
 ## 2026-12-14 — Placement phrases on the Web
 
 Added placement labels, marks and repositioning to [Creating Images](image-creation.md).

@@ -113,6 +113,7 @@ pub(crate) fn config() -> PipelineConfig {
         stage1_retry: retry,
         placement_retry: None,
         placement_reader: None,
+        placement_render: None,
         reposition: None,
         hole_retry: retry,
         sketch_retry: None,
@@ -668,4 +669,69 @@ fn angle_validation_and_word_edits_are_independent_of_position() {
         result.document.unwrap().source,
         edited.replace("2 degrees", "12.5 degrees")
     );
+}
+
+#[test]
+fn path_request_and_retry() {
+    let s = start(
+        r#"Line up 5 blue thin pen empty circles radius 0.03 on "bend" ()."#,
+        None,
+        None,
+    );
+    assert!(
+        message(&s)["targets"][0]["allowed"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("path"))
+    );
+    let send = |numbers: Value| {
+        answer(
+            &s,
+            json!({"id":1,"kind":"path","numbers":numbers,"refs":[]}),
+        )
+    };
+    for (values, code) in [
+        (json!(vec![0.2; 34]), "too_many_points"),
+        (json!([0.2, 0.2, 0.5, 0.5, 0.5, 0.5]), "same_point"),
+    ] {
+        assert_eq!(
+            message(&send(values))["placement_feedback"][0]["code"],
+            code
+        );
+    }
+    let done = commit(&send(json!([0.1, 0.5, 0.5, 0.3, 0.9, 0.5])));
+    assert_eq!(
+        done.placement_record.unwrap()["placements"][0]["kind"],
+        "path"
+    );
+    let line = start(r#"draw one black thick line on "road" ()."#, None, None);
+    assert!(
+        !message(&line)["targets"][0]["allowed"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("path"))
+    );
+}
+
+#[test]
+fn stroke_via_requires_independent_performance() {
+    let mut c = config();
+    c.placement_render=Some(serde_json::from_value(json!({"resolved_color_map":{},"catalog_id":null,"canvas":{"width":1000,"height":1000},"canvas_aspect_id":"square","svg_profile":"display","render_seed":"23","composition_seed":"17","wild":false,"error_policy":"stop"})).unwrap());
+    let stroke = "draw one black free line from horizontal 0.1, vertical 0.2 to horizontal 0.8, vertical 0.7.";
+    let target = r#"Line up 5 blue thin pen empty circles radius 0.03 on "bend" ()."#;
+    let before = format!("{stroke}\n{target}");
+    let after = format!("{target}\n{stroke}");
+    let isolated = message(&begin(c.clone(), &before, None, None).snapshot);
+    assert_eq!(
+        isolated["placed"][0]["via"].as_array().map(Vec::len),
+        Some(3),
+        "{isolated}"
+    );
+    for input in [
+        message(&start(&before, None, None)),
+        message(&begin(c, &after, None, None).snapshot),
+    ] {
+        assert!(input["placed"][0]["ends"].is_array());
+        assert!(input["placed"][0].get("via").is_none());
+    }
 }

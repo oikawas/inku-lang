@@ -112,6 +112,7 @@ pub(crate) fn config() -> PipelineConfig {
         stage1_retry: retry,
         placement_retry: None,
         placement_reader: None,
+        placement_render: None,
         reposition: None,
         hole_retry: retry,
         sketch_retry: None,

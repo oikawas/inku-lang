@@ -332,3 +332,45 @@ fn the_boundary_bounds_the_nesting_and_the_tokens() {
     work["surplus"] = serde_json::json!(vec![0; MAX_INPUT_TOKENS]);
     assert_eq!(code(work.to_string().into_bytes()), "input_budget_exceeded");
 }
+
+#[test]
+fn a_path_is_one_material_instruction_like_a_segment() {
+    use inku_ddl::{
+        MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage,
+        ScoreLoweringContext, compile_ddl_to_score_with_resources,
+    };
+    for via in ["", "から横0.7、縦0.3"] {
+        let source =
+            format!("「角」（横0.3、縦0.3{via}から横0.7、縦0.7まで）に、黒い点を8つ並べる。");
+        let mut work = input("w01");
+        let doc =
+            NormalizedDdlDocument::new(source.clone(), ResolvedInstructionLanguage::Ja, vec![])
+                .unwrap();
+        let result = compile_ddl_to_score_with_resources(
+            doc,
+            &[],
+            Some(23),
+            MacroExpansionLimits {
+                max_invocations: 8,
+                max_depth: 8,
+                max_evaluation_steps: 64,
+                max_nodes_per_invocation: 32,
+                max_total_nodes: 64,
+            },
+            ScoreLoweringContext::resolve("square", inku_score::Color::White).unwrap(),
+            inku_score::ScoreErrorPolicy::Stop,
+            work.hard_policy.clone(),
+            work.operational_budget,
+        );
+        work.request.score = result
+            .score()
+            .unwrap_or_else(|| panic!("{result:?}"))
+            .clone();
+        work.ddl = Some(source);
+        work.language = Some("ja".into());
+        let material = onpu_material_from_work(&work).unwrap();
+        assert_eq!(material.instructions.len(), 1);
+        assert_eq!(material.instructions[0].geometry, "performed");
+        assert_eq!(material.instructions[0].marks.len(), 8);
+    }
+}

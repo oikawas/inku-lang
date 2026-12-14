@@ -4051,7 +4051,19 @@ fn lower_verified_stage15_shared<'a>(
         ScoreLoweringOutcome::Complete
     };
     let score = (objects.is_none() && outcome != ScoreLoweringOutcome::Stopped).then(|| Score {
-        version: if inku_score::instructions_use_process(&instructions) {
+        version: if instructions.iter().any(|i| {
+            i.arrangement
+                .as_ref()
+                .and_then(|a| a.resolved.as_ref())
+                .is_some_and(|r| {
+                    matches!(
+                        r.recipe,
+                        inku_score::ResolvedPlacementRecipe::Polyline { .. }
+                    )
+                })
+        }) {
+            inku_score::ScoreEdition::V0_26.as_str().to_owned()
+        } else if inku_score::instructions_use_process(&instructions) {
             inku_score::ScoreEdition::V0_25.as_str().to_owned()
         } else if inku_score::instructions_use_tools_of_edition_0_24(&instructions) {
             inku_score::ScoreEdition::V0_24.as_str().to_owned()
@@ -5625,6 +5637,7 @@ fn resolve_object_plan(
         let mut default_line_axis = [1, 0];
         let mut line_up_range = None;
         let mut segment = None;
+        let mut path = Vec::new();
         let anchor = match resolved.placement {
             ScorePlacement::Numeric(position) => input
                 .numeric_position
@@ -5633,10 +5646,31 @@ fn resolve_object_plan(
             ScorePlacement::Segment(ends) => {
                 // The middle of the two points, as one point of a range: the
                 // centroid of a row or of a line goes there (stage B-2a).
-                segment = Some(ends);
-                let x = reduced_ratio(ends[0].add(ends[2])?.div_i128(2)?).to_f64()?;
-                let y = reduced_ratio(ends[1].add(ends[3])?.div_i128(2)?).to_f64()?;
-                ObjectAnchor::Named([x, y, x, y])
+                if let Some(seg) = input.numeric_segment.filter(|seg| !seg.via.is_empty()) {
+                    path.push([ends[0], ends[1]]);
+                    for [x, y] in &seg.via {
+                        path.push([
+                            Rational::from_ratio(x.numerator().into(), x.denominator().into())?,
+                            Rational::from_ratio(y.numerator().into(), y.denominator().into())?,
+                        ]);
+                    }
+                    path.push([ends[2], ends[3]]);
+                    let [sx, sy] = [domain[0].to_f64()?, domain[1].to_f64()?];
+                    let mut physical = Vec::new();
+                    for p in &path {
+                        physical.push(inku_score::Point::new(
+                            p[0].to_f64()? * sx,
+                            p[1].to_f64()? * sy,
+                        ));
+                    }
+                    let mid = inku_score::polyline::centers(&physical, 1)[0];
+                    ObjectAnchor::Named([mid.x / sx, mid.y / sy, mid.x / sx, mid.y / sy])
+                } else {
+                    segment = Some(ends);
+                    let x = reduced_ratio(ends[0].add(ends[2])?.div_i128(2)?).to_f64()?;
+                    let y = reduced_ratio(ends[1].add(ends[3])?.div_i128(2)?).to_f64()?;
+                    ObjectAnchor::Named([x, y, x, y])
+                }
             }
             ScorePlacement::Named(region) => {
                 // A group member keeps the group's placement; only the group
@@ -5685,6 +5719,8 @@ fn resolve_object_plan(
         };
         let recipe = if let Some(recipe) = fill_recipe {
             recipe
+        } else if !path.is_empty() {
+            PlacementRecipe::Polyline { points: path }
         } else if let Some(ends) = segment.filter(|_| resolved.action == PlacementAction::LineUp) {
             // A row between two points: n cells along a horizontal or vertical
             // row, as a named row's cells divide the canvas; the canvas for
@@ -5782,6 +5818,13 @@ fn planned_fade(
     }
     // The sign of the step from one mark to the next, across and down.
     let step = match recipe {
+        PlacementRecipe::Polyline { points } => {
+            let last = points[points.len() - 1];
+            Some([
+                last[0].sub(points[0][0])?.numerator().signum(),
+                last[1].sub(points[0][1])?.numerator().signum(),
+            ])
+        }
         PlacementRecipe::HorizontalLine { .. } => Some([1, 0]),
         PlacementRecipe::VerticalLine { .. } => Some([0, 1]),
         PlacementRecipe::DiagonalLine { step } => {
@@ -7406,7 +7449,9 @@ fn numeric_segment_gap(
             .is_some()
             .then_some(ScoreFieldGap::NumericSegmentConflict),
         PlacementAction::Place
-            if count == 1 && matches!(primitive, Primitive::Line | Primitive::FreeLine) =>
+            if count == 1
+                && input.numeric_segment.is_some_and(|s| s.via.is_empty())
+                && matches!(primitive, Primitive::Line | Primitive::FreeLine) =>
         {
             let sized = input.explicit_geometry.is_some()
                 || !input.additional_explicit_geometries.is_empty()

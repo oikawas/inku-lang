@@ -576,7 +576,17 @@ impl PipelineSnapshot {
             return Ok(());
         }
         self.action = None;
-        let usable = self.usable_written_document(&candidate, &check)?;
+        let usable = if written == Written::Description
+            && let Some(cleared) = inku_ddl::numeric_range::placement_phrase::clear_overlong_paths(
+                &candidate.source,
+                self.config.language,
+            ) {
+            let empty = self.new_document(cleared)?;
+            let after = self.check_written(&empty)?;
+            self.usable_written_document(&empty, &after)?
+        } else {
+            self.usable_written_document(&candidate, &check)?
+        };
         let prefix = written.prefix();
         if Written::writes(stage) {
             match usable.or_else(|| self.image_fallback.take()) {

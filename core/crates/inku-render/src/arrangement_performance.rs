@@ -43,7 +43,12 @@ pub(crate) fn shape_centers(
     seed: Seed,
 ) -> Vec<Point> {
     let count = centers.len();
-    if count < 2 || matches!(recipe, ResolvedPlacementRecipe::Grid { .. }) {
+    if count < 2
+        || matches!(
+            recipe,
+            ResolvedPlacementRecipe::Grid { .. } | ResolvedPlacementRecipe::Polyline { .. }
+        )
+    {
         return centers;
     }
     if matches!(recipe, ResolvedPlacementRecipe::Place) {

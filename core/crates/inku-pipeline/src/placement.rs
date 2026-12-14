@@ -113,6 +113,7 @@ fn coordinates(kind: &str, numbers: &[String]) -> Option<Vec<f64>> {
         })
         .collect::<Option<Vec<_>>>()?;
     match (kind, values.as_slice()) {
+        ("path", v) if (6..=32).contains(&v.len()) && v.len().is_multiple_of(2) => Some(values),
         ("point", [_, _]) | ("segment", [_, _, _, _]) => Some(values),
         ("range", [l, r, t, b]) if l < r && t < b => Some(values),
         _ => None,
@@ -224,6 +225,12 @@ impl Pivot {
 
 fn mark(kind: &str, numbers: &[String]) -> Option<Value> {
     let v = coordinates(kind, numbers)?;
+    if kind == "path" {
+        let points = v.as_chunks::<2>().0.iter().collect::<Vec<_>>();
+        return Some(
+            json!({"shape":"polyline","points":points,"x":v[0],"y":v[1],"x2":v[v.len()-2],"y2":v[v.len()-1],"cx":v[0],"cy":v[1],"width":0,"height":0}),
+        );
+    }
     let (shape, x, y, u, w) = match kind {
         "point" => ("cross", v[0], v[1], v[0], v[1]),
         "range" => ("frame", v[0], v[2], v[1], v[3]),
@@ -834,6 +841,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn moving_a_loop_preserves_its_closure() {
+        let src = "「池」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。";
+        let req = json!({"source":src,"operation":"move","index":0,"drag":[0,0,10,0,100,100]});
+        let moved = run(req, true);
+        let result = run(
+            json!({"source":moved["source"],"placement_record":moved["placement_record"]}),
+            false,
+        );
+        let row = &result["placements"][0];
+        assert_eq!(row["state"], "numbers_changed");
+        assert_eq!(
+            row["overlay"]["points"],
+            json!([[0.4, 0.3], [0.8, 0.3], [0.8, 0.7], [0.4, 0.3]])
+        );
+    }
     #[test]
     fn drag_in_screen_units_preserves_old_mark() {
         let mut req = json!({"source":"「月」（横1/2、縦0.2）に、円。","operation":"move","index":0,"drag":[0,0,100,25,400,250]});

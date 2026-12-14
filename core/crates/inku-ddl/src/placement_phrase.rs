@@ -200,18 +200,69 @@ pub(super) fn range(
     })
 }
 
+/// Keep the writer's wording when its retry still exceeds the vertex limit.
+pub fn clear_overlong_paths(source: &str, lang: ResolvedInstructionLanguage) -> Option<String> {
+    let spans: Vec<_> = phrases(source, lang)
+        .filter(|p| {
+            p.keyword == GeometryKeyword::NumericSegment
+                && segment(source, *p, lang).is_some_and(|s| s.via.len() > 14)
+        })
+        .map(|p| p.body)
+        .collect();
+    if spans.is_empty() {
+        return None;
+    }
+    let mut result = source.to_owned();
+    for span in spans.into_iter().rev() {
+        result.replace_range(span.start_byte..span.end_byte, "");
+    }
+    Some(result)
+}
+
 pub(super) fn segment(
     source: &str,
     p: Phrase,
     lang: ResolvedInstructionLanguage,
 ) -> Option<NumericSegmentLexeme> {
-    let mut segment = match lang {
-        ResolvedInstructionLanguage::Ja => japanese_segment_body(source, p.body.start_byte),
-        ResolvedInstructionLanguage::En => english_segment(source, p.body.start_byte),
-    }?;
-    if segment.span.end_byte != p.body.end_byte {
-        return None;
+    let start = p.body.start_byte;
+    let ja = lang == ResolvedInstructionLanguage::Ja;
+    let (mut cursor, from) = if ja {
+        japanese_point(
+            source,
+            if source[start..].starts_with("画面の") {
+                start + "画面の".len()
+            } else {
+                start
+            },
+        )?
+    } else {
+        english_point(
+            source,
+            skip_english_space_required(source, english_word(source, start, "from")?)?,
+        )?
+    };
+    let mut via = Vec::new();
+    loop {
+        let (end, to) = if ja {
+            japanese_point(
+                source,
+                literal(source, skip_japanese_space(source, cursor), "から")?,
+            )?
+        } else {
+            let word = english_word(source, skip_english_space_required(source, cursor)?, "to")?;
+            english_point(source, skip_english_space_required(source, word)?)?
+        };
+        let finish = if ja {
+            literal(source, skip_japanese_space(source, end), "まで")
+        } else {
+            Some(end)
+        };
+        if finish == Some(p.body.end_byte) {
+            let mut segment = segment_lexeme(p.span.start_byte, p.span.end_byte, from, to);
+            segment.via = via;
+            return Some(segment);
+        }
+        via.push(to);
+        cursor = end;
     }
-    segment.span = p.span;
-    Some(segment)
 }

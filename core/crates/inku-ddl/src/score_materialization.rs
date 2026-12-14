@@ -149,11 +149,14 @@ pub fn materialize_selected_composition(
         };
         let recipe = if owned_elsewhere {
             ResolvedPlacementRecipe::Place
+        } else if matches!(object.recipe(), PlacementRecipe::Polyline { .. }) {
+            saved_recipe(object.recipe())?
         } else if admitted.object_count_override(old).is_some() {
             let action = match object.recipe() {
                 PlacementRecipe::Place => PlacementAction::Place,
                 PlacementRecipe::HorizontalLine { .. }
                 | PlacementRecipe::VerticalLine { .. }
+                | PlacementRecipe::Polyline { .. }
                 | PlacementRecipe::DiagonalLine { .. } => PlacementAction::LineUp,
                 PlacementRecipe::Grid { .. } => PlacementAction::Tile,
                 PlacementRecipe::ScatterUniformWithCentroidTranslation => PlacementAction::Scatter,
@@ -466,7 +469,19 @@ pub fn materialize_selected_composition(
         })
         .collect::<Vec<_>>();
     let score = Score {
-        version: if inku_score::instructions_use_process(&instructions) {
+        version: if instructions.iter().any(|i| {
+            i.arrangement
+                .as_ref()
+                .and_then(|a| a.resolved.as_ref())
+                .is_some_and(|r| {
+                    matches!(
+                        r.recipe,
+                        inku_score::ResolvedPlacementRecipe::Polyline { .. }
+                    )
+                })
+        }) {
+            inku_score::ScoreEdition::V0_26
+        } else if inku_score::instructions_use_process(&instructions) {
             inku_score::ScoreEdition::V0_25
         } else if inku_score::instructions_use_tools_of_edition_0_24(&instructions) {
             inku_score::ScoreEdition::V0_24
@@ -750,6 +765,13 @@ fn saved_recipe(
 ) -> Result<ResolvedPlacementRecipe, ScoreMaterializationError> {
     Ok(match recipe {
         PlacementRecipe::Place => ResolvedPlacementRecipe::Place,
+        PlacementRecipe::Polyline { points } => ResolvedPlacementRecipe::Polyline {
+            points: points
+                .iter()
+                .copied()
+                .map(saved_point)
+                .collect::<Result<_, _>>()?,
+        },
         PlacementRecipe::HorizontalLine { cell_width } => ResolvedPlacementRecipe::HorizontalLine {
             cell_width: scalar(*cell_width)?,
         },
@@ -960,6 +982,10 @@ fn saved_dimensions(
 fn reversed_row(recipe: ResolvedPlacementRecipe) -> ResolvedPlacementRecipe {
     // `0.0 - value` never writes a negative zero.
     match recipe {
+        ResolvedPlacementRecipe::Polyline { mut points } => {
+            points.reverse();
+            ResolvedPlacementRecipe::Polyline { points }
+        }
         ResolvedPlacementRecipe::HorizontalLine { cell_width } => {
             ResolvedPlacementRecipe::DiagonalLine {
                 step: Point::new(0.0 - cell_width, 0.0),

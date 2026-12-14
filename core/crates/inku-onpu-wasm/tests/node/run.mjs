@@ -37,6 +37,11 @@ function lastError() {
 }
 
 function synth(name, json = readFileSync(join(fixtures, `${name}.json`))) {
+  // The frozen inputs keep engine 9. Engine 10 changes provenance only.
+  const score = JSON.parse(json);
+  if (score.engine_version !== 9) throw new Error("unexpected fixture edition");
+  score.engine_version = 10;
+  json = Buffer.from(JSON.stringify(score));
   const pointer = abi.onpu_alloc(json.length);
   memory().set(json, pointer);
   const handle = abi.onpu_synth_new(pointer, json.length);

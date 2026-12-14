@@ -577,6 +577,13 @@ class ProductPipelineEffects:
         config = answer["config"]
         if kind in {"description", "direct_ddl"}:
             config["placement_reader"] = model
+        config.pop("placement_render", None)
+        if kind == "direct_ddl":
+            render = self.settings.render_for({"delivery": {"compiler_options": config["compiler"]}})
+            config["placement_render"] = dict(
+                render["options"], render_seed=str(seed), wild=selected.get("wild") is True,
+                resolved_color_map=answer["color_maps"][answer["catalog_id"]],
+            )
         if options.get("placement") == "words":
             if kind != "description" or selected.get("route") != "read_and_draw":
                 raise CandidateHostError("invalid_authoring_options")

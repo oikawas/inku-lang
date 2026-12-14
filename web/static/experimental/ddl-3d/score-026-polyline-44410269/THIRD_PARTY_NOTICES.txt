@@ -6477,7 +6477,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 
-===== svgtypes 0.16.1 (Apache-2.0 OR MIT) / LICENSE-APACHE =====
+===== svgtypes 0.16.2 (Apache-2.0 OR MIT) / LICENSE-APACHE =====
 
                               Apache License
                         Version 2.0, January 2004
@@ -6682,7 +6682,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 
-===== svgtypes 0.16.1 (Apache-2.0 OR MIT) / LICENSE-MIT =====
+===== svgtypes 0.16.2 (Apache-2.0 OR MIT) / LICENSE-MIT =====
 
 Copyright (c) 2018 Yevhenii Reizner
 

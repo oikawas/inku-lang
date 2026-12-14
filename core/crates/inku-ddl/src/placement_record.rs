@@ -46,6 +46,11 @@ fn valid(kind: &str, values: &[ExactFraction]) -> bool {
                 .iter()
                 .all(|v| ExactDecimal::from_fraction(**v).is_some()),
             ("range", [a, b, c, d]) => a.is_below(*b) && c.is_below(*d),
+            ("path", v) => {
+                (6..=32).contains(&v.len())
+                    && v.len().is_multiple_of(2)
+                    && v.windows(4).step_by(2).all(|w| w[..2] != w[2..])
+            }
             ("segment", [a, b, c, d]) => a != c || b != d,
             _ => false,
         }
@@ -86,10 +91,24 @@ impl WrittenPlacement {
             Keyword::NumericSegment => {
                 let seg = crate::numeric_range::numeric_segment_at(s, start, lang)?;
                 (
-                    "segment",
+                    if seg.via.is_empty() {
+                        "segment"
+                    } else {
+                        "path"
+                    },
                     phrase?.words,
-                    seg.ends.to_vec(),
-                    seg.end_spans.to_vec(),
+                    seg.ends[..2]
+                        .iter()
+                        .copied()
+                        .chain(seg.via.iter().flat_map(|p| p.values))
+                        .chain(seg.ends[2..].iter().copied())
+                        .collect(),
+                    seg.end_spans[..2]
+                        .iter()
+                        .copied()
+                        .chain(seg.via.iter().flat_map(|p| p.spans))
+                        .chain(seg.end_spans[2..].iter().copied())
+                        .collect(),
                 )
             }
             Keyword::NumericRange => {

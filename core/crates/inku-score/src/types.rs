@@ -741,13 +741,14 @@ pub enum ScoreEdition {
     V0_23,
     V0_24,
     V0_25,
+    V0_26,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_25;
+    pub const LATEST: Self = Self::V0_26;
 
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -773,6 +774,7 @@ impl ScoreEdition {
         Self::V0_23,
         Self::V0_24,
         Self::V0_25,
+        Self::V0_26,
     ];
 
     /// The edition a version string names.
@@ -810,6 +812,7 @@ impl ScoreEdition {
             Self::V0_22 => "0.22.0",
             Self::V0_23 => "0.23.0",
             Self::V0_24 => "0.24.0",
+            Self::V0_26 => "0.26.0",
             Self::V0_25 => "0.25.0",
         }
     }
@@ -1072,6 +1075,9 @@ pub struct CycleMembersV1 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ResolvedPlacementRecipe {
+    Polyline {
+        points: Vec<Point>,
+    },
     Place,
     HorizontalLine {
         cell_width: f64,
@@ -1961,6 +1967,15 @@ impl Score {
             ResolvedPlacementRecipe::Place
             | ResolvedPlacementRecipe::ScatterUniformWithCentroidTranslation
             | ResolvedPlacementRecipe::Cells => Ok(()),
+            ResolvedPlacementRecipe::Polyline { points }
+                if (3..=16).contains(&points.len())
+                    && points
+                        .iter()
+                        .all(|p| (0.0..=1.0).contains(&p.x) && (0.0..=1.0).contains(&p.y))
+                    && points.windows(2).all(|w| w[0] != w[1]) =>
+            {
+                Ok(())
+            }
             ResolvedPlacementRecipe::HorizontalLine { cell_width } if positive(*cell_width) => {
                 Ok(())
             }
@@ -2303,6 +2318,16 @@ impl Score {
             {
                 return Err("template_single requires one enclosing-group-owned template");
             }
+            if let ResolvedPlacementRecipe::Polyline { points } = &resolved.recipe
+                && (!self.edition_at_least(ScoreEdition::V0_26)
+                    || arrangement.jitter != 0.0
+                    || arrangement.path != ArrangementPath::None
+                    || arrangement.rhythm_spacing != RhythmSpacing::None
+                    || matches!(resolved.anchor, ResolvedPlacementAnchor::EnclosingGroup)
+                    || (arrangement.fade == Fade::Directional && points.first() == points.last()))
+            {
+                return Err("invalid polyline arrangement or edition");
+            }
             Self::validate_resolved_recipe(&resolved.recipe, u64::from(arrangement.count))?;
             if matches!(resolved.recipe, ResolvedPlacementRecipe::Cells) {
                 return Err("cells recipes belong to cells placement_groups");
@@ -2530,6 +2555,9 @@ impl Score {
                     || resolved.domain.y <= 0.0
                 {
                     return Err("resolved placement group requires members and a positive domain");
+                }
+                if matches!(resolved.recipe, ResolvedPlacementRecipe::Polyline { .. }) {
+                    return Err("polyline requires standalone arrangement");
                 }
                 Self::validate_resolved_recipe(&resolved.recipe, resolved.logical_count)?;
                 Self::validate_placement_anchor(&resolved.anchor)?;

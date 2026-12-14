@@ -146,7 +146,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 キャンバス形式は語彙でもpluginでもなく、shared core の `inku.canvas-format-registry.v1` が所有する resolved host option である。11形式は `square` / `golden` / `a4` / `b4` / `pillar` / `oban` / `wide` / `byobu` / `vertical` / `sd_monitor` / `hd_monitor` とし、形式の ID は visible DDL やmacro定義へ書かない。形式は描く紙であり、DDL が書くのは、その DDL を組んだ比の宣言「画面比W:H。」である（§19、DDL 26）。
 
-歳時記 v4（DDL 32、DDL engine 80）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score は 0.24.0 のまま（命令が `process` を持つ時だけ 0.25.0。上の欄の項を参照）で、こうていは render engine 106 が描く（§13.5「相の筆」）。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+歳時記 v4（DDL 32、DDL engine 80）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score は三点以上の道があれば 0.26.0、それ以外で命令が `process` を持てば 0.25.0、どちらもなければ従来どおり 0.24.0 を使う。こうていは render engine 106 が描く（§13.5「相の筆」）。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
 
 こうてい（鍵 `kotei`、英語の名 `processes`、束 `with`。DDL 32・DDL engine 80）は、削り跡 / scraped・塗り残し / reserved・重ね描き / restated の 3 語を持つ。歳時記には出すが、読み手と下絵には渡さない（`prompt: false`・`display: true`）。3 語は楽譜の `process` 欄（`scraped`・`reserved`・`restated`。上の `Instruction.process` の項）に落ちる。受理の決まり：塗り残しは閉じた形・点・三日月の弧に付き、線・弧・自由線には付かない（診断 `unsupported_process`、語だけを外す）。3 語とも、物の型の箱とマクロには付かない（呼び出しの側の語は結びつかない語として外れる）。1 つの文に 2 語以上があれば、全てを `conflicting_surface_processes` で外す。塗り残しの文は、色・画材の語が無くても完結する。あれば楽譜に書いて残す。塗り残しが閉じた弧の対に当たるかは compile では見分けられない（描き手が実行時に作る）ので、描く段に委ね、描き手はその対を語の無い時と同じに描く（`process_dropped_on_arc_pair`）。
 
@@ -657,6 +657,8 @@ DDLの語彙辞書は **Saijiki** と呼ぶ。英語版でもこの名称を維�
 位置の句では括弧の数を畳み、言葉を点線で引く。歳時記の色分けから core が返す言葉の範囲を除く。句の後の札は「言葉を直した」「言葉から離れた」「まだ置いていない」。置いた句と控えのない句には状態の札を付けない。自動で置く対象があるときだけ編集欄の下に件数と、描くとその句だけを置くことを示す。札は描画を止めない。
 
 「置きを見せる」で点は十字、範囲は枠、二点は両端を示す線に、言葉の先頭20字を添える。絵と文のどちらに触れても両方を強調する。数字が変わったら控えを破線、今を実線で示し細線で結ぶ。印を掴むとパンを止め、core の `move` で数字を直す。控えとの差は残る。「結び直す」は `bind` で今の組を作者の記録にする。「置き直す」は選んだ句か全部を読み直す。控えのない句でも両操作を選べる。 絵の表示操作で印を切り替える。「言葉から離れた」の札から結び直し、「法則から外れた」の札から合わせ直しを選ぶ。札のない句と全句の操作は作品の推敲に置く。置き直しではモデル、進み具合、停止、失敗理由を示す。
+
+道は頂点を結ぶ折れ線で示す。線か頂点を掴むと全頂点が同じだけ動く。ラベルを取っ手から離す。
 
 向きの句は、物が一つで中心が一つに決まるときだけ、中心から時計回りの角度へ短い線を引き、先に回す取っ手を付ける。複数の物や中心の定まらない物には出さない。取っ手を掴むとパンと位置の移動を止め、core の `move` で度だけを直す。控えと異なる度には「言葉から離れた」が付く。中心と線の先の座標、回した度は core が求める。
 
@@ -1747,11 +1749,11 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 
 **意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点では画面への収まりを検査し、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。
 
-括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
+括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点と道 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
 
 **保存。** core が作る `inku.placement-record.v1` は `schema` と `placements` の列を持つ。compilerは読まず、lock・組み立ての状態・Scoreに影響しない。host は直接DDLの `authoring.placement_record` から渡し、snapshot の `placement_record` を作品の保存文脈と作品パックで往復させる。列は増やさない。編集と置き直しの子は親の構図と法則の答えも写す。
 
-- `kind` は `point`、`range`、`segment`、`angle`（度を一つ）。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
+- `kind` は `point`、`range`、`segment`、`path`（頂点順に横・縦を繰り返す）、`angle`（度を一つ）。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
 - `by` は `placer`（任意の `stage` は `write`・`review`・`place`・`work_plan`）、`completion`、`author`、`composition`、`law`。`reader` は `by` が `placer` か `completion` の記録だけが持ち、読んだ提供者とモデルの名を書く。任意の `words_by` はcoreの名に限り `core`、ほかは省く。任意の `refs` は置き手が頼った図形の文と当時の数字を持つ。行番号は保存しない。
 - `placement_record` を `completion_ranges` より優先する。`inku.completion-ranges.v1` は `range`、`completion`、モデルなしで読み、言葉全体を囲む一組だけを外す。補完の範囲だけ元の囲みのまま旧欄にも書く。旧欄だけを通った他の句は記録を失うが数字は残る。未知の最上位欄と未知の種類・書き手・`stage` の記録は持ち回る。読めない控えは無しとして扱い、過去の作品に推測で補わない。旧入口 `completion_range_states` の答えを保つ。保存済みのScore・SVG・凍結した参照資料は作り直さない。旧端末は新しい句を読めないことがあるため、Webで選択を開く前にAppleとAndroidで読めるようにする。
 
@@ -1768,7 +1770,9 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 
 **置き手。** `inku.placement-prompt.v1` は構造化出力を使い、描画モデルと書く回の温度で送る。予算は `placement_retry`、無ければ `stage1_retry`。段は `placement`。effect `place_words` の結果は `words_placed`、出来事は `words_placed`・`placement_fallback`・`placement_skipped`。直接DDLで自動送信するのは置ける形のある `words_changed` と `unplaced` だけ。明示の置き直しは状態を問わない。対象なしなら送らない。`place_words` は紙の比、全文（対象の括弧を番号で伏せる）、原文順の対象とcoreの `allowed_placement_kinds`、確定した他の文の形 `placed` を一度に渡す。対象由来の形、記述、読み、構図と法則、Score、画を渡さない。単体は箱・中心・角度と円の半径、線・弧・自由線は端、群と単体の範囲は箱だけ。数のない文は除く。`box`・`center`・`ends` は画面の各軸に対する割合、`radius` は短辺に対する割合、`angle` は時計回りの度とし、頼む文に単位を書く。
 
-答え `placements` の `id` を過不足なく照合し、許す `kind`、`numbers` の個数・値・順・非退化を丸めの前後で検査する。向きの対象があるときは答えの種類に `angle` を加える。時計回りの度一つを 0 以上 360 未満で受け、範囲外は `angle_out_of_range` で断る。位置も向きも言わない場合だけ `unplaceable: no_place` を許す。`refs` は題を除いた1始まりの文番号で、別の確定文か先に置いた対象だけを指す。依存を結び、仮採用ごとに再度組み、対象の新しい阻害診断と全体の資源超過などを断る。取り消した答えに依るものも除き、通った答えを保ち、断った分だけ理由 `placement_feedback` 付きで予算内に一度だけ問い直す。断る理由は`kind_not_allowed`・`out_of_canvas`・`angle_out_of_range`・`empty_range`・`same_point`・`new_diagnostic`・`schema_violation`とする。
+道は引用のある句だけで書く。単独で 2 個以上並べる対象がある要求だけ、置き手の頼む文と答えの型に `path` を足す。ほかの命令への指定は `unsupported_numeric_segment`。線・弧・自由線の途中の点 `via` は演奏条件がそろい、対象に依らないときだけ各軸の割合で渡す。書く回と見比べの `words` で 17 点以上なら、予算内で一度問い直し、なお超えたら言葉と行を残して括弧の中だけを空にする。置き手では `too_many_points`、隣接同一点は `same_point` で断る。
+
+答え `placements` の `id` を過不足なく照合し、許す `kind`、`numbers` の個数・値・順・非退化を丸めの前後で検査する。向きの対象があるときは答えの種類に `angle` を加える。時計回りの度一つを 0 以上 360 未満で受け、範囲外は `angle_out_of_range` で断る。位置も向きも言わない場合だけ `unplaceable: no_place` を許す。`refs` は題を除いた1始まりの文番号で、別の確定文か先に置いた対象だけを指す。依存を結び、仮採用ごとに再度組み、対象の新しい阻害診断と全体の資源超過などを断る。取り消した答えに依るものも除き、通った答えを保ち、断った分だけ理由 `placement_feedback` 付きで予算内に一度だけ問い直す。断る理由は`too_many_points`・`kind_not_allowed`・`out_of_canvas`・`angle_out_of_range`・`empty_range`・`same_point`・`new_diagnostic`・`schema_violation`とする。
 
 直接描画で送信失敗・不採用なら `placement_fallback` を残し、元の数字か空のまま描く。状態を保ち次回また試す。明示の置き直しで送信失敗か全滅なら理由を返し子を作らない。採用時は対象番号と前後のモデルを伴う子 `placement_change` を作る。置き手・合わせ・手動移動は対象の括弧内の変わる成分だけを書き、言葉・外側・動かない成分をバイト単位で保つ。元の版が一致したときだけCAS保存し、成功通知後に控えを更新する。
 
@@ -2169,7 +2173,7 @@ engine 19 まではどの layout も置き場所を seed から決めており�
 
 #### typed配置の中での演奏（render engine 67）
 
-Score 0.10の`arrangement.resolved`（recipe・anchor・domain）は群れの置き場所と広がりを決める。rendererはその内側で、同じ`arrangement`の`density`・`cluster_count`・`rhythm_spacing`・`jitter`・`fade`を演奏する。散らすは`cluster_count`（省略時は密度に応じた数）の群れへ密度に応じて寄り、並べるは`rhythm_spacing`の間で並び、どのrecipeも`jitter`だけ位置がずれ、`fade`は群の中で濃さを減衰させる。置く・引くで一か所に複数を置いた`place` recipeは、同じ点へ重ねず、その場所の周りの有界な束として置く。複製した個体には、道具が持つ既存の個体差（大きさ・回転の手の揺れ）を付ける。敷き詰めの格子はこれらで崩さない。
+Score 0.10の`arrangement.resolved`（recipe・anchor・domain）は群れの置き場所と広がりを決める。rendererはその内側で、同じ`arrangement`の`density`・`cluster_count`・`rhythm_spacing`・`jitter`・`fade`を演奏する。散らすは`cluster_count`（省略時は密度に応じた数）の群れへ密度に応じて寄り、折れ線以外の並べるは`rhythm_spacing`の間で並び、折れ線を除く各recipeは`jitter`だけ位置がずれ、`fade`は群の中で濃さを減衰させる。置く・引くで一か所に複数を置いた`place` recipeは、同じ点へ重ねず、その場所の周りの有界な束として置く。複製した個体には、道具が持つ既存の個体差（大きさ・回転の手の揺れ）を付ける。敷き詰めの格子はこれらで崩さない。
 
 すべて`render_seed`と元ownerに束縛し、Score fieldだけを読む。語・題材・原文による分岐は持たない。`density: none`・`jitter: 0`・`rhythm_spacing: none`・`fade: none`はrecipeの中心点を変えない。compilerは演奏語彙が無ければこれらを明示の既定値で書くので、保存済みScoreの意味は変わらず、再演の見え方だけが本版の演奏に従う。
 
@@ -2560,6 +2564,10 @@ PoC と初期機能の完了記録は [CHANGELOG.ja.md](CHANGELOG.ja.md) と [�
 ---
 
 ## 18. JSON Score
+
+道の句は単独の並べる（2 個以上）に使う。例は「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。英語は引用に続く括弧内で from P to P to P と to を繰り返す。測る数で各軸 0〜1、3〜16 点。隣接する同一点は断る。二点は従来の端の列と同じ版とバイトになる。
+
+Score 0.26.0 の arrangement.resolved.recipe の polyline は絶対位置の配列 points を持ち、一命令を保つ。手で書くときも `jitter: 0` を明記する。揺れ、間隔、軌跡、群の錨を伴う折れ線は受け付けない。短辺単位の総長 L を資源制限後の個数 n で等分する。開いた道は両端を含め iL/(n−1)、始点と終点が同じ輪は始点から iL/n（i は 0 から n−1）。1 個なら L/2。重心を移さない。色の巡り・推移と薄れを保ち、方向の薄れは両端の指定軸の差が 0 なら fade_direction_off_axis とする。輪でも外への薄れは使える。
 
 向きの句は数値の角度と同じ Score になる。丸い点には使えない。線と自由線は二点で向きを示し、向きの句は使えない。丸い点・線・自由線の向きの句は `invalid_numeric_angle` で止める。従来の数値の角度の適用範囲は変わらない。
 

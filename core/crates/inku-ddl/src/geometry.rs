@@ -646,6 +646,8 @@ impl SemanticNumericRange {
 /// each horizontal then vertical, as exact canvas fractions.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SemanticNumericSegment {
+    pub via: Vec<[crate::ExactFraction; 2]>,
+    pub via_spans: Vec<[SourceSpan; 2]>,
     pub ends: [crate::ExactFraction; 4],
     pub provenance: SourceOccurrence,
     pub end_spans: [SourceSpan; 4],
@@ -1029,6 +1031,12 @@ pub(crate) fn analyze_clause_geometry(
                     .and_then(|lexeme| valid_segment_ends(&lexeme).map(|ends| (lexeme, ends)))
                 {
                     Some((lexeme, ends)) => result.segments.push(SemanticNumericSegment {
+                        via: lexeme
+                            .via
+                            .iter()
+                            .map(|p| p.values.map(Option::unwrap))
+                            .collect(),
+                        via_spans: lexeme.via.iter().map(|p| p.spans).collect(),
                         ends,
                         provenance: occurrence(document, span, region_index, clause_index, index),
                         end_spans: lexeme.end_spans,
@@ -1118,8 +1126,18 @@ fn valid_segment_ends(
 ) -> Option<[crate::ExactFraction; 4]> {
     let [x0, y0, x1, y1] = lexeme.ends;
     let ends = [x0?, y0?, x1?, y1?];
-    (ends.iter().all(|end| end.is_at_most_one()) && (ends[0], ends[1]) != (ends[2], ends[3]))
-        .then_some(ends)
+    if lexeme.via.len() > 14 || !ends.iter().all(|v| v.is_at_most_one()) {
+        return None;
+    }
+    let mut prev = [ends[0], ends[1]];
+    for p in &lexeme.via {
+        let next = [p.values[0]?, p.values[1]?];
+        if next == prev || !next.iter().all(|x| x.is_at_most_one()) {
+            return None;
+        }
+        prev = next;
+    }
+    (prev != [ends[2], ends[3]]).then_some(ends)
 }
 
 // Every bound is on the canvas and each axis has a width.

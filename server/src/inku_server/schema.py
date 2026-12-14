@@ -31,7 +31,7 @@ def count_field_description(limits: Limits = DEFAULT_LIMITS) -> str:
 COUNT_FIELD_DESCRIPTION = count_field_description(DEFAULT_LIMITS)
 
 Coord = tuple[float, float]
-ScoreVersion = Literal["0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
+ScoreVersion = Literal["0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
 
 Primitive = Literal[
     "line",
@@ -568,6 +568,19 @@ class DiagonalLineRecipe(BaseModel):
     step: Coord = Field(description="Offset [x, y] from one copy to the next along the diagonal, in canvas-short-edge units.")
 
 
+class PolylineRecipe(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["polyline"]
+    points: list[Coord] = Field(min_length=3, max_length=16)
+
+    @field_validator("points")
+    @classmethod
+    def validate_vertices(cls, points):
+        if any(not 0 <= x <= 1 for pair in points for x in pair) or any(a == b for a, b in zip(points, points[1:])):
+            raise ValueError("invalid polyline vertices")
+        return points
+
+
 class GridRecipe(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["grid"] = Field(description='Always "grid".')
@@ -597,6 +610,7 @@ ResolvedPlacementRecipe = (
     | HorizontalLineRecipe
     | VerticalLineRecipe
     | DiagonalLineRecipe
+    | PolylineRecipe
     | GridRecipe
     | ScatterUniformRecipe
     | CellsRecipe
@@ -1614,16 +1628,16 @@ class ScoreBody(BaseModel):
     @model_validator(mode="after")
     def _validate_composite_arrangements(self) -> "Score":
         """A composite is one contiguous, non-overlapping instruction span."""
-        if self.version != "0.25.0" and any(
+        if self.version not in {"0.25.0", "0.26.0"} and any(
             instruction.process is not None for instruction in self.instructions
         ):
             raise ValueError("process requires Score version 0.25.0")
-        if self.version not in {"0.24.0", "0.25.0"} and any(
+        if self.version not in {"0.24.0", "0.25.0", "0.26.0"} and any(
             instruction.weight in {"gouache", "watercolor", "oil_pastel", "painting_knife", "etching"}
             for instruction in self.instructions
         ):
             raise ValueError("a Saijiki v3 tool requires Score version 0.24.0")
-        version = "0.22.0" if self.version in {"0.23.0", "0.24.0", "0.25.0"} else self.version
+        version = "0.22.0" if self.version in {"0.23.0", "0.24.0", "0.25.0", "0.26.0"} else self.version
         if version == "0.1.0" and any(
             instruction.arc_form is not None for instruction in self.instructions
         ):
@@ -1782,6 +1796,8 @@ class ScoreBody(BaseModel):
             if group.layout == "cells" and version not in {"0.19.0", "0.20.0", "0.21.0", "0.22.0"}:
                 raise ValueError("cells placement_groups require Score version 0.19.0")
             recipe = group.resolved.recipe if group.resolved is not None else None
+            if isinstance(recipe, PolylineRecipe):
+                raise ValueError("polyline requires a standalone arrangement")
             if (group.layout == "cells") != isinstance(recipe, CellsRecipe):
                 raise ValueError("cells placement_groups require the resolved cells recipe")
             if group.members and version not in {"0.9.0", "0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.21.0", "0.22.0"}:
@@ -1844,6 +1860,13 @@ class ScoreBody(BaseModel):
             placement_end = group.end
         for instruction in self.instructions:
             relation = instruction.relation
+            row = instruction.arrangement
+            if row and row.resolved and isinstance(row.resolved.recipe, PolylineRecipe):
+                vertices = row.resolved.recipe.points
+                if (self.version != "0.26.0" or row.jitter != 0 or row.path != "none"
+                        or row.rhythm_spacing != "none" or isinstance(row.resolved.anchor, EnclosingGroupPlacementAnchor)
+                        or (row.fade == "directional" and vertices[0] == vertices[-1])):
+                    raise ValueError("invalid polyline arrangement or edition")
             if instruction.arrangement is not None and instruction.arrangement.resolved is not None and isinstance(
                 instruction.arrangement.resolved.owner, OrdinaryGroupOwner
             ):
@@ -1945,7 +1968,7 @@ class Score(ScoreBody):
 
     @model_validator(mode="after")
     def _validate_object_templates(self) -> "Score":
-        if self.object_templates and self.version not in {"0.23.0", "0.24.0", "0.25.0"}:
+        if self.object_templates and self.version not in {"0.23.0", "0.24.0", "0.25.0", "0.26.0"}:
             raise ValueError("object templates require Score version 0.23.0")
         owners: set[int] = set()
         for template in self.object_templates:

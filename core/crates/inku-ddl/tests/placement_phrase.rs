@@ -31,8 +31,25 @@ fn with_macros(
     locks: Vec<MacroLock>,
     defs: &[MacroDefinition],
 ) -> CompilerResourceExecutionResult {
+    compile_with_count(s, locks, defs, 240)
+}
+fn compile_with_count(
+    s: &str,
+    locks: Vec<MacroLock>,
+    defs: &[MacroDefinition],
+    limit: u64,
+) -> CompilerResourceExecutionResult {
+    compile_on(s, locks, defs, limit, "square")
+}
+fn compile_on(
+    s: &str,
+    locks: Vec<MacroLock>,
+    defs: &[MacroDefinition],
+    limit: u64,
+    canvas: &str,
+) -> CompilerResourceExecutionResult {
     let lang = resolve_instruction_language(s, Some("auto"), "ja").unwrap();
-    let hard = policy(240);
+    let hard = policy(limit);
     compile_ddl_to_score_with_resources(
         NormalizedDdlDocument::new(s, lang, locks).unwrap(),
         defs,
@@ -44,7 +61,7 @@ fn with_macros(
             max_nodes_per_invocation: 32,
             max_total_nodes: 64,
         },
-        ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+        ScoreLoweringContext::resolve(canvas, Color::White).unwrap(),
         ScoreErrorPolicy::OmitAndContinue,
         hard.clone(),
         OperationalResourceBudget(hard.budget),
@@ -422,5 +439,205 @@ fn macro_positions() {
                 q.upstream_diagnostics()
             );
         }
+    }
+}
+
+#[test]
+fn path_phrases() {
+    let en = compile(
+        r#"Line up 5 blue thin pen empty circles radius 0.03 on "bend" (from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5)."#,
+    );
+    assert_eq!(en.score().expect("English path").version, "0.26.0");
+    for source in [
+        "「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。",
+        "「角」（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、白い点を4つ並べる。",
+    ] {
+        let result = compile(source);
+        let score = result.score().unwrap_or_else(|| panic!("{result:?}"));
+        assert_eq!(score.version, "0.26.0");
+        assert_eq!(score.instructions.len(), 1);
+    }
+}
+
+const POND: &str = "「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。";
+
+#[test]
+fn manual_path_examples() {
+    for text in [
+        r#"「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、黒い点を8つ並べる。"#,
+        r#"Line up 8 black points on "around the pond" (from horizontal 0.3, vertical 0.3 to horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.7 to horizontal 0.3, vertical 0.7 to horizontal 0.3, vertical 0.3)."#,
+    ] {
+        let result = compile(text);
+        assert!(result.upstream_diagnostics().is_empty(), "{text}");
+        assert!(result.downstream_diagnostics().is_empty(), "{text}");
+        assert_eq!(result.score().unwrap().version, "0.26.0");
+        assert_eq!(path_marks(text, "square", 240).len(), 8);
+    }
+}
+
+fn path_marks(text: &str, canvas: &str, count: u64) -> Vec<([f64; 2], String)> {
+    use inku_render::{
+        geometry_export::{GeometryShape, export_geometry_marks},
+        types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile},
+    };
+
+    let result = compile_on(text, vec![], &[], count, canvas);
+    let score = result.score().unwrap().clone();
+    assert_eq!(score.instructions.len(), 1);
+    let mut older = score.clone();
+    older.version = "0.25.0".into();
+    assert!(older.validate_schema_edition().is_err());
+    let hard = policy(count);
+    let req = RenderRequest {
+        score,
+        options: RenderOptions {
+            resolved_color_map: Default::default(),
+            catalog_id: None,
+            canvas: CanvasSize::new(1000., if canvas == "oban" { 1500. } else { 1000. }),
+            canvas_aspect_id: canvas.into(),
+            svg_profile: SvgProfile::Display,
+            render_seed: Some(19),
+            composition_seed: Some(19),
+            wild: false,
+            error_policy: Default::default(),
+        },
+    };
+    let scene =
+        export_geometry_marks(&req, &hard, OperationalResourceBudget(hard.budget), 10).unwrap();
+    scene
+        .marks
+        .iter()
+        .map(|m| match m.shape {
+            GeometryShape::Round { center, .. } => (center, m.color.clone()),
+            _ => panic!("expected dot"),
+        })
+        .collect()
+}
+
+#[test]
+fn oban_path_uses_short_side_distances() {
+    let source = "「角」（横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで）に、半径0.01の黒い点を4つ並べる。";
+    for (count, expected) in [
+        (240, vec![[0.2, 0.2], [0.5, 0.2], [0.8, 0.2], [0.8, 0.4]]),
+        (2, vec![[0.2, 0.2], [0.8, 0.4]]),
+        (1, vec![[0.65, 0.2]]),
+    ] {
+        let marks = path_marks(source, "oban", count);
+        assert_eq!(marks.len(), expected.len());
+        for (([x, y], _), [u, v]) in marks.into_iter().zip(expected) {
+            // Exported centers use short-side units. Convert the expected paper fractions.
+            assert!((x - u).abs() < 1e-12 && (y - 1.5 * v).abs() < 1e-12);
+        }
+    }
+}
+
+#[test]
+fn reversed_path_keeps_colors_at_their_positions() {
+    for colors in ["赤と青を交互にして、", "黄・橙・赤の順に段々に移して、"]
+    {
+        let path = "「戻り道」（横0.8、縦0.2から横0.5、縦0.5から横0.2、縦0.2まで）に、半径0.02の点を4つ並べる。";
+        let normal = path_marks(&format!("{colors}{path}"), "square", 240);
+        let reversed = path_marks(
+            &format!("{colors}左から右へ薄れさせて、{path}"),
+            "square",
+            240,
+        );
+        assert_eq!(normal.len(), 4);
+        assert_eq!(reversed.len(), 4);
+        assert_ne!(normal[0].1, normal[3].1);
+        for (([x, y], c), ([u, v], d)) in normal.into_iter().rev().zip(reversed) {
+            assert!((x - u).abs() < 1e-12 && (y - v).abs() < 1e-12);
+            assert_eq!(c, d);
+        }
+    }
+}
+
+#[test]
+fn pond_performance() {
+    for count in [8, 2, 1] {
+        let positions: Vec<_> = path_marks(POND, "square", count)
+            .into_iter()
+            .map(|m| m.0)
+            .collect();
+        let expected = match count {
+            8 => vec![
+                [0.3, 0.3],
+                [0.5, 0.3],
+                [0.7, 0.3],
+                [0.7, 0.5],
+                [0.7, 0.7],
+                [0.5, 0.7],
+                [0.3, 0.7],
+                [0.3, 0.5],
+            ],
+            2 => vec![[0.3, 0.3], [0.7, 0.7]],
+            _ => vec![[0.7, 0.7]],
+        };
+        assert_eq!(positions, expected);
+    }
+}
+#[test]
+fn path_limits_and_fade() {
+    let over = POND.replacen(
+        "まで",
+        &format!("{}まで", "から横0.5、縦0.5から横0.3、縦0.3".repeat(6)),
+        1,
+    );
+    let sixteen = over.replacen("から横0.3、縦0.3まで", "まで", 1);
+    assert_eq!(compile(&sixteen).score().unwrap().version, "0.26.0");
+    let rejected = compile(&over);
+    assert!(rejected.score().is_none());
+    assert!(
+        rejected
+            .upstream_diagnostics()
+            .iter()
+            .any(|d| d.reason.as_str() == "invalid_numeric_segment")
+    );
+    for action in [
+        "白い点を1つ並べる",
+        "白い点を8つ散らす",
+        "白い点を敷き詰める",
+        "黒い線を1本引く",
+        "黒い自由線を1本引く",
+        "白い点を1個置く",
+    ] {
+        let rejected = compile(&POND.replace("白い点を8つ並べる", action));
+        assert!(rejected.score().is_none());
+        assert!(
+            rejected
+                .downstream_diagnostics()
+                .iter()
+                .any(|d| d.reason == ScoreFieldGap::UnsupportedNumericSegment),
+            "{action}"
+        );
+    }
+    assert_eq!(
+        numeric_range::placement_phrase::clear_overlong_paths(&over, Ja).unwrap(),
+        "「池のまわり」（）に、白い点を8つ並べる。"
+    );
+    assert!(
+        compile(&POND.replacen("横0.7", "横0.3", 1))
+            .score()
+            .is_none()
+    );
+    assert!(
+        compile(&POND.replace("白い", "左から右へ薄れさせて、白い"))
+            .score()
+            .is_none()
+    );
+    assert!(
+        compile(&POND.replace("白い", "中心から外へ薄れさせて、白い"))
+            .score()
+            .is_some()
+    );
+}
+
+#[test]
+fn unquoted_paths_do_not_activate_the_new_recipe() {
+    for text in [
+        "画面の横0.2、縦0.2から横0.8、縦0.2から横0.8、縦0.4まで、白い点を4つ並べる。",
+        "Line up 5 blue thin pen empty circles radius 0.03 from horizontal 0.1, vertical 0.5 to horizontal 0.5, vertical 0.3 to horizontal 0.9, vertical 0.5.",
+    ] {
+        assert!(compile(text).score().is_none_or(|s| s.version != "0.26.0"));
     }
 }

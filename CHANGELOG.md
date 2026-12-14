@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- DDL 33 and DDL engine 81 support points, ranges and segments in placement phrases. Empty parentheses produce a diagnostic and draw as if the position were omitted. The source span of a quoted range name now excludes the quotation marks without changing its meaning or drawing. Fractional angles such as `1/2` degree now take effect. Composition laws and object placement adjustments now measure fractions and full-width numbers, so affected instructions may produce a different orientation or layout.
-
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.
@@ -1093,6 +1091,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.598 (2026-12-14 / Build 1677)
+
+- DDL 33 and DDL engine 81 support points, ranges and segments in placement phrases. Empty parentheses produce a diagnostic and draw as if the position were omitted. The source span of a quoted range name now excludes the quotation marks without changing its meaning or drawing. Fractional angles such as `1/2` degree now take effect. Composition laws and object placement adjustments now measure fractions and full-width numbers, so affected instructions may produce a different orientation or layout.
 
 ## v2.15.597 (2026-12-13 / Build 1675)
 

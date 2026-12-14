@@ -223,6 +223,16 @@ fn selected_score_preserves_primitive_group_and_anchor_owner() {
             "position_y":{"expr":"exact_decimal","value":"0.5"}
         }}]
     }).to_string()).unwrap();
+    let ranged = selected_score(
+        "｛Anchor｝ in the range horizontal 0 to 1, vertical 0 to 1/3.",
+        ResolvedInstructionLanguage::En,
+        std::slice::from_ref(&definition),
+    );
+    assert_eq!(
+        ranged.score.placement_groups[0].members[0].anchor_indices,
+        vec![0]
+    );
+    assert!(ranged.score.repetition_groups.is_empty());
     let anchor = selected_score("｛Anchor｝", ResolvedInstructionLanguage::En, &[definition]);
     assert!(anchor.score.instructions.is_empty());
     assert_eq!(anchor.score.anchors.len(), 1);
@@ -545,6 +555,20 @@ fn macro_motifs_keep_complete_body_and_share_density_resolution() {
             "schema":"inku.macro-definition.v1","namespace":"Fill","heading":"Motif","version":"1.0.0",
             "parameters":{},"components":{},"body":body
         }).to_string()).unwrap();
+        let ranged = stage(
+            "fill with ｛Motif｝ in the range horizontal 0 to 1, vertical 0 to 1/3.",
+            ResolvedInstructionLanguage::En,
+            std::slice::from_ref(&definition),
+        );
+        let plan = plan_verified_stage15(ranged.verified_effective_view(), context("square"));
+        assert!(
+            matches!(
+                &plan.fill_groups()[0].recipe,
+                PlacementRecipe::FillUniformInRegionAndClip {region,..} if matches!(region.owner,FillRegionOwner::NumericRange(_))
+            ),
+            "{:?}",
+            plan.diagnostics()
+        );
         let transformed = stage(
             "fill with ｛Motif｝.",
             ResolvedInstructionLanguage::En,

@@ -182,3 +182,16 @@ fn moves_use_the_shared_printer_and_check_the_printed_shape() {
     );
     assert_eq!(moved(["1/999999", "1/999998", "0", "1"]), None);
 }
+
+#[test]
+fn a_third_binds_and_moves_without_decimal_rounding() {
+    let text = "「月」（横1/3、縦0.5）に、赤い円を1個置く。";
+    let record = bound(text);
+    assert_eq!(state(&text.replace("1/3", "２／６"), &record), "placed");
+    let source = doc(text);
+    let moved = written(&source)[0]
+        .moved(&source, &["2/3".into(), "0.5".into()])
+        .unwrap();
+    assert_eq!(moved, text.replace("1/3", "2/3"));
+    assert_eq!(state(&moved, &record), "numbers_changed");
+}

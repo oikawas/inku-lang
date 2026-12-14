@@ -5001,6 +5001,9 @@ pub(crate) fn semantic_fade_value(fade: &crate::SemanticFade) -> Value {
 }
 
 fn semantic_decimal_value(decimal: crate::ExactDecimal) -> Value {
+    if let Some(d) = decimal.fraction_denominator() {
+        return serde_json::json!({"numerator":decimal.coefficient().to_string(),"denominator":d.to_string()});
+    }
     let mut record = BTreeMap::new();
     record.insert(
         "coefficient".to_owned(),

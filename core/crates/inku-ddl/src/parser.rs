@@ -401,7 +401,7 @@ pub(crate) fn parse_neutral_lexemes_in(
     let _memo = ParseMemoGuard::new();
     let source = document.source();
     let language = document.language();
-    let mut tokens = Vec::new();
+    let mut tokens: Vec<NeutralToken> = Vec::new();
     let mut diagnostics = Vec::new();
     let mut recognized_delivery_count = 0;
     let mut cursor = 0;
@@ -410,6 +410,27 @@ pub(crate) fn parse_neutral_lexemes_in(
     while cursor < source.len() {
         match pending
             .take()
+            .or_else(|| {
+                let previous = tokens.last()?;
+                let NeutralTokenKind::GeometryKeyword { keyword } = previous.kind else {
+                    return None;
+                };
+                if !(is_numeric_size_keyword(keyword)
+                    || matches!(keyword, GeometryKeyword::AxisX | GeometryKeyword::AxisY))
+                    || !source[previous.span.end_byte..cursor].trim().is_empty()
+                {
+                    return None;
+                }
+                let (end_byte, value) =
+                    crate::numeric_range::bare_measure(source, cursor, language)?;
+                Some(match value {
+                    Some(value) => Selection::Token {
+                        end_byte,
+                        kind: NeutralTokenKind::ExactDecimal { value },
+                    },
+                    None => Selection::Hole { end_byte },
+                })
+            })
             .or_else(|| selection_at(edition, document, cursor, language))
         {
             Some(Selection::Token { end_byte, kind }) => {
@@ -1669,7 +1690,7 @@ fn geometry_keyword_at(
         if (*keyword == GeometryKeyword::Canvas
             && axis_x_follows_context(source, end_byte, language))
             || *keyword == GeometryKeyword::Position
-            || numeric_follows_keyword(source, end_byte)
+            || numeric_follows_keyword(source, end_byte, language)
         {
             return Some((end_byte, *keyword));
         }
@@ -1717,17 +1738,25 @@ fn japanese_numeric_size_keyword_end(source: &str, start_byte: usize) -> Option<
         let end_byte = start_byte.checked_add(surface.len())?;
         (is_numeric_size_keyword(*keyword)
             && source.get(start_byte..end_byte) == Some(*surface)
-            && numeric_follows_keyword(source, end_byte))
+            && numeric_follows_keyword(source, end_byte, ResolvedInstructionLanguage::Ja))
         .then_some(end_byte)
     })
 }
 
-fn numeric_follows_keyword(source: &str, end_byte: usize) -> bool {
+fn numeric_follows_keyword(
+    source: &str,
+    end_byte: usize,
+    language: ResolvedInstructionLanguage,
+) -> bool {
     source[end_byte..]
-        .char_indices()
-        .find(|(_, character)| !character.is_whitespace())
-        .and_then(|(offset, _)| source.as_bytes().get(end_byte + offset))
-        .is_some_and(|byte| byte.is_ascii_digit() || matches!(byte, b'+' | b'-'))
+        .trim_start()
+        .chars()
+        .next()
+        .is_some_and(|c| {
+            c.is_ascii_digit()
+                || matches!(c, '+' | '-')
+                || (language == ResolvedInstructionLanguage::Ja && matches!(c, '０'..='９'))
+        })
 }
 
 fn exact_decimal_end(
@@ -2076,7 +2105,11 @@ fn has_relative_scale_head_context_uncached(
             && let Some(keyword_end) = japanese_numeric_size_keyword_end(source, cursor)
         {
             let number_start = source.len() - source[keyword_end..].trim_start().len();
-            let Some(number_end) = exact_decimal_end(source, number_start, language) else {
+            let Some(number_end) =
+                crate::numeric_range::bare_measure(source, number_start, language)
+                    .map(|v| v.0)
+                    .or_else(|| exact_decimal_end(source, number_start, language))
+            else {
                 return false;
             };
             cursor = number_end;

@@ -188,6 +188,12 @@ pub(crate) fn parse_with_locks(
     let [instruction] = semantic.ast.instructions.as_slice() else {
         return None;
     };
+    // A scene range locates a whole body. It is not a measurable object box.
+    if instruction.entity.numeric_range.is_some()
+        && matches!(&instruction.entity.head, SemanticHead::MacroInvocation(head) if head.object_aspect.is_none())
+    {
+        return None;
+    }
     let numbers = numbers_of(instruction, line, language)?;
     let written = |(start, end): (usize, usize), value: f64| {
         line.get(start..end)

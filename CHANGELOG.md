@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Scene words accept numeric ranges. Coordinates and dimensions accept fractions such as 1/3 and, in Japanese, full-width numbers. English aspect ratios require ASCII digits and colons. The new grammar and drawing results raise DDL to 36 and DDL engine to 84.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

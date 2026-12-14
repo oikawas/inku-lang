@@ -3971,6 +3971,11 @@ fn flat_use_repeat_and_vary_emits_are_consumed_without_origin_rejection() {
 fn macro_group_delivery_keeps_unsupported_emit_and_caller_stop_policy() {
     let cases = [
         (
+            complete_flat_emit_definition(),
+            "｛Pair｝ in the range horizontal 0 to 1, vertical 0 to 1/3",
+            ScoreFieldGap::UnboundMacroCallerMeaning,
+        ),
+        (
             missing_movement_definition(),
             "｛MissingMovement｝",
             ScoreFieldGap::MissingMacroEmitField {

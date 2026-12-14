@@ -692,6 +692,13 @@ mod tests {
                 "numbers_changed"
             );
             input["numbers"] = json!(["1/3", "0"]);
+            if shape == "cross" {
+                assert_eq!(
+                    run(input.clone(), true)["source"],
+                    "「題」\r\n「🌒月」（横1/3、縦0）に、円。"
+                );
+                input["numbers"] = json!(["1/0", "0"]);
+            }
             assert_eq!(run(input, true)["error"], "invalid_request");
         }
     }

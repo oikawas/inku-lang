@@ -2268,7 +2268,11 @@ fn term_key(term: &SemanticTerm) -> String {
 fn semantic_macro_parameter_value_key(value: &SemanticMacroParameterValue) -> String {
     match value {
         SemanticMacroParameterValue::ExactDecimal(value) => {
-            format!("exact_decimal:{}:{}", value.coefficient(), value.scale())
+            if let Some(d) = value.fraction_denominator() {
+                format!("exact_fraction:{}:{d}", value.coefficient())
+            } else {
+                format!("exact_decimal:{}:{}", value.coefficient(), value.scale())
+            }
         }
         SemanticMacroParameterValue::Integer(value) => format!("integer:{value}"),
         SemanticMacroParameterValue::Number(value) => {
@@ -4114,6 +4118,9 @@ fn expanded_value(value: &ExpandedMacroValue) -> Value {
     let mut record = BTreeMap::new();
     match value {
         ExpandedMacroValue::ExactDecimal(value) => {
+            if let Some(d) = value.fraction_denominator() {
+                return serde_json::json!({"kind":"exact_fraction","numerator":value.coefficient().to_string(),"denominator":d.to_string()});
+            }
             record.insert("kind".to_owned(), Value::String("exact_decimal".to_owned()));
             record.insert(
                 "coefficient".to_owned(),

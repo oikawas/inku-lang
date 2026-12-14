@@ -239,6 +239,28 @@ fn exact_decimal_declared_caller_geometry_is_consumed_once_and_numeric_place_con
         "parameters":{"r":{"type":"exact_decimal","dimension":"radius"},"y":{"type":"exact_decimal","dimension":"position_x"},"x":{"type":"exact_decimal","dimension":"position_y"}},"components":{},
         "body":[{"op":"emit","binding":null,"fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"color":{"expr":"semantic_ref","category":"color","id":"red"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"radius":{"expr":"parameter","name":"r"},"position_x":{"expr":"parameter","name":"y"},"position_y":{"expr":"parameter","name":"x"}}}]});
     let definition = MacroDefinition::from_json(&data.to_string()).unwrap();
+    for (r, x) in [("1/3", "2/6"), ("1/128", "1/3"), ("1/10", "0.50")] {
+        let via_macro = execute_locked(
+            &format!("｛Mark｝ radius {r} horizontal {x} vertical 0.5"),
+            std::slice::from_ref(&definition),
+            LIMITS,
+            ScoreErrorPolicy::Stop,
+        );
+        let direct = execute(
+            &format!("place one red circle radius {r} at horizontal {x} vertical 0.5."),
+            &[],
+            LIMITS,
+            ScoreErrorPolicy::Stop,
+        );
+        assert!(direct.score().is_some(), "{r} {x}");
+        assert_eq!(
+            via_macro.score(),
+            direct.score(),
+            "{:?} {:?}",
+            via_macro.upstream_diagnostics(),
+            via_macro.downstream_diagnostics()
+        );
+    }
     let result = execute_locked(
         "｛Mark｝ radius 0.10 horizontal 0.3 vertical 0.7",
         &[definition],

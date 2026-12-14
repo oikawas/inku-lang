@@ -2,7 +2,7 @@
 use crate::completion_record::{RecordedRange, SENTENCE_RANGE_MARK, fraction_text};
 use crate::numeric_range::{measure, number_text, numeric_range_at, placement_phrase};
 use crate::{
-    ClauseAtom, CompletionRangeRecord, ExactDecimal, ExactFraction, GeometryKeyword as Keyword,
+    ClauseAtom, CompletionRangeRecord, ExactFraction, GeometryKeyword as Keyword,
     NormalizedDdlDocument, ResolvedInstructionLanguage as Language, SourceSpan,
     parse_clause_stream,
 };
@@ -42,9 +42,7 @@ fn valid(kind: &str, values: &[ExactFraction]) -> bool {
     }
     values.iter().all(|x| x.is_at_most_one())
         && match (kind, values) {
-            ("point", [x, y]) => [x, y]
-                .iter()
-                .all(|v| ExactDecimal::from_fraction(**v).is_some()),
+            ("point", [_, _]) => true,
             ("range", [a, b, c, d]) => a.is_below(*b) && c.is_below(*d),
             ("path", v) => {
                 (6..=32).contains(&v.len())

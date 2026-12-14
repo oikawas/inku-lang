@@ -1128,6 +1128,30 @@ mod tests {
         config.definitions.push(
             MacroDefinition::from_json(&package["entries"][0]["definition"].to_string()).unwrap(),
         );
+        let ranged = "「空」（横0〜1、縦0〜1/3）に、｛若葉｝を置く。";
+        assert!(
+            crate::description_laws::parse_with_definitions(
+                ranged,
+                config.language,
+                &config.definitions
+            )
+            .is_none()
+        );
+        let boxes = ask(
+            json!({"action":"boxes","config":config,"ddl":format!("画面比1:1。\n\n「葉」\n{ranged}")}),
+        );
+        assert_eq!(
+            boxes["units"][0]["places"]["center"], "scene_word",
+            "{boxes}"
+        );
+        let mut problems = std::collections::BTreeSet::new();
+        let allowed = crate::machine::placer::allowed_placement_kinds(
+            "「空」（）に、｛若葉｝を置く。",
+            0,
+            &config,
+            &mut problems,
+        );
+        assert!(allowed.contains(&"range"), "{allowed:?} {problems:?}");
         let scene = ask(json!({
             "action": "boxes", "config": config, "ddl": "画面比1:1。\n\n「葉」\n｛若葉｝。",
         }));

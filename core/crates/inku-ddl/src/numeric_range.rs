@@ -61,6 +61,33 @@ pub fn number_text(value: f64) -> String {
     }
 }
 
+/// Read a bare measurement only after an actual geometry token. Preserve
+/// the old integer token (also used for counts) and long decimal fallback.
+pub(crate) fn bare_measure(
+    source: &str,
+    start: usize,
+    language: ResolvedInstructionLanguage,
+) -> Option<(usize, Option<crate::ExactDecimal>)> {
+    let (end, value, _) = match language {
+        ResolvedInstructionLanguage::Ja => japanese_number(source, start),
+        ResolvedInstructionLanguage::En => english_number(source, start),
+    }?;
+    let text = &source[start..end];
+    if text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let decimal = value
+        .and_then(crate::ExactDecimal::from_fraction)
+        .or_else(|| {
+            if text.is_ascii() && !text.contains('/') {
+                crate::ExactDecimal::parse(text).ok()
+            } else {
+                None
+            }
+        });
+    Some((end, decimal))
+}
+
 /// Read one complete measured value, without a unit.
 pub fn measure(text: &str, language: ResolvedInstructionLanguage) -> Option<ExactFraction> {
     let (end, value, _) = match language {

@@ -5925,19 +5925,68 @@ pub struct ColorsChosen {
 }
 
 impl ColorsChosen {
+    #[cfg(test)]
+    pub(crate) fn for_print_test(print: ColorsPrint) -> Self {
+        Self {
+            laws: vec![],
+            main_law: "D5".into(),
+            ground: None,
+            notes: vec![],
+            print,
+            expected: vec![],
+        }
+    }
+
     /// Whether a compiled Score of the printed document draws what the colors
     /// chose: the ground they chose, and each printed layer's colors and fade.
     #[must_use]
     pub fn compiled_as_chosen(&self, score: &Score) -> bool {
+        self.compiled_with_retained(score, None)
+    }
+
+    /// A rejected print leaves one original layer in place, including when
+    /// several lower copies had been proposed for that layer.
+    pub(crate) fn compiled_with_retained(
+        &self,
+        score: &Score,
+        retained: Option<(&ColorsContext, &BTreeSet<usize>)>,
+    ) -> bool {
         if self.ground.is_some_and(|ground| score.background != ground) {
             return false;
         }
         let layers = laws::layers(score);
         let first = self.print.printed.first_plan_layer();
+        let original = retained.map(|(context, _)| laws::layers(&context.score));
+        let mut next = first;
         self.expected.iter().enumerate().all(|(k, (colors, fade))| {
-            let Some(positions) = layers.get(&(first + k)) else {
+            let source = self.print.from[k];
+            if let Some((context, skipped)) = retained
+                && skipped.contains(&source)
+            {
+                if self.print.under.contains(&k) {
+                    return true;
+                }
+                let Some(before) = original.as_ref().and_then(|m| m.get(&(first + source))) else {
+                    return false;
+                };
+                let current = layers.get(&next);
+                next += 1;
+                return current.is_some_and(|after| {
+                    // A copy inserted in a previous layer can shift source indices.
+                    let fades = |s: &Score, positions: &[usize]| {
+                        positions
+                            .iter()
+                            .map(|i| s.instructions[*i].arrangement.as_ref().map(|a| a.fade))
+                            .collect::<Vec<_>>()
+                    };
+                    layer_colors(&context.score, before) == layer_colors(score, after)
+                        && fades(&context.score, before) == fades(score, after)
+                });
+            }
+            let Some(positions) = layers.get(&next) else {
                 return false;
             };
+            next += 1;
             let compiled_fade = positions
                 .iter()
                 .find_map(|position| {

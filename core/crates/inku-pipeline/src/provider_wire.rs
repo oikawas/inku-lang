@@ -38,7 +38,8 @@ const OPENAI_API_HOST: &str = "api.openai.com";
 /// sampling (COMPOSITION-PRODUCT-DESIGN section 12), and so are the laws, the
 /// colors and the three stages that read and draw a description (their
 /// prototypes' requests went as Stage 1's).
-const STAGE1_SAMPLED_ACTIONS: [&str; 8] = [
+const STAGE1_SAMPLED_ACTIONS: [&str; 9] = [
+    "place_words",
     "generate_normalized_ddl",
     "read_composition",
     "choose_laws",
@@ -2294,6 +2295,7 @@ pub fn answer_budget(tag: &str) -> Option<(&'static str, i64)> {
     use crate::prompts::LlmStage;
     let stage: LlmStage = serde_json::from_value(serde_json::Value::String(tag.to_owned())).ok()?;
     Some(match stage {
+        LlmStage::PlaceWords => ("stage1", STAGE1_ANSWER_TOKENS),
         LlmStage::CompleteVisibleDdlHoles => ("stage2", HOLE_ANSWER_TOKENS),
         LlmStage::WriteImageDdl
         | LlmStage::ReviewImageDdl

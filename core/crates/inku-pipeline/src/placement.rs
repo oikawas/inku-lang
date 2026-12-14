@@ -39,9 +39,72 @@ fn span(source: &str, s: SourceSpan) -> Value {
     json!({"start":s.start_byte,"end":s.end_byte,"utf16_start":source[..s.start_byte].encode_utf16().count(),"utf16_end":source[..s.end_byte].encode_utf16().count()})
 }
 
+pub(crate) fn references(
+    doc: &NormalizedDdlDocument,
+    phrases: &[inku_ddl::placement_record::WrittenPlacement],
+) -> std::collections::HashMap<usize, Value> {
+    let mut refs = std::collections::HashMap::new();
+    for p in phrases {
+        refs.entry(p.sentence_number)
+            .or_insert_with(|| json!({"sentence":p.sentence,"numbers":p.numbers}));
+    }
+    if let Ok(stream) = inku_ddl::parse_clause_stream(doc) {
+        for (i, c) in stream.clauses.iter().enumerate() {
+            if let std::collections::hash_map::Entry::Vacant(entry) = refs.entry(i + 1)
+                && let Some(value) = numeric_reference(doc, c.span)
+            {
+                entry.insert(value);
+            }
+        }
+    }
+    refs
+}
+
+fn numeric_reference(doc: &NormalizedDdlDocument, span: SourceSpan) -> Option<Value> {
+    let mut sentence = doc.source()[span.start_byte..span.end_byte].to_owned();
+    let n = crate::description_laws::parse_with_locks(&sentence, doc.language(), &[], Some(&[]))?;
+    for &(a, b) in n.spans.iter().rev() {
+        sentence.replace_range(a..b, "￼");
+    }
+    Some(
+        json!({"sentence":sentence,"numbers":n.values.iter().copied().map(inku_ddl::numeric_range::number_text).collect::<Vec<_>>() }),
+    )
+}
+
+fn flags(
+    current: &std::collections::HashSet<Value>,
+    state: &str,
+    r: Option<&Value>,
+) -> Vec<&'static str> {
+    let mut flags = vec![];
+    if state != "placed" {
+        return flags;
+    }
+    if let Some(r) = r {
+        if r["by"] == "law" {
+            flags.push("law_fitted");
+        }
+        if let Some(refs) = r["refs"].as_array()
+            && refs.iter().any(|item| !current.contains(item))
+        {
+            flags.push("reference_moved");
+        }
+    }
+    flags
+}
+
 fn states(input: Input) -> Option<Value> {
     let doc = input.document()?;
     let set = input.resolve(&doc);
+    let current = if set.record["placements"]
+        .as_array()?
+        .iter()
+        .any(|r| r["refs"].as_array().is_some_and(|a| !a.is_empty()))
+    {
+        references(&doc, &set.phrases).into_values().collect()
+    } else {
+        std::collections::HashSet::new()
+    };
     let spans = |s| span(doc.source(), s);
     let placements = set
         .phrases
@@ -60,7 +123,7 @@ fn states(input: Input) -> Option<Value> {
                 "index": i, "span": spans(p.span), "words_span": spans(p.words_span),
                 "number_spans": p.number_spans.iter().copied().map(spans).collect::<Vec<_>>(),
                 "kind": p.kind, "words": p.words, "numbers": p.numbers,
-                "sentence_number": p.sentence_number, "state": m.state, "flags": [],
+                "sentence_number": p.sentence_number, "state": m.state, "flags": flags(&current,m.state,m.index.map(|j|&set.record["placements"][j])),
                 "recorded": m.index.map(|j| &set.record["placements"][j]),
                 "overlay": overlay
             })

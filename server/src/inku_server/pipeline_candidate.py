@@ -469,6 +469,9 @@ class CandidateExecution:
             if next_step["kind"] == "commit":
                 context = None
                 if self.context:
+                    if action["payload"]["reason"] == "words_placed" and self.config.get("reposition") is not None:
+                        settings = self.context["host_options"]
+                        settings["derivation_metadata"]["indices"] = self._snapshot["placing"]["indices"]
                     generated = action["payload"]["reason"] in {
                         "stage1_generated", "stage1_residual_execution",
                     }

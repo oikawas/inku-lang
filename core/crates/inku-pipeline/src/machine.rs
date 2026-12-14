@@ -2,6 +2,7 @@
 
 mod description;
 mod image;
+mod placer;
 mod written;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -232,6 +233,12 @@ pub struct PipelineConfig {
     pub prompt_limits: PromptLimits,
     pub catalog_retry: RetryPolicy,
     pub stage1_retry: RetryPolicy,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement_retry: Option<RetryPolicy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement_reader: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reposition: Option<Vec<usize>>,
     pub hole_retry: RetryPolicy,
     /// Budget for the optional sketch; the catalog budget when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -288,6 +295,8 @@ pub struct ImageConfig {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DescriptionDdlConfig {
+    #[serde(default, skip_serializing_if = "PlacementMode::numeric")]
+    pub placement: PlacementMode,
     /// Show the written DDL's drawing to the model and ask once more. A host
     /// sets it when the model that writes reads images.
     pub review: bool,
@@ -300,6 +309,19 @@ pub struct DescriptionDdlConfig {
     /// only when the author chose it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kotei: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlacementMode {
+    #[default]
+    Numbers,
+    Words,
+}
+impl PlacementMode {
+    fn numeric(&self) -> bool {
+        *self == Self::Numbers
+    }
 }
 
 /// The image a work is written from: the image the host sends, by
@@ -982,6 +1004,8 @@ pub struct PipelineSnapshot {
     pub completion_ranges: Option<CompletionRangeRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement_record: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) placing: Option<placer::Pending>,
     /// The record of the layers the laws stage placed in this work's DDL
     /// (2026-10-20): a host keeps it with each saved work, brings it back with
     /// a direct DDL from that work, and gives it to "change the layout".
@@ -1454,7 +1478,7 @@ impl PipelineSnapshot {
                 || !matches!(
                     self.phase,
                     PipelinePhase::AwaitingLlm {
-                        stage: LlmStage::CompleteVisibleDdlHoles,
+                        stage: LlmStage::CompleteVisibleDdlHoles | LlmStage::PlaceWords,
                         ..
                     } | PipelinePhase::AwaitingVisibleDdlCommit { .. }
                         | PipelinePhase::AwaitingPatchApproval { .. }
@@ -1699,6 +1723,14 @@ impl PipelineSnapshot {
                 .sketch_retry
                 .unwrap_or(self.config.catalog_retry),
             LlmStage::SelectDescriptionCatalog => self.config.catalog_retry,
+            LlmStage::PlaceWords => {
+                let mut policy = self
+                    .config
+                    .placement_retry
+                    .unwrap_or(self.config.stage1_retry);
+                policy.max_attempts = policy.max_attempts.min(2);
+                policy
+            }
             LlmStage::GenerateNormalizedDdl => self.config.stage1_retry,
             LlmStage::CompleteVisibleDdlHoles => self.config.hole_retry,
             LlmStage::ReadComposition => self
@@ -1750,7 +1782,10 @@ impl PipelineSnapshot {
             hole_ids,
             elapsed_ms: DecimalU64::new(0),
         };
-        if stage != LlmStage::CompleteVisibleDdlHoles {
+        if !matches!(
+            stage,
+            LlmStage::CompleteVisibleDdlHoles | LlmStage::PlaceWords
+        ) {
             self.delivery = None;
         }
         self.issue(
@@ -1969,6 +2004,9 @@ impl PipelineConfig {
             policy.validate()?;
         }
         self.stage1_retry.validate()?;
+        if let Some(retry) = self.placement_retry {
+            retry.validate()?;
+        }
         self.hole_retry.validate()?;
         if self.definitions.len() != self.macro_summaries.len()
             || self.definitions.len() > self.prompt_limits.max_catalog_entries
@@ -3582,6 +3620,7 @@ impl PipelineSnapshot {
                 json!({"failure": failure}),
                 events,
             ),
+            LlmStage::PlaceWords => self.finish_placement(events),
             LlmStage::GenerateTitle => self.finish_title(
                 WorkTitleState::Fallback,
                 None,
@@ -4153,6 +4192,7 @@ impl PipelineSnapshot {
             inku_ddl::placement_record::update_completions(
                 &mut self.placement_record,
                 self.completion_ranges.as_ref(),
+                self.config.placement_reader.as_deref(),
             );
         }
         if settles {
@@ -4282,6 +4322,7 @@ impl PipelineSnapshot {
                     events,
                 )
             }
+            LlmStage::PlaceWords => self.placement_answer(&response, total, events),
             LlmStage::GenerateTitle => {
                 let Ok(parsed) = crate::work_title::parse_work_title_response(
                     &response,
@@ -4955,6 +4996,7 @@ fn advance_impl(
             colors: None,
             completion_ranges: None,
             placement_record: None,
+            placing: None,
             laws_layers: None,
             laws_basis: None,
             laws_move: None,
@@ -5102,6 +5144,11 @@ impl PipelineSnapshot {
                 elapsed_ms,
                 ..
             } => self.llm_response(LlmStage::GenerateSketch, response, elapsed_ms.get(), events),
+            EffectResult::WordsPlaced {
+                response,
+                elapsed_ms,
+                ..
+            } => self.llm_response(LlmStage::PlaceWords, response, elapsed_ms.get(), events),
             EffectResult::TitleGenerated {
                 response,
                 elapsed_ms,
@@ -5267,12 +5314,20 @@ impl PipelineSnapshot {
                 self.authority = authority.next_state;
                 self.document = Some(document.clone());
                 self.action = None;
+                if reason == "words_placed" {
+                    self.placement_record = self
+                        .placing
+                        .take()
+                        .ok_or(ProtocolError::InvalidState)?
+                        .record;
+                }
                 // An approved patch leaves the record its completion wrote (A3).
                 if reason == "user_approved_patch" {
                     self.completion_ranges = completion_ranges;
                     inku_ddl::placement_record::update_completions(
                         &mut self.placement_record,
                         self.completion_ranges.as_ref(),
+                        self.config.placement_reader.as_deref(),
                     );
                 }
                 // Only acknowledged visible bytes enter the actual Score compiler.
@@ -5312,7 +5367,8 @@ impl PipelineSnapshot {
                 // not mend: a completion without the image would guess them. A
                 // DDL read and drawn from a description keeps them too, as its
                 // prototype did.
-                let completing = reason != "user_approved_patch"
+                let completing = reason != "words_placed"
+                    && reason != "user_approved_patch"
                     && reason != "stage1_residual_execution"
                     && reason != "image_ddl"
                     && reason != "description_ddl";
@@ -5359,6 +5415,14 @@ impl PipelineSnapshot {
                             }),
                         );
                     }
+                    return Ok(());
+                }
+                if matches!(
+                    reason.as_str(),
+                    "direct_ddl" | "user_approved_patch" | "user_ddl_mutation"
+                ) && self.start_placement(&raw, events)?
+                {
+                    self.delivery = Some(delivery);
                     return Ok(());
                 }
                 let has_score = delivery.score.is_some();

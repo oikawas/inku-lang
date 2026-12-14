@@ -855,6 +855,12 @@ fn read(request: &Map<String, Value>) -> Check<Value> {
         if let Some(record) = context.get("placement_record") {
             inherited.insert("placement_record".into(), record.clone());
         }
+        if info["copies_composition_record"] == true
+            && let Some(d) = context.get("description_ddl")
+            && d.get("composition").is_some()
+        {
+            inherited.insert("description_ddl".into(), d.clone());
+        }
         let reads_description = info["reads_description"] == true;
         for key in ["image_ddl", "image_provenance"] {
             inherited.insert(

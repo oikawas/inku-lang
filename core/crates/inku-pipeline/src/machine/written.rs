@@ -287,7 +287,7 @@ impl PipelineSnapshot {
             .as_ref()
             .ok_or(ProtocolError::InternalInvariant)?;
         let (_, sentences) = self.thing_sentences(&candidate.source);
-        let doc = ThingDocument::new_with_locks(
+        let mut doc = ThingDocument::new_with_locks(
             &sentences,
             self.config.language,
             self.paper_units()?,
@@ -297,20 +297,55 @@ impl PipelineSnapshot {
                 self.identities.of(&self.config.definitions),
             ),
         );
+        if let Some(result) = self.compile_for_run(candidate) {
+            doc.resolved_rows(&candidate.source, &result);
+        }
         let records = measure(&mut doc.clone(), answer, true);
         Ok(thing_problems(&doc, &records, answer, self.config.language))
     }
 
-    /// A composed run's DDL after a writing or review answer: measured, the
-    /// things a little off fitted (kept when the fit compiles with no more
-    /// problems), and the cards built (kept on the same terms); the measures,
-    /// the cards and the sentences' things are recorded. Any other run's DDL
-    /// is as it was.
+    /// Preserve the previous writer when review leaves a phrase's position unchanged.
+    fn record_writing(
+        &mut self,
+        document: &VisibleDocument,
+        stage: LlmStage,
+    ) -> Result<(), ProtocolError> {
+        let doc = document.document()?;
+        let set = inku_ddl::placement_record::PlacementRecord::resolve(
+            &doc,
+            self.placement_record.as_ref(),
+            None,
+        );
+        let mut rows = vec![];
+        for (p, m) in set.phrases.iter().zip(&set.matches) {
+            if p.quotes.is_none() || p.numbers.is_empty() {
+                continue;
+            }
+            let mut row = json!({"kind":p.kind,"words":p.words,"numbers":p.numbers,"sentence":p.sentence,"by":"placer","stage":if stage==LlmStage::WriteDescriptionDdl{"write"}else{"review"}});
+            if let Some(reader) = &self.config.placement_reader {
+                row["reader"] = json!(reader);
+            }
+            if stage == LlmStage::ReviewDescriptionDdl
+                && matches!(m.state, "placed" | "words_changed")
+                && let Some(j) = m.index
+            {
+                row = set.record["placements"][j].clone();
+                row["sentence"] = json!(p.sentence);
+                row["words"] = json!(p.words);
+            }
+            rows.push(row);
+        }
+        self.placement_record = (!rows.is_empty())
+            .then(|| json!({"schema":inku_ddl::placement_record::SCHEMA,"placements":rows}));
+        Ok(())
+    }
+
     fn composed_description_document(
         &mut self,
         document: VisibleDocument,
         stage: LlmStage,
     ) -> Result<VisibleDocument, ProtocolError> {
+        self.record_writing(&document, stage)?;
         let Some(composition) = self.composed() else {
             return Ok(document);
         };
@@ -364,21 +399,34 @@ impl PipelineSnapshot {
             problem_checks.insert(source, result);
             result
         };
-        let doc = ThingDocument::new_with_locks(
-            &sentences,
-            language,
-            units,
-            &self.config.definitions,
-            crate::description_laws::locks_of_with_identities(
+        let resolved = |mut doc: ThingDocument, lines: &[ThingSentence]| {
+            let src = joined(lines);
+            ensure_compiled(&src);
+            if let Some(Some(result)) = compilations.borrow().get(&src) {
+                doc.resolved_rows(&src, result);
+            }
+            doc
+        };
+        let doc = resolved(
+            ThingDocument::new_with_locks(
+                &sentences,
+                language,
+                units,
                 &self.config.definitions,
-                self.identities.of(&self.config.definitions),
+                crate::description_laws::locks_of_with_identities(
+                    &self.config.definitions,
+                    self.identities.of(&self.config.definitions),
+                ),
             ),
+            &sentences,
         );
         let written = measure(&mut doc.clone(), &answer, false);
         let mut fitted = doc.clone();
         let fit = measure(&mut fitted, &answer, true);
         let base = problems_of(joined(&sentences));
+        let writers = fitted.writers.clone();
         let fitted = fitted.sentences();
+        let fitted_lines = fitted.clone();
         let (fit_kept, mut current) = if fitted == sentences {
             (
                 base.is_some_and(|(drawable, _)| drawable),
@@ -431,20 +479,33 @@ impl PipelineSnapshot {
             }
         }
         let after = measure(
-            &mut ThingDocument::new_with_locks(
-                &current,
-                language,
-                units,
-                &self.config.definitions,
-                crate::description_laws::locks_of_with_identities(
+            &mut resolved(
+                ThingDocument::new_with_locks(
+                    &current,
+                    language,
+                    units,
                     &self.config.definitions,
-                    self.identities.of(&self.config.definitions),
+                    crate::description_laws::locks_of_with_identities(
+                        &self.config.definitions,
+                        self.identities.of(&self.config.definitions),
+                    ),
                 ),
+                &current,
             ),
             &answer,
             false,
         );
         let source = joined(&current);
+        record_law_writers(
+            self.placement_record.as_mut(),
+            fit_kept,
+            &writers,
+            &sentences,
+            &fitted_lines,
+            &current,
+            language,
+            &self.config.definitions,
+        );
         let composition = self.composition_mut()?;
         composition.measures.push(super::CompositionMeasures {
             stage,
@@ -479,9 +540,21 @@ impl PipelineSnapshot {
         let Ok(candidate) = self.new_document(source) else {
             return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
         };
-        let Ok(check) = self.check_written(&candidate) else {
+        let Ok(mut check) = self.check_written(&candidate) else {
             return self.failure(ProviderFailure::SemanticViolation, spent_ms, events);
         };
+        if written == Written::Description {
+            for line in candidate.source.lines() {
+                if inku_ddl::numeric_range::placement_phrase::phrases(line, self.config.language)
+                    .any(|p| line[p.body.start_byte..p.body.end_byte].trim().is_empty())
+                {
+                    check.problems.push(crate::image_ddl::ImageDdlProblem {
+                        line: line.to_owned(),
+                        kind: "placement_unplaced".into(),
+                    });
+                }
+            }
+        }
         let things = self.thing_problems_of(stage, &candidate)?;
         let action = self.action.as_ref().ok_or(ProtocolError::InvalidState)?;
         let asked_again = message_names(&action.payload, "compiler_feedback");
@@ -902,5 +975,74 @@ impl PipelineSnapshot {
                 ) => ImageReviewError::Svg(error),
                 _ => ImageReviewError::Protocol(ProtocolError::SemanticViolation),
             })
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_law_writers(
+    record: Option<&mut serde_json::Value>,
+    fit_kept: bool,
+    writers: &std::collections::BTreeMap<usize, (String, u64)>,
+    sentences: &[ThingSentence],
+    fitted_lines: &[ThingSentence],
+    current: &[ThingSentence],
+    language: inku_ddl::ResolvedInstructionLanguage,
+    definitions: &[inku_ddl::MacroDefinition],
+) {
+    if fit_kept
+        && !writers.is_empty()
+        && let Some(record) = record
+    {
+        let mut slot = 0;
+        for (i, item) in sentences.iter().enumerate() {
+            for _ in inku_ddl::numeric_range::placement_phrase::phrases(&item.text, language)
+                .filter(|p| p.body.start_byte != p.body.end_byte)
+            {
+                if let Some((law, thing)) = writers.get(&i)
+                    && let Some(new) = current
+                        .iter()
+                        .find(|line| line.thing == item.thing && line.text == fitted_lines[i].text)
+                    && let Some(doc) =
+                        crate::description_laws::locked_document(&new.text, language, definitions)
+                    && let Some(p) = inku_ddl::placement_record::written(&doc).first()
+                    && let Some(row) = record["placements"].get_mut(slot)
+                {
+                    *row = json!({"kind":p.kind,"words":p.words,"numbers":p.numbers,"sentence":p.sentence,"by":"law","law":law,"thing":thing});
+                }
+                slot += 1;
+            }
+        }
+    }
+}
+
+#[test]
+fn placement_discarded_fit_never_takes_credit() {
+    let input = [ThingSentence {
+        thing: 1,
+        text: "「左」（横0.4、縦0.4）に、赤い円を1個置く。".into(),
+    }];
+    let fitted = [ThingSentence {
+        thing: 1,
+        text: input[0].text.replace("0.4", "0.381966"),
+    }];
+    let mut record =
+        json!({"placements":[{"by":"placer","stage":"write","numbers":["0.4","0.4"]}]});
+    let old = record.clone();
+    for kept in [false, true] {
+        record_law_writers(
+            Some(&mut record),
+            kept,
+            &[(0, ("B1".into(), 1))].into(),
+            &input,
+            &fitted,
+            &fitted,
+            inku_ddl::ResolvedInstructionLanguage::Ja,
+            &[],
+        );
+        if kept {
+            assert_eq!(record["placements"][0]["by"], "law");
+        } else {
+            assert_eq!(record, old);
+        }
     }
 }

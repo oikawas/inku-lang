@@ -1030,6 +1030,7 @@ NVIDIA の無料 API を試すときの所要時間も同じく運用メタデ�
     ↓ 指示書を書く（型を埋める・書く・画像から書く）：可視DDLの生成
 可視DDL（コア語彙とlockされたMacro呼出） ← 作者が直接記述・編集できる
     ↓ 共有compiler：known holeがあれば補完候補と作者承認・CAS保存
+    ↓ 対象の句があれば置き手の数字を承認なしで検査・CAS保存
     ↓ 決定的な中間フィルタとlowerer
 JSON Score
     ↓ 共有renderer
@@ -1037,6 +1038,8 @@ SVG
 ```
 
 ### 12.2 可視DDLとScore生成を分ける理由
+
+置き手は可視DDLの対象の数字だけを返す。補完と異なり作者の承認を求めず、共有coreが検査して書き込む（§12.17）。
 
 可視DDLを意味の境界にすることで、元の記述にある曖昧なニュアンスが、作者に見えない経路でScoreへ入り込むことを防ぐ。書き手はDDLを読み、意図を確認して編集できる。
 
@@ -1362,6 +1365,8 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 ### 12.6.6 画像から書く作品（画像タブ、2026-10-24）
 
+画像とカメラのVision経路は色カタログ・書く・見比べのまま位置を数字で書き、句を書かない。Androidの端末内モデルによる補助経路は記述を経て型で描く決まりに従う。
+
 実行は、記述の代わりに画像から始められる（`AuthoringInput::Image`。2026-10-24 作者の依頼「画像ファイルから、直接DDLを生成する機能」、記述タブの右隣の画像タブ）。Visionのモデルが画像を見て、compilerが読む文法で可視DDLを直接書く。写生・作品計画・構図・法則・配色の段は通らず、記述も無い。hostの設定が`image`（`ImageConfig`。欄`review`）を持つときだけ行える。書く回と見比べの回の予算は`image_retry`（無ければ型を埋める工程の予算`stage1_retry`）、画像からのカタログ選びはカタログの予算を使う。
 
 - 画像はcoreに入らない: hostが画像を縮め（coreの決まり`inku.image-input-policy.v1`: 長辺1568画素まで、JPEGの質90、4 MiBまで、JPEGかPNG）、その参照（形式・送る画素数・SHA-256・バイト数）と元の画素数を渡す（`ImageInput`）。依頼は送る画像を順に`images`で名指す。画像の無い依頼はこの欄を書かず、bytesとdigestは変わらない。promptのdigestは画像の参照を含む。
@@ -1384,7 +1389,11 @@ Gemini の `compose_description` に送る関数 schema は大きい制約だけ
 
 ### 12.6.7 読んで描く作品（記述を読み、DDLを直接書く、2026-10-25）
 
-句と、分数か全角の数を持つ文では、法則は動かした成分だけを直す。ほかの文では従来どおり位置の数を全て印字し直す。
+`description_ddl.placement` の既定は `numbers`。CLI の `--placement words` は構図の有無を問わず使える。Web にこの選択は出さない。読み、任意の構図と法則、書く、任意の見比べ・配色の送信数は同じである。型で描く送信も増やさない。`words` では書く回が位置の言葉と半角の数字を一緒に書き、見比べが画を見て両方を直せる。全文 `ddl`、文列 `sentences`、修正 `edits` に同じ決まりを当てる。別に置き手を呼ばず、一致の判定や言葉の書き直しも送信しない。
+
+構図と法則の一回の答えは命題・型・物と役・法則の記号と定めた選択値・引用に限り、座標や寸法を含めない。core は句の言葉を法則や位置に読み替えず、閉じた選択値と数字から測り、全ての文を測れない物は全体の合わせから外す。保証・実測・推定・測定不能を区別し、範囲だけから等間隔を推定して誤差ゼロにしない。句と、分数か全角の数を持つ文では、法則は動かした成分だけを直す。ほかの文では従来どおり位置の数を全て印字し直す。カードと配色の再印字で句を失わず、配色では句全体のバイトを保つ。
+
+読めない句は通常の組み立て失敗として扱い、空の括弧も同じ予算で聞き直す。問題行の除外と前の描ける候補への復帰を経て描ける文が無ければ止まる。空のまま残った句は既定で描く。見比べが失敗すれば書く回と採った合わせを残す。移動・分割・削除の対応を追い、最後に数字を変えた者を記録する。合わせた時点で `by: law` とし、見比べに渡した文から数字を変えたときだけ `review` に替える。その後の合わせは再び `law` となる。
 
 Server の `composition_form` と `composition_main_law`（主の法則。B21 を除く 18 の法則の記号、2026-11-13）は言葉で描く＋構図ありでのみ指定でき、親から自動では継がない。core の入力の欄 `composition` には `form`・`main_law` として渡す。主の法則を決めた構図の回は、本文に `composition_main_law` を足し、答えのスキーマの `main_law` をその 1 値にし、決まり 3（主の法則）と決まり 9（理由に書くこと）を差し替える。決めない時の頼む文は変わらない。答えが名指した法則でなければ 1 回だけ聞き直し、だめなら構図なしで描く。記録は `requested_main_law`。主の法則の候補は `composition_form_change` として保存し、派生の記録は `{"main_law_from", "main_law_to", "form"}`（型だけの候補は今までどおり `{"form_from", "form_to"}`）。`composition_thesis`（構図の命題。前後の空白を落として 1〜400 字、2026-11-14）も同じ条件で指定でき、親から継がず、型・主の法則と一緒には受けない（一度の推敲で変えるのは 1 つ）。core の `composition` には `thesis` として渡す。命題を決めた構図の回は、本文に `composition_thesis` を足し、決まり 1（命題）と決まり 9（理由に書くこと）を差し替える。スキーマは変えず、答えの `thesis` が決めた文と違えば聞き直さずに決めた文へ置き換え、構図の係の文を記録の `answered_thesis` に残す。記録は `requested_thesis`。書く回（と、それを含む見比べ）の system の「構図と法則」の節の後ろに「composition の thesis は作者が決めた文である。thesis が物を描かないことを言っていても、things の物は全て描く。」を足す。命題を決めない実行の頼む文は変わらない。`composition_thesis_source` は `author`（作者が書いた）か `proposed`（AI が出した）で、`proposed` の時は `composition_thesis_prompt_digest`（命題の案を出した頼む文の digest）が要る。命題の候補は `composition_form_change` として保存し、派生の記録は `{"thesis_from", "thesis_to", "thesis_source"}`（`proposed` の時は `thesis_prompt_digest` も）。`POST /api/composition/theses`（作品 id とモデル）は、共通 core（`composition_theses_json`、prompt ID `inku.description-theses-prompt.v1`）が記述・読み・今の命題から作る頼む文を、その作品の接続でそのモデルに送信し、互いに違い、今の命題とも違う 4 つの命題と、頼む文の digest を返す。core が断った答えは理由を添えて 1 回だけ聞き直す。何も描かず、保存しない。記述固定の作品は 409。選択した未保存の描画済み実行は所有者が保存でき、構図と読みの記録を保持する。同じ実行の再保存は同じ作品を返し、生成数を二重に数えない。
 
@@ -1416,6 +1425,8 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 - 構図と法則のServer・Web（2026-10-26）: runの選択肢`composition`（`off`・`on`。`POST /api/pipeline/variations`・記述のfork・`/api/paint`・`inku-cli --composition`）。描き方が`read_and_draw`で`on`のときだけ、hostは`authoring`と`generate_from_description`に`composition: {"mode": "on"}`を足す。`off`と今の流れでは欄を書かない。省くと親の作品の`host_options`を引き継ぐので、親から描く子は親の切り替えで描く。`compose_description`は描画モデル（`stage1_model`）で画像なしで送り、答えの上限は書く回と同じ16384 token（2026-11-27 に 8192 から拡大）、記録の段は`read_and_draw`。頼む文のタブは`description_composition`で、送った入力も残す。記録`description_ddl.composition`は作品の保存の文脈にそのまま入る。Webは記述タブとバッチの`次に描く条件`で、`言葉で描く`のとき`通す段`に`構図・法則・配色`の切り替えを出す（出荷時既定は `on`、`release-defaults.json`。`型で描く`では常時オン）。タブごとの既定を利用者設定に保存し、作品を開くとその作品の要求の記録に合わせる。バッチの続きの条件にも入る。進みは読みの後に「構図と法則を決めています…」（聞き直しは「構図と法則を決め直しています…」）。生成の情報の「構図と法則」の節は、状態、命題、画の型、主の法則と法則、最後の測りの状態の数、理由、物、法則が決めた目標の言葉、合わなかった組、カード、文ごとの物（折りたたみ）を示す。Serverは読んで描くの設定`description_ddl`に`colors: true`を常に書くので、構図と法則を使った実行は確定の前に配色を選ぶ（作者の選んだ「ありの中で常に行う」。切り替えは無い。構図なし・今の流れ・画像・DDLは変わらない）。親から描く子も同じ設定で描く。`choose_colors`は今の流れの配色と同じく描画モデル（`stage1_model`）で送り、記録の段と頼む文のタブは今の流れと同じ`colors`。進みは「配色の選択中…」。生成の情報の「構図と法則」の節の「配色」は、状態（使えなかった理由を含む）、主の法則と法則（今の配色と同じ記号）、地、変えた文の数と書き方、変えた文の前後（折りたたみ）を示す。
 
 ### 12.7 第二段階（補完）と決定的な構造化
+
+補完案の句は言葉も数字も承認を通す。引用内を `numeric_range_outside_words` で検査しない。補完の穴があれば補完、承認、CAS保存の後に対象を取り直し、置き手、描画の順とする。却下か案なしなら編集に戻り置き手を呼ばない。置き手の数字には承認を挟まない。
 
 補完のLLMは、保存済み可視DDLにcompilerが明示したknown holeがある場合だけ、範囲を限定したpatch候補を返す。要求は共通pipelineが自動で作り、採用には作者承認と可視DDLのCAS保存を必要とする。LLMはScoreを出力しない。Lock検証済みtyped meaningからScoreへの構造化は共有lowererが一度だけ行い、色、素材、数量、運動、配置path、回転、canvas、明示relationを保つ。
 
@@ -1726,7 +1737,7 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 
 括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
 
-**保存。** core が作る `inku.placement-record.v1` は `schema` と `placements` の列を持つ。compilerは読まず、lock・組み立ての状態・Scoreに影響しない。host は直接DDLの `authoring.placement_record` から渡し、snapshot の `placement_record` を作品の保存文脈と作品パックで往復させる。列は増やさない。
+**保存。** core が作る `inku.placement-record.v1` は `schema` と `placements` の列を持つ。compilerは読まず、lock・組み立ての状態・Scoreに影響しない。host は直接DDLの `authoring.placement_record` から渡し、snapshot の `placement_record` を作品の保存文脈と作品パックで往復させる。列は増やさない。編集と置き直しの子は親の構図と法則の答えも写す。
 
 - `kind` は `point`、`range`、`segment`。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
 - `by` は `placer`（任意の `stage` は `write`・`review`・`place`・`work_plan`）、`completion`、`author`、`composition`、`law`。`reader` は `by` が `placer` か `completion` の記録だけが持ち、読んだ提供者とモデルの名を書く。任意の `words_by` はcoreの名に限り `core`、ほかは省く。任意の `refs` は置き手が頼った図形の文と当時の数字を持つ。行番号は保存しない。
@@ -1739,7 +1750,15 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 3. 数字だけ同じなら `words_changed`。
 4. 言葉だけ同じなら `numbers_changed`。
 
-結んだ文を更新し、余った既知の記録は落とす。対応なしは `unrecorded`。数字の変更と記録なしは現状の数字で描く。印の欄は空で、`law_fitted`、`off_law`、`reference_moved`、`clamped` を予約する。`placement_rewrite`（`inku.placement-rewrite.v1`）は句番号を受け、`move` は数字だけを直し不正なら `invalid_request`、`bind` は今の組を `by: author` として `placed` に戻す。host は保存・送信・表示・操作を担い、字句と照合と座標計算を複製しない。
+結んだ文を更新し、余った既知の記録は落とす。対応なしは `unrecorded`。数字の変更と記録なしは現状の数字で描く。`placed` で法則の記録なら `law_fitted`、参照先の数字が変われば `reference_moved` を重ねる。`placement_rewrite`（`inku.placement-rewrite.v1`）は句番号を受け、`move` は数字だけを直し不正なら `invalid_request`、`bind` は今の組を `by: author` として `placed` に戻す。host は保存・送信・表示・操作を担い、字句と照合と座標計算を複製しない。
+
+法則の記録は記号 `law` と物の番号 `thing` を持つ。線のずれは両端の移動距離を短辺の単位で測った大きい方とする。カードの元の文は数字で頼み、句を含む場合は展開せず元の文を残す。配色は句をそのまま戻せない変更を採らない。派生の `copies_composition_record` は親の構図と法則の答えを写し、記述の再読を始めない。写しは保存用で、履歴では子自身の構図にも継承元にも数えない。指示書の編集と置き直しで表示の継承は止まる。置き手の文番号は題の行、画面比の宣言、空行を除き 1 から数える。参照の文が見つからない場合も `reference_moved` を付け、数字だけで結び直さない。新しい補完の `reader` は補完に使ったモデルとし、以前の書き手の欄を引き継がない。
+
+**置き手。** `inku.placement-prompt.v1` は構造化出力を使い、描画モデルと書く回の温度で送る。予算は `placement_retry`、無ければ `stage1_retry`。段は `placement`。effect `place_words` の結果は `words_placed`、出来事は `words_placed`・`placement_fallback`・`placement_skipped`。直接DDLで自動送信するのは置ける形のある `words_changed` と `unplaced` だけ。明示の置き直しは状態を問わない。対象なしなら送らない。`place_words` は紙の比、全文（対象の括弧を番号で伏せる）、原文順の対象とcoreの `allowed_placement_kinds`、確定した他の文の形 `placed` を一度に渡す。対象由来の形、記述、読み、構図と法則、Score、画を渡さない。単体は箱・中心・角度と円の半径、線・弧・自由線は端、群と単体の範囲は箱だけ。数のない文は除く。`box`・`center`・`ends` は画面の各軸に対する割合、`radius` は短辺に対する割合、`angle` は時計回りの度とし、頼む文に単位を書く。
+
+答え `placements` の `id` を過不足なく照合し、許す `kind`、`numbers` の個数・値・順・非退化を丸めの前後で検査する。場所を言わない場合だけ `unplaceable: no_place` を許す。`refs` は題を除いた1始まりの文番号で、別の確定文か先に置いた対象だけを指す。依存を結び、仮採用ごとに再度組み、対象の新しい阻害診断と全体の資源超過などを断る。取り消した答えに依るものも除き、通った答えを保ち、断った分だけ理由 `placement_feedback` 付きで予算内に一度だけ問い直す。断る理由は`kind_not_allowed`・`out_of_canvas`・`empty_range`・`same_point`・`new_diagnostic`・`schema_violation`とする。
+
+直接描画で送信失敗・不採用なら `placement_fallback` を残し、元の数字か空のまま描く。状態を保ち次回また試す。明示の置き直しで送信失敗か全滅なら理由を返し子を作らない。採用時は対象番号と前後のモデルを伴う子 `placement_change` を作る。置き手・合わせ・手動移動は対象の括弧内の変わる成分だけを書き、言葉・外側・動かない成分をバイト単位で保つ。元の版が一致したときだけCAS保存し、成功通知後に控えを更新する。
 
 ## 13. 揺らぎの設計
 
@@ -2665,7 +2684,7 @@ Line / Arcはnormal appearanceで非fill、PointはCircleとは別identityの丸
 
 正確な有理数で比べ、Scoreへ下ろすときだけ浮動小数にする。範囲・端・角度は分子と分母、点と寸法は従来の係数と桁を保つ。`1/2` と `０．５` は同じで、`1/128` も丸めず `0.0078125` として持つ。点の句の値が有限小数で書けないとき（`横1/3` など）は文法上正しいが、`unsupported_numeric_position`（blocking）を出し、その文を描かない。近い小数や既定の位置で置き換えない。
 
-新しい句の数字を作るときは二進の値に最も近い小数第6位までの値へ丸め、等距離なら末位を偶数にする。半角で小数末尾の0と余る点を除き、整数は `1`、負のゼロは `0` とする（`0.0000005` の二進近似は `0` になる）。三等分の境は `1/3` を保ち、近い点 `0.333333` から境を推測しない。英語の整数直後の点は次が数字のときだけ小数点。旧core用の `1.0.` は§12.6.4の文末の整数に限る。上の印字は句の括弧内に使う。言葉で描くときに `placement` を省いた場合（既定の `numbers`）、core が句の外で書き直す数は従来どおり整数を `1.0` の形で印字する。従来の送信バイト、意味、Scoreは引用の読みの変更、分数の角度、分数・全角の測定の変更が及ぶ場合を除き保つ。
+新しい句の数字を作るときは二進の値に最も近い小数第6位までの値へ丸め、等距離なら末位を偶数にする。半角で小数末尾の0と余る点を除き、整数は `1`、負のゼロは `0` とする（`0.0000005` の二進近似は `0` になる）。三等分の境は `1/3` を保ち、近い点 `0.333333` から境を推測しない。英語の整数直後の点は次が数字のときだけ小数点。旧core用の `1.0.` は§12.6.4の文末の整数に限る。上の印字は句の括弧内に使う。言葉で描くときに `placement` を省いた場合（既定の `numbers`）、core が句の外で書き直す数は従来どおり整数を `1.0` の形で印字する。従来の送信バイト、意味、Scoreは引用の読みの変更、分数の角度、分数・全角の測定、線と部分的に読める物の測定の変更が及ぶ場合を除き保つ。
 
 ---
 

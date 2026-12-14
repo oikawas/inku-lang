@@ -110,6 +110,9 @@ pub(crate) fn config() -> PipelineConfig {
         },
         catalog_retry: retry,
         stage1_retry: retry,
+        placement_retry: None,
+        placement_reader: None,
+        reposition: None,
         hole_retry: retry,
         sketch_retry: None,
         composition: None,
@@ -1872,12 +1875,20 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
         PipelineInput::Start {
             variation_id: "words-changed".into(),
             authoring_nonce: "words-changed-1".into(),
-            config: Box::new(config()),
+            config: Box::new(PipelineConfig {
+                placement_reader: Some("fixture:model".into()),
+                ..config()
+            }),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
                 source: completed.replace("the bottom right", "the top left"),
                 completion_ranges: Some(record.clone()),
-                placement_record: None,
+                placement_record: Some({
+                    let mut previous = inku_ddl::placement_record::from_legacy(&record);
+                    previous["placements"][0]["reader"] = json!("previous:model");
+                    previous["placements"][0]["refs"] = json!([{"sentence":"old"}]);
+                    previous
+                }),
                 laws_layers: None,
                 laws_basis: None,
                 declare_canvas: false,
@@ -1926,6 +1937,12 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
     let kept = committed.completion_ranges.as_ref().expect("a record");
     assert_eq!(kept.ranges.len(), 1);
     assert_eq!(kept.ranges[0].words, "the top left");
+    let row = &committed.placement_record.as_ref().unwrap()["placements"][0];
+    assert_eq!(row["reader"], "fixture:model");
+    assert_eq!(row["by"], "completion");
+    assert_eq!(row["words"], "the top left");
+    assert!(row.get("stage").is_none());
+    assert!(row.get("refs").is_none());
     assert_eq!(
         serde_json::to_value(kept).unwrap()["ranges"][0]["horizontal"],
         json!(["0", "1/3"])

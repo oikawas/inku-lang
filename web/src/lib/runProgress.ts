@@ -9,6 +9,7 @@ export function stageName(action: string, s: LangPack): string {
 		review_description_ddl: s.runStageReview, choose_colors: s.runStageColors,
 		choose_laws: s.runStageLaws, generate_normalized_ddl: s.runStageInterpret,
 		generate_sketch: s.runStageSketch, read_composition: s.runStageCompositionReading,
+		place_words: s.runStagePlacement,
 		complete_visible_ddl_holes: s.runStageCompletion, select_image_catalog: s.runStageImageCatalog,
 		write_image_ddl: s.runStageImageWriting, review_image_ddl: s.runStageImageReview,
 		generate_title: s.runStageTitle

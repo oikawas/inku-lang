@@ -98,7 +98,7 @@ def test_a_drawing_shows_the_stage_1_system_prompt_it_sent(author, sent):
     assert body["colors"] is None
     assert body["stages"] == ["catalog_reading", "catalog", "image_catalog", "image_ddl", "image_review",
                               "sketch", "stage1", "composition", "laws", "colors", "stage2",
-                              "reading", "description_composition", "description_ddl", "description_review", "title"]
+                              "reading", "description_composition", "description_ddl", "description_review", "title", "placement"]
 
 
 def _action(tag: str, attempt: int, system: str) -> dict:
@@ -131,6 +131,8 @@ def test_the_last_attempt_of_each_stage_is_kept_and_other_actions_are_not():
     prompts = context["system_prompts"]
     assert prompts["stage1"]["system"] == "with feedback"
     assert prompts["stage1"]["attempt"] == 2
+    record_system_prompt(context, _action("place_words", 1, "placer"))
+    assert prompts["placement"]["system"] == "placer"
     assert prompts["stage2"]["system"] == "holes"
     assert prompts["sketch"]["system"] == "sketch"
     assert prompts["composition"]["system"] == "reading"
@@ -144,7 +146,7 @@ def test_the_last_attempt_of_each_stage_is_kept_and_other_actions_are_not():
                        ("review_image_ddl", "image_review")):
         record_system_prompt(context, _action(tag, 1, stage))
         assert prompts[stage]["system"] == stage and prompts[stage]["message"] == f"{tag} message"
-    assert set(prompts) == {"catalog", "sketch", "stage1", "composition", "laws", "colors", "stage2",
+    assert set(prompts) == {"placement", "catalog", "sketch", "stage1", "composition", "laws", "colors", "stage2",
                             "image_catalog", "image_ddl", "image_review"}
     # The sketch, the reading, the laws stage and the color stage keep what
     # they were given; Stage 1 and Stage 2 as before.
@@ -203,6 +205,7 @@ def test_an_execution_from_before_the_sketch_and_the_reading_kept_stage_1_and_st
         "description_composition": None,
         "description_ddl": None,
         "description_review": None,
+        "placement": None,
         "title": None,
     }
     # Saved before the record began at all.

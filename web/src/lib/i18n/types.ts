@@ -801,6 +801,9 @@ export interface LangPack {
 	promptDescriptionCompositionSystem: string;
 	promptDescriptionDdlInput: string;
 	promptDescriptionDdlSystem: string;
+	runStagePlacement: string;
+	promptPlacementInput: string;
+	promptPlacementSystem: string;
 	promptDescriptionReviewInput: string;
 	promptDescriptionReviewSystem: string;
 	promptStage2Input: string;

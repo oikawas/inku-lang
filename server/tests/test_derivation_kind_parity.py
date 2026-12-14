@@ -41,6 +41,7 @@ RESERVED_WITHOUT_A_WEB_SENDER = {
     "external_seed_change",
     "hacho_change",
     "laws_change",
+    "placement_change",
     "render_engine_change",
     "renga_reply",
 }

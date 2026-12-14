@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-14 — Placement in words and repositioning in the CLI
+
+Added `--placement` and `reposition` to the [CLI reference](cli-reference.md) and [AI guide](cli-reference-for-ai.md).
+
 ## 2026-12-13 — Pausing and resuming Onpu on the Web
 
 [Creating Images](image-creation.md) now describes how to pause and resume Listen, and how to use the seek icons and see the current playback position in developer mode.

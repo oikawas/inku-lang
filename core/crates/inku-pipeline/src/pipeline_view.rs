@@ -94,6 +94,7 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
         .as_ref()
         .is_some_and(|delivery| delivery.score.is_some());
     let render_possible = score_present
+        && !(snapshot.config.reposition.is_some() && tag == "failed")
         && !svg_refused
         && (matches!(
             tag,

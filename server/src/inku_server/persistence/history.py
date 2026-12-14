@@ -1422,6 +1422,19 @@ class HistoryListProjector:
 
         The ancestors and their saving contexts are the ones this listing read
         already; only a shared ancestor's visibility may need one more query."""
+        nodes, edges, readable = ancestry
+        copied = kinds_with("copies_composition_record")
+
+        def is_copy(node_id) -> bool:
+            edge = edges.get(node_id)
+            return edge is not None and edge.derivation_kind in copied
+
+        # Project the listing only. Keep the saved answer intact for future edits.
+        for row, item in zip(rows, items, strict=True):
+            record = item.get("description_ddl")
+            if is_copy(row.lineage_node_id) and isinstance(record, dict) and "composition" in record:
+                item["description_ddl"] = {k: v for k, v in record.items() if k != "composition"}
+
         def own_record(item) -> bool:
             record = item.get("description_ddl")
             return isinstance(record, dict) and isinstance(record.get("composition"), dict)
@@ -1430,7 +1443,6 @@ class HistoryListProjector:
                   if row.lineage_node_id and not own_record(item)}
         if not starts:
             return
-        nodes, edges, readable = ancestry
         keeping_kinds = _composition_keeping_kinds()
         links_by_work = {(link.owner_id, link.history_id): link for link in links}
         node_of_history = {node.history_id: node for node in nodes.values() if node.history_id}
@@ -1502,7 +1514,7 @@ class HistoryListProjector:
                         metadata = value if isinstance(value, dict) else {}
                     except (TypeError, ValueError):
                         pass
-                composition = record_of(node.history_id) if current != start and node.history_id else None
+                composition = record_of(node.history_id) if current != start and node.history_id and not is_copy(current) else None
                 chain.append({"node_id": node.id, "history_id": node.history_id, "at": getattr(node, "at", None),
                               "state": node.state, "readable": readable_node(node.id),
                               "edge_readable": edge is not None and edge.id in readable,

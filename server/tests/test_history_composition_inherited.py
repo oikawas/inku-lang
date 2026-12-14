@@ -58,3 +58,24 @@ def test_a_child_that_keeps_the_ddl_shows_its_ancestors_composition(host, compos
     listed = {item["id"]: item for item in items}
     assert listed[touched["id"]]["composition_inherited"] == expected
     assert "composition_inherited" not in listed[parent["id"]]
+
+
+def test_ddl_fork_does_not_present_a_copy_as_its_own(host, composed):  # noqa: F811
+    client, service, _, _ = host
+    view = _wait(service, _start(client, composition="on")["execution_id"])
+    parent = _item(service.command("owner", view["execution_id"], {"tag": "perform"})["result"]["history_id"])
+    assert parent["description_ddl"]["composition"]
+    fork = client.post(f"/api/pipeline/history/{parent['id']}/fork", headers={"x-owner": "owner"},
+                       json={"kind": "direct_ddl", "text": parent["ddl"] + "\n赤い円を1個置く。",
+                             "options": {"save_history": True, "save_artifacts": False, "count_generation": False}})
+    assert fork.status_code == 200, fork.text
+    candidate = _wait(service, fork.json()["execution_id"])
+    child = _item(service.command("owner", candidate["execution_id"], {"tag": "perform"})["result"]["history_id"])
+    grandchild = _item(_child(child, "tool_change", child["ddl"])["id"])
+    assert child["derivation_kind"] == "ddl_edit"
+    own = (child.get("description_ddl") or {}).get("composition")
+    assert own is None
+    assert not child.get("composition_inherited")
+    assert not grandchild.get("composition_inherited")
+    saved = service.store.read_linked_history("owner", child["id"])
+    assert saved.description_ddl["composition"] == parent["description_ddl"]["composition"]

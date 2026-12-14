@@ -82,6 +82,14 @@ pub fn completion_range_states_json(input: &[u8]) -> Vec<u8> {
     let utf16 = |byte: usize| source[..byte].encode_utf16().count();
     let ranges = match_completion_ranges(&written_ranges(&compilation), &request.completion_ranges)
         .into_iter()
+        .filter(|found| {
+            inku_ddl::numeric_range::placement_phrase::at(
+                source,
+                found.range.span.start_byte,
+                compilation.document.language(),
+            )
+            .is_none()
+        })
         .map(|found| {
             let recorded = &request.completion_ranges.ranges[found.recorded];
             RangeState {
@@ -146,6 +154,13 @@ mod tests {
         )))
         .expect("JSON");
         assert_eq!(answer["schema"], COMPLETION_RANGE_STATES_SCHEMA_ID);
+        let quoted: Value = serde_json::from_slice(&completion_range_states_json(&request(
+            json!(source.replace("左上", "「左上」")),
+            record.clone(),
+        )))
+        .unwrap();
+        assert_eq!(quoted["ranges"].as_array().unwrap().len(), 1);
+        assert_eq!(quoted["ranges"][0]["state"], "numbers_changed");
         let ranges = answer["ranges"].as_array().expect("ranges");
         assert_eq!(ranges.len(), 2, "{answer}");
         for (range, words, state) in [

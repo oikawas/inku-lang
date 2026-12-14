@@ -536,6 +536,77 @@ pub fn apply_colors(
     apply_colors_with_definitions(source, plan, chosen, language, &[])
 }
 
+/// A reprinted position may round a fraction. Reuse its entire quoted
+/// spelling only at the same position in the main layer, never on copies.
+fn keep_placement(
+    line: &str,
+    printed: &mut String,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+) -> Option<()> {
+    use crate::description_laws::{PlaceKind, locks_of, parse_with_locks};
+    let phrase = inku_ddl::numeric_range::placement_phrase::phrases(line, language).next()?;
+    let read =
+        |s: &str| parse_with_locks(s, language, definitions, locks_of(definitions).as_deref());
+    let original = read(line)?;
+    let numbers = read(printed)?;
+    if original.kind != numbers.kind
+        || original
+            .values
+            .iter()
+            .zip(&numbers.values)
+            .any(|(x, y)| (x - y).abs() > 0.000001)
+    {
+        return None;
+    }
+    let (prefix, suffix) = match (language, numbers.kind) {
+        (ResolvedInstructionLanguage::Ja, PlaceKind::Point) => ("画面の横", "の位置"),
+        (ResolvedInstructionLanguage::Ja, PlaceKind::Range) => ("画面の横", "の範囲"),
+        (ResolvedInstructionLanguage::Ja, PlaceKind::Segment) => ("画面の横", "まで"),
+        (ResolvedInstructionLanguage::En, PlaceKind::Segment) => ("from horizontal ", ""),
+        (ResolvedInstructionLanguage::En, _) => ("horizontal ", ""),
+    };
+    let start = numbers.spans.first()?.0.checked_sub(prefix.len())?;
+    let end = numbers.spans.last()?.1 + suffix.len();
+    let region = printed.get(start..end)?;
+    if !region.starts_with(prefix) || !region.ends_with(suffix) {
+        return None;
+    }
+    let mut candidate = printed.clone();
+    let text = &line[phrase.span.start_byte..phrase.span.end_byte];
+    let replacement = match (language, numbers.kind) {
+        (ResolvedInstructionLanguage::Ja, PlaceKind::Segment)
+            if !printed[end..].starts_with('に') =>
+        {
+            format!("{text}に")
+        }
+        (ResolvedInstructionLanguage::En, PlaceKind::Segment) => format!("on {text}"),
+        _ => text.to_owned(),
+    };
+    let start = if language == ResolvedInstructionLanguage::En
+        && printed[..start].ends_with("in the range ")
+    {
+        start - "the range ".len()
+    } else {
+        start
+    };
+    candidate.replace_range(start..end, &replacement);
+    let doc = crate::description_laws::locked_document(&candidate, language, definitions)?;
+    let restored = inku_ddl::placement_record::written(&doc);
+    let [p] = restored.as_slice() else {
+        return None;
+    };
+    let parsed = read(&candidate)?;
+    if candidate.get(p.span.start_byte..p.span.end_byte) != Some(text)
+        || parsed.kind != original.kind
+        || parsed.values != original.values
+    {
+        return None;
+    }
+    *printed = candidate;
+    Some(())
+}
+
 pub fn apply_colors_with_definitions(
     source: &str,
     plan: &DescribedPlan,
@@ -598,7 +669,7 @@ pub fn apply_colors_with_definitions(
             })
             .filter(|_| color_only)
             .and_then(|color| recolored_line_with_definitions(line, color, language, definitions));
-        let (how, lines) = match recolored {
+        let (how, mut lines) = match recolored {
             Some(text) => (ColorsChangeHow::ColorWord, vec![text]),
             None => (
                 ColorsChangeHow::Printed,
@@ -607,6 +678,35 @@ pub fn apply_colors_with_definitions(
                     .collect(),
             ),
         };
+        if matches!(how, ColorsChangeHow::Printed)
+            && inku_ddl::numeric_range::placement_phrase::phrases(line, language)
+                .next()
+                .is_some()
+            && lines
+                .last_mut()
+                .and_then(|s| keep_placement(line, s, language, definitions))
+                .is_none()
+        {
+            out.push(line.to_owned());
+            continue;
+        }
+        // A printed layer can reorder the position or split it into several layers.
+        // Keep the source line if the original phrase cannot be carried over exactly.
+        if inku_ddl::numeric_range::placement_phrase::phrases(line, language).any(|p| {
+            let text = &line[p.span.start_byte..p.span.end_byte];
+            lines
+                .iter()
+                .map(|s| {
+                    inku_ddl::numeric_range::placement_phrase::phrases(s, language)
+                        .filter(|q| &s[q.span.start_byte..q.span.end_byte] == text)
+                        .count()
+                })
+                .sum::<usize>()
+                != 1
+        }) {
+            out.push(line.to_owned());
+            continue;
+        }
         changes.push(ColorsChange {
             line: Some(number),
             how,
@@ -791,5 +891,87 @@ mod tests {
             background_sentence(Color::Black, En),
             "Fill the background with black."
         );
+    }
+
+    #[test]
+    fn placement_survives_printing_a_new_color() {
+        let original = "「月」（横1/2、縦０．４）に、直径0.3の赤い円を1個置く。";
+        let mut printed = "画面の横0.5、縦0.4の位置に、直径0.3の青の円を1個置く。".to_string();
+        super::keep_placement(original, &mut printed, Ja, &[]).unwrap();
+        assert_eq!(printed, original.replace("赤い", "青の"));
+    }
+
+    #[test]
+    fn placement_segments_keep_their_connectors() {
+        for (lang, line, printed) in [
+            (
+                Ja,
+                "「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に、半径0.03の赤の円を5個並べる。",
+                "画面の横0.1、縦0.1から横0.9、縦0.9まで、半径0.03の青の円を5個並べる。",
+            ),
+            (
+                En,
+                r#"arrange five red circles with radius 0.03 on "diagonal" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9)."#,
+                "arrange five blue circles with radius 0.03 from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9.",
+            ),
+        ] {
+            let mut result = printed.to_owned();
+            assert!(
+                super::keep_placement(line, &mut result, lang, &[]).is_some(),
+                "{line}"
+            );
+            assert_eq!(result, line.replace("赤", "青").replace("red", "blue"));
+        }
+    }
+
+    #[test]
+    fn placement_print_recompiles_the_phrase_or_keeps_just_that_line() {
+        for (lang, line) in [
+            (
+                Ja,
+                "「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に、半径0.03の赤の円を5個並べる。",
+            ),
+            (
+                En,
+                r#"arrange five red circles with radius 0.03 on "diagonal" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9)."#,
+            ),
+            (
+                Ja,
+                "「影」（横0.1〜0.3、縦0.1〜0.3）に、直径0.02の紫の点を20個散らす。",
+            ),
+            (
+                En,
+                r#"scatter ten small orange circles in "shade" (horizontal 0.2 to 0.8, vertical 0.2 to 0.8)."#,
+            ),
+        ] {
+            let src = format!("{line}\n{line}");
+            let mut plan = plan_of(&src, lang).unwrap_or_else(|| panic!("{line}"));
+            plan.rewritable.fill(false);
+            let mut printed = plan.printed.clone();
+            for layer in &mut printed.plan.layers {
+                layer
+                    .attributes
+                    .insert(super::WorkPlanSlot::Color, "blue".into());
+            }
+            let mut chosen = super::ColorsChosen::for_print_test(crate::colors::ColorsPrint {
+                printed,
+                from: vec![0, 1],
+                under: Default::default(),
+                changed: [0, 1].into(),
+            });
+            let (result, changes) = super::apply_colors(&src, &plan, &chosen, lang);
+            let p = inku_ddl::numeric_range::placement_phrase::phrases(line, lang)
+                .next()
+                .unwrap();
+            let text = &line[p.span.start_byte..p.span.end_byte];
+            assert_eq!(changes.len(), 2, "{result}");
+            assert_eq!(result.matches(text).count(), 2);
+            let doc = crate::description_laws::locked_document(&result, lang, &[]).unwrap();
+            assert_eq!(inku_ddl::placement_record::written(&doc).len(), 2);
+            chosen.print.printed.numeric[0] = None;
+            let (mixed, changes) = super::apply_colors(&src, &plan, &chosen, lang);
+            assert_eq!(changes.len(), 1, "{mixed}");
+            assert_eq!(mixed.lines().next(), Some(line));
+        }
     }
 }

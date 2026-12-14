@@ -1,5 +1,9 @@
 # マニュアル改訂履歴
 
+## 2026-12-14 — CLI の言葉による位置と置き直し
+
+[CLI](cli-reference.md) と [AI 用の手引き](cli-reference-for-ai.md) に `--placement` と `reposition` を追加しました。
+
 ## 2026-12-13 — Web の音譜を一時停止・再開
 
 [画像の作成方法](image-creation.md)に、Web の「聴く」での一時停止と再開、開発者モードの移動の印と再生位置の表示を追記しました。

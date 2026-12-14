@@ -1,5 +1,11 @@
 # inku-cli Reference
 
+## Writing positions in words
+
+`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates during writing and review. The default is `numbers`. Drawing after editing the quoted words asks for that position again.
+
+`inku-cli reposition WORK_ID --index 0 --index 2` hides the coordinates of the first and third phrases and saves the new placement as a child. Indices start at zero. Omit `--index` to select all eligible phrases. Use `--model` to choose the placer. A failed request or a wholly rejected answer creates no child.
+
 ## Exporting Onpu
 
 `inku-cli onpu --work <work-id> --out onpu.json` saves the Server's Onpu JSON bytes for a saved work. HTTP 404 means the work is unavailable, 422 means it cannot make an Onpu, and 429 means the Server is busy. On 429 the command reports `Retry-After` and exits.

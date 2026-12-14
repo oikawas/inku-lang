@@ -90,6 +90,7 @@ export type PipelineView = {
 };
 
 export type PipelineOptions = {
+    placement_draft?:string;
 	imported_plugins?: ImportedPlugin[];
 	/** How a description is drawn; left out, a fork takes its parent's. */
 	route?: DrawRoute;
@@ -251,6 +252,10 @@ export class PipelineApi {
 			canvas_format_id: options.canvas_aspect,
 			options,
 		}, signal);
+	}
+
+	reposition(historyId: string, source: string, indices: number[], stage1_model?: string, placement_draft?: string) {
+		return this.request<PipelineView>(`/history/${encodeURIComponent(historyId)}/reposition`, { interactive:true, source, indices, stage1_model, placement_draft });
 	}
 
 	forkHistory(historyId: string, kind: VariationKind, text: string, options: PipelineOptions, signal?: AbortSignal) {

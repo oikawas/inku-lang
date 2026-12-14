@@ -72,6 +72,13 @@ def _key_material() -> str:
     return material
 
 
+def sign_placement(owner: str, body: str) -> str:
+    """Authenticate an editor record across restarts without retaining it."""
+    import hmac
+    key = hmac.digest(_key_material().encode(), b"inku.placement-draft.v1", "sha256")
+    return hmac.digest(key, owner.encode() + b"\0" + body.encode(), "sha256").hex()
+
+
 def _fernet() -> Fernet:
     return _fernet_for(_key_material())
 

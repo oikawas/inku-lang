@@ -1,3 +1,4 @@
+import {placementChanged,placementField,type PlacementTags} from './placement-tags';
 import { Compartment, EditorSelection, EditorState, Facet, StateField, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { Decoration, EditorView, drawSelection, hoverTooltip, keymap, lineNumbers, placeholder, type DecorationSet } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands';
@@ -26,7 +27,7 @@ export function samePluginCalls(a: readonly PluginCall[] | undefined, b: readonl
 function syntaxFor(state: EditorState): { tokens: Token[]; decorations: DecorationSet } {
 	let from = 0;
 	const source = state.doc.toString(), answer = state.facet(pluginCalls);
-	const tokens = annotate(source, answer.source === source ? answer.calls : [], true).map((part) => {
+	const tokens = annotate(source, answer.source === source ? answer.calls : [], true,state.field(placementField,false)?.rows.filter(p=>p.quoted).map(p=>p.words_span)).map((part) => {
 		const token = { from, to: from + part.text.length, part };
 		from = token.to;
 		return token;
@@ -46,7 +47,7 @@ export const ddlSyntax = StateField.define<{ tokens: Token[]; decorations: Decor
 			return { decorations: previous.decorations.map(tr.changes),
 				tokens: previous.tokens.map((token) => ({ ...token, from: tr.changes.mapPos(token.from, -1), to: tr.changes.mapPos(token.to) })) };
 		}
-		return tr.docChanged || tr.reconfigured || tr.startState.field(rangeEditorState).composing ? syntaxFor(tr.state) : previous;
+		return tr.docChanged || tr.effects.some(e=>e.is(placementChanged)) || tr.reconfigured || tr.startState.field(rangeEditorState).composing ? syntaxFor(tr.state) : previous;
 	},
 	provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
 });
@@ -55,7 +56,7 @@ const protectReadOnly = EditorState.transactionFilter.of((tr) => tr.startState.r
 
 export function ddlEditorModel(ranges: readonly CompositionRange[], disabled = false, composing: () => boolean = () => false, answer: { source: string; calls: readonly PluginCall[] } = { source: '', calls: [] }): Extension {
 	return [EditorState.lineSeparator.of('\n'), EditorState.readOnly.of(disabled), numericRangeEditing(ranges, composing),
-		pluginCalls.of(answer), ddlSyntax, protectReadOnly];
+		pluginCalls.of(answer), placementField, ddlSyntax, protectReadOnly];
 }
 
 export function replaceDdlValue(state: EditorState, value: string): Transaction | null {
@@ -137,6 +138,8 @@ export function ddlCompletions(options: () => CompletionOptions): CompletionSour
 }
 
 export type DdlEditorOptions = CompletionOptions & {
+	placement?: PlacementTags;
+	onPlacement?: (index:number,select:boolean)=>void;
 	completionSource?: string;
 	completionStates?: readonly CompletionRangeState[];
 	completionLabels?: CompletionRangeLabels;
@@ -286,6 +289,8 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 		autocompletion({ override: [ddlCompletions(() => options)] }),
 		EditorView.domEventHandlers({
 			mousedown(event, editor) {
+				const hit=event.target instanceof Element?event.target.closest<HTMLElement>('[data-placement]'):null;
+				if(hit) options.onPlacement?.(Number(hit.dataset.placement),true);
 				const label = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ddl-range]') : null;
 				if (!label || options.disabled) return false;
 				const tr = openRangeAt(editor.state, Number(label.dataset.ddlRange));
@@ -293,6 +298,8 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 				event.preventDefault(); editor.dispatch(tr); editor.focus(); return true;
 			},
 			mousemove(event, editor) {
+				const hit=event.target instanceof Element?event.target.closest<HTMLElement>('[data-placement]'):null;
+				options.onPlacement?.(hit?Number(hit.dataset.placement):-1,false);
 				const label = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ddl-range]') : null;
 				const start = label ? Number(label.dataset.ddlRange) : null;
 				if (editor.state.field(rangeEditorState).hover !== start) editor.dispatch({ effects: hoveredRange.of(start) });
@@ -303,6 +310,7 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 				}
 			},
 			mouseleave(_event, editor) {
+                options.onPlacement?.(-1,false);
 				if (editor.state.field(rangeEditorState).hover !== null) editor.dispatch({ effects: hoveredRange.of(null) });
 				if (hoverLine !== null) { hoverLine = null; options.onLineHover?.(null); }
 			},
@@ -348,6 +356,8 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 			options = next;
 			if (view && (previous.disabled !== next.disabled || !samePluginCalls(previous.pluginCalls, next.pluginCalls) || ((previous.pluginCalls?.length || next.pluginCalls?.length) && previous.pluginCallSource !== next.pluginCallSource) || previous.ranges !== next.ranges
 				|| previous.label !== next.label || previous.placeholder !== next.placeholder || previous.lineNumbers !== next.lineNumbers)) view.dispatch({ effects: configuration.reconfigure(configurable()) });
+			if(view && next.placement && previous.placement!==next.placement)
+				view.dispatch({effects:placementChanged.of(next.placement)});
 			if (view && next.completionLabels && (previous.completionSource !== next.completionSource || previous.completionStates !== next.completionStates || previous.completionLabels !== next.completionLabels)) {
 				view.dispatch({ effects: completionRangeTagsChanged.of({ source: next.completionSource ?? '', ranges: next.completionStates ?? [], labels: next.completionLabels }) });
 			}

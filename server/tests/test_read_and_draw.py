@@ -747,3 +747,39 @@ def test_the_composition_is_sent_with_the_limit_and_recorded_as_read_and_draw(ho
     assert "compose_description" in provider_wire.READ_AND_DRAW_EFFECTS
     assert "compose_description" in sign_in("auth_constants")["effects"]
     assert "compose_description" not in provider_wire.IMAGE_EFFECTS
+
+
+def test_author_placement_refit_uses_saved_answer_without_sending(host, composed, monkeypatch):
+    client, service, _, sent = host
+    line = WOMAN.replace("画面の横0.4、縦0.4の位置", "「妹」（横0.4、縦0.4）")
+    fitted = line.replace("0.4", "0.381966")
+    monkeypatch.setitem(ANSWERS, "write_description_ddl", ("description_ddl_written", _sentences(line)))
+    monkeypatch.setitem(ANSWERS, "review_description_ddl", ("description_ddl_reviewed", _sentences(fitted)))
+    view = _wait(service, _start(client, composition="on", placement="words")["execution_id"])
+    result = service.command("owner", view["execution_id"], {"tag": "perform"})["result"]
+    sent.clear()
+    headers = {"x-owner": "owner"}
+    source = result["ddl"]
+    assert fitted in source
+    body = {"history_id": result["history_id"], "source": source.replace(fitted, fitted.replace("0.381966", "0.7"))}
+    states = client.post("/api/pipeline/placement-states", headers=headers, json=body).json()
+    assert states["placements"][0]["flags"] == ["off_law"]
+    for sentence, count in [("「右」（）に、赤い円を1個置く。", 1), ("「右」（）に、。", 0)]:
+        pending = client.post("/api/pipeline/placement-states", headers=headers, json={**body, "source": sentence}).json()
+        assert pending["pending"] == count
+    answer = client.post("/api/pipeline/placement-rewrite", headers=headers, json={**body, "operation": "refit"}).json()
+    assert answer["source"] == source
+    assert answer["placement_record"]["placements"][0]["by"] == "law"
+    draft = answer["placement_draft"]
+    bound = client.post("/api/pipeline/placement-rewrite", headers=headers, json={
+        **body, "source": source, "operation": "bind", "index": 0, "placement_draft": draft,
+    }).json()
+    child = client.post(f"/api/pipeline/history/{result['history_id']}/fork", headers=headers, json={
+        "kind": "direct_ddl", "text": source, "options": {"save_history": True, "save_artifacts": False,
+        "count_generation": False, "placement_draft": bound["placement_draft"]},
+    })
+    assert child.status_code == 200, child.text[:300]
+    run = _wait(service, child.json()["execution_id"])
+    saved = service.command("owner", run["execution_id"], {"tag": "perform"})["result"]
+    assert service.store.read_linked_history("owner", saved["history_id"]).placement_record["placements"][0]["by"] == "author"
+    assert not sent

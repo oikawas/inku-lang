@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type {Placements} from '$lib/features/ddl-editor/placements.svelte';
 	import { tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import WorkThesisLine from '$lib/features/composition-record/WorkThesisLine.svelte';
@@ -61,7 +62,8 @@
 		libraryFocusRequest?: number;
 		viewMode?: '2d' | '3d';
 		result: PaintResult | null;
-		rangePreview?: RangePreview | null;
+		placements?: Placements;
+        rangePreview?: RangePreview | null;
 		/** The thing pointed at: its frame on the drawing, the point reports, and its words in the caption (step 1c). */
 		thingFrame?: ThingFrame | null;
 		onPointCanvas?: ((point: { x: number; y: number } | null) => void) | null;
@@ -216,7 +218,7 @@
 		outputTab = $bindable('canvas'),
 		viewMode = $bindable('2d'),
 		result,
-		rangePreview = null,
+		placements, rangePreview = null,
 		thingFrame = null,
 		onPointCanvas = null,
 		captionQuote = null,
@@ -850,7 +852,7 @@
 	{#snippet workActions()}
 		{#if currentHistoryId}
 			<div class="canvas-work-actions">
-				<WorkActionMenu
+				<WorkActionMenu {placements}
 					node={directActionNode}
 					{isJapanese}
 					variant="header"
@@ -911,7 +913,7 @@
 					...savedWorkExportActions
 				} : null}
 				{result}
-				{rangePreview}
+				{rangePreview} {placements}
 				{thingFrame}
 				{onPointCanvas}
 				{captionHighlight}

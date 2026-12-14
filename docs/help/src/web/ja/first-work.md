@@ -16,3 +16,9 @@
 
 > **ヒント**
 > 作品を出したまま{{ui:web:submitBtn}}を押すと、その作品の子として描く。新しい作品を描くときは、先に{{ui:web:clearInputBtn}}を押す。
+
+### 位置を直す
+
+指示書の点線の下線を押すと数字が開く。{{ui:web:ddlCompletionWordsTag}}と{{ui:web:placementEmpty}}の句だけを描くときに置く。{{ui:web:placementShow}}を点け、十字・枠・線を掴んで動かす。破線は控え、実線は今の位置を示す。
+
+{{ui:web:placementMoved}}の札を押して{{ui:web:placementBind}}を押すと今の言葉と数字を結ぶ。{{ui:web:placementOff}}には{{ui:web:placementFit}}で送信せずに戻せる。札のない句は言葉か印を押して推敲を開く。全句の操作もここにある。{{ui:web:placementAgain}}は選んだ句か全ての句をモデルが読み直して子の作品を作る。

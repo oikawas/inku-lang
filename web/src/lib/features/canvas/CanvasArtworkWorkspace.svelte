@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type {Placements} from '$lib/features/ddl-editor/placements.svelte';
+    import PlacementOverlay from './PlacementOverlay.svelte';
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { placeholderMotifTransform } from '$lib/canvas-placeholder';
@@ -24,7 +26,8 @@
 		artworkContent?: Snippet;
 		zoomControls?: Pick<CanvasViewport, 'zoom' | 'setZoom' | 'fit'>;
 		result: PaintResult | null;
-		rangePreview?: RangePreview | null;
+		placements?: Placements;
+        rangePreview?: RangePreview | null;
 		/** The box of the thing pointed at, with its label (step 1c). */
 		thingFrame?: ThingFrame | null;
 		/** Reports the point under the pointer as fractions of the paper, or null when it leaves. */
@@ -86,7 +89,7 @@
 		artworkContent,
 		zoomControls,
 		result,
-		rangePreview = null,
+		placements, rangePreview = null,
 		thingFrame = null,
 		onPointCanvas = null,
 		captionHighlight = null,
@@ -208,7 +211,8 @@
 						{#if result}
 							{#if artworkUrl}
 								<img class="canvas-art" src={artworkUrl} alt="" />
-								{#if rangePreview}
+								{#if placements?.show}<PlacementOverlay {placements} zoom={viewport.actualZoom}/>{/if}
+                                {#if rangePreview}
 									<div class="ddl-range-frame" class:invalid={rangePreview.invalid} aria-hidden="true"
 										style="left: {rangePreview.bounds[0] * 100}%; top: {rangePreview.bounds[1] * 100}%; width: {(rangePreview.bounds[2] - rangePreview.bounds[0]) * 100}%; height: {(rangePreview.bounds[3] - rangePreview.bounds[1]) * 100}%;"></div>
 								{/if}
@@ -485,6 +489,9 @@
 				{/if}
 </div>
 			<div class="zoom-controls">
+				{#if placements && placements.rows.some(p=>p.quoted)}
+					<button class="placement-toggle" style="width:auto;padding:0 6px" aria-pressed={placements.show} onclick={()=>{if(placements) placements.show=!placements.show;}}>{t().placementShow}</button>
+				{/if}
 				<Tooltip text={t().tooltipCanvasZoomOut}>
 					<button onclick={() => activeZoom.setZoom(activeZoom.zoom - 0.25)}>−</button>
 				</Tooltip>

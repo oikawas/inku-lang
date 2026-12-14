@@ -16,3 +16,9 @@ While it paints, the progress shows. When it is done, the work appears in the {{
 
 > **Tip**
 > Pressing {{ui:web:submitBtn}} while a work is shown paints a child of that work. To start a new work, press {{ui:web:clearInputBtn}} first.
+
+### Adjust placement
+
+Click underlined words to open their numbers. Drawing places only phrases marked {{ui:web:ddlCompletionWordsTag}} or {{ui:web:placementEmpty}}. Turn on {{ui:web:placementShow}} and drag a cross, frame or line. Dashed marks show recorded positions and solid marks show current positions.
+
+Click {{ui:web:placementMoved}} and then {{ui:web:placementBind}} to keep its current words and numbers together. For {{ui:web:placementOff}}, press {{ui:web:placementFit}} to restore the target without contacting a model. For an untagged phrase, click its words or mark and open Refine. The same menu offers actions for all phrases. {{ui:web:placementAgain}} asks the model to place one or all phrases again and creates a child work.

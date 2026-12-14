@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-14 — Placement phrases on the Web
+
+Added placement labels, marks and repositioning to [Creating Images](image-creation.md).
+
 ## 2026-12-14 — Placement in words and repositioning in the CLI
 
 Added `--placement` and `reposition` to the [CLI reference](cli-reference.md) and [AI guide](cli-reference-for-ai.md).

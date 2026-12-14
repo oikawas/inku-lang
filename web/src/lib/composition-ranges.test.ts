@@ -80,6 +80,8 @@ function runeModule(path: string, mode: 'client' | 'server'): string {
 
 test('the actual viewer SSR uses the common editor and keeps its full-source draw guards', async () => {
 	const aliases: Record<string, string> = {
+		'$lib/features/ddl-editor/placements.svelte': runeModule('./features/ddl-editor/placements.svelte.ts','server'),
+		'$lib/features/ddl-editor/placement-states':new URL('./features/ddl-editor/placement-states.ts',import.meta.url).href,
 		'$lib/composition-ranges': new URL('./composition-ranges.ts', import.meta.url).href,
 		'$lib/ddl-source': new URL('./ddl-source.ts', import.meta.url).href,
 		'$lib/instructionLang': new URL('./instructionLang.ts', import.meta.url).href,
@@ -104,6 +106,8 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 	aliases['./InkuIcon.svelte'] = component('./components/InkuIcon.svelte');
 	aliases['./Tooltip.svelte'] = component('./components/Tooltip.svelte');
 	aliases['./SaijikiInline.svelte'] = component('./components/SaijikiInline.svelte');
+	aliases['./RunStatus.svelte'] = dataModule('export default function RunStatus() {}');
+	for(const name of ['features/pipeline/api','features/pipeline/controller','apiError']) aliases['$lib/'+name]=new URL('./'+name+'.ts',import.meta.url).href;
 	aliases['./DdlEditor.svelte'] = component('./components/DdlEditor.svelte');
 	const Viewer = (await import(component('./components/DdlViewer.svelte'))).default;
 	const ddl = '  紙。\r\n右下（横2/3〜1、縦2/3〜1）に、赤い円。  ';

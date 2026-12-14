@@ -1,5 +1,9 @@
 # マニュアル改訂履歴
 
+## 2026-12-14 — Web の位置の句
+
+[画像の作成方法](image-creation.md) に、位置の札、絵の上の印と置き直しの操作を追加しました。
+
 ## 2026-12-14 — CLI の言葉による位置と置き直し
 
 [CLI](cli-reference.md) と [AI 用の手引き](cli-reference-for-ai.md) に `--placement` と `reposition` を追加しました。

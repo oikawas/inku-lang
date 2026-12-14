@@ -35,7 +35,7 @@ fn body(kind: &str, n: &[String], ja: bool) -> String {
     }
 }
 
-fn allowed_placement_kinds(
+pub(crate) fn allowed_placement_kinds(
     line: &str,
     c: &PipelineConfig,
     problems: &mut BTreeSet<String>,

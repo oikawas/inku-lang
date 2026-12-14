@@ -305,6 +305,16 @@ A work whose instructions (DDL) were edited follows its DDL, not its description
 - A work painted from an image (§15) also follows its DDL, not a description, and is held in the same way.
 - The history strip shows a lock mark, and a lineage card shows `Held (DDL edited)`.
 
+### Check placement phrases
+
+A dotted underline marks placement words. Click the words to expand their numbers. When you draw, the model places only phrases marked **Words edited** or **not placed yet**. The count appears below the editor.
+
+Turn on **Show placements** to see crosses for points, frames for ranges and lines for two endpoints. Drag a mark to change the numbers. For **moved from the words**, a dashed mark shows the recorded position and a solid mark shows the current one. Draw from the instructions to update the picture.
+
+- Click **moved from the words** and choose **Bind again** to accept its current words and numbers. Drawing and saving keeps the pair in the child work.
+- For an untagged phrase, click its words or mark and open Refine. This menu also offers actions for all phrases. Check the model and progress or stop a run here. **Reposition** asks the model to read the selected phrase or all phrases again and creates a child work. **reference moved** never triggers this automatically.
+- **fitted by a law** marks a position set by a law. When **off the law** appears, **Refit to the law** restores the target without sending a request to the model. This action is hidden when the saved composition cannot identify the object.
+
 ## 7. Choose Model, Color Catalog, Sketch, Stroke Limit, and Canvas
 
 `Conditions for the next work` on the Describe tab apply to the next painting. The input tabs are `Describe`, `Image`, and `Batch`. Batch shows the same kind of choices as its own `Drawing conditions for the next batch`. See §15 for the Image tab's conditions. Describe, Image, the description batch and the picture folder each keep their own conditions. Where they start, and what `New` returns to, is set under `Settings` → `Drawing defaults` (§18). What you choose here is the input tab's current choice and is not saved as a setting.

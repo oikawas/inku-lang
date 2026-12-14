@@ -271,12 +271,16 @@ class CompletionRangeStatesBody(BaseModel):
 
 
 class RepositionBody(BaseModel):
+    interactive: bool = Field(default=False, description="Return the execution for progress, perform and cancel commands.")
+    source: str | None = Field(default=None, max_length=100_000, description="Edited instructions to place on the child.")
+    placement_draft: str | None = Field(default=None, max_length=4_000_000, description="The caller's temporary placement record.")
     model_config = ConfigDict(extra="forbid", strict=True)
     indices: list[int] = Field(default_factory=list, max_length=10000, description="Zero-based phrase indices, empty for all.")
     stage1_model: str | None = Field(default=None, description="Model to place the selected phrases.")
 
 
 class PlacementStatesBody(BaseModel):
+    placement_draft: str | None = Field(default=None, max_length=4_000_000, description="Record returned by an earlier rewrite.")
     model_config = ConfigDict(extra="forbid")
     source: str = Field(max_length=100_000, description="The current instructions, before saving.")
     history_id: str | None = Field(default=None, description="A saved work owned by the caller.")
@@ -290,8 +294,9 @@ class PlacementStatesBody(BaseModel):
 
 
 class PlacementRewriteBody(PlacementStatesBody):
-    operation: Literal["move", "bind"]
-    index: int = Field(ge=0, description="Zero-based phrase index in source order.")
+    operation: Literal["move", "bind", "refit"]
+    drag: list[float] | None = Field(default=None, min_length=6, max_length=6, description="Pointer start x,y, end x,y and paper width,height in CSS pixels.")
+    index: int | None = Field(default=None, ge=0, description="Zero-based phrase index in source order.")
     numbers: list[str] | None = Field(default=None, max_length=4, description="New coordinate strings for a move.")
 
 
@@ -622,6 +627,10 @@ class PipelineService:
               reposition: list[int] | None = None,
               image_id: str | None = None, batch_lease: str | None = None) -> dict:
         """Start from a description, direct DDL or transient image."""
+        draft = None
+        if kind == "direct_ddl" and options and "placement_draft" in options:
+            options = dict(options)
+            draft = self._draft(owner, options.pop("placement_draft"))
         if source_work and source_work.get("plugin_context_bytes"):
             from .saved_work import saved_work
             derivation = (options or {}).get("derivation_kind") or ("description_edit" if kind == "description" else "ddl_edit")
@@ -714,6 +723,8 @@ class PipelineService:
             for record in ("placement_record", "completion_ranges", "laws_layers", "laws_basis"):
                 if kind != "description" and source_work and source_work.get(record) is not None:
                     authoring[record] = deepcopy(source_work[record])
+            if draft is not None:
+                authoring["placement_record"] = draft
             sketch = context.get("sketch_request") or {"mode": "off"}
             if kind == "description" and sketch["mode"] != "off":
                 authoring["sketch"] = sketch
@@ -758,17 +769,19 @@ class PipelineService:
             "host_options": context.get("host_options", {}),
             "macro_catalog": context.get("macro_catalog", {}),
         }
+        edit_options = dict(body.options)
+        draft = edit_options.pop("placement_draft", None)
         if self.prepare_for is None:
-            if body.options:
+            if edit_options:
                 raise CandidateHostError("unsupported_authoring_options")
             prepared = (run.config, {"host_options": source_work["host_options"]})
         else:
-            prepared = self.prepare_for(owner, "direct_ddl", body.source, body.options, source_work)
+            prepared = self.prepare_for(owner, "direct_ddl", body.source, edit_options, source_work)
         config, resolved = prepared
         selected_options = resolved.get("host_options", {})
         old_options = source_work["host_options"]
         old_source = previous["document"]["source"] if previous["document"] is not None else None
-        if _edit_decision(run.config, config, old_options, selected_options, old_source, body.source) == "commit":
+        if draft is None and _edit_decision(run.config, config, old_options, selected_options, old_source, body.source) == "commit":
             run.command({
                 "tag": "commit_user_ddl", "expected_revision": body.expected_revision,
                 "source": body.source,
@@ -790,7 +803,7 @@ class PipelineService:
         return self.start(
             owner, "direct_ddl", body.source,
             parent={"kind": "variation", "id": previous["variation_id"]},
-            source_work=source_work, prepared=prepared,
+            source_work=source_work, prepared=prepared, options={"placement_draft": draft} if draft else None,
         )
 
     def _reserve_run(self) -> None:
@@ -1015,6 +1028,17 @@ class PipelineService:
         request = {"config": config, "source": body.source, "completion_ranges": record}
         return json.loads(states(json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8")))
 
+    @staticmethod
+    def _draft(owner: str, token: str) -> dict:
+        import hmac
+        from .secrets import sign_placement
+
+        if isinstance(token, str) and len(token) <= 4_000_000:
+            signature, _, body = token.partition(".")
+            if hmac.compare_digest(signature.encode(), sign_placement(owner, body).encode()):
+                return json.loads(body)
+        raise HTTPException(409, "invalid_placement_draft")
+
     def placement(self, owner: str, body: PlacementStatesBody) -> dict:
         """Use the caller's saved inputs without starting, resuming or saving a run."""
         request = {"source": body.source}
@@ -1037,13 +1061,22 @@ class PipelineService:
             else:
                 snapshot = run.snapshot()
             request.update({key: snapshot.get(key) for key in ("config", *keys)})
+        if body.placement_draft is not None:
+            request["placement_record"] = self._draft(owner, body.placement_draft)
         rewrite = isinstance(body, PlacementRewriteBody)
         if rewrite:
-            request.update(operation=body.operation, index=body.index, numbers=body.numbers)
+            if body.operation != "refit" and body.index is None:
+                raise HTTPException(422, "invalid_placement_index")
+            request.update(operation=body.operation, index=body.index, numbers=body.numbers, drag=body.drag)
         call = getattr(self.binding, "placement_rewrite" if rewrite else "placement_states", None)
         if call is None:
             raise HTTPException(503, "binding_placement_unavailable")
-        return json.loads(call(json.dumps(request, ensure_ascii=False, allow_nan=False).encode()))
+        result = json.loads(call(json.dumps(request, ensure_ascii=False, allow_nan=False).encode()))
+        if rewrite and result.get("placement_record") is not None:
+            from .secrets import sign_placement
+            record = json.dumps(result["placement_record"], ensure_ascii=False, separators=(",", ":"))
+            result["placement_draft"] = sign_placement(owner, record) + "." + record
+        return result
 
     def plugin_calls(self, owner: str, body: PluginCallsBody) -> dict:
         """Inspect a buffer with its work's catalog, without starting an execution."""
@@ -1563,12 +1596,17 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
             "derivation_kind": "placement_change",
             "derivation_metadata": {"indices": body.indices, "model_before": work["metadata"].get("stage1_model")},
         }
+        if body.placement_draft:
+            options["placement_draft"] = body.placement_draft
         if body.stage1_model:
             options["stage1_model"] = body.stage1_model
-        view = _settled(owner, service.start(
-            owner, "direct_ddl", work["source"], parent=parent, source_work=work,
+        view = service.start(
+            owner, "direct_ddl", body.source if body.source is not None else work["source"], parent=parent, source_work=work,
             options=options, reposition=body.indices,
-        ), perform=True)
+        )
+        if body.interactive:
+            return view
+        view = _settled(owner, view, perform=True)
         result = {**view["result"], **_identity(view)}
         _discard(owner, view)
         return result

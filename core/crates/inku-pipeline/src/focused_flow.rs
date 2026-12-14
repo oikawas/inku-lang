@@ -253,6 +253,7 @@ fn direct_ddl_run_does_not_inherit_the_parent_offer() {
             config: Box::new(config),
             authority: VariationAuthorityState::new_description(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: "Place a circle.".into(),
                 declare_canvas: false,
                 completion_ranges: None,
@@ -295,6 +296,7 @@ fn canonical_macro_crosses_owned_start_and_commit() {
             config: Box::new(selected),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: "{circle}.".into(),
                 completion_ranges: None,
                 placement_record: None,
@@ -325,6 +327,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: "place one red circle at center.".into(),
                 completion_ranges: None,
                 placement_record: None,
@@ -395,6 +398,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
                 config: Box::new(saved),
                 authority: VariationAuthorityState::new_direct_ddl(),
                 authoring: AuthoringInput::DirectDdl {
+                    allow_placement: false,
                     source: "Saved.Sway.".into(),
                     completion_ranges: None,
                     placement_record: None,
@@ -424,6 +428,7 @@ fn unresolved_qualified_macro_blocks_without_stage2_completion() {
             config: Box::new(pipeline_config),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: "Nature.若葉 を置く".into(),
                 completion_ranges: None,
                 placement_record: None,
@@ -966,6 +971,7 @@ fn only_a_new_direct_ddl_declares_the_paper_and_an_own_declaration_stays() {
                     config: Box::new(config()),
                     authority: VariationAuthorityState::new_direct_ddl(),
                     authoring: AuthoringInput::DirectDdl {
+                        allow_placement: false,
                         source: source.into(),
                         completion_ranges: None,
                         placement_record: None,
@@ -1001,6 +1007,7 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: source.into(),
                 completion_ranges: None,
                 placement_record: None,
@@ -1391,6 +1398,7 @@ fn committed_hole_with_local_diagnostics_still_requests_bounded_completion() {
             config: Box::new(pipeline_config),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: "出力: 黒い背景に、粗筆の黒い四角を中心に置く。面: 粗く塗りつぶす。".into(),
                 completion_ranges: None,
                 placement_record: None,
@@ -1445,6 +1453,7 @@ fn independent_hole_results_keep_valid_subset_without_retry_after_ack() {
                 config: Box::new(config()),
                 authority: VariationAuthorityState::new_direct_ddl(),
                 authoring: AuthoringInput::DirectDdl {
+                    allow_placement: false,
                     source: source.into(),
                     completion_ranges: None,
                     placement_record: None,
@@ -1883,6 +1892,7 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
             }),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: completed.replace("the bottom right", "the top left"),
                 completion_ranges: Some(record.clone()),
                 placement_record: Some({
@@ -1983,6 +1993,7 @@ fn a_renamed_range_that_keeps_its_numbers_settles_without_approval() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: edited.clone(),
                 completion_ranges: Some(record),
                 placement_record: None,
@@ -2107,6 +2118,7 @@ fn started_direct_ddl_in(
             config: Box::new(pipeline_config),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: source.into(),
                 completion_ranges: None,
                 placement_record: None,
@@ -2722,14 +2734,28 @@ fn plan_layer(
     size: &str,
     color: &str,
 ) -> serde_json::Value {
-    json!({
+    let mut layer = json!({
         "action": action, "angle": "unspecified", "bleeding": "unspecified", "color": color,
         "continuity": "unspecified", "count": count, "handling": "dense",
         "line_up_direction": "unspecified", "motion_amplitude": "unspecified",
         "motion_quality": "unspecified", "position": position, "proportion": "unspecified",
         "shape": shape, "size": size, "surface": if shape == "point" { "empty" } else { "flat" },
         "thinness": "unspecified", "tool": "pen"
-    })
+    });
+    for field in ["angle", "position", "line_up_direction"] {
+        layer.as_object_mut().unwrap().remove(field);
+    }
+    if position != "unspecified" {
+        let numbers = match position {
+            "top" => ["0", "1", "0", "1/3"],
+            "bottom" => ["0", "1", "2/3", "1"],
+            "left" => ["0", "1/3", "0", "1"],
+            "right" => ["2/3", "1", "0", "1"],
+            _ => ["1/3", "2/3", "1/3", "2/3"],
+        };
+        layer["place"] = json!({"kind":"range","words":position,"numbers":numbers});
+    }
+    layer
 }
 
 /// A plan as Stage 1 returns it: a field, a focal circle and dots the
@@ -2737,7 +2763,7 @@ fn plan_layer(
 fn composed_plan_response() -> serde_json::Value {
     json!({"ground": "paper", "background": "white", "plugins": [], "layers": [
         plan_layer("fill", "square", 1, "unspecified", "large", "gray"),
-        plan_layer("place", "circle", 1, "center", "small", "red"),
+        plan_layer("place", "circle", 1, "unspecified", "small", "red"),
         plan_layer("scatter", "point", 12, "bottom", "very_small", "black"),
     ]})
 }
@@ -2835,7 +2861,7 @@ pub(crate) fn tags(output: &StepOutput) -> Vec<&str> {
 fn a_composing_run_reads_the_settled_plan_and_commits_marked_ranges() {
     let pending = composition_start(Some(CompositionConfig { read: true }));
     // A composing run asks Stage 1 for a place only where the description states one.
-    assert!(stage1_system(&pending).contains("8. Choose a place only for a layer"));
+    assert!(stage1_system(&pending).contains("8. Only where the description"));
     let reading_requested = plan_answer(&pending);
     let state = reading_requested.snapshot;
     let action = state.action.as_ref().unwrap();
@@ -2853,10 +2879,7 @@ fn a_composing_run_reads_the_settled_plan_and_commits_marked_ranges() {
         message.starts_with("Description:\nA red circle above black dots"),
         "{message}"
     );
-    assert!(
-        message.contains("[place set by the work plan: bottom]"),
-        "{message}"
-    );
+    assert!(message.contains("[fixed]"), "{message}");
     let reading = json!({
         "thesis": "a lone circle above a floor of dots",
         "roles": ["field", "focal", "scattered"],
@@ -2884,7 +2907,10 @@ fn a_composing_run_reads_the_settled_plan_and_commits_marked_ranges() {
     // place the description states.
     assert!(lines[2].contains(" (horizontal "), "{source}");
     assert!(lines[3].contains(" (horizontal "), "{source}");
-    assert!(lines[4].ends_with(" at the bottom."), "{source}");
+    assert!(
+        lines[4].ends_with(" at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)."),
+        "{source}"
+    );
     assert!(read.snapshot.composition.is_none());
     let committed = run(
         Some(&read.snapshot),
@@ -2901,6 +2927,128 @@ fn a_composing_run_reads_the_settled_plan_and_commits_marked_ranges() {
 /// I-711 C5: the joints a reading returns reach the committed DDL. The joint
 /// the check keeps is printed with its phrase; the one it drops is named in the
 /// reading's event.
+#[test]
+fn typed_placements_preserve_equal_numbers_and_repair_retired_fields() {
+    let pending = composition_start(Some(CompositionConfig { read: false }));
+    let mut plan = composed_plan_response();
+    for slot in ["position", "angle", "line_up_direction"] {
+        let mut old = plan.clone();
+        old["layers"][1][slot] = json!("unspecified");
+        let retry = plan_answer_with(&pending, &old).snapshot;
+        assert_eq!(retry.action.unwrap().tag, "generate_normalized_ddl");
+    }
+    plan["layers"][2]["place"] =
+        json!({"kind":"range","words":"below","numbers":["0","1","0.5","1"]});
+    let first = committed_source(&plan_answer_with(&pending, &plan).snapshot);
+    plan["layers"][2]["place"] =
+        json!({"kind":"range","words":"low","numbers":["0","1","1/2","1"]});
+    let second = committed_source(&plan_answer_with(&pending, &plan).snapshot);
+    assert_eq!(
+        first.replace("below", "low").replace(
+            "\"low\" (horizontal 0 to 1, vertical 0.5",
+            "\"low\" (horizontal 0 to 1, vertical 1/2"
+        ),
+        second
+    );
+    assert!(second.contains("vertical 1/2 to 1"));
+}
+
+#[test]
+fn a_law_moves_the_partner_and_reattaches_the_joint_without_a_request() {
+    let mut c = config();
+    c.composition = Some(CompositionConfig { read: true });
+    c.laws = Some(LawsConfig {});
+    let pending = started_description(c);
+    let mut plan = composed_plan_response();
+    plan["layers"][1] = plan_layer("place", "circle", 1, "unspecified", "large", "red");
+    plan["layers"][1]["place"] = json!({"kind":"point","words":"center","numbers":["0.5","0.5"]});
+    plan["layers"][2] = plan_layer("place", "circle", 1, "unspecified", "very_small", "black");
+    let state = plan_answer_with(&pending, &plan).snapshot;
+    let reading = json!({"roles":["field","focal","secondary"],"relations":[],"tension":{},"thesis":"a pair",
+            "joints":[{"type":"inside","layers":[2,1],"words":"black"}]});
+    let input = PipelineInput::EffectResult {
+        result: EffectResult::CompositionRead {
+            identity: state.action.as_ref().unwrap().identity.clone(),
+            response: reading.to_string(),
+            elapsed_ms: DecimalU64::new(10),
+        },
+    };
+    let asked = run(Some(&state), &envelope(Some(&state), input)).snapshot;
+    assert_eq!(asked.action.as_ref().unwrap().tag, "choose_laws");
+    let before = &asked.placement_record.as_ref().unwrap()["placements"][2];
+    let done = laws_answer(&asked, &one_law()).snapshot;
+    let source = committed_source(&done);
+    let placements = &done.placement_record.as_ref().unwrap()["placements"];
+    let after = &placements[2];
+    assert_eq!(placements[1]["by"], "law", "{source} {placements}");
+    assert_eq!(placements[1]["words"], "center");
+    assert_eq!(after["by"], "composition");
+    assert_eq!(after["words"], "black");
+    assert_ne!(before["numbers"], after["numbers"], "{source} {placements}");
+    assert_eq!(after["refs"][0]["numbers"], placements[1]["numbers"]);
+}
+
+#[test]
+fn numeric_joints_keep_their_partner_on_a_wide_canvas() {
+    for kind in [
+        "rests_on",
+        "inside",
+        "overlaps",
+        "crosses",
+        "continues_from",
+    ] {
+        let mut c = config();
+        let mut host = serde_json::to_value(&c.compiler.host).unwrap();
+        host["canvas_format_id"] = json!("wide");
+        c.compiler.host = serde_json::from_value(host).unwrap();
+        c.composition = Some(CompositionConfig { read: true });
+        let pending = started_description(c);
+        let line = matches!(kind, "crosses" | "continues_from");
+        let mut partner = plan_layer(
+            "place",
+            "square",
+            1,
+            "unspecified",
+            if kind == "crosses" { "small" } else { "large" },
+            "gray",
+        );
+        partner["place"] = json!({"kind":"point","words":"center","numbers":["0.5","0.5"]});
+        let plan = json!({"ground":"paper","background":"white","plugins":[],"layers":[partner,
+            plan_layer(if line{"draw"}else{"place"},if line{"line"}else{"circle"},1,"unspecified",if kind=="crosses"{"large"}else{"small"},"red")]});
+        let state = plan_answer_with(&pending, &plan).snapshot;
+        let action = state.action.as_ref().unwrap();
+        assert_eq!(action.tag, "read_composition");
+        let reading = json!({"roles":["field","focal"],"relations":[],"tension":{},"thesis":"a pair",
+            "joints":[{"type":kind,"layers":[1,0],"words":"a"}]});
+        let input = PipelineInput::EffectResult {
+            result: EffectResult::CompositionRead {
+                identity: action.identity.clone(),
+                response: reading.to_string(),
+                elapsed_ms: DecimalU64::new(10),
+            },
+        };
+        let done = run(Some(&state), &envelope(Some(&state), input)).snapshot;
+        let source = committed_source(&done);
+        let record = done.placement_record.as_ref().unwrap();
+        let attachment = &record["placements"][1];
+        assert_eq!(attachment["words"], "", "{kind}: {source} {record}");
+        assert_eq!(
+            attachment["kind"],
+            if line { "segment" } else { "point" },
+            "{kind}: {source} {record}"
+        );
+        assert_eq!(
+            attachment["refs"][0]["sentence"],
+            record["placements"][0]["sentence"]
+        );
+        assert_eq!(
+            attachment["refs"][0]["numbers"],
+            record["placements"][0]["numbers"]
+        );
+        assert!(!source.contains("previous shape"));
+    }
+}
+
 #[test]
 fn a_composing_run_writes_the_joints_the_reading_returns() {
     let pending = composition_start(Some(CompositionConfig { read: true }));
@@ -2936,13 +3084,21 @@ fn a_composing_run_writes_the_joints_the_reading_returns() {
     assert_eq!(findings, Some(json!(["joint_stated"])));
     let source = committed_source(&read.snapshot);
     let lines = ddl_lines(&source);
-    // The circle keeps its range and is printed after the field with its joint.
-    assert!(lines[3].contains(" (horizontal "), "{source}");
+    let record = read.snapshot.placement_record.as_ref().unwrap();
     assert!(
-        lines[3].ends_with(" overlapping the previous shape."),
+        record["placements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["refs"][0]["sentence"].is_string()),
+        "{record}"
+    );
+    assert!(lines[3].contains(" (horizontal "), "{source}");
+    assert!(!source.contains("previous shape"), "{source}");
+    assert!(
+        lines[4].ends_with(" at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)."),
         "{source}"
     );
-    assert!(lines[4].ends_with(" at the bottom."), "{source}");
     let committed = run(
         Some(&read.snapshot),
         &envelope(Some(&read.snapshot), ack(&read.snapshot)),
@@ -2963,8 +3119,11 @@ fn a_run_that_does_not_read_composes_from_the_default_reading() {
     let lines = ddl_lines(&source);
     assert!(lines[2].contains(" (horizontal "), "{source}");
     // Without a reading every place the plan set is kept.
-    assert!(lines[3].ends_with(" at the center."), "{source}");
-    assert!(lines[4].ends_with(" at the bottom."), "{source}");
+    assert!(lines[3].contains(" (horizontal "), "{source}");
+    assert!(
+        lines[4].ends_with(" at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)."),
+        "{source}"
+    );
 }
 
 #[test]
@@ -3072,11 +3231,11 @@ fn a_run_without_composition_commits_the_plan_as_printed() {
     let pending = composition_start(None);
     // Without the step Stage 1 keeps the principle that spreads the layers itself.
     let system = stage1_system(&pending);
-    assert!(system.contains("8. Do not gather every layer at the center"));
+    assert!(stage1_system(&pending).contains("8. Only where the description"));
     assert!(!system.contains("8. Choose a place only"));
     let output = plan_answer(&pending);
     let source = committed_source(&output.snapshot);
-    assert!(!source.contains(" (horizontal "), "{source}");
+    assert_eq!(source.matches(" (horizontal ").count(), 1, "{source}");
     assert!(
         !tags(&output)
             .iter()
@@ -3178,6 +3337,59 @@ pub(crate) fn event<'a>(output: &'a StepOutput, tag: &str) -> Option<&'a serde_j
 }
 
 #[test]
+fn typed_layout_keeps_the_fixed_phrase_and_updates_the_record_twice() {
+    let done = plan_answer(&laws_start(None)).snapshot;
+    let mut req = json!({"config":done.config,"source":committed_source(&done),"placement_record":done.placement_record,"seed":"23","work_id":"layout","mode":"principled"});
+    for mode in ["principled", "chance"] {
+        req["mode"] = json!(mode);
+        let result: serde_json::Value = serde_json::from_slice(&crate::recompose::recompose_json(
+            req.to_string().as_bytes(),
+        ))
+        .unwrap();
+        assert_eq!(result["outcome"], "recomposed", "{result}");
+        assert!(
+            result["source"]
+                .as_str()
+                .unwrap()
+                .contains("at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)")
+        );
+        req["source"] = result["source"].clone();
+        req["placement_record"] = result["placement_record"].clone();
+    }
+}
+
+#[test]
+fn typed_law_badge_follows_a_numeric_edit_and_refitting_is_stable() {
+    let asked = plan_answer(&laws_start(Some(LawsConfig {}))).snapshot;
+    let done = laws_answer(&asked, &two_laws()).snapshot;
+    let source = committed_source(&done);
+    let mut req = json!({"config":done.config,"source":source,"operation":"refit","laws_basis":done.laws_basis,"placement_record":done.placement_record});
+    let flags = |r: &serde_json::Value| {
+        String::from_utf8(crate::placement::placement_states_json(
+            r.to_string().as_bytes(),
+        ))
+        .unwrap()
+    };
+    assert!(!flags(&req).contains("off_law"));
+    req["source"] = json!(source.replace("0.381966", "0.25"));
+    assert!(
+        flags(&req).contains("off_law"),
+        "{} {:?}",
+        flags(&req),
+        done.placement_record
+    );
+    for _ in 0..2 {
+        let result: serde_json::Value = serde_json::from_slice(
+            &crate::placement::placement_rewrite_json(req.to_string().as_bytes()),
+        )
+        .unwrap();
+        assert_eq!(result["source"], source, "{result}");
+        req["source"] = result["source"].clone();
+        req["placement_record"] = result["placement_record"].clone();
+    }
+}
+
+#[test]
 fn a_run_with_laws_asks_for_them_and_commits_what_they_print() {
     let pending = laws_start(Some(LawsConfig {}));
     let asked = plan_answer(&pending).snapshot;
@@ -3206,7 +3418,10 @@ fn a_run_with_laws_asks_for_them_and_commits_what_they_print() {
         "{source}"
     );
     assert!(lines[4].contains(" radius "), "{source}");
-    assert!(lines[4].ends_with(" at the bottom."), "{source}");
+    assert!(
+        lines[4].ends_with(" at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)."),
+        "{source}"
+    );
     assert!(chosen.snapshot.laws.is_none());
     // The work keeps the record of the circle the laws placed; the dots, made
     // smaller, keep the place the description states (2026-10-20).
@@ -3471,7 +3686,7 @@ fn a_printed_layer_the_canvas_cannot_hold_is_asked_again_with_the_reason() {
     );
     let source = committed_source(&chosen.snapshot);
     assert!(
-        source.contains(" at horizontal 0.381966, vertical 0.381966."),
+        source.contains(" at \"bottom\" (horizontal 0.381966, vertical 0.381966)."),
         "{source}"
     );
     let committed = run(
@@ -3535,11 +3750,11 @@ fn a_layer_after_an_opened_layer_is_asked_again_by_its_own_number() {
     assert!(
         lines[2..8]
             .iter()
-            .all(|line| line.starts_with("Place one ") && line.contains(" at horizontal ")),
+            .all(|line| line.starts_with("Place one ") && line.contains(" at \"top\" (horizontal ")),
         "{source}"
     );
     assert!(
-        lines[8].contains(" at horizontal 0.381966, vertical 0.381966."),
+        lines[8].contains(" at \"bottom\" (horizontal 0.381966, vertical 0.381966)."),
         "{source}"
     );
     let committed = run(
@@ -3700,16 +3915,16 @@ fn a_run_with_colors_asks_for_them_and_commits_what_they_print() {
     let lines = ddl_lines(&source);
     assert_eq!(
         lines[2],
-        "Fill one blue pen dense flat large square at the whole canvas (horizontal 0 to 1, vertical 0 to 1).",
+        "Fill one blue pen dense flat large square at \"whole canvas\" (horizontal 0 to 1, vertical 0 to 1).",
         "{source}"
     );
     assert_eq!(
         lines[3],
-        "Place one gray pen dense flat small circle at the center."
+        "Place one gray pen dense flat small circle at \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3)."
     );
     assert_eq!(
         lines[4],
-        "Scatter 12 black pen dense very small points at the bottom."
+        "Scatter 12 black pen dense very small points at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)."
     );
     assert!(chosen.snapshot.colors.is_none());
 }
@@ -4413,6 +4628,7 @@ fn a_direct_ddl_run_gives_back_the_laws_basis_it_was_given() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: committed_source(&described.snapshot),
                 completion_ranges: None,
                 placement_record: None,
@@ -4528,6 +4744,7 @@ fn placement_commit_reads_legacy_quotes_once_without_completion() {
                     config: Box::new(settings),
                     authority: VariationAuthorityState::new_direct_ddl(),
                     authoring: AuthoringInput::DirectDdl {
+                        allow_placement: false,
                         source: src.into(),
                         completion_ranges: old.clone(),
                         placement_record: if index % 2 == 0 {

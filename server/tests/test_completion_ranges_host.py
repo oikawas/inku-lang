@@ -127,7 +127,7 @@ def test_only_saved_and_settings_changed_starts_receive_the_record(saved_work, m
         response = client.post("/api/pipeline/history/work/fork", headers={"x-owner": "owner"},
                                json={"kind": "direct_ddl", "text": SOURCE})
         assert response.status_code == 200
-    assert starts[-1] == {"tag": "direct_ddl", "source": SOURCE, "completion_ranges": RECORD}
+    assert starts[-1] == {"tag": "direct_ddl", "allow_placement": True, "source": SOURCE, "completion_ranges": RECORD}
     execution_id = response.json()["execution_id"]
     current_record = {**RECORD, "current_snapshot": True}
     service._runs[("owner", execution_id)].record = current_record

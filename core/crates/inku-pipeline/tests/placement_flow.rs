@@ -213,6 +213,7 @@ fn begin_with_host(
             config: Box::new(c),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: true,
                 source: source.into(),
                 completion_ranges: None,
                 placement_record: record,

@@ -91,6 +91,7 @@ class RecompositionResult(BaseModel):
         default_factory=list, description="The layer moves made. Empty when the outcome is unchanged.",
     )
     reason: Literal[
+        "missing_placement_record", "no_eligible_placement",
         "nothing_to_move", "laws_placed", "not_canonical", "unsupported_sentence", "unplaced_sentence",
         "author_range", "no_other_answer", "same_ranges", "unsolved", "not_canonical_after",
         "binding_unavailable", "invalid_request", "internal_invariant", "internal",

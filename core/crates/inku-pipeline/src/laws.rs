@@ -6117,11 +6117,32 @@ fn apply(
     composed: &ComposedPlan,
     numbers: bool,
 ) -> Result<Chosen, Refusal> {
+    let mut allowed = answer.laws.clone();
+    let mut skipped = Vec::new();
+    allowed.retain(|law, value| {
+        if REBUILD.contains(law)
+            && let Some(i) = law_targets(law, value).into_iter().find(|i| {
+                i.checked_sub(context.first_plan_layer)
+                    .and_then(|k| composed.plan.layers.get(k))
+                    .is_some_and(|l| {
+                        l.place.as_ref().is_some_and(|p| !p.core_name) || l.orientation.is_some()
+                    })
+            })
+        {
+            skipped.push(Note {
+                code: "card_kept_words",
+                layer: Some(i),
+                value: None,
+            });
+            return false;
+        }
+        true
+    });
     let compiler = Compiler {
         context,
         score: context.score.clone(),
         positions: layers(&context.score),
-        laws: &answer.laws,
+        laws: &allowed,
         notes: Vec::new(),
         arranged: Vec::new(),
         arranged_by: BTreeMap::new(),
@@ -6132,7 +6153,8 @@ fn apply(
         fixed: &answer.fixed,
         rebuilt: BTreeSet::new(),
     };
-    let applied = compiler.run()?;
+    let mut applied = compiler.run()?;
+    applied.notes.extend(skipped);
     let mut hands = BTreeMap::new();
     if let Some(value) = answer.laws.get("B21") {
         for target in value["targets"].as_array().into_iter().flatten() {
@@ -6155,7 +6177,7 @@ fn apply(
         })?;
     let laws: Vec<&'static str> = LAWS
         .into_iter()
-        .filter(|law| answer.laws.contains_key(law))
+        .filter(|law| allowed.contains_key(law))
         .collect();
     let mut named: BTreeMap<usize, Vec<&'static str>> = BTreeMap::new();
     for &law in &laws {
@@ -6169,7 +6191,7 @@ fn apply(
         notes: applied.notes,
         print,
         named,
-        values: answer.laws.clone(),
+        values: allowed,
         reason: answer.reason.clone(),
     })
 }

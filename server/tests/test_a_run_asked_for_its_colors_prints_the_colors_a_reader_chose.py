@@ -31,10 +31,12 @@ DESCRIPTION = "円がひとつ浮かび、下に点が散らばる"
 
 def _layer(action: str, shape: str, count: int, position: str, size: str, color: str) -> dict:
     return {
-        "action": action, "angle": "unspecified", "bleeding": "unspecified", "color": color,
+        **({"place": {"kind": "range", "words": "下", "numbers": ["0", "1", "2/3", "1"]}}
+           if position == "bottom" else {}),
+        "action": action, "bleeding": "unspecified", "color": color,
         "continuity": "unspecified", "count": count, "handling": "dense",
-        "line_up_direction": "unspecified", "motion_amplitude": "unspecified",
-        "motion_quality": "unspecified", "position": position, "proportion": "unspecified",
+        "motion_amplitude": "unspecified",
+        "motion_quality": "unspecified", "proportion": "unspecified",
         "shape": shape, "size": size, "surface": "empty" if shape == "point" else "flat",
         "thinness": "unspecified", "tool": "pen",
     }
@@ -52,7 +54,6 @@ READING = {
     "relations": [{"type": "above", "layers": [1, 2], "side": "unspecified", "toward": "unspecified"}],
     "tension": {"motion": "still", "focus": "unspecified", "vertical": "unspecified",
                 "balance": "unspecified", "symmetry": "unspecified", "void": "unspecified"},
-    "stated_places": [{"layer": 2, "words": "下に", "place": "bottom"}],
 }
 
 # The circle goes to the golden section's upper left crossing.
@@ -160,6 +161,6 @@ def test_a_run_asked_for_its_colors_prints_the_colors_its_reader_chose(author, s
     kept = prompts.json()
     assert kept["stages"] == ["catalog_reading", "catalog", "image_catalog", "image_ddl", "image_review",
                               "sketch", "stage1", "composition", "laws", "colors", "stage2",
-                              "reading", "description_composition", "description_ddl", "description_review", "title"]
+                              "reading", "description_composition", "description_ddl", "description_review", "title", "placement"]
     assert kept["colors"]["system"] == colors["system"]
     assert kept["colors"]["message"] == colors["message"]

@@ -463,7 +463,7 @@ fn japanese_segment_body(source: &str, start: usize) -> Option<NumericSegmentLex
 }
 
 // `横A、縦B`.
-fn japanese_point(source: &str, start: usize) -> Option<(usize, SegmentPoint)> {
+pub(crate) fn japanese_point(source: &str, start: usize) -> Option<(usize, SegmentPoint)> {
     let cursor = literal(source, skip_japanese_space(source, start), "横")?;
     let (cursor, x, x_span) = japanese_number(source, skip_japanese_space(source, cursor))?;
     let cursor = japanese_axis_separator(source, skip_japanese_space(source, cursor))?;
@@ -720,7 +720,7 @@ fn english_segment(source: &str, start: usize) -> Option<NumericSegmentLexeme> {
 }
 
 // `horizontal A, vertical B`; the comma is optional, as in a numeric point.
-fn english_point(source: &str, start: usize) -> Option<(usize, SegmentPoint)> {
+pub(crate) fn english_point(source: &str, start: usize) -> Option<(usize, SegmentPoint)> {
     let cursor = english_word(source, start, "horizontal")?;
     let (cursor, x, x_span) = english_number(source, skip_english_space_required(source, cursor)?)?;
     let mut cursor = skip_english_space(source, cursor);

@@ -50,6 +50,7 @@ use crate::composition::{
 };
 use crate::laws_record::{LawsLayerRecord, applying};
 
+pub(crate) mod phrases;
 pub const RECOMPOSITION_SCHEMA_ID: &str = "inku.composition-recompose.v1";
 
 /// How another composition chooses the moving ranges.
@@ -205,7 +206,10 @@ fn half_extent(instruction: &SemanticInstruction, layer: &WorkPlanLayer) -> (f64
 
 /// The box a pinned sentence's marks are in: its numeric range, else its numeric
 /// ends or point grown by the size of a mark.
-fn pinned_box(instruction: &SemanticInstruction, layer: &WorkPlanLayer) -> Option<[(u64, u64); 4]> {
+pub(crate) fn pinned_box(
+    instruction: &SemanticInstruction,
+    layer: &WorkPlanLayer,
+) -> Option<[(u64, u64); 4]> {
     let entity = &instruction.entity;
     if let Some(range) = &entity.numeric_range {
         return Some(grid_box(range.bounds.map(fraction)));
@@ -720,6 +724,8 @@ pub struct RecomposeRequest {
     /// The layers the work's laws stage placed, when the work keeps a record.
     #[serde(default)]
     pub laws_layers: Option<LawsLayerRecord>,
+    #[serde(default)]
+    pub placement_record: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -727,6 +733,8 @@ struct RecomposeResponse<'a> {
     schema: &'static str,
     #[serde(flatten)]
     result: &'a Recomposition,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    placement_record: Option<serde_json::Value>,
 }
 
 /// JSON in, JSON out, for the hosts' bindings. A request that cannot be read
@@ -739,19 +747,25 @@ pub fn recompose_json(input: &[u8]) -> Vec<u8> {
     let Ok(limits) = request.config.compiler.macro_limits() else {
         return br#"{"error":"invalid_request"}"#.to_vec();
     };
-    let result = recompose_with_laws(
-        &request.source,
-        request.config.language,
-        &request.config.definitions,
-        limits,
-        request.mode,
-        request.seed.get(),
-        &request.work_id,
-        request.laws_layers.as_ref(),
-    );
+    let (result, placement_record) = phrases::route(&request, limits).unwrap_or_else(|| {
+        (
+            recompose_with_laws(
+                &request.source,
+                request.config.language,
+                &request.config.definitions,
+                limits,
+                request.mode,
+                request.seed.get(),
+                &request.work_id,
+                request.laws_layers.as_ref(),
+            ),
+            None,
+        )
+    });
     serde_json::to_vec(&RecomposeResponse {
         schema: RECOMPOSITION_SCHEMA_ID,
         result: &result,
+        placement_record,
     })
     .unwrap_or_else(|_| br#"{"error":"internal"}"#.to_vec())
 }
@@ -857,7 +871,7 @@ mod tests {
         let answer: Value =
             serde_json::from_slice(&recompose_json(&serde_json::to_vec(&request).unwrap()))
                 .unwrap();
-        assert_eq!(answer["reason"], "nothing_to_move", "{answer}");
+        assert_eq!(answer["reason"], "missing_placement_record", "{answer}");
     }
 
     /// The hosts read the named ranges as JSON (Server and Android display): the

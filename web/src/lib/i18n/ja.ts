@@ -761,6 +761,8 @@ export const ja: LangPack = {
 	recomposeByPrinciple: '原理に沿う',
 	recomposeByChance: '偶然に委ねる',
 	recomposeReason: (reason) => ({
+		missing_placement_record: '置きの控えがないため、配置を変えられません。',
+		no_eligible_placement: '選び直せる置きがありません。',
 		nothing_to_move: 'この作品には構図の範囲が無い。',
 		laws_placed: '法則が置いた層と、記述が場所を言った層だけなので、動かせる層が無い。',
 		not_canonical: '指示書に未確定の部分があるため、構図を動かせない。',
@@ -829,7 +831,7 @@ export const ja: LangPack = {
 	tooltipInputLang: '入力テキストの判定言語 (自動/日/英)',
 	tooltipInputModel: "描画モデルの選択",
 	tooltipInputSketch: '書く前に、記述の情景を AI が文章に起こします。文章は記述の欄で読めます。言葉で描くを選ぶと入ります。確認のために止まりません',
-	tooltipInputRoute: '「言葉で描く」は、AI が指示書を自分で書き、描けた画を見て一度直します。「型で描く」は、AI が決まった型の欄を選び、プログラムが指示書にします。構図・法則・配色を必ず通ります。既定は「言葉で描く」',
+	tooltipInputRoute: '「言葉で描く」は、AI が指示書を自分で書き、描けた画を見て一度直します。「型で描く」は、AI が決まった型の欄を選び、プログラムが指示書にします。構図・法則・配色を必ず通ります。既定は「言葉で描く」 型で描くとき、下絵は記述にある場所を言葉と数で示します。構図は空いた場所を決め、継ぎ目を点や二点で書きます。',
 	tooltipInputComposition: '構図と法則を決めて画を合わせ、最後に配色を選びます。配色だけを外すことはできません。言葉で描くでは、構図と法則を書く前に決め、書いた後に測って合わせます。型で描くでは常に通ります',
 	wildButton: '筆致制限を外す',
 	tooltipInputCanvas: 'キャンバスの縦横比を選びます（正方形・横長・縦長など）',

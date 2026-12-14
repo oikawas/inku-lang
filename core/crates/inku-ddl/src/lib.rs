@@ -81,6 +81,7 @@ pub mod semantic_instruction;
 pub mod stage15_transform;
 pub mod visible_patch;
 pub mod work_plan;
+pub mod work_plan_phrase;
 pub use completion_record::{
     COMPLETION_RANGES_SCHEMA_ID, CompletionRangeMatch, CompletionRangeRecord, CompletionRangeState,
     RANGE_WORDS_CHANGED_HOLE_KIND, RecordedRange, WrittenRange, match_completion_ranges,

@@ -74,9 +74,12 @@ fn context_with(limits: crate::laws::ScoreLimits) -> ColorsContext {
 #[test]
 fn a_regrounded_work_and_a_ground_answer_come_out_as_before() {
     let context = context();
-    let mut observed = vec![hex(&format!("{context:?}"))];
+    let mut observed = vec![hex(
+        &format!("{context:?}").replace("place: None, orientation: None, ", "")
+    )];
     for ground in Color::ALL {
-        observed.push(hex(&format!("{:?}", context.regrounded(*ground))));
+        observed.push(hex(&format!("{:?}", context.regrounded(*ground))
+            .replace("place: None, orientation: None, ", "")));
     }
     // Each ground chosen by a D5 answer: on the work's own ground, and on each
     // other with a hue and layer that ground can take.
@@ -101,7 +104,9 @@ fn a_regrounded_work_and_a_ground_answer_come_out_as_before() {
                 .as_ref()
                 .is_ok_and(|(_, _, regrounded)| regrounded.is_some()),
         );
-        observed.push(hex(&format!("{chosen:?}")));
+        observed.push(hex(
+            &format!("{chosen:?}").replace("place: None, orientation: None, ", "")
+        ));
     }
     assert!(painted_on_a_ground > 0);
     assert_eq!(observed, EXPECTED);

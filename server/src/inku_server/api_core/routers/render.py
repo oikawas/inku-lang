@@ -186,6 +186,11 @@ class ComposeRequest(BaseModel):
     derivation_metadata: dict[str, object] = Field(default_factory=dict, description="Accepted for compatibility. /api/compose saves nothing, so nothing is recorded on a lineage edge. Defaults to an empty object.")
 
 
+class LayoutUnchanged(BaseModel):
+    """No candidate was drawn for a phrase-based work."""
+    recomposition: RecompositionResult
+
+
 class ComposeResponse(BaseModel):
     ddl: str = Field(description="The committed instructions (normalized DDL) that were drawn.")
     recomposition: RecompositionResult | None = Field(default=None, description="Result of the layout re-choice when recompose_mode was given. None when no re-choice ran.")
@@ -900,7 +905,7 @@ def _reader_left(request: Request) -> Callable[[], bool]:
     return lambda: anyio.from_thread.run(request.is_disconnected)
 
 
-@router.post("/api/compose", response_model=ComposeResponse, response_model_exclude_none=True, summary="Compose a score from instructions")
+@router.post("/api/compose", response_model=ComposeResponse | LayoutUnchanged, response_model_exclude_none=True, summary="Compose a score from instructions")
 def api_compose(req: ComposeRequest, request: Request, actor: dict = Depends(_current_user)) -> dict:
     """Draw from DDL: compile it into a score and render it through the same pipeline as a new work. Nothing is saved after success. An execution waiting for author action remains available. Requires a signed-in user."""
     return _pipeline_compat.compose(actor["id"], req.model_dump(mode="json"), _reader_left(request))

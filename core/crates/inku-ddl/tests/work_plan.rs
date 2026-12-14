@@ -245,7 +245,7 @@ impl SplitMix {
 }
 
 fn random_layer(rng: &mut SplitMix) -> WorkPlanLayer {
-    let capabilities = work_plan_capabilities();
+    let capabilities = inku_ddl::work_plan::legacy_work_plan_capabilities();
     let forms: Vec<&String> = capabilities.forms.keys().collect();
     let form = (*rng.pick(&forms).unwrap()).clone();
     let slots = &capabilities.forms[&form];
@@ -413,9 +413,48 @@ fn normalization_turns_unusable_values_into_diagnostics_without_stopping() {
 }
 
 #[test]
+fn typed_places_and_turns_print_in_both_languages() {
+    for language in [
+        ResolvedInstructionLanguage::Ja,
+        ResolvedInstructionLanguage::En,
+    ] {
+        for (shape, action, kind, numbers) in [
+            ("square", "place", "point", json!(["1/3", "0.5"])),
+            ("circle", "place", "range", json!(["0", "1", "0", "1"])),
+            ("free_line", "draw", "segment", json!(["0", "1", "1", "0"])),
+        ] {
+            let mut layer = json!({"action":action,"shape":shape,"count":1,"place":{"kind":kind,"words":"A","numbers":numbers}});
+            if shape == "square" {
+                layer["orientation"] = json!({"kind":"angle","words":"B","numbers":["45"]});
+            }
+            let (plan, _) = normalize_work_plan(&json!({"layers":[layer]}));
+            let printed = print_work_plan(&plan, language);
+            assert!(printed.contains('A'), "{printed}");
+            if shape == "square" {
+                assert!(
+                    printed.contains("45") && printed.contains("1/3"),
+                    "{printed}"
+                );
+            }
+            assert!(
+                work_plan_source_compiles_cleanly(&printed, language),
+                "{printed}"
+            );
+        }
+    }
+}
+
+#[test]
 fn response_schema_uses_the_portable_subset_and_the_projected_vocabulary() {
     let schema = work_plan_response_schema();
     let text = schema.to_string();
+    let fields = &schema["properties"]["layers"]["items"]["properties"];
+    for key in ["angle", "line_up_direction", "position"] {
+        assert!(fields.get(key).is_none());
+    }
+    for key in ["place", "orientation"] {
+        assert!(fields.get(key).is_some());
+    }
     // Gemini rejects array item-count bounds in function schemas (HTTP 400);
     // normalization enforces the layer limit instead.
     for forbidden in ["oneOf", "anyOf", "\"null\"", "minItems", "maxItems"] {
@@ -468,10 +507,16 @@ fn plan_values_are_the_words_english_with_one_meaning_each() {
     let fields = schema["properties"]["layers"]["items"]["properties"]
         .as_object()
         .unwrap();
-    for field in ["position", "handling", "motion_spacing"] {
+    for field in ["place", "orientation", "handling", "motion_spacing"] {
         assert!(fields.contains_key(field), "{field}");
     }
-    for retired in ["place", "surface_intensity", "motion_speed"] {
+    for retired in [
+        "position",
+        "angle",
+        "line_up_direction",
+        "surface_intensity",
+        "motion_speed",
+    ] {
         assert!(!fields.contains_key(retired), "{retired}");
     }
     let values = |field: &str| fields[field]["enum"].to_string();

@@ -1,6 +1,8 @@
 # inku Project Context
 
-**Target version: v2.15.605 / Build 1690**
+**Target version: v2.15.605 / Build 1691**
+
+When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. For older works, including works with only unnamed numeric ranges, the original instructions are drawn again with a different composition seed if no range can be changed.
 
 This is the starting point for developers and AI agents.
 It avoids reloading the full specification for every task.

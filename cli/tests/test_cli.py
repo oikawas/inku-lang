@@ -19,6 +19,22 @@ from inku_analysis.rasterize_batch import Failure, Report
 from inku_cli import cli
 
 
+@pytest.mark.parametrize("reason", ["missing_placement_record", "no_eligible_placement"])
+def test_layout_without_a_candidate_does_not_fall_back_to_the_parent(reason):
+    calls = []
+
+    class Client:
+        def request(self, method, path, data):
+            calls.append((method, path, data["work_id"]))
+            return {"recomposition": {"outcome": "unchanged", "reason": reason}}, {}
+
+    with pytest.raises(cli.CliError, match=reason):
+        cli._refine_from_saved_instructions(
+            Client(), {"id": "parent", "ddl": "青い円を1個置く。"}, "layout"
+        )
+    assert calls == [("POST", "/api/compose", "parent")]
+
+
 CATALOG_DATA = {
     "default_catalog_id": "default",
     "catalogs": {

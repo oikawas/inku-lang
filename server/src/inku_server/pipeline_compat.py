@@ -259,6 +259,16 @@ def interpret(owner: str, data: dict[str, Any], reader_left: Callable[[], bool] 
     return result
 
 
+def _has_composition_record(work: dict) -> bool:
+    record = work.get("placement_record")
+    if not isinstance(record, dict) or record.get("schema") != "inku.placement-record.v1":
+        return False
+    rows = record.get("placements")
+    return isinstance(rows, list) and any(
+        isinstance(row, dict) and row.get("by") == "composition" for row in rows
+    )
+
+
 def _recompose(
     service, owner: str, data: dict[str, Any], options: dict, source_work: dict,
 ) -> tuple[str, dict, tuple[dict, dict] | None]:
@@ -280,6 +290,8 @@ def _recompose(
         "config": config, "source": source, "mode": mode, "seed": str(seed),
         "work_id": "sha256:" + hashlib.sha256(source.encode("utf-8")).hexdigest(),
     }
+    if source_work.get("placement_record") is not None:
+        request["placement_record"] = source_work["placement_record"]
     if source_work.get("laws_layers") is not None:
         # The layers the work's laws stage placed stay; the others move (2026-10-20).
         request["laws_layers"] = source_work["laws_layers"]
@@ -304,6 +316,13 @@ def _recompose(
             chosen = value.get("source")
             if not isinstance(chosen, str) or not chosen.strip():
                 raise ValueError("missing recomposed source")
+            record = value.get("placement_record")
+            if record is None and _has_composition_record(source_work):
+                raise ValueError("missing updated placement record")
+            if record is not None:
+                if not isinstance(record, dict) or record.get("schema") != "inku.placement-record.v1" or not isinstance(record.get("placements"), list):
+                    raise ValueError("invalid updated placement record")
+                options["recomposed_record"] = record
         else:
             chosen = source
         return chosen, result.model_dump(mode="json", by_alias=True, exclude_none=True), prepared
@@ -332,7 +351,7 @@ def draw_plugin_example(owner: str, ddl: str, language: str, imported: list[dict
     view = None
     try:
         view = service.start(owner, "direct_ddl", ddl, parent=None, source_work={"description": ""},
-                             canvas_aspect=None, options=options, prepared=None)
+                             canvas_aspect=None, options=options, prepared=None, allow_placement=False)
         view = _wait(owner, view, None)
         delivery = view.get("delivery") or {}
         reasons = tuple(
@@ -392,13 +411,23 @@ def compose(owner: str, data: dict[str, Any], reader_left: Callable[[], bool] | 
             source_work["description"] = data["description"]
     source, recomposition, prepared = data["ddl"], None, None
     if data.get("recompose_mode") is not None:
+        options["derivation_kind"] = "layout_change"
         source, recomposition, prepared = _recompose(service, owner, data, options, source_work)
+        if recomposition.get("reason") in {
+            "binding_unavailable", "invalid_request", "internal_invariant", "internal",
+            "invalid_response", "recompose_failed",
+        } and _has_composition_record(source_work):
+            raise HTTPException(422, "recompose_failed")
+        if recomposition.get("reason") in {"missing_placement_record", "no_eligible_placement"}:
+            return {"recomposition": recomposition}
     view = _settled(
         owner,
         _start_batch_guarded(service, owner, data, lambda: service.start(
             owner,
             "direct_ddl",
             source,
+            allow_placement=False,
+            recomposed_record=options.pop("recomposed_record", None),
             parent=parent,
             source_work=source_work,
             canvas_aspect=data.get("canvas_aspect"),

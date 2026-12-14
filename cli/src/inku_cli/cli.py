@@ -4223,6 +4223,9 @@ def _refine_from_saved_instructions(client: ApiClient, target: dict[str, Any], k
             "work_id": target.get("id"),
             "lineage_parent_node_id": target.get("lineage_node_id"),
         })
+        reason = (data.get("recomposition") or {}).get("reason")
+        if reason in {"missing_placement_record", "no_eligible_placement"}:
+            raise CliError(f"Layout unchanged: {reason}")
         data.setdefault("ddl", ddl)
         data.setdefault("composition_seed", seed)
         return data, {"composition_seed": seed, "recompose_mode": "principled"}

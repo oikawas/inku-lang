@@ -18,47 +18,7 @@ pub(crate) struct Pending {
     pub(super) record: Option<Value>,
 }
 
-fn body(kind: &str, n: &[String], ja: bool) -> String {
-    match (kind, ja) {
-        ("path", _) => {
-            let points = n
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|p| {
-                    if ja {
-                        format!("横{}、縦{}", p[0], p[1])
-                    } else {
-                        format!("horizontal {}, vertical {}", p[0], p[1])
-                    }
-                })
-                .collect::<Vec<_>>();
-            if ja {
-                format!("{}まで", points.join("から"))
-            } else {
-                format!("from {}", points.join(" to "))
-            }
-        }
-        ("angle", true) => format!("回転{}度", n[0]),
-        ("angle", false) => format!(
-            "rotated {} degree{}",
-            n[0],
-            if n[0] == "1" { "" } else { "s" }
-        ),
-        ("point", true) => format!("横{}、縦{}", n[0], n[1]),
-        ("range", true) => format!("横{}〜{}、縦{}〜{}", n[0], n[1], n[2], n[3]),
-        (_, true) => format!("横{}、縦{}から横{}、縦{}まで", n[0], n[1], n[2], n[3]),
-        ("point", false) => format!("horizontal {}, vertical {}", n[0], n[1]),
-        ("range", false) => format!(
-            "horizontal {} to {}, vertical {} to {}",
-            n[0], n[1], n[2], n[3]
-        ),
-        (_, false) => format!(
-            "from horizontal {}, vertical {} to horizontal {}, vertical {}",
-            n[0], n[1], n[2], n[3]
-        ),
-    }
-}
+use inku_ddl::work_plan_phrase::body;
 
 pub(crate) fn allowed_placement_kinds(
     line: &str,
@@ -653,6 +613,9 @@ impl PipelineSnapshot {
                 entry["reader"] = json!(reader);
             }
             if let Some(j) = set.matches[i].index {
+                if let Some(layer) = entries[j].get("layer") {
+                    entry["layer"] = layer.clone();
+                }
                 entries[j] = entry
             } else {
                 entries.push(entry)

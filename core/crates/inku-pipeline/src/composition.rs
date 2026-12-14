@@ -20,7 +20,7 @@ use std::ops::{Add, Mul, Sub};
 use std::sync::OnceLock;
 
 use inku_ddl::work_plan::{
-    ComposedRange, WorkPlan, WorkPlanLayer, WorkPlanSlot, work_plan_capabilities,
+    ComposedRange, WorkPlan, WorkPlanLayer, WorkPlanSlot, legacy_work_plan_capabilities,
 };
 use inku_score::math::DetFloat;
 use serde::{Deserialize, Serialize};
@@ -1087,7 +1087,7 @@ pub type Quoted<'a> = &'a dyn Fn(usize, &str) -> bool;
 
 /// A returned joint whose type is one of the five and whose two layers are two
 /// different layers of the plan, or `None`.
-fn read_joint(value: &Value, count: usize) -> Option<Joint> {
+pub(crate) fn read_joint(value: &Value, count: usize) -> Option<Joint> {
     let kind = JointKind::parse(value.get("type")?.as_str()?)?;
     let [a, b] = value.get("layers")?.as_array()?.as_slice() else {
         return None;
@@ -1368,7 +1368,12 @@ pub fn check_joints(
         let item = format!("{} {}->{}", joint.kind.relation_type(), joint.a, joint.b);
         let code = if joint.a >= layers.len() || joint.b >= layers.len() || joint.a == joint.b {
             Some("joint_layer")
-        } else if fixed.contains_key(&joint.a) {
+        } else if fixed.contains_key(&joint.a)
+            || layers[joint.a]
+                .place
+                .as_ref()
+                .is_some_and(|p| !p.numbers.is_empty())
+        {
             Some("joint_stated")
         } else if !shapes_can_join(joint, layers) {
             Some("joint_not_writable")
@@ -1665,6 +1670,10 @@ pub fn composed_plan(plan: &WorkPlan, chosen: &[usize]) -> (WorkPlan, Vec<Option
     let mut plan = plan.clone();
     let mut ranges = Vec::with_capacity(plan.layers.len());
     for (layer, index) in plan.layers.iter_mut().zip(chosen) {
+        if *index == pinned_answer() {
+            ranges.push(None);
+            continue;
+        }
         let region = &table.all[*index];
         if let Some(place) = region.key.strip_prefix("named-") {
             layer
@@ -2949,6 +2958,15 @@ impl<'a> Work<'a> {
         self.overlaps.take();
         let table = regions();
         for (i, group) in joined.iter().enumerate() {
+            if self.reading.pinned.contains_key(&i) {
+                // Pinned partners have a footprint but no region-table entry.
+                if !group.is_empty() {
+                    for footprint in &mut self.footprints[i][pinned_answer()] {
+                        *footprint = Footprint::whole(joint_group(&footprint.extent, group));
+                    }
+                }
+                continue;
+            }
             let options = std::mem::take(&mut self.options[i]);
             self.options[i] = fitting(&self.layers[i], options, group);
             if !group.is_empty() {
@@ -4297,7 +4315,7 @@ pub fn with_free_line_angles(plan: &WorkPlan, reading: &CheckedReading) -> WorkP
         };
         if layer.shape == "free_line"
             && !layer.attributes.contains_key(&WorkPlanSlot::Angle)
-            && work_plan_capabilities().accepts(&layer.form(), WorkPlanSlot::Angle, angle)
+            && legacy_work_plan_capabilities().accepts(&layer.form(), WorkPlanSlot::Angle, angle)
         {
             layer
                 .attributes

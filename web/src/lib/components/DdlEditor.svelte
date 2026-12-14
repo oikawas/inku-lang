@@ -4,7 +4,7 @@
 	import { PipelineApi, PipelineApiError, type PipelineView } from '$lib/features/pipeline/api';
 	import { PipelineController } from '$lib/features/pipeline/controller';
 	import { describeDrawingApiErrorDetail } from '$lib/apiError';
-	import {type PlacementAction, placementRequest} from '$lib/features/ddl-editor/placement-states';
+	import {type PlacementAction, placementRequest, placementStateBody} from '$lib/features/ddl-editor/placement-states';
     import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
@@ -93,13 +93,11 @@
 		};
 	});
 	$effect(() => {
-		const source = value,
-			work = placementWork,
-			fetch = apiFetch,
-			draft = placements.draft;
+		const source = value, fetch = apiFetch;
+		const body = placementStateBody(source, placementWork, placements.draft);
 		choice=undefined;
 		failure='';
-		if (!work || !fetch || !source) {
+		if (!body || !fetch) {
 			placements.rows=[]; placements.source=source; placements.pending=0; placements.failed=false;
 			return;
 		}
@@ -109,7 +107,7 @@
 				const result = await placementRequest(
 					fetch,
 					'placement-states',
-					{ ...work, source, placement_draft: draft },
+					body,
 					controller.signal
 				);
 				if (!controller.signal.aborted && result.schema === 'inku.placement-states.v1') {

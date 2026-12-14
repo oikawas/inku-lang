@@ -54,13 +54,15 @@
 </script>
 {#snippet mark(m:Mark,old:boolean)}
  <svg viewBox="0 0 1 1" preserveAspectRatio="none" class:old aria-hidden="true">
- {#if m.shape==='frame'}
+ {#if m.shape==='polyline'}
+ <polyline points={m.points?.map(p=>p.join(',')).join(' ')}/>
+ {:else if m.shape==='frame'}
  <rect x={m.x} y={m.y} width={m.width} height={m.height}/>
  {:else if m.shape==='line' || m.shape==='turn'}
  <line x1={m.x} y1={m.y} x2={m.x2} y2={m.y2}/>
  {/if}
  </svg>
- {#each m.shape==='line'?[[m.x,m.y],[m.x2,m.y2]]:[[m.cx,m.cy]] as point}
+ {#each m.shape==='polyline'?(m.points??[]):m.shape==='line'?[[m.x,m.y],[m.x2,m.y2]]:[[m.cx,m.cy]] as point}
  <i class:old class:handle={m.shape==='turn'} class:cross={m.shape==='cross'} style:left={point[0]*100+'%'} style:top={point[1]*100+'%'}></i>
  {/each}
 {/snippet}
@@ -79,7 +81,7 @@
     style:transform={dragging===p.index?offset:''}
     onpointerdown={(e)=>down(e,p.index)} onpointerenter={()=>placements.hover=p.index} onpointerleave={()=>placements.hover=-1}>
     {@render mark(current,false)}
-    <span style:left={current.cx*100+'%'} style:top={current.cy*100+'%'} style:--edge={current.cx<=0.5?"0%":"-100%"} style:--side={current.cy<=0.5?"12px":"calc(-100% - 12px)"}>{p.label}</span>
+    <span style:left={current.cx*100+'%'} style:top={current.cy*100+'%'} style:--edge={current.cx<=0.5?"14px":"calc(-100% - 14px)"} style:--side={current.cy<=0.5?"23px":"calc(-100% - 23px)"}>{p.label}</span>
    </div>
   {/if}
  {/each}
@@ -88,8 +90,8 @@
  .placement-overlay,.mark,svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
  .placement-overlay{color:var(--fg);filter:drop-shadow(0 0 1px var(--bg));z-index:2}
  .active{color:var(--accent);z-index:1}
- rect,line{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
- .mark :is(rect,line){pointer-events:stroke;cursor:grab;touch-action:none}
+ rect,line,polyline{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
+ .mark :is(rect,line,polyline){pointer-events:stroke;cursor:grab;touch-action:none}
  .mark rect{pointer-events:all}
  .old{opacity:.72;stroke-dasharray:4 3}
  .link{stroke-width:1}

@@ -176,10 +176,10 @@ test('a fade and colors that shift are said in words, in each language', () => {
 
 test('two points written in numbers are said in words, in each language', () => {
 	const invalid = { channel: 'upstream' as const, value: { issue_kind: 'invalid_numeric_segment' } };
-	assert.match(formatPipelineDiagnostic(invalid, ja), /数値で書いた二つの点（〜から〜まで）が正しくありません。/);
-	assert.match(formatPipelineDiagnostic(invalid, en), /The two points written in numbers \(from … to …\) are not valid\./);
+	assert.match(formatPipelineDiagnostic(invalid, ja), /隣り合う点は別の位置にしてください。/);
+	assert.match(formatPipelineDiagnostic(invalid, en), /distinct adjacent points/);
 	for (const [type, japanese, english] of [
-		['unsupported_numeric_segment', /列の両端か、1本の線・自由線の両端にだけ使えます。/, /the ends of a row of two or more marks/],
+		['unsupported_numeric_segment', /道は2個以上を単独で並べるときに使えます。/, /a standalone row of two or more marks/],
 		['numeric_segment_conflict', /並べる向きの言葉とは一緒に書けません。/, /already set the direction and the length/],
 	] as const) {
 		const downstream = { channel: 'downstream' as const, value: { reason: { type } } };

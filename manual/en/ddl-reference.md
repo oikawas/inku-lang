@@ -2086,6 +2086,12 @@ Japanese DDL (reference):
 画面の横0.5、縦0.5の位置に、長さ0.3の黒の垂直の線を1個引く。
 ```
 
+**Line up marks along a path**
+
+Line up 8 white dots on "around the pond" (from horizontal 0.3, vertical 0.3 to horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.7 to horizontal 0.3, vertical 0.7 to horizontal 0.3, vertical 0.3).
+
+Repeat `to` for 3–16 points in a standalone row of two or more marks. Adjacent points must differ. Marks are equally spaced along the path, including both ends on an open path. Returning to the start creates a loop with no duplicate mark at the join. On square paper this example puts a dot at each corner and halfway along each side. Loops allow outward fade only. Show placements and drag the polyline to move the whole path.
+
 ### 5.41. Write angles in numbers
 
 Aim: Give a square, ellipse, and arc separate numeric rotations.

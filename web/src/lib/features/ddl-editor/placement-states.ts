@@ -4,7 +4,8 @@ import type { ApiFetch } from '../../transport/api-fetch';
 
 export type Span = { utf16_start: number; utf16_end: number };
 export type Mark = {
-	shape: 'cross' | 'frame' | 'line' | 'turn';
+	shape: 'cross' | 'frame' | 'line' | 'turn' | 'polyline';
+	points?: [number, number][];
 	x: number;
 	y: number;
 	x2: number;

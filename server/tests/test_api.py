@@ -98,7 +98,7 @@ def test_info_reports_version_build_number_and_developer_mode(monkeypatch):
     assert data["ddl_version"] == DDL_VERSION
     assert data["ddl_engine_version"] == DDL_ENGINE_VERSION
     assert data["onpu_engine_version"] == importlib.import_module("inku_render").onpu_engine_version()
-    assert data["onpu_engine_version"] == "9"
+    assert data["onpu_engine_version"] == "10"
     assert data["score_version"] == importlib.import_module("inku_render").score_version()
 
     monkeypatch.setenv("INKU_DEVELOPER_MODE", "1")

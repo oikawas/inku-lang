@@ -184,6 +184,10 @@ export class PipelineController {
 		});
 	}
 
+	async reposition(historyId:string, source:string, index:number, model?:string, draft?:string) {
+		return this.run(()=>this.api.reposition(historyId,source,index<0?[]:[index],model,draft));
+	}
+
 	async fromImage(imageId: string, provenance: string, canvasFormatId: string, override: PipelineOptions = {}, signal?: AbortSignal): Promise<PipelineView> {
 		signal?.throwIfAborted();
 		return this.run(() => {
@@ -231,6 +235,7 @@ export class PipelineController {
 	/** Stop the run in flight, shown or not; with none, the shown execution. */
 	async cancel(): Promise<void> {
 		const running = this.running;
+		if (running && !running.view) { running.stopped=true; return; }
 		const active = running?.view ?? this.view;
 		if (!active) return;
 		const shown = !running || this.view?.variation_id === active.variation_id;
@@ -312,6 +317,7 @@ export class PipelineController {
 		};
 		try {
 			let next = await start();
+			if(running.stopped) return this.api.command(next,{tag:'cancel'});
 			if (following()) {
 				this.historySelection = null;
 				this.legacyHistoryId = null;

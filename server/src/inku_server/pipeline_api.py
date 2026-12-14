@@ -271,15 +271,16 @@ class CompletionRangeStatesBody(BaseModel):
 
 
 class RepositionBody(BaseModel):
+    interactive: bool = Field(default=False, description="Return the execution for progress, perform and cancel commands.")
     source: str | None = Field(default=None, max_length=100_000, description="Edited instructions to place on the child.")
-    placement_draft: str | None = Field(default=None, max_length=64, description="The caller's temporary placement record.")
+    placement_draft: str | None = Field(default=None, max_length=4_000_000, description="The caller's temporary placement record.")
     model_config = ConfigDict(extra="forbid", strict=True)
     indices: list[int] = Field(default_factory=list, max_length=10000, description="Zero-based phrase indices, empty for all.")
     stage1_model: str | None = Field(default=None, description="Model to place the selected phrases.")
 
 
 class PlacementStatesBody(BaseModel):
-    placement_draft: str | None = Field(default=None, max_length=64, description="Record returned by an earlier rewrite.")
+    placement_draft: str | None = Field(default=None, max_length=4_000_000, description="Record returned by an earlier rewrite.")
     model_config = ConfigDict(extra="forbid")
     source: str = Field(max_length=100_000, description="The current instructions, before saving.")
     history_id: str | None = Field(default=None, description="A saved work owned by the caller.")
@@ -385,7 +386,6 @@ class PipelineService:
         self.image_review_options = image_review_options
         from .pipeline_images import PendingImages
         self._images = PendingImages(max_retained_runs)
-        self._placement_drafts: OrderedDict[tuple[str, str], dict] = OrderedDict()
         self._runs: OrderedDict[tuple[str, str], CandidateExecution] = OrderedDict()
         self._jobs: dict[tuple[str, str], Future] = {}
         # Runs asked to work while their job was still finishing; the job's
@@ -1028,12 +1028,16 @@ class PipelineService:
         request = {"config": config, "source": body.source, "completion_ranges": record}
         return json.loads(states(json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8")))
 
-    def _draft(self, owner: str, token: str) -> dict:
-        with self._lock:
-            if not isinstance(token, str) or (owner, token) not in self._placement_drafts:
-                raise HTTPException(409, "placement_draft_expired")
-            self._placement_drafts.move_to_end((owner, token))
-            return self._placement_drafts[owner, token]
+    @staticmethod
+    def _draft(owner: str, token: str) -> dict:
+        import hmac
+        from .secrets import sign_placement
+
+        if isinstance(token, str) and len(token) <= 4_000_000:
+            signature, _, body = token.partition(".")
+            if hmac.compare_digest(signature.encode(), sign_placement(owner, body).encode()):
+                return json.loads(body)
+        raise HTTPException(409, "invalid_placement_draft")
 
     def placement(self, owner: str, body: PlacementStatesBody) -> dict:
         """Use the caller's saved inputs without starting, resuming or saving a run."""
@@ -1069,13 +1073,9 @@ class PipelineService:
             raise HTTPException(503, "binding_placement_unavailable")
         result = json.loads(call(json.dumps(request, ensure_ascii=False, allow_nan=False).encode()))
         if rewrite and result.get("placement_record") is not None:
-            import secrets
-            token = secrets.token_urlsafe(24)
-            with self._lock:
-                self._placement_drafts[owner, token] = result["placement_record"]
-                while len(self._placement_drafts) > 256:
-                    self._placement_drafts.popitem(last=False)
-            result["placement_draft"] = token
+            from .secrets import sign_placement
+            record = json.dumps(result["placement_record"], ensure_ascii=False, separators=(",", ":"))
+            result["placement_draft"] = sign_placement(owner, record) + "." + record
         return result
 
     def plugin_calls(self, owner: str, body: PluginCallsBody) -> dict:
@@ -1600,10 +1600,13 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
             options["placement_draft"] = body.placement_draft
         if body.stage1_model:
             options["stage1_model"] = body.stage1_model
-        view = _settled(owner, service.start(
+        view = service.start(
             owner, "direct_ddl", body.source if body.source is not None else work["source"], parent=parent, source_work=work,
             options=options, reposition=body.indices,
-        ), perform=True)
+        )
+        if body.interactive:
+            return view
+        view = _settled(owner, view, perform=True)
         result = {**view["result"], **_identity(view)}
         _discard(owner, view)
         return result

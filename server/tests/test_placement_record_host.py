@@ -22,7 +22,8 @@ def test_new_record_changes_saved_identity():
     assert _performance_idempotency(options, snapshot, "render") != "request"
 
 
-def test_owned_placement_editor_uses_core_and_never_starts():
+def test_owned_placement_editor_uses_core_and_never_starts(monkeypatch):
+    monkeypatch.setenv("INKU_SECRET_KEY", "placement-test-only")
     source = 'place one red circle in "moon" (horizontal 0 to 1, vertical 0 to 1).'
     old = {"schema": "inku.completion-ranges.v1", "ranges": [
         {"words": '"moon"', "horizontal": ["0", "1"], "vertical": ["0", "1"], "sentence": "old"}]}
@@ -55,6 +56,8 @@ def test_owned_placement_editor_uses_core_and_never_starts():
             assert record["placements"][0]["by"] == "author"
             token = client.post(rewrite, headers=headers, json=bind).json()["placement_draft"]
             draft = {"source": source, "placement_draft": token}
+            assert client.post(states, headers=headers, json={**draft,"placement_draft":token+" "}).status_code == 409
+            assert not hasattr(service, "_placement_drafts")
             assert client.post(states, headers={"x-owner": "other"}, json=draft).status_code == 409
             assert client.post(states, headers=headers, json=draft).json()["placements"][0]["recorded"]["by"] == "author"
             assert saved.placement_record is None

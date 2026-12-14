@@ -18,6 +18,7 @@
 	import type { LineageNode } from '$lib/features/history/types';
 
 	type Props = {
+		placements?: import('$lib/features/ddl-editor/placements.svelte').Placements;
 		node: LineageNode | null;
 		isJapanese: boolean;
 		variant: 'card' | 'header';
@@ -29,7 +30,7 @@
 		onAction: (action: WorkAction, node: LineageNode) => void | Promise<void>;
 	};
 
-	let { node, isJapanese, variant, open, available = undefined, unavailableReason, onRequestOpen, onOpenChange, onAction }: Props = $props();
+	let { placements, node, isJapanese, variant, open, available = undefined, unavailableReason, onRequestOpen, onOpenChange, onAction }: Props = $props();
 	const ddlToolsVisible = getContext<(() => boolean) | undefined>('ddl-tools-visible');
 	// A decorative icon at the left of each choice, decided by the action and not by
 	// the shown word, so the English screen carries the same glyph (icon design data extra-v2).
@@ -53,6 +54,11 @@
 		if (open && node) void tick().then(() => menuEl?.querySelector<HTMLButtonElement>('button')?.focus());
 	});
 
+	const selected = $derived(placements?.rows.find(p=>p.quoted && p.index===placements?.selected));
+	function choosePlacement(action:'bind'|'refit'|'again',index:number) {
+		onOpenChange(false);
+		placements?.offer?.(action,index);
+	}
 	const ddlOrigin = $derived(node?.history?.display_label === 'DDL');
 	// Held by its edited DDL: the actions that read the description again are
 	// shown, not offered, with the reason -- hiding them would read as missing.
@@ -139,6 +145,22 @@
 				{#if ddlOrigin}<span class="work-action-origin">{t().workActionDdlOrigin}</span>{/if}
 				{#if descriptionLocked}<span class="work-action-origin">{t().descriptionLockedMark}</span>{/if}
 			</div>
+			{#if placements?.offer && placements.rows.some(p=>p.quoted)}
+				<div class="work-action-group" role="group" aria-label={t().placementAll}>
+					{#if selected && (selected.state==='placed'||selected.state==='unrecorded')}
+						<div class="work-action-group-label">{selected.label}</div>
+						{#if selected.state==='unrecorded'}
+							<button type="button" role="menuitem" onclick={()=>choosePlacement('bind',selected!.index)}>{t().placementBind}</button>
+						{/if}
+						<button type="button" role="menuitem" onclick={()=>choosePlacement('again',selected!.index)}>{t().placementAgain} {@render llmMark()}</button>
+					{/if}
+					<div class="work-action-group-label">{t().placementAll}</div>
+					{#if placements.rows.some(p=>p.flags.includes('off_law'))}
+						<button type="button" role="menuitem" onclick={()=>choosePlacement('refit',-1)}>{t().placementFit}</button>
+					{/if}
+					<button type="button" role="menuitem" onclick={()=>choosePlacement('again',-1)}>{t().placementAgain} {@render llmMark()}</button>
+				</div>
+			{/if}
 			<!-- Lightest first: the saved Score redrawn without the LLM, then the
 			     instructions, then a new reading of the description.
 			     The mark goes on the items that always call the LLM; layout and the

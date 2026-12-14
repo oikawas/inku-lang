@@ -326,7 +326,7 @@ test('blur reaches the range state after the removal that caused it, and never a
 });
 
 test('placement spans fold points and segments and keep quoted vocabulary plain', () => {
-	for (const body of ['横0.3、縦0.5', '横0.2、縦0.3から横0.7、縦0.8まで']) {
+	for (const body of ['横0.1〜0.4、縦0.2〜0.5', '横0.3、縦0.5', '横0.2、縦0.3から横0.7、縦0.8まで']) {
 		const doc = '「円の左」（' + body + '）に、赤い円を置く。';
 		const end = doc.indexOf('）') + 1;
 		const row = {
@@ -344,11 +344,16 @@ test('placement spans fold points and segments and keep quoted vocabulary plain'
 		}).state;
 		const field = state.field(placementField);
 		assert.equal(field.decorations.size, 4);
+		const typed = state.update({changes:{from:0,insert:'題。'}}).state.field(placementField);
+		assert.equal(typed.decorations.size,4);
+		assert.equal(typed.rows[0].fold_from,7);
 		assert(!state.field(ddlSyntax).tokens.some((t) => t.from < 4 && t.to > 1 && t.part.kind === 'saijiki'));
 		assert.equal(state.doc.toString(), doc);
 		state = state.update({ effects: rangeFocusChanged.of(true), selection: { anchor: 2 } }).state;
 		assert.equal(state.field(placementField).decorations.size, 3);
 		state = state.update({ changes: { from: 0, insert: '\n' } }).state;
-		assert.equal(state.field(placementField).decorations.size, 0);
+		assert.equal(state.field(placementField).decorations.size, 3);
+		state = state.update({changes:{from:3,insert:'星'}}).state;
+		assert.equal(state.field(placementField).decorations.size,0);
 	}
 });

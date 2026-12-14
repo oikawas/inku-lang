@@ -82,6 +82,15 @@
 
 | 日本語（正本） | 英語 | 用法 | 退けた訳・注 |
 |---|---|---|---|
+| 置きを見せる | Show placements | 絵の表示 | — |
+| 結び直す | Bind again | 今の組を採用 | — |
+| 置き直す／置き直し | Reposition | 推敲の操作と系譜の辺 | — |
+| 法則に合わせ直す | Refit to the law | 送信なし | — |
+| 法則から外れた | off the law | 札 | — |
+| 言葉から離れた | moved from the words | 札 | — |
+| まだ置いていない | not placed yet | 札 | — |
+| 参照先が動いた | reference moved | 札 | — |
+| 法則が合わせた | fitted by a law | 札 | — |
 | 推敲 | **refinement** / **refine** | 名詞／動詞 | ~~revision~~（事務的）、~~iteration~~（工学的） |
 | 配置を変える | **Another composition** | **lint 固定**。推敲の操作は Another + 名詞で統一（言葉でタッチを変える〈Another performance〉と読み取りを変える〈Another reading〉は 2026-10-14 に削除） | — |
 | 原理に沿う | **By principle** | 配置を変えるときの選び。作者裁定（2026-10-05）、**lint 固定** | 指示書から分かることだけで解き直す |

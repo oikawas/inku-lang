@@ -37,8 +37,11 @@ export function placementLabels(p: Placement, t: LangPack) {
 	};
 	return [state[p.state], ...p.flags.map((f) => flags[f])].filter(Boolean);
 }
-export function placementCount(rows: Placement[]) {
-	return rows.filter((p) => p.quoted && (p.state === 'words_changed' || p.state === 'unplaced')).length;
+export type PlacementAction = 'bind' | 'refit' | 'again';
+export function tagAction(label: string, t: LangPack): PlacementAction | undefined {
+	if (label === t.placementMoved) return 'bind';
+	if (label === t.placementOff) return 'refit';
+	if (label === t.placementReference) return 'again';
 }
 export async function placementRequest(fetch: ApiFetch, path: string, body: object, signal?: AbortSignal) {
 	const response = await fetch('/api/pipeline/' + path, {

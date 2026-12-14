@@ -202,7 +202,7 @@ fn known(r: &Value) -> bool {
         && r["sentence"].is_string()
         && matches!(
             r["by"].as_str(),
-            Some("placer" | "completion" | "composition" | "author" | "law")
+            Some("placer" | "completion" | "composition" | "author" | "law" | "drag_origin")
         )
         && (r.get("stage").is_none()
             || matches!(
@@ -371,6 +371,10 @@ impl PlacementRecord {
         let mut old = CompletionRangeRecord::default();
         let mut kept = vec![];
         for (mut r, p) in entries.drain(..).zip(tied) {
+            // A drag preview is not an author's explicit binding.
+            if r["by"] == "drag_origin" {
+                continue;
+            }
             if let Some(p) = p {
                 r["sentence"] = json!(p.sentence);
                 if r["by"] == "completion" && r["kind"] == "range" {

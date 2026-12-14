@@ -108,6 +108,7 @@ const EMOTION_WORDS = [
  */
 export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = false, excluded: readonly {utf16_start:number;utf16_end:number}[] = []): Part[] {
 	const skip=new Map(excluded.map(span=>[span.utf16_start,span.utf16_end]));
+	const overlaps = (from: number, to: number) => excluded.some(span => span.utf16_start < to && span.utf16_end > from);
 	const parts: Part[] = [];
 	const titleAt = new Map(ddl ? ddlTitleLineSpans(text).map((span) => [span.start, span.end]) : []);
 	const references = calls.map((call) => ({ start: call.start_utf16, end: call.end_utf16, text: text.slice(call.start_utf16, call.end_utf16), known: call.status === 'resolved' }));
@@ -139,20 +140,20 @@ export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = 
 			continue;
 		}
 		const reference = referenceAt.get(i);
-		if (reference) {
+		if (reference && !overlaps(i, reference.end)) {
 			parts.push({ text: reference.text, kind: 'plugin-name', known: reference.known });
 			i = reference.end;
 			continue;
 		}
 		const place = placeAt.get(i);
-		if (place) {
+		if (place && !overlaps(i, i + place.length)) {
 			parts.push({ text: place, kind: 'saijiki', categoryKey: 'basho' });
 			i += place.length;
 			continue;
 		}
 
 		for (const entry of saijikiEntriesAt(text, i)) {
-			if (matchesAt(text, i, entry)) {
+			if (!overlaps(i, i + entry.word.length) && matchesAt(text, i, entry)) {
 				parts.push({
 					text: text.slice(i, i + entry.word.length),
 					kind: 'saijiki',
@@ -252,10 +253,10 @@ function renderDDLPart(part: Part, caretOffset: number | null): string {
  * `pluginNames` is optional on purpose: the viewers and the batch/demo
  * observers call this without one and must keep the output they had.
  */
-export function highlightDDL(text: string, caretIndex: number | null = null, calls: readonly PluginCall[] = []): string {
+export function highlightDDL(text: string, caretIndex: number | null = null, calls: readonly PluginCall[] = [], excluded: Parameters<typeof annotate>[3] = []): string {
 	const clampedCaret = caretIndex === null ? null : Math.max(0, Math.min(text.length, caretIndex));
 	let offset = 0;
-	const html = annotate(text, calls, true).map((part) => {
+	const html = annotate(text, calls, true, excluded).map((part) => {
 		const nextOffset = offset + part.text.length;
 		const localCaret = clampedCaret !== null
 			&& clampedCaret >= offset

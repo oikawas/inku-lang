@@ -523,3 +523,21 @@ test('the process words go only with a new work without a parent', async () => {
 	assert.equal(calls.at(-1)?.method, 'start');
 	assert.equal('kotei' in (calls.at(-1)?.options ?? {}), false);
 });
+
+test('reposition uses the saved work, reports progress and cancels its own run', async () => {
+	const seen:PipelineView[]=[];
+	const calls:unknown[]=[];
+	const api={
+		reposition:async(...args:unknown[])=>{calls.push(args);return view({busy:true});},
+		command:async(v:PipelineView,cmd:unknown)=>{calls.push([v.execution_id,cmd]);return view({phase:{tag:'cancelled'}});}
+	};
+	const controller=new PipelineController(api as never,()=>({}),()=>{},async()=>{await controller.cancel();},v=>seen.push(v));
+	await controller.reposition('work','text',2,'reader','signed');
+	assert.deepEqual(calls,[['work','text',[2],'reader','signed'],['execution-1',{tag:'cancel'}]]);
+	assert.equal(seen[0].busy,true);
+});
+test('reposition returns a rejected attempt without rendering a child', async()=>{
+	const result=view({phase:{tag:'failed',reason:'placement_failed'}});
+	const controller=new PipelineController({reposition:async()=>result} as never,()=>({}),()=>{});
+	assert.equal((await controller.reposition('saved','text',-1)).phase.reason,'placement_failed');
+});

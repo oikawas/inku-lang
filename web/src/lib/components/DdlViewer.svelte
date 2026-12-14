@@ -31,7 +31,7 @@
 		lang?: ResolvedInstructionLang | null;
 		ranges?: CompositionRange[];
 		placements?: Placements;
-        historyId?:string; onReposition?:(id:string,node:string)=>Promise<void>;
+        historyId?:string; placementModel?:string; modelLabel?:string; onReposition?:(id:string,node:string)=>Promise<void>;
         completionWork?: CompletionRangeWork | null;
 		apiFetch?: ApiFetch;
 		workKey?: unknown;
@@ -45,7 +45,7 @@
 		onLineHover?: ((line: number | null) => void) | null;
 	};
 
-	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, ranges = [], placements, historyId,onReposition,completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
+	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, ranges = [], placements, historyId,placementModel,modelLabel,onReposition,completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
 	let editor = $state<DdlEditor | null>(null);
 	let rangeStatus = $state<RangeEditorStatus>({ preview: null, invalid: false, composing: false });
 
@@ -74,7 +74,7 @@
 	}
 </script>
 
-<div class="ddl-viewer">
+<div class="ddl-viewer" class:placing={placements?.busy}>
 	<div class="ddl-viewer-head">
 		<!-- The slot, not the label, pushes the buttons right: the note wraps the label. -->
 		<span class="ddl-viewer-label-slot">
@@ -104,7 +104,7 @@
 				disabled={readOnly}
 				compact
 				{ranges}
-				{completionWork} {placements} {historyId} {onReposition}
+				{completionWork} {placements} {historyId} {placementModel} {modelLabel} {onReposition}
 				{apiFetch}
 				{pluginEntries}
 				{previewForWord}
@@ -177,5 +177,6 @@
 		gap: 8px;
 		justify-content: flex-end;
 	}
+	.placing .ddl-viewer-head, .placing .ddl-viewer-actions { position: static; }
 	.ddl-range-error { color: var(--error); font-size: var(--ui-font-size-12); }
 </style>

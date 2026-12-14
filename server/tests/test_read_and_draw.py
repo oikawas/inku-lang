@@ -764,6 +764,9 @@ def test_author_placement_refit_uses_saved_answer_without_sending(host, composed
     body = {"history_id": result["history_id"], "source": source.replace(fitted, fitted.replace("0.381966", "0.7"))}
     states = client.post("/api/pipeline/placement-states", headers=headers, json=body).json()
     assert states["placements"][0]["flags"] == ["off_law"]
+    for sentence, count in [("「右」（）に、赤い円を1個置く。", 1), ("「右」（）に、。", 0)]:
+        pending = client.post("/api/pipeline/placement-states", headers=headers, json={**body, "source": sentence}).json()
+        assert pending["pending"] == count
     answer = client.post("/api/pipeline/placement-rewrite", headers=headers, json={**body, "operation": "refit"}).json()
     assert answer["source"] == source
     assert answer["placement_record"]["placements"][0]["by"] == "law"

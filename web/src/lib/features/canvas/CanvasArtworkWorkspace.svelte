@@ -211,7 +211,7 @@
 						{#if result}
 							{#if artworkUrl}
 								<img class="canvas-art" src={artworkUrl} alt="" />
-								{#if placements?.show}<PlacementOverlay {placements}/>{/if}
+								{#if placements?.show}<PlacementOverlay {placements} zoom={viewport.actualZoom}/>{/if}
                                 {#if rangePreview}
 									<div class="ddl-range-frame" class:invalid={rangePreview.invalid} aria-hidden="true"
 										style="left: {rangePreview.bounds[0] * 100}%; top: {rangePreview.bounds[1] * 100}%; width: {(rangePreview.bounds[2] - rangePreview.bounds[0]) * 100}%; height: {(rangePreview.bounds[3] - rangePreview.bounds[1]) * 100}%;"></div>
@@ -489,6 +489,9 @@
 				{/if}
 </div>
 			<div class="zoom-controls">
+				{#if placements && placements.rows.some(p=>p.quoted)}
+					<button class="placement-toggle" style="width:auto;padding:0 6px" aria-pressed={placements.show} onclick={()=>{if(placements) placements.show=!placements.show;}}>{t().placementShow}</button>
+				{/if}
 				<Tooltip text={t().tooltipCanvasZoomOut}>
 					<button onclick={() => activeZoom.setZoom(activeZoom.zoom - 0.25)}>−</button>
 				</Tooltip>

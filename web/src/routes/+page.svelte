@@ -13,6 +13,7 @@
 	import ThirdPartyNoticesDialog from '$lib/components/ThirdPartyNoticesDialog.svelte';
 	import { pipelineDescription } from '$lib/description-labels';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
+	import { placementRequest, type Placement } from '$lib/features/ddl-editor/placement-states';
 	import { highlightDDL } from '$lib/highlight';
 	import type { ImportedPlugin } from '$lib/features/ddl-editor/ddl-import';
 	import { clearDdlDraft, ddlDraftKey } from '$lib/features/ddl-editor/ddl-draft';
@@ -1847,7 +1848,7 @@ async function drawLineageDdlEdit(node: LineageNode, editedDdl: string, signal?:
 		// The model and the stroke limit are the input panel's for its tab, which
 		// the run takes when nothing overrides them (2026-11-06, the author).
 		renderOverrides: colorCatalogOverride(lineageCatalogId(node)),
-	}, signal);
+	}, signal, dialogPlacements.draft);
 	await showNewLineageChild(view.result?.history_id, view.result?.lineage_node_id);
 	return true;
 }
@@ -1879,6 +1880,7 @@ function openNewDdlDialog(): void {
 	ddlDialogMode = 'new';
 	ddlDialogNode = null;
 	ddlDialogInitial = '';
+	dialogPlacements=new Placements();
 	ddlDialogError = null;
 	ddlDialogOpen = true;
 }
@@ -1903,6 +1905,8 @@ function openLineageDdlEditor(node: LineageNode, opener = document.activeElement
 	ddlDialogMode = 'edit';
 	ddlDialogNode = node;
 	ddlDialogInitial = node.history?.ddl ?? '';
+	dialogPlacements=new Placements();
+	if(node.history?.id && node.history.id===(work.displayedHistoryItem?.id ?? work.result?.history_id)) dialogPlacements.draft=placements.draft;
 	ddlDialogError = null;
 	ddlDialogOpen = true;
 }
@@ -2024,6 +2028,7 @@ const placements = $derived.by(() => {
 	void placementWorkKey;
 	return new Placements();
 });
+let dialogPlacements = $state(new Placements());
 const retainCompletionWork = stableCompletionWork();
 const currentCompletionWork: CompletionRangeWork | null = $derived.by(() => {
 	const historyId = work.displayedHistoryItem?.id ?? work.result?.history_id;
@@ -2751,11 +2756,27 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		const index = scoreJsonLines.findIndex((line) => line.startsWith('  "score"'));
 		return index >= 0 ? index : null;
 	});
+	function excludedWords(getSource:()=>string|null) {
+		let words=$state.raw<Placement['words_span'][]>([]);
+		$effect(()=>{
+			const source=getSource();
+			words=[];
+			if(!source || !session.currentUser) return;
+			const c=new AbortController();
+			void placementRequest(apiFetch,'placement-states',{source},c.signal).then(data=>{
+				if(!c.signal.aborted) words=(data.placements as Placement[]).filter(p=>p.quoted).map(p=>p.words_span);
+			}).catch(()=>{});
+			return ()=>c.abort();
+		});
+		return ()=>words;
+	}
+	const batchWords=excludedWords(()=>batch.activeDdl);
+	const demoWords=excludedWords(()=>demo.generatedDdl);
 	const batchActiveDdlHighlighted = $derived(batch.activeDdl !== null
-		? highlightDDL(batch.activeDdl)
+		? highlightDDL(batch.activeDdl,null,[],batchWords())
 		: escapeHtml(t().batchActiveDdlPending));
 	const demoGeneratedDdlHighlighted = $derived(demo.generatedDdl !== null
-		? highlightDDL(demo.generatedDdl)
+		? highlightDDL(demo.generatedDdl,null,[],demoWords())
 		: '');
 
 	function escapeHtml(value: string) {
@@ -3157,7 +3178,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 								completionWork={currentCompletionWork}
                                 {placements}
                                 historyId={work.displayedHistoryItem?.id ?? work.result?.history_id ?? undefined}
-                                onReposition={async(id,node)=>{await showNewLineageChild(id,node);outputTab='canvas';}}
+                                placementModel={work.tabModelRef('stage1')} modelLabel={work.stage1ModelLabel}
+								onReposition={async(id,node)=>{await showNewLineageChild(id,node);outputTab='canvas';}}
 								{apiFetch}
 								workKey={placementWorkKey}
 								onDdlChange={(ddl) => { if (canEditCurrentDdl && !rangeEditingLocked) work.ddl = ddl; }}
@@ -3488,7 +3510,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			discardDisabled={rangeEditingLocked}
 			onConfirmDiscard={confirmDiscardEdits}
 			ranges={compositionRanges}
-			completionWork={dialogCompletionWork}
+			completionWork={dialogCompletionWork} placements={dialogPlacements}
 			{apiFetch}
 			artworkUrl={ddlDialogNode?.history?.id ? `/api/history/${encodeURIComponent(ddlDialogNode.history.id)}/svg` : null}
 			returnFocusTo={ddlDialogReturnFocus}

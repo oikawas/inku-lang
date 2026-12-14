@@ -2,7 +2,7 @@
 
 mod description;
 mod image;
-mod placer;
+pub(crate) mod placer;
 mod written;
 
 use std::collections::{BTreeMap, BTreeSet};

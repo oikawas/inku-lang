@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { Placements } from '$lib/features/ddl-editor/placements.svelte';
-    import {placementCount,placementRequest} from '$lib/features/ddl-editor/placement-states';
+    import RunStatus from './RunStatus.svelte';
+	import { PipelineApi, PipelineApiError, type PipelineView } from '$lib/features/pipeline/api';
+	import { PipelineController } from '$lib/features/pipeline/controller';
+	import { describeDrawingApiErrorDetail } from '$lib/apiError';
+	import {type PlacementAction, placementRequest} from '$lib/features/ddl-editor/placement-states';
     import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
@@ -18,6 +22,8 @@
 	type Props = {
 		placements?:Placements;
         historyId?:string;
+		placementModel?:string;
+		modelLabel?:string;
         onReposition?:(id:string,node:string)=>Promise<void>;
         value?: string;
 		isJapanese: boolean;
@@ -38,7 +44,7 @@
 	};
 
 	let {
-		placements = new Placements(),historyId,onReposition,
+		placements = new Placements(),historyId,placementModel,modelLabel,onReposition,
         value = $bindable(''),
 		isJapanese,
 		disabled = false,
@@ -56,17 +62,33 @@
 	}: Props = $props();
 
 	const placementWork = $derived(historyId ? { history_id: historyId } : completionWork);
-	const count = $derived(placementCount(placements.rows));
-	const selected = $derived(placements.rows.find((p) => p.index === placements.selected));
+	const count = $derived(placements.pending);
 	const active = $derived(placements.hover >= 0 ? placements.hover : placements.selected);
-	const quoted = $derived(placements.rows.filter((p) => p.quoted));
-	const tags = $derived({ source: value, rows: placements.rows, strings: t(), active });
+	let choice = $state<{action:PlacementAction;index:number}>();
+	let failure = $state('');
+	let run = $state.raw<PipelineView|null>(null);
+	let statusNode = $state<HTMLDivElement>();
+	let sending = $state(false);
+	$effect(()=>{
+		if(failure || sending) void tick().then(()=>statusNode?.scrollIntoView({block:'center'}));
+	});
+	let actionButton = $state<HTMLButtonElement>();
+	let stopped = false;
+	let controller: PipelineController | undefined;
+	function offer(action:PlacementAction,index:number) {
+		if (disabled || placements.busy || placements.source!==value || (action==='again' && (!historyId || !onReposition))) return;
+		placements.selected=index;
+		choice={action,index};
+		void tick().then(()=>actionButton?.scrollIntoView({block:'center'}));
+	}
+	const tags = $derived({ source: placements.source, rows: placements.rows, strings: t(), active, onAction:disabled?undefined:offer });
 	let alive = true;
 	onMount(() => {
 		const attached = placements;
 		return () => {
 			alive = false;
 			attached.move = undefined;
+			attached.offer=undefined;
 			attached.rows = [];
 		};
 	});
@@ -75,8 +97,12 @@
 			work = placementWork,
 			fetch = apiFetch,
 			draft = placements.draft;
-		placements.rows = [];
-		if (!fetch || !source) return;
+		choice=undefined;
+		failure='';
+		if (!work || !fetch || !source) {
+			placements.rows=[]; placements.source=source; placements.pending=0; placements.failed=false;
+			return;
+		}
 		const controller = new AbortController();
 		const timer = setTimeout(async () => {
 			try {
@@ -87,11 +113,16 @@
 					controller.signal
 				);
 				if (!controller.signal.aborted && result.schema === 'inku.placement-states.v1') {
+					placements.failed=false;
+					placements.source=source;
+					placements.pending=result.pending;
 					placements.rows = result.placements;
 					if (!placements.rows.some((p) => p.quoted && p.index === placements.selected)) placements.selected = -1;
 				}
 			} catch {
-				if (!controller.signal.aborted) placements.failed = true;
+				if (!controller.signal.aborted) {
+					placements.failed=true; placements.rows=[]; placements.pending=0; placements.source=source;
+				}
 			}
 		}, 140);
 		return () => {
@@ -104,7 +135,9 @@
 		index = placements.selected,
 		drag?: number[]
 	) {
-		if (!apiFetch || disabled || placements.busy || !placements.rows.length) return;
+		if (!apiFetch || disabled || placements.busy || placements.source!==value || !placements.rows.length) return;
+		choice=undefined;
+		failure='';
 		const source = value,
 			work = placementWork;
 		placements.busy = true;
@@ -113,12 +146,18 @@
 			const body = { source, placement_draft: placements.draft };
 			if (operation === 'again') {
 				if (!historyId || !onReposition) return;
-				const child = await placementRequest(apiFetch, 'history/' + encodeURIComponent(historyId) + '/reposition', {
-					...body,
-					indices: index < 0 ? [] : [index]
-				});
-				if (alive && source === value && work === placementWork)
-					await onReposition(child.history_id, child.lineage_node_id);
+				sending=true;
+				stopped=false;
+				controller=new PipelineController(new PipelineApi(apiFetch),()=>({}),v=>{run=v;});
+				const view=await controller.reposition(historyId,source,index,placementModel,placements.draft);
+				if (stopped || !alive || source!==value || work!==placementWork) return;
+				const child=view.result;
+				if (child?.history_id && child.lineage_node_id) await onReposition(child.history_id,child.lineage_node_id);
+				else {
+					const reason=view.provider_failure?.failure || view.phase.reason || view.view?.reason;
+					failure=reason==='placement_failed'?t().placementRejected:
+						reason?describeDrawingApiErrorDetail({code:reason,message:reason},409,t()):t().placementFailed;
+				}
 				return;
 			}
 			const result = await placementRequest(apiFetch, 'placement-rewrite', {
@@ -131,13 +170,17 @@
 			if (!alive || disabled || source !== value || work !== placementWork) return;
 			if (result.placement_draft) placements.draft = result.placement_draft;
 			if (result.source && result.source !== value) control?.replaceValueWithHistory(result.source);
-		} catch {
-			placements.failed = true;
+		} catch (cause) {
+			if(!stopped || operation!=='again') failure=cause instanceof PipelineApiError
+				? describeDrawingApiErrorDetail(cause.detail,cause.status,t())
+				: t().placementFailed;
 		} finally {
+			sending=false; run=null; controller=undefined;
 			placements.busy = false;
 		}
 	}
 	$effect(() => {
+		placements.offer=disabled?undefined:offer;
 		placements.move = disabled
 			? undefined
 			: (i, d) => {
@@ -163,7 +206,7 @@
 	$effect(() => {
 		const source = value, work = completionWork, fetchStates = apiFetch;
 		completionQuery.cancel();
-		if (completionStates.length) completionStates = [];
+		completionStates = [];
 		completionSource = source;
 		if (!work || !fetchStates) return;
 		const timer = setTimeout(() => {
@@ -175,7 +218,7 @@
 	$effect(() => {
 		const source = value, work = completionWork, fetchCalls = apiFetch;
 		const lang = resolveInstructionLang(source, isJapanese ? 'ja' : 'en');
-		pluginQuery.cancel(); if (calls.length) calls = []; callSource = '';
+		pluginQuery.cancel(); calls = []; callSource = '';
 		const nextKey = JSON.stringify(work);
 		if (nextKey !== catalogKey) { workEntries = []; catalogKey = nextKey; }
 		if (!fetchCalls) return;
@@ -256,18 +299,22 @@
 		<div class="ddl-editor-main">
 			<div class="ddl-editor-frame" class:readonly={disabled} bind:this={editorHost}></div>
 			{#if count}<p class="ddl-completion-hint" role="status">{t().placementHint(count)}</p>{/if}
-            {#if quoted.length && compact}
-                <div class="placements">
-                    <label><input type="checkbox" bind:checked={placements.show}/>{t().placementShow}</label>
-                    <select aria-label={t().placementSelect} bind:value={placements.selected}>
-                        <option value={-1}>{t().placementAll}</option>
-                        {#each quoted as p}<option value={p.index}>{p.index+1} · {p.label}</option>{/each}
-                    </select>
-                    {#if selected?.overlay}<button type="button" disabled={disabled||placements.busy} onclick={()=>change('bind')}>{t().placementBind}</button>{/if}
-                    {#if (selected?[selected]:quoted).some(p=>p.flags.includes('off_law'))}<button type="button" disabled={disabled||placements.busy} onclick={()=>change('refit')}>{t().placementFit}</button>{/if}
-                    {#if historyId && onReposition}<button type="button" disabled={disabled||placements.busy} onclick={()=>change('again')}>{t().placementAgain}</button>{/if}
-                </div>
-            {/if}
+			{#if choice}
+				<button type="button" bind:this={actionButton} class="placement-action" disabled={disabled || placements.busy}
+					onclick={()=>choice && change(choice.action,choice.index)}>
+					{choice.action==='bind'?t().placementBind:choice.action==='refit'?t().placementFit:t().placementAgain+' · '+modelLabel}
+				</button>
+			{/if}
+			{#if sending || failure}
+			<div bind:this={statusNode}>
+			{#if sending}
+				<RunStatus variant="inline" label={t().placementAgain} model={modelLabel}
+					progress={run?.progress?{event:'progress',...run.progress}:null}
+					onStop={()=>{stopped=true;void controller?.cancel().catch(()=>{stopped=false;failure=t().placementFailed;});}} />
+			{/if}
+			{#if failure}<p role="alert">{failure}</p>{/if}
+			</div>
+			{/if}
             {#if placements.failed}<p role="alert">{t().placementFailed}</p>{/if}
             {#if completionHint}<p class="ddl-completion-hint" role="status">{completionHint}</p>{/if}
 
@@ -313,9 +360,8 @@
 </section>
 
 <style>
-    .placements{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:var(--ui-font-size-12)}
-    .placements label{display:inline-flex;align-items:center;gap:4px}
-    .placements button,.placements select{font:inherit;color:var(--fg);background:var(--bg2);border:1px solid var(--border2);padding:4px 6px;border-radius:4px;max-width:12em}
+    :global(button.cm-ddl-completion-tag){cursor:pointer;text-decoration:underline}
+    .placement-action{font:inherit;color:var(--fg);background:var(--bg2);border:1px solid var(--border2);padding:4px 6px;border-radius:4px;max-width:100%}
     :global(.cm-placement){text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
     :global(.cm-placement-active){background:color-mix(in srgb,currentColor 18%,transparent)}
 

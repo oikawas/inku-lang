@@ -852,7 +852,7 @@
 	{#snippet workActions()}
 		{#if currentHistoryId}
 			<div class="canvas-work-actions">
-				<WorkActionMenu
+				<WorkActionMenu {placements}
 					node={directActionNode}
 					{isJapanese}
 					variant="header"

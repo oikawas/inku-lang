@@ -238,3 +238,19 @@ grep -rhE -o "getLang\(\) === 'ja' \? '[^']*'" web/src | LC_ALL=C sort | md5
   （台帳 [I-004]・2026-07-31 作者裁定で据え置き）。**日本語側を先に動かすなら UI から**。
 - **履歴ゼロの空状態文言**（原典 §5 の "Nothing here yet. …"）に対応する鍵が UI に無い。足すなら鍵ごと新設する。
 - `stage1Label` / `stage2Label` はどのコンポーネントからも参照されていない（死に鍵）。
+
+## 位置の句
+
+操作は文頭を大文字にし、札は従来の words edited と同じ小文字で始める。
+
+| 日本語 | English | 用法 | 注 |
+|---|---|---|---|
+| 置きを見せる | Show placements | 絵の表示 | — |
+| 結び直す | Bind again | 今の組を採用 | — |
+| 置き直す／置き直し | Reposition | 推敲の操作と系譜の辺 | — |
+| 法則に合わせ直す | Refit to the law | 送信なし | — |
+| 法則から外れた | off the law | 札 | — |
+| 言葉から離れた | moved from the words | 札 | — |
+| まだ置いていない | not placed yet | 札 | — |
+| 参照先が動いた | reference moved | 札 | — |
+| 法則が合わせた | fitted by a law | 札 | — |

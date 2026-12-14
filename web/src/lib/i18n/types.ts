@@ -147,8 +147,8 @@ export interface LangPack {
 	placementAgain: string;
 	placementFit: string;
 	placementAll: string;
+	placementRejected: string;
 	placementFailed: string;
-	placementSelect: string;
 	placementHint: (n: number) => string;
 	ddlCompletionTag: string;
 	ddlCompletionNumbersTag: string;

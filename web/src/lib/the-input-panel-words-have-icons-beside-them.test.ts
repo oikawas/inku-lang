@@ -197,7 +197,7 @@ test('all ten refine menu choices carry an icon decided by the WorkAction, with 
 		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
 		assert.match(menu, new RegExp(`select\\('${action}', event\\)\\}><InkuIcon name=\\{ACTION_ICON\\['${action}'\\]\\} /><span class="work-action-label">\\{t\\(\\)\\.\\w+\\}</span>`), `${action} keeps its word beside the icon`);
 	}
-	assert.equal((menu.match(/role="menuitem"/g) ?? []).length, 10);
+	assert.equal((menu.match(/role="menuitem"/g) ?? []).length, 14);
 	assert.equal((menu.match(/<InkuIcon name=\{ACTION_ICON\[/g) ?? []).length, 10);
 	// the LLM mark stays at the right edge; the word takes the room (flex: 1)
 	assert.match(menu, /\.work-action-label \{ flex: 1;/);

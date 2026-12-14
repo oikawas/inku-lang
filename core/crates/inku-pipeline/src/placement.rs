@@ -363,6 +363,25 @@ fn states(input: Input) -> Option<Value> {
         std::collections::HashSet::new()
     };
     let spans = |s| span(doc.source(), s);
+    let mut pending = 0;
+    let stream = inku_ddl::parse_clause_stream(&doc).ok();
+    if let (Some(config), Some(stream)) = (&input.config, stream) {
+        for (p, m) in set.phrases.iter().zip(&set.matches) {
+            if p.quotes.is_none() || !matches!(m.state, "words_changed" | "unplaced") {
+                continue;
+            }
+            if let Some(line) = stream.clauses.get(p.sentence_number - 1)
+                && !crate::machine::placer::allowed_placement_kinds(
+                    &doc.source()[line.span.start_byte..line.span.end_byte],
+                    config,
+                    &mut Default::default(),
+                )
+                .is_empty()
+            {
+                pending += 1;
+            }
+        }
+    }
     let placements = set
         .phrases
         .iter()
@@ -385,7 +404,7 @@ fn states(input: Input) -> Option<Value> {
             })
         })
         .collect::<Vec<_>>();
-    Some(json!({"schema":"inku.placement-states.v1","placements":placements}))
+    Some(json!({"schema":"inku.placement-states.v1","placements":placements,"pending":pending}))
 }
 
 fn rewrite(input: Input) -> Option<Value> {
@@ -407,7 +426,9 @@ fn rewrite(input: Input) -> Option<Value> {
             let source = p.moved(&doc, &numbers)?;
             let mut out = json!({"schema":schema,"source":source});
             if set.matches[index].state == "unrecorded" {
-                out["placement_record"] = set.bind(index)?;
+                let mut preview = set.bind(index)?;
+                preview["placements"].as_array_mut()?.last_mut()?["by"] = json!("drag_origin");
+                out["placement_record"] = preview;
             }
             Some(out)
         }
@@ -561,6 +582,12 @@ mod tests {
         let moved = run(req.clone(), true);
         req["source"] = moved["source"].clone();
         req["placement_record"] = moved["placement_record"].clone();
+        assert_eq!(
+            req["placement_record"]["placements"][0]["by"],
+            "drag_origin"
+        );
+        let input: Input = serde_json::from_value(req.clone()).unwrap();
+        assert_eq!(input.resolve(&input.document().unwrap()).settle().0, None);
         let out = run(req, false);
         let p = &out["placements"][0];
         assert_eq!(p["state"], "numbers_changed");

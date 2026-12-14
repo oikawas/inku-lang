@@ -36,6 +36,7 @@
 		previewForPlugin: PreviewForPlugin;
 		pluginEntries?: PluginEntry[];
 		ranges?: CompositionRange[];
+		placements?:import('$lib/features/ddl-editor/placements.svelte').Placements;
 		completionWork?: CompletionRangeWork | null;
 		apiFetch: ApiFetch;
 		artworkUrl?: string | null;
@@ -50,7 +51,7 @@
 		open, mode, isJapanese, initialDdl, savedDdl = null, discardDisabled = false, onConfirmDiscard, returnFocusTo = null, drawing,
 		stage2ModelLabel,
 		runTokensIn, runTokensOut, runAttempt = null, runProgress = null, error, previewForWord, previewForPlugin,
-		pluginEntries = [], ranges = [], completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onClose,
+		pluginEntries = [], ranges = [], placements, completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onClose,
 	}: Props = $props();
 
 	let value = $state('');
@@ -212,7 +213,7 @@
 			<button class="ddled-close" type="button" disabled={drawing} onclick={requestClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 		</header>
 		<div class="ddled-body">
-			<DdlEditor bind:this={editor} bind:value {isJapanese} disabled={drawing} {pluginEntries} {ranges} {completionWork} {apiFetch} {previewForWord} {previewForPlugin} onRanges={(status) => (rangeStatus = status)} />
+			<DdlEditor bind:this={editor} bind:value {isJapanese} disabled={drawing} {pluginEntries} {ranges} {placements} {completionWork} {apiFetch} {previewForWord} {previewForPlugin} onRanges={(status) => (rangeStatus = status)} />
 			<DdlRangePreview {artworkUrl} preview={rangeStatus.preview} />
 		</div>
 		{#if rangeStatus.invalid}<p class="ddled-range-invalid" role="alert">{t().ddlRangeInvalid}</p>{/if}
@@ -241,7 +242,7 @@
 						{/if}
 						<button type="button" class="ddled-save" disabled={!draftKey || !value.trim()} onclick={saveDraft}><InkuIcon name="btn-save" />{t().ddlSaveDraft}</button>
 						<button type="button" class="ddled-cancel" onclick={requestClose}>{t().pipelineCancel}</button>
-						<button type="button" class="ddled-draw" disabled={!value.trim() || rangeStatus.invalid || rangeStatus.composing} onclick={requestDraw}>{t().submitBtn}</button>
+						<button type="button" class="ddled-draw" disabled={!!placements?.busy || !value.trim() || rangeStatus.invalid || rangeStatus.composing} onclick={requestDraw}>{t().submitBtn}</button>
 					</div>
 				{/if}
 			</footer>

@@ -39,8 +39,10 @@ annotation は `history_id`、`note`（null または前後の空白を除く 24
 | `options` | はい | オブジェクト。任意の鍵は `catalog_mode`（`fixed`・`auto`・`random`）、`route`（`stages`・`read_and_draw`）、`ui_lang`（`ja`・`en`） |
 | `authority` | はい | オブジェクト。 `authority` は `description_authoritative`・`ddl_authoritative`・`legacy_unknown` のいずれか、`origin` は `stage1_generated`・`user_authored_ddl` のいずれか |
 | `definition_locks` | いいえ | 配列。各項の `qualified_name` と `version` は空でない文字列、`digest` は `sha256:` と小文字 16 進 64 字。任意の `aliases` は文字列の配列 |
-| `completion_ranges`・`laws_layers`・`laws_basis`・`description_ddl`・`image_ddl` | いいえ | 保存した記録のオブジェクト |
+| `placement_record`・`completion_ranges`・`laws_layers`・`laws_basis`・`description_ddl`・`image_ddl` | いいえ | 保存した記録のオブジェクト |
 | `image_provenance` | いいえ | 文字列 |
+
+`placement_record`（`inku.placement-record.v1`）を優先する。旧 `completion_ranges` には補完が書いた範囲だけを元の引用符付きで残す。未知の記録と最上位の追加欄も保持する。
 
 取り込み時は `config` と保存した記録の外側がオブジェクトであることを確かめる。中身は取り込み先でその作品を推敲するときに core が確かめる。読み手は未知の欄を無視する。書き手は未知の欄と `options` の未知の鍵を断る。
 

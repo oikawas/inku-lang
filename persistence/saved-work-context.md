@@ -20,10 +20,12 @@ The usable form for core actions remains v1 and contains complete definitions. T
 | `document` | Yes | `VisibleDocument` (`source`, `language`, `macro_locks`, `saijiki`; v1 omits `saijiki`) |
 | `config` | Yes | The snapshot's `PipelineConfig` |
 | `render` | Yes | `canvas` (`width`, `height`) and `clip` (`ClipPolicy`) |
-| `completion_ranges`, `laws_layers`, `laws_basis`, `description_ddl`, `image_ddl`, `catalog_reading` | No | Core record types, omitted when the work has none |
+| `placement_record`, `completion_ranges`, `laws_layers`, `laws_basis`, `description_ddl`, `image_ddl`, `catalog_reading` | No | Core record types, omitted when the work has none |
 | `image_provenance` | No | Where an image work came from |
 | `diagnostics` | No | Diagnostics of the drawing (six required keys, optional `plugin_diagnostics` and `render_warnings`) |
 | `host` | Yes | The host's own records, which the core does not read; `{}` for an imported work |
+
+Prefer `placement_record` (`inku.placement-record.v1`). Keep only completion ranges with their original quotation marks in `completion_ranges`. Preserve unknown entries and additional top-level fields.
 
 - Refinement, redraw and export read only the common fields and the work's history columns. Nothing a refinement reads belongs in `host`.
 - There is no `macro_catalog.definition_locks`: it is the set of `document.macro_locks`, which the core makes from `config.definitions`.

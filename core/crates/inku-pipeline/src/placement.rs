@@ -193,6 +193,14 @@ fn targets(
     doc: &NormalizedDdlDocument,
     set: &PlacementRecord,
 ) -> Option<BTreeMap<usize, Target>> {
+    let edited = |i: usize| {
+        let m = &set.matches[i];
+        matches!(m.state, "numbers_changed" | "words_changed")
+            || m.index.is_some_and(|j| {
+                let entry = &set.record["placements"][j];
+                entry["by"] == "placer" && entry["stage"] == "place"
+            })
+    };
     if !set
         .phrases
         .iter()
@@ -203,6 +211,9 @@ fn targets(
     let composition = &input.description_ddl.as_ref()?["composition"];
     let answer: crate::description_composition::CompositionAnswer =
         serde_json::from_value(composition["answer"].clone()).ok()?;
+    if !(0..set.phrases.len()).any(edited) {
+        return Some(BTreeMap::new());
+    }
     let lang = doc.language();
     let mut by_text: BTreeMap<String, BTreeSet<u64>> = BTreeMap::new();
     for item in ["known", "drawn"]
@@ -280,7 +291,7 @@ fn targets(
         let Some((law, thing)) = model.writers.get(&j) else {
             continue;
         };
-        if *thing == 0 || p.quotes.is_none() || p.numbers.is_empty() {
+        if !edited(i) || *thing == 0 || p.quotes.is_none() || p.numbers.is_empty() {
             continue;
         }
         let Some(new) = laws::locked_document(&fitted[j].text, lang, defs) else {
@@ -548,6 +559,11 @@ mod tests {
         let line = "「月」（横0.8、縦0.8）に、直径0.1の赤い円を1個置く。";
         let answer = json!({"thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"r"});
         let mut req = json!({"operation":"refit","source":line,"description_ddl":{"composition":{"answer":answer,"known":[{"thing":1,"text":line.replace("0.8","0.4")}]}}});
+        req["placement_record"] = run(
+            json!({"source":line.replace("0.8","0.4"),"operation":"bind","index":0}),
+            true,
+        )["placement_record"]
+            .clone();
         for src in [
             format!("「夜」\n青い円を1個置く。\n{line}"),
             line.to_owned(),
@@ -575,6 +591,47 @@ mod tests {
         req["source"] = json!(line);
         req["description_ddl"] = Value::Null;
         assert!(!run(req, false).to_string().contains("off_law"));
+    }
+    #[test]
+    fn far_move_only_offers_refitting_after_an_author_action() {
+        let line = "「月」（横0.8、縦0.8）に、直径0.1の赤い円を1個置く。";
+        let answer = json!({"thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"}],"main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"r"});
+        let mut model = ThingDocument::new(
+            &[ThingSentence {
+                thing: 1,
+                text: line.into(),
+            }],
+            inku_ddl::ResolvedInstructionLanguage::Ja,
+            [1., 1.],
+        );
+        let measures = laws::measure(
+            &mut model,
+            &serde_json::from_value(answer.clone()).unwrap(),
+            true,
+        );
+        assert!(measures.iter().any(|m| m.state == laws::MeasureState::Far
+            && m.deviation.is_some_and(|d| d > laws::FAR_MOVE)));
+        assert_eq!(model.sentences()[0].text, line);
+        let mut req = json!({"source":line,"description_ddl":{"composition":{"answer":answer,"known":[{"thing":1,"text":line}]}}});
+        req["placement_record"] =
+            run(json!({"source":line,"operation":"bind","index":0}), true)["placement_record"]
+                .clone();
+        req["placement_record"]["placements"][0]["by"] = json!("placer");
+        for (stage, source, off) in [
+            ("write", line.to_owned(), false),
+            ("review", line.to_owned(), false),
+            ("write", line.replace("月", "星"), true),
+            ("write", line.replace("0.8", "0.7"), true),
+            ("place", line.to_owned(), true),
+        ] {
+            req["placement_record"]["placements"][0]["stage"] = json!(stage);
+            req["source"] = json!(source);
+            assert_eq!(
+                run(req.clone(), false)["placements"][0]["flags"] == json!(["off_law"]),
+                off,
+                "{stage} {source}"
+            );
+        }
     }
     #[test]
     fn drag_in_screen_units_preserves_old_mark() {

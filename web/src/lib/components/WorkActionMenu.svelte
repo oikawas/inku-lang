@@ -149,7 +149,7 @@
 				<div class="work-action-group" role="group" aria-label={t().placementAll}>
 					{#if selected && (selected.state==='placed'||selected.state==='unrecorded')}
 						<div class="work-action-group-label">{selected.label}</div>
-						{#if selected.state==='unrecorded'}
+						{#if selected.state==='unrecorded' || selected.flags.includes('reference_moved')}
 							<button type="button" role="menuitem" onclick={()=>choosePlacement('bind',selected!.index)}>{t().placementBind}</button>
 						{/if}
 						<button type="button" role="menuitem" onclick={()=>choosePlacement('again',selected!.index)}>{t().placementAgain} {@render llmMark()}</button>

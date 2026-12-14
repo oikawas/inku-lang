@@ -492,7 +492,7 @@ fn macro_positions() {
                 let lower = run("at \"shore\" (horizontal 0 to 1, vertical 2/3 to 1)");
                 assert_eq!(upper.len(), 1);
                 assert!(upper[0][1] < scene_centers(lower.score().unwrap().clone())[0][1]);
-                for verb in ["place", "line up", "tile"] {
+                for verb in ["place", "tile"] {
                     let many = with_macros(
                         &format!(
                             "{verb} 3 ｛boat｝ in the range horizontal 0 to 1/3, vertical 0 to 1."
@@ -507,8 +507,44 @@ fn macro_positions() {
                     );
                     let marks = scene_centers(many.score().expect(verb).clone());
                     assert_eq!(marks.len(), 3, "{verb} {marks:?}");
-                    if verb == "line up" {
-                        assert!(marks[0][1] < marks[2][1], "{marks:?}");
+                }
+                // Full-span ranges keep the previous positions.
+                // Narrower ranges also use all three cells of the canvas chord.
+                for (bounds, along, center) in [
+                    ("horizontal 0 to 1, vertical 0 to 1/3", 0, 1.0 / 6.0),
+                    ("horizontal 0 to 1, vertical 2/3 to 1", 0, 5.0 / 6.0),
+                    ("horizontal 0 to 1, vertical 0 to 0.1", 0, 0.05),
+                    ("horizontal 0 to 1, vertical 0.9 to 1", 0, 0.95),
+                    ("horizontal 0 to 0.1, vertical 0 to 1", 1, 0.05),
+                    ("horizontal 0.9 to 1, vertical 0 to 1", 1, 0.95),
+                    ("horizontal 1/3 to 2/3, vertical 1/3 to 2/3", 0, 0.5),
+                    ("horizontal 0.2 to 0.4, vertical 0.1 to 0.3", 0, 0.2),
+                    ("horizontal 0.1 to 0.3, vertical 0.2 to 0.6", 1, 0.2),
+                ] {
+                    let scene = with_macros(
+                        &format!("line up 3 ｛boat｝ in the range {bounds}."),
+                        vec![lock.clone()],
+                        std::slice::from_ref(&def),
+                    );
+                    let circles = compile(&format!("line up 3 red circles in the range {bounds}."));
+                    let centers = scene_centers(scene.score().unwrap().clone());
+                    let reference = scene_centers(circles.score().unwrap().clone());
+                    assert!(scene.downstream_diagnostics().is_empty(), "{bounds}");
+                    assert_eq!(centers.len(), 3, "{bounds}");
+                    assert_eq!(reference.len(), 3, "{bounds}");
+                    for (i, (point, circle)) in centers.iter().zip(reference).enumerate() {
+                        let cell = (i as f64 + 0.5) / 3.0;
+                        assert!((point[along] - cell).abs() < 1e-12, "{bounds}: {point:?}");
+                        assert!(
+                            (point[1 - along] - center).abs() < 1e-12,
+                            "{bounds}: {point:?}"
+                        );
+                        for axis in 0..2 {
+                            assert!(
+                                (point[axis] - circle[axis]).abs() < 1e-12,
+                                "{bounds}: {point:?} vs {circle:?}"
+                            );
+                        }
                     }
                 }
                 assert_eq!(

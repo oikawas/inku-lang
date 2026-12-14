@@ -3981,19 +3981,29 @@ fn lower_verified_stage15_shared<'a>(
             // Performance sizes the cells from the drawn copies.
             inku_score::GroupLayout::Cells => None,
         };
-        // A ranged scene row occupies its own domain. Other groups retain
-        // their established axis and canvas-relative spacing.
-        let scene_row = layout == inku_score::GroupLayout::HorizontalSourceOrder
+        // Like a shape, a scene row crosses the canvas through the range's
+        // center. Keep the group's other layouts and unranged rows unchanged.
+        let (axis, region) = if layout == inku_score::GroupLayout::HorizontalSourceOrder
             && group_index >= document.coordinated_head_groups.len()
             && document.instructions[group_index - document.coordinated_head_groups.len()]
                 .entity
                 .numeric_range
-                .is_some();
-        let axis = if scene_row {
-            scale_domain_to_range(&mut domain, bounds).expect("bounded scene range");
-            range_long_axis(bounds)
+                .is_some()
+        {
+            let axis = range_long_axis(bounds);
+            let region = match line_up_chord(bounds, axis, &mut domain)
+                .expect("validated axis-aligned scene row")
+            {
+                Some([x, y]) => {
+                    let x = x.to_f64().expect("bounded chord center");
+                    let y = y.to_f64().expect("bounded chord center");
+                    [x, y, x, y]
+                }
+                None => region,
+            };
+            (axis, region)
         } else {
-            [1, 0]
+            ([1, 0], region)
         };
         let recipe = match action {
             Some(action) => placement_recipe(action, logical_count, domain, axis, false)

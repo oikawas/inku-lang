@@ -144,7 +144,7 @@ Expression fields—such as `emit` `fields`, `use` `arguments`, `repeat` `count`
 
 ### 3.4 Parameters and Primary-Color Replacement
 
-- **Scene words (`scene`)**: Unbound caller position, size, angle, and similar modifiers are dropped individually with diagnostics while the body remains drawable. A numeric range on a scene word applies once to the whole body. For a single copy its center falls in the central two thirds of each axis of the range. The body keeps its scale, so a page-sized scene placed in the top third can extend above the page.
+- **Scene words (`scene`)**: Unbound caller position, size, angle, and similar modifiers are dropped individually with diagnostics while the body remains drawable. A numeric range on a scene word applies once to the whole body. For a single copy its center falls in the central two thirds of each axis of the range. The body keeps its scale, so a page-sized scene placed in the top third can extend above the page. As for shapes, a row of two or more scenes follows the chord crossing the canvas through the center of the range in the direction of the row. Divide the chord into equal intervals and center one copy in each.
 - **Object words (`object`)**: Caller position, dimensions, tilt, count, movement, and relations act on the outer box. Appearance modifiers other than color reach the contents only when declared as parameters.
 
 `parameters` maps parameter names to closed type definitions:

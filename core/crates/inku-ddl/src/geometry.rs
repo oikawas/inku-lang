@@ -745,6 +745,34 @@ pub(crate) fn analyze_clause_geometry(
         if consumed_keywords.contains(&index) {
             continue;
         }
+        if matches!(
+            keyword,
+            GeometryKeyword::Unplaced | GeometryKeyword::NumericAngle
+        ) && crate::numeric_range::placement_phrase::at(
+            document.source(),
+            atoms[index].span().start_byte,
+            document.language(),
+        )
+        .is_some_and(|p| p.angle)
+            && atoms.iter().any(|atom| {
+                let ClauseAtom::CoreRole(term) = atom else {
+                    return false;
+                };
+                crate::project_macro_semantic_ref(&term.category_key, &term.canonical_surface_ja)
+                    .is_some_and(|id| {
+                        id.category == "shape"
+                            && matches!(id.canonical_id.as_str(), "line" | "free_line" | "point")
+                    })
+            })
+        {
+            result.issues.push(issue(
+                GeometrySyntaxIssueKind::InvalidAngle,
+                atoms,
+                index,
+                index + 1,
+            ));
+            continue;
+        }
         match keyword {
             GeometryKeyword::Radius
             | GeometryKeyword::Diameter

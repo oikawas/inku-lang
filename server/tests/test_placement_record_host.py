@@ -99,7 +99,7 @@ def test_reposition_child(tmp_path, monkeypatch):
         def __call__(self, action):
             calls.append(action)
             if action["tag"] == "write_description_ddl":
-                words = "位置の句" in action["payload"]["prompt"]["system"]
+                words = "位置と向きの句" in action["payload"]["prompt"]["system"]
                 place = "「左」（横0.41、縦0.5）" if words else "画面の横0.41、縦0.5の位置"
                 return {"tag": "description_ddl_written", "identity": action["identity"], "elapsed_ms": "1",
                         "response": json.dumps({"ddl": place + "に、赤い円を1個置く。", "figures": []})}

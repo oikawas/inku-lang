@@ -257,6 +257,58 @@ fn actions_keep_the_same_score_and_rejections() {
         }
     }
 }
+
+#[test]
+fn orientation_boundaries() {
+    for src in [
+        "一辺0.1の「右」（回転360度）の赤い四角を1個置く。",
+        "長さ0.5の「右」（回転30度）の黒い線を1本引く。",
+        "「右」（）の黒い自由線を1本引く。",
+        "Place one red square with orientation \"right\" (rotated -1 degree).",
+    ] {
+        let r = compile(src);
+        assert!(
+            r.compilation()
+                .blocking_diagnostics
+                .iter()
+                .any(|d| d.kind == "invalid_numeric_angle"),
+            "{src}: {:?}",
+            r.compilation().blocking_diagnostics
+        );
+    }
+    for bad in [
+        "within orientation \"x\" ()",
+        "with orientation\"x\" ()",
+        "with orientation \"x ()",
+        "with orientation \"x\" (rotated 1 degree.",
+    ] {
+        let src = format!("{bad}\nPlace one square with orientation \"right\" (rotated 1 degree).");
+        assert_eq!(
+            numeric_range::placement_phrase::phrases(&src, En).count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn orientations() {
+    same(
+        "画面の横0.5、縦0.5の位置に、一辺0.1の「右へ傾けて」（回転45/2度）の赤い四角を1個置く。",
+        "画面の横0.5、縦0.5の位置に、一辺0.1の回転22.5度の赤い四角を1個置く。",
+    );
+    same(
+        "Place one red square side length 0.1 WITH\torientation “月. rotated 5 degrees” (rotated 45/2 degrees) at horizontal 0.5, vertical 0.5.",
+        "Place one red square side length 0.1 rotated 22.5 degrees at horizontal 0.5, vertical 0.5.",
+    );
+    same(
+        "一辺0.1の「右」（）の赤い四角を1個置く。",
+        "一辺0.1の赤い四角を1個置く。",
+    );
+    same(
+        "Place one red square with orientation \"right\" ().",
+        "Place one red square.",
+    );
+}
 fn parity(a: &CompilerResourceExecutionResult, b: &CompilerResourceExecutionResult, label: &str) {
     assert_eq!(a.score(), b.score(), "{label}");
     let reasons = |r: &CompilerResourceExecutionResult| {

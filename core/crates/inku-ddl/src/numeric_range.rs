@@ -228,6 +228,20 @@ pub(crate) fn numeric_angle_at(
     if !source.is_char_boundary(start) || start >= source.len() {
         return None;
     }
+    if let Some(p) = placement_phrase::at(source, start, language) {
+        if !p.angle {
+            return None;
+        }
+        let mut angle = match language {
+            ResolvedInstructionLanguage::Ja => japanese_angle(source, p.body.start_byte),
+            ResolvedInstructionLanguage::En => english_angle(source, p.body.start_byte),
+        }?;
+        if angle.span.end_byte != p.body.end_byte {
+            return None;
+        }
+        angle.span = p.span;
+        return Some(angle);
+    }
     match language {
         ResolvedInstructionLanguage::Ja => japanese_angle(source, start),
         ResolvedInstructionLanguage::En => english_angle(source, start),

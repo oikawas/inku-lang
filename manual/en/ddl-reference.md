@@ -405,6 +405,8 @@ Place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, verti
 
 Numeric rotation is clockwise on the canvas, `0 <= angle < 360`, with up to six decimal places. Japanese also accepts full-width digits. English uses `1 degree` and otherwise `degrees`. Fractions such as `rotated 1/2 degrees` are valid. Negative angles and values of 360 or more are invalid. Bare `rotated` still selects a seeded angle. A numeric angle plus another angle word conflicts. A point does not accept an angle.
 
+To keep the words for a turn, write `Place one red square side length 0.1 with orientation "tilted to the right" (rotated 30 degrees).` To choose the angle later, write `with orientation "tilted to the right" ()`. Use `at`, `in` or `on` for position. Omit orientation on dots and use endpoints for lines and free lines.
+
 Omitted row direction is normally horizontal left to right, becoming vertical for a named or numeric region that is taller than it is wide. A multi-mark row over a range follows the segment cut across the canvas by a line through the range center in the row's direction; marks occupy equal cell centers. A narrow range therefore does not fix the first and last marks at its edges. Use §3.9 for explicit row endpoints.
 
 ### 3.11 Actions

@@ -592,3 +592,80 @@ fn quoted_range_uses_placement_without_completion_approval() {
     );
     assert!(commit(&accepted).action.is_none());
 }
+
+#[test]
+fn orientation_and_position_share_one_request() {
+    for (lang, src, expected) in [
+        (
+            inku_ddl::ResolvedInstructionLanguage::En,
+            r#"Place one red square with orientation "right" () at "right" ()."#,
+            r#"Place one red square with orientation "right" (rotated 22.5 degrees) at "right" (horizontal 0.5, vertical 0.5)."#,
+        ),
+        (
+            inku_ddl::ResolvedInstructionLanguage::Ja,
+            "「右」（）に、一辺0.1の「右」（）の赤い四角を1個置く。",
+            "「右」（横0.5、縦0.5）に、一辺0.1の「右」（回転22.5度）の赤い四角を1個置く。",
+        ),
+    ] {
+        let mut c = config();
+        c.language = lang;
+        let s = begin(c, src, None, None).snapshot;
+        let m = message(&s);
+        let i = usize::from(lang.as_str() == "ja");
+        assert_eq!(m["targets"][i]["allowed"], json!(["angle"]));
+        let a = answers(
+            &s,
+            json!([
+                {"id":i+1,"kind":"angle","numbers":[22.5],"refs":[]},
+                {"id":2-i,"kind":"point","numbers":[0.5,0.5],"refs":[]}
+            ]),
+        );
+        assert_eq!(
+            a.action.as_ref().unwrap().tag,
+            "commit_visible_normalized_ddl",
+            "{m} {:?}",
+            a.action.as_ref().unwrap().payload["prompt"]["message"]
+        );
+        let done = commit(&a);
+        assert!(matches!(done.phase, PipelinePhase::ScoreReady));
+        assert_eq!(done.document.unwrap().source, expected);
+        let r = done.placement_record.unwrap();
+        assert_eq!(r["placements"][i]["kind"], "angle");
+        assert_eq!(r["placements"][i]["numbers"], json!(["45/2"]));
+        assert_eq!(r["placements"][1 - i]["kind"], "point");
+    }
+}
+
+#[test]
+fn angle_validation_and_word_edits_are_independent_of_position() {
+    let src = r#"Place one red square with orientation "right" () at "right" (horizontal 0.5, vertical 0.5)."#;
+    let s = start(src, None, None);
+    let retry = answer(
+        &s,
+        json!({"id":1,"kind":"angle","numbers":[359.9999999],"refs":[]}),
+    );
+    assert_eq!(
+        message(&retry)["placement_feedback"][0]["code"],
+        "angle_out_of_range"
+    );
+    let done = commit(&answer(
+        &retry,
+        json!({"id":1,"kind":"angle","numbers":[2],"refs":[]}),
+    ));
+    let new = src.replace("()", "(rotated 2 degrees)");
+    assert_eq!(done.document.unwrap().source, new);
+    let edited = new.replacen("right", "left", 1);
+    let next = start(&edited, None, done.placement_record);
+    assert_eq!(
+        message(&next)["targets"],
+        json!([{"id":1,"allowed":["angle"],"words":"left"}])
+    );
+    let result = commit(&answer(
+        &next,
+        json!({"id":1,"kind":"angle","numbers":[12.5],"refs":[]}),
+    ));
+    assert_eq!(
+        result.document.unwrap().source,
+        edited.replace("2 degrees", "12.5 degrees")
+    );
+}

@@ -213,12 +213,25 @@ fn known(r: &Value) -> bool {
 
 /// A3 edits entries in order and appends newly approved completions.
 /// Keep non-A3 records, future fields and the positions of existing entries.
-pub fn update_completions(record: &mut Option<Value>, old: Option<&CompletionRangeRecord>) {
-    let mut rows = old.into_iter().flat_map(|r| &r.ranges).map(legacy_entry);
-    let Some(value) = record.as_mut().filter(|v| readable(v)) else {
-        *record = old.map(from_legacy);
+pub fn update_completions(
+    record: &mut Option<Value>,
+    old: Option<&CompletionRangeRecord>,
+    reader: Option<&str>,
+) {
+    let mut rows = old.into_iter().flat_map(|r| &r.ranges).map(|r| {
+        let mut row = legacy_entry(r);
+        if let Some(reader) = reader {
+            row["reader"] = json!(reader);
+        }
+        row
+    });
+    if record.is_none() && old.is_none() {
         return;
-    };
+    }
+    let value = record.get_or_insert_with(|| json!({"schema":SCHEMA,"placements":[]}));
+    if !readable(value) {
+        return;
+    }
     let entries = value["placements"].as_array_mut().unwrap();
     entries.retain_mut(|r| {
         if !known(r) || r["kind"] != "range" || r["by"] != "completion" {
@@ -227,9 +240,11 @@ pub fn update_completions(record: &mut Option<Value>, old: Option<&CompletionRan
         let Some(next) = rows.next() else {
             return false;
         };
-        r.as_object_mut()
-            .unwrap()
-            .extend(next.as_object().unwrap().clone());
+        if r["words"] != next["words"] || r["numbers"] != next["numbers"] {
+            *r = next;
+        } else {
+            r["sentence"] = next["sentence"].clone();
+        }
         true
     });
     entries.extend(rows);

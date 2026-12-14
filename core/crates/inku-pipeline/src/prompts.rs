@@ -81,6 +81,7 @@ pub enum LlmStage {
     /// A new work's title from its description, when the author turned on
     /// automatic titles (2026-11-28).
     GenerateTitle,
+    PlaceWords,
 }
 
 impl LlmStage {
@@ -102,11 +103,12 @@ impl LlmStage {
             Self::WriteDescriptionDdl => "write_description_ddl",
             Self::ReviewDescriptionDdl => "review_description_ddl",
             Self::GenerateTitle => "generate_title",
+            Self::PlaceWords => "place_words",
         }
     }
 
     /// Every stage, in the order of the enum.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::GenerateSketch,
         Self::SelectDescriptionCatalog,
         Self::GenerateNormalizedDdl,
@@ -122,6 +124,7 @@ impl LlmStage {
         Self::WriteDescriptionDdl,
         Self::ReviewDescriptionDdl,
         Self::GenerateTitle,
+        Self::PlaceWords,
     ];
 
     /// The tag of the effect result this stage's answer comes back as.
@@ -142,6 +145,7 @@ impl LlmStage {
             Self::WriteDescriptionDdl => "description_ddl_written",
             Self::ReviewDescriptionDdl => "description_ddl_reviewed",
             Self::GenerateTitle => "title_generated",
+            Self::PlaceWords => "words_placed",
         }
     }
 
@@ -156,6 +160,7 @@ impl LlmStage {
             Self::SelectImageCatalog | Self::WriteImageDdl | Self::ReviewImageDdl => "image",
             Self::GenerateSketch => "sketch",
             Self::GenerateTitle => "title",
+            Self::PlaceWords => "placement",
             Self::SelectDescriptionCatalog => "catalog",
             Self::GenerateNormalizedDdl => "stage1",
             Self::ReadComposition => "composition",
@@ -190,6 +195,7 @@ impl LlmStage {
             Self::WriteDescriptionDdl => "description_ddl",
             Self::ReviewDescriptionDdl => "description_review",
             Self::GenerateTitle => "title",
+            Self::PlaceWords => "placement",
         }
     }
 
@@ -213,6 +219,7 @@ impl LlmStage {
             }
             Self::SelectDescriptionCatalog | Self::SelectImageCatalog => ("catalog_retry", None),
             Self::GenerateNormalizedDdl => ("stage1_retry", None),
+            Self::PlaceWords => ("placement_retry", Some("stage1_retry")),
             Self::CompleteVisibleDdlHoles => ("hole_retry", None),
             Self::ReadComposition => ("composition_retry", Some("catalog_retry")),
             Self::ChooseLaws | Self::ComposeDescription => ("laws_retry", Some("catalog_retry")),

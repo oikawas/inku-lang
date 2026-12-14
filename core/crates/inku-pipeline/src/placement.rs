@@ -39,6 +39,49 @@ fn span(source: &str, s: SourceSpan) -> Value {
     json!({"start":s.start_byte,"end":s.end_byte,"utf16_start":source[..s.start_byte].encode_utf16().count(),"utf16_end":source[..s.end_byte].encode_utf16().count()})
 }
 
+pub(crate) fn reference(doc: &NormalizedDdlDocument, id: usize) -> Option<Value> {
+    if let Some(p) = inku_ddl::placement_record::written(doc)
+        .into_iter()
+        .find(|p| p.sentence_number == id)
+    {
+        return Some(json!({"sentence":p.sentence,"numbers":p.numbers}));
+    }
+    let stream = inku_ddl::parse_clause_stream(doc).ok()?;
+    let span = stream.clauses.get(id.checked_sub(1)?)?.span;
+    let mut sentence = doc.source()[span.start_byte..span.end_byte].to_owned();
+    let n = crate::description_laws::parse_with_locks(&sentence, doc.language(), &[], Some(&[]))?;
+    for &(a, b) in n.spans.iter().rev() {
+        sentence.replace_range(a..b, "￼");
+    }
+    Some(
+        json!({"sentence":sentence,"numbers":n.values.iter().copied().map(inku_ddl::numeric_range::number_text).collect::<Vec<_>>() }),
+    )
+}
+
+fn flags(doc: &NormalizedDdlDocument, state: &str, r: Option<&Value>) -> Vec<&'static str> {
+    let mut flags = vec![];
+    if state != "placed" {
+        return flags;
+    }
+    if let Some(r) = r {
+        if r["by"] == "law" {
+            flags.push("law_fitted");
+        }
+        if let Some(refs) = r["refs"].as_array()
+            && !refs.is_empty()
+        {
+            let count = inku_ddl::parse_clause_stream(doc).map_or(0, |s| s.clauses.len());
+            if refs
+                .iter()
+                .any(|item| !(1..=count).any(|id| reference(doc, id).as_ref() == Some(item)))
+            {
+                flags.push("reference_moved");
+            }
+        }
+    }
+    flags
+}
+
 fn states(input: Input) -> Option<Value> {
     let doc = input.document()?;
     let set = input.resolve(&doc);
@@ -60,7 +103,7 @@ fn states(input: Input) -> Option<Value> {
                 "index": i, "span": spans(p.span), "words_span": spans(p.words_span),
                 "number_spans": p.number_spans.iter().copied().map(spans).collect::<Vec<_>>(),
                 "kind": p.kind, "words": p.words, "numbers": p.numbers,
-                "sentence_number": p.sentence_number, "state": m.state, "flags": [],
+                "sentence_number": p.sentence_number, "state": m.state, "flags": flags(&doc,m.state,m.index.map(|j|&set.record["placements"][j])),
                 "recorded": m.index.map(|j| &set.record["placements"][j]),
                 "overlay": overlay
             })

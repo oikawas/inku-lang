@@ -62,3 +62,63 @@ def test_owned_placement_editor_uses_core_and_never_starts():
             assert not service._runs
     finally:
         service.close()
+
+
+def test_reposition_child(tmp_path, monkeypatch):
+    import json
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from inku_server import db, pipeline_product, pipeline_runtime, pipeline_compat
+    from inku_server.api_core import common, rendering, thumbnails
+    from inku_server.persistence.schema import Base, UserAccountRow
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'placement.db'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.setattr(db, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
+    monkeypatch.setattr(rendering, "_submit_history_artifact_save", lambda _: None)
+    monkeypatch.setattr(thumbnails, "submit_thumbnail_build", lambda _: None)
+    with engine.begin() as connection:
+        connection.execute(UserAccountRow.__table__.insert().values(
+            id="author", username="author", email="author@example.test", password_hash="unused", role="user", at=1))
+    calls = []
+
+    class Script:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __call__(self, action):
+            calls.append(action)
+            assert action["tag"] == "place_words"
+            return {"tag": "words_placed", "identity": action["identity"], "elapsed_ms": "1",
+                    "response": json.dumps({"placements": [{"id": 1, "kind": "point", "numbers": [0.3, 0.6], "refs": []}]})}
+
+    monkeypatch.setattr(pipeline_product, "SingleAttemptProvider", Script)
+    pipeline_runtime.shutdown()
+    try:
+        service = pipeline_runtime.get_service()
+        source = "「左」（横0.41、縦0.5）に、赤い円を1個置く。"
+        parent = pipeline_compat._settled("author", service.start(
+            "author", "direct_ddl", source, options={"save_history": True, "save_artifacts": False,
+            "count_generation": False, "instruction_lang": "ja", "stage1_model": "fixture-model"}),
+            perform=True)["result"]
+        assert not calls
+        app = FastAPI()
+        app.include_router(pipeline_router(service, actor))
+        with TestClient(app) as client:
+            path = f"/api/pipeline/history/{parent['history_id']}/reposition"
+            assert client.post(path, headers={"x-owner": "other"}, json={}).status_code == 404
+            response = client.post(path, headers={"x-owner": "author"}, json={"indices": [0]})
+            assert response.status_code == 200, response.text[:500]
+            child = response.json()
+            assert child["derivation_kind"] == "placement_change"
+            assert child["lineage_parent_node_id"] == parent["lineage_node_id"]
+            assert "横0.3、縦0.6" in child["ddl"]
+            saved = service.store.read_linked_history("author", child["history_id"])
+            assert saved.placement_record["placements"][0]["stage"] == "place"
+            assert len(calls) == 1
+            assert "0.41" not in calls[0]["payload"]["prompt"]["message"]
+    finally:
+        pipeline_runtime.shutdown()
+        engine.dispose()

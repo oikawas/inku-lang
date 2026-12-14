@@ -525,7 +525,19 @@ impl PipelineSnapshot {
                 ),
             }
         };
-        let prompt = prompt.map_err(|_| ProtocolError::SchemaViolation)?;
+        let mut prompt = prompt.map_err(|_| ProtocolError::SchemaViolation)?;
+        if self
+            .config
+            .description_ddl
+            .is_some_and(|d| d.placement == super::PlacementMode::Words)
+        {
+            prompt.system.push_str(match language.as_str(){
+                "ja"=>"\n# 位置の句（位置の書き方はこちらを優先）\n位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。言葉は改行なしの1〜200字。空の括弧を返さない。角度と寸法は数のまま。カードで展開する物は従来の数字だけで位置を書く。直す行も同じ決まりに従い、変えない句を保つ。",
+                _=>"\n# Placement phrases (override other position spellings)\nGive both words and ASCII decimals. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Use 1–200 characters on one line. Never leave parentheses empty. Keep angles and sizes numeric. For things expanded by a card use the original numeric positions. Apply these rules to edited lines too and retain unchanged phrases."
+            });
+            let schema = prompt.response_schema.to_string();
+            prompt = crate::prompts::hash_prompt(prompt, &schema);
+        }
         let catalog = self.plugin_catalog();
         crate::plugin_offer::with_plugin_offer(
             prompt,
@@ -839,6 +851,7 @@ mod tests {
         pipeline_config.language = ResolvedInstructionLanguage::Ja;
         pipeline_config.compiler = a4_compiler();
         pipeline_config.description_ddl = Some(DescriptionDdlConfig {
+            placement: Default::default(),
             review,
             colors: false,
             kotei: false,
@@ -3428,6 +3441,7 @@ mod tests {
     fn colored_config() -> PipelineConfig {
         let mut pipeline_config = read_config(true);
         pipeline_config.description_ddl = Some(DescriptionDdlConfig {
+            placement: Default::default(),
             review: true,
             colors: true,
             kotei: false,
@@ -3817,6 +3831,7 @@ mod tests {
         // Without the host's word, the same: the run commits as it did.
         let mut pipeline_config = colored_config();
         pipeline_config.description_ddl = Some(DescriptionDdlConfig {
+            placement: Default::default(),
             review: true,
             colors: false,
             kotei: false,
@@ -3824,5 +3839,93 @@ mod tests {
         let state = reviewed(pipeline_config).snapshot;
         assert!(committed_source(&state).contains(SHADE));
         assert!(composition_record(&state).colors.is_none());
+    }
+
+    #[test]
+    fn placement_rounds_keep_the_last_writer() {
+        let mut c = read_config(true);
+        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        let state = composed_with(c);
+        let state = answer_text(&state, &composition(golden()).to_string()).snapshot;
+        assert!(
+            prompt(&state)["system"]
+                .as_str()
+                .unwrap()
+                .contains("位置の句")
+        );
+        let woman = WOMAN.replace("画面の横0.4、縦0.4の位置", "「左上」（横0.4、縦0.4）");
+        let fitted = woman.replace("0.4", "0.381966");
+        let w = sentences(
+            &state,
+            &[(0, "背景を白で埋める。"), (1, &woman), (2, SHADE)],
+        )
+        .snapshot;
+        let record = w.placement_record.as_ref().unwrap();
+        assert_eq!(record["placements"][0]["by"], "law", "{record}");
+        assert_eq!(record["placements"][0]["law"], "B1");
+        let reviewing = reply(&w, drawn(&w)).snapshot;
+        assert!(
+            prompt(&reviewing)["system"]
+                .as_str()
+                .unwrap()
+                .contains("位置の句")
+        );
+        let fallback = failed(&failed(&reviewing).snapshot).snapshot;
+        assert_eq!(fallback.placement_record.as_ref(), Some(record));
+        let done = sentences(
+            &reviewing,
+            &[(0, "背景を白で埋める。"), (1, &fitted), (2, SHADE)],
+        )
+        .snapshot;
+        assert!(committed_source(&done).contains(&fitted));
+        assert_eq!(done.placement_record.as_ref(), Some(record));
+        assert_eq!(rounds(&done).len(), 2);
+    }
+
+    #[test]
+    fn placement_review_only_takes_credit_for_changed_numbers() {
+        let mut c = read_config(true);
+        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        let state = start_with(c, authoring(SketchRequest::Off, false)).snapshot;
+        let line = "「左上」（横0.4、縦0.4）に、直径0.3の紫の塗りの円を1個置く。";
+        let w = write(&state, line).snapshot;
+        let reviewing = reply(&w, drawn(&w)).snapshot;
+        for (text, stage) in [
+            (line.to_string(), "write"),
+            (line.replace("0.4", "0.3"), "review"),
+        ] {
+            let done = write(&reviewing, &text).snapshot;
+            assert_eq!(
+                done.placement_record.unwrap()["placements"][0]["stage"],
+                stage
+            );
+        }
+    }
+
+    #[test]
+    fn placement_card_and_empty_retry() {
+        let mut c = read_config(false);
+        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        let state = composed_with(c.clone());
+        let laws = json!({"B1":{"targets":[{"thing":1,"at":"point_ul"}]},"C1":{"targets":[{"thing":2,"count":20}],"spot":"golden_lr","extent":"0.15"}});
+        let state = answer_text(&state, &composition(laws).to_string()).snapshot;
+        let scatter = "「影」（横0.1〜0.3、縦0.1〜0.3）に、直径0.02の紫の点を20個散らす。";
+        let done = sentences(
+            &state,
+            &[(0, "背景を白で埋める。"), (1, WOMAN), (2, scatter)],
+        )
+        .snapshot;
+        assert!(committed_source(&done).contains(scatter));
+        assert_eq!(
+            composition_record(&done).cards[0].reason,
+            "placement_phrase"
+        );
+        let start = start_with(c, authoring(SketchRequest::Off, false)).snapshot;
+        let empty = "「左上」（）に、赤い円を1個置く。";
+        let next = write(&start, empty).snapshot;
+        assert_eq!(tag(&next), "write_description_ddl");
+        let done = write(&next, empty).snapshot;
+        assert!(committed_source(&done).contains(empty));
+        assert_eq!(rounds(&done).len(), 2);
     }
 }

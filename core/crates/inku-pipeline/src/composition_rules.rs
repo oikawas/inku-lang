@@ -153,7 +153,8 @@ const KINDS: &[DerivationKind] = &[
         true,
     )
     .rereads_unchanged(),
-    kind("ddl_edit", false, Reads::Locks, false, false, true, true),
+    kind("ddl_edit", false, Reads::Locks, false, true, true, true),
+    kind("placement_change", false, Reads::No, true, true, true, true),
     kind("laws_change", false, Reads::No, false, false, false, true),
     kind("age_change", false, Reads::No, false, false, false, true),
     kind("hacho_change", false, Reads::No, false, false, false, true),

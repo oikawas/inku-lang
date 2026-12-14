@@ -1,5 +1,11 @@
 # inku-cli AI Autonomous Operation & Testing Reference
 
+## Writing positions in words
+
+`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates during writing and review. The default is `numbers`. Drawing after editing the quoted words asks for that position again.
+
+`inku-cli reposition WORK_ID --index 0 --index 2` hides the coordinates of the first and third phrases and saves the new placement as a child. Indices start at zero. Omit `--index` to select all eligible phrases. Use `--model` to choose the placer. A failed request or a wholly rejected answer creates no child.
+
 ## Exporting Onpu
 
 `inku-cli onpu --work <work-id> --out onpu.json` saves the Server's Onpu JSON bytes. HTTP 404, 422 and 429 are reported separately. A 429 reports `Retry-After` and exits.

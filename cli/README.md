@@ -263,13 +263,13 @@ no value at all, which is not the same as carrying the defaults.
 
 ```
 usage: inku-cli [-h]
-                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
                 ...
 
 Control an inku API server from the command line
 
 positional arguments:
-  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
     logout              log out and clear the stored session
     me                  show the current logged-in user
@@ -285,6 +285,7 @@ positional arguments:
     ddl-compare         compare normalized DDL artifacts side by side
     vision-review       use the configured NIM vision model as a read-only
                         visual mirror
+    reposition          place quoted phrases again in a child work
     ddl-export          export a saved work's DDL with the plugin definitions
                         it names (read back with paint --input-mode ddl
                         --file)
@@ -446,7 +447,8 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--sketch-grain {fine,coarse}]
                       [--sketch-text SKETCH_TEXT]
                       [--route {stages,read_and_draw}]
-                      [--composition {off,on}] [--kotei {off,on}] [--wild]
+                      [--composition {off,on}] [--placement {numbers,words}]
+                      [--kotei {off,on}] [--wild]
                       [--limits KEY=VALUE [KEY=VALUE ...]]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
@@ -540,6 +542,9 @@ options:
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
                         off (the server default) draws read and draw as before
+  --placement {numbers,words}
+                        with --route read_and_draw: write positions as numbers
+                        (default) or words with coordinates
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
@@ -595,7 +600,8 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--sketch-grain {fine,coarse}]
                       [--sketch-text SKETCH_TEXT]
                       [--route {stages,read_and_draw}]
-                      [--composition {off,on}] [--kotei {off,on}] [--wild]
+                      [--composition {off,on}] [--placement {numbers,words}]
+                      [--kotei {off,on}] [--wild]
                       [--limits KEY=VALUE [KEY=VALUE ...]]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
@@ -672,6 +678,9 @@ options:
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
                         off (the server default) draws read and draw as before
+  --placement {numbers,words}
+                        with --route read_and_draw: write positions as numbers
+                        (default) or words with coordinates
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
@@ -863,6 +872,27 @@ options:
   --output OUTPUT, -o OUTPUT
                         summary JSON path (default: INPUT_DIR/vision-review-
                         summary.json)
+
+```
+
+### `inku-cli reposition`
+
+```
+usage: inku-cli reposition [-h] [--base-url BASE_URL]
+                           [--timeout-seconds TIMEOUT_SECONDS] [--index INDEX]
+                           [--model MODEL]
+                           work_id
+
+positional arguments:
+  work_id               the saved work (history id)
+
+options:
+  -h, --help            show this help message and exit
+  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --timeout-seconds TIMEOUT_SECONDS
+                        HTTP timeout in seconds (default: 600)
+  --index INDEX         zero-based phrase index, repeatable (default: all)
+  --model MODEL         drawing model to use for placement
 
 ```
 

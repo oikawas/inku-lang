@@ -151,6 +151,7 @@ class RunOptions(BaseModel):
     # The process words (kotei reader, aspect tool, 2026-12-06): off (the
     # default) or on. Only read and draw takes it. A new work sends the tab's
     # default; left out, a child takes its parent's record (P9), like the route.
+    placement: Literal["numbers", "words"] | None = None
     kotei: Literal["off", "on"] | None = None
     composition_form: Literal["one_corner", "all_over", "bands", "dividing_line", "grid", "flock_and_stray", "unequal_triangle"] | None = None
     # The main law the author names (step 2, 2026-11-13): any law but B21.
@@ -574,6 +575,12 @@ class ProductPipelineEffects:
         if answer.get("outcome") != "ok":
             raise CandidateHostError(answer.get("code", "invalid"))
         config = answer["config"]
+        if kind in {"description", "direct_ddl"}:
+            config["placement_reader"] = model
+        if options.get("placement") == "words":
+            if kind != "description" or selected.get("route") != "read_and_draw":
+                raise CandidateHostError("invalid_authoring_options")
+            config["description_ddl"]["placement"] = "words"
         color_maps = answer["color_maps"]
         selected["catalog_id"] = answer["catalog_id"]
         _apply_developer_options(config, options, developer_mode=_env_flag("INKU_DEVELOPER_MODE"))

@@ -333,6 +333,9 @@ class PaintRequest(BaseModel):
             "draws read and draw as before. Ignored by stages."
         ),
     )
+    placement: Literal["numbers", "words"] | None = Field(
+        default=None, description="With read_and_draw, write positions as numbers (default) or words with coordinates."
+    )
     kotei: Literal["off", "on"] | None = Field(
         default=None,
         description=(

@@ -270,6 +270,12 @@ class CompletionRangeStatesBody(BaseModel):
         return self
 
 
+class RepositionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    indices: list[int] = Field(default_factory=list, max_length=10000, description="Zero-based phrase indices, empty for all.")
+    stage1_model: str | None = Field(default=None, description="Model to place the selected phrases.")
+
+
 class PlacementStatesBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source: str = Field(max_length=100_000, description="The current instructions, before saving.")
@@ -613,6 +619,7 @@ class PipelineService:
     def start(self, owner: str, kind: str, text: str, *, parent: dict | None = None, source_work: dict | None = None,
               canvas_format_id: str | None = None, canvas_aspect: str | None = None,
               options: dict | None = None, prepared: tuple[dict, dict] | None = None,
+              reposition: list[int] | None = None,
               image_id: str | None = None, batch_lease: str | None = None) -> dict:
         """Start from a description, direct DDL or transient image."""
         if source_work and source_work.get("plugin_context_bytes"):
@@ -630,7 +637,7 @@ class PipelineService:
                 if key not in {"config", "render", "render_options", "draw_options", "placement_record", "completion_ranges", "laws_layers", "laws_basis"}:
                     metadata[key] = facts[key]
             source_work["metadata"] = metadata
-            for key in ("placement_record", "completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance"):
+            for key in ("placement_record", "completion_ranges", "laws_layers", "laws_basis", "description_ddl", "image_ddl", "image_provenance"):
                 source_work.pop(key, None)
                 if facts.get(key) is not None:
                     source_work[key] = facts[key]
@@ -648,7 +655,7 @@ class PipelineService:
             context["image_provenance"] = text
         elif source_work and kind != "description":
             metadata = source_work.get("metadata", {})
-            for name in ("image_provenance", "image_ddl"):
+            for name in ("image_provenance", "image_ddl", "description_ddl"):
                 value = source_work.get(name, metadata.get(name))
                 if value is not None:
                     context[name] = deepcopy(value)
@@ -685,6 +692,10 @@ class PipelineService:
                 selected = image.nearest_format_id
             if selected is not None:
                 config = select_canvas(config, self.binding.canvas_registry, selected)
+            if reposition is not None:
+                config = {**config, "reposition": reposition}
+                settings = context["host_options"]
+                settings["derivation_metadata"]["model_after"] = settings.get("stage1_model")
             run = self._host(owner, config, context)
             if image is not None:
                 from .pipeline_images import image_data_url
@@ -1417,7 +1428,7 @@ def linked_source_work(linked, derivation_kind="ddl_edit") -> dict:
         **history, "saved_config": inherit["config"],
         "plugin_context_bytes": linked.usable_context_bytes,
         "host_options": linked.host_options, "macro_catalog": linked.macro_catalog,
-        **{key: inherit[key] for key in ("placement_record", "completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance")
+        **{key: inherit[key] for key in ("placement_record", "completion_ranges", "laws_layers", "laws_basis", "description_ddl", "image_ddl", "image_provenance")
            if inherit.get(key) is not None},
         "result": {"lineage_node_id": metadata.get("lineage_node_id")},
     }
@@ -1536,6 +1547,31 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
     def completion_range_states(body: CompletionRangeStatesBody, actor: dict = Depends(actor_dependency)):
         """Read the states of the completion ranges of a DDL source, taken from a saved work or an execution. Nothing is started or resumed; the result has an empty ranges list when the work has no completion ranges. Requires a signed-in user; returns 404 (variation_not_found or history_not_found) when the work or execution is not found."""
         return current_service().completion_range_states(actor["id"], body)
+
+    @router.post("/history/{history_id}/reposition", summary="Place selected phrases again")
+    def reposition(history_id: str, body: RepositionBody, actor: dict = Depends(actor_dependency)):
+        """Save a child of the signed-in user's work with selected positions read again. Returns 404 for an unknown work and 409 when placement cannot finish."""
+        from .pipeline_compat import _discard, _identity, _settled
+
+        if any(not 0 <= i <= 100_000 for i in body.indices):
+            raise HTTPException(422, "invalid_placement_index")
+        owner = actor["id"]
+        service = current_service()
+        parent, work = saved_work_parent(service.store, owner, history_id)
+        options = {
+            "save_history": True, "save_artifacts": True, "count_generation": False,
+            "derivation_kind": "placement_change",
+            "derivation_metadata": {"indices": body.indices, "model_before": work["metadata"].get("stage1_model")},
+        }
+        if body.stage1_model:
+            options["stage1_model"] = body.stage1_model
+        view = _settled(owner, service.start(
+            owner, "direct_ddl", work["source"], parent=parent, source_work=work,
+            options=options, reposition=body.indices,
+        ), perform=True)
+        result = {**view["result"], **_identity(view)}
+        _discard(owner, view)
+        return result
 
     @router.post("/placement-states", summary="Read placement states")
     def placement_states(body: PlacementStatesBody, actor: dict = Depends(actor_dependency)):

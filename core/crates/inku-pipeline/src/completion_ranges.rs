@@ -82,6 +82,14 @@ pub fn completion_range_states_json(input: &[u8]) -> Vec<u8> {
     let utf16 = |byte: usize| source[..byte].encode_utf16().count();
     let ranges = match_completion_ranges(&written_ranges(&compilation), &request.completion_ranges)
         .into_iter()
+        .filter(|found| {
+            inku_ddl::numeric_range::placement_phrase::at(
+                source,
+                found.range.span.start_byte,
+                compilation.document.language(),
+            )
+            .is_none()
+        })
         .map(|found| {
             let recorded = &request.completion_ranges.ranges[found.recorded];
             RangeState {

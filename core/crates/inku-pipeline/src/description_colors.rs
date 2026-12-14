@@ -607,6 +607,15 @@ pub fn apply_colors_with_definitions(
                     .collect(),
             ),
         };
+        // A printed layer can reorder the position or split it into several layers.
+        // Keep the source line if the original phrase cannot be carried over exactly.
+        if inku_ddl::numeric_range::placement_phrase::phrases(line, language).any(|p| {
+            let text = &line[p.span.start_byte..p.span.end_byte];
+            lines.iter().map(|s| s.matches(text).count()).sum::<usize>() != 1
+        }) {
+            out.push(line.to_owned());
+            continue;
+        }
         changes.push(ColorsChange {
             line: Some(number),
             how,

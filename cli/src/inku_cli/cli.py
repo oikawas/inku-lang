@@ -2220,6 +2220,7 @@ def _paint_payload(
         "sketch_text": getattr(args, "sketch_text", None),
         "route": getattr(args, "route", None),
         "composition": getattr(args, "composition", None),
+        "placement": getattr(args, "placement", None),
         "kotei": getattr(args, "kotei", None),
         "wild": bool(getattr(args, "wild", False)) or None,
         # None when the flag is absent, so the filter below drops the key: the
@@ -2282,6 +2283,14 @@ def _read_ddl_export(text: str) -> tuple[str, list[dict[str, Any]]]:
     ):
         raise CliError("the DDL export file is malformed")
     return ddl, [{"definition": item["definition"], "note": str(item.get("note") or "")} for item in plugins]
+
+
+def command_reposition(args: argparse.Namespace) -> int:
+    client = _configured_client(args, load_config())
+    result, _ = client.request("POST", f"/api/pipeline/history/{args.work_id}/reposition",
+                               data={"indices": args.index or [], "stage1_model": args.model})
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
 
 
 def command_ddl_export(args: argparse.Namespace) -> int:
@@ -2603,6 +2612,7 @@ def _image_flag_conflicts(args: argparse.Namespace) -> list[str]:
         ("--sketch-text", args.sketch_text),
         ("--route", args.route),
         ("--composition", args.composition),
+        ("--placement", getattr(args, "placement", None)),
         ("--kotei", getattr(args, "kotei", None)),
         ("--wild", args.wild),
         ("--stage1-provider", args.stage1_provider),
@@ -5056,6 +5066,10 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
         help="with --route read_and_draw only: on first decides a composition and laws from the description (and its reading), then writes, measures and corrects the DDL toward them, and chooses its colors before the commit; off (the server default) draws read and draw as before",
     )
     parser.add_argument(
+        "--placement", choices=["numbers", "words"],
+        help="with --route read_and_draw: write positions as numbers (default) or words with coordinates",
+    )
+    parser.add_argument(
         "--kotei",
         choices=["off", "on"],
         help="with --route read_and_draw only: on gives the writer three words for how a thing is made (scraped, reserved, restated) and says when to use them; off (the server default) draws as before",
@@ -5230,6 +5244,13 @@ def build_parser() -> argparse.ArgumentParser:
     vision_review.add_argument("--model", help="compatibility alias for --vision-model")
     vision_review.add_argument("--output", "-o", help="summary JSON path (default: INPUT_DIR/vision-review-summary.json)")
     vision_review.set_defaults(func=command_vision_review)
+
+    reposition = subparsers.add_parser("reposition", help="place quoted phrases again in a child work")
+    _add_common_server_args(reposition)
+    reposition.add_argument("work_id", help="the saved work (history id)")
+    reposition.add_argument("--index", action="append", type=int, help="zero-based phrase index, repeatable (default: all)")
+    reposition.add_argument("--model", help="drawing model to use for placement")
+    reposition.set_defaults(func=command_reposition)
 
     ddl_export = subparsers.add_parser(
         "ddl-export",

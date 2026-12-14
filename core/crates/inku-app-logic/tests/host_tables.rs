@@ -125,7 +125,7 @@ fn effect_list_holds_every_effect_once() {
         ask("provider_wire", &json!({"action": "effect_list"})),
     );
     let effects = list["effects"].as_array().expect("effects");
-    assert_eq!(effects.len(), 17);
+    assert_eq!(effects.len(), 18);
     let mut tags = std::collections::BTreeSet::new();
     for effect in effects {
         let tag = effect["tag"].as_str().expect("tag");

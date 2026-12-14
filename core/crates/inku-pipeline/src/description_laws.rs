@@ -140,6 +140,7 @@ pub(crate) struct Numbers {
     pub(crate) rotation_span: Option<(usize, usize)>,
     /// The sentence lines its marks up (one sentence's row).
     pub(crate) row: bool,
+    pub(crate) count: u64,
 }
 
 fn span_of(span: &SourceSpan) -> (usize, usize) {
@@ -398,6 +399,7 @@ fn numbers_of(
         sizes,
         rotation,
         rotation_span,
+        count: entity.quantity.as_ref().map_or(1, |q| q.value),
         row,
     })
 }
@@ -576,6 +578,7 @@ pub(crate) fn moved_values(
 /// side).
 #[derive(Clone, Debug)]
 pub struct ThingDocument {
+    pub(crate) writers: BTreeMap<usize, (String, u64)>,
     lines: Vec<String>,
     things: Vec<u64>,
     parsed: Vec<Option<Numbers>>,
@@ -614,6 +617,7 @@ impl ThingDocument {
         locks: Option<Vec<MacroLock>>,
     ) -> Self {
         Self {
+            writers: BTreeMap::new(),
             lines: sentences.iter().map(|item| item.text.clone()).collect(),
             things: sentences.iter().map(|item| item.thing).collect(),
             parsed: sentences
@@ -624,6 +628,48 @@ impl ThingDocument {
             units,
             definitions: definitions.to_vec(),
             locks,
+        }
+    }
+
+    /// Follow resource reductions in the compiled document, even if a row
+    /// was omitted or collapsed to a single mark.
+    pub(crate) fn resolved_rows(
+        &mut self,
+        source: &str,
+        result: &inku_ddl::CompilerResourceExecutionResult,
+    ) {
+        let Some(semantic) = &result.compilation().semantic_document else {
+            return;
+        };
+        let Some(score) = result.score() else { return };
+        let offset = source.lines().count().saturating_sub(self.lines.len());
+        for (i, n) in self.parsed.iter_mut().enumerate() {
+            let Some(n) = n.as_mut().filter(|n| n.row) else {
+                continue;
+            };
+            n.count = result
+                .instruction_origins()
+                .iter()
+                .zip(&score.instructions)
+                .filter_map(|(origin, item)| {
+                    let inku_ddl::ScoreInstructionOrigin::SourceInstruction { instruction_index } =
+                        origin
+                    else {
+                        return None;
+                    };
+                    let start = semantic
+                        .ast
+                        .instructions
+                        .get(*instruction_index)?
+                        .entity
+                        .head
+                        .source()
+                        .span
+                        .start_byte;
+                    (source[..start].bytes().filter(|b| *b == b'\n').count() == i + offset)
+                        .then(|| item.arrangement.as_ref().map_or(1, |a| u64::from(a.count)))
+                })
+                .sum();
         }
     }
 
@@ -649,10 +695,12 @@ impl ThingDocument {
 
     /// The indexes of the thing's sentences that have a numeric place.
     fn members(&self, thing: u64) -> Vec<usize> {
-        self.sentences_of(thing)
-            .into_iter()
-            .filter(|index| self.parsed[*index].is_some())
-            .collect()
+        let members = self.sentences_of(thing);
+        if members.iter().all(|&i| self.parsed[i].is_some()) {
+            members
+        } else {
+            vec![]
+        }
     }
 
     fn numbers(&self, index: usize) -> &Numbers {
@@ -828,7 +876,20 @@ impl Measurer<'_> {
             self.record(law, thing, Some(deviation), unit, MeasureState::Far, "");
         } else {
             let before = (self.doc.lines.clone(), self.doc.parsed.clone());
-            match apply(self.doc) {
+            let result = apply(self.doc);
+            if matches!(result, Fit::Done | Fit::Clamped) {
+                for (i, (old, new)) in before.0.iter().zip(&self.doc.lines).enumerate() {
+                    if old != new
+                        && before.1[i].as_ref().map(|n| &n.values)
+                            != self.doc.parsed[i].as_ref().map(|n| &n.values)
+                    {
+                        self.doc
+                            .writers
+                            .insert(i, (law.to_owned(), self.doc.things[i]));
+                    }
+                }
+            }
+            match result {
                 Fit::Done => {
                     self.record(law, thing, Some(deviation), unit, MeasureState::Fitted, "")
                 }
@@ -950,7 +1011,7 @@ pub fn measure(doc: &mut ThingDocument, answer: &CompositionAnswer, fit: bool) -
                 // One line lies along the law's line: full from 0.118 to 0.882,
                 // current keeping its length.
                 let goal = along(&first.values, k, place, full);
-                let deviation = deviation_of(&first.values, &goal);
+                let deviation = deviation_of(&first.values, &goal, m.doc.units);
                 let index = members[0];
                 m.settle(
                     law,
@@ -977,7 +1038,9 @@ pub fn measure(doc: &mut ThingDocument, answer: &CompositionAnswer, fit: bool) -
                     // center goes onto the line, each line kept in the bundle.
                     let deviation = goals
                         .iter()
-                        .map(|(index, goal)| deviation_of(&m.doc.numbers(*index).values, goal))
+                        .map(|(index, goal)| {
+                            deviation_of(&m.doc.numbers(*index).values, goal, m.doc.units)
+                        })
                         .fold(0.0, f64::max);
                     m.settle(
                         law,
@@ -1339,11 +1402,13 @@ fn along(values: &[f64], k: usize, place: f64, full: bool) -> Vec<f64> {
     }
 }
 
-fn deviation_of(values: &[f64], goal: &[f64]) -> f64 {
+fn deviation_of(values: &[f64], goal: &[f64], units: [f64; 2]) -> f64 {
     values
+        .as_chunks::<2>()
+        .0
         .iter()
-        .zip(goal)
-        .map(|(value, goal)| (value - goal).abs())
+        .zip(goal.as_chunks::<2>().0.iter())
+        .map(|(a, b)| ((a[0] - b[0]) * units[0]).dhypot((a[1] - b[1]) * units[1]))
         .fold(0.0, f64::max)
 }
 
@@ -1417,7 +1482,7 @@ fn measure_row(m: &mut Measurer<'_>, law: &str, target: &Value) {
         && let [index] = part.as_slice()
     {
         let numbers = m.doc.numbers(*index);
-        if law == "B9" && (numbers.row || numbers.kind == PlaceKind::Range) {
+        if law == "B9" && numbers.row && numbers.count >= 3 {
             m.record(
                 law,
                 thing,
@@ -1950,17 +2015,26 @@ pub(crate) fn build_cards_with_locks(
             .filter(|item| things.contains(&item.thing))
             .cloned()
             .collect();
-        match build_card(
-            &sentences,
-            head,
-            law,
-            value,
-            ground,
-            language,
-            definitions,
-            locks,
-            compile,
-        ) {
+        let protected = motif.iter().any(|item| {
+            inku_ddl::numeric_range::placement_phrase::phrases(&item.text, language)
+                .next()
+                .is_some()
+        });
+        match if protected {
+            Err("placement_phrase".to_owned())
+        } else {
+            build_card(
+                &sentences,
+                head,
+                law,
+                value,
+                ground,
+                language,
+                definitions,
+                locks,
+                compile,
+            )
+        } {
             Ok(built) => {
                 sentences = built;
                 records.push(CardRecord {
@@ -2295,5 +2369,45 @@ mod tests {
             .map(|item| item.text.clone())
             .collect();
         assert!(ys[1].contains("縦0.618034から"), "{ys:?}");
+    }
+
+    #[test]
+    fn placement_units_and_idempotence() {
+        for units in [[1., 1.], [2., 1.], [1., 2.]] {
+            let off = deviation_of(&[0., 0., 0.04 / units[0], 0.03 / units[1]], &[0.; 4], units);
+            assert!((off - 0.05).abs() < 1e-12);
+            let mut answer:CompositionAnswer=serde_json::from_value(json!({
+                "thesis":"x","form":"one_corner","things":[{"thing":1,"what":"円","role":"focal","kind":"cluster","quote":"円"}],
+                "main_law":"B1","laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}},"reason":"r"
+            })).unwrap();
+            let line = "「左上」（横2/5、縦０．４）に、直径0.1の黒の塗りの円を1個置く。";
+            let make = |items: &[(u64, &str)]| {
+                ThingDocument::new(&sentences(items), ResolvedInstructionLanguage::Ja, units)
+            };
+            let mut doc = make(&[(1, line)]);
+            measure(&mut doc, &answer, false);
+            assert_eq!(doc.lines[0], line);
+            assert_eq!(
+                measure(&mut doc, &answer, true)[0].state,
+                MeasureState::Fitted
+            );
+            let once = doc.lines.clone();
+            assert_eq!(
+                once[0],
+                line.replace("2/5", "0.381966")
+                    .replace("０．４", "0.381966")
+            );
+            assert_eq!(measure(&mut doc, &answer, true)[0].state, MeasureState::Ok);
+            assert_eq!(doc.lines, once);
+            let mut partial = make(&[(1, line), (1, "「右」（）に、赤い円を1個置く。")]);
+            assert_eq!(
+                measure(&mut partial, &answer, true)[0].state,
+                MeasureState::Unmeasurable
+            );
+            answer.laws.clear();
+            let mut no_law = make(&[(1, line)]);
+            measure(&mut no_law, &answer, true);
+            assert_eq!(no_law.lines[0], line);
+        }
     }
 }

@@ -1,5 +1,11 @@
 # inku-cli AI自律運転・テスト用リファレンス
 
+## 言葉で位置を書く
+
+`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置の数字を一緒に書く。既定の `numbers` は数字で書く。引用の言葉を直して描くと、その句の位置を読み直す。
+
+`inku-cli reposition WORK_ID --index 0 --index 2` は先頭と三番目の句の数字を伏せて置き直し、子の作品を保存する。句の番号は 0 から始まる。`--index` を省くと全ての対象を置き直す。`--model` で置き手を指定できる。送信失敗か全て不採用なら子を作らない。
+
 ## 音譜の取得
 
 `inku-cli onpu --work <作品ID> --out onpu.json` は Server の音譜 JSON をそのまま保存します。404・422・429 は別の HTTP 状態として報告し、429 の `Retry-After` を示して終了します。

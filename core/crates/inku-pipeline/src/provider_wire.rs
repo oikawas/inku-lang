@@ -2294,6 +2294,7 @@ pub fn answer_budget(tag: &str) -> Option<(&'static str, i64)> {
     use crate::prompts::LlmStage;
     let stage: LlmStage = serde_json::from_value(serde_json::Value::String(tag.to_owned())).ok()?;
     Some(match stage {
+        LlmStage::PlaceWords => ("stage1", STAGE1_ANSWER_TOKENS),
         LlmStage::CompleteVisibleDdlHoles => ("stage2", HOLE_ANSWER_TOKENS),
         LlmStage::WriteImageDdl
         | LlmStage::ReviewImageDdl

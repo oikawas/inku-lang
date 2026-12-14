@@ -144,6 +144,7 @@ def _options(data: dict[str, Any], *, save_history: bool) -> dict:
         "wild": "wild",
         "route": "route",
         "composition": "composition",
+        "placement": "placement",
         "kotei": "kotei",
         "history_input": "history_input",
         "history_at": "history_at",

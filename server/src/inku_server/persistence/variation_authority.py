@@ -1098,6 +1098,8 @@ class VariationAuthorityStore:
                 if context.get(key) is not None:
                     host[key] = context[key]
             shared_snapshot = dict(snapshot)
+            if shared_snapshot.get("description_ddl") is None and context.get("description_ddl") is not None:
+                shared_snapshot["description_ddl"] = context["description_ddl"]
             if shared_snapshot.get("image_ddl") is None and context.get("image_ddl") is not None:
                 shared_snapshot["image_ddl"] = context["image_ddl"]
             request = {"action": "build", "snapshot": shared_snapshot, "render": dict(render),

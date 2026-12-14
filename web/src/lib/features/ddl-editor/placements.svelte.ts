@@ -1,4 +1,4 @@
-import type { Placement, PlacementAction } from './placement-states';
+import type { Mark, Placement, PlacementAction } from './placement-states';
 export class Placements {
 	source = $state('');
 	pending = $state(0);
@@ -10,6 +10,7 @@ export class Placements {
 	draft = $state<string>();
 	busy = $state(false);
 	failed = $state(false);
+	previewTurn?: (index: number, drag: number[], signal: AbortSignal) => Promise<Mark | undefined>;
 	move?: (index: number, drag: number[]) => void;
 	reset() {
 		this.rows = [];

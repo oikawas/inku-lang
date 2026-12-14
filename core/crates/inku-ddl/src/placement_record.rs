@@ -23,6 +23,19 @@ pub struct WrittenPlacement {
     pub quotes: Option<(char, char)>,
 }
 
+/// A six-place decimal angle can have a reduced numerator larger than
+/// the limit for a fraction typed into DDL. Only records use this fallback.
+pub fn recorded_number(kind: &str, text: &str) -> Option<ExactFraction> {
+    measure(text, Language::En).or_else(|| {
+        let n = crate::completion_record::parse_fraction(text)?;
+        (kind == "angle"
+            && 1_000_000_u64.is_multiple_of(n.denominator())
+            && valid(kind, &[n])
+            && fraction_text(n) == text)
+            .then_some(n)
+    })
+}
+
 fn valid(kind: &str, values: &[ExactFraction]) -> bool {
     if kind == "angle" {
         return matches!(values,[x] if u128::from(x.numerator()) < 360*u128::from(x.denominator()));
@@ -212,7 +225,7 @@ fn known(r: &Value) -> bool {
     };
     let Some(values) = numbers
         .iter()
-        .map(|n| measure(n.as_str()?, Language::En))
+        .map(|n| recorded_number(kind, n.as_str()?))
         .collect::<Option<Vec<_>>>()
     else {
         return false;

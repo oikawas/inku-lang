@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { grab, visibleMarks } from './placement-overlay.ts';
 import type { Placement } from '../ddl-editor/placement-states.ts';
 test('show the core marks and a recorded mark without parsing number strings', () => {
-	const rows = ['cross', 'frame', 'line'].map(
+	const rows = ['cross', 'frame', 'line', 'turn'].map(
 		(shape, index) =>
 			({
 				index,
@@ -15,7 +15,7 @@ test('show the core marks and a recorded mark without parsing number strings', (
 	const shown = visibleMarks([...rows, { ...rows[0], overlay: null }]);
 	assert.deepEqual(
 		shown.map((p) => p.overlay?.shape),
-		['cross', 'frame', 'line']
+		['cross', 'frame', 'line', 'turn']
 	);
 	assert.equal(shown[1].previous?.x, 0.5);
 	assert.equal(shown[1].overlay?.x, 0.125);

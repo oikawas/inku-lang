@@ -261,7 +261,7 @@ fn replace(
     let mut out = source.to_owned();
     if p.kind == kind && !p.numbers.is_empty() {
         for ((span, old), v) in p.number_spans.iter().zip(&p.numbers).zip(text).rev() {
-            if inku_ddl::numeric_range::measure(old, lang)
+            if inku_ddl::placement_record::recorded_number(kind, old)
                 != inku_ddl::numeric_range::measure(v, lang)
             {
                 out.replace_range(span.start_byte..span.end_byte, v);

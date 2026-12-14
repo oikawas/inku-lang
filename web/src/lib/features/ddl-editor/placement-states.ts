@@ -3,7 +3,7 @@ import type { ApiFetch } from '../../transport/api-fetch';
 
 export type Span = { utf16_start: number; utf16_end: number };
 export type Mark = {
-	shape: 'cross' | 'frame' | 'line';
+	shape: 'cross' | 'frame' | 'line' | 'turn';
 	x: number;
 	y: number;
 	x2: number;

@@ -88,6 +88,7 @@
 		return () => {
 			alive = false;
 			attached.move = undefined;
+			attached.previewTurn = undefined;
 			attached.offer=undefined;
 			attached.rows = [];
 		};
@@ -181,6 +182,13 @@
 	}
 	$effect(() => {
 		placements.offer=disabled?undefined:offer;
+		placements.previewTurn = disabled || !apiFetch ? undefined : async (index, drag, signal) => {
+			if (!apiFetch || placements.source !== value) return;
+			const result = await placementRequest(apiFetch, 'placement-rewrite', {
+				...placementWork, source: value, placement_draft: placements.draft, operation: 'move', index, drag
+			}, signal);
+			return result.overlay;
+		};
 		placements.move = disabled
 			? undefined
 			: (i, d) => {

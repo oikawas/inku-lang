@@ -1,5 +1,6 @@
 //! Deterministic editor operations. No compiler completion or provider calls.
 use inku_ddl::{NormalizedDdlDocument, SourceSpan, placement_record::PlacementRecord};
+use inku_score::math::DetFloat;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -115,6 +116,109 @@ fn coordinates(kind: &str, numbers: &[String]) -> Option<Vec<f64>> {
         ("point", [_, _]) | ("segment", [_, _, _, _]) => Some(values),
         ("range", [l, r, t, b]) if l < r && t < b => Some(values),
         _ => None,
+    }
+}
+
+fn paper_units(input: &Input, doc: &NormalizedDdlDocument) -> [f64; 2] {
+    let lang = doc.language();
+    let ratio = doc
+        .source()
+        .lines()
+        .find_map(|l| inku_ddl::declared_canvas_ratio(l.trim().trim_end_matches(['。', '.']), lang))
+        .map(|r| [r.width_units, r.height_units])
+        .or_else(|| {
+            let f = inku_score::lookup_canvas_format(
+                input.config.as_ref()?.compiler.host.canvas_format_id(),
+            )
+            .ok()?;
+            Some([f.width_units, f.height_units])
+        })
+        .unwrap_or([1, 1]);
+    ratio.map(|v| f64::from(v) / f64::from(ratio[0].min(ratio[1])))
+}
+
+/// A fixed point in the instruction is a center. A sampled position,
+/// including a range containing just one mark, is not.
+struct Pivot {
+    x: f64,
+    y: f64,
+    units: [f64; 2],
+}
+impl Pivot {
+    fn read(
+        input: &Input,
+        doc: &NormalizedDdlDocument,
+        stream: &inku_ddl::ClauseStream,
+        p: &WrittenPlacement,
+        units: [f64; 2],
+    ) -> Option<Self> {
+        if p.kind != "angle" || p.numbers.is_empty() {
+            return None;
+        }
+        let span = stream.clauses.get(p.sentence_number - 1)?.span;
+        let line = &doc.source()[span.start_byte..span.end_byte];
+        let defs = input
+            .config
+            .as_ref()
+            .map_or(&[][..], |c| c.definitions.as_slice());
+        let n =
+            laws::parse_with_locks(line, doc.language(), defs, laws::locks_of(defs).as_deref())?;
+        if n.kind != laws::PlaceKind::Point || n.count != 1 || n.row || n.rotation_span.is_none() {
+            return None;
+        }
+        if let Some(c) = &input.config {
+            let sentence = laws::locked_document(line, doc.language(), defs)?;
+            let score = crate::core_boundary::compile_committed(sentence, defs, &c.compiler)
+                .ok()?
+                .score?;
+            if score.instructions.len() != 1 {
+                return None;
+            }
+        }
+        Some(Self {
+            x: n.values[0],
+            y: n.values[1],
+            units,
+        })
+    }
+
+    fn vector(&self, numbers: &[String]) -> Option<[f64; 2]> {
+        let a = inku_ddl::placement_record::recorded_number("angle", numbers.first()?)?;
+        let degrees = a.numerator() as f64 / a.denominator() as f64;
+        if degrees >= 360.0 {
+            return None;
+        }
+        let (sin, cos) = degrees.to_radians().dsin_cos();
+        let mut length = 0.09_f64;
+        for (pos, dir, unit) in [(self.x, cos, self.units[0]), (self.y, sin, self.units[1])] {
+            if dir.abs() > 1e-9 {
+                let edge = if dir > 0.0 { 1.0 - pos } else { pos };
+                length = length.min(edge * unit / dir.abs());
+            }
+        }
+        Some([length * cos / self.units[0], length * sin / self.units[1]])
+    }
+
+    fn mark(&self, numbers: &[String]) -> Option<Value> {
+        let [dx, dy] = self.vector(numbers)?;
+        let (u, v) = (self.x + dx, self.y + dy);
+        Some(
+            json!({"shape":"turn","x":self.x,"y":self.y,"x2":u,"y2":v,"width":dx,"height":dy,"cx":u,"cy":v}),
+        )
+    }
+
+    fn turn(&self, numbers: &[String], [x, y, u, v, w, h]: [f64; 6]) -> Option<Vec<String>> {
+        if w <= 0.0 || h <= 0.0 {
+            return None;
+        }
+        let [dx, dy] = self.vector(numbers)?;
+        let (a, b) = (dx * w + (u - x), dy * h + (v - y));
+        if a.dhypot(b) < 1e-6 {
+            return Some(numbers.to_vec());
+        }
+        let degrees = b.datan2(a).to_degrees().rem_euclid(360.);
+        let text = number_text(degrees);
+        Some(vec![if text == "360" { "0".into() } else { text }])
     }
 }
 
@@ -250,20 +354,7 @@ fn targets(
         .config
         .as_ref()
         .map_or(&[][..], |c| c.definitions.as_slice());
-    let ratio = doc
-        .source()
-        .lines()
-        .find_map(|l| inku_ddl::declared_canvas_ratio(l.trim().trim_end_matches(['。', '.']), lang))
-        .map(|r| [r.width_units, r.height_units])
-        .or_else(|| {
-            let f = inku_score::lookup_canvas_format(
-                input.config.as_ref()?.compiler.host.canvas_format_id(),
-            )
-            .ok()?;
-            Some([f.width_units, f.height_units])
-        })
-        .unwrap_or([1, 1]);
-    let units = ratio.map(|v| f64::from(v) / f64::from(ratio[0].min(ratio[1])));
+    let units = paper_units(input, doc);
     // If one member disappeared, measuring the remainder would change
     // the target for the whole thing. Ignore incomplete or duplicated groups.
     if let Some(saved) = composition["things"].as_array() {
@@ -380,9 +471,10 @@ fn states(input: Input) -> Option<Value> {
         std::collections::HashSet::new()
     };
     let spans = |s| span(doc.source(), s);
+    let units = paper_units(&input, &doc);
     let mut pending = 0;
     let stream = inku_ddl::parse_clause_stream(&doc).ok();
-    if let (Some(config), Some(stream)) = (&input.config, stream) {
+    if let (Some(config), Some(stream)) = (&input.config, stream.as_ref()) {
         for (p, m) in set.phrases.iter().zip(&set.matches) {
             if p.quotes.is_none() || !matches!(m.state, "words_changed" | "unplaced") {
                 continue;
@@ -406,9 +498,11 @@ fn states(input: Input) -> Option<Value> {
         .zip(&set.matches)
         .enumerate()
         .map(|(i, (p, m))| {
-            let overlay=mark(p.kind,&p.numbers);
+            let pivot=stream.as_ref().and_then(|s| Pivot::read(&input,&doc,s,p,units));
+            let draw=|kind:&str,values:&[String]|if kind=="angle"{pivot.as_ref()?.mark(values)}else{mark(kind,values)};
+            let overlay=draw(p.kind,&p.numbers);
             let record=m.index.map(|j|&set.record["placements"][j]);
-            let previous=record.filter(|_|m.state=="numbers_changed").and_then(|r|mark(r["kind"].as_str()?,&serde_json::from_value::<Vec<String>>(r["numbers"].clone()).ok()?));
+            let previous=record.filter(|_|m.state=="numbers_changed").and_then(|r|draw(r["kind"].as_str()?,&serde_json::from_value::<Vec<String>>(r["numbers"].clone()).ok()?));
             let mut badges=flags(&current,m.state,record);
             if goals.contains_key(&i){badges.retain(|f|*f!="law_fitted");badges.push("off_law");}
             json!({
@@ -437,12 +531,29 @@ fn rewrite(input: Input) -> Option<Value> {
         "bind" => Some(json!({"schema":schema,"placement_record":set.bind(index)?})),
         "move" => {
             let p = set.phrases.get(index)?;
+            let pivot = if p.kind == "angle" && input.drag.is_some() {
+                Some(Pivot::read(
+                    &input,
+                    &doc,
+                    &inku_ddl::parse_clause_stream(&doc).ok()?,
+                    p,
+                    paper_units(&input, &doc),
+                )?)
+            } else {
+                None
+            };
             let numbers = match input.drag {
-                Some(d) => translate(p, d)?,
+                Some(d) => match &pivot {
+                    Some(center) => center.turn(&p.numbers, d)?,
+                    None => translate(p, d)?,
+                },
                 None => input.numbers?,
             };
             let source = p.moved(&doc, &numbers)?;
             let mut out = json!({"schema":schema,"source":source});
+            if let Some(center) = pivot {
+                out["overlay"] = center.mark(&numbers)?;
+            }
             if set.matches[index].state == "unrecorded" {
                 let mut preview = set.bind(index)?;
                 preview["placements"].as_array_mut()?.last_mut()?["by"] = json!("drag_origin");
@@ -657,6 +768,72 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn turn_handle_tracks_only_the_angle_and_retains_the_original() {
+        let src = "「中央」（横1/2、縦0.5）に、一辺0.1の「右」（回転0度）の赤い四角を1個置く。";
+        let view = run(json!({"source":src}), false);
+        let rows = &view["placements"];
+        assert_eq!(rows[0]["overlay"]["shape"], "cross");
+        assert_eq!(rows[1]["overlay"]["shape"], "turn");
+        assert_eq!(rows[1]["overlay"]["x2"], 0.59);
+        let moved = run(
+            json!({"source":src,"index":1,"operation":"move","drag":[236,200,200,164,400,400]}),
+            true,
+        );
+        assert_eq!(moved["source"], src.replace("回転0", "回転270"));
+        let changed = run(moved.clone(), false);
+        let p = &changed["placements"][1];
+        assert_eq!(p["state"], "numbers_changed");
+        assert_eq!(p["previous"], rows[1]["overlay"]);
+        assert_eq!(p["overlay"], moved["overlay"]);
+        let wide = Pivot {
+            x: 0.5,
+            y: 0.5,
+            units: [2., 1.],
+        };
+        assert_eq!(
+            wide.turn(&["0".into()], [436., 200., 436., 236., 800., 400.])
+                .unwrap(),
+            ["45"]
+        );
+    }
+
+    #[test]
+    fn fractional_pixel_drag_keeps_a_six_place_angle_visible_and_bindable() {
+        let source = "「中央」（横0.5、縦0.5）に、一辺0.1の「右」（回転0度）の赤い四角を1個置く。";
+        let moved = run(
+            json!({"source":source,"operation":"move","index":1,"drag":[1104.8599853515625,437,1019,522.8600158691406,954,954]}),
+            true,
+        );
+        let view = run(moved.clone(), false);
+        assert_eq!(view["placements"][1]["overlay"]["shape"], "turn");
+        let bound = run(
+            json!({"source":moved["source"],"operation":"bind","index":1}),
+            true,
+        );
+        let view = run(
+            json!({"source":moved["source"],"placement_record":bound["placement_record"]}),
+            false,
+        );
+        assert_eq!(view["placements"][1]["state"], "placed");
+    }
+
+    #[test]
+    fn no_turn_handle_without_a_single_fixed_center() {
+        for source in [
+            "一辺0.1の「右」（回転30度）の赤い四角を1個置く。",
+            "「空」（横0〜1、縦0〜1）に、一辺0.1の「右」（回転30度）の赤い四角を2個散らす。",
+            "「空」（横0〜1、縦0〜1）に、一辺0.1の「右」（回転30度）の赤い四角を1個置く。",
+            "画面の横0.5、縦0.5の位置に、一辺0.1の「右」（）の赤い四角を1個置く。",
+            "画面の横0.5、縦0.5の位置に、一辺0.1の「右」（回転30度）の赤い四角を2個並べる。",
+        ] {
+            let view = run(json!({"source":source}), false);
+            let p = view["placements"].as_array().unwrap().last().unwrap();
+            assert_eq!(p["kind"], "angle");
+            assert_eq!(p["overlay"], Value::Null, "{source}");
+        }
+    }
+
     #[test]
     fn drag_in_screen_units_preserves_old_mark() {
         let mut req = json!({"source":"「月」（横1/2、縦0.2）に、円。","operation":"move","index":0,"drag":[0,0,100,25,400,250]});

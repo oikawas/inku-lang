@@ -106,7 +106,7 @@ pub fn fraction_text(value: ExactFraction) -> String {
     }
 }
 
-fn parse_fraction(text: &str) -> Option<ExactFraction> {
+pub(crate) fn parse_fraction(text: &str) -> Option<ExactFraction> {
     let digits = |part: &str| {
         (!part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
             .then(|| part.parse::<u64>().ok())

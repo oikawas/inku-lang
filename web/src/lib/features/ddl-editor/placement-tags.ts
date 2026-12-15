@@ -42,7 +42,7 @@ function tags(state: EditorState, data?: PlacementTags) {
 		const editing =
 			state.field(rangeEditorState).focused &&
 			state.selection.ranges.some((r) => r.to > p.span.utf16_start && r.from < end);
-		if (!editing && p.fold_from < end) ranges.push(Decoration.replace({}).range(p.fold_from, end));
+		if (!editing && p.fold_from != null && p.fold_from < end) ranges.push(Decoration.replace({}).range(p.fold_from, end));
 		if (data)
 			for (const label of placementLabels(p, data.strings)) {
 				const action=tagAction(label,data.strings);
@@ -58,7 +58,7 @@ export const placementField = StateField.define<ReturnType<typeof tags>>({
 		if(tr.docChanged && prev.data) {
 			const rows = prev.rows.filter(p=>!tr.changes.touchesRange(p.span.utf16_start+1,p.span.utf16_end-1)).map(p=>{
 				const map = (s:Placement['span'])=>({utf16_start:tr.changes.mapPos(s.utf16_start,1),utf16_end:tr.changes.mapPos(s.utf16_end,-1)});
-				return {...p,span:map(p.span),words_span:map(p.words_span),fold_from:tr.changes.mapPos(p.fold_from)};
+				return {...p,span:map(p.span),words_span:map(p.words_span),fold_from:p.fold_from == null ? null : tr.changes.mapPos(p.fold_from)};
 			});
 			return tags(tr.state,{...prev.data,source:tr.state.doc.toString(),rows});
 		}

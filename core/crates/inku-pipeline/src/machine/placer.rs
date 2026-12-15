@@ -4,7 +4,7 @@ use crate::description_laws::{self as laws, PlaceKind};
 use inku_ddl::{
     numeric_range::{number_text, placement_phrase},
     parse_clause_stream,
-    placement_record::{PlacementRecord, WrittenPlacement, written},
+    placement_record::{PlacementRecord, WrittenPlacement},
 };
 use inku_score::math::DetFloat;
 use serde_json::Value;
@@ -298,7 +298,43 @@ fn replace(
     Some(out)
 }
 
+/// Shared by the editor count and execution. Each migration word can
+/// exclude only one occurrence. Explicit selections bypass that budget.
+pub(crate) fn target(
+    p: &WrittenPlacement,
+    state: &str,
+    index: usize,
+    explicit: Option<&[usize]>,
+    remaining: &mut Option<MigrationPlacement>,
+) -> Option<bool> {
+    if p.quotes.is_none() {
+        return None;
+    }
+    if let Some(indices) = explicit {
+        return (indices.is_empty() || indices.contains(&index)).then_some(false);
+    }
+    if !matches!(state, "words_changed" | "unplaced") {
+        return None;
+    }
+    if p.kind == "unplaced"
+        && let Some(marker) = remaining
+        && let Some(k) = marker.words.iter().position(|word| word == &p.words)
+    {
+        marker.words.remove(k);
+        return (!marker.consumed).then_some(true);
+    }
+    Some(false)
+}
+
 impl PipelineSnapshot {
+    fn placement_set(&self, doc: &inku_ddl::NormalizedDdlDocument) -> PlacementRecord {
+        PlacementRecord::resolve(
+            doc,
+            self.placement_record.as_ref(),
+            self.completion_ranges.as_ref(),
+        )
+    }
+
     pub(super) fn start_placement(
         &mut self,
         raw: &inku_ddl::TypedDdlCompilation,
@@ -315,11 +351,7 @@ impl PipelineSnapshot {
         {
             return Ok(false);
         }
-        let set = PlacementRecord::resolve(
-            doc,
-            self.placement_record.as_ref(),
-            self.completion_ranges.as_ref(),
-        );
+        let set = self.placement_set(doc);
         let stream = parse_clause_stream(doc).map_err(|_| ProtocolError::SemanticViolation)?;
         let lines = stream
             .clauses
@@ -332,25 +364,9 @@ impl PipelineSnapshot {
         let mut migration = false;
         let mut remaining = self.migration_placement.clone();
         for (i, (p, m)) in set.phrases.iter().zip(&set.matches).enumerate() {
-            if p.quotes.is_none()
-                || !explicit.map_or(matches!(m.state, "words_changed" | "unplaced"), |v| {
-                    v.is_empty() || v.contains(&i)
-                })
-            {
+            let Some(migrated) = target(p, m.state, i, selection.as_deref(), &mut remaining) else {
                 continue;
-            }
-            let mut migrated = false;
-            if explicit.is_none()
-                && p.kind == "unplaced"
-                && let Some(m) = remaining.as_mut()
-                && let Some(k) = m.words.iter().position(|word| word == &p.words)
-            {
-                m.words.remove(k);
-                if m.consumed {
-                    continue;
-                }
-                migrated = true;
-            }
+            };
             let mut problems = BTreeSet::new();
             let allowed = allowed_placement_kinds(
                 lines[p.sentence_number - 1],
@@ -417,7 +433,7 @@ impl PipelineSnapshot {
 
     fn placed_source(&self, pending: &Pending) -> Option<String> {
         let doc = self.document.as_ref()?.document().ok()?;
-        let phrases = written(&doc);
+        let phrases = self.placement_set(&doc).phrases;
         let mut source = doc.source().to_owned();
         for (j, &index) in pending.indices.iter().enumerate().rev() {
             if let Some(row) = pending.accepted.iter().find(|r| r["id"] == j + 1) {
@@ -472,7 +488,9 @@ impl PipelineSnapshot {
         .map_err(|_| invalid)?;
         let targets = msg["targets"].as_array().ok_or(invalid)?;
         let mut pending = self.placing.take().ok_or(invalid)?;
-        let phrases = written(&self.document.as_ref().ok_or(invalid)?.document()?);
+        let phrases = self
+            .placement_set(&self.document.as_ref().ok_or(invalid)?.document()?)
+            .phrases;
         let answer: Value = serde_json::from_str(answer).unwrap_or_default();
         let rows = answer["placements"]
             .as_array()
@@ -588,9 +606,9 @@ impl PipelineSnapshot {
             .as_ref()
             .ok_or(ProtocolError::InvalidState)?
             .document()?;
-        let mut set = PlacementRecord::resolve(&old, self.placement_record.as_ref(), None);
+        let mut set = self.placement_set(&old);
         let doc = new.document()?;
-        let phrases = written(&doc);
+        let phrases = self.placement_set(&doc).phrases;
         let references = crate::placement::references(&doc, &phrases);
         let entries = set.record["placements"]
             .as_array_mut()

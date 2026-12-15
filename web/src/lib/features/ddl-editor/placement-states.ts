@@ -20,7 +20,7 @@ export type Placement = {
 	span: Span;
 	words_span: Span;
 	quoted: boolean;
-	fold_from: number;
+	fold_from: number | null;
 	label: string;
 	words: string;
 	state: 'placed' | 'numbers_changed' | 'words_changed' | 'unplaced' | 'unrecorded';
@@ -40,6 +40,14 @@ export function placementLabels(p: Placement, t: LangPack) {
 	return [state[p.state], ...p.flags.map((f) => flags[f])].filter(Boolean);
 }
 export type PlacementAction = 'bind' | 'refit' | 'again';
+// Until A3 retires, unquoted names and their hint belong to the range editor.
+// A turn has an overlay but is never a placement word.
+export function placementHintCount(answer: { pending: number; placements: Placement[] }) {
+	if (!Number.isInteger(answer.pending) || answer.pending < 0 || answer.pending > answer.placements.length ||
+		(answer.pending > 0 && !answer.placements.some(p => p.quoted)))
+		throw new Error('invalid placement count');
+	return answer.pending;
+}
 export function tagAction(label: string, t: LangPack): PlacementAction | undefined {
 	if (label === t.placementMoved) return 'bind';
 	if (label === t.placementOff) return 'refit';

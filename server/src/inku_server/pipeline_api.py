@@ -295,6 +295,7 @@ class PlacementStatesBody(BaseModel):
 
 class PlacementRewriteBody(PlacementStatesBody):
     operation: Literal["move", "bind", "refit"]
+    opened_source: str | None = Field(default=None, max_length=100_000, description="Instructions when numeric range editing began.")
     drag: list[float] | None = Field(default=None, min_length=6, max_length=6, description="Pointer start x,y, end x,y and paper width,height in CSS pixels.")
     index: int | None = Field(default=None, ge=0, description="Zero-based phrase index in source order.")
     numbers: list[str] | None = Field(default=None, max_length=4, description="New coordinate strings for a move.")
@@ -1057,6 +1058,7 @@ class PipelineService:
         """Use the caller's saved inputs without starting, resuming or saving a run."""
         request = {"source": body.source}
         keys = ("placement_record", "completion_ranges", "description_ddl", "laws_basis")
+        migration_parent = body.history_id
         if body.history_id is not None:
             linked = self.store.read_linked_history(owner, body.history_id)
             if linked is not None:
@@ -1071,22 +1073,31 @@ class PipelineService:
                 saved = self.store.read_execution(owner, body.execution_id)
                 if saved is None:
                     raise HTTPException(404, "variation_not_found")
-                snapshot = json.loads(saved.state_bytes)["snapshot"]
+                wrapper = json.loads(saved.state_bytes)
+                snapshot = wrapper["snapshot"]
+                migration_parent = wrapper.get("context", {}).get("migration_parent")
             else:
                 snapshot = run.snapshot()
-            request.update({key: snapshot.get(key) for key in ("config", *keys)})
-        elif not isinstance(body, PlacementRewriteBody) and body.placement_draft is None:
+                migration_parent = run.context.get("migration_parent")
+            request.update({key: snapshot.get(key) for key in ("config", "migration_placement", *keys)})
+        if migration_parent and hasattr(self.store, "migration_placement"):
+            marker = self.store.migration_placement(owner, migration_parent)
+            if marker is not None:
+                request["migration_placement"] = marker
+        if not request.get("config") and not isinstance(body, PlacementRewriteBody):
             # New instructions have no saved config. Probe allowed shapes with
             # the same language and plugin catalog as a new direct DDL run.
             from .api_core.common import _resolve_instruction_lang
             from .macro_catalog import work_plugin_context
 
             language = _resolve_instruction_lang(body.source, "auto")
-            config = {**self.config_for(owner, None), "language": language}
-            catalog = work_plugin_context(work_kind="new", language=language, config=config)
-            config.update(definitions=catalog["definitions"], macro_summaries=catalog["summaries"],
-                          compiler=catalog["compiler"])
-            request["config"] = config
+            config = self.config_for(owner, None)
+            if config:
+                config = {**config, "language": language}
+                catalog = work_plugin_context(work_kind="new", language=language, config=config)
+                config.update(definitions=catalog["definitions"], macro_summaries=catalog["summaries"],
+                              compiler=catalog["compiler"])
+                request["config"] = config
         if body.placement_draft is not None:
             request["placement_record"] = self._draft(owner, body.placement_draft)
         rewrite = isinstance(body, PlacementRewriteBody)
@@ -1094,6 +1105,10 @@ class PipelineService:
             if body.operation != "refit" and body.index is None:
                 raise HTTPException(422, "invalid_placement_index")
             request.update(operation=body.operation, index=body.index, numbers=body.numbers, drag=body.drag)
+            if body.opened_source is not None:
+                if body.operation != "move":
+                    raise HTTPException(422, "invalid_request")
+                request["opened_source"] = body.opened_source
         call = getattr(self.binding, "placement_rewrite" if rewrite else "placement_states", None)
         if call is None:
             raise HTTPException(503, "binding_placement_unavailable")

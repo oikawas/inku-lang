@@ -118,6 +118,26 @@ def test_phrase_without_an_eligible_placement_stops_before_start(monkeypatch, re
     assert not service.starts
 
 
+@pytest.mark.parametrize("failure", ["binding_unavailable", "invalid_request", "internal_invariant",
+                                     "internal", "invalid_response", "recompose_failed"])
+def test_composition_record_never_falls_back_to_seed_only_on_error(monkeypatch, failure):
+    from inku_server import pipeline_api
+    record = {"schema":"inku.placement-record.v1", "placements":[{"by":"composition"}]}
+    def native(data):
+        assert json.loads(data)["placement_record"] == record
+        if failure == "recompose_failed":
+            raise RuntimeError("fixture")
+        return b"bad" if failure == "invalid_response" else json.dumps({"error":failure}).encode()
+    service = ComposeService(None if failure == "binding_unavailable" else native)
+    service.store = SimpleNamespace()
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
+    monkeypatch.setattr(pipeline_api, "saved_work_parent", lambda *_: ({}, {"placement_record":record}))
+    with pytest.raises(HTTPException) as error:
+        pipeline_compat.compose("author", {"ddl":SOURCE,"work_id":"w","recompose_mode":"chance"})
+    assert error.value.status_code == 422 and error.value.detail == "recompose_failed"
+    assert not service.starts
+
+
 def test_unchanged_errors_and_older_bindings_keep_the_saved_ddl(monkeypatch):
     replies = [
         ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "same_ranges"}, "same_ranges"),

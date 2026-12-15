@@ -1,11 +1,12 @@
 """Placement APIs use owned inputs, without scheduling work or sending a prompt."""
+import json
 from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, Header
 from fastapi.testclient import TestClient
 
-from inku_server.pipeline_api import PipelineService, pipeline_router
+from inku_server.pipeline_api import PipelineService, PlacementStatesBody, pipeline_router
 from inku_server.pipeline_candidate import PipelineBinding
 from inku_server.pipeline_product import _performance_idempotency
 
@@ -67,8 +68,52 @@ def test_owned_placement_editor_uses_core_and_never_starts(monkeypatch):
             assert row["state"] == "words_changed" and row["recorded"]["by"] == "author"
             move = {**bind, "operation": "move", "numbers": ["0", "1/2", "0", "1"]}
             assert client.post(rewrite, headers=headers, json=move).json()["source"] == source.replace("1,", "0.5,")
+            original = "place one red circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
+            typed = original.replace("2/3 to 1", "0 to 1/3")
+            view = client.post(states, headers=headers, json={**body, "source": typed}).json()
+            assert view["pending"] == 0 and not view["ranges"][0]["matches_name"]
+            edit = {**bind, "source": typed, "opened_source": original, "operation": "move"}
+            result = client.post(rewrite, headers=headers, json=edit).json()
+            assert result["source"] == typed.replace("bottom right", "top left")
             assert not service._runs
     finally:
+        service.close()
+
+
+def test_editor_reads_owned_migration_budget_for_history_and_execution(monkeypatch):
+    from inku_server import macro_catalog
+
+    marker = {"words": ["above"], "consumed": True}
+    snapshot = {"config": {"language": "en"}, "migration_placement": {**marker, "consumed": False}}
+    linked = SimpleNamespace(saved_config=snapshot["config"], placement_record=None,
+                             completion_ranges=None, description_ddl=None, laws_basis=None)
+    context = {"migration_parent": "work"}
+    store = SimpleNamespace(
+        read_linked_history=lambda *_: linked,
+        migration_placement=lambda owner, key: marker if (owner, key) == ("owner", "work") else None,
+        read_execution=lambda *_: SimpleNamespace(state_bytes=json.dumps({"snapshot":snapshot,"context":context})),
+    )
+    service = PipelineService(
+        SimpleNamespace(placement_states=lambda data: data), store,
+        config_for=lambda *_: {"compiler":{}}, provider_for=lambda *_: pytest.fail("no calls"),
+        render_for=None, max_workers=1, max_effect_steps=1, max_retained_runs=16,
+    )
+    monkeypatch.setattr(macro_catalog, "work_plugin_context",
+                        lambda **_: {"definitions": [], "summaries": [], "compiler": {}})
+    source = 'place one red circle at "above" ().'
+    def query(**params):
+        return service.placement("owner", PlacementStatesBody(source=source, **params))
+    try:
+        assert query(history_id="work")["migration_placement"] == marker
+        assert query(execution_id="stored")["migration_placement"] == marker
+        service._runs["owner", "live"] = SimpleNamespace(snapshot=lambda: snapshot, context=context)
+        assert query(execution_id="live")["migration_placement"] == marker
+        monkeypatch.setattr(service, "_draft", lambda *_: {"placements":[]})
+        new = query(placement_draft="draft")
+        assert "migration_placement" not in new
+        assert new["config"]["language"] == "en" and new["placement_record"] == {"placements":[]}
+    finally:
+        service._runs.clear()
         service.close()
 
 

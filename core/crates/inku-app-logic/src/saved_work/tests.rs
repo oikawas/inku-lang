@@ -432,6 +432,27 @@ fn render_request_uses_the_history_columns() {
 }
 
 #[test]
+fn placement_survives_build_compact_and_child_inheritance() {
+    let imported = call(&request("import-mac-b409"));
+    let parent = call(&json!({"action":"read","bytes":ok(&imported)["context"]["bytes"]}));
+    let mut snapshot = ok(&parent)["context"].clone();
+    let record = json!({"schema":"inku.placement-record.v1","placements":[
+        {"by":"composition","kind":"range","words":"右下","numbers":["2/3","1","2/3","1"],
+        "sentence":"example","refs":[],"layer":1}],"future_field":true});
+    snapshot["placement_record"] = record.clone();
+    snapshot["delivery"] = json!({"source_digest":sha256_hex(snapshot["document"]["source"].as_str().unwrap().as_bytes())});
+    let built = call(&json!({"action":"build","snapshot":snapshot,"render":snapshot["render"]}));
+    let compact = call(&json!({"action":"compact","bytes":ok(&built)["bytes"]}));
+    for kind in ["layout_change", "placement_change", "ddl_edit"] {
+        let read = call(
+            &json!({"action":"read","bytes":ok(&compact)["bytes"],"bodies":compact["bodies"],
+            "derivation_kind":kind,"history":{}}),
+        );
+        assert_eq!(ok(&read)["inherit"]["placement_record"], record);
+    }
+}
+
+#[test]
 fn placement_record_round_trips_through_the_pack() {
     let mut input = request("import-mac-b409");
     let rec = json!({"schema":"inku.placement-record.v1","placements":[{"kind":"future","by":"future"}],"extra":[1]});

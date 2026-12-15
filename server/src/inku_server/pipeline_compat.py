@@ -420,9 +420,6 @@ def compose(owner: str, data: dict[str, Any], reader_left: Callable[[], bool] | 
             if migration:
                 source_work["migration_placement"] = migration
         source, recomposition, prepared = _recompose(service, owner, data, options, source_work)
-        if (recomposition.get("reason") == "missing_placement_record"
-                and migration and migration.get("legacy_redraw") and not _has_composition_record(source_work)):
-            recomposition["reason"] = "nothing_to_move"
         if recomposition.get("reason") in {
             "binding_unavailable", "invalid_request", "internal_invariant", "internal",
             "invalid_response", "recompose_failed",

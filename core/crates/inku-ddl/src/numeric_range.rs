@@ -188,7 +188,7 @@ pub struct NumericRangeLexeme {
 }
 
 /// Read a numeric range that starts exactly at `start`, or return `None`.
-pub(crate) fn numeric_range_at(
+pub fn numeric_range_at(
     source: &str,
     start: usize,
     language: ResolvedInstructionLanguage,

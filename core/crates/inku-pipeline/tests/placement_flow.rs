@@ -843,6 +843,44 @@ fn absent_placement_support_draws_paths_in_both_languages() {
 }
 
 #[test]
+fn pending_matches_the_automatic_request_after_migration() {
+    let source = format!("{SOURCE}\n{SOURCE}");
+    let marker = inku_pipeline::machine::MigrationPlacement {
+        legacy_redraw: false,
+        words: vec!["above".into()],
+        consumed: true,
+    };
+    let input = json!({"source":source,"config":config(),"migration_placement":marker});
+    let states: Value = serde_json::from_slice(&inku_pipeline::placement::placement_states_json(
+        &serde_json::to_vec(&input).unwrap(),
+    ))
+    .unwrap();
+    assert_eq!(states["pending"], 1);
+    let s = begin_migration(config(), &source, None, None, true, true, Some(marker)).snapshot;
+    assert_eq!(
+        message(&s)["instructions"],
+        format!("{SOURCE}\n{}", SOURCE.replace("()", "(?1)"))
+    );
+}
+
+#[test]
+fn numeric_law_entries_do_not_shift_placer_answers() {
+    let record = json!({"schema":"inku.placement-record.v1","placements":[
+        {"by":"law","kind":"range","words":"","numbers":["0","1","0","1"],"sentence":"old"}]});
+    let first = "place one blue circle in the range horizontal 0 to 1, vertical 0 to 1.";
+    let source = format!("{first}\n{SOURCE}");
+    let s = start(&source, None, Some(record));
+    let done = commit(&answer(
+        &s,
+        json!({"id":1,"kind":"point","numbers":[0.2,0.3],"refs":[]}),
+    ));
+    assert_eq!(
+        done.document.unwrap().source,
+        source.replace("()", "(horizontal 0.2, vertical 0.3)")
+    );
+}
+
+#[test]
 fn migration_only_sends_once_and_does_not_disable_explicit_placement() {
     let draw = |consumed, selection| {
         begin_migration(

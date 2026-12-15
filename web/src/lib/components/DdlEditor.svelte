@@ -4,7 +4,7 @@
 	import { PipelineApi, PipelineApiError, type PipelineView } from '$lib/features/pipeline/api';
 	import { PipelineController } from '$lib/features/pipeline/controller';
 	import { describeDrawingApiErrorDetail } from '$lib/apiError';
-	import {type PlacementAction, placementRequest, placementStateBody, placementCheck} from '$lib/features/ddl-editor/placement-states';
+	import {type PlacementAction, placementRequest, placementStateBody, placementCheck, placementHintCount} from '$lib/features/ddl-editor/placement-states';
     import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
@@ -65,12 +65,13 @@
 	const count = $derived(placements.source === value ? placements.pending : 0);
 	let checkNow: (() => Promise<boolean>) | undefined;
 	export async function readyToDraw(): Promise<boolean> {
-		const original = value;
+		const original = value, editor = placements, draft = placements.draft;
 		await tick();
 		if (original !== value) return false;
 		if (checkNow && !(await checkNow())) return false;
 		await tick();
-		return alive && original === value && placements.source === original && !placements.failed;
+		return alive && editor === placements && draft === placements.draft &&
+			original === value && placements.source === original && !placements.failed;
 	}
 	const active = $derived(placements.hover >= 0 ? placements.hover : placements.selected);
 	let choice = $state<{action:PlacementAction;index:number}>();
@@ -105,6 +106,8 @@
 	$effect(() => {
 		const source = value, fetch = apiFetch;
 		const body = placementStateBody(source, placementWork, placements.draft);
+		// A new query may have the same text but a different record or migration budget.
+		placements.pending = 0;
 		choice=undefined;
 		failure='';
 		if (!body || !fetch) {
@@ -121,9 +124,10 @@
 					controller.signal
 				);
 				if (!controller.signal.aborted && result.schema === 'inku.placement-states.v1') {
+					const pending = placementHintCount(result);
 					placements.failed=false;
 					placements.source=source;
-					placements.pending=result.pending;
+					placements.pending=pending;
 					placements.rows = result.placements;
 					if (!placements.rows.some((p) => p.quoted && p.index === placements.selected)) placements.selected = -1;
 					return true;

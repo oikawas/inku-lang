@@ -6,12 +6,16 @@ use serde_json::{Value, json};
 
 pub const FLAGS: [&str; 4] = ["law_fitted", "off_law", "reference_moved", "clamped"];
 
+mod ranges;
+
 #[derive(Deserialize)]
 struct Input {
     source: String,
     config: Option<crate::machine::PipelineConfig>,
     placement_record: Option<Value>,
     completion_ranges: Option<Value>,
+    migration_placement: Option<crate::machine::MigrationPlacement>,
+    opened_source: Option<String>,
     description_ddl: Option<Value>,
     laws_basis: Option<crate::laws_record::LawsBasis>,
     drag: Option<[f64; 6]>,
@@ -282,6 +286,15 @@ fn translate(p: &WrittenPlacement, [x, y, u, v, width, height]: [f64; 6]) -> Opt
                     && v == original.numerator() as f64 / original.denominator() as f64
                 {
                     return old.clone();
+                }
+                // A translated third can be one ulp off after subtraction.
+                // Decimal rounding would lose the exact named-range match.
+                if p.kind == "range" && p.quotes.is_none() && !p.words.is_empty() {
+                    for n in [1, 2] {
+                        if (v - f64::from(n) / 3.).abs() <= f64::EPSILON {
+                            return format!("{n}/3");
+                        }
+                    }
                 }
                 number_text(v)
             })
@@ -650,8 +663,9 @@ fn states(input: Input) -> Option<Value> {
     let mut pending = 0;
     let stream = inku_ddl::parse_clause_stream(&doc).ok();
     if let (Some(config), Some(stream)) = (&input.config, stream.as_ref()) {
-        for (p, m) in set.phrases.iter().zip(&set.matches) {
-            if p.quotes.is_none() || !matches!(m.state, "words_changed" | "unplaced") {
+        let mut remaining = input.migration_placement.clone();
+        for (i, (p, m)) in set.phrases.iter().zip(&set.matches).enumerate() {
+            if crate::machine::placer::target(p, m.state, i, None, &mut remaining).is_none() {
                 continue;
             }
             if let Some(line) = stream.clauses.get(p.sentence_number - 1)
@@ -667,6 +681,7 @@ fn states(input: Input) -> Option<Value> {
             }
         }
     }
+    let ranges = ranges::editor_ranges(&doc, &set);
     let placements = set
         .phrases
         .iter()
@@ -681,7 +696,7 @@ fn states(input: Input) -> Option<Value> {
             let mut badges=flags(&current,m.state,record);
             if goals.contains_key(&i){badges.retain(|f|*f!="law_fitted");badges.push("off_law");}
             json!({
-                "fold_from":p.quotes.map(|(_,q)|doc.source()[..p.words_span.end_byte+q.len_utf8()].encode_utf16().count()),"quoted":p.quotes.is_some(),"label":p.words.chars().take(20).collect::<String>(),"previous":previous,
+                "fold_from":p.quotes.map(|(_,q)|doc.source()[..p.words_span.end_byte+q.len_utf8()].encode_utf16().count()).or_else(||ranges.fold_from(i)),"quoted":p.quotes.is_some(),"label":p.words.chars().take(20).collect::<String>(),"previous":previous,
                 "index": i, "span": spans(p.span), "words_span": spans(p.words_span),
                 "number_spans": p.number_spans.iter().copied().map(spans).collect::<Vec<_>>(),
                 "kind": p.kind, "words": p.words, "numbers": p.numbers,
@@ -691,7 +706,9 @@ fn states(input: Input) -> Option<Value> {
             })
         })
         .collect::<Vec<_>>();
-    Some(json!({"schema":"inku.placement-states.v1","placements":placements,"pending":pending}))
+    Some(
+        json!({"schema":"inku.placement-states.v1","placements":placements,"pending":pending,"ranges":ranges.rows}),
+    )
 }
 
 fn rewrite(input: Input) -> Option<Value> {
@@ -722,9 +739,18 @@ fn rewrite(input: Input) -> Option<Value> {
                     Some(center) => center.turn(&p.numbers, d)?,
                     None => translate(p, d)?,
                 },
+                None if input.opened_source.is_some()
+                    && input.numbers.is_none()
+                    && p.kind == "range" =>
+                {
+                    p.numbers.clone()
+                }
                 None => input.numbers?,
             };
-            let source = p.moved(&doc, &numbers)?;
+            let mut source = p.moved(&doc, &numbers)?;
+            if p.kind == "range" && p.quotes.is_none() && !p.words.is_empty() {
+                ranges::follow(&doc, p, &mut source, input.opened_source.as_deref())?;
+            }
             let mut out = json!({"schema":schema,"source":source});
             if let Some(center) = pivot {
                 out["overlay"] = center.mark(&numbers)?;
@@ -766,6 +792,70 @@ mod tests {
         };
         serde_json::from_slice(&op(&input.to_string().into_bytes())).unwrap()
     }
+    #[test]
+    fn named_ranges_follow_numbers_but_quoted_words_never_change() {
+        for (source, old, new, chosen) in [
+            (
+                "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。",
+                "右下",
+                "左上",
+                "指定の範囲",
+            ),
+            (
+                "place one red circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
+                "bottom right",
+                "top left",
+                "the chosen place",
+            ),
+        ] {
+            let view = run(json!({"source":source}), false);
+            assert_eq!(view["ranges"][0]["matches_name"], true, "{view}");
+            assert!(view["placements"][0]["fold_from"].is_number());
+            let moved = run(
+                json!({"source":source,"index":0,"operation":"move","numbers":["0","1/3","0","1/3"]}),
+                true,
+            );
+            assert!(moved["source"].as_str().unwrap().contains(new), "{moved}");
+            let exact = run(
+                json!({"source":source,"index":0,"operation":"move","drag":[200,200,0,0,300,300]}),
+                true,
+            );
+            assert_eq!(exact["source"], moved["source"]);
+            let drag = run(
+                json!({"source":source,"index":0,"operation":"move","drag":[50,50,40,40,100,100]}),
+                true,
+            );
+            assert!(drag["source"].as_str().unwrap().contains(chosen), "{drag}");
+            let custom = source.replace(old, "A");
+            let view = run(json!({"source":custom}), false);
+            assert_eq!(view["ranges"][0]["matches_name"], false);
+            assert!(view["placements"][0]["fold_from"].is_null());
+            let restored = run(
+                json!({"source":moved["source"],"opened_source":custom,"index":0,"operation":"move","numbers":["0","0.4","0","0.4"]}),
+                true,
+            );
+            assert!(
+                restored["source"].as_str().unwrap().contains("A"),
+                "{restored}"
+            );
+        }
+        let quoted = "「右下」（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。";
+        let result = run(
+            json!({"source":quoted,"index":0,"operation":"move","numbers":["0","1/3","0","1/3"]}),
+            true,
+        );
+        assert!(result["source"].as_str().unwrap().starts_with("「右下」"));
+    }
+
+    #[test]
+    fn incomplete_and_bare_ranges_do_not_create_placer_indices() {
+        let input = json!({"source":"右下（横〜1、縦2/3〜1）に、赤い円を1個置く。\n画面の横0〜1、縦0〜1の範囲に、青い円を1個置く。"});
+        let view = run(input, false);
+        assert_eq!(view["ranges"][0]["valid"], false);
+        assert_eq!(view["ranges"][1]["valid"], true, "{view}");
+        assert_eq!(view["placements"], json!([]));
+    }
+
     #[test]
     fn numeric_rotation_keeps_the_position_and_turn_handle_distinct() {
         let source = "「右」（横0.5、縦0.5）に、一辺0.1の回転22.5度の赤い四角を1個置く。";

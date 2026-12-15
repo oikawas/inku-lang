@@ -1142,9 +1142,9 @@ public final class AppModel {
         guard let host, let parentNodeID = work.lineageNodeID else { throw HostError("lineage_parent_unavailable") }
         let result = try await host.compositionPlace(work: work, chunk: chunk, at: at)
         let context = try await savedConfiguration(workID: work.id)
-        var request = try await makeRefinementRequest(work: work, kind: "layout_change")
-        request.authoring = .directDDL(try result.requiredString("ddl"))
-        request.retainedDocument = nil; request.retainedAuthority = nil
+        // Manual placement already chose the source. It does not ask for another composition.
+        var request = try await makeRefinementRequest(work: work, kind: "layout_change",
+                                                     placedDDL: result.requiredString("ddl"))
         request.noProviderEffects = true
         request.derivationMetadata = nil
         let parentConfig = try ExactJSON(data: context.configuration)
@@ -1605,7 +1605,6 @@ public final class AppModel {
         var requests: [GenerationRequest] = []
         var recompositions: [Recomposition?] = []
         for _ in 0..<count {
-            var recomposition: Recomposition?
             var seed: UInt64
             repeat { seed = UInt64.random(in: 0...((UInt64(1) << 53) - 1)) } while usedSeeds.contains(seed)
             usedSeeds.insert(seed)
@@ -1618,12 +1617,12 @@ public final class AppModel {
                 parentColorMap: source.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
             let configuration = try ExactJSON(data: request.configuration)
             // Server compose: the numeric ranges are chosen again with this option's exact configuration.
-            recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode, seed: String(seed),
-                                                 lawsRecords: saved.lawsRecords)
+            let recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode,
+                                                     seed: String(seed), lawsRecords: saved.lawsRecords)
+            let chosen = try recomposition.sourceForDrawing(display: display)
             let metadata = try SavedVariants.refinementMetadata(["kind": .string("layout_change"),
                 "composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
             // A recomposed option is a new direct DDL from the saved work; unchanged ranges keep its document.
-            let chosen = recomposition?.source
             let retains = chosen == nil
             request.authoring = .directDDL(chosen ?? ddl); request.models = models; request.saveHistory = false
             request.retainedDocument = retains ? document : nil; request.retainedAuthority = retains ? saved.authorityJSON : nil
@@ -1706,7 +1705,8 @@ public final class AppModel {
                                       modelReference: String? = nil, catalogIDOverride: String? = nil,
                                       wildOverride: Bool? = nil, compositionForm: String? = nil,
                                       compositionMainLaw: String? = nil, compositionThesis: String? = nil,
-                                      thesisSource: String? = nil, thesisPromptDigest: String? = nil) async throws -> GenerationRequest {
+                                      thesisSource: String? = nil, thesisPromptDigest: String? = nil,
+                                      placedDDL: String? = nil) async throws -> GenerationRequest {
         guard let bootstrap else { throw HostError("installation_unavailable") }
         guard ["layout_change", "catalog_change", "model_comparison", CompositionForm.derivationKind].contains(kind) else {
             throw HostError("unknown_refinement_kind")
@@ -1766,10 +1766,14 @@ public final class AppModel {
         let nextConfig = try ExactJSON(data: request.configuration)
         // Web composeLayoutGeneration: the AI process chooses the ranges again by principle.
         var recomposed: String?
-        if kind == "layout_change", !reading, let ddl = work.ddl {
-            let recomposition = Recomposition.choose(configuration: nextConfig, source: ddl, mode: .principled, seed: fresh,
-                                                     lawsRecords: saved.lawsRecords)
-            recomposed = recomposition.source
+        if kind == "layout_change", !reading {
+            if let placedDDL {
+                recomposed = placedDDL
+            } else if let ddl = work.ddl {
+                let result = Recomposition.choose(configuration: nextConfig, source: ddl, mode: .principled, seed: fresh,
+                                                  lawsRecords: saved.lawsRecords)
+                recomposed = try result.sourceForDrawing(display: display)
+            }
             if let chosen = recomposed { request.authoring = .directDDL(chosen) }
         }
         if let modelReference {

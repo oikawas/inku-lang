@@ -15,6 +15,7 @@ import InkuUI
     let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
                                     models: [ProviderModelSettings(id: "m")])
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
+    try await app.selectSharedDrawingModel("check:m")
 
     let ranged = """
     Paper.
@@ -28,6 +29,21 @@ import InkuUI
     guard await app.drawNewDDL("place one red circle at center."), let still = app.displayedWork else {
         throw CheckFailure.message("Unranged parent failed: \(app.errorText ?? app.status)")
     }
+    guard await app.drawNewDDL("「空」（横0〜1、縦0〜1/3）に、半径0.03の青の円を1個置く。"),
+          let quoted = app.displayedWork else { throw CheckFailure.message("Quoted range failed") }
+    let layout = RefinementModel(work: quoted)
+    await layout.initialize(app: app)
+    for count in [1, 4] {
+        await layout.generate(app: app, count: count)
+        guard layout.candidates.isEmpty, layout.slots.isEmpty, app.displayedWork?.id == quoted.id,
+              layout.errorText == "置きの控えがないため、配置を変えられない。" else {
+            throw CheckFailure.message("Missing placement record did not stop layout: \(layout.errorText ?? layout.status)")
+        }
+    }
+    do {
+        _ = try await app.makeRefinementRequest(work: quoted, kind: "layout_change")
+        throw CheckFailure.message("Layout returned a request without a placement record")
+    } catch where error.localizedDescription == layout.errorText {}
     var report: [String] = []
     let succeeded = await app.performComparison(status: "recompose check") { token in
         // Failure: an option drew the saved ranges again instead of choosing them by principle.
@@ -64,7 +80,8 @@ import InkuUI
             throw CheckFailure.message("Unranged option: \(String(describing: kept[0].recomposition))")
         }
         let keptCandidate = try await app.prepareDrawingAdjustmentCandidate(plan: kept[0], token: token)
-        guard keptCandidate.work.ddl == still.ddl else { throw CheckFailure.message("Kept ranges changed the DDL") }
+        guard keptCandidate.work.ddl == still.ddl, let seed = keptCandidate.work.compositionSeed,
+              seed != still.compositionSeed else { throw CheckFailure.message("Legacy redraw lost its DDL or new seed") }
         // Failure: the AI process drew a layout generation without choosing its ranges again.
         let generation = try await app.makeRefinementRequest(work: parent, kind: "layout_change")
         guard case .directDDL(let chosen) = generation.authoring, chosen != parentDDL, generation.retainedDocument == nil,

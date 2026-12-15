@@ -49,6 +49,15 @@ public struct Recomposition: Sendable, Equatable {
     }
 
     static let reasons: [String: String] = [
+        "missing_placement_record": "置きの控えがないため、配置を変えられない。",
+        "no_eligible_placement": "選び直せる置きがない。",
+        "laws_placed": "法則が置いた層と、記述が場所を言った層だけなので、動かせる層が無い。",
+        "binding_unavailable": "構図を選ぶ機能を利用できない。",
+        "invalid_request": "構図を選ぶための指定に誤りがある。",
+        "internal_invariant": "選んだ構図に矛盾がある。",
+        "internal": "構図を選ぶ途中で内部エラーが起きた。",
+        "invalid_response": "構図を選んだ結果を読み取れない。",
+        "recompose_failed": "別の構図を選ぶ処理に失敗した。",
         "nothing_to_move": "この作品には構図の範囲が無い。",
         "not_canonical": "指示書に未確定の部分があるため、構図を動かせない。",
         "unsupported_sentence": "この指示書には構図の変更に対応していない文がある。",
@@ -60,11 +69,30 @@ public struct Recomposition: Sendable, Equatable {
         "not_canonical_after": "変更後の指示書を確かめられないため、構図を動かせない。",
     ]
 
+    private var stopsDrawing: Bool {
+        !recomposed && (reason == "missing_placement_record" || reason == "no_eligible_placement")
+    }
+
+    struct DrawingStopped: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    @MainActor private func explanation(_ display: DisplaySettings) -> String {
+        display.localized(Self.reasons[reason ?? ""] ?? "別の構図を使えないため、構図の範囲を保つ。")
+    }
+
+    /// A nil source normally means redraw with a fresh seed. These two refusals have no candidate.
+    @MainActor func sourceForDrawing(display: DisplaySettings) throws -> String? {
+        if stopsDrawing { throw DrawingStopped(message: explanation(display)) }
+        return source
+    }
+
     /// Web `recompositionLines`: core layers are zero based; the author sees layers from one.
     @MainActor public func lines(display: DisplaySettings) -> [String] {
         guard recomposed else {
-            return [display.localized(Self.reasons[reason ?? ""] ?? "別の構図を使えないため、構図の範囲を保つ。"),
-                    display.localized("指示書は変えず、配置の seed を変えて描き直しました。")]
+            let reasonText = explanation(display)
+            return stopsDrawing ? [reasonText] : [reasonText, display.localized("指示書は変えず、配置の seed を変えて描き直しました。")]
         }
         return moves.map { "\($0.layer + 1): \($0.from) → \($0.to)" }
     }

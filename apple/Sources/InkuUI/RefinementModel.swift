@@ -152,9 +152,15 @@ public final class RefinementModel {
                     try Task.checkCancellation()
                     try await app.validateSavedAdjustmentParent(parent)
                     guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
-                    let plans = try await app.makeDrawingAdjustmentPlans(work: parent,
-                        count: count,
-                        wildOverride: selectedWild, modelReference: selectedModel, recomposeMode: selectedMode)
+                    let plans: [DrawingAdjustmentPlan]
+                    do {
+                        plans = try await app.makeDrawingAdjustmentPlans(work: parent, count: count,
+                            wildOverride: selectedWild, modelReference: selectedModel, recomposeMode: selectedMode)
+                    } catch let refusal as Recomposition.DrawingStopped {
+                        self.errorText = refusal.message
+                        self.status = ""
+                        return
+                    }
                     try Task.checkCancellation()
                     try await app.validateSavedAdjustmentParent(parent)
                     guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
@@ -189,6 +195,7 @@ public final class RefinementModel {
                 }
                 try Task.checkCancellation()
                 guard self.runID == run, !self.closed else { throw CancellationError() }
+                if succeeded && !replacedCandidates { return false }
                 if succeeded && !self.candidates.isEmpty { self.status = "候補を選んで採用してください。" }
                 else {
                     if !succeeded && replacedCandidates { self.candidates = []; self.previewID = nil }

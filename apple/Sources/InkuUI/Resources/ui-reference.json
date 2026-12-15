@@ -1,11 +1,11 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.604",
-  "build": "1688",
-  "buildDate": "2026-12-14T12:05:28.487Z",
+  "version": "v2.15.605",
+  "build": "1691",
+  "buildDate": "2026-12-15T00:29:09.783Z",
   "versions": {
-    "ddlSpec": "35",
-    "ddlEngine": "83",
+    "ddlSpec": "36",
+    "ddlEngine": "84",
     "renderEngine": "109"
   },
   "canvasMetadata": {
@@ -602,7 +602,7 @@
         "tooltipInputLang": "入力テキストの判定言語 (自動/日/英)",
         "tooltipInputModel": "描画モデルの選択",
         "tooltipInputSketch": "書く前に、記述の情景を AI が文章に起こします。文章は記述の欄で読めます。言葉で描くを選ぶと入ります。確認のために止まりません",
-        "tooltipInputRoute": "「言葉で描く」は、AI が指示書を自分で書き、描けた画を見て一度直します。「型で描く」は、AI が決まった型の欄を選び、プログラムが指示書にします。構図・法則・配色を必ず通ります。既定は「言葉で描く」",
+        "tooltipInputRoute": "「言葉で描く」は、AI が指示書を自分で書き、描けた画を見て一度直します。「型で描く」は、AI が決まった型の欄を選び、プログラムが指示書にします。構図・法則・配色を必ず通ります。型で描くとき、下絵は記述にある場所を言葉と数で示します。構図は空いた場所を決め、継ぎ目を点や二点で書きます。既定は「言葉で描く」です。",
         "tooltipInputComposition": "構図と法則を決めて画を合わせ、最後に配色を選びます。配色だけを外すことはできません。言葉で描くでは、構図と法則を書く前に決め、書いた後に測って合わせます。型で描くでは常に通ります",
         "wildButton": "筆致制限を外す",
         "tooltipInputCanvas": "キャンバスの縦横比を選びます（正方形・横長・縦長など）",
@@ -1516,8 +1516,9 @@
         "diagnosticReason.joint_reference_omitted": "載る・中に・重なる・横切るの相手の形が描かれなかったため、その関係を外しました。",
         "diagnosticReason.unsupported_joint_geometry": "形の大きさや種類がこの関係に合わない（中にに入りきらない、横切るには短い、相手が点など）ため、その関係を外しました。",
         "diagnosticReason.numeric_joint_position_conflict": "数値で決めた位置のままではこの関係が成り立たないため、その関係を外しました。",
-        "diagnosticReason.invalid_numeric_position": "点の位置が正しくありません。横と縦に0〜1の値を書いてください。",
-        "diagnosticReason.unsupported_numeric_position": "この点の位置は有限小数で表せません。有限小数で表せる値を指定してください。",
+        "diagnosticReason.invalid_exact_decimal": "寸法は符号を付けず、正の数で書いてください。小数点以下は6桁まで、分数の分子と分母はそれぞれ1〜1,000,000です。",
+        "diagnosticReason.invalid_numeric_position": "横と縦は符号を付けず、0〜1の値で書いてください。小数点以下は6桁までです。分数は分子を0〜1,000,000、分母を1〜1,000,000にしてください。",
+        "diagnosticReason.unsupported_numeric_position": "この位置の数は桁数が多すぎて扱えません。桁数を減らしてください。",
         "diagnosticReason.placement_unplaced": "位置の数字が空の句があります。",
         "diagnosticReason.invalid_numeric_range": "数値の範囲が正しくありません。値は0〜1で、始めを終わりより小さく書いてください。",
         "diagnosticReason.unsupported_numeric_range": "塗りの対象や、組み合わせの中の要素には、まだ数値の範囲を書けません。",
@@ -2555,7 +2556,7 @@
         "tooltipInputLang": "Text input language detection",
         "tooltipInputModel": "Select the drawing model",
         "tooltipInputSketch": "Before the writing, the AI puts the scene of the description into prose. The prose appears in the description panel for reading. Choosing In words turns it on; it never stops to ask.",
-        "tooltipInputRoute": "In words: the AI writes the instructions itself and corrects them once beside the drawing. With a plan: the AI fills the fields of a fixed plan, and the program writes the instructions from it; the composition, laws and colors always follow. In words by default.",
+        "tooltipInputRoute": "In words: the AI writes the instructions itself and corrects them once beside the drawing. With a plan: the AI fills the fields of a fixed plan, and the program writes the instructions from it; the composition, laws and colors always follow. When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. In words is the default.",
         "tooltipInputComposition": "Decides a composition and laws, fits the picture to them, and chooses its colors last. The colors cannot be left out alone. In words decides the composition and laws before the writing and measures the writing against them; With a plan always passes all three.",
         "wildButton": "Lift the stroke limit",
         "tooltipInputCanvas": "Choose the canvas aspect ratio (square, wide, tall, and so on).",
@@ -3469,8 +3470,9 @@
         "diagnosticReason.joint_reference_omitted": "The resting on, inside, overlapping, or crossing relation was omitted because its previous shape was not drawn.",
         "diagnosticReason.unsupported_joint_geometry": "The relation was omitted because the shapes cannot hold it (too large to fit inside, too short to cross, or a point as the other shape).",
         "diagnosticReason.numeric_joint_position_conflict": "The relation was omitted because it cannot hold at the position given in numbers.",
-        "diagnosticReason.invalid_numeric_position": "Invalid point. Give both coordinates as values from 0 to 1.",
-        "diagnosticReason.unsupported_numeric_position": "This point needs coordinates with terminating decimal expansions.",
+        "diagnosticReason.invalid_exact_decimal": "Use a positive number without a sign for each dimension. Use at most six decimal places. For fractions, use a numerator and denominator from 1 to 1,000,000.",
+        "diagnosticReason.invalid_numeric_position": "Write both coordinates from 0 to 1 without signs. Use at most six decimal places. For fractions, use a numerator from 0 to 1,000,000 and a denominator from 1 to 1,000,000.",
+        "diagnosticReason.unsupported_numeric_position": "This coordinate has too many digits to represent. Use fewer digits.",
         "diagnosticReason.placement_unplaced": "A placement phrase has empty parentheses.",
         "diagnosticReason.invalid_numeric_range": "The numeric range is not valid. Write values from 0 to 1, with the start smaller than the end.",
         "diagnosticReason.unsupported_numeric_range": "A numeric range cannot yet be written for a fill target or for a member of a coordinated group.",
@@ -4806,7 +4808,7 @@
     }
   },
   "source": {
-    "commit": "2bb0d7aed3eaf55ce197cc77c9c533cffe93851e",
+    "commit": "92b8bf0f61678fe0efdfaf26ba1f0b8d1301d4fa",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "2ddc88d2ff281a6e166c23581e468d61e300a9e73afe9130be685ae4ff417559",
@@ -4814,12 +4816,12 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "58ee0493f947944183d3965fb5a4d2128617e6b56315cd4238552fe4c3368bac",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "e6d586434db96e58b74b550c101b69e68c154ea1c0d12e57602888d41e3a0ef0",
-      "web/BUILD_NUMBER": "f8dac85c6401d17b0d35a3ed1c3c019bb38482249afc606e535fd09ca2d7d21b",
-      "server/src/inku_server/layer_versions.py": "3d3e2046bd4cf1f81b2c1601d9e7e8efd0afdf92d20f355f8c87c13c9e5e15b5",
+      "web/APP_VERSION": "4b4fdf6edf66c8396217068bf79696a81887900538cb6d56835fbd1345bf86a9",
+      "web/BUILD_NUMBER": "1b940118bfb02f9294bf25e1ded650c21e5f3275d1bbb65f0247d8daa50c480e",
+      "server/src/inku_server/layer_versions.py": "0146bfdf3c749fa13693bd4c1ec013dba16577fc9b1675bda48e90f4ec2e5f9b",
       "core/crates/inku-render/src/lib.rs": "e76cfbe227768437de98f6fc4b07ca52bd3d0ca29006ecee7205acd2d24108d0",
-      "web/src/lib/i18n/ja.ts": "fd769c8e2ae847358b3261bf43d7d4f74561e8e3385ef8e468479f4b80a6aa98",
-      "web/src/lib/i18n/en.ts": "bef26effcfe92c66aa2a63f97dd3bb2b300072d7fb32b74d519427013d9bde23"
+      "web/src/lib/i18n/ja.ts": "1959814ebbd244cc13522359acab4c9bd73e99dc515471e1f4c601f32034c6f1",
+      "web/src/lib/i18n/en.ts": "837f0dee0edebcce713d9848c30319fa8e7292e9881c04bc5106740d4bb92ad4"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

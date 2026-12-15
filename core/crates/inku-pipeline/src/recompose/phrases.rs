@@ -127,6 +127,19 @@ pub(super) fn route(
     ))
 }
 
+fn principled_answer(
+    result: Result<(Vec<usize>, OtherAnswer), composition::Unsolved>,
+) -> Result<(Vec<usize>, &'static str), Recomposition> {
+    match result {
+        Ok((answer, OtherAnswer::Near)) => Ok((answer, "near")),
+        Ok((answer, OtherAnswer::Next)) => Ok((answer, "next")),
+        Ok((_, OtherAnswer::None)) => Err(Recomposition::Unchanged {
+            reason: "no_other_answer",
+        }),
+        Err(_) => Err(Recomposition::Unchanged { reason: "unsolved" }),
+    }
+}
+
 fn choose(
     req: &RecomposeRequest,
     limits: MacroExpansionLimits,
@@ -222,29 +235,24 @@ fn choose(
         .and_then(composition_background)
         .unwrap_or_else(|| "white".to_owned());
     let (answer, kind) = match req.mode {
-        RecomposeMode::Chance => (
-            chance_answer(&layers, &reading, seed, &req.work_id).ok()?,
-            "chance",
-        ),
+        RecomposeMode::Chance => match chance_answer(&layers, &reading, seed, &req.work_id) {
+            Ok(answer) => (answer, "chance"),
+            Err(_) => return unchanged("unsolved"),
+        },
         RecomposeMode::Principled => {
             let old = previous.iter().copied().collect::<Option<Vec<_>>>();
-            let (a, k) = composition::search_and_other(
+            let result = composition::search_and_other(
                 &layers,
                 &reading,
                 &background,
                 old.as_deref(),
                 seed,
                 &req.work_id,
-            )
-            .ok()?;
-            (
-                a,
-                match k {
-                    OtherAnswer::Near => "near",
-                    OtherAnswer::Next => "next",
-                    OtherAnswer::None => return unchanged("no_other_answer"),
-                },
-            )
+            );
+            match principled_answer(result) {
+                Ok(answer) => answer,
+                Err(outcome) => return Some((outcome, None)),
+            }
         }
     };
     let mut source = req.source.clone();
@@ -328,4 +336,12 @@ fn choose(
         },
         Some(set.record),
     ))
+}
+
+#[test]
+fn failed_search_keeps_the_source_and_reports_unsolved() {
+    assert!(matches!(
+        principled_answer(Err(composition::Unsolved::NoRanges)),
+        Err(Recomposition::Unchanged { reason: "unsolved" })
+    ));
 }

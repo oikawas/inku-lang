@@ -2,8 +2,6 @@
 
 **Target version: v2.15.605 / Build 1691**
 
-When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. For older works, including works with only unnamed numeric ranges, the original instructions are drawn again with a different composition seed if no range can be changed.
-
 This is the starting point for developers and AI agents.
 It avoids reloading the full specification for every task.
 `SPEC.ja.md` remains the canonical design source; when this summary conflicts with it, follow the
@@ -178,6 +176,7 @@ state nouns rather than actions. On lines and arcs, grain and sweep remain as wa
 ### Pipeline layers
 
 - **Shared authoring state machine** — the normal Server, Web, and Android paths apply commands to the same versioned snapshot in shared Rust. The normal Android UI reaches it through `InkuRepository`, `AndroidWorkPipeline`, and JNI. Core returns the next snapshot, progress events, and at most one typed effect.
+- **Drawing with a plan** — the underdrawing gives words and numbers for places named in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. For older works, including those with only unnamed numeric ranges, the same instructions are drawn again with a different composition seed if no range can be changed.
 - **Host effects** — Python and Kotlin hosts perform one provider call for Stage 1 or known-hole completion, or one visible-DDL CAS save, as requested by core, and return an identity-preserving result. Core owns retries, authority transitions, and the next effect; hosts own no separate meaning branch.
 - **Visible DDL and authority** — only a description start uses Stage 1 to produce visible normalized DDL. Direct DDL and an author-approved completion patch enter the same CAS-save boundary, and only the exact acknowledged bytes are parsed again. Description authority locks monotonically to DDL authority after the first author commit that changes source bytes.
 - **Typed compiler, Stage 1.5, and lowerer** — the compiler lock verifies source, provenance, and Macro definitions. Bounded Macro expansion and the input-verifying typed Stage 1.5 feed one lowering to an actual Score or compact recipe. Only known holes can request a completion proposal; with no hole there is no Stage 2 LLM call. Recoverable failures omit the smallest affected field or execution unit with a diagnostic and preserve independent later drawing.

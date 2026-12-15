@@ -279,7 +279,7 @@ def test_description_pipeline_forces_typed_stage1_transport_and_renders_svg(
     from inku_server import db, pipeline_product, pipeline_provider, pipeline_runtime
 
     description = "山の向こうに月が昇る"
-    normalized_ddl = "中心に赤い鉛筆の細い線をひとつ置く。"
+    normalized_ddl = "画面の横0.5、縦0.5の位置に、赤い鉛筆の細い線をひとつ置く。"
     requests: list[httpx.Request] = []
 
     async def respond(request: httpx.Request) -> httpx.Response:
@@ -400,7 +400,7 @@ def test_a_supplementing_sketch_reaches_stage1_and_is_saved(tmp_path, monkeypatc
 
     description = "鶴が一羽立つ"
     supplement = "広い湿原。冬の淡い空。"
-    normalized_ddl = "中心に赤い鉛筆の細い線をひとつ置く。"
+    normalized_ddl = "画面の横0.5、縦0.5の位置に、赤い鉛筆の細い線をひとつ置く。"
     requests: list[dict] = []
 
     async def respond(request: httpx.Request) -> httpx.Response:

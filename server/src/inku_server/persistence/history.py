@@ -1052,6 +1052,12 @@ class HistoryPermanentDeleteWriter:
                 prune_unreferenced(session)
                 if saved_from:
                     self.drafts_left_fn(session, saved_from)
+            if deleted_ids and session.connection().exec_driver_sql(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='saijiki_v5_placement'"
+            ).first():
+                session.connection().exec_driver_sql(
+                    "DELETE FROM saijiki_v5_placement WHERE history_id=?", [(i,) for i in deleted_ids]
+                )
             for row in rows:
                 session.delete(row)
             session.commit()
@@ -1728,6 +1734,16 @@ class HistoryWriter:
                 result["_idempotent_replay"] = True
                 return result
             if parent_node_id:
+                if parent_history_id and derivation_kind not in DESCRIPTION_READING_KINDS:
+                    connection = session.connection()
+                    if connection.exec_driver_sql(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='saijiki_v5_placement'"
+                    ).first():
+                        connection.exec_driver_sql(
+                            "INSERT INTO saijiki_v5_placement SELECT owner_id,?,?,kind,detail,consumed "
+                            "FROM saijiki_v5_placement WHERE owner_id=? AND history_id=?",
+                            (row.id, sha256((row.ddl or "").encode()).hexdigest(), row.user_id, parent_history_id),
+                        )
                 session.add(LineageEdgeRow(
                     id=str(uuid.uuid4()), user_id=item["user_id"], parent_node_id=parent_node_id,
                     child_node_id=node_id, derivation_kind=derivation_kind,

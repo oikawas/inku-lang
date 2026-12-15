@@ -1376,7 +1376,7 @@ mod tests {
         config.language = ResolvedInstructionLanguage::Ja;
         // A work saved before Saijiki v3: its DDL migrated (細筆 → ガッシュ), its Score
         // kept as saved (brush_thin), so the plan names the tool the work was drawn with.
-        let source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。";
+        let source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36の円を1個置く。";
         let score = json!({"instructions": [
             {"weight": "brush_thin", "arrangement": {"resolved": {"owner": {"kind": "source_instruction", "instruction_index": 0}}}},
             {"arrangement": {"resolved": {"owner": {"kind": "source_instruction", "instruction_index": 1}}}},
@@ -1398,7 +1398,7 @@ mod tests {
         assert_eq!(drawn["outcome"], "ok", "{drawn}");
         assert_eq!(
             drawn["ddl"],
-            "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きなチョークの円を1個置く。"
+            "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36のチョークの円を1個置く。"
         );
         assert_eq!(drawn["score"]["instructions"][1]["weight"], "chalk");
         assert_eq!(
@@ -1425,14 +1425,14 @@ mod tests {
     fn a_touch_change_writes_the_laws_record_for_the_child_source() {
         let mut config = crate::focused_flow::config();
         config.language = ResolvedInstructionLanguage::Ja;
-        let source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。";
+        let source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36の円を1個置く。";
         let score = json!({"instructions": [
             {"weight": "brush_thin", "arrangement": {"resolved": {"owner": {"kind": "source_instruction", "instruction_index": 0}}}},
             {"arrangement": {"resolved": {"owner": {"kind": "source_instruction", "instruction_index": 1}}}},
         ]});
         // The second layer is no longer in the source (an author's edit): it stays as recorded.
         let record = json!({"schema": "inku.laws-layers.v1", "layers": [
-            {"sentences": ["赤の大きな円を1個置く。"], "kind": "laws", "laws": ["B1"]},
+            {"sentences": ["赤の直径0.36の円を1個置く。"], "kind": "laws", "laws": ["B1"]},
             {"sentences": ["緑の点を1個置く。"], "kind": "partner"},
         ]});
         let drawn = ask(
@@ -1442,12 +1442,12 @@ mod tests {
         assert_eq!(drawn["outcome"], "ok", "{drawn}");
         assert_eq!(
             drawn["ddl"],
-            "背景を白で埋める。\n青のチョークの線を3個引く。\n赤の大きな油彩の円を1個置く。"
+            "背景を白で埋める。\n青のチョークの線を3個引く。\n赤の直径0.36の油彩の円を1個置く。"
         );
         assert_eq!(
             drawn["laws_layers"],
             json!({"schema": "inku.laws-layers.v1", "layers": [
-                {"sentences": ["赤の大きな油彩の円を1個置く。"], "kind": "laws", "laws": ["B1"]},
+                {"sentences": ["赤の直径0.36の油彩の円を1個置く。"], "kind": "laws", "laws": ["B1"]},
                 {"sentences": ["緑の点を1個置く。"], "kind": "partner"},
             ]})
         );

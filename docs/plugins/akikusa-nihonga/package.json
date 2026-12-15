@@ -2328,8 +2328,8 @@
       },
       "note_ja": "風に靡くすすきの株。銀の穂を付けた茎三本と、根元から弧を描く葉。色の語で穂の色が替わる。",
       "note_en": "A clump of silver grass in the wind: three stems with silvery ears and arching blades.",
-      "example_ja": "3本の｛すすき｝を下に並べる。",
-      "example_en": "Line up 3 {silver grass} at the bottom.",
+      "example_ja": "3本の｛すすき｝を「下」（横0〜1、縦2/3〜1）に並べる。",
+      "example_en": "Line up 3 {silver grass} at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1).",
       "preview": "previews/susuki.png"
     },
     {
@@ -3467,8 +3467,8 @@
       },
       "note_ja": "すすきの穂ひとつの近景。細い小穂が扇に開き、風下へ弓なりに垂れる。",
       "note_en": "A close view of one silver grass ear: fine spikelets fanning and bowing downwind.",
-      "example_ja": "中心に大きな｛尾花｝を置く。",
-      "example_en": "Place a large {silver grass plume} at the center.",
+      "example_ja": "「中心」（横1/3〜2/3、縦1/3〜2/3）に一辺0.36の｛尾花｝を置く。",
+      "example_en": "Place a side length 0.36 {silver grass plume} at \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).",
       "preview": "previews/obana.png"
     },
     {

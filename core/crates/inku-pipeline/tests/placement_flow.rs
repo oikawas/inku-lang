@@ -853,6 +853,7 @@ fn migration_only_sends_once_and_does_not_disable_explicit_placement() {
             true,
             true,
             Some(inku_pipeline::machine::MigrationPlacement {
+                legacy_redraw: false,
                 words: vec!["above".into()],
                 consumed,
             }),

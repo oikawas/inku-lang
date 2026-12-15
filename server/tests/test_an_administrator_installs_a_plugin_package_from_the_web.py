@@ -95,8 +95,8 @@ def test_the_guide_file_passes_as_it_is(admin, guide):
 
 
 @pytest.mark.parametrize("guide, language, example", [
-    ("PLUGIN.ja.md", "ja", "中心に、｛星｝を3個置く。"),
-    ("PLUGIN.md", "en", "Place 3 {stars} at the center."),
+    ("PLUGIN.ja.md", "ja", "画面の横0.5、縦0.5の位置に、｛星｝を3個置く。"),
+    ("PLUGIN.md", "en", "Place 3 {stars} at horizontal 0.5, vertical 0.5."),
 ])
 def test_the_guide_object_example_compiles_without_diagnostics(admin, guide, language, example):
     text = (ROOT / guide).read_text(encoding="utf-8")
@@ -139,7 +139,7 @@ def test_object_over_budget_reports_the_structured_reason(admin):
                            "maximum": 64, "index": "i", "body": definition["body"]}]
     word["definition"] = definition
     # Engine 97 counts the object template once; ten placements exceed the mark budget.
-    word["example_ja"] = "中心に、｛星｝を10個置く。"
+    word["example_ja"] = "画面の横0.5、縦0.5の位置に、｛星｝を10個置く。"
     report = _check(admin, package)
     assert report["ok"] is False
     problem = next(p for p in report["words"][0]["problems"] if p["code"] == "budget_exceeded")

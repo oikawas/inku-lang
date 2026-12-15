@@ -24,9 +24,9 @@ Plugins are **data-only vocabulary macros** with no executable code. Every defin
 | Coordinate frame | Invisible box (with declared `aspect`) from `(0.0, 0.0)` to `(1.0, 1.0)` | Whole canvas from `(0.0, 0.0)` to `(1.0, 1.0)` |
 | `aspect` field | **Required** (two integers 1–16 joined by `:`, e.g. `"1:1"`, `"2:3"`) | Forbidden (`scene_has_aspect`) |
 | `counter` field | Optional (`flat`, `long`, `general`) | Forbidden at top level (allowed only inside a `receives: "count"` parameter) |
-| Caller position / count / size / angle | Applied automatically to the outer box (`Place 3 {stars} at the center.`) | Inner coordinates stay fixed; declare `receives: "count"` to accept an inner count |
+| Caller position / count / size / angle | Applied automatically to the outer box (`Place 3 {stars} at horizontal 0.5, vertical 0.5.`) | Inner coordinates stay fixed; declare `receives: "count"` to accept an inner count |
 | Caller color | Replaces the primary literal color automatically even without a color parameter | Applied only when a color parameter is declared |
-| Example syntax | **Needs a placing verb** (e.g. `Place 3 {stars} at the center.`); bare `{stars}.` draws nothing | Bare name works (e.g. `{star field}.`) |
+| Example syntax | **Needs a placing verb** (e.g. `Place 3 {stars} at horizontal 0.5, vertical 0.5.`); bare `{stars}.` draws nothing | Bare name works (e.g. `{star field}.`) |
 
 ### Workflow for AI Agents Authoring a Plugin
 
@@ -72,7 +72,7 @@ This definition draws one yellow star. `id` is the stable lock identity; `names`
 }
 ```
 
-For an object example, write a position and a count, such as `Place 3 {stars} at the center.` The outer count repeats the whole object.
+For an object example, write a position and a count, such as `Place 3 {stars} at horizontal 0.5, vertical 0.5.` The outer count repeats the whole object.
 
 ---
 
@@ -607,7 +607,7 @@ Minimal example (loadable in the Web via "New instructions" → "Load"):
 {
   "schema": "inku.ddl-export.v2",
   "saijiki": "inku.saijiki.v4",
-  "ddl": "Place 3 {stars} at the center.",
+  "ddl": "Place 3 {stars} at horizontal 0.5, vertical 0.5.",
   "plugins": [{
     "definition": { "...": "inku.macro-definition.v2 body" },
     "note": "Draws a yellow star in the night sky."

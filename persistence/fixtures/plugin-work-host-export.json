@@ -1443,7 +1443,7 @@
       },
       "expected_file": {
         "schema": "inku.ddl-export.v2",
-        "saijiki": "inku.saijiki.v4",
+        "saijiki": "inku.saijiki.v5",
         "language": "en",
         "ddl": "draw a line.",
         "plugins": [

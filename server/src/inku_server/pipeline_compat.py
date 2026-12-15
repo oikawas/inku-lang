@@ -290,6 +290,8 @@ def _recompose(
         "config": config, "source": source, "mode": mode, "seed": str(seed),
         "work_id": "sha256:" + hashlib.sha256(source.encode("utf-8")).hexdigest(),
     }
+    if source_work.get("migration_placement"):
+        request["migration_placement"] = source_work["migration_placement"]
     if source_work.get("placement_record") is not None:
         request["placement_record"] = source_work["placement_record"]
     if source_work.get("laws_layers") is not None:
@@ -412,7 +414,15 @@ def compose(owner: str, data: dict[str, Any], reader_left: Callable[[], bool] | 
     source, recomposition, prepared = data["ddl"], None, None
     if data.get("recompose_mode") is not None:
         options["derivation_kind"] = "layout_change"
+        migration = None
+        if data.get("work_id") and hasattr(service.store, "migration_placement"):
+            migration = service.store.migration_placement(owner, data["work_id"])
+            if migration:
+                source_work["migration_placement"] = migration
         source, recomposition, prepared = _recompose(service, owner, data, options, source_work)
+        if (recomposition.get("reason") == "missing_placement_record"
+                and migration and migration.get("legacy_redraw") and not _has_composition_record(source_work)):
+            recomposition["reason"] = "nothing_to_move"
         if recomposition.get("reason") in {
             "binding_unavailable", "invalid_request", "internal_invariant", "internal",
             "invalid_response", "recompose_failed",

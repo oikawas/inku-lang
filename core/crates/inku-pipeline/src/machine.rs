@@ -5525,6 +5525,9 @@ impl PipelineSnapshot {
 /// empty phrases are not subject to this limit.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MigrationPlacement {
+    /// Quoted positions introduced by migration, eligible for a seed-only redraw.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legacy_redraw: bool,
     pub words: Vec<String>,
     pub consumed: bool,
 }

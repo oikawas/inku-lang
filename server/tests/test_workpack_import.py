@@ -426,17 +426,18 @@ def test_a_kept_colophon_is_overwritten_only_on_its_own_node(harness):
     assert upload(client, _pack_with_edge_metadata(rewritten)).json()["count"] == 3
     assert _lineage(factory)[2] == [("colophon-1", "node-2", "rewritten")]
 
-def test_migration_placement_survives_pack_after_consumption(harness):
+@pytest.mark.parametrize("place,words", [("corner", ["corner"]), ("bottom", [])])
+def test_migration_placement_survives_pack_after_consumption(harness, place, words):
     factory, store, client, _, _ = harness
     rows = [json.loads(line) for line in (FIXTURES / "workpack-refinement.inkupack").read_bytes().splitlines()]
     record = next(r for r in rows if r.get("kind") == "refinement" and r["history_id"] == "work-1")
     record["saijiki"] = "inku.saijiki.v4"
     history = next(r for r in rows if r.get("kind") == "history" and r["id"] == "work-1")
-    history["ddl"] = "Place one blue circle at the corner."
+    history["ddl"] = f"Place one blue circle at the {place}."
     data = b"\n".join(json.dumps(r, ensure_ascii=False).encode() for r in rows) + b"\n"
     assert upload(client, data).status_code == 200
     marker = store.migration_placement("owner", "work-1")
-    assert marker == {"words": ["corner"], "consumed": False}
+    assert marker == {"words": words, "consumed": False, "legacy_redraw": True}
     with factory.begin() as session:
         session.connection().exec_driver_sql("UPDATE saijiki_v5_placement SET consumed=1")
     exported = export_workpack(factory, actor("owner"), ["work-1"], app_version="test", build=1)

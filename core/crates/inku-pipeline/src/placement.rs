@@ -767,11 +767,12 @@ mod tests {
         serde_json::from_slice(&op(&input.to_string().into_bytes())).unwrap()
     }
     #[test]
-    fn identical_words_do_not_bind_a_position_to_an_angle() {
-        let source = "「右」（横0.5、縦0.5）に、一辺0.1の「右」（回転45/2度）の赤い四角を1個置く。";
+    fn numeric_rotation_keeps_the_position_and_turn_handle_distinct() {
+        let source = "「右」（横0.5、縦0.5）に、一辺0.1の回転22.5度の赤い四角を1個置く。";
         let result = run(json!({"source":source}), false);
-        assert_eq!(result["placements"].as_array().unwrap().len(), 1);
+        assert_eq!(result["placements"].as_array().unwrap().len(), 2);
         assert_eq!(result["placements"][0]["kind"], "point");
+        assert_eq!(result["placements"][1]["kind"], "angle");
         assert_eq!(result["pending"], 0);
     }
 

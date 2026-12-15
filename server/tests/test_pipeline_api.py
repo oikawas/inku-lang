@@ -393,7 +393,7 @@ def _managed_pipeline(tmp_path) -> SimpleNamespace:
     def provider(action: dict) -> dict:
         provider_calls.append(action)
         if action["tag"] == "generate_normalized_ddl":
-            response = {"normalized_ddl": "place one black circle at center."}
+            response = {"normalized_ddl": "place one black circle at horizontal 0.5, vertical 0.5."}
             return {
                 "tag": "normalized_ddl_generated",
                 "identity": action["identity"],
@@ -404,7 +404,7 @@ def _managed_pipeline(tmp_path) -> SimpleNamespace:
         # Prompt v3 and later name each hole by a short ID and keep source ranges
         # and digests in the core; the provider answers only with replacement text.
         assert action["payload"]["prompt"]["prompt_id"] == (
-            "inku.visible-ddl-hole-completion-prompt.v5"
+            "inku.visible-ddl-hole-completion-prompt.v6"
         )
         answer = {"results": [{"id": "h1", "status": "proposed", "replacement": "8"}]}
         return {
@@ -457,7 +457,7 @@ def _managed_pipeline(tmp_path) -> SimpleNamespace:
 
 _DDL_EDIT = {
     "expected_revision": "1",
-    "source": "place one red circle at center. many square.",
+    "source": "place one red circle at horizontal 0.5, vertical 0.5. many square.",
     "options": {"derivation_kind": "ddl_edit"},
 }
 
@@ -496,7 +496,7 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
         "user_id": "author-1",
         "at": 1,
         "input": "Old description",
-        "ddl": "place one black circle at center.",
+        "ddl": "place one black circle at horizontal 0.5, vertical 0.5.",
         "ddl_source_origin": "legacy_expanded",
         "score": '{"instructions":[{"primitive":"circle"}]}',
         "svg": "<svg>old</svg>",
@@ -582,7 +582,7 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
         )
         assert approved["authority"]["revision"] == "3"
         assert approved["document"]["source"] == (
-            "place one red circle at center. 8 square."
+            "place one red circle at horizontal 0.5, vertical 0.5. 8 square."
         )
 
         stale_response = client.post(
@@ -591,7 +591,7 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
             json={
                 "tag": "commit_user_ddl",
                 "expected_revision": "2",
-                "source": "place one blue circle at center.",
+                "source": "place one blue circle at horizontal 0.5, vertical 0.5.",
             },
         )
         assert stale_response.status_code == 409
@@ -662,7 +662,7 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
         assert legacy.json() == {
             "history_id": "legacy-1",
             "description": "Old description",
-            "source": "place one black circle at center.",
+            "source": "place one black circle at horizontal 0.5, vertical 0.5.",
             "svg": "<svg>old</svg>",
         }
         assert (
@@ -677,7 +677,7 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
             headers=owner,
             json={
                 "kind": "direct_ddl",
-                "text": "place one red circle at center.",
+                "text": "place one red circle at horizontal 0.5, vertical 0.5.",
             },
         )
         assert fork_response.status_code == 200, fork_response.text

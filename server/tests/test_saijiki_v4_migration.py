@@ -230,7 +230,7 @@ def test_v3_work_and_authority_move_together_once(tmp_path):
         assert connection.exec_driver_sql("SELECT ddl FROM history WHERE id='h'").scalar_one() == "破線の線を引く。"
         document = json.loads(connection.exec_driver_sql("SELECT document_json FROM variation_authority").scalar_one())
         link_digest = connection.exec_driver_sql("SELECT ddl_digest FROM pipeline_history_links WHERE history_id='h'").scalar_one()
-    assert document["saijiki"] == "inku.saijiki.v4"
+    assert document["saijiki"] == "inku.saijiki.v5"
     assert link_digest == hashlib.sha256(document["source"].encode()).hexdigest()
     engine.dispose()
     with pytest.raises(MigrationAlreadyWritten):
@@ -379,7 +379,7 @@ def test_missing_builtin_definition_is_recovered_only_if_lock_digest_matches(tmp
     with engine.connect() as connection:
         moved = json.loads(connection.exec_driver_sql("SELECT document_json FROM variation_authority").scalar_one())
     engine.dispose()
-    assert moved["saijiki"] == "inku.saijiki.v4"
+    assert moved["saijiki"] == "inku.saijiki.v5"
     assert moved["source"] == "黒い太いガッシュの線を引く。"
     assert moved["macro_locks"][0]["digest"] != lock["digest"]
 

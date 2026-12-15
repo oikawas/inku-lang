@@ -7379,7 +7379,7 @@ fn range_use_for(action: PlacementAction, count: u32) -> crate::geometry::RangeU
 /// The axis a line-up runs along when its direction is omitted: vertical for a
 /// range taller than it is wide in canvas fractions (a left or right edge),
 /// otherwise horizontal. The whole canvas and the middle cell stay horizontal.
-fn range_long_axis(range: crate::geometry::RationalRange) -> [i8; 2] {
+pub(crate) fn range_long_axis(range: crate::geometry::RationalRange) -> [i8; 2] {
     let extent = |start: (u64, u64), end: (u64, u64)| {
         let (a, b) = (i128::from(start.0), i128::from(start.1));
         let (c, d) = (i128::from(end.0), i128::from(end.1));

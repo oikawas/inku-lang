@@ -170,7 +170,7 @@ def test_real_binding_commits_source_and_authority_before_automatic_hole_request
         if action["tag"] == "generate_normalized_ddl":
             return {
                 "tag": "normalized_ddl_generated", "identity": action["identity"],
-                "response": json.dumps({"normalized_ddl": "place one black circle at center."}),
+                "response": json.dumps({"normalized_ddl": "place one black circle at horizontal 0.5, vertical 0.5."}),
                 "elapsed_ms": "1",
             }
         assert action["tag"] == "complete_visible_ddl_holes"
@@ -193,7 +193,7 @@ def test_real_binding_commits_source_and_authority_before_automatic_hole_request
     assert saved["authority"] == view["authority"]
     assert saved["authority"]["authority"] == "description_authoritative"
 
-    edited = "place one black circle at center. many square."
+    edited = "place one black circle at horizontal 0.5, vertical 0.5. many square."
     run.command({"tag": "commit_user_ddl", "expected_revision": "1", "source": edited})
     assert store.read("acceptance", view["variation_id"])["document"]["source"] != edited
     run.run_effect()
@@ -230,7 +230,7 @@ def test_a_running_model_call_is_numbered_and_given_a_deadline(tmp_path):
                     "failure": "transport_timeout", "elapsed_ms": "1000"}
         return {
             "tag": "normalized_ddl_generated", "identity": action["identity"],
-            "response": json.dumps({"normalized_ddl": "place one black circle at center."}),
+            "response": json.dumps({"normalized_ddl": "place one black circle at horizontal 0.5, vertical 0.5."}),
             "elapsed_ms": "1",
         }
 
@@ -291,7 +291,7 @@ def test_pipeline_view_and_stream_share_progress_from_fake_provider(tmp_path, mo
         _add_provider_usage(run.context, "stage1", used)
         run.context.setdefault("provider_sends", []).append({"action": action["tag"], "attempt": 1, **used})
         return {"tag": "normalized_ddl_generated", "identity": action["identity"],
-                "response": json.dumps({"normalized_ddl": "place one black circle at center."}), "elapsed_ms": "1"}
+                "response": json.dumps({"normalized_ddl": "place one black circle at horizontal 0.5, vertical 0.5."}), "elapsed_ms": "1"}
 
     run = CandidateExecution(PipelineBinding(), store, owner_id="acceptance", config=_fixture_config(), provider=provider)
     run.start_new({"tag": "description", "description": "One quiet black circle", "auto_catalog": False})

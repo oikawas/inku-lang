@@ -1831,7 +1831,12 @@ fn import_context(
         "authority_digest": value_digest(AUTHORITY_PROTOCOL, &state).map_err(|_| invalid("authority"))?,
     });
     answer["ddl"] = json!(new_source);
-    if migration["class"] == "U" {
+    let legacy_redraw = migration["legacy_redraw"] == true;
+    if legacy_redraw
+        || migration["targets"]
+            .as_array()
+            .is_some_and(|t| !t.is_empty())
+    {
         let mut words = vec![];
         for span in migration["targets"]
             .as_array()
@@ -1846,6 +1851,9 @@ fn import_context(
             words.push(&new_source[p.words.start_byte..p.words.end_byte]);
         }
         answer["migration_placement"] = json!({"words":words,"consumed":false});
+        if legacy_redraw {
+            answer["migration_placement"]["legacy_redraw"] = json!(true);
+        }
     }
     if let Some(definitions) = migrated_definitions {
         answer["definitions"] = definitions;

@@ -1,6 +1,7 @@
 //! The work on another ground, and an answer that chooses the ground, come out
 //! as they did before the trials shared their starting point (PIPE-C5). The
-//! expected digests were taken from the commit before the change.
+//! v5 fixture uses quoted regions. Its digests were measured on the v4 reader
+//! with the same regions and numbers before the vocabulary change.
 
 use inku_ddl::ResolvedInstructionLanguage;
 use inku_ddl::work_plan::{WorkPlan, WorkPlanLayer};
@@ -37,7 +38,7 @@ fn context_with(limits: crate::laws::ScoreLimits) -> ColorsContext {
     let palette: crate::core_boundary::ResolvedPaletteDto =
         serde_json::from_value(fixture["cases"][0]["compiler"]["host"]["palette"].clone()).unwrap();
     let document = inku_ddl::NormalizedDdlDocument::new(
-        "ink wash ground. place one red circle at the left. place one blue square at the center. place one green triangle at the right. place one yellow circle at the top.",
+        r#"ink wash ground. place one red circle at "left" (horizontal 0 to 1/3, vertical 0 to 1). place one blue square at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3). place one green triangle at "right" (horizontal 2/3 to 1, vertical 0 to 1). place one yellow circle at "top" (horizontal 0 to 1, vertical 0 to 1/3)."#,
         ResolvedInstructionLanguage::En,
         Vec::new(),
     )
@@ -113,23 +114,23 @@ fn a_regrounded_work_and_a_ground_answer_come_out_as_before() {
 }
 
 const EXPECTED: [&str; 17] = [
-    "1388552c90b6ead811157f558717202eafcb69e3ae9a10e69986504e85af4bef",
-    "a3b2822e3d71e6c99879c146071bf2f50cea9b15320facfad3d6a839b00740d7",
-    "c743c960ed0d9b0cd498a6e58098973a5e3336060bb619ff2dc6fcd5e057823f",
-    "cac6c306552f175c6d825aba038c505b457b7e6abc4cacddf963007952e53d80",
-    "34974880e2b974d2ca1714dcd9c65cb60c47f29ccc393fbf662350e86b372831",
-    "8de74a9ba1f1c34cc2661eeb75ba2eb8be4db368ff7949c9d7e0d0a180497356",
-    "5cc9046d657557bb5072a2e40a4ede76270f70a0e4d68522d5ca0f5e807ff27b",
-    "5153685d42590878e3ed04ca8edc069541b13392353f43e0bfb7f4e08b870d86",
-    "bf5d59b4bb2e5c4bee20c1512ba15cb0aca0e817455b814883c11f57b374b241",
-    "620314b83f4f51d28f43b0f1295de37622962b61de4550137d791cc6a61412b6",
-    "180b317008d62289f01cda742eeb488e2ac326ed6a1961762c622a784d1368ce",
-    "f8fd60bdfd65bc422f995afab03b387e096ba7d16f539e879a4d0e75bb6e5de1",
-    "22c38dc3f964086eb996d9b992968c4b0ff3554b1997a138a4ed24bdf68dda5d",
-    "112ff34ed7fe7b7ca356f08830ace5d72949f83c28c7dd1c947b1a5ed95d6c83",
-    "922b140b33e709c8263471d3695d6758ee757b6501762f5faa002b23865f90fd",
-    "f8cb0c8efc09eb58118a0f856c248a45ae05dc0df4dfd1ea77b037421933d9d3",
-    "4122e05bc495614290c224f0b6aa7d09f613d5d068def53fde963b03351d89d0",
+    "a2d1228afe571eb8f8cc2303dba3ce04b47749155a085587d686328c3e687248",
+    "6ecd074c32d86ffb3936ee2cc80479af80af8c0573dcad28e0534f26242e1f3e",
+    "1d4250a0c980d84ab596b35e4f43e4a3d98afc992cd72a4dbce65b8ee04ec133",
+    "4eab69d3e5f9a683a21a122c33368eb22001c62fcb9cfa47c4fe1e003d49a28d",
+    "94677ce2c53bb7a03530140ea5715e0eb4d7271b2d1fbb0d2f6db17e4ad8bbd7",
+    "65f18ba18973219ca2b7e2f0f8a9018118857186499441fa1120d5f89f621386",
+    "7b02b4bb948aeba3d64003553ec16f698c45ebf92cef69b81db0d57949661661",
+    "4add5094862ce9e677443ec76f14bf26b11a2a3eb74f6ea2740dcabfccb23656",
+    "c56236c3f8eff9578a87863d2394c850f399ccd0c6a5c2a667719719a4cefddc",
+    "80e9dd10745524b7c384dc3c5a80ce804ae2599b8b0b5ccf3a4aeba949beb2c7",
+    "1f2f2de365e89cf5fbaeaacaf62833bfa716f379685350b1df461cec45265391",
+    "1ba10e904196f9e7068f007b9d3bb36fb6bc7101d4cd6e10236ff730861bb219",
+    "09e109fcd4668bc1d30529d5edcc2d9856d175d173b1465b3d54e5b66e7a36f7",
+    "492b70c88a6ce4523e7a0aec741bd64049c4c940123a5c4a5c168625308071c5",
+    "03a833609c409024f38ace8a8f087d3845bffeacc488c184a67cbc46e7a86617",
+    "946e23310d0c99e8bc127db359cea7c1961a96b6107ae232814f6ec7016920b7",
+    "47581dc3db8d7dee9c04fe39534f1ca2b5ea420c4ac73d18deda3d6462671b85",
 ];
 
 /// The stage checks the Score it leaves against the run's limits, the ones the

@@ -973,15 +973,15 @@ mod tests {
         for (lang, line) in [
             (
                 Ja,
-                "「左」（横0.3、縦0.3）に、一辺0.1の「右」（回転45/2度）の赤い四角を1個置く。",
+                "「左」（横0.3、縦0.3）に、一辺0.1の回転22.5度の赤い四角を1個置く。",
             ),
             (
                 En,
-                r#"Place one red square side length 0.1 with orientation "right" (rotated 30 degrees) at "left" (horizontal 0.3, vertical 0.3)."#,
+                r#"Place one red square side length 0.1 rotated 30 degrees at "left" (horizontal 0.3, vertical 0.3)."#,
             ),
             (
                 Ja,
-                "画面の横0.3、縦0.3の位置に、一辺0.1の「右」（回転30度）の赤い四角を1個置く。",
+                "「左」（横0.3、縦0.3）に、一辺0.1の回転30度の赤い四角を1個置く。",
             ),
             (
                 Ja,
@@ -997,7 +997,7 @@ mod tests {
             ),
             (
                 En,
-                r#"scatter ten small orange circles in "shade" (horizontal 0.2 to 0.8, vertical 0.2 to 0.8)."#,
+                r#"scatter ten orange circles diameter 0.12 in "shade" (horizontal 0.2 to 0.8, vertical 0.2 to 0.8)."#,
             ),
         ] {
             let src = format!("{line}\n{line}");

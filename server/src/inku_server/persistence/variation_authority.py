@@ -779,11 +779,14 @@ class VariationAuthorityStore:
             ).first():
                 return None
             row = connection.exec_driver_sql(
-                "SELECT detail,consumed FROM saijiki_v5_placement WHERE owner_id=? AND history_id=? AND kind='U'",
+                "SELECT detail,consumed FROM saijiki_v5_placement WHERE owner_id=? AND history_id=?",
                 (owner, history_id),
             ).first()
             if row:
-                return {"words": json.loads(row.detail)["words"], "consumed": bool(row.consumed)}
+                detail = json.loads(row.detail)
+                if detail.get("words") or detail.get("legacy_redraw"):
+                    return {"words": detail["words"], "consumed": bool(row.consumed),
+                            **({"legacy_redraw": True} if detail.get("legacy_redraw") else {})}
         return None
 
     def discard_unlinked_draft(self, owner_id: str, variation_id: str, *, revision: str | None = None,

@@ -29,11 +29,11 @@ from inku_server.pipeline_candidate import CandidateExecution, PipelineBinding
 from inku_server.pipeline_defaults import default_manifest
 from inku_server.pipeline_product import ProductPipelineEffects
 
-RECORDED = "画面の横0.618034、縦0.618034の位置に、灰の細いガッシュの程よい空の縦長の小さな楕円を1個置く。"
+RECORDED = "画面の横0.618034、縦0.618034の位置に、灰の細いガッシュの程よい空の幅0.06、高さ0.12の楕円を1個置く。"
 SOURCE = f"背景を白で埋める。\n{RECORDED}\n上半分（横0〜1、縦0〜1/2）に、青のガッシュの線を3個並べる。"
 LAWS = {"schema": "inku.laws-layers.v1", "layers": [{"sentences": [RECORDED], "kind": "laws", "laws": ["B1"]}]}
 BASIS = {"schema": "inku.laws-basis.v1",
-         "composed": SOURCE.replace("画面の横0.618034、縦0.618034の位置に", "画面の中ほどに"),
+         "composed": SOURCE.replace("画面の横0.618034、縦0.618034の位置に", "中央（横1/3〜2/3、縦1/3〜2/3）に"),
          "committed_digest": hashlib.sha256(SOURCE.encode()).hexdigest(), "main_layer": None, "main_law": "B1",
          "laws": {"B1": {"targets": [{"layer": 0, "at": "point_lr"}]}}, "reason": "The grey ellipse leads."}
 DIAGNOSTICS = {"upstream_diagnostics": [], "downstream_diagnostics": [],
@@ -85,6 +85,12 @@ def test_children_drawn_from_a_laws_work_keep_its_record(monkeypatch, main_layer
                            pipeline_diagnostics=DIAGNOSTICS)
         assert store.read_linked_history(user["id"], parent["id"]).laws_layers == LAWS
 
+        from inku_server.workpack_saved_work import save_migration
+        from types import SimpleNamespace
+        marker = {"words": [], "legacy_redraw": True, "consumed": False}
+        with db.engine.begin() as conn:
+            save_migration(SimpleNamespace(connection=lambda: conn), SimpleNamespace(**initial), marker)
+
         def record_of(work_id):
             return saved_work_parent(store, user["id"], work_id)[1].get("laws_layers")
 
@@ -116,6 +122,7 @@ def test_children_drawn_from_a_laws_work_keep_its_record(monkeypatch, main_layer
 
         # The child 5173 refused: the same instructions, and now the record.
         colored = save(parent["lineage_node_id"], "color_arrangement_change", {"color_arrangement_index": 0}, 2)
+        assert store.migration_placement(user["id"], colored["id"]) == marker
         assert colored["ddl"] == source and record_of(colored["id"]) == LAWS and basis_of(colored["id"]) == basis
         layout = client.post("/api/compose", json={"work_id": colored["id"], "ddl": colored["ddl"],
                              "recompose_mode": "principled"}, headers=headers)

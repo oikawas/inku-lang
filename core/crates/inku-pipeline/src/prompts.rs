@@ -2180,8 +2180,6 @@ const STAGE1_GRAMMAR_JA_PREFIX: &str = r#"accepted_saijiki_vocabulary の有限�
 
 const STAGE1_GRAMMAR_JA_SUFFIX: &str = r#"日本語の「つ」は1つから9つまでで、10つ・11つとは書かない。10は助数詞なしの10として書ける。「個」は1個・2個・10個・11個などにも使え、必要なら線の「本」など対象に合う既存助数詞を使う。表記の違いで明示した総数を変えない。
 
-接続先の線や弧の両端以外を指定するには「前の線の途中につながる」「前の弧の途中につながる」と書く。途中の具体位置は演奏で決まるため、中心や数値位置へ置き換えない。始点・終点の明示もそのまま保つ。
-
 二つの形の位置と向きが鏡像になる関係は「前の形と鏡写し」と書く。葉や組なら全体を指す。明示した位置・寸法・向きと後続の色・画材は保つ。"#;
 const STAGE1_CONTEXT_JA: &str =
     "canvas format、catalog ID、catalog modeは解決済みhost contextであり、勝手に既定へ置換しない。";
@@ -2192,8 +2190,6 @@ const STAGE1_GRAMMAR_EN_PREFIX: &str = r#"Use the finite accepted_saijiki_vocabu
 Preserve every explicit subject, color, material, thinness, count, size, angle, coordinate, region, relation, repetition, and placement. Fill, scatter, tile, and background are distinct meanings. Fill places the author's specified shape inside the specified region while preserving its explicit count and size; never normalize fill to scatter. Scatter is a distribution with spacing, tile is regular tessellation, and background means only the canvas background color. Do not infer fill merely from “starry sky”, “full”, or “whole area”, and do not turn “fill” into whole-canvas scatter. Never expand an explicit region to the whole canvas."#;
 
 const STAGE1_GRAMMAR_EN_SUFFIX: &str = r#"When writing Japanese DDL, use the counter つ only for one through nine, never 10つ or 11つ. Ten can be written without a counter. 個 works for one, two, ten, eleven, and other counts; use an existing shape-specific counter such as 本 for lines when appropriate. Counter spelling must not change the explicit total.
-
-Write "connected partway along the previous line" or "connected partway along the previous arc" for contact excluding both ends. Its position is decided during performance, so do not replace partway with the center or a numeric position. Preserve an explicitly selected start or end as well.
 
 Write "mirrored with the previous shape" for mirrored positions and orientations across the axis between two shapes. A leaf or group is referred to as a whole. Preserve explicit positions, dimensions, and directions and the follower’s color and tool."#;
 const STAGE1_CONTEXT_EN: &str = "The canvas format, catalog ID, and catalog mode are already resolved host context. Do not replace them with defaults.";
@@ -2219,16 +2215,15 @@ fn standalone_shape_grammar(language: ResolvedInstructionLanguage) -> String {
     };
     let ModifierForms {
         thinness,
-        scale,
         regular,
         sides,
     } = modifier_forms(language);
     let modifiers = match language {
         ResolvedInstructionLanguage::Ja => format!(
-            "ふとさ・おおきさの語も有限の受理形を使う。太さは「{thinness}」、相対寸法は「{scale}」。形修飾は「{regular}」という正則な形の制約であり、自然物名を自由に形容するslotではない。辺数は「{sides}<整数>」。これらも対象headへ結び、名詞形と形容形の接続を区別する。語形の列挙は全headとの任意の組合せを許可するものではない。詩の対象は受理済みの図形・配置・属性へ解釈し、その対象名から新しい形修飾語を作らない。"
+            "太さは「{thinness}」。形修飾は「{regular}」という正則な形の制約であり、自然物名を自由に形容するslotではない。辺数は「{sides}<整数>」。これらも対象headへ結び、名詞形と形容形の接続を区別する。語形の列挙は全headとの任意の組合せを許可するものではない。詩の対象は受理済みの図形・配置・属性へ解釈し、その対象名から新しい形修飾語を作らない。"
         ),
         ResolvedInstructionLanguage::En => format!(
-            "The widths and sizes words also have finite accepted forms. Thinness: {thinness}. Relative size: {scale}. The shape-form modifier is {regular}, a regularity constraint, not an open slot for describing natural subjects. Sides use {sides}<integer>. Attach these to their target head with the appropriate noun or adjective construction. Listing a form does not authorize arbitrary combinations with every head. Interpret poetic subjects through accepted shapes, placement, and attributes rather than inventing shape modifiers from subject names."
+            "Thinness: {thinness}. The shape-form modifier is {regular}, a regularity constraint, not an open slot for describing natural subjects. Sides use {sides}<integer>. Attach these to their target head with the appropriate noun or adjective construction. Listing a form does not authorize arbitrary combinations with every head. Interpret poetic subjects through accepted shapes, placement, and attributes rather than inventing shape modifiers from subject names."
         ),
     };
     format!("{assembly}\n{modifiers}")
@@ -2238,7 +2233,6 @@ fn standalone_shape_grammar(language: ResolvedInstructionLanguage) -> String {
 /// standalone shape grammars list, joined in the language's own way.
 struct ModifierForms {
     thinness: String,
-    scale: String,
     regular: &'static str,
     sides: &'static str,
 }
@@ -2258,7 +2252,6 @@ fn modifier_forms(language: ResolvedInstructionLanguage) -> ModifierForms {
     };
     ModifierForms {
         thinness: join(forms.thinness),
-        scale: join(forms.relative_scale),
         regular: forms.regular,
         sides: forms.sides_prefix,
     }
@@ -2276,16 +2269,15 @@ fn writing_shape_grammar(language: ResolvedInstructionLanguage) -> String {
     };
     let ModifierForms {
         thinness,
-        scale,
         regular,
         sides,
     } = modifier_forms(language);
     let modifiers = match language {
         ResolvedInstructionLanguage::Ja => format!(
-            "太さは「{thinness}」、相対寸法は「{scale}」だけを使う。「{regular}」は正則な形の制約で、自然物を形容する欄ではない。辺数は「{sides}<整数>」。どれも対象の head へ結び、名詞形と形容形のつなぎを区別する。並べた語形は、全ての head との組み合わせを許すものではない。詩の対象は受理された形・配置・属性に読み替え、対象の名から新しい形の修飾語を作らない。"
+            "太さは「{thinness}」だけを使う。「{regular}」は正則な形の制約で、自然物を形容する欄ではない。辺数は「{sides}<整数>」。どれも対象の head へ結び、名詞形と形容形のつなぎを区別する。並べた語形は、全ての head との組み合わせを許すものではない。詩の対象は受理された形・配置・属性に読み替え、対象の名から新しい形の修飾語を作らない。"
         ),
         ResolvedInstructionLanguage::En => format!(
-            "Thinness uses only {thinness}; relative size only {scale}. {regular} is a regularity constraint, not a slot for describing natural subjects. Sides use {sides}<integer>. Attach these to their head with the right noun or adjective construction; listing a form does not allow it with every head. Read poetic subjects as accepted shapes, placement, and attributes; never invent shape modifiers from subject names."
+            "Thinness uses only {thinness}. {regular} is a regularity constraint, not a slot for describing natural subjects. Sides use {sides}<integer>. Attach these to their head with the right noun or adjective construction; listing a form does not allow it with every head. Read poetic subjects as accepted shapes, placement, and attributes; never invent shape modifiers from subject names."
         ),
     };
     format!("{assembly}\n{modifiers}")
@@ -2303,27 +2295,27 @@ fn writing_shape_grammar_ja() -> String {
     )
 }
 
-const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<accepted line-up direction>] [<position phrase>] [<complete accepted relation literal>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Do not repeat a connector or count part when joining these slots.
-Put color, tool, continuity, shape angle, surface, fluctuation, proportion, relative size, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "blue chalk flat" + "square". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
+const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<position phrase>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Do not repeat a connector or count part when joining these slots.
+Put color, tool, continuity, shape angle, surface, fluctuation, numeric dimensions, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "blue chalk flat" + "square". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
 An arc-form word in the forms row (semicircle, crescent) is never a head: attach one directly before an arc head as "<arc-form word> arc" to set that arc's arc_form, and never to another head.
-Use degrees for rotation. Fluctuation modifies the head; do not add fluctuation as wording around the action. Use two endpoints for a row. An omitted direction lines up horizontally from left to right; do not write words that only restate it. Groups, ordered placements, and relations keep their own grammar; do not reduce them to this form. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure, and do not output the checks."#;
+Use degrees for rotation. Fluctuation modifies the head; do not add fluctuation as wording around the action. Use two endpoints for a row. Groups, ordered placements, and mirroring keep their own grammar; do not reduce them to this form. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure, and do not output the checks."#;
 
 fn standalone_shape_grammar_ja() -> String {
     let ni = MarkerId::JaNi.surface();
     let wo = MarkerId::JaWo.surface();
     let no = MarkerId::JaNo.surface();
     format!(
-        r#"各単独図形命令を「[<位置句>] [<head前修飾句>]<head>{wo} [<並べる配置方向句>] [<数量句>] <動作>。」として組み立てる。位置句は受理位置に「{ni}」を一つ付けた句、headは描画対象一つ、数量句は数と対象に合う助数詞一つを結合した句である。数量句が既に助数詞を含むなら、命令への接続時に助数詞を加えない。動作はうごきの語形で文末を閉じる。
+        r#"各単独図形命令を「[<位置句>] [<head前修飾句>]<head>{wo} [<数量句>] <動作>。」として組み立てる。位置句は受理位置に「{ni}」を一つ付けた句、headは描画対象一つ、数量句は数と対象に合う助数詞一つを結合した句である。数量句が既に助数詞を含むなら、命令への接続時に助数詞を加えない。動作はうごきの語形で文末を閉じる。
 色・道具・線の連続性・図形の向き・面・揺らぎ・数値の寸法・太さ・形・辺数はhead前修飾句へまとめる。名詞修飾は「{no}」、形容修飾は受理された形容形でheadへ結ぶ。修飾句はhead直前の接続までを含み、head自体は含まない。接続例は「赤いペンの実線の空の」＋「円」、「青いチョークの塗りの」＋「四角」。境界に接続語を再挿入せず、面の名詞を動詞の連体節へ展開しない。例は接続だけを示し、属性・対象・構図を今回の記述へ転写しない。
 accepted_saijiki_vocabularyのかたち行で弧形を表す語（半円・三日月）は独立headにせず、対応する弧headの直前へ名詞修飾として一つ結ぶ。「<受理済みの弧形語>{no}弧」の形を使い、その弧の既存arc_formを決める。非弧headへ転用しない。
-図形の向きはhead前、並べる配置方向句は受理方向語に「{ni}」を一つ付けてhead後へ置く。揺らぎもhead前の属性として結び、動作の前後へ説明句として移さない。配置方向を省略した「並べる」は既定で横の左から右なので、その既定だけを言い直す語句は省く。出力前に全ての単独図形命令で、修飾句とhead、headと「{wo}」、数量句、文末動作がこの構造で結ばれることを照合する。組・順序配置・関係はそれぞれの既存構文を使い、この単独図形骨格へ縮約しない。照合内容は出力しない。"#
+図形の回転は度数でhead前に書き、列の向きは二点で書く。揺らぎもhead前の属性として結び、動作の前後へ説明句として移さない。出力前に全ての単独図形命令で、修飾句とhead、headと「{wo}」、数量句、文末動作がこの構造で結ばれることを照合する。組・順序配置・鏡写しはそれぞれの既存構文を使い、この単独図形骨格へ縮約しない。照合内容は出力しない。"#
     )
 }
 
-const STANDALONE_SHAPE_GRAMMAR_EN: &str = r#"Assemble every standalone drawing command as <action> [<quantity>] [<pre-head modifier phrase>] <head> [<accepted line-up direction adverb>] [<position phrase>] [<complete accepted relation literal>]. A quantity is one complete count expression, the head names one drawing subject, and a position phrase contains one position preposition and the accepted place. Do not repeat a connector or count component when joining complete slots. Use an accepted movement word as the command's action.
-Keep color, tool, continuity, shape angle, surface, fluctuation, proportion, relative size, thinness, shape form, and sides in the pre-head modifier phrase. That phrase excludes the final head: "red pen solid empty" + "circle", or "blue chalk flat" + "square". Do not insert another connector at this boundary or expand a surface noun into a verbal relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
+const STANDALONE_SHAPE_GRAMMAR_EN: &str = r#"Assemble every standalone drawing command as <action> [<quantity>] [<pre-head modifier phrase>] <head> [<position phrase>]. A quantity is one complete count expression, the head names one drawing subject, and a position phrase contains one position preposition and the accepted place. Do not repeat a connector or count component when joining complete slots. Use an accepted movement word as the command's action.
+Keep color, tool, continuity, shape angle, surface, fluctuation, numeric dimensions, thinness, shape form, and sides in the pre-head modifier phrase. That phrase excludes the final head: "red pen solid empty" + "circle", or "blue chalk flat" + "square". Do not insert another connector at this boundary or expand a surface noun into a verbal relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
 An arc-form term in the forms row of accepted_saijiki_vocabulary (semicircle, crescent) is never an independent head. Attach one immediately before its corresponding arc head as an accepted noun modifier, in the form "<accepted arc-form term> arc"; it selects that arc's existing arc_form. Do not attach it to a non-arc head.
-Write rotation in degrees and use two endpoints for a row. Fluctuation also modifies the head rather than becoming extra wording around the action. Line-up defaults to horizontal left-to-right when direction is omitted; omit wording that only restates this default. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure. Groups, ordered placements, and relations retain their own existing grammar and must not be reduced to this standalone form. Do not output the checks."#;
+Write rotation in degrees and use two endpoints for a row. Fluctuation also modifies the head rather than becoming extra wording around the action. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure. Groups, ordered placements, and mirroring retain their own existing grammar and must not be reduced to this standalone form. Do not output the checks."#;
 
 fn hole_attachment_grammar(language: ResolvedInstructionLanguage) -> String {
     let attachment = standalone_shape_grammar(language);
@@ -2775,20 +2767,20 @@ mod tests {
         // A work plan is normalized and printed in the request language.
         let plan = r#"{"background":"unspecified","ground":"unspecified","layers":[
             {"shape":"square","proportion":"unspecified","action":"fill","count":12,
-             "position":"right_edge","size":"small","color":"red","tool":"unspecified",
+             "size":{"kind":"side","side":0.12},"color":"red","tool":"unspecified",
              "surface":"flat","motion_quality":"still"}]}"#;
         assert_eq!(
             parse_stage1_response(plan, LIMITS, ResolvedInstructionLanguage::En)
                 .unwrap()
                 .normalized_ddl,
-            "Fill 12 red flat small squares at the right-edge."
+            "Fill 12 red flat squares side length 0.12."
         );
         assert!(
             parse_stage1_response(r#"{"layers":[]}"#, LIMITS, ResolvedInstructionLanguage::En)
                 .is_err()
         );
 
-        let source = "青で背景を塗りつぶす\n様々な色の四角30個をチョークとデジタルで塗りつぶす。\n中心に赤い円を1個置く。";
+        let source = "青で背景を塗りつぶす\n様々な色の四角30個をチョークとデジタルで塗りつぶす。\n画面の横0.5、縦0.5の位置に、赤い円を1個置く。";
         let compilation = inku_ddl::compile_typed_ddl(
             inku_ddl::NormalizedDdlDocument::new(
                 source,
@@ -2864,7 +2856,7 @@ mod tests {
         // splits. Since v4 (A1, 2026-10-06) it may write a place in numbers
         // after the author's words.
         assert!(!prompt.system.contains("数値座標は追加しない"));
-        assert!(prompt.system.contains("言葉（横a〜b、縦c〜d）に"));
+        assert!(prompt.system.contains("「川辺」（横0〜1、縦2/3〜1）に"));
         assert!(prompt.system.contains("交互配置や数量分配を新たに指定せず"));
         assert!(prompt.system.contains("unresolved/ambiguous"));
         assert!(!prompt.system.contains("各修飾語をheadまで含む完全なmember"));

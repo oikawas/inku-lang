@@ -346,8 +346,14 @@ fn migrate_document(
                 return json!({"error":{"code":"invalid_document"}});
             };
             let result = inku_ddl::migrate_document_from_saijiki_v4(&v4, &defs, seed, ctx);
+            // A new quote on an old document must not suppress its seed-only
+            // redraw. Pre-existing quoted works retain the missing-record rule.
+            let phrases = inku_ddl::numeric_range::placement_phrase::phrases;
+            let legacy_redraw = result.source != v4.source()
+                && phrases(&result.source, document.language).any(|p| !p.angle)
+                && !phrases(v4.source(), document.language).any(|p| !p.angle);
             json!({
-                "migration":{"class":result.class,"reason":result.reason,"targets":result.targets},
+                "migration":{"class":result.class,"reason":result.reason,"targets":result.targets,"legacy_redraw":legacy_redraw},
                 "document": VisibleDocument {
                     source: result.source,
                     language: document.language,

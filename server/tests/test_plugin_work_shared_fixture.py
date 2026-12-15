@@ -110,7 +110,7 @@ def test_web_import_route_uses_core_and_refuses_invalid_definition():
         good = client.post("/api/ddl-export/import", json={"text": "draw a line.", "language": "en"})
         assert good.status_code == 200
         assert good.json()["ddl"] == "draw a line."
-        bad_file = {"schema": "inku.ddl-export.v2", "saijiki": "inku.saijiki.v4", "ddl": "x",
+        bad_file = {"schema": "inku.ddl-export.v2", "saijiki": "inku.saijiki.v5", "ddl": "x",
                     "plugins": [{"definition": {}}]}
         bad = client.post("/api/ddl-export/import", json={"text": json.dumps(bad_file), "language": "en"})
         assert bad.status_code == 422

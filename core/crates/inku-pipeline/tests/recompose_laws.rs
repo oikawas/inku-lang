@@ -19,9 +19,8 @@ const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
 
 /// B1 put the ellipse on the golden section's point; the dots and the arcs
 /// keep the composition's ranges.
-const ONE_LAWS_LAYER: &str = "背景を白で埋める。\n画面の横0.618034、縦0.618034の位置に、灰の細いガッシュの程よい空の縦長の小さな楕円を1個置く。\n中央の縦（横1/3〜2/3、縦0〜1）に、半径0.001769の紫のガッシュの薄い点を24個散らす。\n中心（横1/3〜2/3、縦1/3〜2/3）に、小さくゆるやかに波打つ黄のガッシュの薄い空の小さな弧を5個引く。\n";
-const ELLIPSE: &str =
-    "画面の横0.618034、縦0.618034の位置に、灰の細いガッシュの程よい空の縦長の小さな楕円を1個置く。";
+const ONE_LAWS_LAYER: &str = "背景を白で埋める。\n画面の横0.618034、縦0.618034の位置に、灰の細いガッシュの程よい空の幅0.06、高さ0.12の楕円を1個置く。\n中央の縦（横1/3〜2/3、縦0〜1）に、半径0.001769の紫のガッシュの薄い点を24個散らす。\n中心（横1/3〜2/3、縦1/3〜2/3）に、小さくゆるやかに波打つ黄のガッシュの薄い空の弦長0.12、矢高0.03の弧を5個引く。\n";
+const ELLIPSE: &str = "画面の横0.618034、縦0.618034の位置に、灰の細いガッシュの程よい空の幅0.06、高さ0.12の楕円を1個置く。";
 
 /// B1 drew both lines on the golden section's lines: nothing else is there.
 const ONLY_LAWS_LAYERS: &str = "画面の横0.522、縦0.381966から横0.882、縦0.381966まで、小さく波打つ緑の太いガッシュの実線の程よい刷きの線を1個引く。\n画面の横0.498034、縦0.618034から横0.738034、縦0.618034まで、灰の細いガッシュの実線の薄い刷きの線を1個引く。\n";
@@ -73,30 +72,23 @@ fn a_recorded_laws_layer_stays_and_the_others_move() {
 }
 
 #[test]
-fn without_a_record_a_laws_work_stays_as_it_is() {
-    assert_eq!(
-        recomposed(ONE_LAWS_LAYER, RecomposeMode::Principled, None),
-        Recomposition::Unchanged {
-            reason: "unsupported_sentence"
-        }
-    );
-}
-
-#[test]
-fn a_sentence_the_author_changed_is_no_longer_the_laws() {
-    // The author made the ellipse large: the record no longer matches it, and a
-    // numeric point the record does not keep is not read, as before.
-    let changed = ONE_LAWS_LAYER.replace("縦長の小さな楕円", "縦長の大きな楕円");
-    assert_eq!(
-        recomposed(
-            &changed,
-            RecomposeMode::Principled,
-            Some(&record(&[ELLIPSE]))
-        ),
-        Recomposition::Unchanged {
-            reason: "unsupported_sentence"
-        }
-    );
+fn numeric_points_keep_their_box_even_when_an_edit_breaks_the_record() {
+    let changed = ONE_LAWS_LAYER.replace("幅0.06、高さ0.12の楕円", "幅0.18、高さ0.36の楕円");
+    for (source, laws) in [
+        (ONE_LAWS_LAYER, None),
+        (changed.as_str(), Some(record(&[ELLIPSE]))),
+    ] {
+        let Recomposition::Recomposed {
+            source: after,
+            moves,
+            ..
+        } = recomposed(source, RecomposeMode::Chance, laws.as_ref())
+        else {
+            panic!("a range should still move")
+        };
+        assert_eq!(after.lines().nth(1), source.lines().nth(1));
+        assert!(!moves.is_empty() && moves.iter().all(|m| m.layer != 0));
+    }
 }
 
 #[test]

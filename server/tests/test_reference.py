@@ -85,7 +85,6 @@ def test_saijiki_prose_categories_track_enum_sizes() -> None:
     assert forms_en - {"semicircle", "crescent"} == primitives
     assert set(saijiki["core_categories_ja"]) == {
         "かたち",
-        "かたむき",
         "てざわり",
         "つらなり",
         "おもて",
@@ -101,13 +100,10 @@ def test_saijiki_prose_categories_track_enum_sizes() -> None:
         "じ",
         "いろ",
         "ゆらぎ",
-        "ばしょ",
         "うごき",
         # The finite sequences a work may cycle through (交互に, 順に); SPEC §3.1.
         "じゅん",
-        "わりあい",
         "ふとさ",
-        "おおきさ",
         # DDL 32 (2026-12-06, fdd5d2986): the process words (削り跡・塗り残し・
         # 重ね描き), written to the Score's `process` field.
         "こうてい",

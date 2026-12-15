@@ -331,7 +331,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
             authoring: AuthoringInput::DirectDdl {
                 migration_placement: None,
                 allow_placement: false,
-                source: "place one red circle at center.".into(),
+                source: "place one red circle at horizontal 0.5, vertical 0.5.".into(),
                 completion_ranges: None,
                 placement_record: None,
                 laws_layers: None,
@@ -364,7 +364,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
         crate::protocol::value_digest("inku.pipeline-snapshot.v1", &retired).unwrap();
     let edit = PipelineInput::CommitUserDdl {
         expected_revision: DecimalU64::new(retired.authority.revision()),
-        source: "place one blue circle at center.".into(),
+        source: "place one blue circle at horizontal 0.5, vertical 0.5.".into(),
     };
     let refused = run_error(Some(&retired), &envelope(Some(&retired), edit));
     assert_eq!(refused["payload"]["code"], "saijiki_migration_required");
@@ -479,8 +479,8 @@ fn stage1_compiler_feedback_retries_before_the_corrected_ddl_commits() {
     let description = "One quiet black circle";
     // An unknown word is now a repairable clause hole; an ownerless shared
     // action still exercises the explicit action-owner feedback.
-    let rejected_ddl = "place many red circle and white square at center.";
-    let corrected_ddl = "place one black circle at center.";
+    let rejected_ddl = "place many red circle and white square at horizontal 0.5, vertical 0.5.";
+    let corrected_ddl = "place one black circle at horizontal 0.5, vertical 0.5.";
     let mut pipeline_config = config();
     pipeline_config.stage1_retry.attempt_timeout_ms = DecimalU64::new(3_000);
     let start = envelope(
@@ -766,7 +766,7 @@ fn an_answer_measured_past_the_attempt_deadline_is_read_within_the_total_budget(
             PipelineInput::EffectResult {
                 result: EffectResult::NormalizedDdlGenerated {
                     identity: state.action.as_ref().unwrap().identity.clone(),
-                    response: json!({"normalized_ddl": "place one red square at center."})
+                    response: json!({"normalized_ddl": "place one red square at horizontal 0.5, vertical 0.5."})
                         .to_string(),
                     elapsed_ms: DecimalU64::new(elapsed_ms),
                 },
@@ -802,7 +802,7 @@ fn an_answer_measured_past_the_attempt_deadline_is_read_within_the_total_budget(
 
 #[test]
 fn exhausted_stage1_proposes_sealed_residual_only_after_visible_ack() {
-    let source = "mystery. place one red square at center.";
+    let source = "mystery. place one red square at horizontal 0.5, vertical 0.5.";
     let mut pipeline_config = config();
     pipeline_config.stage1_retry.max_attempts = 1;
     let start = envelope(
@@ -991,19 +991,19 @@ fn only_a_new_direct_ddl_declares_the_paper_and_an_own_declaration_stays() {
         .snapshot;
         committed_source(&state)
     };
-    let source = "place one black circle at center.";
+    let source = "place one black circle at horizontal 0.5, vertical 0.5.";
     // A new work's DDL declares the square paper (DDL 26).
     assert_eq!(start(source, true), declared(source));
     // A DDL from a saved work is drawn as written.
     assert_eq!(start(source, false), source);
     // A ratio the author declared stays, whatever the paper.
-    let own = "Aspect ratio 16:9.\nplace one black circle at center.";
+    let own = "Aspect ratio 16:9.\nplace one black circle at horizontal 0.5, vertical 0.5.";
     assert_eq!(start(own, true), own);
 }
 
 #[test]
 fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
-    let source = "place one black circle at center.";
+    let source = "place one black circle at horizontal 0.5, vertical 0.5.";
     // Both are new works, so both declare the paper (DDL 26).
     let direct_start = envelope(
         None,
@@ -1113,7 +1113,7 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
         Some(&state),
         PipelineInput::CommitUserDdl {
             expected_revision: DecimalU64::new(state.authority.revision()),
-            source: "place one red circle at center. many square.".into(),
+            source: "place one red circle at horizontal 0.5, vertical 0.5. many square.".into(),
         },
     );
     outputs.push(run(Some(&state), &edit));
@@ -1367,7 +1367,7 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
     state = outputs.last().unwrap().snapshot.clone();
     assert_eq!(
         state.document.as_ref().unwrap().source,
-        "place one red circle at center. 8 square."
+        "place one red circle at horizontal 0.5, vertical 0.5. 8 square."
     );
     assert!(
         matches!(state.phase, PipelinePhase::ScoreReady),
@@ -1445,11 +1445,11 @@ fn independent_hole_results_keep_valid_subset_without_retry_after_ack() {
     // edit. The same boundary must stay atomic for coordinated owners.
     for (source, independent) in [
         (
-            "ink wash ground. place one red circle at center. many square. many circle.",
+            "ink wash ground. place one red circle at horizontal 0.5, vertical 0.5. many square. many circle.",
             true,
         ),
         (
-            "ink wash ground. place one red circle at center. many circles and many squares.",
+            "ink wash ground. place one red circle at horizontal 0.5, vertical 0.5. many circles and many squares.",
             false,
         ),
     ] {
@@ -1588,7 +1588,7 @@ fn independent_hole_results_keep_valid_subset_without_retry_after_ack() {
 fn refused_hole_proposals_are_asked_once_more_with_the_reasons() {
     for second in ["9", "many"] {
         let state = started_direct_ddl(
-            "ink wash ground. place one red circle at center. many square. many circle.",
+            "ink wash ground. place one red circle at horizontal 0.5, vertical 0.5. many square. many circle.",
         );
         let first = state.action.as_ref().unwrap().clone();
         let asked = run(
@@ -1671,7 +1671,7 @@ fn refused_hole_proposals_are_asked_once_more_with_the_reasons() {
 
     // Nothing passes twice: the run stops for the author's edit.
     let state = started_direct_ddl(
-        "ink wash ground. place one red circle at center. many circles and many squares.",
+        "ink wash ground. place one red circle at horizontal 0.5, vertical 0.5. many circles and many squares.",
     );
     let refusal = json!({"results":[
         {"id":"h1","status":"proposed","replacement":"8"},
@@ -1685,7 +1685,7 @@ fn refused_hole_proposals_are_asked_once_more_with_the_reasons() {
 
     // Only "cannot write" answers are not asked again.
     let state = started_direct_ddl(
-        "ink wash ground. place one red circle at center. many square. many circle.",
+        "ink wash ground. place one red circle at horizontal 0.5, vertical 0.5. many square. many circle.",
     );
     let unresolved = run(
         Some(&state),
@@ -1709,7 +1709,7 @@ fn refused_hole_proposals_are_asked_once_more_with_the_reasons() {
 #[test]
 fn a_second_request_names_the_words_a_refused_proposal_left_unread() {
     let state = started_direct_ddl(
-        "ink wash ground. place one red circle at center. many square. many circle.",
+        "ink wash ground. place one red circle at horizontal 0.5, vertical 0.5. many square. many circle.",
     );
     let asked = run(
         Some(&state),
@@ -1740,7 +1740,7 @@ fn a_second_request_names_the_words_a_refused_proposal_left_unread() {
 #[test]
 fn the_check_names_hole_text_and_the_attempt_tells_a_second_request() {
     let state = started_direct_ddl(
-        "ink wash ground. place one red circle at center. many square. many circle.",
+        "ink wash ground. place one red circle at horizontal 0.5, vertical 0.5. many square. many circle.",
     );
     let first = state.provider_attempt().unwrap().unwrap();
     assert!(!first.asked_again);
@@ -1777,8 +1777,7 @@ fn the_check_names_hole_text_and_the_attempt_tells_a_second_request() {
 /// acknowledged.
 #[test]
 fn an_approved_completion_records_the_ranges_it_wrote() {
-    let state =
-        started_direct_ddl("scatter ten small orange circles randomly at the bottom right.");
+    let state = started_direct_ddl("scatter ten orange circles randomly at the bottom right.");
     let replacement = hole_source(&state, 0).replace(" randomly", "").replace(
         "at the bottom right",
         "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)",
@@ -1819,37 +1818,37 @@ fn an_approved_completion_records_the_ranges_it_wrote() {
 #[test]
 fn a_completion_that_ends_the_sentence_leaves_one_end() {
     use inku_ddl::ResolvedInstructionLanguage::{En, Ja};
-    let scattered = "右上（横2/3〜1、縦0〜1/3）に橙の程よい塗りの小さな円を30個散らす。";
+    let scattered = "右上（横2/3〜1、縦0〜1/3）に橙の程よい塗りの直径0.12の円を30個散らす。";
     for (language, source, replacement, saved) in [
         (
             Ja,
-            "右上に、橙の程よい塗りの小さな円を30個散らす。",
+            "右上に、橙の程よい塗りの直径0.12の円を30個散らす。",
             scattered,
             scattered,
         ),
         (
             Ja,
-            "右上に、橙の程よい塗りの小さな円を30個散らす！",
+            "右上に、橙の程よい塗りの直径0.12の円を30個散らす！",
             scattered,
-            "右上（横2/3〜1、縦0〜1/3）に橙の程よい塗りの小さな円を30個散らす！",
+            "右上（横2/3〜1、縦0〜1/3）に橙の程よい塗りの直径0.12の円を30個散らす！",
         ),
         (
             Ja,
-            "右上に、橙の程よい塗りの小さな円を30個散らす",
+            "右上に、橙の程よい塗りの直径0.12の円を30個散らす",
             scattered,
             scattered,
         ),
         (
             Ja,
-            "右上に、橙の程よい塗りの小さな円を30個散らす\n背景を白で埋める。",
+            "右上に、橙の程よい塗りの直径0.12の円を30個散らす\n背景を白で埋める。",
             scattered,
-            "右上（横2/3〜1、縦0〜1/3）に橙の程よい塗りの小さな円を30個散らす。\n背景を白で埋める。",
+            "右上（横2/3〜1、縦0〜1/3）に橙の程よい塗りの直径0.12の円を30個散らす。\n背景を白で埋める。",
         ),
         (
             En,
-            "scatter ten small orange circles randomly at the bottom right.",
-            "scatter ten small orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
-            "scatter ten small orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
+            "scatter ten orange circles randomly at the bottom right.",
+            "scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
+            "scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
         ),
     ] {
         let state = started_direct_ddl_in(language, source);
@@ -1871,7 +1870,8 @@ fn a_completion_that_ends_the_sentence_leaves_one_end() {
 /// settles without asking again.
 #[test]
 fn a_range_whose_words_changed_is_completed_again_and_recorded() {
-    let completed = "scatter ten small orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
+    let completed =
+        "scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
     let compiled = inku_ddl::compile_typed_ddl(
         inku_ddl::NormalizedDdlDocument::new(
             completed,
@@ -1923,7 +1923,7 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
     assert_eq!(action.tag, "complete_visible_ddl_holes");
     assert_eq!(
         action.payload["prompt"]["prompt_id"],
-        "inku.visible-ddl-hole-completion-prompt.v5"
+        "inku.visible-ddl-hole-completion-prompt.v6"
     );
     let message: serde_json::Value =
         serde_json::from_str(action.payload["prompt"]["message"].as_str().unwrap()).unwrap();
@@ -1976,7 +1976,8 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
 /// is asked for approval: the record takes the new words and the run settles.
 #[test]
 fn a_renamed_range_that_keeps_its_numbers_settles_without_approval() {
-    let completed = "scatter ten small orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
+    let completed =
+        "scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
     let compiled = inku_ddl::compile_typed_ddl(
         inku_ddl::NormalizedDdlDocument::new(
             completed,
@@ -2088,8 +2089,9 @@ fn started_direct_ddl(source: &str) -> PipelineSnapshot {
 
 #[test]
 fn view_draws_safe_score_before_sending_for_holes() {
-    let state =
-        started_direct_ddl("Output: black background, quiet dream place a red circle at center.");
+    let state = started_direct_ddl(
+        "Output: black background, quiet dream place a red circle at horizontal 0.5, vertical 0.5.",
+    );
     assert!(
         state
             .delivery
@@ -2420,13 +2422,13 @@ fn ground_answer(state: &PipelineSnapshot, ddl: &str) -> StepOutput {
     run(Some(state), &envelope(Some(state), result))
 }
 
-const WHITE_ON_WHITE: &str = "place one white circle at center.\nplace one black square at center.";
+const WHITE_ON_WHITE: &str = "place one white circle at horizontal 0.5, vertical 0.5.\nplace one black square at horizontal 0.5, vertical 0.5.";
 
 #[test]
 fn stage1_returns_the_layers_drawn_only_in_the_background_colour() {
     // A white mark on the white ground it lies on is not seen. The reader
     // gets the compiled candidate back once, with the colour and the sentences.
-    let answered = "Fill the background with gray.\nplace one white circle at center.\nplace one black square at center.";
+    let answered = "Fill the background with gray.\nplace one white circle at horizontal 0.5, vertical 0.5.\nplace one black square at horizontal 0.5, vertical 0.5.";
     let first = ground_start(config());
     let first_action = first.action.as_ref().unwrap().identity.clone();
     let output = ground_answer(&first, WHITE_ON_WHITE);
@@ -2460,7 +2462,7 @@ fn stage1_returns_the_layers_drawn_only_in_the_background_colour() {
     assert_eq!(layers.len(), 1);
     assert_eq!(
         layers[0]["text"].as_str().unwrap().trim_end_matches('.'),
-        "place one white circle at center"
+        "place one white circle at horizontal 0.5, vertical 0.5"
     );
     let system = action.payload["prompt"]["system"].as_str().unwrap();
     assert!(
@@ -2541,7 +2543,7 @@ fn a_failed_return_commits_the_kept_candidate() {
 fn the_return_is_asked_once_and_its_answer_is_kept() {
     // The reader keeps a colour the description states; a second return
     // would ask the same question again.
-    let still_white = "place one white square at center.\nplace one black circle at center.";
+    let still_white = "place one white square at horizontal 0.5, vertical 0.5.\nplace one black circle at horizontal 0.5, vertical 0.5.";
     let mut pipeline_config = config();
     pipeline_config.stage1_retry.max_attempts = 4;
     let returned = ground_answer(&ground_start(pipeline_config), WHITE_ON_WHITE).snapshot;
@@ -2563,10 +2565,10 @@ fn stage1_keeps_its_candidate_without_budget_or_where_the_ground_covers_the_back
     single.stage1_retry.max_attempts = 1;
     let without_budget = ground_answer(&ground_start(single), WHITE_ON_WHITE).snapshot;
     // The mezzotint plate covers the white background, so a white mark shows.
-    let mezzotint =
-        "Mezzotint.\nplace one white circle at center.\nplace one gray square at center.";
+    let mezzotint = "Mezzotint.\nplace one white circle at horizontal 0.5, vertical 0.5.\nplace one gray square at horizontal 0.5, vertical 0.5.";
     let covered = ground_answer(&ground_start(config()), mezzotint).snapshot;
-    let visible = "Fill the background with gray.\nplace one white circle at center.";
+    let visible =
+        "Fill the background with gray.\nplace one white circle at horizontal 0.5, vertical 0.5.";
     let distinct = ground_answer(&ground_start(config()), visible).snapshot;
     for (state, source) in [
         (without_budget, WHITE_ON_WHITE),
@@ -2629,15 +2631,15 @@ fn stage1_returns_the_layers_a_covering_ground_hides() {
     for (language, source, circle, choose_again, ground_choices) in [
         (
             En,
-            "Mezzotint.\nplace one black circle at center.\nplace one white square at center.",
-            "place one black circle at center",
+            "Mezzotint.\nplace one black circle at horizontal 0.5, vertical 0.5.\nplace one white square at horizontal 0.5, vertical 0.5.",
+            "place one black circle at horizontal 0.5, vertical 0.5",
             "choose again a ground that does not cover the background and a background color that every mark of the plan can be told from",
             "The ground choices leave out the grounds that cover the background (charcoal_ground, mezzotint).",
         ),
         (
             Ja,
-            "メゾチント。\n中心に、黒の円を1個置く。\n中心に、白の四角を1個置く。",
-            "中心に、黒の円を1個置く",
+            "メゾチント。\n画面の横0.5、縦0.5の位置に、黒の円を1個置く。\n画面の横0.5、縦0.5の位置に、白の四角を1個置く。",
+            "画面の横0.5、縦0.5の位置に、黒の円を1個置く",
             "地を背景を覆わないものに、背景を下絵のどの痕とも見分けられる色に選び直して",
             "地の選択肢からは、背景を覆う地（charcoal_ground・mezzotint）を除いてある。",
         ),
@@ -2690,8 +2692,8 @@ fn stage1_keeps_a_covering_ground_whose_marks_show() {
     // White and gray stand clear of the mezzotint plate, and black lies 0.41
     // from the charcoal over white: no layer hides, so nothing goes back.
     for source in [
-        "Mezzotint.\nplace one white circle at center.\nplace one gray square at center.",
-        "Charcoal ground.\nplace one black circle at center.",
+        "Mezzotint.\nplace one white circle at horizontal 0.5, vertical 0.5.\nplace one gray square at horizontal 0.5, vertical 0.5.",
+        "Charcoal ground.\nplace one black circle at horizontal 0.5, vertical 0.5.",
     ] {
         let output = ground_answer(
             &ground_start(observed_config(inku_ddl::ResolvedInstructionLanguage::En)),
@@ -2715,7 +2717,7 @@ fn the_background_choices_stay_whole_when_every_colour_is_a_mark() {
     let every_colour = [
         "white", "black", "blue", "red", "green", "gray", "yellow", "orange", "purple",
     ]
-    .map(|colour| format!("place one {colour} circle at center."))
+    .map(|colour| format!("place one {colour} circle at horizontal 0.5, vertical 0.5."))
     .join("\n");
     let first = ground_start(config());
     let whole = first.action.as_ref().unwrap().payload["prompt"]["response_schema"]["properties"]
@@ -2746,6 +2748,19 @@ fn plan_layer(
     size: &str,
     color: &str,
 ) -> serde_json::Value {
+    let length = match size {
+        "very_small" => 0.09,
+        "small" => 0.12,
+        "large" => 0.36,
+        "very_large" => 0.42,
+        _ => 0.24,
+    };
+    let size = match shape {
+        "circle" | "point" => json!({"kind":"diameter","diameter":length}),
+        "square" => json!({"kind":"side","side":length}),
+        "line" => json!({"kind":"length","length":length}),
+        _ => serde_json::Value::Null,
+    };
     let mut layer = json!({
         "action": action, "angle": "unspecified", "bleeding": "unspecified", "color": color,
         "continuity": "unspecified", "count": count, "handling": "dense",
@@ -4153,16 +4168,16 @@ fn a_run_with_colors_asks_for_them_and_commits_what_they_print() {
     let lines = ddl_lines(&source);
     assert_eq!(
         lines[2],
-        "Fill one blue pen dense flat large square at \"whole canvas\" (horizontal 0 to 1, vertical 0 to 1).",
+        "Fill one blue pen dense flat square side length 0.36 at \"whole canvas\" (horizontal 0 to 1, vertical 0 to 1).",
         "{source}"
     );
     assert_eq!(
         lines[3],
-        "Place one gray pen dense flat small circle at \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3)."
+        "Place one gray pen dense flat circle diameter 0.12 at \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3)."
     );
     assert_eq!(
         lines[4],
-        "Scatter 12 black pen dense very small points at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)."
+        "Scatter 12 black pen dense points diameter 0.09 at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1)."
     );
     assert!(chosen.snapshot.colors.is_none());
 }

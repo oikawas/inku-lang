@@ -65,3 +65,69 @@ fn macro_names_do_not_restore_the_retired_lexicon() {
     assert!(project_macro_semantic_ref("katamuki", "斜め").is_none());
     assert!(project_macro_semantic_ref("basho", "中心").is_none());
 }
+
+#[test]
+fn a_rotated_dimension_pair_and_a_compound_place_stay_whole() {
+    let m = migrate(
+        "右上に、幅0.330184、高さ0.165092の黒の斜めの四角を1個置く。",
+        ResolvedInstructionLanguage::Ja,
+    );
+    assert!(
+        m.source.starts_with("「右上」（横0〜1、縦0〜1/3）に、回転"),
+        "{m:?}"
+    );
+    assert!(m.source.contains("幅0.330184、高さ0.165092の"));
+}
+
+#[test]
+fn a_composed_line_keeps_its_named_range_and_an_explicit_length() {
+    let m = migrate(
+        "右上の四半分（横1/2〜1、縦0〜1/2）に、白の細いチョークの薄い刷きの斜めのごく大きな線を1個引く。",
+        ResolvedInstructionLanguage::Ja,
+    );
+    assert!(
+        m.source
+            .starts_with("右上の四半分（横1/2〜1、縦0〜1/2）に、回転"),
+        "{m:?}"
+    );
+    assert!(m.source.contains("長さ0.42の線"));
+}
+
+#[test]
+fn rows_follow_the_long_axis_only_when_it_matches_the_words() {
+    let vertical = migrate(
+        "右半分（横1/2〜1、縦0〜1）に、長さ0.786151の白のごく細いペンの水平の線を垂直に4個並べる。",
+        ResolvedInstructionLanguage::Ja,
+    );
+    assert!(
+        vertical
+            .source
+            .starts_with("右半分（横1/2〜1、縦0〜1）に、回転0度の"),
+        "{vertical:?}"
+    );
+    assert!(vertical.source.ends_with("線を4個並べる。"));
+    let horizontal = migrate(
+        "右端に、赤い円を水平に4個並べる。",
+        ResolvedInstructionLanguage::Ja,
+    );
+    assert!(
+        horizontal
+            .source
+            .contains("横0.125、縦0.5から横0.875、縦0.5まで"),
+        "{horizontal:?}"
+    );
+}
+
+#[test]
+fn refusing_one_crescent_does_not_roll_back_a_neighbour() {
+    let m = migrate(
+        "黒の大きな三日月の弧を1個引く。\n中心に、赤い小さな円を1個置く。",
+        ResolvedInstructionLanguage::Ja,
+    );
+    assert_eq!(m.reason, Some("dimension_precision"), "{m:?}");
+    assert!(
+        m.source
+            .starts_with("黒の大きな三日月の弧を1個引く。\n「中心」")
+    );
+    assert!(m.source.ends_with("直径0.12の円を1個置く。"));
+}

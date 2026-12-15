@@ -860,7 +860,7 @@ class ProductPipelineEffects:
                                built_context=built, connection=session.connection())
             if context.get("migration_parent") and not item.get("_idempotent_replay"):
                 session.connection().exec_driver_sql(
-                    "INSERT INTO saijiki_v5_placement SELECT owner_id,?,?,kind,detail,consumed "
+                    "INSERT OR IGNORE INTO saijiki_v5_placement SELECT owner_id,?,?,kind,detail,consumed "
                     "FROM saijiki_v5_placement WHERE owner_id=? AND history_id=?",
                     (item["id"], snapshot["delivery"]["source_digest"], owner, context["migration_parent"]),
                 )

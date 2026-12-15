@@ -118,7 +118,15 @@ pub(super) fn route(
     }
     Some((
         Recomposition::Unchanged {
-            reason: "missing_placement_record",
+            reason: if req
+                .migration_placement
+                .as_ref()
+                .is_some_and(|m| m.legacy_redraw)
+            {
+                "nothing_to_move"
+            } else {
+                "missing_placement_record"
+            },
         },
         None,
     ))

@@ -309,16 +309,42 @@ pub(crate) fn written_joint(relation: &SemanticRelation) -> Option<JointKind> {
 /// (each one joins a sentence to the layer before), or say why the work cannot be
 /// recomposed.
 fn read_layers(
-    source: &str,
+    doc: &NormalizedDdlDocument,
     ast: &inku_ddl::SemanticDocumentAst,
     pins: &[(usize, std::ops::Range<usize>)],
 ) -> Result<(Vec<ReadLayer>, Vec<Joint>), &'static str> {
+    let source = doc.source();
+    let unplaced_clauses = inku_ddl::parse_clause_stream(doc)
+        .map_err(|_| "not_canonical")?
+        .clauses
+        .into_iter()
+        .filter(|c| {
+            c.atoms.iter().any(|a| {
+                matches!(
+                    a,
+                    inku_ddl::ClauseAtom::FunctionWord {
+                        geometry_keyword: Some(inku_ddl::GeometryKeyword::Unplaced),
+                        ..
+                    }
+                )
+            })
+        })
+        .map(|c| c.span.start_byte..c.span.end_byte)
+        .collect::<Vec<_>>();
     if !ast.coordinated_head_groups.is_empty()
         || !ast.group_predicates.is_empty()
         || !ast.continuations.is_empty()
     {
         return Err("unsupported_sentence");
     }
+    // An old plan has named ranges. Do not turn arbitrary direct numeric
+    // documents with points into composition searches at migration time.
+    let composed = ast.instructions.iter().any(|u| {
+        u.entity
+            .numeric_range
+            .as_ref()
+            .is_some_and(|r| r.annotation.is_some())
+    });
     let mut read: Vec<ReadLayer> = Vec::new();
     let mut joints = Vec::new();
     // Whether the sentence before was read as a layer, the partner a joint needs.
@@ -377,6 +403,34 @@ fn read_layers(
             after_layer = false;
             continue;
         }
+        // The old composer may move only its own ranges. A description's
+        // positions, including migrated rows, reserve their existing footprint.
+        let quoted = range.is_some_and(|r| {
+            r.annotation.is_some_and(|a| {
+                let start = r.source().span.start_byte;
+                a.start_byte > start && source[start..a.start_byte].starts_with(['「', '"', '“'])
+            })
+        });
+        let unplaced = unplaced_clauses.iter().any(|s| s.contains(&at));
+        if quoted
+            || (composed
+                && (instruction.entity.numeric_position.is_some()
+                    || instruction.entity.numeric_segment.is_some()))
+            || unplaced
+        {
+            let layer = pinned_layer(instruction).ok_or("unsupported_sentence")?;
+            let boxed =
+                pinned_box(instruction, &layer).unwrap_or_else(|| grid_box([0., 0., 1., 1.]));
+            read.push(ReadLayer {
+                layer,
+                moving: None,
+                current: None,
+                bounds: None,
+                pinned: Some(vec![boxed]),
+            });
+            after_layer = true;
+            continue;
+        }
         let joint = match &instruction.relation {
             None => None,
             Some(relation) => Some(
@@ -385,7 +439,8 @@ fn read_layers(
                     .ok_or("unsupported_sentence")?,
             ),
         };
-        let readable = without_color_clauses(instruction);
+        let mut readable = without_color_clauses(instruction);
+        readable.entity.numeric_angle = None;
         let layer = if joint.is_some() {
             composition_layer(&SemanticInstruction {
                 relation: None,
@@ -499,7 +554,7 @@ pub fn composition_layers(
         .semantic_document
         .as_ref()
         .ok_or("not_canonical")?;
-    let (read, _) = read_layers(source, &semantic.ast, &[])?;
+    let (read, _) = read_layers(&compilation.document, &semantic.ast, &[])?;
     let background = semantic
         .ast
         .background
@@ -568,7 +623,7 @@ pub fn recompose_with_laws(
     let Some(semantic) = compilation.semantic_document.as_ref() else {
         return unchanged("not_canonical");
     };
-    let (read, joints) = match read_layers(source, &semantic.ast, &pins) {
+    let (read, joints) = match read_layers(&compilation.document, &semantic.ast, &pins) {
         Ok(read) => read,
         Err(reason) => return unchanged(reason),
     };
@@ -591,11 +646,13 @@ pub fn recompose_with_laws(
     }
     if !read.iter().any(|layer| layer.moving.is_some()) {
         // Only layers the laws placed, and places the description states, are left.
-        return unchanged(if read.iter().any(|layer| layer.pinned.is_some()) {
-            "laws_placed"
-        } else {
-            "nothing_to_move"
-        });
+        return unchanged(
+            if !pins.is_empty() && read.iter().any(|layer| layer.pinned.is_some()) {
+                "laws_placed"
+            } else {
+                "nothing_to_move"
+            },
+        );
     }
     let background = semantic
         .ast
@@ -727,6 +784,8 @@ pub struct RecomposeRequest {
     #[serde(default)]
     pub laws_layers: Option<LawsLayerRecord>,
     #[serde(default)]
+    pub migration_placement: Option<crate::machine::MigrationPlacement>,
+    #[serde(default)]
     pub placement_record: Option<serde_json::Value>,
 }
 
@@ -845,7 +904,7 @@ mod tests {
         let request = |seed: Value| {
             serde_json::to_vec(&json!({
                 "config": crate::focused_flow::config(),
-                "source": case["source"],
+                "source": case["source"].as_str().unwrap().replace("small lines", "length 0.12 lines"),
                 "mode": "principled",
                 "seed": seed,
                 "work_id": "en-01",
@@ -856,7 +915,13 @@ mod tests {
             serde_json::from_slice(&recompose_json(&request(json!("1")))).expect("JSON");
         assert_eq!(answer["schema"], RECOMPOSITION_SCHEMA_ID);
         assert_eq!(answer["outcome"], "recomposed");
-        assert_eq!(answer["source"], case["principled"]["source"]);
+        assert_eq!(
+            answer["source"],
+            case["principled"]["source"]
+                .as_str()
+                .unwrap()
+                .replace("small lines", "length 0.12 lines")
+        );
         assert_eq!(answer["answer"], "near");
         // The seed is the candidate's, as a decimal: a request without one is not read.
         assert_eq!(
@@ -874,6 +939,17 @@ mod tests {
             serde_json::from_slice(&recompose_json(&serde_json::to_vec(&request).unwrap()))
                 .unwrap();
         assert_eq!(answer["reason"], "missing_placement_record", "{answer}");
+        let mut migrated = request;
+        migrated["migration_placement"] = json!({"words":[],"consumed":false,"legacy_redraw":true});
+        for mode in ["chance", "principled"] {
+            migrated["mode"] = json!(mode);
+            let reply: Value =
+                serde_json::from_slice(&recompose_json(&serde_json::to_vec(&migrated).unwrap()))
+                    .unwrap();
+            assert_eq!(reply["outcome"], "unchanged");
+            assert_eq!(reply["reason"], "nothing_to_move");
+            assert!(reply.get("moves").is_none());
+        }
     }
 
     /// The hosts read the named ranges as JSON (Server and Android display): the

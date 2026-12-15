@@ -384,6 +384,12 @@ class _RecordingSession:
     def __exit__(self, exc_type: object, *_args: object) -> None:
         self.events.append(("exit", exc_type))
 
+    def connection(self):
+        def absent_table(statement):
+            assert "sqlite_master" in statement and "saijiki_v5_placement" in statement
+            return SimpleNamespace(first=lambda: None)
+        return SimpleNamespace(exec_driver_sql=absent_table)
+
     def query(self, model: object) -> _RecordingQuery:
         self.events.append(("query", model))
         if self.fail_at == "query":

@@ -427,7 +427,7 @@ mod tests {
 
     #[test]
     fn a_written_tool_is_replaced_and_a_missing_one_is_written_before_the_shape() {
-        let source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。";
+        let source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36の円を1個置く。";
         let read = answer(source, "ja", json!({}));
         assert_eq!(read["outcome"], "read", "{read}");
         assert_eq!(
@@ -438,23 +438,23 @@ mod tests {
         assert_eq!(changed["outcome"], "retouched", "{changed}");
         assert_eq!(
             changed["source"],
-            "背景を白で埋める。\n青のチョークの線を3個引く。\n赤の大きなチョークの円を1個置く。"
+            "背景を白で埋める。\n青のチョークの線を3個引く。\n赤の直径0.36のチョークの円を1個置く。"
         );
         let one = answer(source, "ja", json!({"1": "oil_paint"}));
         assert_eq!(
             one["source"],
-            "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな油彩の円を1個置く。"
+            "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36の油彩の円を1個置く。"
         );
     }
 
     #[test]
     fn english_sentences_take_the_english_words() {
-        let source = "Fill the background with black.\nScatter 9 green thin gouache small lines.\nPlace one gray large cloudform.";
+        let source = "Fill the background with black.\nScatter 9 green thin gouache lines length 0.12.\nPlace one gray cloudform width 0.36 height 0.24.";
         let changed = answer(source, "en", json!({"0": "etching", "1": "painting_knife"}));
         assert_eq!(changed["outcome"], "retouched", "{changed}");
         assert_eq!(
             changed["source"],
-            "Fill the background with black.\nScatter 9 green thin etching small lines.\nPlace one gray large painting knife cloudform."
+            "Fill the background with black.\nScatter 9 green thin etching lines length 0.12.\nPlace one gray painting knife cloudform width 0.36 height 0.24."
         );
     }
 

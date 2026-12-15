@@ -28,7 +28,7 @@ def test_tool_variant_render_save_and_replay(monkeypatch):
     try:
         binding = PipelineBinding()
         effects = ProductPipelineEffects(binding, default_manifest(binding))
-        source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。"
+        source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36の円を1個置く。"
         with monkeypatch.context() as preparation:
             preparation.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
             config, context = effects.prepare(user["id"], "direct_ddl", source,
@@ -70,7 +70,7 @@ def test_tool_variant_render_save_and_replay(monkeypatch):
             tool = entry["tools"]["0"]
             assert entry["tools"] == {"0": tool, "1": tool}
             word = plan["tools"][tool]["ja"]
-            assert entry["ddl"] == f"背景を白で埋める。\n青の{word}の線を3個引く。\n赤の大きな{word}の円を1個置く。"
+            assert entry["ddl"] == f"背景を白で埋める。\n青の{word}の線を3個引く。\n赤の直径0.36の{word}の円を1個置く。"
 
         per = client.post("/api/tool-variants/plan", json={"work_id": parent["id"], "mode": "per_sentence"}, headers=headers).json()
         assert len(per["entries"]) == 4
@@ -80,7 +80,7 @@ def test_tool_variant_render_save_and_replay(monkeypatch):
         selected = client.post("/api/render-tool-variant", json={"work_id": parent["id"], "mode": "per_sentence", "tools": asked}, headers=headers)
         assert selected.status_code == 200, selected.text
         selected = selected.json()
-        assert selected["ddl"] == "背景を白で埋める。\n青のチョークの線を3個引く。\n赤の大きな油彩の円を1個置く。"
+        assert selected["ddl"] == "背景を白で埋める。\n青のチョークの線を3個引く。\n赤の直径0.36の油彩の円を1個置く。"
         assert weights(selected["score"]) == {0: "chalk", 1: "oil_paint"}
         def strip(value):
             return [{k: v for k, v in i.items() if k != "weight"} for i in value["instructions"]]

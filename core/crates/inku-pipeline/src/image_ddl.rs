@@ -1472,7 +1472,7 @@ pub(crate) mod tests {
             .position(|problem| problem.line == line && problem.kind == "upstream_unknown")
             .unwrap_or_else(|| panic!("{:?}", check.problems));
         assert_eq!(check.unread().len(), check.problems.len());
-        assert_eq!(check.unread()[index], ["から", "まで"]);
+        assert_eq!(check.unread()[index], ["から横", "から縦", "まで"]);
         // The line keeping (2026-12-08): the problem's line is the second
         // after the ratio declaration.
         assert_eq!(check.lines().len(), check.problems.len());

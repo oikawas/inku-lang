@@ -1,5 +1,8 @@
 """Offline, one-shot v4 to v5 conversion. No provider or Server startup."""
 import argparse
+import shutil
+import tempfile
+from inku_server.persistence.saijiki_v5_plugins import plan_packages
 from collections import Counter
 import time
 from sqlalchemy import create_engine
@@ -44,6 +47,32 @@ def convert(db, row, doc):
     return answer["document"], answer["migration"]
 
 
+def move_laws(db, row, fork, moved):
+    # Saved laws match whole sentences. Reuse the edits of the actual
+    # document (including its angle seed); do not recompile isolated lines.
+    original = fork["document"]
+    lines = original["source"].splitlines()
+    replacements = moved["source"].splitlines()
+    if len(lines) != len(replacements):
+        raise ValueError("migration changed line boundaries")
+    by_line = {}
+    for old, new in zip(lines, replacements):
+        key = old.strip()
+        if by_line.setdefault(key, new.strip()) != new.strip():
+            by_line[key] = None  # never associate an ambiguous duplicate
+    for layer in (fork.get("laws_layers") or {}).get("layers", []):
+        layer["sentences"] = [by_line.get(text) or text for text in layer["sentences"]]
+    basis = fork.get("laws_basis")
+    if basis:
+        # A child may retain the digest of a different source. Do not turn
+        # that stale digest into an assertion that the child still matches.
+        if basis["committed_digest"] == digest(original["source"]):
+            basis["committed_digest"] = digest(moved["source"])
+        if not (fork.get("placement_record") or {}).get("typed_laws"):
+            composed, _ = convert(db, row, {**original, "source": basis["composed"]})
+            basis["composed"] = composed["source"]
+
+
 def plan(db):
     db.row_factory = sqlite3.Row
     unmatched = db.execute("""SELECT count(*) FROM variation_authority a WHERE NOT EXISTS
@@ -68,6 +97,8 @@ def plan(db):
                     or digest(source) != row["ddl_digest"] or fork["ddl_digest"] != row["ddl_digest"]):
                 raise ValueError(f'inconsistent fork {row["id"]}')
         moved, meta = convert(db, row, doc)
+        if fork:
+            move_laws(db, row, fork, moved)
         image = row["image_ddl"]
         if image:
             obj = json.loads(image)
@@ -76,16 +107,16 @@ def plan(db):
                 obj["before_review"] = review["source"]
                 meta["review"] = detail["class"]
                 image = encode(obj).decode()
-        yield row, moved, meta, image
+        yield row, moved, meta, image, fork
 
 
-def apply_row(db, row, moved, meta, image):
+def apply_row(db, row, moved, meta, image, fork):
     key = row["user_id"], row["id"]
     source = moved["source"]
     sha = digest(source)
     db.execute("UPDATE history SET ddl=?,image_ddl=? WHERE user_id=? AND id=?",
                (source if row["ddl"] is not None else None, image, *key))
-    if meta["class"] in ("U", "R"):
+    if meta["class"] in ("U", "R") or meta.get("legacy_redraw"):
         raw = source.encode()
         meta["words"] = [raw[t["start_byte"]:t["end_byte"]].decode().split("」" if moved["language"] == "ja" else '" (')[0][1:]
                          for t in meta["targets"]]
@@ -93,7 +124,6 @@ def apply_row(db, row, moved, meta, image):
                    (*key, sha, meta["class"], encode(meta)))
     if not row["fork_context_bytes"]:
         return
-    fork = json.loads(row["fork_context_bytes"])
     fork.update(document=moved, ddl_digest=sha)
     blob = encode(fork)
     db.execute("""UPDATE pipeline_history_links SET ddl_digest=?,fork_context_bytes=?,
@@ -106,7 +136,7 @@ def apply_row(db, row, moved, meta, image):
         WHERE owner_id=? AND variation_id=? AND revision=? AND ddl_digest=?""", (sha, *match))
 
 
-def run(path, backup=None):
+def run(path, backup=None, plugins=None):
     uri = path.resolve(strict=True).as_uri()
     engine = create_engine("sqlite://", creator=lambda: sqlite3.connect(
         uri + ("?mode=rw" if backup else "?mode=ro"), uri=True))
@@ -117,6 +147,11 @@ def run(path, backup=None):
         if db.execute("SELECT 1 FROM app_settings WHERE key=?", (DONE,)).fetchone():
             print("Already migrated")
             return
+        changes = plan_packages(plugins) if plugins else {}
+        for package in changes:
+            print("plugin", package.parent.name)
+        if backup and plugins:
+            shutil.copytree(plugins, backup.with_suffix(".plugins"), symlinks=True)
         if backup:
             backup.touch(mode=0o600, exist_ok=False)
             db.execute("BEGIN IMMEDIATE")
@@ -129,7 +164,7 @@ def run(path, backup=None):
         changed = []
         counts = Counter()
         review = Counter()
-        for row, moved, meta, image in plan(db):
+        for row, moved, meta, image, fork in plan(db):
             counts[meta["class"]] += 1
             if "review" in meta:
                 review[meta["review"]] += 1
@@ -137,7 +172,7 @@ def run(path, backup=None):
                 print(row["id"], meta["class"], meta["reason"] or "-", len((row["ddl"] or "").encode()),
                       len(moved["source"].encode()), meta.get("review", "-"))
             if backup:
-                apply_row(db, row, moved, meta, image)
+                apply_row(db, row, moved, meta, image, fork)
                 changed.append(row["id"])
         print("history", dict(counts), "before_review", dict(review))
         if backup:
@@ -147,6 +182,12 @@ def run(path, backup=None):
                        (DONE, json.dumps(counts), int(time.time() * 1000)))
             if db.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("foreign key check failed")
+            for package, payload in changes.items():
+                with tempfile.NamedTemporaryFile(dir=package.parent, delete=False) as tmp:
+                    tmp.write(payload)
+                temp = Path(tmp.name)
+                shutil.copymode(package, temp)
+                temp.replace(package)
 
 
 if __name__ == "__main__":
@@ -154,7 +195,8 @@ if __name__ == "__main__":
     parser.add_argument("database", type=Path)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--backup", type=Path)
+    parser.add_argument("--plugins", type=Path)
     args = parser.parse_args()
     if args.apply != bool(args.backup):
         parser.error("--apply and --backup must be used together")
-    run(args.database, args.backup)
+    run(args.database, args.backup, args.plugins)

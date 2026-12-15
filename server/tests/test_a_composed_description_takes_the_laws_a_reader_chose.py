@@ -121,7 +121,7 @@ def test_a_composed_description_is_printed_with_the_laws_its_reader_chose(author
     # The circle stands at the crossing the laws chose, written in numbers; the
     # field keeps the composition's range and the dots the place the
     # description states.
-    assert layers[1] == "画面の横0.381966、縦0.381966の位置に、赤のペンの濃い塗りの小さな円を1個置く。", body["ddl"]
+    assert layers[1] == "画面の横0.381966、縦0.381966の位置に、赤のペンの濃い塗りの円を1個置く。", body["ddl"]
     assert "（横" in layers[0], body["ddl"]
     assert layers[2].startswith("「下」（横0〜1、縦2/3〜1）に、"), body["ddl"]
     # Stage 1's time is its own; the reading's and the laws' join only the total.

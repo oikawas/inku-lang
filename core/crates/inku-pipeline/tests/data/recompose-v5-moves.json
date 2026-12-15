@@ -1,0 +1,638 @@
+{
+  "en-02": {
+    "principled": [
+      {
+        "from_key": "half-bottom",
+        "layer": 0,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "half-bottom",
+        "layer": 1,
+        "to_key": "hband-2"
+      },
+      {
+        "from_key": "quarter-br",
+        "layer": 2,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-21",
+        "layer": 3,
+        "to_key": "whole"
+      }
+    ]
+  },
+  "en-03": {
+    "principled": [
+      {
+        "from_key": "hband-2",
+        "layer": 0,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "cell-01",
+        "layer": 1,
+        "to_key": "quarter-bl"
+      }
+    ]
+  },
+  "en-04": {
+    "principled": [
+      {
+        "from_key": "cell-10",
+        "layer": 0,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-21",
+        "layer": 1,
+        "to_key": "cell-12"
+      }
+    ]
+  },
+  "en-05": {
+    "principled": [
+      {
+        "from_key": "cell-21",
+        "layer": 1,
+        "to_key": "quarter-bl"
+      },
+      {
+        "from_key": "cell-01",
+        "layer": 2,
+        "to_key": "twothirds-bottom"
+      }
+    ]
+  },
+  "en-08": {
+    "principled": [
+      {
+        "from_key": "half-bottom",
+        "layer": 0,
+        "to_key": "quarter-bl"
+      },
+      {
+        "from_key": "quarter-bl",
+        "layer": 1,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "hband-1",
+        "layer": 2,
+        "to_key": "quarter-br"
+      }
+    ]
+  },
+  "en-09": {
+    "principled": [
+      {
+        "from_key": "quarter-br",
+        "layer": 0,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 1,
+        "to_key": "half-top"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 2,
+        "to_key": "quarter-bl"
+      }
+    ]
+  },
+  "en-16": {
+    "chance": [
+      {
+        "from_key": "half-top",
+        "layer": 0,
+        "to_key": "cell-10"
+      },
+      {
+        "from_key": "quarter-tr",
+        "layer": 1,
+        "to_key": "cell-21"
+      }
+    ],
+    "principled": [
+      {
+        "from_key": "half-top",
+        "layer": 0,
+        "to_key": "half-left"
+      }
+    ]
+  },
+  "en-17": {
+    "principled": [
+      {
+        "from_key": "cell-10",
+        "layer": 0,
+        "to_key": "quarter-br"
+      },
+      {
+        "from_key": "quarter-tl",
+        "layer": 1,
+        "to_key": "cell-10"
+      }
+    ]
+  },
+  "en-18": {
+    "principled": [
+      {
+        "from_key": "hband-1",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "hband-1",
+        "layer": 1,
+        "to_key": "half-bottom"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 2,
+        "to_key": "quarter-tr"
+      }
+    ]
+  },
+  "en-20": {
+    "principled": [
+      {
+        "from_key": "half-top",
+        "layer": 0,
+        "to_key": "half-left"
+      },
+      {
+        "from_key": "quarter-tl",
+        "layer": 1,
+        "to_key": "cell-10"
+      },
+      {
+        "from_key": "cell-01",
+        "layer": 2,
+        "to_key": "quarter-bl"
+      }
+    ]
+  },
+  "en-21": {
+    "chance": [
+      {
+        "from_key": "whole",
+        "layer": 0,
+        "to_key": "quarter-bl"
+      },
+      {
+        "from_key": "quarter-tl",
+        "layer": 1,
+        "to_key": "cell-01"
+      }
+    ],
+    "principled": [
+      {
+        "from_key": "whole",
+        "layer": 0,
+        "to_key": "cell-10"
+      },
+      {
+        "from_key": "quarter-tl",
+        "layer": 1,
+        "to_key": "twothirds-bottom"
+      }
+    ]
+  },
+  "en-22": {
+    "principled": [
+      {
+        "from_key": "hband-1",
+        "layer": 0,
+        "to_key": "vband-1"
+      },
+      {
+        "from_key": "quarter-bl",
+        "layer": 1,
+        "to_key": "vband-2"
+      }
+    ]
+  },
+  "en-25": {
+    "principled": [
+      {
+        "from_key": "hband-1",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "quarter-tr",
+        "layer": 1,
+        "to_key": "half-top"
+      }
+    ]
+  },
+  "ja-01": {
+    "principled": [
+      {
+        "from_key": "quarter-tl",
+        "layer": 0,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-21",
+        "layer": 1,
+        "to_key": "cell-22"
+      },
+      {
+        "from_key": "cell-20",
+        "layer": 2,
+        "to_key": "half-right"
+      }
+    ]
+  },
+  "ja-02": {
+    "principled": [
+      {
+        "from_key": "quarter-bl",
+        "layer": 0,
+        "to_key": "cell-11"
+      }
+    ]
+  },
+  "ja-03": {
+    "principled": [
+      {
+        "from_key": "cell-21",
+        "layer": 0,
+        "to_key": "cell-10"
+      },
+      {
+        "from_key": "cell-10",
+        "layer": 1,
+        "to_key": "quarter-bl"
+      },
+      {
+        "from_key": "cell-00",
+        "layer": 2,
+        "to_key": "cell-22"
+      },
+      {
+        "from_key": "quarter-tl",
+        "layer": 3,
+        "to_key": "half-left"
+      }
+    ]
+  },
+  "ja-04": {
+    "chance": [
+      {
+        "from_key": "hband-0",
+        "layer": 0,
+        "to_key": "cell-10"
+      },
+      {
+        "from_key": "cell-21",
+        "layer": 1,
+        "to_key": "cell-11"
+      }
+    ],
+    "principled": [
+      {
+        "from_key": "hband-0",
+        "layer": 0,
+        "to_key": "cell-20"
+      },
+      {
+        "from_key": "cell-21",
+        "layer": 1,
+        "to_key": "quarter-bl"
+      }
+    ]
+  },
+  "ja-05": {
+    "chance": [
+      {
+        "from_key": "half-bottom",
+        "layer": 0,
+        "to_key": "cell-21"
+      },
+      {
+        "from_key": "quarter-bl",
+        "layer": 1,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 2,
+        "to_key": "twothirds-left"
+      }
+    ],
+    "principled": [
+      {
+        "from_key": "half-bottom",
+        "layer": 0,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 2,
+        "to_key": "cell-21"
+      }
+    ]
+  },
+  "ja-06": {
+    "principled": [
+      {
+        "from_key": "cell-20",
+        "layer": 1,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-20",
+        "layer": 2,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "cell-20",
+        "layer": 3,
+        "to_key": "cell-21"
+      }
+    ]
+  },
+  "ja-07": {
+    "principled": [
+      {
+        "from_key": "hband-2",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "cell-02",
+        "layer": 1,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-02",
+        "layer": 2,
+        "to_key": "cell-22"
+      }
+    ]
+  },
+  "ja-08": {
+    "principled": [
+      {
+        "from_key": "cell-22",
+        "layer": 1,
+        "to_key": "half-right"
+      }
+    ]
+  },
+  "ja-09": {
+    "principled": [
+      {
+        "from_key": "half-right",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "quarter-tr",
+        "layer": 1,
+        "to_key": "half-top"
+      }
+    ]
+  },
+  "ja-10": {
+    "principled": [
+      {
+        "from_key": "twothirds-bottom",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "cell-02",
+        "layer": 1,
+        "to_key": "quarter-bl"
+      },
+      {
+        "from_key": "cell-01",
+        "layer": 2,
+        "to_key": "cell-10"
+      },
+      {
+        "from_key": "quarter-bl",
+        "layer": 3,
+        "to_key": "half-left"
+      }
+    ]
+  },
+  "ja-11": {
+    "principled": [
+      {
+        "from_key": "hband-1",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "quarter-tr",
+        "layer": 1,
+        "to_key": "cell-20"
+      },
+      {
+        "from_key": "whole",
+        "layer": 2,
+        "to_key": "twothirds-left"
+      },
+      {
+        "from_key": "cell-12",
+        "layer": 3,
+        "to_key": "quarter-br"
+      }
+    ]
+  },
+  "ja-12": {
+    "principled": [
+      {
+        "from_key": "half-top",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "quarter-tl",
+        "layer": 1,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-01",
+        "layer": 2,
+        "to_key": "hband-2"
+      }
+    ]
+  },
+  "ja-13": {
+    "principled": [
+      {
+        "from_key": "quarter-bl",
+        "layer": 1,
+        "to_key": "cell-12"
+      },
+      {
+        "from_key": "cell-12",
+        "layer": 2,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 3,
+        "to_key": "cell-21"
+      }
+    ]
+  },
+  "ja-14": {
+    "principled": [
+      {
+        "from_key": "twothirds-bottom",
+        "layer": 0,
+        "to_key": "half-top"
+      },
+      {
+        "from_key": "quarter-br",
+        "layer": 1,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-21",
+        "layer": 2,
+        "to_key": "quarter-tl"
+      }
+    ]
+  },
+  "ja-15": {
+    "principled": [
+      {
+        "from_key": "cell-21",
+        "layer": 1,
+        "to_key": "cell-22"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 3,
+        "to_key": "quarter-tr"
+      }
+    ]
+  },
+  "ja-17": {
+    "principled": [
+      {
+        "from_key": "cell-01",
+        "layer": 2,
+        "to_key": "vband-2"
+      }
+    ]
+  },
+  "ja-18": {
+    "chance": [
+      {
+        "from_key": "hband-0",
+        "layer": 0,
+        "to_key": "half-right"
+      },
+      {
+        "from_key": "half-top",
+        "layer": 1,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 3,
+        "to_key": "vband-0"
+      }
+    ],
+    "principled": [
+      {
+        "from_key": "hband-0",
+        "layer": 0,
+        "to_key": "half-right"
+      },
+      {
+        "from_key": "half-top",
+        "layer": 1,
+        "to_key": "quarter-tl"
+      },
+      {
+        "from_key": "cell-21",
+        "layer": 2,
+        "to_key": "cell-22"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 3,
+        "to_key": "quarter-bl"
+      }
+    ]
+  },
+  "ja-19": {
+    "principled": [
+      {
+        "from_key": "cell-11",
+        "layer": 2,
+        "to_key": "cell-20"
+      },
+      {
+        "from_key": "cell-11",
+        "layer": 3,
+        "to_key": "cell-21"
+      }
+    ]
+  },
+  "ja-21": {
+    "principled": [
+      {
+        "from_key": "half-bottom",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "quarter-br",
+        "layer": 1,
+        "to_key": "twothirds-top"
+      },
+      {
+        "from_key": "half-bottom",
+        "layer": 2,
+        "to_key": "half-top"
+      }
+    ]
+  },
+  "ja-24": {
+    "principled": [
+      {
+        "from_key": "hband-1",
+        "layer": 0,
+        "to_key": "whole"
+      },
+      {
+        "from_key": "quarter-br",
+        "layer": 1,
+        "to_key": "quarter-tr"
+      },
+      {
+        "from_key": "cell-01",
+        "layer": 2,
+        "to_key": "cell-00"
+      },
+      {
+        "from_key": "cell-01",
+        "layer": 3,
+        "to_key": "quarter-br"
+      }
+    ]
+  },
+  "ja-25": {
+    "principled": [
+      {
+        "from_key": "cell-22",
+        "layer": 5,
+        "to_key": "cell-00"
+      }
+    ]
+  }
+}

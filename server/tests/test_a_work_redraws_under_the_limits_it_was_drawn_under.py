@@ -259,7 +259,7 @@ class _Stage1:
         return {
             "tag": "normalized_ddl_generated",
             "identity": action["identity"],
-            "response": json.dumps({"normalized_ddl": "中心に黒い円を置く。"}),
+            "response": json.dumps({"normalized_ddl": "画面の横0.5、縦0.5の位置に、黒い円を置く。"}),
             "elapsed_ms": "3",
         }
 
@@ -294,7 +294,7 @@ def test_t99_every_render_path_names_the_limits_source(author, monkeypatch):
     assert painted.status_code == 200, painted.text
     assert painted.json()["render_limits_source"] == LIMITS_SOURCE_SETTINGS
 
-    composed = client.post("/api/compose", json={"ddl": "中心に黒い円を置く。"}, headers=headers)
+    composed = client.post("/api/compose", json={"ddl": "画面の横0.5、縦0.5の位置に、黒い円を置く。"}, headers=headers)
     assert composed.status_code == 200, composed.text
     assert composed.json()["render_limits_source"] == LIMITS_SOURCE_SETTINGS
 

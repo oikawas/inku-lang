@@ -145,7 +145,7 @@ def test_a_run_asked_for_its_colors_prints_the_colors_its_reader_chose(author, s
     assert "## 主の層（前の段が決めた）" not in colors["message"]
     assert "主の層: layer 1" not in colors["message"]
     # The circle the laws placed is printed in the blue.
-    assert "画面の横0.381966、縦0.381966の位置に、青のペンの濃い塗りの小さな円を1個置く。" in \
+    assert "画面の横0.381966、縦0.381966の位置に、青のペンの濃い塗りの円を1個置く。" in \
         view["document"]["source"].splitlines(), view["document"]["source"]
     assert f"背景を{'黒' if ground else '白'}で埋める。" in view["document"]["source"].splitlines(), \
         view["document"]["source"]

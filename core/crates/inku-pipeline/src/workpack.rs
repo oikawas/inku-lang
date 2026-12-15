@@ -362,7 +362,7 @@ fn validate_record(kind: &str, row: &RawObject<'_>, writing: bool) -> Check<()> 
     if kind == "history" && row.contains_key("migration_placement") {
         let m = read::<crate::machine::MigrationPlacement>(row, "migration_placement")
             .ok_or_else(|| invalid("migration_placement"))?;
-        if m.words.is_empty()
+        if (m.words.is_empty() && !m.legacy_redraw)
             || m.words
                 .iter()
                 .any(|s| s.is_empty() || s.chars().count() > 200)

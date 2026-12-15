@@ -278,18 +278,18 @@
               "definition_identities": [],
               "expanded_generated_provenance_digest": "3411eae23c028b7ebc3b00d3c03c96f43135980fc1180401db55df2427bec18b",
               "expanded_meaning_digest": "6a538b04e0b16427741f7bd50c749c85296d46f8f1176ab4ac50064205c99a2c",
-              "full_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
-              "geometry_policy_digest": "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d",
-              "geometry_policy_id": "inku.geometry-resolution-policy.v1",
+              "full_digest": "bfc530bc651c5fa3cf85061ed70a999aad1324689452d2bf31d135957aeada7f",
+              "geometry_policy_digest": "7c7c8972bdb7e8babef73f39742ee1680ed8ad15d7af14cfad44074761c9b778",
+              "geometry_policy_id": "inku.geometry-resolution-policy.v2",
               "hole_identities": [],
               "macro_seeds": [],
               "schema_id": "inku.typed-ddl-compiler-lock.v18",
-              "semantic_source_provenance_digest": "125e64876054faaa211e8afec510d3829971e662fb3f783c89237d7d21b68215",
+              "semantic_source_provenance_digest": "7d51c0116cfb066ee0a695833555a859b5c381ab4bfac1073a9723dc4a217b11",
               "state": "canonical_ready",
               "structured_semantic_occurrence_digest": "7db233d771078b79a2daa6fc17061c27f35ecde0f755c04a0f3e12fdb87fc97b",
               "visible_source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5"
             },
-            "compiler_lock_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+            "compiler_lock_digest": "bfc530bc651c5fa3cf85061ed70a999aad1324689452d2bf31d135957aeada7f",
             "compiler_options": {
               "composition_seed": "17",
               "error_policy": "omit_and_continue",
@@ -466,7 +466,7 @@
               "transform_instances": 0
             },
             "downstream_diagnostics": [],
-            "effective_stage15_digest": "8ff417371e0b8413b3f809b020f847e9dd7dac15933c5e7cbbe4621c1f212ca6",
+            "effective_stage15_digest": "f8fa28eb7056f9c09a1624372093fca01dfe9f38216772f3d369668e2d8728e4",
             "execution_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
             "instruction_origins": [
               {
@@ -609,7 +609,7 @@
           "document": {
             "language": "ja",
             "macro_locks": [],
-            "saijiki": "inku.saijiki.v4",
+            "saijiki": "inku.saijiki.v5",
             "source": "画面比883:1277。\n背景を黄で埋める。\n画面の横0.3、縦0.7の位置に、直径0.1の赤の塗りの円を1個置く。"
           },
           "event_sequence": "6",
@@ -655,7 +655,7 @@
             }
           ],
           "sequence": "2",
-          "snapshot_digest": "f14d0f5fea0b694109c32077324de3d7269460edcf55b55fc304a698c266b6e0",
+          "snapshot_digest": "da21aeb0514f0cf339089a804beff6c84dd7b281c18bd3229017a9e98d50d9ed",
           "variation_id": "image",
           "version": "1.0.0"
         }
@@ -934,18 +934,18 @@
               "definition_identities": [],
               "expanded_generated_provenance_digest": "3411eae23c028b7ebc3b00d3c03c96f43135980fc1180401db55df2427bec18b",
               "expanded_meaning_digest": "6a538b04e0b16427741f7bd50c749c85296d46f8f1176ab4ac50064205c99a2c",
-              "full_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
-              "geometry_policy_digest": "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d",
-              "geometry_policy_id": "inku.geometry-resolution-policy.v1",
+              "full_digest": "bfc530bc651c5fa3cf85061ed70a999aad1324689452d2bf31d135957aeada7f",
+              "geometry_policy_digest": "7c7c8972bdb7e8babef73f39742ee1680ed8ad15d7af14cfad44074761c9b778",
+              "geometry_policy_id": "inku.geometry-resolution-policy.v2",
               "hole_identities": [],
               "macro_seeds": [],
               "schema_id": "inku.typed-ddl-compiler-lock.v18",
-              "semantic_source_provenance_digest": "125e64876054faaa211e8afec510d3829971e662fb3f783c89237d7d21b68215",
+              "semantic_source_provenance_digest": "7d51c0116cfb066ee0a695833555a859b5c381ab4bfac1073a9723dc4a217b11",
               "state": "canonical_ready",
               "structured_semantic_occurrence_digest": "7db233d771078b79a2daa6fc17061c27f35ecde0f755c04a0f3e12fdb87fc97b",
               "visible_source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5"
             },
-            "compiler_lock_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+            "compiler_lock_digest": "bfc530bc651c5fa3cf85061ed70a999aad1324689452d2bf31d135957aeada7f",
             "compiler_options": {
               "composition_seed": "17",
               "error_policy": "omit_and_continue",
@@ -1122,7 +1122,7 @@
               "transform_instances": 0
             },
             "downstream_diagnostics": [],
-            "effective_stage15_digest": "8ff417371e0b8413b3f809b020f847e9dd7dac15933c5e7cbbe4621c1f212ca6",
+            "effective_stage15_digest": "f8fa28eb7056f9c09a1624372093fca01dfe9f38216772f3d369668e2d8728e4",
             "execution_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
             "instruction_origins": [
               {
@@ -1265,7 +1265,7 @@
           "document": {
             "language": "ja",
             "macro_locks": [],
-            "saijiki": "inku.saijiki.v4",
+            "saijiki": "inku.saijiki.v5",
             "source": "画面比883:1277。\n背景を黄で埋める。\n画面の横0.3、縦0.7の位置に、直径0.1の赤の塗りの円を1個置く。"
           },
           "event_sequence": "6",
@@ -1311,7 +1311,7 @@
             }
           ],
           "sequence": "2",
-          "snapshot_digest": "f14d0f5fea0b694109c32077324de3d7269460edcf55b55fc304a698c266b6e0",
+          "snapshot_digest": "da21aeb0514f0cf339089a804beff6c84dd7b281c18bd3229017a9e98d50d9ed",
           "variation_id": "image",
           "version": "1.0.0"
         }
@@ -1551,18 +1551,18 @@
               "definition_identities": [],
               "expanded_generated_provenance_digest": "3411eae23c028b7ebc3b00d3c03c96f43135980fc1180401db55df2427bec18b",
               "expanded_meaning_digest": "6a538b04e0b16427741f7bd50c749c85296d46f8f1176ab4ac50064205c99a2c",
-              "full_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
-              "geometry_policy_digest": "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d",
-              "geometry_policy_id": "inku.geometry-resolution-policy.v1",
+              "full_digest": "bfc530bc651c5fa3cf85061ed70a999aad1324689452d2bf31d135957aeada7f",
+              "geometry_policy_digest": "7c7c8972bdb7e8babef73f39742ee1680ed8ad15d7af14cfad44074761c9b778",
+              "geometry_policy_id": "inku.geometry-resolution-policy.v2",
               "hole_identities": [],
               "macro_seeds": [],
               "schema_id": "inku.typed-ddl-compiler-lock.v18",
-              "semantic_source_provenance_digest": "125e64876054faaa211e8afec510d3829971e662fb3f783c89237d7d21b68215",
+              "semantic_source_provenance_digest": "7d51c0116cfb066ee0a695833555a859b5c381ab4bfac1073a9723dc4a217b11",
               "state": "canonical_ready",
               "structured_semantic_occurrence_digest": "7db233d771078b79a2daa6fc17061c27f35ecde0f755c04a0f3e12fdb87fc97b",
               "visible_source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5"
             },
-            "compiler_lock_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+            "compiler_lock_digest": "bfc530bc651c5fa3cf85061ed70a999aad1324689452d2bf31d135957aeada7f",
             "compiler_options": {
               "composition_seed": "17",
               "error_policy": "omit_and_continue",
@@ -1739,7 +1739,7 @@
               "transform_instances": 0
             },
             "downstream_diagnostics": [],
-            "effective_stage15_digest": "8ff417371e0b8413b3f809b020f847e9dd7dac15933c5e7cbbe4621c1f212ca6",
+            "effective_stage15_digest": "f8fa28eb7056f9c09a1624372093fca01dfe9f38216772f3d369668e2d8728e4",
             "execution_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
             "instruction_origins": [
               {
@@ -1882,7 +1882,7 @@
           "document": {
             "language": "ja",
             "macro_locks": [],
-            "saijiki": "inku.saijiki.v4",
+            "saijiki": "inku.saijiki.v5",
             "source": "画面比883:1277。\n背景を黄で埋める。\n画面の横0.3、縦0.7の位置に、直径0.1の赤の塗りの円を1個置く。"
           },
           "event_sequence": "6",
@@ -1928,7 +1928,7 @@
             }
           ],
           "sequence": "2",
-          "snapshot_digest": "f14d0f5fea0b694109c32077324de3d7269460edcf55b55fc304a698c266b6e0",
+          "snapshot_digest": "da21aeb0514f0cf339089a804beff6c84dd7b281c18bd3229017a9e98d50d9ed",
           "variation_id": "image",
           "version": "1.0.0"
         }

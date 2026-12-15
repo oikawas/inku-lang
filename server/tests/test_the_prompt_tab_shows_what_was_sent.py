@@ -25,7 +25,7 @@ from inku_server.pipeline_product import record_system_prompt, system_prompts_vi
 
 client = TestClient(app)
 
-DDL = "中心に黒い円を置く。"
+DDL = "画面の横0.5、縦0.5の位置に、黒い円を置く。"
 
 
 @pytest.fixture

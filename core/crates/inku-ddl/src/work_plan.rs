@@ -1934,7 +1934,11 @@ pub fn print_work_plan_with_numbers(
     numeric: &[Option<NumericWriting>],
 ) -> String {
     let mut lines = Vec::new();
-    if let Some(ground) = &plan.ground {
+    if let Some(ground) = &plan.ground
+        && work_plan_vocabulary()
+            .term(WorkPlanSlot::Ground, ground)
+            .is_some()
+    {
         let text = surface(WorkPlanSlot::Ground, ground, language);
         lines.push(match language {
             ResolvedInstructionLanguage::Ja => format!("{text}。"),
@@ -1947,7 +1951,11 @@ pub fn print_work_plan_with_numbers(
             }
         });
     }
-    if let Some(background) = &plan.background {
+    if let Some(background) = &plan.background
+        && work_plan_vocabulary()
+            .term(WorkPlanSlot::Color, background)
+            .is_some()
+    {
         let color = surface(WorkPlanSlot::Color, background, language);
         lines.push(match language {
             ResolvedInstructionLanguage::Ja => format!("背景を{color}で埋める。"),
@@ -1979,6 +1987,20 @@ pub fn print_work_plan_with_numbers(
         let object = plugins
             .iter()
             .find(|plugin| plugin.object && plugin.answers_to(&layer.shape));
+        let vocab = work_plan_vocabulary();
+        if (object.is_none() && vocab.term(WorkPlanSlot::Shape, &layer.shape).is_none())
+            || vocab.term(WorkPlanSlot::Action, &layer.action).is_none()
+        {
+            continue;
+        }
+        let mut filtered = layer.clone();
+        filtered
+            .attributes
+            .retain(|slot, id| vocab.term(*slot, id).is_some());
+        filtered.proportion = filtered
+            .proportion
+            .filter(|id| vocab.term(WorkPlanSlot::Proportion, id).is_some());
+        let layer = &filtered;
         let sentence = match language {
             ResolvedInstructionLanguage::Ja => print_layer_ja(layer, range, written, object),
             ResolvedInstructionLanguage::En => print_layer_en(layer, range, written, object),

@@ -94,6 +94,8 @@ def save_migration(session, work, record):
     )
     connection.exec_driver_sql(
         "INSERT INTO saijiki_v5_placement VALUES (?,?,?,?,?,?)",
-        (work.user_id, work.id, hashlib.sha256((work.ddl or "").encode()).hexdigest(), "U",
-         json.dumps({"words": record["words"]}, ensure_ascii=False).encode(), int(record["consumed"])),
+        (work.user_id, work.id, hashlib.sha256((work.ddl or "").encode()).hexdigest(),
+         "U" if record["words"] else "N",
+         json.dumps({"words": record["words"], "legacy_redraw": record.get("legacy_redraw", False)},
+                    ensure_ascii=False).encode(), int(record["consumed"])),
     )

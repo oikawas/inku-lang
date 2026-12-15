@@ -160,12 +160,16 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
                            if name not in _OMITTED_WHEN_NULL or getattr(work, name) is not None}
                 if has_migrations:
                     info = connection.exec_driver_sql(
-                        "SELECT detail,consumed FROM saijiki_v5_placement WHERE owner_id=? AND history_id=? AND kind='U'",
+                        "SELECT detail,consumed FROM saijiki_v5_placement WHERE owner_id=? AND history_id=?",
                         (work.user_id, work.id),
                     ).first()
                     if info:
-                        history["migration_placement"] = {"words": json.loads(info.detail)["words"],
-                                                          "consumed": bool(info.consumed)}
+                        detail = json.loads(info.detail)
+                        if detail.get("words") or detail.get("legacy_redraw"):
+                            history["migration_placement"] = {
+                                "words": detail["words"], "consumed": bool(info.consumed),
+                                **({"legacy_redraw": True} if detail.get("legacy_redraw") else {}),
+                            }
                 write("history", history)
                 annotations.append({"history_id": work.id, "note": work.note, "for_revision": work.for_revision})
                 if (record := export_refinement(work, linked.get(work.id), bodies_by_link[(work.user_id, work.id)])) is not None:

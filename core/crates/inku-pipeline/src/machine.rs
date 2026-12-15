@@ -3,7 +3,7 @@
 mod description;
 mod image;
 pub(crate) mod placer;
-mod plan_places;
+pub(crate) mod plan_places;
 mod written;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -4539,7 +4539,8 @@ impl PipelineSnapshot {
                     && self.action.as_ref().is_some_and(|a| {
                         a.payload["prompt"]["prompt_id"] != "inku.typed-stage1-work-plan-prompt.v1"
                     })
-                    && plan_places::repair(plan, &response, &self.config, &plugins)
+                    && let issues = plan_places::repair(plan, &response, &self.config, &plugins)
+                    && !issues.is_empty()
                 {
                     let attempt = self
                         .action
@@ -4553,11 +4554,21 @@ impl PipelineSnapshot {
                         .next_budgeted_attempt(attempt, total)
                     {
                         let text = description.ok_or(ProtocolError::InternalInvariant)?;
-                        let mut prompt = self.stage1_prompt(&text)?;
-                        prompt.message.push_str(if self.config.language.as_str()=="ja"{"\nplace・orientation の種類と数を直してください。不明な数は空配列にします。"}else{"\nCorrect place and orientation kinds and numbers. Use [] for unknown numbers."});
-                        let prompt = crate::prompts::finish_prompt(prompt)
-                            .map_err(|_| ProtocolError::InvalidPolicy)?;
+                        let prompt = crate::prompts::with_stage1_place_feedback(
+                            self.stage1_prompt(&text)?,
+                            &issues,
+                        )
+                        .map_err(|_| ProtocolError::InvalidPolicy)?;
                         self.reissue_stage1(prompt, text, total, next, events)?;
+                        self.event(
+                            events,
+                            "retry_scheduled",
+                            json!({
+                                "identity":self.action.as_ref().unwrap().identity,
+                                "failure":ProviderFailure::SemanticViolation,
+                                "detail":"invalid_plan_place","issues":issues
+                            }),
+                        )?;
                         return Ok(());
                     }
                     generated.normalized_ddl = inku_ddl::work_plan::print_work_plan_with_plugins(

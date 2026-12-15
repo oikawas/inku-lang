@@ -3046,6 +3046,19 @@ fn numeric_joints_keep_their_partner_on_a_wide_canvas() {
             record["placements"][0]["numbers"]
         );
         assert!(!source.contains("previous shape"));
+        let mut req = json!({"config":done.config,"source":source,"placement_record":record,"seed":"23","work_id":"layout","mode":"principled"});
+        req["placement_record"]["placements"][0]["by"] = json!("composition");
+        assert_eq!(
+            m7_layout(&req)["reason"],
+            "no_eligible_placement",
+            "{source}"
+        );
+        req["source"] = json!(source.replacen("horizontal 0.5,", "horizontal 0.4,", 1));
+        let flags = String::from_utf8(crate::placement::placement_states_json(
+            req.to_string().as_bytes(),
+        ))
+        .unwrap();
+        assert!(flags.contains("reference_moved"), "{source} {flags}");
     }
 }
 
@@ -3334,6 +3347,241 @@ pub(crate) fn event<'a>(output: &'a StepOutput, tag: &str) -> Option<&'a serde_j
         .iter()
         .find(|event| event.tag == tag)
         .map(|event| &event.payload)
+}
+
+#[test]
+fn m7_object_angle() {
+    let mut c = config();
+    c.definitions=vec![inku_ddl::MacroDefinition::from_json(&json!({"schema":"inku.macro-definition.v2","namespace":"Trial","id":"Boat","names":{"ja":["舟"],"en":["boat"]},"kind":"object","aspect":"2:1","counter":"general","version":"1.0.0","parameters":{},"components":{},"body":[]}).to_string()).unwrap()];
+    let source = r#"Place 2 {boat} with orientation "tilted" (rotated 30 degrees)."#;
+    let doc = crate::recompose::document(source, c.language, &c.definitions).unwrap();
+    let p = &inku_ddl::placement_record::written(&doc)[0];
+    assert!(
+        inku_ddl::work_plan::work_plan_capabilities().placement_kinds["object"]
+            .iter()
+            .any(|k| k == "angle")
+    );
+    assert_eq!(
+        crate::machine::placer::allowed_placement_kinds(
+            source,
+            p.span.start_byte,
+            &c,
+            &mut Default::default()
+        ),
+        ["angle"]
+    );
+}
+
+#[test]
+fn m7_retry_keeps_json_and_raw_layer_index() {
+    let start = laws_start(None);
+    let mut plan = composed_plan_response();
+    plan["layers"][1]["place"] = json!({"kind":"point","words":"high","numbers":["9","1"]});
+    plan["layers"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, json!({"shape":"unknown"}));
+    let retry = plan_answer_with(&start, &plan);
+    let prompt = &retry.snapshot.action.as_ref().unwrap().payload["prompt"];
+    let parsed: crate::prompts::LlmPrompt = serde_json::from_value(prompt.clone()).unwrap();
+    let schema = serde_json::to_string(&parsed.response_schema).unwrap();
+    assert_eq!(
+        crate::prompts::hash_prompt(parsed, &schema).prompt_digest,
+        prompt["prompt_digest"]
+    );
+    assert_ne!(
+        prompt["prompt_digest"],
+        start.action.as_ref().unwrap().payload["prompt"]["prompt_digest"]
+    );
+    let body: serde_json::Value =
+        serde_json::from_str(prompt["message"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        body["place_feedback"],
+        json!([{"layer":2,"field":"place","reason":"invalid_numbers"}])
+    );
+    assert_eq!(
+        stage1_system(&retry.snapshot)
+            .matches("# response_schema")
+            .count(),
+        1
+    );
+    assert_eq!(
+        event(&retry, "retry_scheduled").unwrap()["issues"],
+        body["place_feedback"]
+    );
+}
+
+#[test]
+fn m7_record_controls_the_movable_layers() {
+    let done = plan_answer(&laws_start(None)).snapshot;
+    let mut req = json!({"config":done.config,"source":committed_source(&done),"placement_record":done.placement_record,"seed":"23","work_id":"layout","mode":"principled"});
+    req["laws_layers"] = json!({"schema":"inku.laws-layers.v1","layers":[{"kind":"laws","laws":["B1"],"sentences":[ddl_lines(&committed_source(&done))[3]]}]});
+    assert_eq!(m7_layout(&req)["outcome"], "recomposed");
+    for by in ["law", "author", "placer", "composition"] {
+        req["placement_record"]["placements"][1]["by"] = json!(by);
+        if by == "composition" {
+            req["placement_record"]["placements"][1]["numbers"] = json!(["0", "1", "0", "1"]);
+        }
+        let result = m7_layout(&req);
+        assert_eq!(result["reason"], "no_other_answer", "{by} {result}");
+    }
+    req["placement_record"] = json!(null);
+    assert_eq!(m7_layout(&req)["reason"], "missing_placement_record");
+    req["laws_layers"] = json!(null);
+    req["mode"] = json!("chance");
+    for place in [
+        "the bottom (horizontal 0 to 1, vertical 2/3 to 1)",
+        "the range horizontal 0 to 1, vertical 2/3 to 1",
+    ] {
+        req["source"] = json!(format!("Place one red circle at {place}."));
+        let result = m7_layout(&req);
+        assert_eq!(result["outcome"], "recomposed", "{place} {result}");
+    }
+    req["source"] = json!(
+        "Place one red circle at the bottom (horizontal 0 to 1, vertical 2/3 to 1).\nPlace one blue square at \"high\" (horizontal 0.5, vertical 0.2)."
+    );
+    assert_ne!(m7_layout(&req)["reason"], "missing_placement_record");
+}
+
+#[test]
+fn m7_card_keeps_words() {
+    let mut plan = composed_plan_response();
+    plan["layers"][1]["place"] = json!({"kind":"point","words":"above","numbers":["0.4","0.25"]});
+    let asked = plan_answer_with(&laws_start(Some(LawsConfig {})), &plan).snapshot;
+    let result = laws_answer(
+        &asked,
+        &json!({"main_law":"C4","description_counts":[],"laws":{"C4":{"layer":1,"repeats":3,"sequence":["echo"],"path":"row"},"B15":{"layers":[2]}},"reason":"“A red circle” leads the picture."}),
+    );
+    let events = serde_json::to_string(&result.events).unwrap();
+    assert!(events.contains("card_kept_words"), "{events}");
+    assert!(committed_source(&result.snapshot).contains("\"above\""));
+}
+
+#[test]
+fn m7_color_copy_tracks_top_partner_and_rejects_missing_partner() {
+    let mut state = plan_answer_with(
+        &colors_start(UNCOLORED_DESCRIPTION, None),
+        &green_field_plan_response(),
+    )
+    .snapshot;
+    let printed = &mut state.colors.as_mut().unwrap().printed;
+    printed.plan.layers[1].place.as_mut().unwrap().partner = Some(0);
+    let mut copy = printed.clone();
+    copy.plan.layers.swap(0, 1);
+    copy.plan.layers.push(copy.plan.layers[1].clone());
+    copy.numeric.push(None);
+    let mut print = crate::colors::ColorsPrint {
+        printed: copy,
+        from: vec![1, 0, 2, 0],
+        under: [1].into(),
+        changed: Default::default(),
+    };
+    crate::machine::plan_places::remap_partners(&mut print).unwrap();
+    assert_eq!(
+        print.printed.plan.layers[0].place.as_ref().unwrap().partner,
+        Some(3)
+    );
+    printed.plan.layers[1].place.as_mut().unwrap().partner = Some(99);
+    let mut doc = state.colors.as_ref().unwrap().document.clone();
+    print.printed.plan.layers[1]
+        .attributes
+        .insert(inku_ddl::work_plan::WorkPlanSlot::Color, "black".into());
+    doc.source = print.printed.source(state.config.language, &[]);
+    let mut saved = state.clone();
+    crate::machine::plan_places::remember(
+        &mut saved,
+        &doc,
+        &print.printed.plan,
+        Some(&print.printed),
+    );
+    let entries = &saved.placement_record.unwrap()["placements"];
+    assert_eq!(
+        entries[0]["refs"][0]["sentence"], entries[3]["sentence"],
+        "{entries}"
+    );
+    assert_ne!(entries[1]["sentence"], entries[3]["sentence"]);
+    state.seal().unwrap();
+    let result = colors_answer(&state, &vivid_blue());
+    assert_eq!(
+        event(&result, "colors_fallback").unwrap()["failure"],
+        "joint_partner"
+    );
+}
+
+#[test]
+fn m7_scene_is_not_a_layout_layer() {
+    let done = plan_answer(&laws_start(None)).snapshot;
+    let mut c = done.config.clone();
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../inku-ddl/tests/fixtures/nature-leaves-2.1-v1.json"
+    ))
+    .unwrap();
+    c.definitions = fixture["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            inku_ddl::MacroDefinition::from_json(
+                &inku_ddl::migrate_macro_definition_from_saijiki_v1(&e["definition"])
+                    .unwrap()
+                    .definition
+                    .to_string(),
+            )
+            .unwrap()
+        })
+        .collect();
+    let source = committed_source(&done).replace("Paper.", "Paper.\n{fallen leaves}.");
+    assert!(source.contains("{fallen leaves}"));
+    let req = json!({"config":c,"source":source,"placement_record":done.placement_record,"seed":"23","work_id":"layout","mode":"principled"});
+    let result = m7_layout(&req);
+    assert_eq!(result["outcome"], "recomposed", "{result}");
+    assert!(
+        result["source"]
+            .as_str()
+            .unwrap()
+            .contains("{fallen leaves}.")
+    );
+}
+
+fn m7_layout(req: &serde_json::Value) -> serde_json::Value {
+    serde_json::from_slice(&crate::recompose::recompose_json(
+        req.to_string().as_bytes(),
+    ))
+    .unwrap()
+}
+
+#[test]
+fn m7_a_single_fill_can_keep_its_range_and_be_drawn() {
+    let mut plan = composed_plan_response();
+    plan["layers"].as_array_mut().unwrap().truncate(1);
+    let done = plan_answer_with(&laws_start(None), &plan).snapshot;
+    for (mode, reason) in [("chance", "same_ranges"), ("principled", "no_other_answer")] {
+        let result = m7_layout(
+            &json!({"config":done.config,"source":committed_source(&done),"placement_record":done.placement_record,"seed":"23","work_id":"fill","mode":mode}),
+        );
+        assert_eq!(result["reason"], reason, "{result}");
+    }
+}
+
+#[test]
+fn m7_points_and_segments_keep_the_selected_region() {
+    for kind in ["point", "segment"] {
+        let mut plan = composed_plan_response();
+        if kind == "segment" {
+            plan["layers"][1] =
+                plan_layer("draw", "free_line", 1, "unspecified", "unspecified", "red");
+        }
+        plan["layers"][1]["place"] = json!({"kind":kind,"words":"above","numbers":[]});
+        let done = plan_answer_with(&laws_start(None), &plan).snapshot;
+        let record = done.placement_record.as_ref().unwrap();
+        let key = &record["placements"][1]["region"];
+        assert!(key.is_string(), "{record}");
+        let result = m7_layout(
+            &json!({"config":done.config,"source":committed_source(&done),"placement_record":record,"seed":"23","work_id":"layout","mode":"principled"}),
+        );
+        assert_eq!(result["moves"][0]["from_key"], *key, "{result}");
+        assert_ne!(result["moves"][0]["to_key"], *key);
+    }
 }
 
 #[test]

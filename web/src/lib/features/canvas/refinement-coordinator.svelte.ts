@@ -67,6 +67,8 @@ export type RefinementCoordinatorDeps = {
 	resetTargetScopedState: (options?: { preserveVariationCandidates?: boolean; }) => void;
 };
 
+class LayoutNotDrawn extends Error {}
+
 export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 	const { apiFetch, apiError, work, session: refinementSession } = deps;
 	let targetIdentityVersion = 0;
@@ -159,7 +161,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				...renderSettingsPayload('compose', refinementRenderOverrides(deps.render.layoutWild())),
 				...(deps.lineageParentId() ? { lineage_parent_node_id: deps.lineageParentId() } : {}),
 		}, mode, signal, apiFetch, work.pipelineCompatibilityError);
-		if (layoutNotDrawn(data.recomposition)) throw new Error(t().recomposeReason(data.recomposition?.reason));
+		if (layoutNotDrawn(data.recomposition)) throw new LayoutNotDrawn(t().recomposeReason(data.recomposition?.reason));
 		const layout = layoutCandidateResult(data, baseDdl, compositionSeed, mode);
 		return { id: `comp-${compositionSeed}`, kind: 'layout', label, selected: false, result: { ...composeCandidateResult(target.thinking, layout), lineage_parent_node_id: deps.lineageParentId(), derivation_kind: deps.lineageParentId() ? 'layout_change' : null, derivation_metadata: layout.derivation_metadata } };
 	}
@@ -532,11 +534,15 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				renderColor: renderColorCatalogCandidate
 			});
 			refinementSession.setPlans(abortController, plans.map((plan) => plan.label));
+			const skipped: string[] = [];
 			const candidates = await runRefinementFanout(plans.map((plan) => plan.run), deps.render.fanoutLimit(), {
+				canSkip: (error) => error instanceof LayoutNotDrawn,
+				onSkipped: (index, error) => { if (error instanceof LayoutNotDrawn) skipped[index] = `${plans[index].label} ${error.message}`; },
 				onStart: (index) => refinementSession.seatSlot(abortController, index, 'running'),
 				onDone: (index) => { refinementSession.finishSlot(abortController, index); },
 			});
-			refinementSession.commitCandidates(abortController, candidates);
+			if (candidates.length) refinementSession.commitCandidates(abortController, candidates);
+			if (skipped.length && refinementSession.isActive(abortController) && !abortController.signal.aborted) refinementSession.setStatus(skipped.filter(Boolean).join('\n'));
 			for (const candidate of candidates) {
 				refinementSession.addTokens(abortController, work.paintTokensIn(candidate.result), work.paintTokensOut(candidate.result));
 			}

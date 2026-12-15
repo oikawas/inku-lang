@@ -2061,7 +2061,12 @@ pub fn derive_work_plan_capabilities() -> WorkPlanCapabilities {
             ),
             (
                 "object".into(),
-                vec!["point".into(), "range".into(), "segment".into()],
+                vec![
+                    "point".into(),
+                    "range".into(),
+                    "segment".into(),
+                    "angle".into(),
+                ],
             ),
             ("scene".into(), vec![]),
         ]),

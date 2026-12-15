@@ -833,7 +833,7 @@ export const en: LangPack = {
 	tooltipInputLang: 'Text input language detection',
 	tooltipInputModel: "Select the drawing model",
 	tooltipInputSketch: 'Before the writing, the AI puts the scene of the description into prose. The prose appears in the description panel for reading. Choosing In words turns it on; it never stops to ask.',
-	tooltipInputRoute: 'In words: the AI writes the instructions itself and corrects them once beside the drawing. With a plan: the AI fills the fields of a fixed plan, and the program writes the instructions from it; the composition, laws and colors always follow. In words by default. When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints.',
+	tooltipInputRoute: 'In words: the AI writes the instructions itself and corrects them once beside the drawing. With a plan: the AI fills the fields of a fixed plan, and the program writes the instructions from it; the composition, laws and colors always follow. When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. In words is the default.',
 	tooltipInputComposition: 'Decides a composition and laws, fits the picture to them, and chooses its colors last. The colors cannot be left out alone. In words decides the composition and laws before the writing and measures the writing against them; With a plan always passes all three.',
 	wildButton: 'Lift the stroke limit',
 	tooltipInputCanvas: 'Choose the canvas aspect ratio (square, wide, tall, and so on).',

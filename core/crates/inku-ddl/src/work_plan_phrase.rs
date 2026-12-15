@@ -11,6 +11,8 @@ pub struct PlanPhrase {
     pub core_name: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub solved: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub law: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

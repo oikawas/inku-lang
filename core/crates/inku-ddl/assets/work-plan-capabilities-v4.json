@@ -8,7 +8,8 @@
     "object": [
       "point",
       "range",
-      "segment"
+      "segment",
+      "angle"
     ],
     "scene": [],
     "shape": [

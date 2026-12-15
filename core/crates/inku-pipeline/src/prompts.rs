@@ -927,6 +927,20 @@ pub fn build_stage1_prompt_for_run(
     Ok(prompt)
 }
 
+pub(crate) fn with_stage1_place_feedback(
+    mut prompt: LlmPrompt,
+    issues: &[Value],
+) -> Result<LlmPrompt, PromptError> {
+    prompt.message = with_message_field(&prompt.message, "place_feedback", &json!(issues))?;
+    prompt.system.push_str(match prompt.instruction_language {
+        ResolvedInstructionLanguage::Ja => "\n\nplace_feedback が示す層（0から数える）の place・orientation を直す。数が不明なら空配列にする。",
+        ResolvedInstructionLanguage::En => "\n\nCorrect place and orientation on the zero-based layers in place_feedback. Use [] for unknown numbers.",
+    });
+    let schema =
+        serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;
+    Ok(hash_prompt(prompt, &schema))
+}
+
 /// Add one rejected, uncommitted candidate and the compiler's bounded diagnostics.
 pub(crate) fn with_stage1_compiler_feedback(
     mut prompt: LlmPrompt,
@@ -1227,7 +1241,7 @@ const STAGE1_WORK_PLAN_JA: &str = r#"あなたは inku の作品計画者であ�
 5. 画材は、痕の質に合わせて層ごとに選ぶ。軽く繊細な痕には細い画材や細さ、重く強い痕には太い画材を選ぶ。主ははっきり見える濃さと太さにし、薄い・細い痕は主を支える層に使う。
 6. 複数の痕は、並べる・散らす・敷き詰める・埋めるで配置する。置く・引くは一か所に置く動作で、複数にすると一か所の束になる。埋めるは範囲の中を痕の反復で満たし、範囲からはみ出した部分は切り取られる。痕の大きさは記述に合わせる。
 7. 揺らぎは、記述が揺れ・波・震え・流れを言う層にだけ選ぶ。それ以外の層は揺らぎなし（still）にして、形の幾何をそのまま見せる。同じ形の同一の繰り返しは、秩序の表現として正しい。
-8. 記述に場所がある層だけplaceに言葉と数を書く。点は横・縦、範囲は左・右・上・下、列や線の向きは始点と終点の横・縦の順で0から1の半角の小数を書く。線以外の向きはorientationに言葉と回転の度を書く。数字を決められないときだけnumbersを空の配列にする。自由な欄は省く。
+8. 記述に場所がある層だけplaceに言葉と数を書く。点は横・縦、範囲は左・右・上・下、列や線の向きは始点と終点の横・縦の順で0から1の半角の小数を書く。どの隅か言わない隅は、四隅の一つを選び、その範囲の数を書く。線以外の向きはorientationに言葉と回転の度を書く。数字を決められないときだけnumbersを空の配列にする。自由な欄は省く。
 9. 背景は画面の地色、groundは紙などの支持体である。どちらも任意で、描く対象の代わりにしない。背景を暗くするなら、痕の色がそれと見分けられるようにする。
 10. 感情・物語・題材名・説明は出力しない。
 
@@ -1248,7 +1262,7 @@ const STAGE1_WORK_PLAN_EN: &str = r#"You are inku's work planner. Read the autho
 5. Choose the tool for each layer to fit the quality of its marks. Thin tools or thinness for light, delicate marks and thick tools for heavy, strong ones. Give the main presence a handling and thickness that are clearly seen; use faint or thin marks for the layers that support it.
 6. Arrange multiple marks with line up, scatter, tile, or fill. Place and draw put marks at one spot, where several form a bundle. Fill repeats marks inside the region and clips what crosses its edge; size the marks to the description.
 7. Choose fluctuation only for a layer whose description speaks of swaying, waves, trembling, or flow. Leave every other layer still so its geometry shows as it is. An identical repetition of the same shape is a correct expression of order.
-8. Only where the description gives a place, supply words and numbers in place. Use decimal digits from 0 to 1 for point (x,y), range (left,right,top,bottom), or segment (start x,y then end x,y, including line or row direction alone). For non-lines use orientation with words and degrees. Leave numbers empty only if unknown. Omit unconstrained fields.
+8. Only where the description gives a place, supply words and numbers in place. Use decimal digits from 0 to 1 for point (x,y), range (left,right,top,bottom), or segment (start x,y then end x,y, including line or row direction alone). If the description says corner without specifying which one, choose one of the four corners and give its range in numbers. For non-lines use orientation with words and degrees. Leave numbers empty only if unknown. Omit unconstrained fields.
 9. Background is the canvas color and ground is the support such as paper. Both are optional and never replace a drawn subject. With a dark background, keep mark colors distinguishable from it.
 10. Output no emotions, narrative, subject names, or explanations.
 

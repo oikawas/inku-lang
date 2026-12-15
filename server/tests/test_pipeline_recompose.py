@@ -120,6 +120,8 @@ def test_phrase_without_an_eligible_placement_stops_before_start(monkeypatch, re
 
 def test_unchanged_errors_and_older_bindings_keep_the_saved_ddl(monkeypatch):
     replies = [
+        ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "same_ranges"}, "same_ranges"),
+        ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "no_other_answer"}, "no_other_answer"),
         ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "nothing_to_move"}, "nothing_to_move"),
         ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "unsolved"}, "unsolved"),
         ({"error": "internal_invariant"}, "internal_invariant"),

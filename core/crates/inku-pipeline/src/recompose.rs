@@ -1,4 +1,6 @@
-//! Another composition read from the visible instructions alone (draw-system05,
+//! Another composition uses the placement record for phrase-based works.
+//! Scene words stay in the document but do not occupy plan layers. The legacy
+//! route below reads the visible instructions alone (draw-system05,
 //! the author's decisions of 2026-10-04).
 //!
 //! A work's composition is written into its instructions as numeric ranges

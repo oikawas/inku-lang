@@ -70,7 +70,12 @@ pub(crate) fn in_region(
     }
 }
 
-fn current(p: &WrittenPlacement) -> Option<usize> {
+fn current(p: &WrittenPlacement, entry: &Value) -> Option<usize> {
+    if let Some(key) = entry["region"].as_str()
+        && let Some(i) = composition::region_index(key)
+    {
+        return Some(i);
+    }
     if p.kind != "range" {
         return None;
     }
@@ -93,15 +98,12 @@ pub(super) fn route(
         .iter()
         .any(|r| r["by"] == "composition")
     {
-        return Some(choose(req, limits, &doc, set).map_or(
-            (
-                Recomposition::Unchanged {
-                    reason: "no_eligible_placement",
-                },
-                None,
-            ),
-            |(result, record)| (result, Some(record)),
-        ));
+        return Some(choose(req, limits, &doc, set).unwrap_or((
+            Recomposition::Unchanged {
+                reason: "unsupported_sentence",
+            },
+            None,
+        )));
     }
     if !set.phrases.iter().any(|p| p.quotes.is_some()) {
         return None;
@@ -110,9 +112,10 @@ pub(super) fn route(
     if set.phrases.iter().any(|p| {
         p.quotes.is_none()
             && p.kind == "range"
-            && names
-                .iter()
-                .any(|n| p.words == n.words_ja || p.words == n.words_en)
+            && names.iter().any(|n| {
+                p.words == n.words_ja
+                    || p.words.strip_prefix("the ").unwrap_or(&p.words) == n.words_en
+            })
     }) {
         return None;
     }
@@ -129,18 +132,14 @@ fn choose(
     limits: MacroExpansionLimits,
     doc: &NormalizedDdlDocument,
     mut set: PlacementRecord,
-) -> Option<(Recomposition, Value)> {
+) -> Option<(Recomposition, Option<Value>)> {
+    let unchanged = |reason| Some((Recomposition::Unchanged { reason }, None));
     let lang = doc.language();
     let defs = &req.config.definitions;
     let compilation = canonical(doc.source(), lang, defs, limits)?;
     let ast = &compilation.semantic_document.as_ref()?.ast;
     let clauses = inku_ddl::parse_clause_stream(doc).ok()?;
     let entries = set.record["placements"].as_array()?;
-    let pins = req
-        .laws_layers
-        .as_ref()
-        .map(|r| applying(r, doc.source()))
-        .unwrap_or_default();
     let mut partners = std::collections::BTreeSet::new();
     for reference in entries
         .iter()
@@ -170,7 +169,20 @@ fn choose(
     let mut candidates = BTreeMap::new();
     let mut pinned = BTreeMap::new();
     let mut previous = Vec::new();
-    for (i, instruction) in ast.instructions.iter().enumerate() {
+    for instruction in &ast.instructions {
+        let entity = &instruction.entity;
+        if matches!(&entity.head, SemanticHead::MacroInvocation(head) if head.object_aspect.is_none())
+        {
+            if entity.numeric_range.is_some()
+                || entity.numeric_position.is_some()
+                || entity.numeric_segment.is_some()
+                || instruction.position.is_some()
+            {
+                return None;
+            }
+            continue;
+        }
+        let i = layers.len();
         let layer = pinned_layer(instruction)?;
         let at = instruction.entity.head.source().span.start_byte;
         let c = clauses
@@ -186,15 +198,12 @@ fn choose(
             let r = &entries[k];
             (r["by"] == "composition"
                 && !partners.contains(&c)
-                && r["refs"].as_array().is_none_or(Vec::is_empty)
-                && !pins
-                    .iter()
-                    .any(|(_, spans)| spans.iter().any(|s| s.contains(&at))))
+                && r["refs"].as_array().is_none_or(Vec::is_empty))
             .then_some((j, k))
         });
         if let Some((j, k)) = movable {
             candidates.insert(i, (j, k));
-            previous.push(current(&set.phrases[j]));
+            previous.push(current(&set.phrases[j], &entries[k]));
         } else {
             pinned.insert(i, vec![pinned_box(instruction, &layer)?]);
             previous.push(Some(pinned_answer()));
@@ -202,7 +211,7 @@ fn choose(
         layers.push(layer);
     }
     if candidates.is_empty() {
-        return None;
+        return unchanged("no_eligible_placement");
     }
     let mut reading = default_reading(&layers);
     reading.pinned = pinned;
@@ -233,7 +242,7 @@ fn choose(
                 match k {
                     OtherAnswer::Near => "near",
                     OtherAnswer::Next => "next",
-                    OtherAnswer::None => return None,
+                    OtherAnswer::None => return unchanged("no_other_answer"),
                 },
             )
         }
@@ -279,13 +288,15 @@ fn choose(
         entry["region"] = Value::String(region_key(index).into());
     }
     if moves.is_empty() {
-        return None;
+        return unchanged("same_ranges");
     }
-    canonical(&source, lang, defs, limits)?;
+    if canonical(&source, lang, defs, limits).is_none() {
+        return unchanged("not_canonical_after");
+    }
     let after =
         PlacementRecord::resolve(&document(&source, lang, defs)?, Some(&set.record), None).phrases;
     if after.len() != set.phrases.len() {
-        return None;
+        return unchanged("not_canonical_after");
     }
     for (m, p) in set.matches.iter().zip(after) {
         if m.state == "placed"
@@ -306,7 +317,7 @@ fn choose(
             before.state == "placed" && (now.state != "placed" || before.index != now.index)
         })
     {
-        return None;
+        return unchanged("not_canonical_after");
     }
     moves.reverse();
     Some((
@@ -315,6 +326,6 @@ fn choose(
             moves,
             answer: kind,
         },
-        set.record,
+        Some(set.record),
     ))
 }

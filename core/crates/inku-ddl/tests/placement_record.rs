@@ -136,6 +136,31 @@ fn readable_edits_keep_the_previous_coordinates() {
 }
 
 #[test]
+fn m7_empty_words_bind_by_sentence_then_unique_coordinates_and_survive_completion() {
+    let source = "Place one red circle at horizontal 0.5, vertical 0.5.";
+    let p = &written_with_numbers(&doc(source))[0];
+    let old:CompletionRangeRecord=serde_json::from_value(json!({"schema":"inku.completion-ranges.v1","ranges":[{"words":"bottom","horizontal":["0","1"],"vertical":["2/3","1"],"sentence":"other"}]})).unwrap();
+    for by in ["law", "composition"] {
+        let row = json!({"by":by,"words":"","kind":p.kind,"sentence":p.sentence,"numbers":p.numbers,"refs":[{"sentence":"partner","numbers":["0","1"]}]});
+        let r = json!({"schema":SCHEMA,"placements":[row]});
+        assert_eq!(state(source, &r), "placed");
+        assert_eq!(state(&source.replace("0.5", "0.4"), &r), "numbers_changed");
+        let other = source.replace("red", "blue");
+        assert_eq!(state(&other, &r), "placed");
+        assert_eq!(state(&format!("{other}\n{other}"), &r), "unrecorded");
+        let duplicate = json!({"schema":SCHEMA,"placements":[row,row]});
+        assert_eq!(state(&other, &duplicate), "unrecorded");
+        let mut saved = Some(r.clone());
+        for ranges in [Some(&old), None, Some(&old)] {
+            update_completions(&mut saved, ranges, None);
+            assert_eq!(saved.as_ref().unwrap()["placements"][0], row);
+            assert_eq!(state(source, saved.as_ref().unwrap()), "placed");
+        }
+    }
+}
+
+#[test]
+
 fn wordless_records_neither_match_nor_expire() {
     let source = "「月」（横0、縦1）に、赤い円を1個置く。";
     for by in ["law", "composition"] {

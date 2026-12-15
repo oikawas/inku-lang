@@ -9,7 +9,7 @@ use inku_ddl::{
 use serde_json::Value;
 
 /// A plan's provenance follows the printed layer, including any color copies.
-pub(super) fn remember(
+pub(crate) fn remember(
     state: &mut PipelineSnapshot,
     document: &VisibleDocument,
     plan: &WorkPlan,
@@ -66,6 +66,9 @@ pub(super) fn remember(
                 row["goal"] = json!(p.numbers);
             }
         } else if let Some(q) = phrase {
+            if let Some(region) = &q.region {
+                row["region"] = json!(region);
+            }
             if q.core_name {
                 row["words_by"] = json!("core");
             }
@@ -100,16 +103,36 @@ pub(super) fn repair(
     response: &str,
     c: &PipelineConfig,
     plugins: &[WorkPlanPlugin],
-) -> bool {
+) -> Vec<Value> {
     let Ok(raw) = serde_json::from_str::<Value>(response) else {
-        return false;
+        return vec![];
     };
-    let mut bad = false;
-    for (i, layer) in plan.layers.iter_mut().enumerate() {
-        let input = &raw["layers"][i];
+    let mut issues = Vec::new();
+    let Some(rows) = raw["layers"].as_array() else {
+        return issues;
+    };
+    let dropped = if rows.len() == plan.layers.len() {
+        Vec::new()
+    } else {
+        inku_ddl::work_plan::normalize_work_plan_with_plugins(&raw, plugins)
+            .1
+            .into_iter()
+            .filter(|d| d.reason == "layer_without_known_shape")
+            .filter_map(|d| d.layer)
+            .collect()
+    };
+    for ((i, input), layer) in rows
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !dropped.contains(i))
+        .zip(&mut plan.layers)
+    {
+        let mut reject = |field: &str, reason: &str| {
+            issues.push(json!({"layer":i,"field":field,"reason":reason}))
+        };
         for slot in [Slot::Position, Slot::Angle, Slot::LineUpDirection] {
             if layer.attributes.remove(&slot).is_some() || input.get(slot.field()).is_some() {
-                bad = true
+                reject(slot.field(), "legacy_field");
             }
         }
         let line = matches!(layer.shape.as_str(), "line" | "free_line");
@@ -126,16 +149,27 @@ pub(super) fn repair(
             ("orientation", &mut layer.orientation),
         ] {
             let Some(v) = p.as_mut() else {
-                bad |= input.get(key).is_some();
+                if input.get(key).is_some() {
+                    reject(key, "malformed");
+                }
                 continue;
             };
-            if ["solved", "partner", "law", "core_name", "issue", "joint"]
-                .iter()
-                .any(|k| input[key].get(*k).is_some())
+            if [
+                "region",
+                "solved",
+                "partner",
+                "law",
+                "core_name",
+                "issue",
+                "joint",
+            ]
+            .iter()
+            .any(|k| input[key].get(*k).is_some())
             {
-                bad = true
+                reject(key, "reserved_field");
             }
             v.solved = false;
+            v.region = None;
             v.partner = None;
             v.law = false;
             v.joint = None;
@@ -146,7 +180,7 @@ pub(super) fn repair(
                 || (key == "orientation" && !permitted.iter().any(|k| k == "angle"))
             {
                 *p = None;
-                bad = true;
+                reject(key, "invalid_words_or_orientation");
                 continue;
             }
             if key == "orientation" && v.kind != "angle"
@@ -159,11 +193,11 @@ pub(super) fn repair(
                 }
                 .into();
                 v.numbers.clear();
-                bad = true;
+                reject(key, "invalid_kind");
             }
             if !v.valid(c.language) {
                 v.numbers.clear();
-                bad = true;
+                reject(key, "invalid_numbers");
             }
         }
         if layer.place.is_none() && layer.orientation.is_none() {
@@ -197,7 +231,14 @@ pub(super) fn repair(
                 if let Some(v) = p
                     && !allowed.contains(&v.kind.as_str())
                 {
-                    bad = true;
+                    reject(
+                        if phrase.kind == "angle" {
+                            "orientation"
+                        } else {
+                            "place"
+                        },
+                        "unsupported_kind",
+                    );
                     v.numbers.clear();
                     if let Some(&kind) = allowed.iter().find(|&&k| k != "path") {
                         v.kind = kind.to_owned()
@@ -208,7 +249,7 @@ pub(super) fn repair(
             }
         }
     }
-    bad
+    issues
 }
 
 pub(super) fn pin(
@@ -319,7 +360,7 @@ pub(super) fn joint_words(
 
 /// Color copies precede their original. A joint points at the surviving top
 /// layer, while each copy keeps its own wording and numeric position.
-pub(super) fn remap_partners(print: &mut colors::ColorsPrint) -> Option<()> {
+pub(crate) fn remap_partners(print: &mut colors::ColorsPrint) -> Option<()> {
     let plan = &mut print.printed;
     for (i, layer) in plan.plan.layers.iter_mut().enumerate() {
         let Some(p) = &mut layer.place else { continue };
@@ -377,6 +418,7 @@ pub(super) fn place(plan: &mut WorkPlan, jointed: &composition::Jointed, lang: L
         if let Some(n) = in_region(&p.kind, index, &[], layer.action == "line_up") {
             p.numbers = n;
             p.solved = true;
+            p.region = Some(crate::composition::region_key(index).to_owned());
         }
         if let Some(angle) = angle
             && let Some(r) = in_region("range", index, &[], false)
@@ -391,6 +433,42 @@ pub(super) fn place(plan: &mut WorkPlan, jointed: &composition::Jointed, lang: L
                         .unwrap_or_default();
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn m7_free_line_ends_follow_the_reading_unless_already_written() {
+        let jointed = composition::Jointed {
+            order: vec![0],
+            regions: vec![composition::region_index("hband-0").unwrap()],
+            joints: vec![None],
+        };
+        for (direction, want) in [
+            ("rising", ["0", "1/3", "1", "0"]),
+            ("falling", ["0", "0", "1", "1/3"]),
+            ("horizontal", ["0", "0.166667", "1", "0.166667"]),
+        ] {
+            let (mut plan, _) = inku_ddl::work_plan::normalize_work_plan(
+                &json!({"layers":[{"shape":"free_line","action":"draw","count":1}]}),
+            );
+            plan.layers[0]
+                .attributes
+                .insert(Slot::Angle, direction.into());
+            place(&mut plan, &jointed, Language::En);
+            let phrase = plan.layers[0].place.as_ref().unwrap();
+            assert_eq!(phrase.kind, "segment");
+            assert_eq!(phrase.numbers, want);
+            let explicit = ["0.1", "0.2", "0.3", "0.4"];
+            plan.layers[0].place.as_mut().unwrap().numbers = explicit.map(String::from).to_vec();
+            plan.layers[0]
+                .attributes
+                .insert(Slot::Angle, direction.into());
+            place(&mut plan, &jointed, Language::En);
+            assert_eq!(plan.layers[0].place.as_ref().unwrap().numbers, explicit);
         }
     }
 }

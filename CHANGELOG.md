@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- On macOS and iOS, you can draw from instructions and change the layout without selecting a model when no completion is needed. If completion requires a connection, the affected option explains why. Generation details now show display names for the sketch record and canvas.
+- On macOS and iOS, you can draw from instructions and use Another composition without selecting a model when no completion is needed. If completion requires a connection, the affected option explains why. The provenance panel now shows the Sketch from life note and the canvas name.
 
 - macOS and iOS now read fractional coordinates. For works that require a placement record, Another composition explains that the device lacks the record and draws no candidate. Older works with unchanged ranges still redraw with a new composition seed.
 

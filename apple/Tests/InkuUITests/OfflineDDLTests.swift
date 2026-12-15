@@ -3,7 +3,7 @@ import XCTest
 @testable import InkuHost
 @testable import InkuUI
 
-private actor OfflineTransport: ProviderTransport, ChatGPTHTTPClient {
+actor OfflineTransport: ProviderTransport, ChatGPTHTTPClient {
     private(set) var actions = 0
     private(set) var http = 0
 
@@ -77,7 +77,7 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
         let needsCompletion = "scatter ten small orange circles randomly at the bottom right."
         let completed = await app.drawNewDDL(needsCompletion)
         XCTAssertFalse(completed)
-        XCTAssertEqual(app.errorText, ChatGPTStatusCopy.text("chatgpt_not_connected", language: "ja"))
+        XCTAssertEqual(app.errorText, "補完が必要な部分は描かずに保存しました。ChatGPT にサインインしてモデルを選び、もう一度描いてください。")
         let finalCount = try await database.list().count
         // The core asks for a safe saved rendering before attempting completion for a standalone DDL.
         XCTAssertEqual(finalCount, savedCount + 1)
@@ -98,7 +98,9 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
             }
             XCTFail("Expected a missing connection")
         } catch let error as HostError {
-            XCTAssertEqual(error.code, "chatgpt_not_connected")
+            let hasPlan = request.providers.contains { $0.kind == .chatGPTPlan }
+            XCTAssertEqual(error.code, hasPlan ? "chatgpt_not_connected" : "chatgpt_provider_selection_required")
+            XCTAssertFalse(error.savedBeforeCompletion)
         }
         let actions = await block.actions, http = await block.http
         XCTAssertEqual(actions, 0)
@@ -123,9 +125,29 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
             if code.hasPrefix("chatgpt_") { XCTAssertTrue(ChatGPTStatusCopy.codes.contains(code)) }
         }
         let canvases = [CanvasOption(id: "square", name: "Square", widthRatio: 1, heightRatio: 1)]
-        XCTAssertEqual(DrawPresentation.canvasRecord("square", canvases: canvases, japanese: true), "正方形")
-        XCTAssertEqual(DrawPresentation.canvasRecord("square", canvases: canvases, japanese: false), "Square")
-        XCTAssertEqual(DrawPresentation.sketchRecord("supplemented", japanese: true), "補いあり")
-        XCTAssertEqual(DrawPresentation.sketchRecord("supplemented", japanese: false), "Details added")
+        XCTAssertEqual(DrawPresentation.canvasRecord("square", canvases: canvases), "Square")
+        XCTAssertEqual(DrawPresentation.canvasRecord("legacy", canvases: canvases), "legacy")
+        XCTAssertNil(DrawPresentation.canvasRecord(nil, canvases: canvases))
+        XCTAssertEqual(DrawPresentation.sketchGrain("fine", japanese: true), "細かく")
+        XCTAssertEqual(DrawPresentation.sketchGrain("coarse", japanese: false), "Coarse")
+        for japanese in [true, false] {
+            XCTAssertTrue(DrawPresentation.sketchNote("fine", japanese: japanese).isEmpty)
+            XCTAssertTrue(DrawPresentation.sketchNote("coarse", japanese: japanese).isEmpty)
+            XCTAssertFalse(DrawPresentation.sketchNote("supplemented", japanese: japanese).isEmpty)
+        }
+        for lang in ["ja", "en"] {
+            app.display.preferences.language = lang
+            var saved = HostError("chatgpt_not_connected")
+            saved.savedBeforeCompletion = true
+            XCTAssertEqual(app.failureMessage(saved), lang == "en"
+                ? "The drawing was saved without the parts that need completion. Sign in with ChatGPT, select a model and draw again."
+                : "補完が必要な部分は描かずに保存しました。ChatGPT にサインインしてモデルを選び、もう一度描いてください。")
+            XCTAssertEqual(app.failureMessage(HostError("saved_authoring_context_unavailable")),
+                           app.display.localized(SavedWorkActionState.missingSavedConditionsReason))
+            for (code, key) in [("chatgpt_unpublished", "chatgptModelUnpublished"), ("model_not_offered", "drawingModelUnavailable"),
+                                ("api_key_missing", "drawingKeyMissingAdmin")] {
+                XCTAssertEqual(app.failureMessage(HostError(code)), ServerTips.text(key, language: lang))
+            }
+        }
     }
 }

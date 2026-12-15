@@ -192,7 +192,8 @@ public final class RefinementModel {
                             try Task.checkCancellation()
                             guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
                             self.slots[index].state = .failed
-                            self.slots[index].error = app.failureMessage(error)
+                            let label = app.display.localizedFormat("候補 %ld", index + 1)
+                            self.slots[index].error = label + app.display.label("：", ": ") + app.failureMessage(error)
                         }
                     }
                 }

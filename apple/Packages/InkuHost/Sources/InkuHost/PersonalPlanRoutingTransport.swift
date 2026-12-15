@@ -42,7 +42,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         let target = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage, effect: tag)
         let id = target["provider"] as? String ?? ""
         var checked = target
-        if id == "chatgpt" || providers.contains(where: { $0.id == id && $0.kind == .chatGPTPlan }) {
+        if try Self.personalModel(reference, providers: providers, models: models, stage: stage, effect: tag) != nil {
             guard let session else { throw HostError("chatgpt_not_connected") }
             let plan = try await runtime.routingPlan(session: session)
             checked = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage,

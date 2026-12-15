@@ -3157,9 +3157,31 @@ public final class AppModel {
                                   "The database check found damage. Consider restoring from a backup in Settings.")
     }
     public func failureMessage(_ error: Error) -> String {
-        if let code = (error as? HostError)?.code,
-           let message = DrawingFailureMessage.hostReason(code, language: display.preferences.language) {
-            return message
+        if let failure = error as? HostError {
+            let reason: String?
+            switch failure.code {
+            case "model_not_offered", "drawing_model_not_available":
+                reason = display.webCopy("drawingModelUnavailable", "選択した描画モデルは利用できません。使えるモデルを選んでください。")
+            case "api_key_missing":
+                reason = display.webCopy("drawingKeyMissingAdmin", "描画モデルの接続先にAPIキーがありません。設定の「モデル設定」でAPIキーを入力すると描けます。")
+            case "saved_authoring_context_unavailable":
+                reason = display.localized(SavedWorkActionState.missingSavedConditionsReason)
+            default:
+                reason = DrawingFailureMessage.hostReason(failure.code, language: display.preferences.language)
+            }
+            if failure.savedBeforeCompletion {
+                let saved = display.label("補完が必要な部分は描かずに保存しました。", "The drawing was saved without the parts that need completion.")
+                if ["chatgpt_not_connected", "chatgpt_provider_selection_required", "chatgpt_session_pin_required"].contains(failure.code) {
+                    return saved + display.label("ChatGPT にサインインしてモデルを選び、もう一度描いてください。",
+                                                 " Sign in with ChatGPT, select a model and draw again.")
+                }
+                let english = display.preferences.language == "en"
+                let stop = english ? "." : "。"
+                let explanation = reason.map { $0.hasSuffix(stop) ? $0 : $0 + stop }
+                return [saved, explanation, display.label("もう一度描いてください。", "Draw again.")].compactMap { $0 }
+                    .joined(separator: english ? " " : "")
+            }
+            if let reason { return reason }
         }
         if (error as? PersistenceError) == .backupTooOld {
             return display.label("この backup は古すぎるため戻せません。", "This backup is too old to restore.")

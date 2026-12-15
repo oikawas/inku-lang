@@ -177,18 +177,14 @@ enum DrawingFailureMessage {
     }
 
     private static let hostReasons: [String: (String, String)] = [
-        "provider_not_found": ("設定で接続先を選び直してください。", "Choose an available provider in Settings."),
-        "model_not_offered": ("このモデルは使えません。別のモデルを選んでください。", "This model is unavailable. Choose another model."),
-        "drawing_model_not_available": ("描画に使えるモデルを選んでください。", "Choose a model available for drawing."),
-        "model_reference_missing": ("モデルを選んでください。", "Choose a model."),
-        "api_key_missing": ("設定で接続先の API キーを登録してください。", "Add the provider’s API key in Settings."),
-        "provider_configuration_invalid": ("設定で接続先を確認してください。", "Check the provider configuration in Settings."),
-        "provider_url_invalid": ("接続先の URL を確認してください。", "Check the provider URL."),
-        "comparison_candidate_requires_edit": ("この候補は指示書の確認が必要です。", "Review the instructions for this option."),
-        "saved_refinement_options_unavailable": ("保存した描画条件を読み取れません。", "The saved drawing settings could not be read."),
-        "saved_document_unavailable": ("保存した指示書を読み取れません。", "The saved instructions could not be read."),
-        "saved_work_changed_or_unavailable": ("元の作品が変わったか、開けなくなりました。", "The original work has changed or is unavailable."),
-        "saved_authoring_context_unavailable": ("この作品には推敲に必要な記録がありません。", "This work lacks the records needed for refinement."),
+        "provider_not_found": ("設定で接続先を選び直してください", "Choose an available provider in Settings"),
+        "model_reference_missing": ("モデルを選んでください", "Choose a model"),
+        "provider_configuration_invalid": ("設定で接続先を確認してください", "Check the provider configuration in Settings"),
+        "provider_url_invalid": ("接続先の URL を確認してください", "Check the provider URL"),
+        "comparison_candidate_requires_edit": ("この候補は指示書の確認が必要です", "Review the instructions for this option"),
+        "saved_refinement_options_unavailable": ("保存した描画条件を読み取れません", "The saved drawing settings could not be read"),
+        "saved_document_unavailable": ("保存した指示書を読み取れません", "The saved instructions could not be read"),
+        "saved_work_changed_or_unavailable": ("元の作品が変わったか、開けなくなりました", "The original work has changed or is unavailable"),
         "credentials_unavailable": ("認証情報を利用できませんでした", "The provider credential was unavailable"),
         "provider_selection_required": ("サービスとモデルの選択が必要です", "A provider and model must be selected"),
         "provider_base_url_invalid": ("接続先の設定が不正です", "The provider endpoint configuration is invalid"),
@@ -207,6 +203,7 @@ enum DrawingFailureMessage {
 /// is copied here; a ChatGPT plan failure is worded with it in the drawing status and the plan settings.
 public enum ChatGPTStatusCopy {
     public static func text(_ code: String, language: String) -> String {
+        if code == "chatgpt_unpublished", let text = ServerTips.text("chatgptModelUnpublished", language: language) { return text }
         let entry = table[code] ?? ("ChatGPT でサインインの接続を確認してください。", "Check the Sign in with ChatGPT connection.")
         return language == "en" ? entry.1 : entry.0
     }
@@ -215,7 +212,7 @@ public enum ChatGPTStatusCopy {
     static var codes: Set<String> { Set(table.keys) }
 
     private static let table: [String: (String, String)] = [
-        "chatgpt_unpublished": ("このモデルは ChatGPT の利用可能な一覧にありません。別のモデルを選んでください。", "This model is not in the available ChatGPT models. Choose another model."),
+        "chatgpt_unpublished": ("選択したモデルは ChatGPT で公開していません。モデルを選び直すか、ChatGPT の公開モデル選択で公開してください。", "The selected model is not published from ChatGPT. Choose another model or publish it in the ChatGPT public model selection."),
         "chatgpt_provider_selection_required": ("ChatGPT にサインインしてモデルを選んでください。", "Sign in to ChatGPT and choose a model."),
         "chatgpt_session_pin_required": ("ChatGPT の接続を確認し、もう一度やり直してください。", "Check the ChatGPT connection and try again."),
         "chatgpt_session_pin_conflict": ("異なる ChatGPT の登録が混在しています。接続を確認してください。", "These requests use different ChatGPT accounts. Check the connection."),

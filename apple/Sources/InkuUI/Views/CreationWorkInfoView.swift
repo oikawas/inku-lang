@@ -180,10 +180,15 @@ struct CreationWorkInfoView: View {
                 }
                 if information?.context?.descriptionDDL == nil && (work.sketchGrain != nil || work.sketchState != nil) {
                     group(information?.context?.descriptionDDL != nil ? model.display.label("写生（読み）", "Sketch from life (reading)") : copy("sketchLabel", "写生")) {
-                        if let grain = work.sketchGrain { row(copy("sketchGrainLabel", "区切り"), grain, hint: "provenanceHintSketchGrain") }
-                        row(copy("provenanceLabelSketchRecord", "写生の記録"),
-                            DrawPresentation.sketchRecord(work.sketchState, japanese: model.display.preferences.language != "en"),
-                            hint: "provenanceHintSketchRecord")
+                        let japanese = model.display.preferences.language != "en"
+                        if let grain = DrawPresentation.sketchGrain(work.sketchState, japanese: japanese)
+                            ?? DrawPresentation.sketchGrain(work.sketchGrain, japanese: japanese) {
+                            row(copy("sketchGrainLabel", "区切り"), grain, hint: "provenanceHintSketchGrain")
+                        }
+                        let note = DrawPresentation.sketchNote(work.sketchState, japanese: japanese)
+                        if !note.isEmpty {
+                            row(copy("provenanceLabelSketchRecord", "写生の記録"), note, hint: "provenanceHintSketchRecord")
+                        }
                     }
                 }
                 group(copy("provenanceSectionInterpretation", "解釈")) {
@@ -228,7 +233,7 @@ struct CreationWorkInfoView: View {
                     colorMap(work)
                     row(model.display.localized("キャンバス"),
                         DrawPresentation.canvasRecord(work.renderCanvasAspectID ?? work.renderCanvasAspect,
-                                                      canvases: model.canvases, japanese: model.display.preferences.language != "en"),
+                                                      canvases: model.canvases),
                         hint: "provenanceHintCanvas")
                     row(copy("provenanceLabelCanvasRatio", "キャンバスの比率"), work.renderCanvasAspectRatio.map { String(format: "%.3f", $0) }, hint: "provenanceHintCanvasRatio")
                     if let weight = svgWeight {

@@ -44,21 +44,16 @@ enum DrawPresentation {
         }
         return japanese ? pair.0 : pair.1
     }
-    static func sketchRecord(_ state: String?, japanese: Bool) -> String {
-        switch state {
-        case "supplemented": return japanese ? "補いあり" : "Details added"
-        case "fine": return japanese ? "細かい写生" : "Fine sketch"
-        case "coarse": return japanese ? "粗い写生" : "Coarse sketch"
-        default: return sketchShort(state, japanese: japanese)
+    static func sketchGrain(_ grain: String?, japanese: Bool) -> String? {
+        switch grain {
+        case "fine": return japanese ? "細かく" : "Fine"
+        case "coarse": return japanese ? "大きく" : "Coarse"
+        default: return nil
         }
     }
 
-    static func canvasRecord(_ id: String?, canvases: [CanvasOption], japanese: Bool) -> String? {
-        guard let id, let canvas = canvases.first(where: { $0.id == id || $0.label == id }) else { return nil }
-        guard japanese else { return canvas.label }
-        return ["square": "正方形", "golden": "黄金比", "pillar": "柱絵", "oban": "大判",
-                "wide": "横長", "byobu": "屏風", "vertical": "縦長", "sd_monitor": "SD モニター",
-                "hd_monitor": "HD モニター"][canvas.id] ?? canvas.label
+    static func canvasRecord(_ id: String?, canvases: [CanvasOption]) -> String? {
+        canvases.first { $0.id == id }?.label ?? id
     }
 
     static func sketchShort(_ state: String?, japanese: Bool) -> String {

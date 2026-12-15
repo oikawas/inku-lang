@@ -9,6 +9,7 @@ import InkuCore
 public struct HostError: Error, LocalizedError, Sendable, Equatable {
     public let code: String
     public let svgLimitMiB: Int?
+    public internal(set) var savedBeforeCompletion = false
     /// The core's refusal as `code/reason` when the host could only report a generic code. Not part of equality.
     public let detail: String?
     public init(_ code: String, svgLimitMiB: Int? = nil, detail: String? = nil) { self.code = code; self.svgLimitMiB = svgLimitMiB; self.detail = detail }

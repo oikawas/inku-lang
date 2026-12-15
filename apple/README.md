@@ -241,7 +241,7 @@ The focused request-budget check is `swift test --package-path apple/Packages/In
 
 Bounded CLI checks use `apple/scripts/check-core.sh` and `swift run --package-path apple InkuAppCheck` after preparing artifacts and pinned dictionaries. Select only the check needed for a concrete failure. Model selection separates defaults/captured requests; work editing covers saved parents, sketch, DDL authority and cancellation; replay comparison checks provider-free persistence/display preservation. Other selectors include `--authoring-only`, `--comparison-only`, `--automation-only`, `--plugin-only` and `--raster-only <SVG path>`. The older `--refinement-only` no-op-variation check describes a past implementation and does not establish acceptance after new variation was retired. Native screens, real providers and devices need separate evidence.
 
-#### Direct DDL and layout changes without a connection or model selection
+#### Direct DDL and Another composition without a connection or model selection
 
 `swift test --package-path apple --filter OfflineDDLTests` exercises Mac and iPhone defaults with separate temporary databases. The test provider and HTTP client reject all traffic and both call counts must be zero.
 

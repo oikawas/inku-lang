@@ -1,6 +1,11 @@
 package app.inku.mobile.ui
 
 import app.inku.mobile.pipeline.SharedPipelineBinding
+import app.inku.mobile.pipeline.InstructionLanguages
+import app.inku.mobile.pipeline.NativePipelineBridge
+import app.inku.mobile.pipeline.SharedPipelineConfigBuilder
+import app.inku.mobile.pipeline.SharedPipelineConfigRequest
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -12,6 +17,41 @@ class DdlRangesTest {
           {"key":"cell-00","words":{"ja":"左上","en":"top left"},"bounds":[[0,1],[0,1],[1,3],[1,3]],"corner":false},
           {"key":"cell-12","words":{"ja":"下中央","en":"bottom center"},"bounds":[[1,3],[2,3],[2,3],[1,1]],"corner":false}
         ]}"""
+    }
+
+    @Test
+    fun legacyOrientationNeverAsksForPlacement() {
+        for ((lang, phrases) in listOf(
+            "ja" to listOf("「右」（）の", "「右」（回転45/2度）の", "回転30度の"),
+            "en" to listOf("with orientation \"right\" ()", "with orientation \"right\" (rotated 45/2 degrees)", "rotated 30 degrees"),
+        )) {
+            val config = SharedPipelineConfigBuilder(NativePipelineBridge).build(
+                SharedPipelineConfigRequest(lang, "square", "default", renderSeed = 7L),
+            )
+            val settings = JSONObject(config.configJson)
+            assertFalse(settings.optBoolean("supports_place_words"))
+            for (phrase in phrases) {
+                val source = if (lang == "ja") "一辺0.1の${phrase}赤い四角を1個置く。"
+                    else "Place one red square side length 0.1 $phrase."
+                assertEquals(lang, InstructionLanguages.resolve(source, "auto"))
+                val request = JSONObject().put("source", source).put("config", settings)
+                val states = JSONObject(NativePipelineBridge.placementStates(request.toString().encodeToByteArray()).decodeToString())
+                assertEquals(0, states.getInt("pending"))
+                if (phrase.contains("「") || phrase.contains("orientation")) {
+                    assertEquals(0, states.getJSONArray("placements").length())
+                }
+                assertEquals(source, displayDdlRanges(source, table).text)
+            }
+        }
+    }
+
+    @Test
+    fun legacyOrientationAndBareDegreesStayVisibleBesideRepeatedQuotedPlaces() {
+        for (phrase in listOf("「右」（回転45/2度）の", "「右」（）の", "回転30度の",
+            "with orientation \"right\" (rotated 22.5 degrees)", "with orientation \"right\" ()", "rotated 30 degrees")) {
+            val source = "「川辺」（横1/3、縦0.5）に、$phrase\n「川辺」（横2/3、縦0.5）に、$phrase"
+            assertEquals(source, displayDdlRanges(source, table).text)
+        }
     }
 
     @Test

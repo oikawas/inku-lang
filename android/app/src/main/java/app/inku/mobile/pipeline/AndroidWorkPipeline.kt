@@ -1,5 +1,7 @@
 package app.inku.mobile.pipeline
 
+import app.inku.mobile.BuildConfig
+
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.renderingCanvasAspect
 import app.inku.mobile.data.db.renderingCatalogId
@@ -762,6 +764,8 @@ class AndroidWorkPipeline(
         val canvas = canvas(canvasId)
         val catalog = ColorCatalogs.find(catalogId)
         metadata
+            .put("ddl_version", BuildConfig.DDL_VERSION)
+            .put("ddl_engine_version", BuildConfig.DDL_ENGINE_VERSION)
             .put("catalog_id", catalogId)
             .put("canvas_aspect_id", canvasId)
             .put("render_canvas_aspect", canvasId)
@@ -856,6 +860,13 @@ class AndroidWorkPipeline(
         managedReplay: ManagedHistoryReplayInput? = null,
     ): PaintResult {
         val hash = renderHash(JSONObject(scoreJson), metadata, metadata.optString("catalog_id", "default"))
+        // A saved Score replay does not compile the DDL again.
+        source?.history?.renderMetadataJson?.let { raw ->
+            val original = runCatching { JSONObject(raw) }.getOrNull() ?: return@let
+            for (key in listOf("ddl_version", "ddl_engine_version")) {
+                if (!original.isNull(key)) metadata.put(key, original.get(key))
+            }
+        }
         metadata.put("render_hash", hash).put("render_hash_short", hash.takeLast(4).uppercase())
         return PaintResult(
             originalInput = request.originalText,

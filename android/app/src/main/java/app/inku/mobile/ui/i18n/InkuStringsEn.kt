@@ -304,6 +304,7 @@ object InkuStringsEn : InkuStrings {
     override val pipelineAnswerProposalFirst = "Answer the completion proposal before editing the DDL."
     override val pipelineDiagnostics = "Drawing diagnostics"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
+        "geometry_extent_out_of_bounds" -> "The shape extended beyond the paper and was omitted when this work was drawn."
         "invalid_exact_decimal" -> "Use a positive number without a sign for each dimension. Use at most six decimal places. For fractions, use a numerator and denominator from 1 to 1,000,000."
         "invalid_numeric_position" -> "Write both coordinates from 0 to 1 without signs. Use at most six decimal places. For fractions, use a numerator from 0 to 1,000,000 and a denominator from 1 to 1,000,000."
         "unsupported_numeric_position" -> "This coordinate has too many digits to represent. Use fewer digits."
@@ -957,6 +958,8 @@ object InkuStringsEn : InkuStrings {
     override val generationInfoRenderHash = "Provenance hash"
     override val generationInfoRenderEngineId = "Render engine ID"
     override val generationInfoRenderEngineVersion = "Render engine version"
+    override val generationInfoDdlVersion = "DDL version"
+    override val generationInfoDdlEngineVersion = "DDL engine version"
     override val generationInfoCreated = "Created"
     override val generationInfoElapsed = "Elapsed"
     override val generationInfoWildLifted = "Lifted"

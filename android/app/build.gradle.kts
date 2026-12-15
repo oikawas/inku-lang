@@ -250,6 +250,14 @@ android {
         versionCode = androidVersionCode
         versionName = androidVersionName
         buildConfigField("int", "BUILD_NUMBER", androidVersionCode.toString())
+        // Read the same edition declarations as the server without running Python.
+        val layerVersions = rootProject.file("../server/src/inku_server/layer_versions.py").readLines()
+        for (key in listOf("DDL_VERSION", "DDL_ENGINE_VERSION")) {
+            val declaration = layerVersions.single { it.startsWith("$key = ") }
+            val literal = declaration.substringAfter(" = ").trim()
+            require(literal.matches(Regex("\"[0-9]+\""))) { "Invalid $key" }
+            buildConfigField("String", key, literal)
+        }
 
         ndk {
             abiFilters += "arm64-v8a"

@@ -790,6 +790,8 @@ interface InkuStrings {
     val generationInfoRenderHash: String
     val generationInfoRenderEngineId: String
     val generationInfoRenderEngineVersion: String
+    val generationInfoDdlVersion: String
+    val generationInfoDdlEngineVersion: String
     val generationInfoCreated: String
     val generationInfoElapsed: String
     val generationInfoWildLifted: String

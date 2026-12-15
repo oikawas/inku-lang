@@ -45,6 +45,8 @@ class GenerationInfoSheetTest {
                 {
                   "render_engine_id": "inku-svg",
                   "render_engine_version": "38",
+                  "ddl_version": "37",
+                  "ddl_engine_version": "85",
                   "render_canvas_aspect_ratio": 1.5
                 }
             """.trimIndent(),
@@ -82,6 +84,8 @@ class GenerationInfoSheetTest {
         assertEquals(item.id, rows[GenerationInfoField.HistoryId])
         assertEquals("inku-svg", rows[GenerationInfoField.RenderEngineId])
         assertEquals("38", rows[GenerationInfoField.RenderEngineVersion])
+        assertEquals("37", rows[GenerationInfoField.DdlVersion])
+        assertEquals("85", rows[GenerationInfoField.DdlEngineVersion])
         assertEquals("2500 ms", rows[GenerationInfoField.Elapsed])
 
         val fieldNames = rows.keys.map { it.name.lowercase() }
@@ -127,6 +131,8 @@ class GenerationInfoSheetTest {
         assertEquals("—", rows[GenerationInfoField.RenderWild])
         assertEquals("—", rows[GenerationInfoField.RenderEngineId])
         assertEquals("—", rows[GenerationInfoField.RenderEngineVersion])
+        assertEquals("—", rows[GenerationInfoField.DdlVersion])
+        assertEquals("—", rows[GenerationInfoField.DdlEngineVersion])
         assertEquals("—", rows[GenerationInfoField.CanvasRatio])
         assertEquals("—", rows[GenerationInfoField.Elapsed])
         assertTrue(rows.values.none { it.contains("broken") })

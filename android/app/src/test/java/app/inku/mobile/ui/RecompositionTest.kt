@@ -20,7 +20,7 @@ class RecompositionTest {
             for (reason in reasons) {
                 org.junit.Assert.assertNotEquals(reason, strings.recomposeReason("unknown"), strings.recomposeReason(reason))
             }
-            for (reason in listOf("invalid_exact_decimal", "invalid_numeric_position", "unsupported_numeric_position")) {
+            for (reason in listOf("invalid_exact_decimal", "invalid_numeric_position", "unsupported_numeric_position", "geometry_extent_out_of_bounds")) {
                 org.junit.Assert.assertNotEquals(reason, strings.pipelineDiagnostic(reason))
             }
             assertEquals("unknown", strings.pipelineDiagnostic("unknown"))

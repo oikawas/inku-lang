@@ -299,6 +299,7 @@ object InkuStringsJa : InkuStrings {
     override val pipelineAnswerProposalFirst = "補完候補に答えてから、DDLを編集してください。"
     override val pipelineDiagnostics = "描画の診断"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
+        "geometry_extent_out_of_bounds" -> "この作品を描いたとき、形が紙からはみ出したため描かれませんでした。"
         "invalid_exact_decimal" -> "寸法は符号を付けず、正の数で書いてください。小数点以下は6桁まで、分数の分子と分母はそれぞれ1〜1,000,000です。"
         "invalid_numeric_position" -> "横と縦は符号を付けず、0〜1の値で書いてください。小数点以下は6桁までです。分数は分子を0〜1,000,000、分母を1〜1,000,000にしてください。"
         "unsupported_numeric_position" -> "この位置の数は桁数が多すぎて扱えません。桁数を減らしてください。"
@@ -926,6 +927,8 @@ object InkuStringsJa : InkuStrings {
     override val generationInfoRenderHash = "作品の来歴ハッシュ"
     override val generationInfoRenderEngineId = "Render engine ID"
     override val generationInfoRenderEngineVersion = "Render engine version"
+    override val generationInfoDdlVersion = "DDL version"
+    override val generationInfoDdlEngineVersion = "DDL engine version"
     override val generationInfoCreated = "作成日"
     override val generationInfoElapsed = "処理時間"
     override val generationInfoWildLifted = "外した"

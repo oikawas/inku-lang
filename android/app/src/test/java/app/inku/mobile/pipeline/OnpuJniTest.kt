@@ -66,10 +66,10 @@ class OnpuJniTest {
         assertEquals(name, "108", material.getString("render_engine_version"))
         val oldDigest = materialDigest(material)
         assertEquals(name, oldDigest, provenance.getString("material_digest"))
-        val newDigest = materialDigest(material.put("render_engine_version", "109"))
+        val newDigest = materialDigest(material.put("render_engine_version", "110"))
         // Preserve the frozen serialization and every musical byte, including field order.
         return frozen.replaceFirst("\"engine_version\":9", "\"engine_version\":10")
-            .replaceFirst("\"render_engine_version\":\"108\"", "\"render_engine_version\":\"109\"")
+            .replaceFirst("\"render_engine_version\":\"108\"", "\"render_engine_version\":\"110\"")
             .replaceFirst("\"material_digest\":\"$oldDigest\"", "\"material_digest\":\"$newDigest\"")
             .encodeToByteArray()
     }
@@ -81,7 +81,7 @@ class OnpuJniTest {
         val materials = root.resolve("inku-onpu-compose/tests/fixtures/materials")
         val onpu = root.resolve("inku-onpu/tests/fixtures/onpu")
         assertEquals("10", NativeRenderBridge.onpuEngineVersion())
-        assertEquals("109", NativeRenderBridge.renderEngineVersion())
+        assertEquals("110", NativeRenderBridge.renderEngineVersion())
         val goldens = JSONArray(onpu.resolve("pcm_sha256.json").readText())
         val cases = works.listFiles()!!.filter { it.extension == "json" }.sortedBy { it.name }
         assertEquals(12, cases.size)

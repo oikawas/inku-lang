@@ -7837,6 +7837,8 @@ internal enum class GenerationInfoField {
     HistoryId,
     RenderEngineId,
     RenderEngineVersion,
+    DdlVersion,
+    DdlEngineVersion,
     Created,
     Elapsed,
 }
@@ -8017,6 +8019,8 @@ internal fun generationInfoSections(
                 GenerationInfoRow(GenerationInfoField.RenderHash, value(item.renderHash)),
                 GenerationInfoRow(GenerationInfoField.RenderEngineId, metadataValue("render_engine_id")),
                 GenerationInfoRow(GenerationInfoField.RenderEngineVersion, metadataValue("render_engine_version")),
+                GenerationInfoRow(GenerationInfoField.DdlVersion, metadataValue("ddl_version")),
+                GenerationInfoRow(GenerationInfoField.DdlEngineVersion, metadataValue("ddl_engine_version")),
             ),
         ),
         GenerationInfoSection(
@@ -8297,6 +8301,8 @@ private fun generationInfoFieldLabel(field: GenerationInfoField): String = when 
     GenerationInfoField.HistoryId -> savedWorkParityStrings(LocalUiLanguage.current).historyId
     GenerationInfoField.RenderEngineId -> S.generationInfoRenderEngineId
     GenerationInfoField.RenderEngineVersion -> S.generationInfoRenderEngineVersion
+    GenerationInfoField.DdlVersion -> S.generationInfoDdlVersion
+    GenerationInfoField.DdlEngineVersion -> S.generationInfoDdlEngineVersion
     GenerationInfoField.Created -> S.generationInfoCreated
     GenerationInfoField.Elapsed -> S.generationInfoElapsed
 }
@@ -8858,7 +8864,8 @@ private fun PipelineStatusPanel(state: InkuUiState, viewModel: InkuViewModel) {
                     if (plugin != null) {
                         Text(S.pipelinePluginDiagnostic(plugin.reason, plugin.name, plugin.suggestion), style = MaterialTheme.typography.bodySmall)
                     } else {
-                        val reason = issue.optString("reason").ifBlank { issue.optString("issue_id") }
+                        val reason = issue.optJSONObject("reason")?.optString("type")?.takeIf { it.isNotBlank() }
+                            ?: issue.optString("reason").ifBlank { issue.optString("issue_id") }
                         if (reason.isNotBlank()) Text(S.pipelineDiagnostic(reason), style = MaterialTheme.typography.bodySmall)
                     }
                 }

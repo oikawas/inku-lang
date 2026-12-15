@@ -118,7 +118,7 @@ def _ready_snapshot():
             "protocol_version": "inku.variation-authority.v1", "revision": "0",
             "origin": "user_authored_ddl", "authority": "ddl_authoritative",
         },
-        "authoring": {"tag": "direct_ddl", "source": "Place one red circle at center."},
+        "authoring": {"tag": "direct_ddl", "source": "Place one red circle at horizontal 0.5, vertical 0.5."},
     })
     assert svg is None
     assert json.loads(native.pipeline_step(b"", input_bytes))["payload"]["result"] == pending

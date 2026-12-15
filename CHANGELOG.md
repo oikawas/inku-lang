@@ -10,9 +10,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Android records the DDL and DDL engine versions used to compile a work and shows them in generation info. Older works without these values show “—”. Diagnostics about shapes previously omitted at the edge of the paper are available in Japanese and English.
 
-- The canvas clips overflow at numeric points and after resolving relations. Cards apply to layers with placement words. Each resulting sentence keeps the original words with its own numbers and law flag. Editing words repositions only that sentence. The editor shows “Uses an LLM” and a phrase count before drawing when placement needs the model.
-- New instructions express rotation in degrees. Older orientation phrases remain readable. A single object with a definite center and a numeric rotation gets a rotation handle even without quoted words. Sketches for plan-based drawing now use numeric dimensions such as `diameter 0.06`.
-
 - On Android, changing the layout stops before drawing and explains why when a placement phrase lacks its record or no placement can move. Older works still redraw with a new seed if the layout stays the same. Dimension and coordinate diagnostics are available in Japanese and English.
 
 - On macOS and iOS, you can draw from instructions and use Another composition without selecting a model when no completion is needed. If completion requires a connection, the affected option explains why. If completion is unavailable when drawing from instructions, the app shows the work saved without the parts that need completion and explains how to draw again. The provenance panel shows the canvas name and the same Sketch from life note as the Web app. It omits the note for fine and coarse records.
@@ -1102,6 +1099,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.608 (2026-12-15 / Build 1695)
+
+- The canvas clips overflow at numeric points and after resolving relations. Cards apply to layers with placement words. Each resulting sentence keeps the original words with its own numbers and law flag. Editing words repositions only that sentence. The editor shows “Uses an LLM” and a phrase count before drawing when placement needs the model.
+- New instructions express rotation in degrees. Older orientation phrases remain readable. A single object with a definite center and a numeric rotation gets a rotation handle even without quoted words. Sketches for plan-based drawing now use numeric dimensions such as `diameter 0.06`.
 
 ## v2.15.607 (2026-12-15 / Build 1694)
 

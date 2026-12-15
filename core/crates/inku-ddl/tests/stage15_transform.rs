@@ -4,8 +4,8 @@ use inku_ddl::{
     NormalizedDdlDocument, ResolvedInstructionLanguage, STAGE15_TRANSFORMATION_SCHEMA_ID,
     SemanticContinuationTarget, SemanticHead, SemanticIdentity, Stage15TransformError,
     compile_typed_ddl, compiler_lock_hash_input, expanded_generated_provenance_canonical_bytes,
-    expanded_meaning_canonical_bytes, geometry_resolution_policy_digest,
-    semantic_source_provenance_canonical_bytes, stage15_transformation_input, transform_stage15,
+    expanded_meaning_canonical_bytes, semantic_source_provenance_canonical_bytes,
+    stage15_transformation_input, transform_stage15,
 };
 use sha2::{Digest, Sha256};
 
@@ -36,48 +36,6 @@ fn shape_constraint_source_language_and_owner_are_sealed() {
     }
 }
 
-#[test]
-fn direction_language_and_owner_tampering_cannot_enter_sealed_stage15() {
-    let mut compilation = compile(
-        "arrange three horizontal lines vertically at center.",
-        ResolvedInstructionLanguage::En,
-        &[],
-        Some(0),
-        LIMITS,
-    );
-    assert!(stage15_transformation_input(&compilation).is_ok());
-    compilation
-        .semantic_document
-        .as_mut()
-        .unwrap()
-        .ast
-        .instructions[0]
-        .layout_direction
-        .as_mut()
-        .unwrap()
-        .provenance
-        .source
-        .language = ResolvedInstructionLanguage::Ja;
-    assert!(stage15_transformation_input(&compilation).is_err());
-    let mut compilation = compile(
-        "arrange three horizontal lines vertically at center.",
-        ResolvedInstructionLanguage::En,
-        &[],
-        Some(0),
-        LIMITS,
-    );
-    let instruction = &mut compilation
-        .semantic_document
-        .as_mut()
-        .unwrap()
-        .ast
-        .instructions[0];
-    std::mem::swap(
-        &mut instruction.entity.angle,
-        &mut instruction.layout_direction,
-    );
-    assert!(stage15_transformation_input(&compilation).is_err());
-}
 const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
     max_invocations: 16,
     max_depth: 16,
@@ -85,35 +43,6 @@ const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
     max_nodes_per_invocation: 100,
     max_total_nodes: 500,
 };
-
-#[test]
-fn verified_stage15_view_preserves_finite_size_identity_and_source_provenance() {
-    let compilation = compile(
-        "very large circle",
-        ResolvedInstructionLanguage::En,
-        &[],
-        None,
-        LIMITS,
-    );
-    let result = transform_stage15(stage15_transformation_input(&compilation).unwrap()).unwrap();
-    let scale = result.original_semantic_document().instructions[0]
-        .entity
-        .relative_scale
-        .as_ref()
-        .expect("explicit finite size survives Stage 1.5");
-    assert_eq!(scale.value.as_str(), "very_large");
-    assert_eq!(scale.provenance.surface, "very large");
-    assert_eq!(
-        result
-            .verified_effective_view()
-            .original_semantic_document(),
-        result.original_semantic_document()
-    );
-    assert_eq!(
-        result.verified_effective_view().geometry_policy_digest(),
-        geometry_resolution_policy_digest()
-    );
-}
 
 #[test]
 fn step9i_input_boundary_rejects_visible_source_replacement() {
@@ -990,7 +919,7 @@ fn canonical_ready_gate_and_provenance_integrity_fail_closed() {
     }
 
     let mut semantic_corruption = compile(
-        "place one thin pencil line at the center",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
         ResolvedInstructionLanguage::En,
         &[],
         None,
@@ -1010,7 +939,7 @@ fn canonical_ready_gate_and_provenance_integrity_fail_closed() {
     );
 
     let mut ast_corruption = compile(
-        "place one thin pencil line at the center",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
         ResolvedInstructionLanguage::En,
         &[],
         None,
@@ -1022,18 +951,18 @@ fn canonical_ready_gate_and_provenance_integrity_fail_closed() {
         .unwrap()
         .ast
         .instructions[0]
-        .position
+        .action
         .as_mut()
         .unwrap()
         .identity
-        .id = "left_edge".to_owned();
+        .id = "scatter".to_owned();
     assert_eq!(
         stage15_transformation_input(&ast_corruption),
         Err(Stage15TransformError::SemanticAstCanonicalMismatch)
     );
 
     let mut source_provenance_corruption = compile(
-        "place one thin pencil line at the center",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
         ResolvedInstructionLanguage::En,
         &[],
         None,
@@ -1045,7 +974,7 @@ fn canonical_ready_gate_and_provenance_integrity_fail_closed() {
         .unwrap()
         .ast
         .instructions[0]
-        .position
+        .action
         .as_mut()
         .unwrap()
         .provenance

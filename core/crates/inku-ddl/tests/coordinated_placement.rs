@@ -3,9 +3,9 @@ use inku_score::{Color, GroupLayout as ScoreGroupLayout, Score};
 use serde_json::json;
 
 const SOURCES: [&str; 3] = [
-    "赤い円と青い四角を中心に置く",
-    "赤い円と青い四角を中心に重ねて置く",
-    "赤い円と青い四角を中心に並べて置く",
+    "「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤い円と青い四角を置く",
+    "「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤い円と青い四角を重ねて置く",
+    "「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤い円と青い四角を並べて置く",
 ];
 
 fn stage(source: &str) -> Stage15TransformationResult {
@@ -111,7 +111,9 @@ fn coordinated_placement_lowering_preserves_layout_source_owners_and_plan() {
     assert_eq!(default_and_explicit[0], default_and_explicit[1]);
     let invalid: Score = serde_json::from_value(json!({"version":"0.6.0","instructions":[{"primitive":"circle"}],"placement_groups":[{"start":0,"end":1,"layout":"overlap","at":{"region":[0.4,0.4,0.6,0.6]}}]})).unwrap();
     assert!(invalid.validate_schema_edition().is_err());
-    let repeated = stage("place two red circle and one blue square at center.");
+    let repeated = stage(
+        "in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3, place two red circle and one blue square.",
+    );
     let planned = plan_verified_stage15(repeated.verified_effective_view(), context());
     assert!(
         planned.diagnostics().is_empty(),
@@ -223,27 +225,27 @@ fn coordinated_placement_reaches_geometry_once_and_preserves_outer_scope_relatio
 fn coordinated_actions_plan_preserves_quantities_and_one_named_target() {
     for (source, counts, layout) in [
         (
-            "赤い円と青い四角を中心に並べる",
+            "「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤い円と青い四角を並べる",
             vec![1, 1],
             ScoreGroupLayout::HorizontalSourceOrder,
         ),
         (
-            "scatter red circle and blue square at center.",
+            "in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3, scatter red circle and blue square.",
             vec![4, 4],
             ScoreGroupLayout::Scatter,
         ),
         (
-            "tile red circle and blue square and green triangle at left-edge.",
+            "in the range horizontal 0 to 0.1, vertical 0 to 1, tile red circle and blue square and green triangle.",
             vec![3, 3, 2],
             ScoreGroupLayout::Tile,
         ),
         (
-            "arrange two red circle and one blue square at corner.",
+            "in the range horizontal 0 to 0.2, vertical 0 to 0.2, arrange two red circle and one blue square.",
             vec![2, 1],
             ScoreGroupLayout::HorizontalSourceOrder,
         ),
         (
-            "tile 4294967295 red circle and 4294967295 blue square at top.",
+            "in the range horizontal 0 to 1, vertical 0 to 1/3, tile 4294967295 red circle and 4294967295 blue square.",
             vec![u32::MAX, u32::MAX],
             ScoreGroupLayout::Tile,
         ),
@@ -310,8 +312,14 @@ fn coordinated_actions_plan_preserves_quantities_and_one_named_target() {
             original
         );
     }
-    for position in ["left-edge", "top", "corner"] {
-        let transformed = stage(&format!("place red circle and blue square at {position}."));
+    for position in [
+        "horizontal 0 to 0.1, vertical 0 to 1",
+        "horizontal 0 to 1, vertical 0 to 1/3",
+        "horizontal 0 to 0.2, vertical 0 to 0.2",
+    ] {
+        let transformed = stage(&format!(
+            "In the range {position}, place red circle and blue square."
+        ));
         let plan = plan_verified_stage15(transformed.verified_effective_view(), context());
         let lower = lower_verified_stage15_score(transformed.verified_effective_view(), context());
         assert!(
@@ -324,8 +332,9 @@ fn coordinated_actions_plan_preserves_quantities_and_one_named_target() {
             &lower.score().unwrap().placement_groups[0]
         );
     }
-    let transformed =
-        stage("scatter three red circle and blue square at center. place green triangle at top.");
+    let transformed = stage(
+        "in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3, scatter three red circle and blue square. in the range horizontal 0 to 1, vertical 0 to 1/3, place green triangle.",
+    );
     let plan = plan_verified_stage15(transformed.verified_effective_view(), context());
     assert!(plan.diagnostics().is_empty(), "{:?}", plan.diagnostics());
     let objects = plan.objects().unwrap();
@@ -380,15 +389,15 @@ fn coordinated_actions_geometry_uses_shared_layout_and_target() {
     use inku_score::{Point, ScoreErrorPolicy};
     for (source, layout) in [
         (
-            "arrange one red circle and one blue circle at left-edge.",
+            "in the range horizontal 0 to 0.1, vertical 0 to 1, arrange one red circle and one blue circle.",
             ScoreGroupLayout::HorizontalSourceOrder,
         ),
         (
-            "scatter one red circle and one blue circle at top.",
+            "in the range horizontal 0 to 1, vertical 0 to 1/3, scatter one red circle and one blue circle.",
             ScoreGroupLayout::Scatter,
         ),
         (
-            "tile one red circle and one blue circle and one green circle at top.",
+            "in the range horizontal 0 to 1, vertical 0 to 1/3, tile one red circle and one blue circle and one green circle.",
             ScoreGroupLayout::Tile,
         ),
     ] {

@@ -471,20 +471,8 @@ fn what_two_points_cannot_do_is_left_out_with_its_reason() {
             ScoreFieldGap::NumericSegmentConflict,
         ),
         (
-            "全幅の赤い線を1本引く。",
+            "長さ1の赤い線を1本引く。",
             ScoreFieldGap::NumericSegmentConflict,
-        ),
-        (
-            "斜めの赤い線を1本引く。",
-            ScoreFieldGap::NumericSegmentConflict,
-        ),
-        (
-            "赤い円を5個斜めに並べる。",
-            ScoreFieldGap::NumericSegmentConflict,
-        ),
-        (
-            "中心に、赤い円を5個並べる。",
-            ScoreFieldGap::NamedAndNumericPositionConflict,
         ),
     ] {
         let source = format!("{points}{rest}");

@@ -1,25 +1,12 @@
 //! A joint to a fill holds to the part of the fill that is seen inside the
 //! target it is clipped to (I-711 C4c). Performs the Score; draws no SVG.
 
-use inku_ddl::{
-    MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreErrorPolicy,
-    ScoreLoweringContext, compile_ddl_to_score_with_resources,
-};
+use inku_ddl::ScoreErrorPolicy;
 use inku_render::checked_performance::resolve_checked_performance_with_resources;
 use inku_render::performance::{PerformancePlan, PerformanceRequest};
 use inku_render::planning::{Bounds, performed_instruction_bounds_on_canvas};
 use inku_render::types::{CanvasSize, Point};
-use inku_score::{
-    Color, HardResourcePolicy, OperationalResourceBudget, ResourceBudget, ResourceDemand,
-};
-
-const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
-    max_invocations: 64,
-    max_depth: 16,
-    max_evaluation_steps: 8192,
-    max_nodes_per_invocation: 128,
-    max_total_nodes: 128,
-};
+use inku_score::{HardResourcePolicy, OperationalResourceBudget, ResourceBudget, ResourceDemand};
 
 const SEEDS: [i128; 4] = [1, 7, 23, 42];
 
@@ -48,17 +35,7 @@ fn hard_policy() -> HardResourcePolicy {
 
 fn perform(source: &str, seed: i128) -> PerformancePlan {
     let hard = hard_policy();
-    let result = compile_ddl_to_score_with_resources(
-        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new()).unwrap(),
-        &[],
-        Some(1),
-        LIMITS,
-        ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-        ScoreErrorPolicy::OmitAndContinue,
-        hard.clone(),
-        OperationalResourceBudget(hard.budget),
-    );
-    let score = result.score().expect("Score").clone();
+    let score = replay::saved(source);
     assert!(
         !score.fill_groups.is_empty(),
         "{source}: the partner is a fill"
@@ -170,3 +147,6 @@ fn shapes_inside_a_fill_stay_in_the_part_that_is_seen() {
     }
     assert!(cut > 0, "the band never cut the square");
 }
+
+#[path = "fixtures/replay.rs"]
+mod replay;

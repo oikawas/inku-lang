@@ -6,13 +6,7 @@
       "id": "ja-exact-five",
       "language": "ja",
       "source": "  紙、青\n円 ペン 塗り。\r\n",
-      "expected_roles": [
-        {"role": "ground", "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "紙", "start_byte": 2, "end_byte": 5},
-        {"role": "color", "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "青", "start_byte": 8, "end_byte": 11},
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円", "start_byte": 12, "end_byte": 15},
-        {"role": "touch", "asset_id": "inku.saijiki.v4", "category_key": "tezawari", "canonical_surface_ja": "ペン", "start_byte": 16, "end_byte": 22},
-        {"role": "surface", "asset_id": "inku.saijiki.v4", "category_key": "omote", "canonical_surface_ja": "塗り", "start_byte": 23, "end_byte": 29}
-      ],
+      "expected_roles": [{"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "紙", "category_key": "ji", "end_byte": 5, "role": "ground", "start_byte": 2}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "青", "category_key": "iro", "end_byte": 11, "role": "color", "start_byte": 8}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "円", "category_key": "katachi", "end_byte": 15, "role": "primitive", "start_byte": 12}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "ペン", "category_key": "tezawari", "end_byte": 22, "role": "touch", "start_byte": 16}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "塗り", "category_key": "omote", "end_byte": 29, "role": "surface", "start_byte": 23}],
       "expected_deferred": [],
       "expected_diagnostics": [],
       "recognized_delivery_count": 5
@@ -21,13 +15,7 @@
       "id": "en-exact-five",
       "language": "en",
       "source": " flat, PAPER\r\nblue pencil circle ",
-      "expected_roles": [
-        {"role": "surface", "asset_id": "inku.saijiki.v4", "category_key": "omote", "canonical_surface_ja": "塗り", "start_byte": 1, "end_byte": 5},
-        {"role": "ground", "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "紙", "start_byte": 7, "end_byte": 12},
-        {"role": "color", "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "青", "start_byte": 14, "end_byte": 18},
-        {"role": "touch", "asset_id": "inku.saijiki.v4", "category_key": "tezawari", "canonical_surface_ja": "鉛筆", "start_byte": 19, "end_byte": 25},
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円", "start_byte": 26, "end_byte": 32}
-      ],
+      "expected_roles": [{"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "塗り", "category_key": "omote", "end_byte": 5, "role": "surface", "start_byte": 1}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "紙", "category_key": "ji", "end_byte": 12, "role": "ground", "start_byte": 7}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "青", "category_key": "iro", "end_byte": 18, "role": "color", "start_byte": 14}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "鉛筆", "category_key": "tezawari", "end_byte": 25, "role": "touch", "start_byte": 19}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "円", "category_key": "katachi", "end_byte": 32, "role": "primitive", "start_byte": 26}],
       "expected_deferred": [],
       "expected_diagnostics": [],
       "recognized_delivery_count": 5
@@ -36,11 +24,7 @@
       "id": "en-same-role-multiple",
       "language": "en",
       "source": "circle arc square",
-      "expected_roles": [
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円", "start_byte": 0, "end_byte": 6},
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "弧", "start_byte": 7, "end_byte": 10},
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "四角", "start_byte": 11, "end_byte": 17}
-      ],
+      "expected_roles": [{"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "円", "category_key": "katachi", "end_byte": 6, "role": "primitive", "start_byte": 0}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "弧", "category_key": "katachi", "end_byte": 10, "role": "primitive", "start_byte": 7}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "四角", "category_key": "katachi", "end_byte": 17, "role": "primitive", "start_byte": 11}],
       "expected_deferred": [],
       "expected_diagnostics": [],
       "recognized_delivery_count": 3
@@ -50,27 +34,15 @@
       "language": "en",
       "source": "horizontal solid narrowly top place tall with 12 along",
       "expected_roles": [],
-      "expected_deferred": [
-        {"kind": "saijiki_word", "surface": "horizontal", "start_byte": 0, "end_byte": 10, "asset_id": "inku.saijiki.v4", "category_key": "katamuki", "canonical_surface_ja": "水平"},
-        {"kind": "saijiki_word", "surface": "solid", "start_byte": 11, "end_byte": 16, "asset_id": "inku.saijiki.v4", "category_key": "tsuranari", "canonical_surface_ja": "実線"},
-        {"kind": "saijiki_word", "surface": "narrowly", "start_byte": 17, "end_byte": 25, "asset_id": "inku.saijiki.v4", "category_key": "yuragi", "canonical_surface_ja": "小さく"},
-        {"kind": "saijiki_word", "surface": "top", "start_byte": 26, "end_byte": 29, "asset_id": "inku.saijiki.v4", "category_key": "basho", "canonical_surface_ja": "上"},
-        {"kind": "saijiki_word", "surface": "place", "start_byte": 30, "end_byte": 35, "asset_id": "inku.saijiki.v4", "category_key": "ugoki", "canonical_surface_ja": "置く"},
-        {"kind": "saijiki_word", "surface": "tall", "start_byte": 36, "end_byte": 40, "asset_id": "inku.saijiki.v4", "category_key": "wariai", "canonical_surface_ja": "縦長"},
-        {"kind": "function_word", "surface": "with", "start_byte": 41, "end_byte": 45},
-        {"kind": "exact_number", "surface": "12", "start_byte": 46, "end_byte": 48, "value": 12},
-        {"kind": "saijiki_relation", "surface": "along", "start_byte": 49, "end_byte": 54, "asset_id": "inku.saijiki.v4", "relation_type": "along"}
-      ],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 9
+      "expected_deferred": [{"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "実線", "category_key": "tsuranari", "end_byte": 16, "kind": "saijiki_word", "relation_type": null, "start_byte": 11, "surface": "solid", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "小さく", "category_key": "yuragi", "end_byte": 25, "kind": "saijiki_word", "relation_type": null, "start_byte": 17, "surface": "narrowly", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "置く", "category_key": "ugoki", "end_byte": 35, "kind": "saijiki_word", "relation_type": null, "start_byte": 30, "surface": "place", "value": null}, {"asset_id": null, "canonical_surface_ja": null, "category_key": null, "end_byte": 45, "kind": "function_word", "relation_type": null, "start_byte": 41, "surface": "with", "value": null}, {"asset_id": null, "canonical_surface_ja": null, "category_key": null, "end_byte": 48, "kind": "exact_number", "relation_type": null, "start_byte": 46, "surface": "12", "value": 12}],
+      "expected_diagnostics": [{"end_byte": 10, "kind": "unknown", "recognized": false, "start_byte": 0, "surface": "horizontal"}, {"end_byte": 29, "kind": "unknown", "recognized": false, "start_byte": 26, "surface": "top"}, {"end_byte": 40, "kind": "unknown", "recognized": false, "start_byte": 36, "surface": "tall"}, {"end_byte": 54, "kind": "unknown", "recognized": false, "start_byte": 49, "surface": "along"}],
+      "recognized_delivery_count": 5
     },
     {
       "id": "en-partial-hole-and-unknowns",
       "language": "en",
       "source": "circle with many orchard Nature.petals",
-      "expected_roles": [
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円", "start_byte": 0, "end_byte": 6}
-      ],
+      "expected_roles": [{"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "円", "category_key": "katachi", "end_byte": 6, "role": "primitive", "start_byte": 0}],
       "expected_deferred": [
         {"kind": "function_word", "surface": "with", "start_byte": 7, "end_byte": 11}
       ],
@@ -99,10 +71,7 @@
       "id": "ja-core-thinness",
       "language": "ja",
       "source": "鉛筆の細い線",
-      "expected_roles": [
-        {"role": "touch", "asset_id": "inku.saijiki.v4", "category_key": "tezawari", "canonical_surface_ja": "鉛筆", "start_byte": 0, "end_byte": 6},
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線", "start_byte": 15, "end_byte": 18}
-      ],
+      "expected_roles": [{"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "鉛筆", "category_key": "tezawari", "end_byte": 6, "role": "touch", "start_byte": 0}, {"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "線", "category_key": "katachi", "end_byte": 18, "role": "primitive", "start_byte": 15}],
       "expected_core_modifiers": [
         {"dimension": "thinness", "value": "fine", "start_byte": 9, "end_byte": 15}
       ],
@@ -116,15 +85,11 @@
       "id": "en-core-relative-scale-small",
       "language": "en",
       "source": "small circle",
-      "expected_roles": [
-        {"role": "primitive", "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円", "start_byte": 6, "end_byte": 12}
-      ],
-      "expected_core_modifiers": [
-        {"dimension": "relative_scale", "value": "small", "start_byte": 0, "end_byte": 5}
-      ],
+      "expected_roles": [{"asset_id": "inku.saijiki.v5", "canonical_surface_ja": "円", "category_key": "katachi", "end_byte": 12, "role": "primitive", "start_byte": 6}],
+      "expected_core_modifiers": [],
       "expected_deferred": [],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 2
+      "expected_diagnostics": [{"end_byte": 5, "kind": "unknown", "recognized": false, "start_byte": 0, "surface": "small"}],
+      "recognized_delivery_count": 1
     }
   ]
 }

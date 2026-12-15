@@ -20,7 +20,7 @@
   "delivery_case_ids": [
     "explicit-and-syntax",
     "core-thinness-explicit",
-    "core-relative-scale-explicit",
+    "numeric-size-explicit",
     "relation-zero-hole",
     "relation-exact-one",
     "head-only-multiple-ready",

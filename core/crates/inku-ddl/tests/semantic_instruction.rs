@@ -5,7 +5,7 @@ use inku_ddl::{
     NormalizedDdlDocument, RemainingRoleKind, ResolvedInstructionLanguage,
     SEMANTIC_ENTITY_ASSOCIATION_SCHEMA_ID, SEMANTIC_INSTRUCTION_ASSOCIATION_SCHEMA_ID,
     SemanticHead, SemanticInstructionAssociationResult, SemanticIssueCausalProvenance,
-    SemanticUpstreamCausalRelation, SourceOccurrence, associate_semantic_instructions,
+    SourceOccurrence, associate_semantic_instructions,
     associate_semantic_instructions_with_macro_binding, bind_macro_parameters, saijiki_asset,
     semantic_instruction::SemanticInstructionOccurrenceRole,
 };
@@ -30,84 +30,6 @@ fn constrained_shape_and_quantity_have_separate_exact_owners() {
     assert_ne!(
         constraint.provenance.span,
         entity.quantity.as_ref().unwrap().provenance.span
-    );
-}
-
-#[test]
-fn shape_angle_and_action_direction_have_distinct_exact_owners() {
-    for (language, source) in [
-        (
-            ResolvedInstructionLanguage::Ja,
-            "中心に、横線を縦に三本並べる。",
-        ),
-        (
-            ResolvedInstructionLanguage::En,
-            "arrange three horizontal lines vertically at center.",
-        ),
-    ] {
-        let document = NormalizedDdlDocument::new(source, language, vec![]).unwrap();
-        let result = inku_ddl::associate_semantic_instructions(&document).unwrap();
-        assert!(result.ast.complete, "{source}: {:?}", result.issues);
-        let instruction = &result.ast.instructions[0];
-        let angle = instruction.entity.angle.as_ref().unwrap();
-        let direction = instruction.layout_direction.as_ref().unwrap();
-        assert_eq!(angle.identity.id, "horizontal");
-        assert_eq!(direction.identity.id, "vertical");
-        assert_ne!(
-            angle.provenance.source.span,
-            direction.provenance.source.span
-        );
-    }
-}
-
-#[test]
-fn ja_post_head_layout_direction_keeps_exact_action_owner() {
-    let source = "黒い細いペンの小さな四角を横に二十四個並べる。";
-    let document =
-        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new()).unwrap();
-    let result = associate_semantic_instructions(&document).unwrap();
-
-    assert!(result.ast.complete, "{:?}", result.issues);
-    assert!(
-        result.association.issues.is_empty(),
-        "{:?}",
-        result.association.issues
-    );
-    assert!(result.issues.is_empty(), "{:?}", result.issues);
-    assert_eq!(result.ast.instructions.len(), 1);
-    let instruction = &result.ast.instructions[0];
-    assert_eq!(instruction.entity.quantity.as_ref().unwrap().value, 24);
-    assert_eq!(instruction.action.as_ref().unwrap().identity.id, "line_up");
-    assert_eq!(
-        instruction.layout_direction.as_ref().unwrap().identity.id,
-        "horizontal"
-    );
-}
-
-#[test]
-fn ja_unresolved_predicate_fragment_does_not_steal_exact_object_predicate_owners() {
-    let source = "黒い細いペンの小さな四角を左から右へ横に二十四個並べる。";
-    let document =
-        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new()).unwrap();
-    let result = associate_semantic_instructions(&document).unwrap();
-
-    assert_eq!(
-        result
-            .association
-            .issues
-            .iter()
-            .map(|issue| issue.kind.as_str())
-            .collect::<Vec<_>>(),
-        ["upstream_unknown"]
-    );
-    assert!(result.issues.is_empty(), "{:?}", result.issues);
-    assert_eq!(result.ast.instructions.len(), 1);
-    let instruction = &result.ast.instructions[0];
-    assert_eq!(instruction.entity.quantity.as_ref().unwrap().value, 24);
-    assert_eq!(instruction.action.as_ref().unwrap().identity.id, "line_up");
-    assert_eq!(
-        instruction.layout_direction.as_ref().unwrap().identity.id,
-        "horizontal"
     );
 }
 
@@ -172,53 +94,6 @@ fn ja_compound_position_keeps_the_exact_object_predicate_owner() {
 }
 
 const FIXTURE: &str = include_str!("fixtures/semantic-instruction-v16.json");
-
-#[test]
-fn action_and_position_issues_retain_only_diagnostics_on_their_ownership_paths() {
-    for (source, expected_kind) in [
-        ("place mystery circle.", "ambiguous_action_ownership"),
-        ("circle mystery at center.", "ambiguous_position_ownership"),
-    ] {
-        let document =
-            NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new())
-                .unwrap();
-        let result = associate_semantic_instructions(&document).unwrap();
-        let issue = result
-            .issues
-            .iter()
-            .find(|issue| issue.kind.as_str() == expected_kind)
-            .unwrap_or_else(|| panic!("expected {expected_kind}: {source}"));
-        assert_eq!(issue.occurrences.len(), 1, "{source}");
-        let SemanticIssueCausalProvenance::UpstreamDiagnostics(causes) = &issue.causal_provenance
-        else {
-            panic!("instruction issue must retain the diagnostic on its head path: {source}");
-        };
-        assert_eq!(causes.len(), 1, "{source}");
-        assert_eq!(
-            causes[0].relation,
-            SemanticUpstreamCausalRelation::InstructionOwnershipPath,
-            "{source}"
-        );
-        assert_eq!(
-            &source[causes[0].span.start_byte..causes[0].span.end_byte],
-            "mystery",
-            "{source}"
-        );
-        assert!(
-            result
-                .association
-                .issues
-                .iter()
-                .any(|upstream| upstream.upstream_diagnostic.is_some()),
-            "the dedicated upstream issue remains separately delivered: {source}"
-        );
-        assert_eq!(
-            result.delivered_instruction_occurrence_count,
-            result.owned_instruction_occurrence_count,
-            "{source}"
-        );
-    }
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -838,100 +713,12 @@ fn fixture_schema_and_required_instruction_boundaries_are_guarded() {
 
 #[test]
 fn multi_head_instruction_and_relation_owners_remain_ambiguous_exactly_once() {
-    let document = NormalizedDdlDocument::new(
-        "place center circle line",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let result = associate_semantic_instructions(&document).unwrap();
-    assert_eq!(result.ast.instructions.len(), 2);
-    assert!(result.ast.instructions.iter().all(|instruction| {
-        instruction.action.is_none()
-            && instruction.position.is_none()
-            && instruction.relation.is_none()
-    }));
-    assert_eq!(
-        result
-            .issues
-            .iter()
-            .map(|issue| issue.kind.as_str())
-            .collect::<Vec<_>>(),
-        ["ambiguous_action_ownership", "ambiguous_position_ownership"]
-    );
-    assert_eq!(
-        result
-            .issues
-            .iter()
-            .map(|issue| issue.occurrences.len())
-            .sum::<usize>(),
-        2
-    );
-    assert_eq!(result.owned_instruction_occurrence_count, 2);
-    assert_eq!(result.delivered_instruction_occurrence_count, 2);
-
-    let document = NormalizedDdlDocument::new(
-        "center place circle line",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let reversed = associate_semantic_instructions(&document).unwrap();
-    assert_eq!(
-        reversed
-            .issues
-            .iter()
-            .map(|issue| issue.kind.as_str())
-            .collect::<Vec<_>>(),
-        ["ambiguous_position_ownership"]
-    );
-    assert_eq!(
-        reversed.ast.instructions[0]
-            .action
-            .as_ref()
-            .map(|term| term.identity.id.as_str()),
-        Some("place"),
-        "typed Motion owns the first bounded following entity phrase"
-    );
-
-    let document = NormalizedDdlDocument::new(
-        "place circle line at center",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let next_head_boundary = associate_semantic_instructions(&document).unwrap();
-    assert_eq!(
-        next_head_boundary
-            .ast
-            .instructions
-            .iter()
-            .map(|instruction| instruction
-                .action
-                .as_ref()
-                .map(|term| term.identity.id.as_str()))
-            .collect::<Vec<_>>(),
-        [Some("place"), None]
-    );
-    assert!(
-        next_head_boundary
-            .ast
-            .instructions
-            .iter()
-            .all(|instruction| instruction.position.is_none()),
-        "Position after another head must not attach to the first instruction"
-    );
-    assert_eq!(
-        next_head_boundary.issues[0].kind.as_str(),
-        "ambiguous_position_ownership"
-    );
-
     let relation = saijiki_asset()
         .relations
         .iter()
-        .find(|relation| relation.relation_type == "touching")
+        .find(|relation| relation.relation_type == "mirrored")
         .and_then(|relation| relation.literals_en.first())
-        .expect("accepted touching relation has one EN full literal");
+        .expect("accepted mirrored relation has one EN full literal");
     let source = format!("circle line {relation}");
     let document =
         NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new()).unwrap();
@@ -957,7 +744,7 @@ fn multi_head_instruction_and_relation_owners_remain_ambiguous_exactly_once() {
 #[test]
 fn pre_head_modifier_ownership_reaches_each_instruction_without_target_guessing() {
     let document = NormalizedDdlDocument::new(
-        "place center red circle blue line",
+        "red circle blue line place",
         ResolvedInstructionLanguage::En,
         Vec::new(),
     )
@@ -995,14 +782,14 @@ fn pre_head_modifier_ownership_reaches_each_instruction_without_target_guessing(
             .iter()
             .map(|issue| issue.kind.as_str())
             .collect::<Vec<_>>(),
-        ["ambiguous_action_ownership", "ambiguous_position_ownership"]
+        ["ambiguous_action_ownership"]
     );
 }
 
 #[test]
 fn core_thinness_is_owned_unchanged_by_the_nested_instruction_entity() {
     let document = NormalizedDdlDocument::new(
-        "place one thin pencil line at center.",
+        "place one thin pencil line.",
         ResolvedInstructionLanguage::En,
         Vec::new(),
     )
@@ -1022,43 +809,21 @@ fn core_thinness_is_owned_unchanged_by_the_nested_instruction_entity() {
     assert_eq!(thinness.provenance.surface, "thin");
     assert_eq!(instruction.entity.quantity.as_ref().unwrap().value, 1);
     assert_eq!(instruction.action.as_ref().unwrap().identity.id, "place");
-    assert_eq!(instruction.position.as_ref().unwrap().identity.id, "center");
-}
-
-#[test]
-fn core_relative_scale_is_owned_unchanged_by_the_nested_instruction_entity() {
-    let document = NormalizedDdlDocument::new(
-        "place one small circle at center.",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let result = associate_semantic_instructions(&document).unwrap();
-    assert!(result.issues.is_empty());
-    assert!(result.association.issues.is_empty());
-    let instruction = &result.ast.instructions[0];
-    let relative_scale = instruction
-        .entity
-        .relative_scale
-        .as_ref()
-        .expect("nested entity owns explicit relative scale");
-    assert_eq!(relative_scale.value.as_str(), "small");
-    assert_eq!(relative_scale.provenance.surface, "small");
-    assert!(instruction.entity.thinness.is_none());
+    assert!(instruction.position.is_none());
 }
 
 #[test]
 fn spec_ja_and_en_use_one_clause_local_instruction_meaning() {
     let cases = [
         (
-            "中心に、鉛筆の細い線をひとつ置く。",
+            "鉛筆の細い線をひとつ置く。",
             ResolvedInstructionLanguage::Ja,
-            ["線", "鉛筆", "細い", "ひとつ", "置く", "中心"],
+            ["線", "鉛筆", "細い", "ひとつ", "置く"],
         ),
         (
-            "place one thin pencil line at the center",
+            "place one thin pencil line",
             ResolvedInstructionLanguage::En,
-            ["line", "pencil", "thin", "one", "place", "center"],
+            ["line", "pencil", "thin", "one", "place"],
         ),
     ];
     let mut canonical = Vec::new();
@@ -1146,22 +911,6 @@ fn spec_ja_and_en_use_one_clause_local_instruction_meaning() {
             "{source}"
         );
         assert_eq!(
-            instruction.position.as_ref().unwrap().identity.id,
-            "center",
-            "{source}"
-        );
-        assert_eq!(
-            instruction
-                .position
-                .as_ref()
-                .unwrap()
-                .provenance
-                .source
-                .surface,
-            surfaces[5],
-            "{source}"
-        );
-        assert_eq!(
             result.owned_instruction_occurrence_count,
             result.delivered_instruction_occurrence_count,
             "{source}"
@@ -1176,11 +925,11 @@ fn spec_ja_and_en_use_one_clause_local_instruction_meaning() {
 fn ja_and_en_multi_instruction_pairs_keep_source_order_and_shared_meaning() {
     let cases = [
         (
-            "中心に円をひとつ置く。左端に線を二つ並べる。",
+            "画面の横0.4〜0.6、縦0.4〜0.6の範囲に、円をひとつ置く。画面の横0〜0.1、縦0〜1の範囲に、線を二つ並べる。",
             ResolvedInstructionLanguage::Ja,
         ),
         (
-            "place one circle at center. line-up two line at left-edge.",
+            "place one circle in the range horizontal 0.4 to 0.6, vertical 0.4 to 0.6. line-up two line in the range horizontal 0 to 0.1, vertical 0 to 1.",
             ResolvedInstructionLanguage::En,
         ),
     ];
@@ -1231,9 +980,9 @@ fn ja_and_en_multi_instruction_pairs_keep_source_order_and_shared_meaning() {
                 .ast
                 .instructions
                 .iter()
-                .map(|instruction| instruction.position.as_ref().unwrap().identity.id.as_str())
+                .map(|instruction| instruction.entity.numeric_range.is_some())
                 .collect::<Vec<_>>(),
-            ["center", "left_edge"],
+            [true, true],
             "{source}"
         );
         assert_eq!(
@@ -1373,31 +1122,21 @@ fn relation_issues_and_short_surface_boundary_are_closed_without_fallback() {
             .find(|relation| relation.relation_type == kind)
             .unwrap_or_else(|| panic!("accepted relation {kind}"))
     };
-    let along = relation("along");
-    let between = relation("between");
-    let touching = relation("touching");
-    let along_literal = along.literals_en.first().expect("along EN literal");
-    let between_literal = between.literals_en.first().expect("between EN literal");
-    let touching_literal = touching.literals_en.first().expect("touching EN literal");
-
+    let mirrored = relation("mirrored");
+    let mirrored_literal = mirrored.literals_en.first().expect("mirrored EN literal");
     for (source, expected_issue, expected_owned) in [
         (
-            format!("circle {along_literal}."),
+            format!("circle {mirrored_literal}."),
             "missing_previous_one",
             1,
         ),
         (
-            format!("line. circle {between_literal}."),
-            "missing_previous_two",
-            1,
-        ),
-        (
-            format!("line. {along_literal}."),
+            format!("line. {mirrored_literal}."),
             "missing_current_instruction",
             1,
         ),
         (
-            format!("line. circle {along_literal} {touching_literal}."),
+            format!("line. circle {mirrored_literal} {mirrored_literal}."),
             "conflicting_relations",
             2,
         ),
@@ -1419,7 +1158,7 @@ fn relation_issues_and_short_surface_boundary_are_closed_without_fallback() {
         assert!(result.canonical_bytes.is_none(), "{expected_issue}");
     }
 
-    let source = format!("line. circle {}.", along.surface_en);
+    let source = format!("line. circle {}.", mirrored.surface_en);
     let document = NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new())
         .expect("short relation surface forms a document");
     let result = associate_semantic_instructions(&document)
@@ -1444,10 +1183,10 @@ fn load_fixture() -> Fixture {
 fn coordinated_heads_have_one_shared_predicate_owner() {
     let mut canonical = Vec::new();
     for (language, source) in [
-        (ResolvedInstructionLanguage::Ja, "円と線を中心に置く。"),
+        (ResolvedInstructionLanguage::Ja, "円と線を置く。"),
         (
             ResolvedInstructionLanguage::En,
-            "place a circle and a line at the center.",
+            "place a circle and a line.",
         ),
     ] {
         let document = NormalizedDdlDocument::new(source, language, Vec::new())
@@ -1492,14 +1231,10 @@ fn coordinated_heads_have_one_shared_predicate_owner() {
             Some("place"),
             "{source}"
         );
-        assert_eq!(
-            edge.position.as_ref().map(|term| term.identity.id.as_str()),
-            Some("center"),
-            "{source}"
-        );
+        assert!(edge.position.is_none());
         assert_eq!(edge.layout, GroupLayout::Overlap, "{source}");
-        assert_eq!(result.owned_instruction_occurrence_count, 2, "{source}");
-        assert_eq!(result.delivered_instruction_occurrence_count, 2, "{source}");
+        assert_eq!(result.owned_instruction_occurrence_count, 1, "{source}");
+        assert_eq!(result.delivered_instruction_occurrence_count, 1, "{source}");
         assert_eq!(result.owned_coordination_marker_count, 1, "{source}");
         assert_eq!(result.delivered_coordination_marker_count, 1, "{source}");
         canonical.push(result.canonical_bytes.expect("group result is complete"));
@@ -1512,32 +1247,32 @@ fn coordinated_place_layout_is_explicit_and_source_ordered() {
     let cases = [
         (
             ResolvedInstructionLanguage::Ja,
-            "赤い円と青い四角を中心に置く。",
+            "画面の横0〜1、縦0〜1の範囲に、赤い円と青い四角を置く。",
             GroupLayout::Overlap,
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "赤い円と青い四角を中心に重ねて置く。",
+            "画面の横0〜1、縦0〜1の範囲に、赤い円と青い四角を重ねて置く。",
             GroupLayout::Overlap,
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "赤い円と青い四角を中心に並べて置く。",
+            "画面の横0〜1、縦0〜1の範囲に、赤い円と青い四角を並べて置く。",
             GroupLayout::HorizontalSourceOrder,
         ),
         (
             ResolvedInstructionLanguage::En,
-            "place a red circle and a blue square at the center.",
+            "In the range horizontal 0 to 1, vertical 0 to 1, place a red circle and a blue square.",
             GroupLayout::Overlap,
         ),
         (
             ResolvedInstructionLanguage::En,
-            "place a red circle and a blue square overlapping at the center.",
+            "In the range horizontal 0 to 1, vertical 0 to 1, place a red circle and a blue square overlapping.",
             GroupLayout::Overlap,
         ),
         (
             ResolvedInstructionLanguage::En,
-            "place a red circle and a blue square side by side at the center.",
+            "In the range horizontal 0 to 1, vertical 0 to 1, place a red circle and a blue square side by side.",
             GroupLayout::HorizontalSourceOrder,
         ),
     ];
@@ -1556,11 +1291,7 @@ fn coordinated_place_layout_is_explicit_and_source_ordered() {
             Some("place"),
             "{source}"
         );
-        assert_eq!(
-            edge.position.as_ref().map(|term| term.identity.id.as_str()),
-            Some("center"),
-            "{source}"
-        );
+        assert!(edge.position.is_none());
         assert_eq!(
             result.ast.coordinated_head_groups[0].member_instruction_indices,
             [0, 1],
@@ -1605,7 +1336,7 @@ fn coordinated_group_preserves_member_order_modifiers_and_fail_closed_boundaries
                 .unwrap();
         associate_semantic_instructions(&document).unwrap()
     };
-    let ordered = associate("place a red circle and a thin line at the center.");
+    let ordered = associate("place a red circle and a thin line.");
     assert!(ordered.ast.complete);
     assert_eq!(
         ordered.ast.coordinated_head_groups[0].member_instruction_indices,
@@ -1628,11 +1359,11 @@ fn coordinated_group_preserves_member_order_modifiers_and_fail_closed_boundaries
         Some("fine")
     );
 
-    let reversed = associate("place a thin line and a red circle at the center.");
+    let reversed = associate("place a thin line and a red circle.");
     assert!(reversed.ast.complete);
     assert_ne!(ordered.canonical_bytes, reversed.canonical_bytes);
 
-    let blocked = associate("place a circle and mystery line at the center.");
+    let blocked = associate("place a circle and mystery line.");
     assert!(blocked.ast.coordinated_head_groups.is_empty());
     assert!(blocked.ast.group_predicates.is_empty());
     let [issue] = blocked.coordination_issues.as_slice() else {
@@ -1645,15 +1376,14 @@ fn coordinated_group_preserves_member_order_modifiers_and_fail_closed_boundaries
     };
     assert_eq!(causes.len(), 1);
     assert_eq!(
-        &"place a circle and mystery line at the center."
-            [causes[0].span.start_byte..causes[0].span.end_byte],
+        &"place a circle and mystery line."[causes[0].span.start_byte..causes[0].span.end_byte],
         "mystery"
     );
     assert_eq!(issue.member_instruction_indices, [0, 1]);
     assert_eq!(issue.markers.len(), 1);
-    assert_eq!(issue.predicates.len(), 2);
-    assert_eq!(blocked.owned_instruction_occurrence_count, 2);
-    assert_eq!(blocked.delivered_instruction_occurrence_count, 2);
+    assert_eq!(issue.predicates.len(), 1);
+    assert_eq!(blocked.owned_instruction_occurrence_count, 1);
+    assert_eq!(blocked.delivered_instruction_occurrence_count, 1);
     assert!(!blocked.ast.complete);
     assert!(blocked.canonical_bytes.is_none());
 }
@@ -1903,17 +1633,17 @@ fn assert_instruction_occurrence_join(case: &Case, result: &SemanticInstructionA
 }
 
 #[test]
-fn macro_head_retains_unbound_action_position_and_mixed_relation_order() {
+fn macro_head_retains_unbound_action_and_mixed_relation_order() {
     let definition = instruction_macro_definition("Nature", "Leaf", serde_json::json!({}));
     let motion = english_role_surface("ugoki");
-    let place = english_role_surface("basho");
-    let along = saijiki_asset()
+
+    let mirrored = saijiki_asset()
         .relations
         .iter()
-        .find(|relation| relation.relation_type == "along")
+        .find(|relation| relation.relation_type == "mirrored")
         .and_then(|relation| relation.literals_en.first())
-        .expect("accepted along literal");
-    let source = format!("circle! {motion} ｛Leaf｝ at {place} {along}! square {along}!");
+        .expect("accepted mirrored literal");
+    let source = format!("circle! {motion} ｛Leaf｝ {mirrored}! square {mirrored}!");
     let document = instruction_macro_document(&source, std::slice::from_ref(&definition));
     let binding = bind_macro_parameters(&document, std::slice::from_ref(&definition)).unwrap();
     let result = associate_semantic_instructions_with_macro_binding(&document, binding);
@@ -1937,13 +1667,13 @@ fn macro_head_retains_unbound_action_position_and_mixed_relation_order() {
             .position
             .as_ref()
             .map(|term| term.identity.category.as_str()),
-        Some("place")
+        None
     );
     let relation = result.ast.instructions[1]
         .relation
         .as_ref()
         .expect("MacroInvocation current instruction retains its unbound relation");
-    assert_eq!(relation.kind.as_str(), "along");
+    assert_eq!(relation.kind.as_str(), "mirrored");
     assert_eq!(relation.reference.as_str(), "previous_one");
     assert_eq!(
         result.ast.instructions[2]
@@ -1953,8 +1683,8 @@ fn macro_head_retains_unbound_action_position_and_mixed_relation_order() {
         Some("previous_one"),
         "Primitive current instruction counts the previous MacroInvocation"
     );
-    assert_eq!(result.owned_instruction_occurrence_count, 2);
-    assert_eq!(result.delivered_instruction_occurrence_count, 2);
+    assert_eq!(result.owned_instruction_occurrence_count, 1);
+    assert_eq!(result.delivered_instruction_occurrence_count, 1);
 
     let canonical: serde_json::Value = serde_json::from_slice(
         result
@@ -1975,66 +1705,6 @@ fn macro_head_retains_unbound_action_position_and_mixed_relation_order() {
         canonical["instructions"][1]["relation"]["reference"],
         "previous_one"
     );
-
-    let between = saijiki_asset()
-        .relations
-        .iter()
-        .find(|relation| relation.relation_type == "between")
-        .and_then(|relation| relation.literals_en.first())
-        .expect("accepted between literal");
-    let previous_two_source = format!("circle! ｛Leaf｝! square {between}!");
-    let previous_two_document =
-        instruction_macro_document(&previous_two_source, std::slice::from_ref(&definition));
-    let previous_two_binding =
-        bind_macro_parameters(&previous_two_document, std::slice::from_ref(&definition)).unwrap();
-    let previous_two = associate_semantic_instructions_with_macro_binding(
-        &previous_two_document,
-        previous_two_binding,
-    );
-    assert!(previous_two.relation_issues.is_empty());
-    assert_eq!(previous_two.ast.instructions.len(), 3);
-    assert!(matches!(
-        previous_two.ast.instructions[1].entity.head,
-        SemanticHead::MacroInvocation(_)
-    ));
-    assert_eq!(
-        previous_two.ast.instructions[2]
-            .relation
-            .as_ref()
-            .map(|relation| relation.reference.as_str()),
-        Some("previous_two")
-    );
-}
-
-#[test]
-fn bound_action_and_position_are_not_redelivered_to_outer_instruction_fields() {
-    let definition = instruction_macro_definition(
-        "Nature",
-        "Bound",
-        serde_json::json!({
-            "action": {"type": "semantic_ref", "category": "movement"},
-            "position": {"type": "semantic_ref", "category": "place"}
-        }),
-    );
-    let source = format!(
-        "｛Bound｝ {} {}",
-        english_role_surface("ugoki"),
-        english_role_surface("basho")
-    );
-    let document = instruction_macro_document(&source, std::slice::from_ref(&definition));
-    let binding = bind_macro_parameters(&document, std::slice::from_ref(&definition)).unwrap();
-    let result = associate_semantic_instructions_with_macro_binding(&document, binding);
-
-    assert!(result.issues.is_empty());
-    assert_eq!(result.ast.instructions.len(), 1);
-    assert!(result.ast.instructions[0].action.is_none());
-    assert!(result.ast.instructions[0].position.is_none());
-    assert_eq!(result.owned_instruction_occurrence_count, 0);
-    assert_eq!(result.delivered_instruction_occurrence_count, 0);
-    let SemanticHead::MacroInvocation(head) = &result.ast.instructions[0].entity.head else {
-        panic!("expected MacroInvocation head");
-    };
-    assert_eq!(head.parameters.len(), 2);
 }
 
 #[test]
@@ -2043,11 +1713,11 @@ fn macro_first_coordinated_heads_claim_the_shared_predicate_in_source_order() {
     for (language, source) in [
         (
             ResolvedInstructionLanguage::En,
-            "arrange ｛Pair｝ and one blue square at center.",
+            "arrange ｛Pair｝ and one blue square.",
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "｛Pair｝と青い四角を中心に並べる",
+            "｛Pair｝と青い四角を並べる",
         ),
     ] {
         let document = instruction_macro_document_in_language(
@@ -2079,14 +1749,7 @@ fn macro_first_coordinated_heads_claim_the_shared_predicate_in_source_order() {
             panic!("{source}: one group predicate is required");
         };
         assert!(predicate.action.is_some(), "{source}");
-        assert_eq!(
-            predicate
-                .position
-                .as_ref()
-                .map(|term| term.identity.id.as_str()),
-            Some("center"),
-            "{source}"
-        );
+        assert!(predicate.position.is_none());
     }
 }
 

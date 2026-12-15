@@ -2326,6 +2326,8 @@ fn has_japanese_coordination_right_boundary(
     };
     if is_separator(character)
         || character == 'と'
+        || (edition == SaijikiEdition::V5
+            && japanese_numeric_size_keyword_end(source, start_byte).is_some())
         || qualified_macro_end(source, start_byte).is_some()
     {
         return true;

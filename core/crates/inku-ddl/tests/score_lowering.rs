@@ -1,12 +1,11 @@
 use inku_ddl::{
-    CompositionPlanOutcome, CoreModifierValue, EXPLICIT_SCORE_LOWERING_SCHEMA_ID,
-    ExactCountFieldCandidate, GEOMETRY_RESOLUTION_POLICY_ID, MacroDefinition, MacroExpansionLimits,
-    MacroLock, NormalizedDdlDocument, ResolvedInstructionLanguage, SCORE_FIELD_CANDIDATE_SCHEMA_ID,
+    CompositionPlanOutcome, EXPLICIT_SCORE_LOWERING_SCHEMA_ID, ExactCountFieldCandidate,
+    GEOMETRY_RESOLUTION_POLICY_ID, MacroDefinition, MacroExpansionLimits, MacroLock,
+    NormalizedDdlDocument, ResolvedInstructionLanguage, SCORE_FIELD_CANDIDATE_SCHEMA_ID,
     ScoreAppearanceField, ScoreAppearanceResolution, ScoreDiagnosticDisposition,
-    ScoreDiagnosticOwner, ScoreErrorPolicy, ScoreFieldGap, ScoreInstructionField,
-    ScoreInstructionOrigin, ScoreLoweringCandidate, ScoreLoweringContext, ScoreLoweringOutcome,
-    ScoreMacroCallerField, ScoreOmissionUnit, SemanticHead, SemanticIdentity,
-    SemanticPreviousReference, SemanticRelationKind, Stage15TransformationResult,
+    ScoreDiagnosticOwner, ScoreErrorPolicy, ScoreFieldGap, ScoreInstructionOrigin,
+    ScoreLoweringCandidate, ScoreLoweringContext, ScoreLoweringOutcome, ScoreMacroCallerField,
+    ScoreOmissionUnit, SemanticHead, SemanticIdentity, Stage15TransformationResult,
     VerifiedStage15EffectiveView, compile_typed_ddl, geometry_resolution_policy_digest,
     lower_verified_stage15_score, lower_verified_stage15_score_with_policy,
     lower_verified_stage15_view, plan_verified_stage15, plan_verified_stage15_with_policy,
@@ -16,50 +15,10 @@ use inku_render::palette::{default_color_map, work_palette_context};
 use inku_render::placement::region_in_short_side_units;
 use inku_render::planning::{instruction_anchor, resolve_at_region};
 use inku_render::types::CanvasSize;
-use inku_score::math::DetFloat;
 
-#[test]
-fn unsupported_layout_direction_is_locally_omitted_from_place() {
-    let transformed = stage15(
-        "place one red point vertically at center.",
-        ResolvedInstructionLanguage::En,
-    );
-    for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-        let result = lower_verified_stage15_score_with_policy(
-            transformed.verified_effective_view(),
-            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-            policy,
-        );
-        assert_eq!(
-            result.outcome(),
-            ScoreLoweringOutcome::CompleteWithOmissions
-        );
-        assert_eq!(result.score().unwrap().instructions.len(), 1);
-        let diagnostic = result
-            .diagnostics()
-            .iter()
-            .find(|diagnostic| {
-                matches!(
-                    diagnostic.reason,
-                    ScoreFieldGap::UnsupportedLayoutDirection { .. }
-                )
-            })
-            .expect("unsupported layout field keeps one diagnostic");
-        assert_eq!(
-            diagnostic.disposition,
-            ScoreDiagnosticDisposition::Omitted {
-                unit: ScoreOmissionUnit::InstructionField {
-                    field: ScoreInstructionField::LayoutDirection,
-                },
-                appearance_resolution: None,
-            }
-        );
-    }
-}
 use inku_score::{
     Canvas, Color, ConnectedPositionAuthority, GroundMaterial, LineStyle, Point, Primitive,
-    RelationGap, RelationType, ResolvedPaletteColor, ResolvedPaletteContext, SurfaceTexture,
-    Thinness, Weight,
+    RelationType, ResolvedPaletteColor, ResolvedPaletteContext, SurfaceTexture, Thinness, Weight,
 };
 
 const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
@@ -159,104 +118,6 @@ fn sagitta_rounding_tolerance_boundary_is_inclusive() {
 }
 
 #[test]
-fn width_extent_uses_canvas_horizontal_axis_before_rotation() {
-    for format in ["square", "wide", "vertical"] {
-        let context = ScoreLoweringContext::resolve(format, Color::White).unwrap();
-        let (cw, ch) = context.canvas_format().integer_ratio();
-        let canvas_width = f64::from(cw) / f64::from(cw.min(ch));
-        for (word, fraction) in [("full-width", 1.0), ("half-width", 0.5)] {
-            for angle in ["horizontal", "diagonal"] {
-                let source = format!("place one red {word} {angle} line at center.");
-                let transformed = stage15(&source, ResolvedInstructionLanguage::En);
-                let lowered =
-                    lower_verified_stage15_score(transformed.verified_effective_view(), context);
-                let instruction = &lowered
-                    .score()
-                    .unwrap_or_else(|| panic!("{source}: {:?}", lowered.diagnostics()))
-                    .instructions[0];
-                let length =
-                    (instruction.to.unwrap().x - instruction.from_.unwrap().x) * canvas_width;
-                assert!(
-                    (length - canvas_width * fraction).abs() < 1e-10,
-                    "{format} {source}"
-                );
-                assert_eq!(
-                    instruction.rotation.unwrap_or(0.0).rem_euclid(90.0),
-                    if angle == "diagonal" { 45.0 } else { 0.0 }
-                );
-            }
-            let source = format!("place one red tall {word} ellipse at center.");
-            let transformed = stage15(&source, ResolvedInstructionLanguage::En);
-            let lowered =
-                lower_verified_stage15_score(transformed.verified_effective_view(), context);
-            let size = lowered.score().unwrap().instructions[0].size.unwrap();
-            assert!((size.x - canvas_width * fraction).abs() < 1e-10);
-            assert!((size.y / size.x - 2.0).abs() < 1e-10);
-        }
-    }
-}
-
-#[test]
-fn width_extent_measures_each_primitive_reference_contour() {
-    for format in ["wide", "vertical"] {
-        let context = ScoreLoweringContext::resolve(format, Color::White).unwrap();
-        let (cw, ch) = context.canvas_format().integer_ratio();
-        let canvas_width = f64::from(cw) / f64::from(cw.min(ch));
-        for shape in [
-            "circle",
-            "point",
-            "ellipse",
-            "cloudform",
-            "square",
-            "triangle",
-            "pentagon",
-            "hexagon",
-            "heptagon",
-            "octagon",
-            "arc",
-            "crescent arc",
-        ] {
-            let source = format!("place one red half-width {shape} at center.");
-            let transformed = stage15(&source, ResolvedInstructionLanguage::En);
-            let lowered =
-                lower_verified_stage15_score(transformed.verified_effective_view(), context);
-            let instruction = &lowered
-                .score()
-                .unwrap_or_else(|| panic!("{source}: {:?}", lowered.diagnostics()))
-                .instructions[0];
-            let extent = match instruction.primitive {
-                Primitive::Circle | Primitive::Point => instruction.radius.unwrap() * 2.0,
-                Primitive::Polygon => {
-                    let sides = instruction.sides.unwrap();
-                    let xs = (0..sides)
-                        .map(|i| {
-                            (-std::f64::consts::FRAC_PI_2
-                                + std::f64::consts::TAU * f64::from(i) / f64::from(sides))
-                            .dcos()
-                        })
-                        .collect::<Vec<_>>();
-                    (xs.iter().copied().fold(f64::NEG_INFINITY, f64::max)
-                        - xs.iter().copied().fold(f64::INFINITY, f64::min))
-                        * instruction.radius.unwrap()
-                }
-                Primitive::Arc if instruction.arc_form.is_none() => {
-                    2.0 * instruction.radius.unwrap()
-                        * ((instruction.angle_start.unwrap() - instruction.angle_end.unwrap())
-                            / 2.0)
-                            .to_radians()
-                            .dsin()
-                }
-                _ => instruction.size.unwrap().x,
-            };
-            assert!(
-                (extent - canvas_width * 0.5).abs() < 1e-10,
-                "{source} on {format}: {extent}"
-            );
-        }
-    }
-}
-
-#[test]
 fn moon_forms_preserve_semicircle_direction_and_filled_reference_crescent() {
     // v4 retired the waxing and waning words; the same Score is written as a
     // semicircle arc with its rotation in degrees.
@@ -318,25 +179,11 @@ fn moon_forms_preserve_semicircle_direction_and_filled_reference_crescent() {
 
 #[test]
 fn conflicting_sizes_report_error_and_render_minimum_under_both_policies() {
-    for (source, expected_radius, candidate_count) in [
-        ("place one small red full-width circle at center.", 0.06, 2),
-        (
-            "place one red full-width half-width circle at center.",
-            0.25,
-            2,
-        ),
-        (
-            "place one red circle with radius 0.2 diameter 0.1 at center.",
-            0.05,
-            2,
-        ),
-        (
-            "place one small red circle with radius 0.2 at center.",
-            0.06,
-            2,
-        ),
-        ("place one small large red circle at center.", 0.06, 2),
-    ] {
+    for (source, expected_radius, candidate_count) in [(
+        "place one red circle with radius 0.2 diameter 0.1.",
+        0.05,
+        2,
+    )] {
         let transformed = stage15(source, ResolvedInstructionLanguage::En);
         for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
             let lowered = lower_verified_stage15_score_with_policy(
@@ -377,42 +224,14 @@ fn conflicting_sizes_report_error_and_render_minimum_under_both_policies() {
 }
 
 #[test]
-fn recovered_composition_keeps_original_sizes_and_preserves_explicit_shape_aspect() {
-    let source = "place one red large triangle width 0.4 height 0.2 at center.";
-    let transformed = stage15(source, ResolvedInstructionLanguage::En);
-    for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-        let planned = inku_ddl::plan_verified_stage15_with_policy(
-            transformed.verified_effective_view(),
-            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-            policy,
-        );
-        let object = &planned.objects().unwrap()[0];
-        assert!(object.explicit_geometry().is_some());
-        assert_eq!(object.relative_scale(), Some(CoreModifierValue::Large));
-        let inku_ddl::ResolvedGeometryDimensions::Bbox { width, height } = object.dimensions()
-        else {
-            panic!()
-        };
-        let value =
-            |number: inku_ddl::Rational| number.numerator() as f64 / number.denominator() as f64;
-        assert!((value(width) - 0.36).abs() < 1e-10);
-        assert!((value(height) - 0.18).abs() < 1e-10);
-        assert_eq!(
-            planned.diagnostics()[0].disposition,
-            ScoreDiagnosticDisposition::Recovered
-        );
-    }
-}
-
-#[test]
 fn crescent_numeric_bounds_and_non_size_errors_keep_their_authority() {
     for (source, fits) in [
         (
-            "place one red diagonal crescent arc at horizontal 0.5 vertical 0.5.",
+            "place one red crescent arc rotated 45 degrees at horizontal 0.5 vertical 0.5.",
             true,
         ),
         (
-            "place one red diagonal crescent arc at horizontal 0.01 vertical 0.01.",
+            "place one red crescent arc rotated 45 degrees at horizontal 0.01 vertical 0.01.",
             false,
         ),
     ] {
@@ -429,8 +248,8 @@ fn crescent_numeric_bounds_and_non_size_errors_keep_their_authority() {
             assert!(instruction.filled && instruction.arc_form.is_some());
         }
     }
-    for modifier in ["tall", "regular", "empty", "hatch"] {
-        let source = format!("place one red {modifier} crescent arc at center.");
+    for modifier in ["regular", "empty", "hatch"] {
+        let source = format!("place one red {modifier} crescent arc.");
         let transformed = stage15(&source, ResolvedInstructionLanguage::En);
         let lowered = lower_verified_stage15_score(
             transformed.verified_effective_view(),
@@ -455,33 +274,21 @@ fn crescent_numeric_bounds_and_non_size_errors_keep_their_authority() {
 #[test]
 fn shared_shape_constraints_reach_actual_score() {
     for (source, language) in [
+        ("place one red triangle.", ResolvedInstructionLanguage::En),
         (
-            "place one red triangle at center.",
-            ResolvedInstructionLanguage::En,
-        ),
-        (
-            "横長の赤い四角を中心に置く。",
+            "幅0.24、高さ0.12の赤い四角を置く。",
             ResolvedInstructionLanguage::Ja,
         ),
+        ("place one red polygon.", ResolvedInstructionLanguage::En),
         (
-            "place one red polygon at center.",
+            "place one red equilateral triangle.",
             ResolvedInstructionLanguage::En,
         ),
+        ("赤い正三角形を置く。", ResolvedInstructionLanguage::Ja),
+        ("place one red hexagon.", ResolvedInstructionLanguage::En),
+        ("赤い六角形を置く。", ResolvedInstructionLanguage::Ja),
         (
-            "place one red equilateral triangle at center.",
-            ResolvedInstructionLanguage::En,
-        ),
-        (
-            "赤い正三角形を中心に置く。",
-            ResolvedInstructionLanguage::Ja,
-        ),
-        (
-            "place one red hexagon at center.",
-            ResolvedInstructionLanguage::En,
-        ),
-        ("赤い六角形を中心に置く。", ResolvedInstructionLanguage::Ja),
-        (
-            "place one red sides 6 polygon at center.",
+            "place one red sides 6 polygon.",
             ResolvedInstructionLanguage::En,
         ),
     ] {
@@ -515,56 +322,56 @@ fn repeated_placement_policy_keeps_object_size_and_defaults_eight() {
 fn shared_shape_geometry_preserves_physical_extents_and_exact_rules() {
     for (source, language, primitive, width, height) in [
         (
-            "place one red wide rectangle at center.",
+            "place one red rectangle width 0.24 height 0.12.",
             ResolvedInstructionLanguage::En,
             Primitive::Square,
             0.24,
             0.12,
         ),
         (
-            "横に長い赤い四角形を中心に置く。",
+            "幅0.24、高さ0.12の赤い四角形を置く。",
             ResolvedInstructionLanguage::Ja,
             Primitive::Square,
             0.24,
             0.12,
         ),
         (
-            "細長い赤い三角形を中心に置く。",
+            "幅0.12、高さ0.24の赤い三角形を置く。",
             ResolvedInstructionLanguage::Ja,
             Primitive::Triangle,
             0.12,
             0.24,
         ),
         (
-            "place one red equilateral triangle side length 0.24 at center.",
+            "place one red equilateral triangle side length 0.24.",
             ResolvedInstructionLanguage::En,
             Primitive::Triangle,
             0.24,
             0.24 * 3.0_f64.sqrt() / 2.0,
         ),
         (
-            "一辺0.24の赤い正三角形を中心に置く。",
+            "一辺0.24の赤い正三角形を置く。",
             ResolvedInstructionLanguage::Ja,
             Primitive::Triangle,
             0.24,
             0.24 * 3.0_f64.sqrt() / 2.0,
         ),
         (
-            "place one large red equilateral triangle at center.",
+            "place one red equilateral triangle side length 0.36.",
             ResolvedInstructionLanguage::En,
             Primitive::Triangle,
             0.36,
             0.36 * 3.0_f64.sqrt() / 2.0,
         ),
         (
-            "赤い正方形を中心に置く。",
+            "赤い正方形を置く。",
             ResolvedInstructionLanguage::Ja,
             Primitive::Square,
             0.24,
             0.24,
         ),
         (
-            "place one red tall ellipse at center.",
+            "place one red ellipse width 0.12 height 0.24.",
             ResolvedInstructionLanguage::En,
             Primitive::Ellipse,
             0.12,
@@ -598,7 +405,7 @@ fn shared_shape_geometry_preserves_physical_extents_and_exact_rules() {
         ("octagon", 8),
     ] {
         let transformed = stage15(
-            &format!("place one red {word} radius 0.1 at center."),
+            &format!("place one red {word} radius 0.1."),
             ResolvedInstructionLanguage::En,
         );
         let lowered = lower_verified_stage15_score(
@@ -623,14 +430,6 @@ fn shared_shape_macro_parameters_and_locals_use_the_same_consumer() {
             json!({"expr":"semantic_ref","category":"shape_form","id":"regular"}),
             "regular",
             "equilateral triangle",
-        ),
-        (
-            "square",
-            "proportion_aspect",
-            json!({"type":"semantic_ref","category":"ratio"}),
-            json!({"expr":"semantic_ref","category":"ratio","id":"wide"}),
-            "wide",
-            "wide rectangle",
         ),
         (
             "polygon",
@@ -696,7 +495,7 @@ fn shared_shape_macro_parameters_and_locals_use_the_same_consumer() {
             }
             let generated = stage15_locked(&source, ResolvedInstructionLanguage::En, &[definition]);
             let ordinary = stage15(
-                &format!("place one red {ordinary} at center."),
+                &format!("place one red {ordinary}."),
                 ResolvedInstructionLanguage::En,
             );
             let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
@@ -731,7 +530,8 @@ fn shared_shape_numeric_anchors_and_conflicts_are_never_repaired() {
     assert!((position.x + 0.2 * short / f64::from(w) - 0.5).abs() < 1e-12);
     assert!((position.y + 0.1 * short / f64::from(h) - 0.5).abs() < 1e-12);
     for body in ["triangle width 0.4 height 0.2", "hexagon radius 0.1"] {
-        let source = format!("place one red vertical {body} at horizontal 0.5 vertical 0.5.");
+        let source =
+            format!("place one red {body} rotated 90 degrees at horizontal 0.5 vertical 0.5.");
         let transformed = stage15(&source, ResolvedInstructionLanguage::En);
         let lowered = lower_verified_stage15_score(transformed.verified_effective_view(), context);
         assert_eq!(
@@ -740,24 +540,17 @@ fn shared_shape_numeric_anchors_and_conflicts_are_never_repaired() {
         );
     }
     for body in [
-        "wide equilateral triangle",
+        "equilateral triangle width 0.3 height 0.2",
         "regular square width 0.4 height 0.2",
-        "tall rectangle width 0.4 height 0.2",
+        "regular square width 0.4 height 0.2 side length 0.5",
         "sides 9 polygon",
         "equilateral triangle width 0.24 height 0.207846",
         "triangle width 0.4 height 0.2 at horizontal 0.01 vertical 0.01",
-        "vertical triangle width 0.4 height 0.2 at horizontal 0.01 vertical 0.01",
+        "triangle rotated 90 degrees width 0.4 height 0.2 at horizontal 0.01 vertical 0.01",
         "hexagon radius 0.4 at horizontal 0.01 vertical 0.01",
-        "vertical hexagon radius 0.4 at horizontal 0.01 vertical 0.01",
+        "hexagon rotated 90 degrees radius 0.4 at horizontal 0.01 vertical 0.01",
     ] {
-        let source = format!(
-            "place one red {body}{}.",
-            if body.contains(" at ") {
-                ""
-            } else {
-                " at center"
-            }
-        );
+        let source = format!("place one red {body}.");
         for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
             let result = inku_ddl::compile_ddl_to_score(
                 NormalizedDdlDocument::new(&source, ResolvedInstructionLanguage::En, vec![])
@@ -799,165 +592,6 @@ fn explicit_left_edge_reaches_actual_score() {
     assert_eq!(
         score.instructions[0].at.as_ref().unwrap().region,
         [1.0 / 60.0, 1.0 / 6.0, 1.0 / 12.0, 5.0 / 6.0]
-    );
-}
-
-#[test]
-fn natural_japanese_named_positions_reach_actual_score() {
-    for source in ["上に、赤い円をひとつ置く。", "隅に、赤い円をひとつ置く。"]
-    {
-        let result = stage15(source, ResolvedInstructionLanguage::Ja);
-        let lowered = lower_verified_stage15_score(
-            result.verified_effective_view(),
-            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-        );
-        assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{source}: {:?}",
-            lowered.gaps()
-        );
-    }
-}
-
-#[test]
-fn explicit_named_table_and_seven_shape_geometry_share_one_builder() {
-    let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
-    // Each range shrunk to two thirds about its center: the anchor region of
-    // one placed mark.
-    for (place, expected) in [
-        ("the center", CENTER_REGION),
-        ("top", [1.0 / 6.0, 1.0 / 18.0, 5.0 / 6.0, 5.0 / 18.0]),
-        ("bottom", [1.0 / 6.0, 13.0 / 18.0, 5.0 / 6.0, 17.0 / 18.0]),
-        ("left-edge", [1.0 / 60.0, 1.0 / 6.0, 1.0 / 12.0, 5.0 / 6.0]),
-        (
-            "right-edge",
-            [11.0 / 12.0, 1.0 / 6.0, 59.0 / 60.0, 5.0 / 6.0],
-        ),
-        ("top-edge", [1.0 / 6.0, 1.0 / 60.0, 5.0 / 6.0, 1.0 / 12.0]),
-        (
-            "bottom-edge",
-            [1.0 / 6.0, 11.0 / 12.0, 5.0 / 6.0, 59.0 / 60.0],
-        ),
-    ] {
-        let source = format!("place one red circle at {place}.");
-        let result = stage15(&source, ResolvedInstructionLanguage::En);
-        let lowered = lower_verified_stage15_score(result.verified_effective_view(), context);
-        assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{source}: {:?}",
-            lowered.gaps()
-        );
-        assert_eq!(
-            lowered.score().unwrap().instructions[0]
-                .at
-                .as_ref()
-                .unwrap()
-                .region,
-            expected
-        );
-    }
-    for (body, place) in [
-        ("circle radius 0.8", "left-edge"),
-        ("large ellipse", "top"),
-        ("cloudform width 0.4, height 0.2", "bottom"),
-        ("vertical square", "right-edge"),
-        ("line length 0.4", "top-edge"),
-        ("arc chord 0.4, sagitta 0.1", "bottom-edge"),
-        ("point", "corner"),
-    ] {
-        let mut instructions = Vec::new();
-        for location in ["center", place] {
-            let source = format!("place one red {body} at {location}.");
-            let result = stage15(&source, ResolvedInstructionLanguage::En);
-            let lowered = lower_verified_stage15_score(result.verified_effective_view(), context);
-            assert_eq!(
-                lowered.outcome(),
-                ScoreLoweringOutcome::Complete,
-                "{source}: {:?}",
-                lowered.gaps()
-            );
-            let mut instruction = lowered.score().unwrap().instructions[0].clone();
-            instruction.at = None;
-            instructions.push(instruction);
-        }
-        assert_eq!(
-            instructions[0], instructions[1],
-            "{body}: dimensions and angle remain authored"
-        );
-    }
-}
-
-#[test]
-fn declared_and_literal_macro_positions_match_ordinary_and_keep_generated_owners() {
-    let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
-    for (word, identity) in [
-        ("top", "top"),
-        ("left-edge", "left_edge"),
-        ("corner", "corner"),
-    ] {
-        let parameter = parameter_bound_definition();
-        let generated = stage15_locked(
-            &format!("｛One｝ red place {word} pencil"),
-            ResolvedInstructionLanguage::En,
-            std::slice::from_ref(&parameter),
-        );
-        let mut literal = serde_json::to_value(&parameter).unwrap();
-        literal["parameters"] = serde_json::json!({});
-        let fields = &mut literal["body"][0]["fields"];
-        for (key, category, id) in [
-            ("color", "color", "red"),
-            ("movement", "movement", "place"),
-            ("place", "place", identity),
-        ] {
-            fields[key] = serde_json::json!({"expr":"semantic_ref", "category":category, "id":id});
-        }
-        let literal = MacroDefinition::from_json(&literal.to_string()).unwrap();
-        let literal = stage15_locked("｛One｝", ResolvedInstructionLanguage::En, &[literal]);
-        let direct = stage15_seeded(
-            &format!("place one red circle at {word}."),
-            ResolvedInstructionLanguage::En,
-            Some(19),
-        );
-        let mut scores = Vec::new();
-        for result in [&generated, &literal, &direct] {
-            let lowered = lower_verified_stage15_score(result.verified_effective_view(), context);
-            assert_eq!(
-                lowered.outcome(),
-                ScoreLoweringOutcome::Complete,
-                "{word}: {:?}",
-                lowered.gaps()
-            );
-            let again = lower_verified_stage15_score(result.verified_effective_view(), context);
-            assert_eq!(lowered.score(), again.score());
-            if !std::ptr::eq(result, &direct) {
-                assert!(matches!(
-                    &lowered.instruction_origins()[0],
-                    ScoreInstructionOrigin::MacroEmit { .. }
-                ));
-            }
-            let mut instruction = lowered.score().unwrap().instructions[0].clone();
-            if identity == "corner" {
-                assert_corner_region(instruction.at.as_ref().unwrap().region);
-                instruction.at = None; // Different logical occurrence kinds need not select the same corner.
-            }
-            scores.push(instruction);
-        }
-        assert_eq!(scores[0], scores[1]);
-        assert_eq!(scores[1], scores[2]);
-    }
-}
-
-fn assert_corner_region(region: [f64; 4]) {
-    assert!(
-        [
-            [1.0 / 30.0, 1.0 / 30.0, 1.0 / 6.0, 1.0 / 6.0],
-            [5.0 / 6.0, 1.0 / 30.0, 29.0 / 30.0, 1.0 / 6.0],
-            [1.0 / 30.0, 5.0 / 6.0, 1.0 / 6.0, 29.0 / 30.0],
-            [5.0 / 6.0, 5.0 / 6.0, 29.0 / 30.0, 29.0 / 30.0],
-        ]
-        .contains(&region)
     );
 }
 
@@ -1032,57 +666,6 @@ fn noncenter_macro_relation_is_delivered_in_both_modes() {
             assert_eq!(default_plan.objects().unwrap().len(), 2);
         }
     }
-}
-
-#[test]
-fn corner_uses_original_meaning_and_occurrence_not_source() {
-    let context = ScoreLoweringContext::resolve("square", Color::White).unwrap();
-    for seed in [None, Some(0), Some(1), Some(19)] {
-        let inline = stage15_seeded("赤い円を隅に置く。", ResolvedInstructionLanguage::Ja, seed);
-        let continued = stage15_seeded(
-            "円を隅に置く。円は赤い。",
-            ResolvedInstructionLanguage::Ja,
-            seed,
-        );
-        assert_eq!(
-            inline.original_pre_expansion_digest(),
-            continued.original_pre_expansion_digest()
-        );
-        let a = lower_verified_stage15_score(inline.verified_effective_view(), context);
-        let b = lower_verified_stage15_score(continued.verified_effective_view(), context);
-        assert_eq!(a.outcome(), ScoreLoweringOutcome::Complete);
-        assert_eq!(a.score(), b.score());
-        assert_corner_region(
-            a.score().unwrap().instructions[0]
-                .at
-                .as_ref()
-                .unwrap()
-                .region,
-        );
-    }
-    let result = stage15(
-        "place two red circle at top. place one red circle at corner.",
-        ResolvedInstructionLanguage::En,
-    );
-    let lowered = lower_verified_stage15_score_with_policy(
-        result.verified_effective_view(),
-        context,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(lowered.score().unwrap().instructions.len(), 1);
-    assert!(matches!(
-        &lowered.instruction_origins()[0],
-        ScoreInstructionOrigin::SourceInstruction {
-            instruction_index: 1
-        }
-    ));
-    assert_corner_region(
-        lowered.score().unwrap().instructions[0]
-            .at
-            .as_ref()
-            .unwrap()
-            .region,
-    );
 }
 
 #[test]
@@ -1182,75 +765,6 @@ fn endpoint_family_normal_arc_and_point_reach_independent_actual_score_geometry(
     assert_eq!(point.center, Some(Point::new(0.7, 0.5)));
     assert!((point.radius.unwrap() - 0.006).abs() < 1.0e-15);
     assert!(point.filled);
-}
-
-#[test]
-fn connected_lowering_carries_named_and_numeric_position_authority_explicitly() {
-    for (source, expected) in [
-        (
-            "place one red line at center. place one blue line at center connected to the previous shape.",
-            ConnectedPositionAuthority::NamedMovable,
-        ),
-        (
-            "place one red line at horizontal 0.2, vertical 0.3. place one blue line at horizontal 0.4, vertical 0.3 connected to the previous shape.",
-            ConnectedPositionAuthority::NumericFixed,
-        ),
-    ] {
-        let result = stage15(source, ResolvedInstructionLanguage::En);
-        let lowered = lower_verified_stage15_score(
-            result.verified_effective_view(),
-            ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
-        );
-        assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{source}"
-        );
-        let relation = lowered.score().unwrap().instructions[1]
-            .relation
-            .as_ref()
-            .expect("Connected reaches Score");
-        assert_eq!(relation.kind, RelationType::Connected);
-        assert_eq!(relation.target_instruction_index, Some(0));
-        assert_eq!(relation.position_authority, Some(expected));
-    }
-}
-
-#[test]
-fn typed_along_and_cutting_lowering_carry_checked_metadata_without_touching_constraints() {
-    for (source, expected_kind) in [
-        (
-            "place one red line at center. place one blue line at center along the previous line.",
-            RelationType::Along,
-        ),
-        (
-            "place one red line at center. place one blue line with length 0.2 at center cutting the previous line.",
-            RelationType::Cutting,
-        ),
-    ] {
-        let result = stage15(source, ResolvedInstructionLanguage::En);
-        let lowered = lower_verified_stage15_score(
-            result.verified_effective_view(),
-            ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
-        );
-        assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{source}"
-        );
-        let current = &lowered.score().unwrap().instructions[1];
-        let relation = current
-            .relation
-            .as_ref()
-            .expect("typed relation reaches Score");
-        assert_eq!(relation.kind, expected_kind);
-        assert_eq!(relation.target_instruction_index, Some(0));
-        assert_eq!(
-            relation.position_authority,
-            Some(ConnectedPositionAuthority::NamedMovable)
-        );
-        assert!(relation.touching_constraints.is_none());
-    }
 }
 
 #[test]
@@ -1417,18 +931,9 @@ fn direct_fine_reaches_actual_score_thinness() {
 #[test]
 fn direct_horizontal_angle_reaches_actual_score_rotation() {
     let result = stage15(
-        "place one red horizontal circle at center.",
+        "place one red circle rotated 0 degrees.",
         ResolvedInstructionLanguage::En,
     );
-    assert_eq!(
-        result.original_semantic_document().instructions[0]
-            .entity
-            .angle
-            .as_ref()
-            .map(|angle| angle.identity.id.as_str()),
-        Some("horizontal")
-    );
-
     let lowered = lower_verified_stage15_score(
         result.verified_effective_view(),
         ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
@@ -1437,50 +942,6 @@ fn direct_horizontal_angle_reaches_actual_score_rotation() {
     assert_eq!(lowered.outcome(), ScoreLoweringOutcome::Complete);
     assert!(lowered.gaps().is_empty(), "{:?}", lowered.gaps());
     assert_eq!(lowered.score().unwrap().instructions[0].rotation, Some(0.0));
-}
-
-#[test]
-fn seeded_angles_are_reproducible_and_bilingual() {
-    let source = "place one red diagonal circle at center.";
-    let compilation = compile_typed_ddl(
-        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new()).unwrap(),
-        &[],
-        Some(41),
-        LIMITS,
-    );
-    let baseline = transform_stage15(stage15_transformation_input(&compilation).unwrap()).unwrap();
-    let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
-    let baseline_lowered =
-        lower_verified_stage15_score(baseline.verified_effective_view(), context);
-    let baseline_score = baseline_lowered.score().unwrap();
-    let rotation = baseline_score.instructions[0].rotation.unwrap();
-    assert!([45.0, 135.0, 225.0, 315.0].contains(&rotation));
-
-    let japanese = stage15_seeded(
-        "赤い左上がりの円を中心に置く。",
-        ResolvedInstructionLanguage::Ja,
-        Some(41),
-    );
-    let japanese = lower_verified_stage15_score(japanese.verified_effective_view(), context);
-    assert_eq!(japanese.outcome(), ScoreLoweringOutcome::Complete);
-    assert!((203.0..=217.0).contains(&japanese.score().unwrap().instructions[0].rotation.unwrap()));
-
-    let english = stage15_seeded(
-        "place one red left-falling circle at center.",
-        ResolvedInstructionLanguage::En,
-        Some(41),
-    );
-    assert_eq!(
-        english.original_semantic_document().instructions[0]
-            .entity
-            .angle
-            .as_ref()
-            .map(|angle| angle.identity.id.as_str()),
-        Some("left_falling")
-    );
-    let english = lower_verified_stage15_score(english.verified_effective_view(), context);
-    assert_eq!(english.outcome(), ScoreLoweringOutcome::Complete);
-    assert!((143.0..=157.0).contains(&english.score().unwrap().instructions[0].rotation.unwrap()));
 }
 
 #[test]
@@ -1507,329 +968,25 @@ fn center_reaches_the_owned_actual_score_instruction() {
 }
 
 #[test]
-fn direct_not_touching_relation_reaches_the_actual_score() {
-    for (source, language) in [
-        (
-            concat!(
-                "place one red circle at center. ",
-                "place one blue square at center not touching the previous shape."
-            ),
-            ResolvedInstructionLanguage::En,
-        ),
-        (
-            "赤い円を中心に置く。\n前の形に触れない\n青い四角を中心に置く。",
-            ResolvedInstructionLanguage::Ja,
-        ),
-    ] {
-        let result = stage15(source, language);
-        let current = &result.original_semantic_document().instructions[1];
-        assert_eq!(
-            current
-                .position
-                .as_ref()
-                .map(|position| position.identity.id.as_str()),
-            Some("center")
-        );
-        assert!(current.relation.is_some());
-
-        let lowered = lower_verified_stage15_score(
-            result.verified_effective_view(),
-            ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
-        );
-
-        assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{source}"
-        );
-        let score = lowered
-            .score()
-            .expect("supported direct relation reaches Score");
-        assert_eq!(score.instructions.len(), 2);
-        assert!(score.instructions[1].at.is_some());
-        let relation = score.instructions[1]
-            .relation
-            .as_ref()
-            .expect("current instruction keeps its explicit relation");
-        assert_eq!(relation.kind, RelationType::NotTouching);
-        assert_eq!(relation.gap, RelationGap::Medium);
-    }
-}
-
-#[test]
-fn direct_between_relation_preserves_center_geometry_and_origins() {
-    let source = concat!(
-        "place one red circle at horizontal 0.2, vertical 0.3. ",
-        "place one blue ellipse at center. ",
-        "place one small green square at center between the previous two."
-    );
-    let result = stage15(source, ResolvedInstructionLanguage::En);
-    let expected_region = CENTER_REGION;
-    let lowered = lower_verified_stage15_score(
-        result.verified_effective_view(),
-        ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
-    );
-
-    assert_eq!(lowered.outcome(), ScoreLoweringOutcome::Complete);
-    assert_eq!(
-        lowered.instruction_origins(),
-        &[
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 0
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 1
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 2
-            },
-        ]
-    );
-    let score = lowered.score().unwrap();
-    assert_eq!(score.instructions[0].center, Some(Point::new(0.2, 0.3)));
-    let current = &score.instructions[2];
-    assert_eq!(current.center, None);
-    assert_eq!(current.position, None);
-    assert_eq!(current.size, Some(Point::new(0.12, 0.12)));
-    assert_eq!(
-        current.at.as_ref().map(|at| at.region),
-        Some(expected_region)
-    );
-    let relation = current.relation.as_ref().unwrap();
-    assert_eq!(relation.kind, RelationType::Between);
-    assert_eq!(relation.gap, RelationGap::Medium);
-
-    let ja_source = concat!(
-        "赤い円を中心に置く。\n",
-        "青い四角を中心に置く。\n",
-        "前の二つの間に\n",
-        "黒い円を中心に置く。"
-    );
-    let ja = stage15(ja_source, ResolvedInstructionLanguage::Ja);
-    let ja_current = &ja.original_semantic_document().instructions[2];
-    assert_eq!(
-        ja_current
-            .position
-            .as_ref()
-            .map(|position| position.identity.id.as_str()),
-        Some("center")
-    );
-    assert!(matches!(
-        ja_current.relation.as_ref(),
-        Some(relation)
-            if relation.kind == SemanticRelationKind::Between
-                && relation.reference == SemanticPreviousReference::PreviousTwo
-    ));
-    let ja_lowered = lower_verified_stage15_score(
-        ja.verified_effective_view(),
-        ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
-    );
-    assert_eq!(ja_lowered.outcome(), ScoreLoweringOutcome::Complete);
-    let ja_score = ja_lowered.score().unwrap();
-    assert_eq!(ja_score.instructions.len(), 3);
-    assert!(ja_score.instructions[2].at.is_some());
-    assert_eq!(
-        ja_score.instructions[2].relation.as_ref().unwrap().kind,
-        RelationType::Between
-    );
-}
-
-#[test]
-fn relation_requires_original_surviving_direct_referents_and_retains_dependents() {
-    let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
-    let definition = complete_flat_emit_definition();
-
-    let macro_before_direct_referents = stage15_locked(
-        concat!(
-            "｛Pair｝! ",
-            "place one red circle at center. ",
-            "place one blue ellipse at center. ",
-            "place one green square at center between the previous two."
-        ),
-        ResolvedInstructionLanguage::En,
-        std::slice::from_ref(&definition),
-    );
-    let delivered = lower_verified_stage15_score(
-        macro_before_direct_referents.verified_effective_view(),
-        context,
-    );
-    assert_eq!(delivered.outcome(), ScoreLoweringOutcome::Complete);
-    assert_eq!(delivered.score().unwrap().instructions.len(), 5);
-    assert_eq!(
-        delivered.score().unwrap().instructions[4]
-            .relation
-            .as_ref()
-            .unwrap()
-            .kind,
-        RelationType::Between
-    );
-
-    let macro_referent = stage15_locked(
-        "｛Pair｝! place one green square at center not touching the previous shape.",
-        ResolvedInstructionLanguage::En,
-        std::slice::from_ref(&definition),
-    );
-    let stopped = lower_verified_stage15_score(macro_referent.verified_effective_view(), context);
-    assert_eq!(
-        stopped.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    assert_eq!(stopped.score().unwrap().instructions.len(), 3);
-    let macro_referent = lower_verified_stage15_score_with_policy(
-        macro_referent.verified_effective_view(),
-        context,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(
-        macro_referent.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    assert_eq!(macro_referent.score().unwrap().instructions.len(), 3);
-    assert!(
-        macro_referent
-            .diagnostics()
-            .iter()
-            .any(|diagnostic| matches!(
-                (&diagnostic.reason, &diagnostic.disposition),
-                (
-                    ScoreFieldGap::UnavailableRelationReference {
-                        kind: SemanticRelationKind::NotTouching,
-                        reference: SemanticPreviousReference::PreviousOne,
-                        dependency_instruction_indices,
-                    },
-                    ScoreDiagnosticDisposition::RelationOmitted
-                ) if dependency_instruction_indices == &[0]
-            ))
-    );
-
-    let cascading = stage15(
-        concat!(
-            "paper. ",
-            "place two red circle at center. ",
-            "place one blue circle at center not touching the previous shape. ",
-            "place one green square at center not touching the previous shape. ",
-            "place one gray ellipse at horizontal 0.8, vertical 0.8."
-        ),
-        ResolvedInstructionLanguage::En,
-    );
-    let cascading = lower_verified_stage15_score_with_policy(
-        cascading.verified_effective_view(),
-        context,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(
-        cascading.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    let score = cascading.score().unwrap();
-    assert_eq!(score.instructions.len(), 3);
-    assert_eq!(score.instructions[2].primitive, Primitive::Ellipse);
-    assert!(matches!(
-        &score.canvas,
-        Canvas::Spec(spec)
-            if matches!(spec.ground.as_ref(), Some(ground) if ground.material == GroundMaterial::Paper)
-    ));
-    assert_eq!(
-        cascading.instruction_origins(),
-        &[
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 1
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 2
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 3
-            }
-        ]
-    );
-    let unavailable = cascading
-        .diagnostics()
-        .iter()
-        .filter_map(|diagnostic| match &diagnostic.reason {
-            ScoreFieldGap::UnavailableRelationReference {
-                dependency_instruction_indices,
-                ..
-            } => Some(dependency_instruction_indices.clone()),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(unavailable, vec![vec![0]]);
-}
-
-#[test]
-fn bounds_relation_preserves_numeric_and_noncenter_position_authority() {
-    let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
-    let numeric_prior = stage15(
-        concat!(
-            "place one red circle at horizontal 0.2, vertical 0.3. ",
-            "place one blue square at center not touching the previous shape."
-        ),
-        ResolvedInstructionLanguage::En,
-    );
-    let numeric_prior =
-        lower_verified_stage15_score(numeric_prior.verified_effective_view(), context);
-    assert_eq!(numeric_prior.outcome(), ScoreLoweringOutcome::Complete);
-    assert!(
-        numeric_prior.score().unwrap().instructions[1]
-            .relation
-            .is_some()
-    );
-
-    for source in [
-        concat!(
-            "place one red circle at center. ",
-            "place one blue square at horizontal 0.7, vertical 0.7 not touching the previous shape."
-        ),
-        concat!(
-            "place one red circle at center. ",
-            "place one blue square at left-edge not touching the previous shape."
-        ),
-    ] {
-        let result = stage15(source, ResolvedInstructionLanguage::En);
-        let lowered = lower_verified_stage15_score_with_policy(
-            result.verified_effective_view(),
-            context,
-            ScoreErrorPolicy::OmitAndContinue,
-        );
-        assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{:?}",
-            lowered.diagnostics()
-        );
-        assert_eq!(lowered.score().unwrap().instructions.len(), 2);
-        let relation = lowered.score().unwrap().instructions[1]
-            .relation
-            .as_ref()
-            .unwrap();
-        assert_eq!(
-            relation.position_authority,
-            Some(if source.contains("horizontal 0.7") {
-                inku_score::ConnectedPositionAuthority::NumericFixed
-            } else {
-                inku_score::ConnectedPositionAuthority::NamedMovable
-            })
-        );
-    }
-}
-
-#[test]
-fn named_center_reuses_dimensions_for_all_four_supported_closed_shapes() {
+fn numeric_center_reuses_dimensions_for_all_four_supported_closed_shapes() {
     for (source, expected_radius, expected_size) in [
-        ("place one small red circle at center.", Some(0.06), None),
         (
-            "place one small red ellipse at center.",
+            "place one red circle diameter 0.12 at horizontal 0.5 vertical 0.5.",
+            Some(0.06),
+            None,
+        ),
+        (
+            "place one red ellipse width 0.12 height 0.072 at horizontal 0.5 vertical 0.5.",
             None,
             Some(Point::new(0.12, 0.072)),
         ),
         (
-            "place one small red cloudform at center.",
+            "place one red cloudform width 0.12 height 0.072 at horizontal 0.5 vertical 0.5.",
             None,
             Some(Point::new(0.12, 0.072)),
         ),
         (
-            "place one small red square at center.",
+            "place one red square side length 0.12 at horizontal 0.5 vertical 0.5.",
             None,
             Some(Point::new(0.12, 0.12)),
         ),
@@ -1837,19 +994,18 @@ fn named_center_reuses_dimensions_for_all_four_supported_closed_shapes() {
         let result = stage15(source, ResolvedInstructionLanguage::En);
         let lowered = lower_verified_stage15_score(
             result.verified_effective_view(),
-            ScoreLoweringContext::resolve("a4", Color::White).unwrap(),
+            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
         );
 
         assert!(lowered.gaps().is_empty(), "{source}: {:?}", lowered.gaps());
         let instruction = &lowered.score().unwrap().instructions[0];
         assert_eq!(instruction.radius, expected_radius, "{source}");
         assert_eq!(instruction.size, expected_size, "{source}");
-        assert!(instruction.center.is_none(), "{source}");
-        assert!(instruction.position.is_none(), "{source}");
         assert_eq!(
-            instruction.at.as_ref().map(|at| at.region),
-            Some(CENTER_REGION),
-            "{source}"
+            instruction.center.or_else(|| instruction
+                .position
+                .map(|p| Point::new(p.x + 0.06, p.y + 0.06))),
+            Some(Point::new(0.5, 0.5))
         );
     }
 }
@@ -2351,70 +1507,6 @@ fn normal_geometry_uses_short_edge_aspect_and_center_for_the_closed_subset() {
             assert_eq!(instruction.center, Some(Point::new(0.5, 0.5)));
         }
     }
-}
-
-#[test]
-fn five_size_classes_apply_table_b_once_and_explicit_normal_remains_source_fact() {
-    // Saijiki v4 reads five size steps; slightly small and slightly large are
-    // no longer words (their Table B factors stay with the Score value only).
-    for (surface, value, factor) in [
-        ("small", CoreModifierValue::Small, 0.50),
-        ("very small", CoreModifierValue::VerySmall, 0.375),
-        ("normal-sized", CoreModifierValue::Normal, 1.0),
-        ("large", CoreModifierValue::Large, 1.50),
-        ("very large", CoreModifierValue::VeryLarge, 1.75),
-    ] {
-        let source = format!(
-            "place one red pen solid empty {surface} circle at horizontal 0.5, vertical 0.5."
-        );
-        let result = stage15(&source, ResolvedInstructionLanguage::En);
-        assert_eq!(
-            result.original_semantic_document().instructions[0]
-                .entity
-                .relative_scale
-                .as_ref()
-                .map(|scale| scale.value),
-            Some(value),
-            "{source}"
-        );
-        let lowered = lower_verified_stage15_score(
-            result.verified_effective_view(),
-            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-        );
-        assert_eq!(
-            lowered.score().unwrap().instructions[0].radius,
-            Some(0.12 * factor),
-            "{source}"
-        );
-    }
-
-    let omitted = stage15(
-        "place one red pen solid empty circle at horizontal 0.5, vertical 0.5.",
-        ResolvedInstructionLanguage::En,
-    );
-    let explicit = stage15(
-        "place one red pen solid empty normal-sized circle at horizontal 0.5, vertical 0.5.",
-        ResolvedInstructionLanguage::En,
-    );
-    assert!(
-        omitted.original_semantic_document().instructions[0]
-            .entity
-            .relative_scale
-            .is_none()
-    );
-    assert_eq!(
-        explicit.original_semantic_document().instructions[0]
-            .entity
-            .relative_scale
-            .as_ref()
-            .map(|scale| scale.value),
-        Some(CoreModifierValue::Normal)
-    );
-    let context = ScoreLoweringContext::resolve("square", Color::White).unwrap();
-    assert_eq!(
-        lower_verified_stage15_score(omitted.verified_effective_view(), context).score(),
-        lower_verified_stage15_score(explicit.verified_effective_view(), context).score()
-    );
 }
 
 #[test]
@@ -3176,12 +2268,6 @@ fn ja_and_en_meaning_have_identical_primitive_count_and_symbolic_size_candidates
             Some(ExactCountFieldCandidate::Repeated(8)),
             None,
         ),
-        (
-            ("小さな円", "small circle"),
-            Primitive::Circle,
-            None,
-            Some(CoreModifierValue::Small),
-        ),
     ] {
         let ja_result = stage15(ja, ResolvedInstructionLanguage::Ja);
         let en_result = stage15(en, ResolvedInstructionLanguage::En);
@@ -3232,45 +2318,6 @@ fn exact_count_boundaries_are_lossless_and_never_clamped() {
         assert_eq!(instruction.primitive(), Some(Primitive::Circle));
         assert_eq!(instruction.exact_count(), None, "{value}");
         assert_eq!(instruction.gaps(), [expected_gap], "{value}");
-    }
-}
-
-#[test]
-fn finite_relative_size_intent_is_symbolic_for_the_supported_closed_primitives() {
-    for source in [
-        "small circle",
-        "small ellipse",
-        "small square",
-        "small cloudform",
-        "small line",
-        "small arc",
-        "small point",
-    ] {
-        let result = stage15(source, ResolvedInstructionLanguage::En);
-        let candidate = lower_verified_stage15_view(result.verified_effective_view());
-        let instruction = &candidate.instructions()[0];
-        assert_eq!(
-            instruction.relative_scale(),
-            Some(CoreModifierValue::Small),
-            "{source}"
-        );
-        assert!(instruction.gaps().is_empty(), "{source}");
-    }
-
-    for (id, primitive) in [
-        ("triangle", Primitive::Triangle),
-        ("polygon", Primitive::Polygon),
-    ] {
-        let result = stage15(&format!("small {id}"), ResolvedInstructionLanguage::En);
-        let candidate = lower_verified_stage15_view(result.verified_effective_view());
-        let instruction = &candidate.instructions()[0];
-        assert_eq!(instruction.primitive(), Some(primitive), "{id}");
-        assert_eq!(instruction.relative_scale(), None, "{id}");
-        assert_eq!(
-            instruction.gaps(),
-            [ScoreFieldGap::UnsupportedRelativeScalePrimitive { primitive }],
-            "{id}"
-        );
     }
 }
 
@@ -3478,38 +2525,6 @@ fn macro_caller_action_omits_only_action_and_preserves_the_macro_body() {
                 }
             ))
     );
-}
-
-#[test]
-fn macro_caller_position_and_scale_keep_the_generated_body() {
-    let definition = complete_flat_emit_definition();
-    let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
-    let baseline = stage15_locked(
-        "｛Pair｝",
-        ResolvedInstructionLanguage::En,
-        std::slice::from_ref(&definition),
-    );
-    let baseline = lower_verified_stage15_score(baseline.verified_effective_view(), context);
-    for (source, field) in [
-        ("place ｛Pair｝ at bottom", ScoreMacroCallerField::Position),
-        ("large ｛Pair｝", ScoreMacroCallerField::RelativeScale),
-    ] {
-        let result = stage15_locked(
-            source,
-            ResolvedInstructionLanguage::En,
-            std::slice::from_ref(&definition),
-        );
-        let lowered = lower_verified_stage15_score(result.verified_effective_view(), context);
-        assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::CompleteWithOmissions,
-            "{source}"
-        );
-        assert_eq!(lowered.score(), baseline.score(), "{source}");
-        assert!(lowered.diagnostics().iter().any(|d| matches!(d.disposition,
-            ScoreDiagnosticDisposition::Omitted { unit: ScoreOmissionUnit::MacroCallerField { field: actual, .. }, .. } if actual == field
-        )), "{source}: {:?}", lowered.diagnostics());
-    }
 }
 
 #[test]
@@ -3778,7 +2793,7 @@ fn flat_macro_angle_uses_the_shared_resolver_for_square() {
 fn parameter_bound_fields_and_an_unused_parameter_lower_once() {
     let definition = parameter_bound_definition();
     let result = stage15_locked(
-        "｛One｝ red place center pencil",
+        "｛One｝ red place pencil",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
     );
@@ -3824,45 +2839,40 @@ fn declared_core_thinness_source_reaches_actual_score() {
 fn declared_core_fields_and_literals_share_ordinary_effective_score() {
     let definition = MacroDefinition::from_json(&serde_json::json!({
         "schema":"inku.macro-definition.v1", "namespace":"Core", "heading":"Fields", "version":"1.0.0",
-        "parameters":{"width":{"type":"semantic_ref","category":"thinness"},"scale":{"type":"semantic_ref","category":"relative_scale"}},
+        "parameters":{"width":{"type":"semantic_ref","category":"thinness"}},
         "components":{}, "body":[{"op":"emit","binding":null,"fields":{
             "shape":{"expr":"semantic_ref","category":"shape","id":"circle"},
             "movement":{"expr":"semantic_ref","category":"movement","id":"place"},
             "place":{"expr":"semantic_ref","category":"place","id":"center"},
             "color":{"expr":"semantic_ref","category":"color","id":"red"},
-            "thinness":{"expr":"parameter","name":"width"},
-            "relative_scale":{"expr":"parameter","name":"scale"}
+            "thinness":{"expr":"parameter","name":"width"}
         }}]
     }).to_string()).unwrap();
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
-    for (language, source, ordinary, width, scale) in [
+    for (language, source, ordinary, width) in [
         (
             ResolvedInstructionLanguage::En,
-            "thin normal-sized ｛Fields｝",
-            "place one thin normal-sized red circle at center.",
+            "thin ｛Fields｝",
+            "place one thin red circle.",
             "fine",
-            "normal",
         ),
         (
             ResolvedInstructionLanguage::En,
-            "very large ｛Fields｝ very thin",
-            "place one very thin very large red circle at center.",
+            "｛Fields｝ very thin",
+            "place one very thin red circle.",
             "extra_fine",
-            "very_large",
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "細い普通の大きさ｛Fields｝",
-            "細い普通の大きさ赤い円を中心に置く。",
+            "細い｛Fields｝",
+            "細い赤い円を置く。",
             "fine",
-            "normal",
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "ごく細いごく大きい｛Fields｝",
-            "ごく細いごく大きい赤い円を中心に置く。",
+            "ごく細い｛Fields｝",
+            "ごく細い赤い円を置く。",
             "extra_fine",
-            "very_large",
         ),
     ] {
         let generated = stage15_locked(source, language, std::slice::from_ref(&definition));
@@ -3871,8 +2881,7 @@ fn declared_core_fields_and_literals_share_ordinary_effective_score() {
         literal["parameters"] = serde_json::json!({});
         literal["body"][0]["fields"]["thinness"] =
             serde_json::json!({"expr":"semantic_ref","category":"thinness","id":width});
-        literal["body"][0]["fields"]["relative_scale"] =
-            serde_json::json!({"expr":"semantic_ref","category":"relative_scale","id":scale});
+
         let literal = MacroDefinition::from_json(&literal.to_string()).unwrap();
         let literal = stage15_locked("｛Fields｝", language, &[literal]);
         let mut scores = Vec::new();
@@ -3884,9 +2893,9 @@ fn declared_core_fields_and_literals_share_ordinary_effective_score() {
                 "{source}: {:?}",
                 lowered.diagnostics()
             );
-            // `center` no longer depends on definition or meaning identity,
-            // so the region is compared too.
-            scores.push(lowered.score().unwrap().clone());
+            let mut score = lowered.score().unwrap().clone();
+            score.instructions[0].at = None;
+            scores.push(score);
         }
         assert_eq!(scores[0], scores[1], "{source}");
         assert_eq!(scores[0], scores[2], "{source}");
@@ -4628,11 +3637,11 @@ fn flat_macro_surface_uses_the_same_shared_lowerer() {
 }
 
 #[test]
-fn continue_uses_root_group_and_full_typed_relation_omission_units() {
+fn continue_uses_root_and_group_units() {
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
 
     let grounded = stage15(
-        "paper. place one red circle at center.",
+        "paper. place one red circle.",
         ResolvedInstructionLanguage::En,
     );
     let grounded = lower_verified_stage15_score_with_policy(
@@ -4650,8 +3659,8 @@ fn continue_uses_root_group_and_full_typed_relation_omission_units() {
 
     let grouped = stage15(
         concat!(
-            "place one green circle at center. ",
-            "place a red circle and a blue square at the center."
+            "place one green circle. ",
+            "place a red circle and a blue square."
         ),
         ResolvedInstructionLanguage::En,
     );
@@ -4669,43 +3678,6 @@ fn continue_uses_root_group_and_full_typed_relation_omission_units() {
         "{:?}",
         grouped.diagnostics()
     );
-
-    let related = stage15(
-        concat!(
-            "place one green circle at center. ",
-            "line. circle along the previous line."
-        ),
-        ResolvedInstructionLanguage::En,
-    );
-    assert!(
-        related.original_semantic_document().instructions[2]
-            .relation
-            .is_some()
-    );
-    let related = lower_verified_stage15_score_with_policy(
-        related.verified_effective_view(),
-        context,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(related.score().unwrap().instructions.len(), 1);
-    // Losing the referenced line removes only the relation edge; the relation
-    // owner keeps its own typed diagnostics.
-    assert!(related.diagnostics().iter().any(|diagnostic| matches!(
-        (&diagnostic.reason, &diagnostic.owner, &diagnostic.disposition),
-        (
-            ScoreFieldGap::UnavailableRelationReference {
-                kind: inku_ddl::SemanticRelationKind::Along,
-                dependency_instruction_indices,
-                ..
-            },
-            ScoreDiagnosticOwner::SourceInstruction {
-                instruction_index: 2,
-                spans,
-                ..
-            },
-            ScoreDiagnosticDisposition::RelationOmitted
-        ) if spans.len() == 1 && dependency_instruction_indices == &[1]
-    )));
 }
 
 #[test]
@@ -5122,7 +4094,7 @@ fn four_shape_default_definition() -> MacroDefinition {
 
 fn parameter_bound_definition() -> MacroDefinition {
     MacroDefinition::from_json(
-        r#"{"schema":"inku.macro-definition.v1","namespace":"Param","heading":"One","version":"1.0.0","parameters":{"tone":{"type":"semantic_ref","category":"color"},"action":{"type":"semantic_ref","category":"movement"},"target":{"type":"semantic_ref","category":"place"},"unused":{"type":"semantic_ref","category":"touch"}},"components":{},"body":[{"op":"emit","binding":"mark","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"movement":{"expr":"parameter","name":"action"},"place":{"expr":"parameter","name":"target"},"color":{"expr":"parameter","name":"tone"}}}]}"#,
+        r#"{"schema":"inku.macro-definition.v1","namespace":"Param","heading":"One","version":"1.0.0","parameters":{"tone":{"type":"semantic_ref","category":"color"},"action":{"type":"semantic_ref","category":"movement"},"unused":{"type":"semantic_ref","category":"touch"}},"components":{},"body":[{"op":"emit","binding":"mark","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"movement":{"expr":"parameter","name":"action"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"parameter","name":"tone"}}}]}"#,
     )
     .unwrap()
 }
@@ -5194,4 +4166,42 @@ fn one_mark_placed_in_a_numeric_range_anchors_in_the_shrunk_range() {
         score.instructions[0].at.as_ref().unwrap().region,
         [29.0 / 40.0, 29.0 / 40.0, 189.0 / 200.0, 189.0 / 200.0]
     );
+}
+
+#[test]
+fn macro_caller_range_keeps_the_generated_body() {
+    let definition = complete_flat_emit_definition();
+    let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
+    let baseline = stage15_locked(
+        "｛Pair｝",
+        ResolvedInstructionLanguage::En,
+        std::slice::from_ref(&definition),
+    );
+    let baseline = lower_verified_stage15_score(baseline.verified_effective_view(), context);
+    for (source, field) in [
+        (
+            "place ｛Pair｝ in the range horizontal 0 to 1, vertical 0.7 to 1",
+            ScoreMacroCallerField::NumericRange,
+        ),
+        (
+            "place ｛Pair｝ in the range horizontal 0 to 1, vertical 0 to 0.3",
+            ScoreMacroCallerField::NumericRange,
+        ),
+    ] {
+        let result = stage15_locked(
+            source,
+            ResolvedInstructionLanguage::En,
+            std::slice::from_ref(&definition),
+        );
+        let lowered = lower_verified_stage15_score(result.verified_effective_view(), context);
+        assert_eq!(
+            lowered.outcome(),
+            ScoreLoweringOutcome::CompleteWithOmissions,
+            "{source}"
+        );
+        assert_eq!(lowered.score(), baseline.score(), "{source}");
+        assert!(lowered.diagnostics().iter().any(|d| matches!(d.disposition,
+            ScoreDiagnosticDisposition::Omitted { unit: ScoreOmissionUnit::MacroCallerField { field: actual, .. }, .. } if actual == field
+        )), "{source}: {:?}", lowered.diagnostics());
+    }
 }

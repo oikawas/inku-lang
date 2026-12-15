@@ -168,7 +168,7 @@ fn clean_tail(line: &str, ja: bool) -> String {
                 out = if before.contains("回転") {
                     format!("{before}{after}")
                 } else {
-                    format!("回転{angle}度の{before}{after}")
+                    format!("{before}回転{angle}度の{after}")
                 };
             }
         }
@@ -176,7 +176,8 @@ fn clean_tail(line: &str, ja: bool) -> String {
     }
     let core = line.trim_end_matches([' ', '.', '!', '?', '\n', '\r']);
     let suffix = &line[core.len()..];
-    let mut stem = core.trim_end_matches(" the");
+    let mut stem = core.trim_end_matches(" the").trim_end_matches(" toward");
+
     loop {
         let last = stem.split_whitespace().next_back().unwrap_or_default();
         let noun = last.trim_end_matches('s');
@@ -325,6 +326,20 @@ fn phrase_span(src: &str, mut span: SourceSpan, ja: bool) -> SourceSpan {
             span.end_byte += "から".len();
         }
     } else {
+        if src[span.end_byte..].starts_with(" of the ") {
+            let end = span.end_byte + " of".len();
+            let full = relation_span(
+                src,
+                SourceSpan {
+                    start_byte: span.start_byte,
+                    end_byte: end,
+                },
+                false,
+            );
+            if full.end_byte > end {
+                return full;
+            }
+        }
         for suffix in ["-right", "-left", "-hand"] {
             if src[span.end_byte..].starts_with(suffix) {
                 span.end_byte += suffix.len();
@@ -744,6 +759,11 @@ fn rewrite(
                             if span.start_byte < head.start_byte {
                                 let attrs = &src[boundary..span.start_byte];
                                 for part in [
+                                    "画面右半分に",
+                                    "画面左半分に",
+                                    "画面下端付近に",
+                                    "画面全体に",
+                                    "画面の全体に",
                                     "周囲に",
                                     "左右に",
                                     "の中に",
@@ -908,7 +928,38 @@ fn rewrite(
                 }
                 if !words.is_empty() {
                     let phrase = w.phrase(&words.join(if ja { "、" } else { ", " }), &body);
-                    if let Some(mut s) = place {
+                    if ja
+                        && u.sequence
+                            .as_ref()
+                            .is_some_and(|q| q.kind == SemanticSequenceKind::Units)
+                        && let Some(mut s) = place.filter(|s| s.start_byte > head.end_byte)
+                    {
+                        // A noun inside a compound place can itself have drawn
+                        // as the next member. Retain it outside the quote.
+                        let member = ast
+                            .instructions
+                            .iter()
+                            .map(|i| i.entity.head.source().span)
+                            .find(|h| h.start_byte == s.start_byte && h.end_byte < s.end_byte);
+                        let join = if let Some(h) = member {
+                            format!("・{}を", w.text(h))
+                        } else {
+                            String::new()
+                        };
+                        if member.is_some() && src[..s.start_byte].ends_with('を') {
+                            s.start_byte -= 3;
+                        }
+                        if src[s.end_byte..].starts_with(['に', 'へ']) {
+                            s.end_byte += 3;
+                        }
+                        w.edit(s, join)?;
+                        let at = clause.span.start_byte + src[clause.span.start_byte..].len()
+                            - src[clause.span.start_byte..].trim_start().len();
+                        w.edits
+                            .entry((at, at))
+                            .or_default()
+                            .insert_str(0, &format!("{phrase}に、"));
+                    } else if let Some(mut s) = place {
                         let before = &src[..s.start_byte];
                         let after = &src[s.end_byte..];
                         let mut text = phrase;
@@ -1003,11 +1054,29 @@ fn rewrite(
                             format!(" {printed}")
                         });
                     }
+                    let crescent = e
+                        .proportion
+                        .arc_form
+                        .as_ref()
+                        .filter(|a| a.identity.id == "crescent" && !sizes.is_empty());
+                    if let Some(form) = crescent {
+                        let at = if ja {
+                            form.provenance.source.span.start_byte
+                        } else {
+                            head.end_byte
+                        };
+                        let value = if ja {
+                            format!("{printed}の")
+                        } else {
+                            format!(" {printed}")
+                        };
+                        w.edits.entry((at, at)).or_default().push_str(&value);
+                    }
                     sizes.sort_by_key(|s| s.start_byte);
                     for (i, s) in sizes.into_iter().enumerate() {
                         w.modifier(
                             s,
-                            if i == 0 {
+                            if i == 0 && crescent.is_none() {
                                 printed.clone()
                             } else {
                                 String::new()
@@ -1017,6 +1086,36 @@ fn rewrite(
                 }
             }
             if drawn {
+                // A v4 multi-shape cycle could not own a leading numeric
+                // range. Spell out its actual full canvas instead of silently
+                // activating that previously ignored restriction.
+                if ja
+                    && ast.instructions.iter().any(|i| {
+                        belongs(i.entity.head.source().span)
+                            && i.entity.numeric_range.is_none()
+                            && i.position.is_none()
+                            && i.sequence
+                                .as_ref()
+                                .is_some_and(|q| q.kind == SemanticSequenceKind::Units)
+                    })
+                {
+                    for atom in &clause.atoms {
+                        if let ClauseAtom::FunctionWord {
+                            geometry_keyword: Some(crate::geometry::GeometryKeyword::NumericRange),
+                            span,
+                            ..
+                        } = atom
+                            && !ast.instructions.iter().any(|i| {
+                                i.entity
+                                    .numeric_range
+                                    .as_ref()
+                                    .is_some_and(|r| r.source().span == *span)
+                            })
+                        {
+                            w.edit(*span, "画面の横0〜1、縦0〜1の範囲".to_owned())?;
+                        }
+                    }
+                }
                 for atom in &clause.atoms {
                     let span = atom.span();
                     if w.edits
@@ -1123,7 +1222,10 @@ fn rewrite(
                 }
                 if cursor <= span.end_byte {
                     line.push_str(&src[cursor..span.end_byte]);
-                    let cleaned = clean_tail(&line, ja);
+                    let mut cleaned = clean_tail(&line, ja);
+                    if !ja && src[span.end_byte..].starts_with(['.', '!', '?']) {
+                        cleaned.truncate(cleaned.trim_end().len());
+                    }
                     if line != cleaned && !line.contains("（）") && !line.contains("\" ()") {
                         for k in keys {
                             w.edits.remove(&k);
@@ -1285,6 +1387,54 @@ fn equivalent(
                     && from.contains(&i.entity.head.source().span.start_byte)
             })
         });
+    // Scene expansion draws its random seed from the whole document.
+    // Compare the single locked call, not its randomly sized local body.
+    fn scene(
+        run: &CompilerResourceExecutionResult,
+        span: &std::ops::Range<usize>,
+    ) -> Option<serde_json::Value> {
+        let mut members = run
+            .compilation()
+            .semantic_document
+            .as_ref()?
+            .ast
+            .instructions
+            .iter()
+            .filter(|i| span.contains(&i.entity.head.source().span.start_byte));
+        let i = members.next()?;
+        let SemanticHead::MacroInvocation(h) = &i.entity.head else {
+            return None;
+        };
+        if h.object_aspect.is_some()
+            || members.next().is_some()
+            || i.relation.is_some()
+            || i.sequence.is_some()
+            || i.fill_target.is_some()
+        {
+            return None;
+        }
+        let mut entity = i.entity.clone();
+        let bounds = if let Some(r) = entity.numeric_range.take() {
+            Some(r.rational_bounds())
+        } else if let Some(p) = &i.position {
+            let ranges = crate::geometry::place_word_ranges(&p.identity.id);
+            if ranges.len() != 1 {
+                return None;
+            }
+            Some(ranges[0].map(|(a, b)| (u64::from(a), u64::from(b))))
+        } else {
+            None
+        };
+        Some(serde_json::json!([
+            h.definition_digest,
+            crate::semantic_association::semantic_entity_value(&entity),
+            bounds,
+            i.action.as_ref().map(|a| &a.identity.id)
+        ]))
+    }
+    if let (Some(a), Some(b)) = (scene(old, &from), scene(new, &to)) {
+        return a == b && !owners(new, to).is_empty();
+    }
     let indices = owners(old, from);
     if indices.is_empty() {
         return true;
@@ -1396,7 +1546,38 @@ fn equivalent(
                 if row_segment(u, ratio, true).ok() != row_segment(v, ratio, true).ok() {
                     return false;
                 }
-                u.resolved = v.resolved.clone();
+                let (Some(left), Some(right)) = (&mut u.resolved, &v.resolved) else {
+                    return false;
+                };
+                // Endpoint equality permits only the coordinate rounding of a
+                // straight row. Its domain still matters to position variation.
+                if ((left.domain.x - right.domain.x).abs() > 4e-6
+                    || (left.domain.y - right.domain.y).abs() > 4e-6)
+                    && (u.jitter > 0.0
+                        || x.variation.as_ref().is_some_and(|variation| {
+                            variation.dimensions.iter().any(|d| {
+                                matches!(
+                                    d,
+                                    inku_score::Dimension::PositionX
+                                        | inku_score::Dimension::PositionY
+                                )
+                            })
+                        }))
+                {
+                    return false;
+                }
+                // row_segment accepted only straight recipes. With equal counts
+                // their ordered endpoints determine the same step, including
+                // an axis-aligned step encoded as a two-point diagonal.
+                if left.owner != right.owner
+                    || left.first_instance_ordinal != right.first_instance_ordinal
+                    || left.count_origin != right.count_origin
+                    || left.ordinal_scheme != right.ordinal_scheme
+                {
+                    return false;
+                }
+                u.resolved = None;
+                v.resolved = None;
                 x.at = y.at.clone();
             }
         }

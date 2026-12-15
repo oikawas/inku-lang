@@ -1,5 +1,5 @@
 //! Prenominal modifiers may stand before a Japanese count phrase, as in
-//! `大きな四つの円` and `細い三本の線`. They reach the same head, with the same
+//! `細い三本の線`. They reach the same head, with the same
 //! Score, as when they follow the count.
 use inku_ddl::*;
 use inku_score::{
@@ -92,17 +92,6 @@ fn assert_same_score(sources: &[&str]) {
             sources[0]
         );
     }
-}
-
-#[test]
-fn a_scale_before_the_count_reaches_the_head() {
-    assert_same_score(&[
-        "四つの大きな赤い円を置く。",
-        "大きな四つの赤い円を置く。",
-        "赤い大きな四つの円を置く。",
-        "大きな赤い円を四つ置く。",
-    ]);
-    assert_same_score(&["4個の大きな赤い円を置く。", "大きな4個の赤い円を置く。"]);
 }
 
 #[test]

@@ -39,7 +39,7 @@ fn resource_fill_reaches_svg_and_local_clip_refusal_preserves_later_drawing() {
     };
     let operational = OperationalResourceBudget(budget);
     let document = NormalizedDdlDocument::new(
-        "fill red point. fill a circle diameter 0.5 at horizontal 0.5 vertical 0.5 with 3 red points. place one blue line at center connected to the previous shape.",
+        "fill red point. fill a circle diameter 0.5 at horizontal 0.5 vertical 0.5 with 3 red points. place one blue line.",
         ResolvedInstructionLanguage::En, vec![],
     ).unwrap();
     let compiled = compile_ddl_to_score_with_resources(
@@ -65,14 +65,10 @@ fn resource_fill_reaches_svg_and_local_clip_refusal_preserves_later_drawing() {
         .expect("later drawing survives resource omission");
     assert_eq!(score.instructions.len(), 2);
     assert_eq!(score.fill_groups[0].logical_count, 3);
-    assert_eq!(
-        score.instructions[1]
-            .relation
-            .as_ref()
-            .unwrap()
-            .target_instruction_index,
-        Some(0)
-    );
+    // Replaying an older connection must still report the omitted edge.
+    let mut linked = score.clone();
+    linked.instructions[1].relation=Some(serde_json::from_value(serde_json::json!({"type":"connected","target_instruction_index":0,"position_authority":"named_movable"})).unwrap());
+    let score = &linked;
     let bytes = inku_score::canonical_json_bytes(score).unwrap();
     let restored = inku_score::read_saved_score_json(&bytes).unwrap();
     assert_eq!(&restored, score);

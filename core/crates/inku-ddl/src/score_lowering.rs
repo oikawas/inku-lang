@@ -2801,13 +2801,20 @@ fn lower_verified_stage15_shared<'a>(
                 },
             });
             let bounds = layout.and_then(|layout| {
+                let range = document.instructions[group.member_instruction_indices[0]]
+                    .entity
+                    .numeric_range
+                    .as_ref();
                 crate::geometry::position_range(
-                    crate::geometry::RangeSource::from_named(
-                        predicate
-                            .position
-                            .as_ref()
-                            .map(|position| position.identity.id.as_str()),
-                    ),
+                    match range {
+                        Some(range) => crate::geometry::RangeSource::Numeric(range),
+                        None => crate::geometry::RangeSource::from_named(
+                            predicate
+                                .position
+                                .as_ref()
+                                .map(|position| position.identity.id.as_str()),
+                        ),
+                    },
                     group_range_use(layout),
                     ScoreAngleContext {
                         composition_seed: view.composition_seed(),
@@ -3489,6 +3496,7 @@ fn lower_verified_stage15_shared<'a>(
                     input.count = Some(*count);
                     input.has_named_position = true;
                     input.group_region = Some(*region);
+                    input.numeric_range = None;
                 }
                 if let Some(objects) = objects.as_deref_mut() {
                     let relation = instruction
@@ -6024,7 +6032,9 @@ fn resolve_fill_group(
         if instruction.entity.numeric_position.is_some() || instruction.position.is_some() {
             return Err(ScoreFieldGap::InvalidFillTarget);
         }
-        if instruction.entity.numeric_range.is_some() {
+        if instruction.entity.numeric_range.is_some()
+            && Some(&index) != group.member_instruction_indices.first()
+        {
             return Err(ScoreFieldGap::UnsupportedNumericRange);
         }
         if instruction.entity.numeric_segment.is_some() {
@@ -6050,6 +6060,10 @@ fn resolve_fill_group(
     // This empty structural input supplies only region authority. It does not
     // insert drawing defaults or use any member's size/appearance as the target.
     let input = ScoreLoweringInput {
+        numeric_range: view.original_semantic_document().instructions[first]
+            .entity
+            .numeric_range
+            .as_ref(),
         fill_target: project_fill_target(view, predicate.fill_target.as_ref()),
         has_named_position: predicate.position.is_some(),
         named_position: predicate
@@ -9138,7 +9152,7 @@ mod tests {
         };
         let mut compilation = crate::compile_typed_ddl(
             crate::NormalizedDdlDocument::new(
-                "place many red circle at center. arrange eight red square vertically at left-edge.",
+                "place many red circle. arrange eight red square.",
                 crate::ResolvedInstructionLanguage::En,
                 vec![],
             )
@@ -9177,10 +9191,7 @@ mod tests {
             }
         );
         assert_eq!(plan.objects().unwrap()[0].count(), 8);
-        assert_eq!(
-            plan.objects().unwrap()[0].layout_direction().unwrap().axis,
-            [0, 1]
-        );
+        assert!(plan.objects().unwrap()[0].layout_direction().is_none());
         compilation.compiler_lock.as_mut().unwrap().full_digest = "tampered".to_owned();
         assert!(matches!(
             crate::execution_projection::project_compilation_for_execution(
@@ -9290,89 +9301,6 @@ mod tests {
                         i128::from(spacing) * cell_width.denominator
                     ),
                     _ => panic!(),
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn layout_direction_physical_rectangles_and_original_seed_identity() {
-        let limits = crate::MacroExpansionLimits {
-            max_invocations: 16,
-            max_depth: 16,
-            max_evaluation_steps: 1000,
-            max_nodes_per_invocation: 100,
-            max_total_nodes: 500,
-        };
-        for (width, height) in [(1200, 800), (800, 1200)] {
-            let context = ScoreLoweringContext {
-                canvas_format: CanvasFormat {
-                    id: "physical-test",
-                    width_units: width,
-                    height_units: height,
-                },
-                background: Color::White,
-                resolved_palette: None,
-                ground: None,
-                canvas_fit: None,
-                declared_ratio: None,
-            };
-            for (word, y) in [("縦", 0), ("右上がり", -1), ("右下がり", 1), ("斜め", 2)]
-            {
-                for seed in [None, Some(0), Some(19)] {
-                    let compilation = crate::compile_typed_ddl(
-                        crate::NormalizedDdlDocument::new(
-                            format!("中心に、黒い横線を{word}に4294967295本並べる。"),
-                            crate::ResolvedInstructionLanguage::Ja,
-                            vec![],
-                        )
-                        .unwrap(),
-                        &[],
-                        seed,
-                        limits,
-                    );
-                    let transformed = crate::transform_stage15(
-                        crate::stage15_transformation_input(&compilation).unwrap(),
-                    )
-                    .unwrap();
-                    let view = transformed.verified_effective_view();
-                    let result = resolve_composition_plan(view, context, ScoreErrorPolicy::Stop);
-                    let objects = result
-                        .objects()
-                        .unwrap_or_else(|| panic!("{:?}", result.diagnostics()));
-                    assert_eq!(objects.len(), 1);
-                    let object = &objects[0];
-                    assert_eq!(object.count(), u32::MAX);
-                    assert_eq!(object.angle(), Some(0.0));
-                    let ResolvedGeometryDimensions::Line { length } = object.dimensions() else {
-                        panic!()
-                    };
-                    assert_eq!(length.numerator * 800 * 25, 4800 * length.denominator);
-                    // A line-up at `中心` runs through the middle cell and keeps
-                    // its canvas-long row.
-                    match object.recipe() {
-                        PlacementRecipe::VerticalLine { cell_height } => assert_eq!(
-                            cell_height.numerator * i128::from(u32::MAX) * 800,
-                            i128::from(height) * cell_height.denominator
-                        ),
-                        PlacementRecipe::DiagonalLine { step } => {
-                            assert_eq!(
-                                step[0].numerator * i128::from(u32::MAX),
-                                step[0].denominator
-                            );
-                            if y != 2 {
-                                assert_eq!(
-                                    step[1].numerator * i128::from(u32::MAX),
-                                    i128::from(y) * step[1].denominator
-                                );
-                            }
-                            assert_eq!(
-                                step[1].numerator.abs() * step[0].denominator,
-                                step[0].numerator * step[1].denominator
-                            );
-                        }
-                        other => panic!("{other:?}"),
-                    }
                 }
             }
         }

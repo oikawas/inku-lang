@@ -2128,99 +2128,99 @@ mod tests {
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "7ef088c25d916d448385ae406f0d50daee8ee50bbe1c9733fdc94c8fc0ab6e09",
+            "2e802a8a6fdb9fd4b1c9c696aec829b9fa4a05a1ed26c60edd76947bca9967b4",
         ),
         (
             "plain/Ja/read=true/review",
-            "5115b78e25c5ce85b8eb160576ea59d2e7c493fffbef15b64f8754938ce20d3e",
+            "0d0ddb6e94030dd1e45f3015b818b599bdbabbc209164360a2b3062a6fdc7ad6",
         ),
         (
             "plain/Ja/read=true/again",
-            "0fcfd947d900951470076bff12c08ee32c259768d2d069b29535879752c4dccd",
+            "08122ab8bd0cd0856a038bd0412a5fa4d5781064bad70a5d2c434ba1b01238c0",
         ),
         (
             "composed/Ja/read=true/write",
-            "4f107371a3b76968a7d9cda032795ab3fd77f44e2afbf128acaa6ff047087a9c",
+            "c03038e38f5d4feca34dac4ea1bbd37d79de4efe4a4cfdebeca40d815d21dbb3",
         ),
         (
             "composed/Ja/read=true/review",
-            "4c97773c809b6727adc6cca387a998353fb51bd1ce3476a1bc4454a036eecc5d",
+            "2de8cef51158467efb6eef41137f27b20efce60f09b08bee844d0d709173e9bd",
         ),
         (
             "composed/Ja/read=true/again",
-            "1502f882ca78fc411c1dde76263e50de0804f558196e625f0715416097c7af2c",
+            "1191697451b39eabdf9dcf865ee789bc36a864121361bdbbbc3cb5eb3043bed2",
         ),
         (
             "plain/Ja/read=false/write",
-            "4542d733930fc38a6c92af6fefea4a14a3021103db973c212aa56e774521ceb8",
+            "0a499ae2991942ba10a5a998d4b577693ecb083cf4b65d2470002ed265389ba0",
         ),
         (
             "plain/Ja/read=false/review",
-            "b49291b5f2bcc3b110c24152423892599c01228e6549195c0c384bc9100cdbb9",
+            "f418a6696deb4ce1679b4d84b9e1cfbf36bc8557d1c42a34e166c5140166b73a",
         ),
         (
             "plain/Ja/read=false/again",
-            "4619083e558d3178db24a3f47375008750d3b139764342b6d365371582cabef6",
+            "65e6d92b84e5d6a5a8231bcc107b3ee387cbace57176792d8e4f3e602bed747d",
         ),
         (
             "composed/Ja/read=false/write",
-            "df4a6af0c3683124084dd3cf570d47e819b10094400b98225d38df3ebedc15fd",
+            "f1739dbbe437f7e911683565fab61d0547614361167fc7d6a6dec7ab748529a8",
         ),
         (
             "composed/Ja/read=false/review",
-            "369efb9816e01dc77ab66bf4557ee42737bc3972997a34b6e2c2f362c6183757",
+            "c4ca0d4ed4b8f149a0bbbafdfe7e0c86c77b7b792e79af447f86bde28ef1b6fb",
         ),
         (
             "composed/Ja/read=false/again",
-            "bc3bc96875c32baa6df5a3969c0f836dab48c3fbe245a13a877c38a1cc180b4f",
+            "8293e60f30c7495780c621f258e695f17b1685b50995819b889a32e80a953194",
         ),
         (
             "plain/En/read=true/write",
-            "c8db37e9c8ee863fce63689f4576d47130a2d1fd6d872985108f78f744591ef1",
+            "30e21e5800ddd3ca9d1971e8a6dd452992a048263c31b21407320496492e59ef",
         ),
         (
             "plain/En/read=true/review",
-            "0f35974a802075d238ed6f32e363d1cfb07cff530bf4a637127611dae7f8d873",
+            "22d25fc14478bffad318048a21c509dacfb126ce33a875fc9039367dc343e58e",
         ),
         (
             "plain/En/read=true/again",
-            "4dc8429c7f01ddb36ec0628ea95d43102725221ff7ceb6afcc5958d8c6e5d255",
+            "5687e54be78a49f7cdea2100a456813ab2c56efcb4060dd203028fcc549c453a",
         ),
         (
             "composed/En/read=true/write",
-            "4019516423c5269f85473b9d43aada75ebd71a767621fb4dfb287ca0e0e9b594",
+            "93522ccb4add68ebc00e46f4649ec8c5843c5bc7bd53462834c98fd256b5cc73",
         ),
         (
             "composed/En/read=true/review",
-            "50edc457e8607c03defd2fc45117a4a8f7812daf74fe1ae04e956a36c967f62b",
+            "c982ad4597104b0a2059e842868cb2dd40ac62db52d811488a418ece028c5d5d",
         ),
         (
             "composed/En/read=true/again",
-            "c0b72ad63c168a1452588fe0c127d5cc750a0b8da38db90dc309c0c906101587",
+            "7165b0e718711c343cc8bd63677151eff62d8552cd9557511c2c4cc804c31334",
         ),
         (
             "plain/En/read=false/write",
-            "e08e6ee70dc53c1918940718775ee64c8b9debf76345c4553f0a07bcfe291e68",
+            "8a9652956957799046b3d51a1caa8ed225a6fa05b73ad625e730afb0f567d943",
         ),
         (
             "plain/En/read=false/review",
-            "455212645190173145b3f8d1e6a0a38d5413aaf050acc2e1e41f0ec2d8ba8ecd",
+            "1daa85675133be40f7144f872b70c04f667bec37830a96bb3f8853d191530d47",
         ),
         (
             "plain/En/read=false/again",
-            "3e73a82b9c55c450cf162bd040e9c17e4868826a7bfe3cb954e08887af584400",
+            "7f1e231b963d4678a409758614d51f0c4671fcb135527b244c9ef6b83ea8af54",
         ),
         (
             "composed/En/read=false/write",
-            "c69b5de3bd633184611b5188edaa618ab56a4a33482c33f5dcdae9a586ecf570",
+            "b31739b8a3c29c1ff9a0118243c1938507d30cdd2278af427e9dca3f0460722c",
         ),
         (
             "composed/En/read=false/review",
-            "2ea0afd55a4eada3ee5962de7ded7416de5223ab528829a2e99d7955ed3a4c92",
+            "0265b81f5968c6d8a6258b334d7f0bd114cecbb5a07f1d1a5056e0fec30eb380",
         ),
         (
             "composed/En/read=false/again",
-            "9b17d3e0f9b48fc8743a973ef2b95d16ae9503394e8c11646c2fa30e8728509d",
+            "0d64c4563fadefe287b5334847ae714fd3ccbf2ade2bfb8b1d47f4ce95abfbed",
         ),
     ];
 

@@ -227,20 +227,6 @@ fn a_line_turns_by_its_numeric_angle() {
 }
 
 #[test]
-fn the_seeded_angle_word_alone_is_still_an_angle_word() {
-    let seeded = score(
-        "画面の横0.5、縦0.5の位置に、回転の黒い四角を1個置く。",
-        "square",
-    );
-    let rotation = only(&seeded).rotation.expect("a seeded rotation");
-    // Away from the multiples of 45 degrees, by the word's own rule.
-    assert!(
-        (rotation.rem_euclid(45.0) - 22.5).abs() <= 17.0,
-        "{rotation}"
-    );
-}
-
-#[test]
 fn what_a_numeric_angle_cannot_do_is_left_out_with_its_reason() {
     // A point takes no angle.
     let point = compile(
@@ -261,9 +247,9 @@ fn what_a_numeric_angle_cannot_do_is_left_out_with_its_reason() {
     assert_eq!(segment.gaps, vec![ScoreFieldGap::NumericSegmentConflict]);
     // An angle word and a numeric angle are two angles.
     for source in [
-        "画面の横0.5、縦0.5の位置に、回転30度の斜めの黒い四角を1個置く。",
         "画面の横0.5、縦0.5の位置に、回転30度の回転45度の黒い四角を1個置く。",
-        "Place one black diagonal square rotated 30 degrees at horizontal 0.5, vertical 0.5.",
+        "画面の横0.5、縦0.5の位置に、回転30度の回転45度の黒い四角を1個置く。",
+        "Place one black square rotated 45 degrees rotated 30 degrees at horizontal 0.5, vertical 0.5.",
     ] {
         let compilation = compile_typed_ddl(
             NormalizedDdlDocument::new(source, language(source), Vec::new()).unwrap(),
@@ -309,37 +295,24 @@ fn an_angle_of_a_full_turn_or_more_is_not_an_angle() {
 
 #[test]
 fn a_mirror_follower_takes_its_numeric_angle_as_an_angle_word() {
-    let worded = compile(
-        "左端に斜めの赤い弧を置く。右端に前の形と鏡写しの青い弧を置く。",
-        "square",
-    );
     let numeric = compile(
-        "左端に回転45度の赤い弧を置く。右端に前の形と鏡写しの青い弧を置く。",
+        "画面の横0〜0.1、縦0〜1の範囲に、回転45度の赤い弧を置く。画面の横0.9〜1、縦0〜1の範囲に、前の形と鏡写しの青い弧を置く。",
         "square",
     );
     assert!(numeric.upstream.is_empty(), "{:?}", numeric.upstream);
-    assert_eq!(numeric.gaps, worded.gaps);
+    assert!(numeric.gaps.is_empty());
     let numeric = numeric.score.unwrap();
     assert_eq!(numeric.instructions[0].rotation, Some(45.0));
-    assert_eq!(
-        numeric.instructions.len(),
-        worded.score.unwrap().instructions.len()
-    );
+    assert_eq!(numeric.instructions.len(), 2);
     // Written on the mirrored sentence itself, as an angle word would be.
-    let worded = compile(
-        "左端に赤い弧を置く。右端に前の形と鏡写しの斜めの青い弧を置く。",
-        "square",
-    );
+
     let numeric = compile(
-        "左端に赤い弧を置く。右端に前の形と鏡写しの回転45度の青い弧を置く。",
+        "画面の横0〜0.1、縦0〜1の範囲に、赤い弧を置く。画面の横0.9〜1、縦0〜1の範囲に、前の形と鏡写しの回転45度の青い弧を置く。",
         "square",
     );
-    assert_eq!(numeric.upstream, worded.upstream);
-    assert_eq!(numeric.gaps, worded.gaps);
-    assert_eq!(
-        numeric.score.map(|score| score.instructions.len()),
-        worded.score.map(|score| score.instructions.len())
-    );
+    assert!(numeric.upstream.is_empty());
+    assert!(numeric.gaps.is_empty());
+    assert_eq!(numeric.score.map(|score| score.instructions.len()), Some(2));
 }
 
 #[test]

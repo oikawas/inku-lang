@@ -170,456 +170,10 @@ fn context(canvas: &str) -> ScoreLoweringContext {
     .unwrap()
 }
 
-fn bounds_definition(kind: &str, place: &str, omitted: Option<usize>) -> MacroDefinition {
-    let mut body = Vec::new();
-    for (index, color) in ["red", "blue", "green"].into_iter().enumerate() {
-        let mut fields = json!({
-            "shape":{"expr":"semantic_ref","category":"shape","id":"circle"},
-            "movement":{"expr":"semantic_ref","category":"movement","id":"place"},
-            "color":{"expr":"semantic_ref","category":"color","id":color},
-            "place":{"expr":"semantic_ref","category":"place","id":place}
-        });
-        if omitted == Some(index) {
-            fields.as_object_mut().unwrap().remove("shape");
-        }
-        body.push(json!({"op":"emit", "binding":if index == 0 { Value::Null } else { json!(format!("member{index}")) }, "fields":fields}));
-    }
-    body.push(json!({"op":"relation","kind":kind,"from":"member1","to":"member2"}));
-    MacroDefinition::from_json(&json!({"schema":"inku.macro-definition.v1","namespace":"Bounds","heading":"Trio","version":"1.0.0","parameters":{},"components":{},"body":body}).to_string()).unwrap()
-}
-
-#[test]
-fn bounds_relations_share_direct_macro_score_and_symbolic_plan_delivery() {
-    for (kind, phrase) in [
-        ("not_touching", "not touching the previous shape"),
-        ("between", "between the previous two"),
-    ] {
-        for place in ["center", "top"] {
-            let definition = bounds_definition(kind, place, None);
-            let generated = stage("｛Trio｝", ResolvedInstructionLanguage::En, &[definition]);
-            let direct = stage(
-                &format!(
-                    "place one red circle at {place}. place one blue circle at {place}. place one green circle at {place} {phrase}."
-                ),
-                ResolvedInstructionLanguage::En,
-                &[],
-            );
-            let mut relations = Vec::new();
-            for transformed in [&direct, &generated] {
-                let score = lower_verified_stage15_score(
-                    transformed.verified_effective_view(),
-                    context("wide"),
-                );
-                assert!(
-                    score.diagnostics().is_empty(),
-                    "{kind}/{place}: {:?}",
-                    score.diagnostics()
-                );
-                let relation = score.score().unwrap().instructions[2]
-                    .relation
-                    .clone()
-                    .unwrap();
-                assert_eq!(relation.target_instruction_index, Some(1));
-                let plan =
-                    plan_verified_stage15(transformed.verified_effective_view(), context("wide"));
-                assert!(plan.diagnostics().is_empty(), "{:?}", plan.diagnostics());
-                let planned = plan.objects().unwrap()[2].relation().unwrap();
-                assert_eq!(planned.kind(), relation.kind);
-                assert_eq!(planned.target_object_index(), Some(1));
-                assert_eq!(planned.position_authority(), relation.position_authority);
-                relations.push(relation);
-            }
-            assert_eq!(relations[0], relations[1]);
-        }
-    }
-}
-
-#[test]
-fn between_keeps_both_original_emit_owners_when_either_reference_is_omitted() {
-    for omitted in [0, 1] {
-        let definition = bounds_definition("between", "center", Some(omitted));
-        let transformed = stage("｛Trio｝", ResolvedInstructionLanguage::En, &[definition]);
-        for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-            let score = lower_verified_stage15_score_with_policy(
-                transformed.verified_effective_view(),
-                context("wide"),
-                policy,
-            );
-            assert_eq!(score.score().unwrap().instructions.len(), 2);
-            assert!(
-                score
-                    .score()
-                    .unwrap()
-                    .instructions
-                    .last()
-                    .unwrap()
-                    .relation
-                    .is_none()
-            );
-            assert!(
-                score
-                    .diagnostics()
-                    .iter()
-                    .any(|diagnostic| diagnostic.reason
-                        == ScoreFieldGap::UnavailableMacroRelationReference
-                        && diagnostic.disposition == ScoreDiagnosticDisposition::RelationOmitted)
-            );
-            let plan = plan_verified_stage15_with_policy(
-                transformed.verified_effective_view(),
-                context("wide"),
-                policy,
-            );
-            assert_eq!(plan.objects().unwrap().len(), 2);
-            assert!(plan.objects().unwrap().last().unwrap().relation().is_none());
-            assert!(plan.diagnostics().iter().any(|diagnostic| diagnostic.reason
-                == ScoreFieldGap::UnavailableMacroRelationReference
-                && diagnostic.disposition == ScoreDiagnosticDisposition::RelationOmitted));
-        }
-        // A size conflict still omits the whole reference; a shape without a
-        // position is now drawn at its default place.
-        let first = if omitted == 0 {
-            "place one red wide equilateral triangle at center."
-        } else {
-            "place one red circle at center."
-        };
-        let second = if omitted == 1 {
-            "place one blue wide equilateral triangle at center."
-        } else {
-            "place one blue circle at center."
-        };
-        let direct = stage(
-            &format!("{first} {second} place one green circle at center between the previous two."),
-            ResolvedInstructionLanguage::En,
-            &[],
-        );
-        let score = lower_verified_stage15_score(direct.verified_effective_view(), context("wide"));
-        assert_eq!(
-            score.score().unwrap().instructions.len(),
-            2,
-            "{:?}",
-            score.diagnostics()
-        );
-        assert!(
-            score
-                .score()
-                .unwrap()
-                .instructions
-                .last()
-                .unwrap()
-                .relation
-                .is_none()
-        );
-        let plan = plan_verified_stage15(direct.verified_effective_view(), context("wide"));
-        assert_eq!(plan.objects().unwrap().len(), 2);
-        assert!(plan.objects().unwrap().last().unwrap().relation().is_none());
-        assert!(plan.diagnostics().iter().any(|diagnostic| matches!(
-            diagnostic.reason,
-            ScoreFieldGap::UnavailableRelationReference { .. }
-        ) && diagnostic.disposition
-            == ScoreDiagnosticDisposition::RelationOmitted));
-    }
-}
-
 fn ratio(value: Rational, numerator: i128, denominator: i128) {
     assert_eq!(
         value.numerator() * denominator,
         numerator * value.denominator()
-    );
-}
-
-#[test]
-fn explicit_layout_direction_natural_source_reaches_ready_plan() {
-    for (source, language) in [
-        (
-            "中心に、横線を縦に三本並べる。",
-            ResolvedInstructionLanguage::Ja,
-        ),
-        (
-            "arrange three horizontal lines vertically at center.",
-            ResolvedInstructionLanguage::En,
-        ),
-        (
-            "中心に、斜めの線を横に三本並べる。",
-            ResolvedInstructionLanguage::Ja,
-        ),
-        (
-            "line up three diagonal lines horizontally at center.",
-            ResolvedInstructionLanguage::En,
-        ),
-        (
-            "中心に、横線を三本並べる。線は縦に。",
-            ResolvedInstructionLanguage::Ja,
-        ),
-        (
-            "arrange three horizontal lines at center. the line vertically.",
-            ResolvedInstructionLanguage::En,
-        ),
-    ] {
-        let transformed = stage(source, language, &[]);
-        let result =
-            plan_verified_stage15(transformed.verified_effective_view(), context("square"));
-        assert_eq!(
-            result.outcome(),
-            CompositionPlanOutcome::Ready,
-            "{source}: {:?}",
-            result.diagnostics()
-        );
-        let object = &result.objects().unwrap()[0];
-        assert_eq!(object.count(), 3);
-        let direction = object.layout_direction().unwrap();
-        if direction.identity.id == "vertical" {
-            assert_eq!(direction.axis, [0, 1]);
-            assert_eq!(object.angle(), Some(0.0));
-            assert!(matches!(
-                object.recipe(),
-                PlacementRecipe::VerticalLine { .. }
-            ));
-        } else {
-            assert_eq!(direction.identity.id, "horizontal");
-            assert_eq!(direction.axis, [1, 0]);
-            assert!([45.0, 135.0, 225.0, 315.0].contains(&object.angle().unwrap()));
-        }
-    }
-}
-
-#[test]
-fn layout_axes_preserve_rectangular_physics_shape_size_and_large_count() {
-    for canvas in ["golden", "oban"] {
-        for (word, axis) in [("縦", [0, 1]), ("右上がり", [1, -1]), ("右下がり", [1, 1])] {
-            for n in [4, u32::MAX] {
-                let source = format!("中心に、横線を{word}に{n}本並べる。");
-                let transformed = stage(&source, ResolvedInstructionLanguage::Ja, &[]);
-                let result =
-                    plan_verified_stage15(transformed.verified_effective_view(), context(canvas));
-                let objects = result
-                    .objects()
-                    .unwrap_or_else(|| panic!("{source}: {:?}", result.diagnostics()));
-                assert_eq!(objects.len(), 1);
-                let object = &objects[0];
-                assert_eq!(object.count(), n);
-                assert_eq!(object.layout_direction().unwrap().axis, axis);
-                assert_eq!(object.angle(), Some(0.0));
-                let ResolvedGeometryDimensions::Line { length } = object.dimensions() else {
-                    panic!()
-                };
-                ratio(length, 6, 25);
-                // A line-up at `中心` runs through the middle cell and keeps
-                // its canvas-long row.
-                match object.recipe() {
-                    PlacementRecipe::VerticalLine { cell_height } => ratio(
-                        *cell_height,
-                        if canvas == "golden" { 1 } else { 3 },
-                        i128::from(n) * if canvas == "golden" { 1 } else { 2 },
-                    ),
-                    PlacementRecipe::DiagonalLine { step } => {
-                        ratio(step[0], 1, n.into());
-                        ratio(step[1], axis[1].into(), n.into());
-                    }
-                    other => panic!("{other:?}"),
-                }
-            }
-        }
-    }
-}
-
-fn direction_definition(value: Value, parameters: Value) -> MacroDefinition {
-    MacroDefinition::from_json(&json!({
-        "schema":"inku.macro-definition.v1", "namespace":"Draw", "heading":"Direction", "version":"1.0.0",
-        "parameters":parameters, "components":{}, "body":[{"op":"emit","binding":null,"fields":{
-            "shape":{"expr":"semantic_ref","category":"shape","id":"line"},
-            "movement":{"expr":"semantic_ref","category":"movement","id":"line_up"},
-            "place":{"expr":"semantic_ref","category":"place","id":"center"},
-            "angle":{"expr":"semantic_ref","category":"angle","id":"horizontal"},
-            "count":{"expr":"integer","value":3}, "layout_direction":value
-        }}]
-    }).to_string()).unwrap()
-}
-
-#[test]
-fn macro_direction_uses_definition_binding_and_keeps_caller_roles() {
-    let parameter = direction_definition(
-        json!({"expr":"parameter","name":"axis"}),
-        json!({"axis":{"type":"semantic_ref","category":"angle"}}),
-    );
-    let missing = compile(
-        "｛Direction｝",
-        ResolvedInstructionLanguage::En,
-        std::slice::from_ref(&parameter),
-    );
-    assert!(stage15_transformation_input(&missing).is_err());
-    for (source, language) in [
-        ("vertical ｛Direction｝", ResolvedInstructionLanguage::En),
-        ("垂直｛Direction｝", ResolvedInstructionLanguage::Ja),
-    ] {
-        let transformed = stage(source, language, std::slice::from_ref(&parameter));
-        let result =
-            plan_verified_stage15(transformed.verified_effective_view(), context("square"));
-        let object = &result
-            .objects()
-            .unwrap_or_else(|| panic!("{:?}", result.diagnostics()))[0];
-        assert_eq!(object.layout_direction().unwrap().axis, [0, 1]);
-        assert_eq!(object.angle(), Some(0.0));
-        assert!(matches!(
-            object.origin(),
-            ScoreInstructionOrigin::MacroEmit { .. }
-        ));
-    }
-    for id in ["rising", "falling", "diagonal", "rotated"] {
-        let definition = direction_definition(
-            json!({"expr":"semantic_ref","category":"angle","id":id}),
-            json!({}),
-        );
-        let transformed = stage(
-            "｛Direction｝",
-            ResolvedInstructionLanguage::En,
-            std::slice::from_ref(&definition),
-        );
-        let result =
-            plan_verified_stage15(transformed.verified_effective_view(), context("square"));
-        if id == "rotated" {
-            // Rotated is not a layout direction; only that field is omitted.
-            assert_eq!(result.outcome(), CompositionPlanOutcome::ReadyWithOmissions);
-            assert!(result.objects().unwrap()[0].layout_direction().is_none());
-        } else {
-            assert!(result.objects().unwrap()[0].layout_direction().is_some());
-        }
-        let caller = stage(
-            "｛Direction｝ vertically",
-            ResolvedInstructionLanguage::En,
-            &[definition],
-        );
-        for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-            let result = plan_verified_stage15_with_policy(
-                caller.verified_effective_view(),
-                context("square"),
-                policy,
-            );
-            assert_eq!(result.outcome(), CompositionPlanOutcome::ReadyWithOmissions);
-            assert!(result.diagnostics().iter().any(|diagnostic| diagnostic.reason == ScoreFieldGap::UnboundMacroCallerMeaning));
-        }
-    }
-    let mut local = serde_json::to_value(direction_definition(
-        json!({"expr":"local","name":"axis"}),
-        json!({}),
-    ))
-    .unwrap();
-    let emit = local["body"][0].clone();
-    local["body"] = json!([{"op":"vary","binding":"axis","domain":"layout-axis","choices":[{"expr":"semantic_ref","category":"angle","id":"vertical"}],"range":null,"body":[emit]}]);
-    let local = MacroDefinition::from_json(&local.to_string()).unwrap();
-    let transformed = stage("｛Direction｝", ResolvedInstructionLanguage::En, &[local]);
-    let result = plan_verified_stage15(transformed.verified_effective_view(), context("square"));
-    assert_eq!(
-        result.objects().unwrap()[0]
-            .layout_direction()
-            .unwrap()
-            .axis,
-        [0, 1]
-    );
-    let ambiguous = direction_definition(
-        json!({"expr":"parameter","name":"axis"}),
-        json!({"axis":{"type":"semantic_ref","category":"angle"},"shape_angle":{"type":"semantic_ref","category":"angle"}}),
-    );
-    assert!(
-        stage15_transformation_input(&compile(
-            "horizontal vertical ｛Direction｝",
-            ResolvedInstructionLanguage::En,
-            &[ambiguous]
-        ))
-        .is_err()
-    );
-}
-
-#[test]
-fn unsupported_direction_and_conflicts_preserve_execution_boundaries() {
-    for source in [
-        "place one red point vertically at center.",
-        "scatter three red lines vertically at center.",
-        "tile three red lines diagonally at center.",
-    ] {
-        let transformed = stage(source, ResolvedInstructionLanguage::En, &[]);
-        for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-            let result = plan_verified_stage15_with_policy(
-                transformed.verified_effective_view(),
-                context("square"),
-                policy,
-            );
-            // Only the unsupported direction field is omitted; the body stays.
-            assert_eq!(result.outcome(), CompositionPlanOutcome::ReadyWithOmissions);
-            assert_eq!(result.objects().unwrap().len(), 1);
-            assert!(result.diagnostics().iter().any(|diagnostic| matches!(
-                diagnostic.reason,
-                ScoreFieldGap::UnsupportedLayoutDirection { .. }
-            ) && matches!(
-                diagnostic.disposition,
-                ScoreDiagnosticDisposition::Omitted {
-                    unit: ScoreOmissionUnit::InstructionField { .. },
-                    ..
-                }
-            )));
-        }
-    }
-    let mixed = stage(
-        "place one red point vertically at center. arrange three red lines horizontally at center.",
-        ResolvedInstructionLanguage::En,
-        &[],
-    );
-    let continued = plan_verified_stage15_with_policy(
-        mixed.verified_effective_view(),
-        context("square"),
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(
-        continued.outcome(),
-        CompositionPlanOutcome::ReadyWithOmissions
-    );
-    // The point keeps its body without the unsupported direction.
-    assert_eq!(continued.objects().unwrap().len(), 2);
-    assert_eq!(
-        continued.objects().unwrap()[1].origin(),
-        &ScoreInstructionOrigin::SourceInstruction {
-            instruction_index: 1
-        }
-    );
-    for (language, source) in [
-        (
-            ResolvedInstructionLanguage::En,
-            "arrange three red lines horizontally vertically at center.",
-        ),
-        (
-            ResolvedInstructionLanguage::En,
-            "arrange three red lines horizontally at center. the line vertically.",
-        ),
-        (
-            ResolvedInstructionLanguage::En,
-            "arrange a line and a circle vertically at center.",
-        ),
-        (
-            ResolvedInstructionLanguage::Ja,
-            "中心に、線と円を縦に並べる。",
-        ),
-    ] {
-        assert!(
-            stage15_transformation_input(&compile(source, language, &[])).is_err(),
-            "{source}"
-        );
-    }
-    let point = stage(
-        "arrange three red point vertically at center.",
-        ResolvedInstructionLanguage::En,
-        &[],
-    );
-    assert_eq!(
-        plan_verified_stage15(point.verified_effective_view(), context("square")).outcome(),
-        CompositionPlanOutcome::Ready
-    );
-    let angled_point = stage(
-        "arrange three red horizontal point vertically at center.",
-        ResolvedInstructionLanguage::En,
-        &[],
-    );
-    assert_eq!(
-        plan_verified_stage15(angled_point.verified_effective_view(), context("square")).outcome(),
-        CompositionPlanOutcome::Stopped
     );
 }
 
@@ -837,13 +391,13 @@ fn definition(declared: bool, count: Option<Value>) -> MacroDefinition {
         "relative_scale":{"expr":"semantic_ref","category":"relative_scale","id":"large"}
     });
     if declared {
-        fields["relative_scale"] = json!({"expr":"parameter","name":"size"});
+        fields["color"] = json!({"expr":"parameter","name":"tone"});
     }
     if let Some(count) = count {
         fields["count"] = count;
     }
     MacroDefinition::from_json(&json!({"schema":"inku.macro-definition.v1","namespace":"Draw","heading":"Plan","version":"1.0.0",
-        "parameters": if declared { json!({"size":{"type":"semantic_ref","category":"relative_scale"}}) } else { json!({}) },
+        "parameters": if declared { json!({"tone":{"type":"semantic_ref","category":"color"}}) } else { json!({}) },
         "components":{},"body":[{"op":"emit","binding":null,"fields":fields}]}).to_string()).unwrap()
 }
 
@@ -893,88 +447,6 @@ fn macro_group_delivery_keeps_symbolic_count_and_exact_generated_origin() {
             .count(),
         2
     );
-}
-
-#[test]
-fn bilingual_direct_and_declared_flat_macro_share_values_and_preserve_origins() {
-    for (language, source, caller) in [
-        (
-            ResolvedInstructionLanguage::En,
-            "scatter large red circle at left-edge.",
-            "large ｛Plan｝",
-        ),
-        (
-            ResolvedInstructionLanguage::Ja,
-            "左端に、大きい赤い円を散らす。",
-            "大きい｛Plan｝",
-        ),
-    ] {
-        let direct = stage(source, language, &[]);
-        let generated = stage(caller, language, &[definition(true, None)]);
-        let direct_result =
-            plan_verified_stage15(direct.verified_effective_view(), context("wide"));
-        let generated_result =
-            plan_verified_stage15(generated.verified_effective_view(), context("wide"));
-        let d = &direct_result.objects().unwrap()[0];
-        let g = &generated_result
-            .objects()
-            .unwrap_or_else(|| panic!("{:?}", generated_result.diagnostics()))[0];
-        assert_eq!(d.count(), 8);
-        assert_eq!(d.dimensions(), g.dimensions());
-        assert_eq!(d.appearance(), g.appearance());
-        assert_eq!(d.anchor(), g.anchor());
-        assert_eq!(d.recipe(), g.recipe());
-        assert!(matches!(
-            d.origin(),
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 0
-            }
-        ));
-        assert!(matches!(
-            g.origin(),
-            ScoreInstructionOrigin::MacroEmit {
-                source_instruction_index: 0,
-                ..
-            }
-        ));
-        assert!(
-            lower_verified_stage15_score(generated.verified_effective_view(), context("wide"))
-                .score()
-                .is_none()
-        );
-    }
-    let missing = compile(
-        "｛Plan｝",
-        ResolvedInstructionLanguage::En,
-        &[definition(true, None)],
-    );
-    assert!(stage15_transformation_input(&missing).is_err());
-    for count in [
-        json!({"expr":"integer","value":0}),
-        json!({"expr":"integer","value":-1}),
-        json!({"expr":"integer","value":4294967296_u64}),
-    ] {
-        let definition = definition(false, Some(count));
-        assert!(definition.identity().is_ok());
-        let transformed = stage("｛Plan｝", ResolvedInstructionLanguage::En, &[definition]);
-        let result =
-            plan_verified_stage15(transformed.verified_effective_view(), context("square"));
-        assert_eq!(result.outcome(), CompositionPlanOutcome::Stopped);
-        let continued = plan_verified_stage15_with_policy(
-            transformed.verified_effective_view(),
-            context("square"),
-            ScoreErrorPolicy::OmitAndContinue,
-        );
-        assert_eq!(continued.outcome(), CompositionPlanOutcome::Stopped);
-        assert!(continued.objects().is_none());
-    }
-    for expression in [
-        json!({"expr":"number","value":1.0}),
-        json!({"expr":"boolean","value":true}),
-        json!({"expr":"semantic_ref","category":"shape","id":"circle"}),
-    ] {
-        assert!(definition(false, Some(expression)).identity().is_err());
-    }
 }
 
 #[test]
@@ -1128,50 +600,6 @@ fn numeric_ranges_draw_like_the_named_range_they_spell() {
     }
 }
 
-/// E1 (DDL 17, 2026-10-12): an English edge is written with a hyphen or with a
-/// space. `the left edge` is the position word `left-edge`, read in full and
-/// drawn in the same place.
-#[test]
-fn spaced_edge_words_are_the_hyphenated_position_words() {
-    let language = ResolvedInstructionLanguage::En;
-    let places = |source: &str| {
-        let document = NormalizedDdlDocument::new(source, language, Vec::new()).unwrap();
-        compose_remaining_roles(compose_core_roles(parse_neutral_lexemes(&document)))
-            .remaining_roles
-            .into_iter()
-            .filter(|term| term.role == RemainingRoleKind::Place)
-            .map(|term| term.canonical_surface_ja)
-            .collect::<Vec<_>>()
-    };
-    for (hyphenated, spaced, word) in [
-        ("left-edge", "left edge", "左端"),
-        ("right-edge", "right edge", "右端"),
-        ("top-edge", "top edge", "上端"),
-        ("bottom-edge", "bottom edge", "下端"),
-    ] {
-        let named = format!("line up three gray arcs at the {hyphenated}.");
-        let spelled = format!("line up three gray arcs at the {spaced}.");
-        assert_eq!(places(&named), [word], "{named}");
-        assert_eq!(places(&spelled), [word], "{spelled}");
-        let compiled = compile(&spelled, language, &[]);
-        assert!(compiled.holes.is_empty(), "{spelled}: {:?}", compiled.holes);
-        let named_stage = stage(&named, language, &[]);
-        let named_result =
-            plan_verified_stage15(named_stage.verified_effective_view(), context("golden"));
-        let spelled_stage = stage(&spelled, language, &[]);
-        let spelled_result =
-            plan_verified_stage15(spelled_stage.verified_effective_view(), context("golden"));
-        let named_object = &named_result
-            .objects()
-            .unwrap_or_else(|| panic!("{named}: {:?}", named_result.diagnostics()))[0];
-        let spelled_object = &spelled_result
-            .objects()
-            .unwrap_or_else(|| panic!("{spelled}: {:?}", spelled_result.diagnostics()))[0];
-        assert_eq!(spelled_object.anchor(), named_object.anchor(), "{spelled}");
-        assert_eq!(spelled_object.domain(), named_object.domain(), "{spelled}");
-    }
-}
-
 #[test]
 fn numeric_ranges_are_checked_kept_to_their_language_and_limited_to_shared_paths() {
     let invalid = compile(
@@ -1194,26 +622,190 @@ fn numeric_ranges_are_checked_kept_to_their_language_and_limited_to_shared_paths
         &[],
     );
     assert!(stage15_transformation_input(&tilde).is_err());
-    for (source, reason) in [
+
+    let conflict = compile(
+        "画面の横0.5、縦0.5の位置に、赤い円を右下（横0.67〜1、縦0.67〜1）に置く。",
+        ResolvedInstructionLanguage::Ja,
+        &[],
+    );
+    assert!(!conflict.conflicts.is_empty());
+    assert!(stage15_transformation_input(&conflict).is_err());
+}
+
+fn bounds_definition(kind: &str, place: &str, omitted: Option<usize>) -> MacroDefinition {
+    let mut body = Vec::new();
+    for (index, color) in ["red", "blue", "green"].into_iter().enumerate() {
+        let mut fields = json!({
+            "shape":{"expr":"semantic_ref","category":"shape","id":"circle"},
+            "movement":{"expr":"semantic_ref","category":"movement","id":"place"},
+            "color":{"expr":"semantic_ref","category":"color","id":color},
+            "place":{"expr":"semantic_ref","category":"place","id":place}
+        });
+        if omitted == Some(index) {
+            fields.as_object_mut().unwrap().remove("shape");
+        }
+        body.push(json!({"op":"emit", "binding":if index == 0 { Value::Null } else { json!(format!("member{index}")) }, "fields":fields}));
+    }
+    body.push(json!({"op":"relation","kind":kind,"from":"member1","to":"member2"}));
+    MacroDefinition::from_json(&json!({"schema":"inku.macro-definition.v1","namespace":"Bounds","heading":"Trio","version":"1.0.0","parameters":{},"components":{},"body":body}).to_string()).unwrap()
+}
+
+#[test]
+fn between_keeps_both_original_emit_owners_when_either_reference_is_omitted() {
+    for omitted in [0, 1] {
+        let definition = bounds_definition("between", "center", Some(omitted));
+        let transformed = stage("｛Trio｝", ResolvedInstructionLanguage::En, &[definition]);
+        for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
+            let score = lower_verified_stage15_score_with_policy(
+                transformed.verified_effective_view(),
+                context("wide"),
+                policy,
+            );
+            assert_eq!(score.score().unwrap().instructions.len(), 2);
+            assert!(
+                score
+                    .score()
+                    .unwrap()
+                    .instructions
+                    .last()
+                    .unwrap()
+                    .relation
+                    .is_none()
+            );
+            assert!(
+                score
+                    .diagnostics()
+                    .iter()
+                    .any(|diagnostic| diagnostic.reason
+                        == ScoreFieldGap::UnavailableMacroRelationReference
+                        && diagnostic.disposition == ScoreDiagnosticDisposition::RelationOmitted)
+            );
+            let plan = plan_verified_stage15_with_policy(
+                transformed.verified_effective_view(),
+                context("wide"),
+                policy,
+            );
+            assert_eq!(plan.objects().unwrap().len(), 2);
+            assert!(plan.objects().unwrap().last().unwrap().relation().is_none());
+            assert!(plan.diagnostics().iter().any(|diagnostic| diagnostic.reason
+                == ScoreFieldGap::UnavailableMacroRelationReference
+                && diagnostic.disposition == ScoreDiagnosticDisposition::RelationOmitted));
+        }
+    }
+}
+#[test]
+fn bounds_relations_share_macro_score_and_symbolic_plan_delivery() {
+    for (kind, _phrase) in [
+        ("not_touching", "not touching the previous shape"),
+        ("between", "between the previous two"),
+    ] {
+        for place in ["center", "top"] {
+            let definition = bounds_definition(kind, place, None);
+            let generated = stage("｛Trio｝", ResolvedInstructionLanguage::En, &[definition]);
+            let score =
+                lower_verified_stage15_score(generated.verified_effective_view(), context("wide"));
+            assert!(
+                score.diagnostics().is_empty(),
+                "{kind}/{place}: {:?}",
+                score.diagnostics()
+            );
+            let relation = score.score().unwrap().instructions[2]
+                .relation
+                .clone()
+                .unwrap();
+            assert_eq!(relation.target_instruction_index, Some(1));
+            let plan = plan_verified_stage15(generated.verified_effective_view(), context("wide"));
+            assert!(plan.diagnostics().is_empty(), "{:?}", plan.diagnostics());
+            let planned = plan.objects().unwrap()[2].relation().unwrap();
+            assert_eq!(planned.kind(), relation.kind);
+            assert_eq!(planned.target_object_index(), Some(1));
+            assert_eq!(planned.position_authority(), relation.position_authority);
+        }
+    }
+}
+#[test]
+fn bilingual_direct_and_declared_flat_macro_share_values_and_preserve_origins() {
+    for (language, source, caller) in [
         (
-            "中心に、赤い円を右下（横0.67〜1、縦0.67〜1）に置く。",
-            ScoreFieldGap::NamedAndNumericPositionConflict,
+            ResolvedInstructionLanguage::En,
+            "scatter red circle diameter 0.36 in the range horizontal 0 to 0.1, vertical 0 to 1.",
+            "red ｛Plan｝",
         ),
         (
-            "中心に、赤い円を右下（横0.5〜1、縦0.5〜1）に埋める。",
-            ScoreFieldGap::NamedAndNumericPositionConflict,
+            ResolvedInstructionLanguage::Ja,
+            "画面の横0〜0.1、縦0〜1の範囲に、直径0.36の赤い円を散らす。",
+            "赤い｛Plan｝",
         ),
     ] {
-        let transformed = stage(source, ResolvedInstructionLanguage::Ja, &[]);
-        let result =
-            plan_verified_stage15(transformed.verified_effective_view(), context("golden"));
+        let direct = stage(source, language, &[]);
+        let generated = stage(caller, language, &[definition(true, None)]);
+        let direct_result =
+            plan_verified_stage15(direct.verified_effective_view(), context("wide"));
+        let generated_result =
+            plan_verified_stage15(generated.verified_effective_view(), context("wide"));
+        let d = &direct_result.objects().unwrap()[0];
+        let g = &generated_result
+            .objects()
+            .unwrap_or_else(|| panic!("{:?}", generated_result.diagnostics()))[0];
+        assert_eq!(d.count(), 8);
+        for object in [d, g] {
+            let ResolvedGeometryDimensions::Circle { radius } = object.dimensions() else {
+                panic!("expected a circle")
+            };
+            ratio(radius, 18, 100);
+        }
+        assert_eq!(d.appearance(), g.appearance());
+        assert_eq!(d.anchor(), g.anchor());
+        assert_eq!(d.recipe(), g.recipe());
+        assert!(matches!(
+            d.origin(),
+            ScoreInstructionOrigin::SourceInstruction {
+                instruction_index: 0
+            }
+        ));
+        assert!(matches!(
+            g.origin(),
+            ScoreInstructionOrigin::MacroEmit {
+                source_instruction_index: 0,
+                ..
+            }
+        ));
         assert!(
-            result
-                .diagnostics()
-                .iter()
-                .any(|diagnostic| diagnostic.reason == reason),
-            "{source}: {:?}",
-            result.diagnostics()
+            lower_verified_stage15_score(generated.verified_effective_view(), context("wide"))
+                .score()
+                .is_none()
         );
+    }
+    let missing = compile(
+        "｛Plan｝",
+        ResolvedInstructionLanguage::En,
+        &[definition(true, None)],
+    );
+    assert!(stage15_transformation_input(&missing).is_err());
+    for count in [
+        json!({"expr":"integer","value":0}),
+        json!({"expr":"integer","value":-1}),
+        json!({"expr":"integer","value":4294967296_u64}),
+    ] {
+        let definition = definition(false, Some(count));
+        assert!(definition.identity().is_ok());
+        let transformed = stage("｛Plan｝", ResolvedInstructionLanguage::En, &[definition]);
+        let result =
+            plan_verified_stage15(transformed.verified_effective_view(), context("square"));
+        assert_eq!(result.outcome(), CompositionPlanOutcome::Stopped);
+        let continued = plan_verified_stage15_with_policy(
+            transformed.verified_effective_view(),
+            context("square"),
+            ScoreErrorPolicy::OmitAndContinue,
+        );
+        assert_eq!(continued.outcome(), CompositionPlanOutcome::Stopped);
+        assert!(continued.objects().is_none());
+    }
+    for expression in [
+        json!({"expr":"number","value":1.0}),
+        json!({"expr":"boolean","value":true}),
+        json!({"expr":"semantic_ref","category":"shape","id":"circle"}),
+    ] {
+        assert!(definition(false, Some(expression)).identity().is_err());
     }
 }

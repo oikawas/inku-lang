@@ -12,22 +12,6 @@ use inku_ddl::{
 };
 use serde::Deserialize;
 
-#[test]
-fn adverbial_angle_does_not_conflict_with_entity_angle() {
-    let document = NormalizedDdlDocument::new(
-        "arrange three horizontal lines vertically at center.",
-        ResolvedInstructionLanguage::En,
-        vec![],
-    )
-    .unwrap();
-    let result = inku_ddl::associate_semantic_entities(&document).unwrap();
-    assert!(result.ast.complete, "{:?}", result.issues);
-    assert_eq!(
-        result.ast.entities[0].angle.as_ref().unwrap().identity.id,
-        "horizontal"
-    );
-}
-
 const FIXTURE: &str = include_str!("fixtures/semantic-association-v13.json");
 
 #[test]
@@ -507,72 +491,17 @@ fn fixture_associates_single_head_entities_without_surface_order_rules() {
         canonical_by_case["en-style-order-one"],
         canonical_by_case["style-angle-contrast"]
     );
-    let surface_equivalent = [
-        "ja-surface-order-one",
-        "ja-surface-order-two",
-        "en-surface-order-one",
-        "en-surface-order-two",
-        "surface-soft-line-break",
-    ]
-    .map(|id| canonical_by_case[id]);
-    assert!(surface_equivalent.windows(2).all(|pair| pair[0] == pair[1]));
-    assert_ne!(
-        canonical_by_case["en-surface-order-one"],
-        canonical_by_case["surface-quality-contrast"]
-    );
-    assert_ne!(
-        canonical_by_case["en-surface-order-one"],
-        canonical_by_case["surface-intensity-contrast"]
-    );
-    let fluctuation_equivalent = [
-        "ja-fluctuation-order-one",
-        "ja-fluctuation-order-two",
-        "en-fluctuation-order-one",
-        "en-fluctuation-order-two",
-        "fluctuation-soft-line-break",
-    ]
-    .map(|id| canonical_by_case[id]);
-    assert!(
-        fluctuation_equivalent
-            .windows(2)
-            .all(|pair| pair[0] == pair[1])
-    );
-    assert_ne!(
-        canonical_by_case["en-fluctuation-order-one"],
-        canonical_by_case["fluctuation-amplitude-contrast"]
-    );
-    assert_ne!(
-        canonical_by_case["en-fluctuation-order-one"],
-        canonical_by_case["fluctuation-frequency-contrast"]
-    );
-    assert_ne!(
-        canonical_by_case["en-fluctuation-order-one"],
-        canonical_by_case["fluctuation-quality-contrast"]
-    );
-    let proportion_equivalent = [
+    for id in [
         "ja-proportion-order-one",
         "ja-proportion-order-two",
         "en-proportion-order-one",
         "en-proportion-order-two",
-    ]
-    .map(|id| canonical_by_case[id]);
-    assert!(
-        proportion_equivalent
-            .windows(2)
-            .all(|pair| pair[0] == pair[1])
-    );
-    assert_ne!(
-        canonical_by_case["en-proportion-order-one"],
-        canonical_by_case["proportion-aspect-only"]
-    );
-    assert_ne!(
-        canonical_by_case["en-proportion-order-one"],
-        canonical_by_case["proportion-width-extent-only"]
-    );
-    assert_ne!(
-        canonical_by_case["en-proportion-order-one"],
-        canonical_by_case["proportion-arc-form-only"]
-    );
+        "proportion-aspect-only",
+        "proportion-width-extent-only",
+    ] {
+        assert!(!canonical_by_case.contains_key(id), "{id}");
+    }
+    assert!(canonical_by_case.contains_key("proportion-arc-form-only"));
 }
 
 #[test]
@@ -895,150 +824,6 @@ fn core_thinness_uses_pre_head_ownership_without_default_or_nearest_fallback() {
 }
 
 #[test]
-fn core_relative_scale_has_bilingual_provenance_and_bounded_pre_head_ownership() {
-    let mut canonical = Vec::new();
-    for (source, language, expected_surface) in [
-        ("小さな円", ResolvedInstructionLanguage::Ja, "小さな"),
-        ("SMALL circle", ResolvedInstructionLanguage::En, "SMALL"),
-    ] {
-        let document = NormalizedDdlDocument::new(source, language, Vec::new()).unwrap();
-        let result = associate_semantic_entities(&document).unwrap();
-        assert!(result.issues.is_empty(), "{source}: {:?}", result.issues);
-        let entity = &result.ast.entities[0];
-        let relative_scale = entity
-            .relative_scale
-            .as_ref()
-            .expect("explicit relative scale");
-        assert_eq!(relative_scale.value.as_str(), "small");
-        assert_eq!(relative_scale.provenance.surface, expected_surface);
-        assert!(entity.thinness.is_none());
-        canonical.push(result.canonical_bytes.unwrap());
-    }
-    assert_eq!(canonical[0], canonical[1]);
-
-    let multi = NormalizedDdlDocument::new(
-        "small circle line",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let multi = associate_semantic_entities(&multi).unwrap();
-    assert_eq!(multi.ast.entities.len(), 2);
-    assert_eq!(
-        multi.ast.entities[0]
-            .relative_scale
-            .as_ref()
-            .unwrap()
-            .value
-            .as_str(),
-        "small"
-    );
-    assert!(multi.ast.entities[1].relative_scale.is_none());
-
-    let post_head_source = "circle small";
-    let post_head = NormalizedDdlDocument::new(
-        post_head_source,
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let post_head = associate_semantic_entities(&post_head).unwrap();
-    assert!(post_head.ast.entities[0].relative_scale.is_none());
-    assert!(post_head.canonical_bytes.is_none());
-    assert_eq!(association_issue_kinds(&post_head), ["upstream_unknown"]);
-    assert!(post_head.issues[0].occurrences.is_empty());
-    let diagnostic = post_head.issues[0]
-        .upstream_diagnostic
-        .as_ref()
-        .expect("post-head scale remains its original upstream unknown");
-    assert_eq!(diagnostic.surface, "small");
-    assert_eq!(
-        &post_head_source[diagnostic.span.start_byte..diagnostic.span.end_byte],
-        "small"
-    );
-
-    let conflict = NormalizedDdlDocument::new(
-        "small SMALL line",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let conflict = associate_semantic_entities(&conflict).unwrap();
-    let entity = &conflict.ast.entities[0];
-    assert!(conflict.ast.complete);
-    assert!(conflict.issues.is_empty());
-    assert_eq!(entity.additional_relative_scales.len(), 1);
-    assert_eq!(
-        entity
-            .relative_scale
-            .iter()
-            .chain(&entity.additional_relative_scales)
-            .map(|value| value.provenance.surface.as_str())
-            .collect::<Vec<_>>(),
-        ["small", "SMALL"]
-    );
-    assert!(conflict.canonical_bytes.is_some());
-    assert_eq!(
-        conflict.owned_occurrence_count,
-        conflict.delivered_occurrence_count
-    );
-
-    let coexist = NormalizedDdlDocument::new(
-        "thin small line",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let coexist = associate_semantic_entities(&coexist).unwrap();
-    assert!(coexist.issues.is_empty());
-    assert_eq!(
-        coexist.ast.entities[0]
-            .thinness
-            .as_ref()
-            .unwrap()
-            .value
-            .as_str(),
-        "fine"
-    );
-    assert_eq!(
-        coexist.ast.entities[0]
-            .relative_scale
-            .as_ref()
-            .unwrap()
-            .value
-            .as_str(),
-        "small"
-    );
-
-    let reverse = NormalizedDdlDocument::new(
-        "small thin line",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let reverse = associate_semantic_entities(&reverse).unwrap();
-    assert!(reverse.issues.is_empty());
-    assert_eq!(
-        reverse.ast.entities[0]
-            .thinness
-            .as_ref()
-            .unwrap()
-            .value
-            .as_str(),
-        "fine"
-    );
-    assert_eq!(
-        reverse.ast.entities[0]
-            .relative_scale
-            .as_ref()
-            .unwrap()
-            .value
-            .as_str(),
-        "small"
-    );
-}
-
-#[test]
 fn single_head_uses_the_same_bounded_pre_head_modifier_ownership_as_multi_head() {
     let document = NormalizedDdlDocument::new(
         "blue circle red",
@@ -1103,7 +888,7 @@ fn conflicting_modifiers_inside_one_pre_head_phrase_use_existing_typed_conflict(
 #[test]
 fn pre_head_phrases_deliver_every_closed_modifier_dimension() {
     let document = NormalizedDdlDocument::new(
-        "red two pen dashed horizontal hatch dense narrowly loosely swaying tall full-width semicircle circle blue three pencil dotted vertical grain faint narrowly tightly undulating wide half-width crescent line",
+        "red two pen dashed hatch dense narrowly loosely swaying semicircle circle blue three pencil dotted grain faint narrowly tightly undulating crescent line",
         ResolvedInstructionLanguage::En,
         Vec::new(),
     )
@@ -1119,7 +904,7 @@ fn pre_head_phrases_deliver_every_closed_modifier_dimension() {
     assert_eq!(first.quantity.as_ref().unwrap().value, 2);
     assert_eq!(first.touch.as_ref().unwrap().identity.id, "pen");
     assert_eq!(first.continuity.as_ref().unwrap().identity.id, "dashed");
-    assert_eq!(first.angle.as_ref().unwrap().identity.id, "horizontal");
+
     assert_eq!(first.surface.quality.as_ref().unwrap().identity.id, "hatch");
     assert_eq!(
         first.surface.intensity.as_ref().unwrap().identity.id,
@@ -1137,14 +922,7 @@ fn pre_head_phrases_deliver_every_closed_modifier_dimension() {
         first.fluctuation.quality.as_ref().unwrap().identity.id,
         "swaying"
     );
-    assert_eq!(
-        first.proportion.aspect.as_ref().unwrap().identity.id,
-        "tall"
-    );
-    assert_eq!(
-        first.proportion.width_extent.as_ref().unwrap().identity.id,
-        "full_width"
-    );
+
     assert_eq!(
         first.proportion.arc_form.as_ref().unwrap().identity.id,
         "semicircle"
@@ -1154,7 +932,7 @@ fn pre_head_phrases_deliver_every_closed_modifier_dimension() {
     assert_eq!(second.quantity.as_ref().unwrap().value, 3);
     assert_eq!(second.touch.as_ref().unwrap().identity.id, "pencil");
     assert_eq!(second.continuity.as_ref().unwrap().identity.id, "dotted");
-    assert_eq!(second.angle.as_ref().unwrap().identity.id, "vertical");
+
     assert_eq!(
         second.surface.quality.as_ref().unwrap().identity.id,
         "grain"
@@ -1175,20 +953,13 @@ fn pre_head_phrases_deliver_every_closed_modifier_dimension() {
         second.fluctuation.quality.as_ref().unwrap().identity.id,
         "undulating"
     );
-    assert_eq!(
-        second.proportion.aspect.as_ref().unwrap().identity.id,
-        "wide"
-    );
-    assert_eq!(
-        second.proportion.width_extent.as_ref().unwrap().identity.id,
-        "half_width"
-    );
+
     assert_eq!(
         second.proportion.arc_form.as_ref().unwrap().identity.id,
         "crescent"
     );
-    assert_eq!(result.owned_occurrence_count, 28);
-    assert_eq!(result.delivered_occurrence_count, 28);
+    assert_eq!(result.owned_occurrence_count, 22);
+    assert_eq!(result.delivered_occurrence_count, 22);
 }
 
 #[test]
@@ -1283,7 +1054,7 @@ fn pre_head_ownership_stops_at_typed_boundaries_and_keeps_remaining_issues() {
 #[test]
 fn multi_head_remaining_modifiers_are_issues_without_redelivering_heads() {
     let document = NormalizedDdlDocument::new(
-        "red circle blue line eight pen dashed horizontal solid dense narrowly loosely swaying tall full-width semicircle",
+        "red circle blue line eight pen dashed solid dense narrowly loosely swaying semicircle",
         ResolvedInstructionLanguage::En,
         Vec::new(),
     )
@@ -1318,7 +1089,7 @@ fn multi_head_remaining_modifiers_are_issues_without_redelivering_heads() {
         association_issue_kinds(&result),
         ["ambiguous_entity_ownership"]
     );
-    assert_eq!(result.issues[0].occurrences.len(), 12);
+    assert_eq!(result.issues[0].occurrences.len(), 9);
     assert!(
         result.issues[0]
             .occurrences
@@ -1331,8 +1102,8 @@ fn multi_head_remaining_modifiers_are_issues_without_redelivering_heads() {
             .windows(2)
             .all(|pair| pair[0].source().span.start_byte < pair[1].source().span.start_byte)
     );
-    assert_eq!(result.owned_occurrence_count, 16);
-    assert_eq!(result.delivered_occurrence_count, 16);
+    assert_eq!(result.owned_occurrence_count, 13);
+    assert_eq!(result.delivered_occurrence_count, 13);
 }
 
 #[test]
@@ -1550,97 +1321,6 @@ fn every_accepted_fluctuation_row_belongs_to_exactly_one_closed_dimension() {
     assert_eq!(
         quality_ids,
         ["swaying", "undulating"]
-            .map(str::to_owned)
-            .into_iter()
-            .collect()
-    );
-}
-
-#[test]
-fn every_accepted_proportion_row_belongs_to_exactly_one_closed_dimension() {
-    let category = saijiki_asset()
-        .categories
-        .iter()
-        .find(|category| category.key == "wariai")
-        .expect("accepted asset has the Proportion category");
-    assert_eq!(category.words.len(), 4);
-
-    // Saijiki v4 moved the arc-form words (半円・三日月) into かたち, where they keep
-    // the Macro semantic category `ratio`; the Proportion rows are counted by it.
-    let moved = saijiki_asset()
-        .categories
-        .iter()
-        .filter(|category| category.key != "wariai")
-        .flat_map(|category| category.words.iter().map(move |word| (category, word)))
-        .filter(|(_, word)| word.semantic_category.as_deref() == Some("ratio"))
-        .collect::<Vec<_>>();
-    assert_eq!(moved.len(), 2);
-
-    let mut aspect_ids = HashSet::new();
-    let mut width_extent_ids = HashSet::new();
-    let mut arc_form_ids = HashSet::new();
-    for (category, word) in category
-        .words
-        .iter()
-        .map(|word| (category, word))
-        .chain(moved)
-    {
-        let projection = project_macro_semantic_ref(&category.key, &word.surface_ja)
-            .expect("accepted Proportion row has canonical identity");
-        let source = format!(
-            "{} circle.",
-            word.surface_en
-                .as_deref()
-                .expect("accepted Proportion row has English source surface")
-        );
-        let document =
-            NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new())
-                .expect("accepted Proportion row forms a normalized document");
-        let result = associate_semantic_entities(&document)
-            .expect("accepted Proportion row forms a clause stream");
-        assert!(result.issues.is_empty(), "{}", projection.canonical_id);
-        let entity = result.ast.entities.first().expect("one entity");
-        match (
-            &entity.proportion.aspect,
-            &entity.proportion.width_extent,
-            &entity.proportion.arc_form,
-        ) {
-            (Some(term), None, None) => {
-                assert_eq!(term.identity.category, "ratio");
-                assert_eq!(term.identity.id, projection.canonical_id);
-                assert!(aspect_ids.insert(term.identity.id.clone()));
-            }
-            (None, Some(term), None) => {
-                assert_eq!(term.identity.category, "ratio");
-                assert_eq!(term.identity.id, projection.canonical_id);
-                assert!(width_extent_ids.insert(term.identity.id.clone()));
-            }
-            (None, None, Some(term)) => {
-                assert_eq!(term.identity.category, "ratio");
-                assert_eq!(term.identity.id, projection.canonical_id);
-                assert!(arc_form_ids.insert(term.identity.id.clone()));
-            }
-            _ => panic!(
-                "{} must belong to exactly one Proportion dimension",
-                projection.canonical_id
-            ),
-        }
-    }
-
-    assert_eq!(
-        aspect_ids,
-        ["tall", "wide"].map(str::to_owned).into_iter().collect()
-    );
-    assert_eq!(
-        width_extent_ids,
-        ["full_width", "half_width"]
-            .map(str::to_owned)
-            .into_iter()
-            .collect()
-    );
-    assert_eq!(
-        arc_form_ids,
-        ["semicircle", "crescent"]
             .map(str::to_owned)
             .into_iter()
             .collect()
@@ -2304,38 +1984,6 @@ fn complete_macro_parameters_are_owned_once_and_excluded_from_outer_fields() {
 }
 
 #[test]
-fn macro_place_parameter_keeps_lexical_provenance_with_one_typed_identity() {
-    let definition = semantic_macro_definition(
-        "Bind",
-        "Place",
-        "1.0.0",
-        serde_json::json!({"where": {"type": "semantic_ref", "category": "place"}}),
-        serde_json::json!([]),
-    );
-
-    // The v1 alias `middle` bound the same value; v2 does not read it (SPEC §3.3).
-    let source_surface = "center";
-    let source = format!("｛Place｝ {source_surface}");
-    let result = macro_association(
-        &source,
-        ResolvedInstructionLanguage::En,
-        std::slice::from_ref(&definition),
-    );
-    assert!(result.issues.is_empty(), "{source_surface}");
-    let parameter = &macro_head(&result.ast.entities[0]).parameters[0];
-    assert!(matches!(
-        &parameter.value,
-        SemanticMacroParameterValue::SemanticRef(identity)
-            if identity.category == "place" && identity.id == "center"
-    ));
-    assert_eq!(parameter.provenance.surface, source_surface);
-    assert_eq!(
-        &source[parameter.provenance.span.start_byte..parameter.provenance.span.end_byte],
-        source_surface
-    );
-}
-
-#[test]
 fn macro_head_canonical_depends_only_on_definition_and_parameter_meaning() {
     let definition = semantic_macro_definition(
         "Nature",
@@ -2667,4 +2315,68 @@ fn association_issue_kinds(result: &SemanticAssociationResult) -> Vec<&str> {
         .iter()
         .map(|issue| issue.kind.as_str())
         .collect()
+}
+
+#[test]
+fn v5_surface_and_fluctuation_contrasts_survive_without_the_retired_angle() {
+    let fixture = load_fixture();
+    let mut canonical_by_case = HashMap::new();
+    for case in &fixture.cases {
+        if !(case.id.contains("surface") || case.id.contains("fluctuation")) {
+            continue;
+        }
+        let source = case.source.replace("水平、", "").replace("horizontal ", "");
+        if source == case.source {
+            continue;
+        }
+        let document =
+            NormalizedDdlDocument::new(source, parse_language(&case.language, &case.id), vec![])
+                .unwrap();
+        let result = associate_semantic_entities(&document).unwrap();
+        if let Some(bytes) = result.canonical_bytes {
+            canonical_by_case.insert(case.id.as_str(), bytes);
+        }
+    }
+    let surface_equivalent = [
+        "ja-surface-order-one",
+        "ja-surface-order-two",
+        "en-surface-order-one",
+        "en-surface-order-two",
+        "surface-soft-line-break",
+    ]
+    .map(|id| canonical_by_case[id].as_slice());
+    assert!(surface_equivalent.windows(2).all(|pair| pair[0] == pair[1]));
+    assert_ne!(
+        canonical_by_case["en-surface-order-one"],
+        canonical_by_case["surface-quality-contrast"]
+    );
+    assert_ne!(
+        canonical_by_case["en-surface-order-one"],
+        canonical_by_case["surface-intensity-contrast"]
+    );
+    let fluctuation_equivalent = [
+        "ja-fluctuation-order-one",
+        "ja-fluctuation-order-two",
+        "en-fluctuation-order-one",
+        "en-fluctuation-order-two",
+        "fluctuation-soft-line-break",
+    ]
+    .map(|id| canonical_by_case[id].as_slice());
+    assert!(
+        fluctuation_equivalent
+            .windows(2)
+            .all(|pair| pair[0] == pair[1])
+    );
+    assert_ne!(
+        canonical_by_case["en-fluctuation-order-one"],
+        canonical_by_case["fluctuation-amplitude-contrast"]
+    );
+    assert_ne!(
+        canonical_by_case["en-fluctuation-order-one"],
+        canonical_by_case["fluctuation-frequency-contrast"]
+    );
+    assert_ne!(
+        canonical_by_case["en-fluctuation-order-one"],
+        canonical_by_case["fluctuation-quality-contrast"]
+    );
 }

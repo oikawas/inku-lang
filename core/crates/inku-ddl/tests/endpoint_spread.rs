@@ -188,107 +188,27 @@ fn compact(transformed: &Stage15TransformationResult) -> Score {
 }
 
 #[test]
-fn target_endpoints_preserve_reference_and_endpoint_in_direct_and_compact_scores() {
-    for (source, language, endpoint) in [
-        (
-            "赤い線を引く。青い弧を引く、前の線の始点につながる。",
-            ResolvedInstructionLanguage::Ja,
-            Endpoint::Start,
-        ),
-        (
-            "place red arc. place blue line connected to the end of the previous arc.",
-            ResolvedInstructionLanguage::En,
-            Endpoint::End,
-        ),
+fn saved_endpoints_and_interiors_keep_their_target() {
+    for (id, endpoint) in [
+        ("endpoint-0", None),
+        ("endpoint-1", None),
+        ("endpoint-2", None),
+        ("endpoint-3", None),
+        ("endpoint-4", Some(Endpoint::Start)),
+        ("endpoint-5", Some(Endpoint::Start)),
+        ("endpoint-6", Some(Endpoint::End)),
+        ("endpoint-7", Some(Endpoint::End)),
     ] {
-        let transformed = compile(source, language, &[]);
-        let lowered = lower_verified_stage15_score(
-            transformed.verified_effective_view(),
-            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-        );
+        let score = replay::saved(id);
+        let relation = score.instructions[1].relation.as_ref().unwrap();
+        assert_eq!(relation.target_instruction_index, Some(0));
+        assert_eq!(relation.target_endpoint, endpoint);
         assert_eq!(
-            lowered.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{:?}",
-            lowered.diagnostics()
+            relation.target_path_position,
+            endpoint
+                .is_none()
+                .then_some(TargetPathPosition::Selection(TargetPathSelection::Interior))
         );
-        let compact = compact(&transformed);
-        for score in [lowered.score().unwrap(), &compact] {
-            assert_eq!(score.version, "0.12.0");
-            let relation = score.instructions[1].relation.as_ref().unwrap();
-            assert_eq!(relation.target_instruction_index, Some(0));
-            assert_eq!(relation.target_endpoint, Some(endpoint));
-            assert_eq!(relation.target_path_position, None);
-        }
-    }
-    let legacy = compile(
-        "place red line. place blue arc connected to the previous shape.",
-        ResolvedInstructionLanguage::En,
-        &[],
-    );
-    let score = compact(&legacy);
-    assert_eq!(score.version, "0.10.0");
-    assert_eq!(
-        score.instructions[1]
-            .relation
-            .as_ref()
-            .unwrap()
-            .target_endpoint,
-        None
-    );
-}
-
-#[test]
-fn partway_connections_preserve_line_and_arc_targets_in_canonical_direct_and_compact_delivery() {
-    for (ja, en) in [
-        (
-            "赤い波打つ線を引く。斜めの小さな青い弧を引く、前の線の途中につながる。",
-            "draw a red undulating line. draw a small diagonal blue arc connected partway along the previous line.",
-        ),
-        (
-            "赤い揺れる弧を引く。小さな青い垂直の線を引く、前の弧の途中につながる。",
-            "draw a red swaying arc. draw a small blue vertical line connected partway along the previous arc.",
-        ),
-    ] {
-        let ja_compiled = typed_compilation(ja, ResolvedInstructionLanguage::Ja, &[]);
-        let en_compiled = typed_compilation(en, ResolvedInstructionLanguage::En, &[]);
-        assert_eq!(
-            ja_compiled.pre_expansion_canonical_bytes(),
-            en_compiled.pre_expansion_canonical_bytes()
-        );
-        assert!(
-            std::str::from_utf8(ja_compiled.pre_expansion_canonical_bytes().unwrap())
-                .unwrap()
-                .contains("\"target_path_position\":\"interior\"")
-        );
-
-        for (source, language) in [
-            (ja, ResolvedInstructionLanguage::Ja),
-            (en, ResolvedInstructionLanguage::En),
-        ] {
-            let transformed = compile(source, language, &[]);
-            let lowered = lower_verified_stage15_score(
-                transformed.verified_effective_view(),
-                ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-            );
-            assert_eq!(
-                lowered.outcome(),
-                ScoreLoweringOutcome::Complete,
-                "{source}: {:?}",
-                lowered.diagnostics()
-            );
-            let compact = compact(&transformed);
-            for score in [lowered.score().unwrap(), &compact] {
-                assert_eq!(score.version, "0.13.0");
-                let relation = score.instructions[1].relation.as_ref().unwrap();
-                assert_eq!(relation.target_instruction_index, Some(0));
-                assert_eq!(relation.target_endpoint, None);
-                assert_eq!(
-                    relation.target_path_position,
-                    Some(TargetPathPosition::Selection(TargetPathSelection::Interior))
-                );
-            }
-        }
     }
 }
 
@@ -380,3 +300,6 @@ fn macro_endpoint_and_spread_survive_shared_transform_and_compact_materializatio
     let conflict = MacroDefinition::from_json(&value.to_string()).unwrap();
     assert!(conflict.identity().is_err());
 }
+
+#[path = "fixtures/replay.rs"]
+mod replay;

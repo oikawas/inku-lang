@@ -2778,6 +2778,48 @@ fn build_semantic_entities(
         );
     }
 
+    // In a multi-head phrase each prefix size belongs to the following head.
+    // Carry the shared leading range once on the first head, like a cycle's
+    // quantity. Lowering consumes it at the group boundary.
+    if crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5 {
+        let markers =
+            crate::attachment::collect_coordination_marker_evidence(document, &clause_stream);
+        // Only a range can place a group. Leave point/segment ownership
+        // and its diagnostics to the existing individual-shape path.
+        for region in regions.values().filter(|r| {
+            r.heads.len() > 1 && r.numeric_positions.is_empty() && r.numeric_segments.is_empty()
+        }) {
+            let mut heads = region.heads.iter().map(|h| h.source()).collect::<Vec<_>>();
+            heads.sort_by_key(|h| h.span.start_byte);
+            let first = heads[0];
+            let last = heads[heads.len() - 1];
+            if !markers.iter().any(|m| {
+                m.kind == crate::CoordinationMarkerKind::HeadConjunction
+                    && first.span.end_byte <= m.source.start_byte
+                    && m.source.end_byte <= last.span.start_byte
+            }) && !pending_sequences.iter().any(|sequence| {
+                !sequence.unit_head_starts.is_empty()
+                    && (first.span.start_byte..=last.span.start_byte)
+                        .contains(&sequence.target_head_start)
+            }) {
+                continue;
+            }
+            for range in &region.numeric_ranges {
+                if range.source().span.end_byte <= first.span.start_byte {
+                    pre_head_ownership.insert(first.span, range.source().span);
+                }
+            }
+            for size in &region.explicit_geometries {
+                let span = size.source().span;
+                if let Some(head) = heads.iter().find(|h| {
+                    h.span.start_byte >= span.end_byte
+                        && h.clause_index == size.source().clause_index
+                }) {
+                    pre_head_ownership.insert(head.span, span);
+                }
+            }
+        }
+    }
     associate_fill_geometry_ownership(document, &clause_stream, &regions, &mut pre_head_ownership);
     associate_instrument_phrases(document, &clause_stream, &regions, &mut pre_head_ownership);
     let mut entities = Vec::new();
@@ -3164,11 +3206,9 @@ fn associate_fill_geometry_ownership(
         {
             continue;
         }
-        let Some((target, motif, _)) = crate::semantic_instruction::fill_phrase_ranges(
-            document.language(),
-            clause,
-            action.span,
-        ) else {
+        let Some((target, motif, _)) =
+            crate::semantic_instruction::fill_phrase_ranges(document, clause, action.span)
+        else {
             continue;
         };
         let Some(region) = regions.get(&indexed_sentence_region(&sentence_ends, action.span))
@@ -5357,7 +5397,7 @@ mod tests {
     #[test]
     fn contradictory_relation_identity_blocks_semantic_edge_and_canonical_bytes() {
         let document = NormalizedDdlDocument::new(
-            "circle along".to_owned(),
+            "circle mirrored".to_owned(),
             ResolvedInstructionLanguage::En,
             Vec::new(),
         )
@@ -5403,6 +5443,6 @@ mod tests {
             .as_ref()
             .expect("identity conflict retains a typed source diagnostic");
         assert_eq!(diagnostic.kind, NeutralDiagnosticKind::Conflict);
-        assert_eq!(diagnostic.surface, "along");
+        assert_eq!(diagnostic.surface, "mirrored");
     }
 }

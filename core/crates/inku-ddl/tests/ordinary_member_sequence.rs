@@ -56,7 +56,7 @@ fn ordinary_sequences_deliver_field_shape_group_and_bilingual_identity() {
     }));
 
     let shapes = execute(
-        "赤い小さな円・青い小さな線・灰の小さな弧の順に繰り返して、八つ並べる。",
+        "赤い直径0.12の円・青い長さ0.12の線・灰の弦長0.12、矢高0.03の弧の順に繰り返して、八つ並べる。",
         ResolvedInstructionLanguage::Ja,
         &[],
         Vec::new(),

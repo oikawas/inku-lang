@@ -1,37 +1,16 @@
 use std::collections::BTreeMap;
 
-use inku_ddl::{
-    MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreErrorPolicy,
-    ScoreLoweringContext, ScoreLoweringOutcome, compile_ddl_to_score,
-};
+use inku_ddl::ScoreErrorPolicy;
 use inku_render::render::render;
-use inku_render::types::{CanvasSize, Color, RenderOptions, RenderRequest, SvgProfile};
-
-const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
-    max_invocations: 8,
-    max_depth: 8,
-    max_evaluation_steps: 64,
-    max_nodes_per_invocation: 32,
-    max_total_nodes: 64,
-};
+use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile};
 
 #[test]
-fn actual_compiler_touching_reaches_render_and_stop_continue() {
+fn saved_v4_touching_reaches_render_and_stop_continue() {
     for (current, conflict) in [("line", false), ("vertical line", true)] {
         let source = format!(
             "place one red horizontal line at center. place one blue {current} at center touching the previous line. place one green circle at center."
         );
-        let execution = compile_ddl_to_score(
-            NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new())
-                .unwrap(),
-            &[],
-            Some(23),
-            LIMITS,
-            ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
-            ScoreErrorPolicy::Stop,
-        );
-        assert_eq!(execution.outcome(), ScoreLoweringOutcome::Complete);
-        let score = execution.score().unwrap();
+        let score = replay::saved(&source);
         let request = |policy| RenderRequest {
             score: score.clone(),
             options: RenderOptions {
@@ -63,21 +42,12 @@ fn actual_compiler_touching_reaches_render_and_stop_continue() {
 }
 
 #[test]
-fn actual_compiler_score_reaches_checked_connected_render() {
+fn saved_v4_score_reaches_checked_connected_render() {
     let source = concat!(
         "place one red line at center. ",
         "place one blue arc at center connected to the previous shape."
     );
-    let execution = compile_ddl_to_score(
-        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new()).unwrap(),
-        &[],
-        Some(23),
-        LIMITS,
-        ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
-        ScoreErrorPolicy::Stop,
-    );
-    assert_eq!(execution.outcome(), ScoreLoweringOutcome::Complete);
-    let score = execution.score().expect("actual compiler Score").clone();
+    let score = replay::saved(source);
     let output = render(RenderRequest {
         score: score.clone(),
         options: RenderOptions {
@@ -98,3 +68,6 @@ fn actual_compiler_score_reaches_checked_connected_render() {
     assert!(output.svg.contains("instruction_001_arc_blue"));
     assert!(output.metadata.execution.is_none());
 }
+
+#[path = "fixtures/replay.rs"]
+mod replay;

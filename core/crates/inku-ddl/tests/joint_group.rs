@@ -3,26 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use inku_ddl::{
-    MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreErrorPolicy,
-    ScoreLoweringContext, compile_ddl_to_score_with_resources,
-};
+use inku_ddl::ScoreErrorPolicy;
 use inku_render::{
     compat_clip::ClipLimits,
     render::{CompatFillClipPolicy, render_with_resources},
     types::{CanvasSize, RenderOptions, RenderRequest, SvgProfile},
 };
 use inku_score::{
-    Color, HardResourcePolicy, OperationalResourceBudget, ResourceBudget, ResourceDemand,
+    HardResourcePolicy, OperationalResourceBudget, ResourceBudget, ResourceDemand,
     ScoreExecutionReason,
-};
-
-const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
-    max_invocations: 64,
-    max_depth: 16,
-    max_evaluation_steps: 8192,
-    max_nodes_per_invocation: 128,
-    max_total_nodes: 128,
 };
 
 fn hard_policy() -> HardResourcePolicy {
@@ -56,23 +45,7 @@ fn every_copy_of_a_group_keeps_its_joint() {
         "背景を黒で埋める。\n右の3分の2（横1/3〜1、縦0〜1）に、小さくゆるやかに波打つ黄の太いガッシュの薄い刷きの垂直の縦長のごく大きな四角を1個埋める。\n白の鉛筆の濃いごく小さな点を40個散らす、前の形の中に。",
     ] {
         let hard = hard_policy();
-        let result = compile_ddl_to_score_with_resources(
-            NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new())
-                .unwrap(),
-            &[],
-            Some(1),
-            LIMITS,
-            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-            ScoreErrorPolicy::OmitAndContinue,
-            hard.clone(),
-            OperationalResourceBudget(hard.budget),
-        );
-        assert!(
-            result.failure().is_none(),
-            "{source}: {:?}",
-            result.failure()
-        );
-        let score = result.score().expect("Score").clone();
+        let score = replay::saved(source);
         assert!(
             score.instructions.iter().any(|instruction| instruction
                 .relation
@@ -131,3 +104,6 @@ fn every_copy_of_a_group_keeps_its_joint() {
         );
     }
 }
+
+#[path = "fixtures/replay.rs"]
+mod replay;

@@ -1,0 +1,4562 @@
+{
+  "place one red line at center. place one blue arc at center connected to the previous shape.": {
+    "background": "white",
+    "canvas": "wide",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44893617021276594,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.551063829787234,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.9.0"
+  },
+  "place one red horizontal line at center. place one blue line at center touching the previous line. place one green circle at center.": {
+    "background": "white",
+    "canvas": "wide",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44893617021276594,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": 0.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.551063829787234,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44893617021276594,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "touching_constraints": {
+            "dimensions_fixed": false,
+            "direction_fixed": false
+          },
+          "type": "touching"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.551063829787234,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "green",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "circle",
+        "radius": 0.12,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.9.0"
+  },
+  "place one red horizontal line at center. place one blue vertical line at center touching the previous line. place one green circle at center.": {
+    "background": "white",
+    "canvas": "wide",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44893617021276594,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": 0.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.551063829787234,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44893617021276594,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "touching_constraints": {
+            "dimensions_fixed": false,
+            "direction_fixed": true
+          },
+          "type": "touching"
+        },
+        "rotation": 90.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.551063829787234,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "green",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "circle",
+        "radius": 0.12,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.9.0"
+  },
+  "上に、黒のペンの線を1個引く。\n前の形につながる黒のガッシュの自由線を1個引く。": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.16666666666666666,
+                0.05555555555555555,
+                0.8333333333333334,
+                0.2777777777777778
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.16666666666666666,
+            0.05555555555555555,
+            0.8333333333333334,
+            0.2777777777777778
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.22499999999999998,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "free_line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.775,
+          0.5
+        ],
+        "variation": null,
+        "weight": "gouache"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "free-line-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "中心に、黒のペンの円を1個置く。\n前の形につながる黒のガッシュの自由線を1個引く。": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "circle",
+        "radius": 0.12,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.22499999999999998,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "free_line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.775,
+          0.5
+        ],
+        "variation": null,
+        "weight": "gouache"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "free-line-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "中心に、黒のガッシュの自由線を1個引く。\n前の形につながる黒のペンの線を1個引く。": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.22499999999999998,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "free_line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.775,
+          0.5
+        ],
+        "variation": null,
+        "weight": "gouache"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "free-line-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "上に、黒のペンの線を1個引く。\n前の線に触れる黒のガッシュの自由線を1個引く。": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.16666666666666666,
+                0.05555555555555555,
+                0.8333333333333334,
+                0.2777777777777778
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.16666666666666666,
+            0.05555555555555555,
+            0.8333333333333334,
+            0.2777777777777778
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.22499999999999998,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "free_line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "touching_constraints": {
+            "dimensions_fixed": false,
+            "direction_fixed": false
+          },
+          "type": "touching"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.775,
+          0.5
+        ],
+        "variation": null,
+        "weight": "gouache"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "free-line-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "画用紙。\n背景を白で埋める。\n下（横0〜1、縦2/3〜1）に、灰の太いガッシュの薄い塗りの垂直の横長のごく大きな四角を1個埋める。\n左上の四半分（横0〜1/2、縦0〜1/2）に、小さく小刻みに波打つ黒の細いペンの実線の濃い粒の小さな線を12個引く、前の形に載る。": {
+    "background": "white",
+    "canvas": {
+      "aspect": "square",
+      "ground": {
+        "density": 0.2,
+        "grain": "none",
+        "material": "drawing_paper",
+        "opacity": 0.12,
+        "seed": null,
+        "tone": "white"
+      }
+    },
+    "fill_groups": [
+      {
+        "boundary": "clip_to_target",
+        "end": 1,
+        "logical_count": 1,
+        "members": [
+          {
+            "end": 1,
+            "start": 0,
+            "symbolic": {
+              "count_origin": {
+                "kind": "explicit"
+              },
+              "first_instance_ordinal": 0,
+              "instance_count": 1,
+              "kind": "primitive",
+              "member_ordinal": 0,
+              "owner": {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            }
+          }
+        ],
+        "ordinal_scheme": "source_member_then_instance_v1",
+        "owner": {
+          "kind": "instruction",
+          "source_instruction_index": 0
+        },
+        "recipe": "uniform_in_region",
+        "start": 0,
+        "target": {
+          "geometry": {
+            "bounds": [
+              0.0,
+              0.6666666666666666,
+              1.0,
+              1.0
+            ],
+            "kind": "rectangle"
+          },
+          "owner": {
+            "kind": "numeric_range",
+            "source": {
+              "clause_index": 2,
+              "region_index": 2
+            }
+          },
+          "reference_area": 0.3333333333333333
+        }
+      }
+    ],
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "enclosing_group"
+            },
+            "count_origin": {
+              "kind": "template_single"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "gray",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "square",
+        "radius": null,
+        "relation": null,
+        "rotation": 90.0,
+        "sides": null,
+        "size": [
+          0.42,
+          0.21
+        ],
+        "style": "solid",
+        "surface": null,
+        "surface_intensity": "faint",
+        "thinness": "thick",
+        "to": null,
+        "variation": null,
+        "weight": "gouache"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 12,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.08333333333333333,
+                0.08333333333333333,
+                0.4166666666666667,
+                0.4166666666666667
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.08333333333333333,
+            0.08333333333333333,
+            0.4166666666666667,
+            0.4166666666666667
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "resting_on"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": {
+          "bleed": 0.0,
+          "density": 0.35,
+          "direction": "none",
+          "opacity": 0.28,
+          "scale": 0.35,
+          "seed": null,
+          "spacing_gradient": "none",
+          "texture": "grain",
+          "tone_steps": 3
+        },
+        "surface_intensity": "dense",
+        "thinness": "fine",
+        "to": [
+          0.56,
+          0.5
+        ],
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "high",
+          "quality": "wave"
+        },
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "joint-fill-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "画用紙。\n背景を白で埋める。\n中ほど（横0〜1、縦1/3〜2/3）に、小さくゆるやかに波打つ黄の太いガッシュの薄い刷きの垂直の横長のごく大きな四角を1個埋める。\n白の鉛筆の濃いごく小さな点を20個散らす、前の形の中に。": {
+    "background": "white",
+    "canvas": {
+      "aspect": "square",
+      "ground": {
+        "density": 0.2,
+        "grain": "none",
+        "material": "drawing_paper",
+        "opacity": 0.12,
+        "seed": null,
+        "tone": "white"
+      }
+    },
+    "fill_groups": [
+      {
+        "boundary": "clip_to_target",
+        "end": 1,
+        "logical_count": 1,
+        "members": [
+          {
+            "end": 1,
+            "start": 0,
+            "symbolic": {
+              "count_origin": {
+                "kind": "explicit"
+              },
+              "first_instance_ordinal": 0,
+              "instance_count": 1,
+              "kind": "primitive",
+              "member_ordinal": 0,
+              "owner": {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            }
+          }
+        ],
+        "ordinal_scheme": "source_member_then_instance_v1",
+        "owner": {
+          "kind": "instruction",
+          "source_instruction_index": 0
+        },
+        "recipe": "uniform_in_region",
+        "start": 0,
+        "target": {
+          "geometry": {
+            "bounds": [
+              0.0,
+              0.3333333333333333,
+              1.0,
+              0.6666666666666666
+            ],
+            "kind": "rectangle"
+          },
+          "owner": {
+            "kind": "numeric_range",
+            "source": {
+              "clause_index": 2,
+              "region_index": 2
+            }
+          },
+          "reference_area": 0.3333333333333333
+        }
+      }
+    ],
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "enclosing_group"
+            },
+            "count_origin": {
+              "kind": "template_single"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "yellow",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "square",
+        "radius": null,
+        "relation": null,
+        "rotation": 90.0,
+        "sides": null,
+        "size": [
+          0.42,
+          0.21
+        ],
+        "style": "solid",
+        "surface": {
+          "bleed": 0.0,
+          "density": 0.35,
+          "direction": "none",
+          "opacity": 0.28,
+          "scale": 0.35,
+          "seed": null,
+          "spacing_gradient": "none",
+          "texture": "sweep",
+          "tone_steps": 3
+        },
+        "surface_intensity": "faint",
+        "thinness": "thick",
+        "to": null,
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "slow",
+          "quality": "wave"
+        },
+        "weight": "gouache"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 20,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.5,
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "scatter_uniform_with_centroid_translation"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "white",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "point",
+        "radius": 0.00225,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "inside"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "surface_intensity": "dense",
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pencil"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "joint-fill-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "画用紙。\n背景を白で埋める。\n中ほど（横0〜1、縦1/3〜2/3）に、灰の太いガッシュの薄い塗りの横長のごく大きな四角を1個埋める。\n小さく小刻みに波打つ黄のチョークの濃い塗りの小さな円を24個散らす、前の形に載る。\n左中央（横0〜1/3、縦1/3〜2/3）に、小さく小刻みに揺れる黒のペンの実線の濃い粒の垂直の大きな線を6個引く。\n中心（横1/3〜2/3、縦1/3〜2/3）に、小さくゆるやかに揺れる黄の細いガッシュの実線の程よい粒の回転の小さな弧を40個引く。": {
+    "background": "white",
+    "canvas": {
+      "aspect": "square",
+      "ground": {
+        "density": 0.2,
+        "grain": "none",
+        "material": "drawing_paper",
+        "opacity": 0.12,
+        "seed": null,
+        "tone": "white"
+      }
+    },
+    "fill_groups": [
+      {
+        "boundary": "clip_to_target",
+        "end": 1,
+        "logical_count": 1,
+        "members": [
+          {
+            "end": 1,
+            "start": 0,
+            "symbolic": {
+              "count_origin": {
+                "kind": "explicit"
+              },
+              "first_instance_ordinal": 0,
+              "instance_count": 1,
+              "kind": "primitive",
+              "member_ordinal": 0,
+              "owner": {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            }
+          }
+        ],
+        "ordinal_scheme": "source_member_then_instance_v1",
+        "owner": {
+          "kind": "instruction",
+          "source_instruction_index": 0
+        },
+        "recipe": "uniform_in_region",
+        "start": 0,
+        "target": {
+          "geometry": {
+            "bounds": [
+              0.0,
+              0.3333333333333333,
+              1.0,
+              0.6666666666666666
+            ],
+            "kind": "rectangle"
+          },
+          "owner": {
+            "kind": "numeric_range",
+            "source": {
+              "clause_index": 2,
+              "region_index": 2
+            }
+          },
+          "reference_area": 0.3333333333333333
+        }
+      }
+    ],
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "enclosing_group"
+            },
+            "count_origin": {
+              "kind": "template_single"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "gray",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "square",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": [
+          0.42,
+          0.21
+        ],
+        "style": "solid",
+        "surface": null,
+        "surface_intensity": "faint",
+        "thinness": "thick",
+        "to": null,
+        "variation": null,
+        "weight": "gouache"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 24,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.5,
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "scatter_uniform_with_centroid_translation"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "yellow",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "circle",
+        "radius": 0.06,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "resting_on"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "surface_intensity": "dense",
+        "thinness": null,
+        "to": null,
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "high",
+          "quality": "wave"
+        },
+        "weight": "chalk"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 6,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.05555555555555555,
+                0.3888888888888889,
+                0.2777777777777778,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 2,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.05555555555555555,
+            0.3888888888888889,
+            0.2777777777777778,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "black",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.32,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": 90.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": {
+          "bleed": 0.0,
+          "density": 0.35,
+          "direction": "none",
+          "opacity": 0.28,
+          "scale": 0.35,
+          "seed": null,
+          "spacing_gradient": "none",
+          "texture": "grain",
+          "tone_steps": 3
+        },
+        "surface_intensity": "dense",
+        "thinness": null,
+        "to": [
+          0.6799999999999999,
+          0.5
+        ],
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "high",
+          "quality": "perlin"
+        },
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 40,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 3,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.545
+        ],
+        "color": "yellow",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.075,
+        "relation": null,
+        "rotation": 280.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": {
+          "bleed": 0.0,
+          "density": 0.35,
+          "direction": "none",
+          "opacity": 0.28,
+          "scale": 0.35,
+          "seed": null,
+          "spacing_gradient": "none",
+          "texture": "grain",
+          "tone_steps": 3
+        },
+        "thinness": "fine",
+        "to": null,
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "slow",
+          "quality": "perlin"
+        },
+        "weight": "gouache"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "joint-group-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "カンバス。\n背景を黒で埋める。\n下（横0〜1、縦2/3〜1）に、小さくゆるやかに波打つ青の太いガッシュの薄い塗りの水平の横長の大きな四角を1個埋める。\n小さく小刻みに波打つ白のごく太いチョークの濃い粒の斜めの普通の大きさの線を8個引く、前の形に載る。\n左中央（横0〜1/3、縦1/3〜2/3）に、白の太いガッシュの濃い塗りの大きな円を1個置く。\n左下（横0〜1/3、縦2/3〜1）に、大きくゆるやかに揺れる白の細い鉛筆の程よい刷きの斜めの小さな線を12個引く。": {
+    "background": "black",
+    "canvas": {
+      "aspect": "square",
+      "ground": {
+        "density": 0.2,
+        "grain": "none",
+        "material": "canvas",
+        "opacity": 0.12,
+        "seed": null,
+        "tone": "white"
+      }
+    },
+    "fill_groups": [
+      {
+        "boundary": "clip_to_target",
+        "end": 1,
+        "logical_count": 1,
+        "members": [
+          {
+            "end": 1,
+            "start": 0,
+            "symbolic": {
+              "count_origin": {
+                "kind": "explicit"
+              },
+              "first_instance_ordinal": 0,
+              "instance_count": 1,
+              "kind": "primitive",
+              "member_ordinal": 0,
+              "owner": {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            }
+          }
+        ],
+        "ordinal_scheme": "source_member_then_instance_v1",
+        "owner": {
+          "kind": "instruction",
+          "source_instruction_index": 0
+        },
+        "recipe": "uniform_in_region",
+        "start": 0,
+        "target": {
+          "geometry": {
+            "bounds": [
+              0.0,
+              0.6666666666666666,
+              1.0,
+              1.0
+            ],
+            "kind": "rectangle"
+          },
+          "owner": {
+            "kind": "numeric_range",
+            "source": {
+              "clause_index": 2,
+              "region_index": 2
+            }
+          },
+          "reference_area": 0.3333333333333333
+        }
+      }
+    ],
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "enclosing_group"
+            },
+            "count_origin": {
+              "kind": "template_single"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "square",
+        "radius": null,
+        "relation": null,
+        "rotation": 0.0,
+        "sides": null,
+        "size": [
+          0.36,
+          0.18
+        ],
+        "style": "solid",
+        "surface": null,
+        "surface_intensity": "faint",
+        "thinness": "thick",
+        "to": null,
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "slow",
+          "quality": "wave"
+        },
+        "weight": "gouache"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 8,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "white",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "resting_on"
+        },
+        "rotation": 225.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": {
+          "bleed": 0.0,
+          "density": 0.35,
+          "direction": "none",
+          "opacity": 0.28,
+          "scale": 0.35,
+          "seed": null,
+          "spacing_gradient": "none",
+          "texture": "grain",
+          "tone_steps": 3
+        },
+        "surface_intensity": "dense",
+        "thinness": "extra_thick",
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "high",
+          "quality": "wave"
+        },
+        "weight": "chalk"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.05555555555555555,
+                0.3888888888888889,
+                0.2777777777777778,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 2,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.05555555555555555,
+            0.3888888888888889,
+            0.2777777777777778,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "white",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "circle",
+        "radius": 0.18,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "surface_intensity": "dense",
+        "thinness": "thick",
+        "to": null,
+        "variation": null,
+        "weight": "gouache"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 12,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.05555555555555555,
+                0.7222222222222222,
+                0.2777777777777778,
+                0.9444444444444444
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 3,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.05555555555555555,
+            0.7222222222222222,
+            0.2777777777777778,
+            0.9444444444444444
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "white",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": 225.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": {
+          "bleed": 0.0,
+          "density": 0.35,
+          "direction": "none",
+          "opacity": 0.28,
+          "scale": 0.35,
+          "seed": null,
+          "spacing_gradient": "none",
+          "texture": "sweep",
+          "tone_steps": 3
+        },
+        "thinness": "fine",
+        "to": [
+          0.56,
+          0.5
+        ],
+        "variation": {
+          "amplitude": "broad",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "slow",
+          "quality": "perlin"
+        },
+        "weight": "pencil"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "joint-group-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "背景を黒で埋める。\n右の3分の2（横1/3〜1、縦0〜1）に、小さくゆるやかに波打つ黄の太いガッシュの薄い刷きの垂直の縦長のごく大きな四角を1個埋める。\n白の鉛筆の濃いごく小さな点を40個散らす、前の形の中に。": {
+    "background": "black",
+    "canvas": "square",
+    "fill_groups": [
+      {
+        "boundary": "clip_to_target",
+        "end": 1,
+        "logical_count": 1,
+        "members": [
+          {
+            "end": 1,
+            "start": 0,
+            "symbolic": {
+              "count_origin": {
+                "kind": "explicit"
+              },
+              "first_instance_ordinal": 0,
+              "instance_count": 1,
+              "kind": "primitive",
+              "member_ordinal": 0,
+              "owner": {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            }
+          }
+        ],
+        "ordinal_scheme": "source_member_then_instance_v1",
+        "owner": {
+          "kind": "instruction",
+          "source_instruction_index": 0
+        },
+        "recipe": "uniform_in_region",
+        "start": 0,
+        "target": {
+          "geometry": {
+            "bounds": [
+              0.3333333333333333,
+              0.0,
+              1.0,
+              1.0
+            ],
+            "kind": "rectangle"
+          },
+          "owner": {
+            "kind": "numeric_range",
+            "source": {
+              "clause_index": 1,
+              "region_index": 1
+            }
+          },
+          "reference_area": 0.6666666666666666
+        }
+      }
+    ],
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "enclosing_group"
+            },
+            "count_origin": {
+              "kind": "template_single"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "yellow",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "square",
+        "radius": null,
+        "relation": null,
+        "rotation": 90.0,
+        "sides": null,
+        "size": [
+          0.21,
+          0.42
+        ],
+        "style": "solid",
+        "surface": {
+          "bleed": 0.0,
+          "density": 0.35,
+          "direction": "none",
+          "opacity": 0.28,
+          "scale": 0.35,
+          "seed": null,
+          "spacing_gradient": "none",
+          "texture": "sweep",
+          "tone_steps": 3
+        },
+        "surface_intensity": "faint",
+        "thinness": "thick",
+        "to": null,
+        "variation": {
+          "amplitude": "fine",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "slow",
+          "quality": "wave"
+        },
+        "weight": "gouache"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 40,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.5,
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            "count_origin": {
+              "kind": "explicit"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "scatter_uniform_with_centroid_translation"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "white",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "point",
+        "radius": 0.00225,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "inside"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "surface_intensity": "dense",
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pencil"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 4096,
+            "fill_instances": 64,
+            "logical_objects": 4096,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 64,
+            "primitive_marks": 400,
+            "template_nodes": 128,
+            "transform_instances": 4096
+          }
+        },
+        "identity": "joint-group-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 4096,
+          "fill_instances": 64,
+          "logical_objects": 4096,
+          "maximum_per_template_primitive_marks": 240,
+          "maximum_resolved_count": 2000,
+          "object_templates": 64,
+          "placement_instances": 64,
+          "primitive_marks": 400,
+          "template_nodes": 128,
+          "transform_instances": 4096
+        }
+      }
+    },
+    "version": "0.24.0"
+  },
+  "endpoint-0": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": {
+          "amplitude": "medium",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "medium",
+          "quality": "wave"
+        },
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.545
+        ],
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.075,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "target_path_position": "interior",
+          "type": "connected"
+        },
+        "rotation": 225.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.13.0"
+  },
+  "endpoint-1": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": {
+          "amplitude": "medium",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "medium",
+          "quality": "wave"
+        },
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.545
+        ],
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.075,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "target_path_position": "interior",
+          "type": "connected"
+        },
+        "rotation": 225.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 128,
+            "fill_instances": 128,
+            "logical_objects": 128,
+            "maximum_per_template_primitive_marks": 128,
+            "maximum_resolved_count": 128,
+            "object_templates": 64,
+            "placement_instances": 128,
+            "primitive_marks": 128,
+            "template_nodes": 128,
+            "transform_instances": 128
+          }
+        },
+        "identity": "endpoint-spread-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 128,
+          "fill_instances": 128,
+          "logical_objects": 128,
+          "maximum_per_template_primitive_marks": 128,
+          "maximum_resolved_count": 128,
+          "object_templates": 64,
+          "placement_instances": 128,
+          "primitive_marks": 128,
+          "template_nodes": 128,
+          "transform_instances": 128
+        }
+      }
+    },
+    "version": "0.13.0"
+  },
+  "endpoint-2": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": {
+          "amplitude": "medium",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "medium",
+          "quality": "perlin"
+        },
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "target_path_position": "interior",
+          "type": "connected"
+        },
+        "rotation": 90.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.56,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.13.0"
+  },
+  "endpoint-3": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": {
+          "amplitude": "medium",
+          "dimensions": [
+            "position_x",
+            "position_y"
+          ],
+          "frequency": "medium",
+          "quality": "perlin"
+        },
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.44,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "target_path_position": "interior",
+          "type": "connected"
+        },
+        "rotation": 90.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.56,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 128,
+            "fill_instances": 128,
+            "logical_objects": 128,
+            "maximum_per_template_primitive_marks": 128,
+            "maximum_resolved_count": 128,
+            "object_templates": 64,
+            "placement_instances": 128,
+            "primitive_marks": 128,
+            "template_nodes": 128,
+            "transform_instances": 128
+          }
+        },
+        "identity": "endpoint-spread-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 128,
+          "fill_instances": 128,
+          "logical_objects": 128,
+          "maximum_per_template_primitive_marks": 128,
+          "maximum_resolved_count": 128,
+          "object_templates": 64,
+          "placement_instances": 128,
+          "primitive_marks": 128,
+          "template_nodes": 128,
+          "transform_instances": 128
+        }
+      }
+    },
+    "version": "0.13.0"
+  },
+  "endpoint-4": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_endpoint": "start",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.12.0"
+  },
+  "endpoint-5": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_endpoint": "start",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 128,
+            "fill_instances": 128,
+            "logical_objects": 128,
+            "maximum_per_template_primitive_marks": 128,
+            "maximum_resolved_count": 128,
+            "object_templates": 64,
+            "placement_instances": 128,
+            "primitive_marks": 128,
+            "template_nodes": 128,
+            "transform_instances": 128
+          }
+        },
+        "identity": "endpoint-spread-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 128,
+          "fill_instances": 128,
+          "logical_objects": 128,
+          "maximum_per_template_primitive_marks": 128,
+          "maximum_resolved_count": 128,
+          "object_templates": 64,
+          "placement_instances": 128,
+          "primitive_marks": 128,
+          "template_nodes": 128,
+          "transform_instances": 128
+        }
+      }
+    },
+    "version": "0.12.0"
+  },
+  "endpoint-6": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_endpoint": "end",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.12.0"
+  },
+  "endpoint-7": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 0,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": {
+          "center": null,
+          "cluster_count": null,
+          "color_cycle": [],
+          "cols": null,
+          "count": 1,
+          "density": "none",
+          "fade": "none",
+          "group_size": 1,
+          "jitter": 0.0,
+          "layout": "horizontal",
+          "margin": 0.0,
+          "path": "none",
+          "preserve_space": false,
+          "radius": null,
+          "resolved": {
+            "anchor": {
+              "kind": "named",
+              "region": [
+                0.3888888888888889,
+                0.3888888888888889,
+                0.6111111111111112,
+                0.6111111111111112
+              ]
+            },
+            "count_origin": {
+              "kind": "omitted_default"
+            },
+            "domain": [
+              1.0,
+              1.0
+            ],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {
+              "instruction_index": 1,
+              "kind": "source_instruction"
+            },
+            "recipe": {
+              "kind": "place"
+            }
+          },
+          "rhythm_spacing": "none",
+          "rows": null
+        },
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_endpoint": "end",
+          "target_instruction_index": 0,
+          "type": "connected"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "resource_policy": {
+      "accounting_id": "inku.resource-accounting.v1",
+      "hard_policy": {
+        "budget": {
+          "maximum": {
+            "anchor_instances": 128,
+            "fill_instances": 128,
+            "logical_objects": 128,
+            "maximum_per_template_primitive_marks": 128,
+            "maximum_resolved_count": 128,
+            "object_templates": 64,
+            "placement_instances": 128,
+            "primitive_marks": 128,
+            "template_nodes": 128,
+            "transform_instances": 128
+          }
+        },
+        "identity": "endpoint-spread-test.v1"
+      },
+      "operational_budget": {
+        "maximum": {
+          "anchor_instances": 128,
+          "fill_instances": 128,
+          "logical_objects": 128,
+          "maximum_per_template_primitive_marks": 128,
+          "maximum_resolved_count": 128,
+          "object_templates": 64,
+          "placement_instances": 128,
+          "primitive_marks": 128,
+          "template_nodes": 128,
+          "transform_instances": 128
+        }
+      }
+    },
+    "version": "0.12.0"
+  },
+  "not_touching_pair": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "circle",
+        "radius": 0.12,
+        "relation": null,
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "blue",
+        "color_hint": null,
+        "filled": true,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "square",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "type": "not_touching"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": [
+          0.24,
+          0.24
+        ],
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.9.0"
+  },
+  "touching_chain": {
+    "background": "white",
+    "canvas": "square",
+    "instructions": [
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "red",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": null,
+        "rotation": 90.0,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "blue",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 0,
+          "touching_constraints": {
+            "dimensions_fixed": false,
+            "direction_fixed": false
+          },
+          "type": "touching"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": 36.86989764584401,
+        "angle_start": 143.13010235415598,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": [
+          0.5,
+          0.59
+        ],
+        "color": "green",
+        "color_hint": null,
+        "filled": false,
+        "from": null,
+        "mode": "additive",
+        "note": null,
+        "position": [
+          0.5,
+          0.5
+        ],
+        "primitive": "arc",
+        "radius": 0.15,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 1,
+          "touching_constraints": {
+            "dimensions_fixed": false,
+            "direction_fixed": false
+          },
+          "type": "touching"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": null,
+        "variation": null,
+        "weight": "pen"
+      },
+      {
+        "angle_end": null,
+        "angle_start": null,
+        "arrangement": null,
+        "at": {
+          "region": [
+            0.3888888888888889,
+            0.3888888888888889,
+            0.6111111111111112,
+            0.6111111111111112
+          ]
+        },
+        "carve_depth": null,
+        "center": null,
+        "color": "yellow",
+        "color_hint": null,
+        "filled": false,
+        "from": [
+          0.38,
+          0.5
+        ],
+        "mode": "additive",
+        "note": null,
+        "position": null,
+        "primitive": "line",
+        "radius": null,
+        "relation": {
+          "gap": "medium",
+          "position_authority": "named_movable",
+          "target_instruction_index": 2,
+          "touching_constraints": {
+            "dimensions_fixed": false,
+            "direction_fixed": false
+          },
+          "type": "touching"
+        },
+        "rotation": null,
+        "sides": null,
+        "size": null,
+        "style": "solid",
+        "surface": null,
+        "thinness": null,
+        "to": [
+          0.62,
+          0.5
+        ],
+        "variation": null,
+        "weight": "pen"
+      }
+    ],
+    "presence": null,
+    "version": "0.9.0"
+  }
+}

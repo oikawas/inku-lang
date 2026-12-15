@@ -145,18 +145,18 @@ fn the_free_line_word_reaches_score_0_21_as_a_long_line() {
 }
 
 #[test]
-fn a_size_word_and_an_angle_shape_the_free_line_as_they_shape_a_line() {
+fn two_points_define_the_free_line_length() {
     let compiled = compile(
-        "中心に、黒のガッシュの右上がりの大きな自由線を1個引く。",
+        "横0.1、縦0.5から横0.925、縦0.5まで、黒のガッシュの自由線を1本引く。",
         ResolvedInstructionLanguage::Ja,
     );
     let free_line = &compiled.score.instructions[0];
     assert_eq!(free_line.primitive, Primitive::FreeLine);
     assert!(
         ((free_line.to.unwrap().x - free_line.from_.unwrap().x) - 0.825).abs() < 1.0e-9,
-        "large is 3/2 of 11/20"
+        "explicit endpoint distance"
     );
-    assert!(free_line.rotation.is_some_and(|rotation| rotation < 0.0));
+    assert!(free_line.rotation.is_none());
 }
 
 #[test]
@@ -178,22 +178,14 @@ fn a_free_line_keeps_a_connection_and_a_touch_on_either_side() {
             RelationType::Touching,
         ),
     ] {
-        let compiled = compile(source, ResolvedInstructionLanguage::Ja);
-        assert!(
-            !compiled
-                .gaps
-                .iter()
-                .any(|gap| matches!(gap, ScoreFieldGap::UnsupportedRelation { .. })),
-            "{source}: {:?}",
-            compiled.gaps
-        );
-        let instruction = &compiled.score.instructions[1];
+        let score = replay::saved(source);
+        let instruction = &score.instructions[1];
         assert_eq!(instruction.primitive, current, "{source}");
         let relation = instruction.relation.as_ref().expect(source);
         assert_eq!(relation.kind, kind, "{source}");
         assert_eq!(relation.target_instruction_index, Some(0), "{source}");
         for seed in [1, 7, 42] {
-            let plan = perform(&compiled.score, seed);
+            let plan = perform(&score, seed);
             assert!(
                 execution_reasons(&plan).is_empty(),
                 "{source} seed {seed}: {:?}",
@@ -205,11 +197,10 @@ fn a_free_line_keeps_a_connection_and_a_touch_on_either_side() {
 
 #[test]
 fn a_connection_moves_the_free_line_start_onto_the_end_of_the_previous_line() {
-    let compiled = compile(
+    let score = replay::saved(
         "上に、黒のペンの線を1個引く。\n前の形につながる黒のガッシュの自由線を1個引く。",
-        ResolvedInstructionLanguage::Ja,
     );
-    let plan = perform(&compiled.score, 7);
+    let plan = perform(&score, 7);
     assert!(execution_reasons(&plan).is_empty(), "{:?}", plan.execution);
     let line = &plan.score.instructions[0];
     let free_line = &plan.score.instructions[1];
@@ -223,11 +214,10 @@ fn a_connection_moves_the_free_line_start_onto_the_end_of_the_previous_line() {
 
 #[test]
 fn a_touch_lays_the_free_line_ends_on_the_ends_of_the_previous_line() {
-    let compiled = compile(
+    let score = replay::saved(
         "上に、黒のペンの線を1個引く。\n前の線に触れる黒のガッシュの自由線を1個引く。",
-        ResolvedInstructionLanguage::Ja,
     );
-    let plan = perform(&compiled.score, 7);
+    let plan = perform(&score, 7);
     assert!(execution_reasons(&plan).is_empty(), "{:?}", plan.execution);
     let line = &plan.score.instructions[0];
     let free_line = &plan.score.instructions[1];
@@ -244,7 +234,7 @@ fn a_touch_lays_the_free_line_ends_on_the_ends_of_the_previous_line() {
 }
 
 #[test]
-fn a_free_line_drops_every_other_relation_with_its_reason_and_is_drawn() {
+fn retired_relations_never_bind_to_free_lines() {
     let circle = "中心に、黒のペンの円を1個置く。";
     let free_line = "黒のガッシュの自由線を1個引く。";
     let line = "上に、黒のペンの線を1個引く。";
@@ -270,33 +260,13 @@ fn a_free_line_drops_every_other_relation_with_its_reason_and_is_drawn() {
     ));
     for source in sources {
         let compiled = compile(&source, ResolvedInstructionLanguage::Ja);
-        assert_eq!(
-            compiled.outcome,
-            ScoreLoweringOutcome::CompleteWithOmissions,
-            "{source}"
-        );
-        assert!(
-            compiled
-                .gaps
-                .iter()
-                .any(|gap| matches!(gap, ScoreFieldGap::UnsupportedRelation { .. })),
-            "{source}: {:?}",
-            compiled.gaps
-        );
+        assert_ne!(compiled.outcome, ScoreLoweringOutcome::Complete, "{source}");
         assert!(
             compiled
                 .score
                 .instructions
                 .iter()
-                .all(|instruction| instruction.relation.is_none()),
-            "{source}"
-        );
-        assert!(
-            compiled
-                .score
-                .instructions
-                .iter()
-                .any(|instruction| instruction.primitive == Primitive::FreeLine),
+                .all(|i| i.relation.is_none()),
             "{source}"
         );
     }
@@ -330,3 +300,6 @@ fn a_mirror_of_a_free_line_is_dropped_with_its_reason_and_both_are_drawn() {
         2
     );
 }
+
+#[path = "fixtures/replay.rs"]
+mod replay;

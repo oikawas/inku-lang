@@ -6,32 +6,25 @@
       "id": "ja-relation-exact-one",
       "language": "ja",
       "source": "八つ 沿う 円",
-      "expected_nodes": [
-        {"kind": "relation:along:short:none", "clause_index": 0, "occurrence_atom_index": 1, "left_context_atom_indices": [0], "right_context_atom_indices": [2], "candidate_atom_indices": [2], "availability": "exact_one"}
-      ],
+      "expected_nodes": [],
       "expected_missing_context": [],
-      "delivery_conservation_count": 3
+      "delivery_conservation_count": 2
     },
     {
       "id": "ja-marker-and-relation-multiple",
       "language": "ja",
       "source": "円 を 線 沿う 紙",
-      "expected_nodes": [
-        {"kind": "marker:ja:wo", "clause_index": 0, "occurrence_atom_index": 1, "left_context_atom_indices": [0], "right_context_atom_indices": [2, 3, 4], "candidate_atom_indices": [0, 2, 4], "availability": "multiple"},
-        {"kind": "relation:along:short:none", "clause_index": 0, "occurrence_atom_index": 3, "left_context_atom_indices": [0, 1, 2], "right_context_atom_indices": [4], "candidate_atom_indices": [0, 2, 4], "availability": "multiple"}
-      ],
+      "expected_nodes": [{"availability": "multiple", "candidate_atom_indices": [0, 2, 3, 4], "clause_index": 0, "kind": "marker:ja:wo", "left_context_atom_indices": [0], "occurrence_atom_index": 1, "right_context_atom_indices": [2, 3, 4]}],
       "expected_missing_context": [],
-      "delivery_conservation_count": 5
+      "delivery_conservation_count": 4
     },
     {
       "id": "en-relation-zero",
       "language": "en",
       "source": "eight along twelve",
-      "expected_nodes": [
-        {"kind": "relation:along:short:none", "clause_index": 0, "occurrence_atom_index": 1, "left_context_atom_indices": [0], "right_context_atom_indices": [2], "candidate_atom_indices": [], "availability": "zero"}
-      ],
+      "expected_nodes": [],
       "expected_missing_context": [],
-      "delivery_conservation_count": 3
+      "delivery_conservation_count": 2
     },
     {
       "id": "en-marker-exact-one",
@@ -58,13 +51,11 @@
       "id": "sentence-boundary-no-cross-clause-fallback",
       "language": "en",
       "source": "circle with. line along paper",
-      "expected_nodes": [
-        {"kind": "relation:along:short:none", "clause_index": 1, "occurrence_atom_index": 1, "left_context_atom_indices": [0], "right_context_atom_indices": [2], "candidate_atom_indices": [0, 2], "availability": "multiple"}
-      ],
+      "expected_nodes": [],
       "expected_missing_context": [
         {"kind": "marker:en:with", "missing_left": false, "missing_right": true}
       ],
-      "delivery_conservation_count": 5
+      "delivery_conservation_count": 4
     },
     {
       "id": "line-break-no-cross-clause-fallback",

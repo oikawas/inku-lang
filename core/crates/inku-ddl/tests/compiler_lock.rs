@@ -3,9 +3,8 @@ use std::collections::HashSet;
 use inku_ddl::{
     CANONICAL_SEMANTIC_DDL_SCHEMA_ID, CompilerLockState, EXPANDED_MACRO_MEANING_SCHEMA_ID,
     MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument,
-    RelationReferenceEvidenceAvailability, ResolvedInstructionLanguage,
-    SEMANTIC_DOCUMENT_SCHEMA_ID, SEMANTIC_SOURCE_PROVENANCE_SCHEMA_ID, SemanticContinuationTarget,
-    SemanticDeliveryOwner, SemanticHead, SemanticIssueCausalProvenance,
+    ResolvedInstructionLanguage, SEMANTIC_DOCUMENT_SCHEMA_ID, SEMANTIC_SOURCE_PROVENANCE_SCHEMA_ID,
+    SemanticContinuationTarget, SemanticDeliveryOwner, SemanticHead, SemanticIssueCausalProvenance,
     SemanticUpstreamCausalRelation, TYPED_DDL_COMPILATION_SCHEMA_ID,
     TYPED_DDL_COMPILER_LOCK_SCHEMA_ID, bind_macro_parameters, compile_typed_ddl,
     expanded_generated_provenance_canonical_bytes, expanded_meaning_canonical_bytes, saijiki_asset,
@@ -91,35 +90,6 @@ fn unresolved_clause_owns_its_invalid_sequence_diagnostic() {
 }
 
 #[test]
-fn recoverable_fragments_do_not_block_an_anchored_clause_hole() {
-    // A ground is its own sentence; the headed 「地: ...」 form is not accepted.
-    let source = "薄墨地。\n赤いガッシュの横の実線を右端に一本引く。\n赤いガッシュの極細の横線を前の線に沿って右から左へ波打つ軌跡に引く。";
-    let result = compile(
-        source,
-        ResolvedInstructionLanguage::Ja,
-        &[],
-        Some(23),
-        LIMITS,
-    );
-
-    assert_eq!(
-        result.compiler_lock.as_ref().unwrap().state,
-        CompilerLockState::IncompleteKnownHole,
-        "holes={:?}; conflicts={:?}; blocking={:?}",
-        result.holes,
-        result.conflicts,
-        result.blocking_diagnostics
-    );
-    assert!(result.conflicts.is_empty(), "{:?}", result.conflicts);
-    assert!(
-        result.blocking_diagnostics.is_empty(),
-        "{:?}",
-        result.blocking_diagnostics
-    );
-    assert_eq!(result.holes.len(), 1, "{:?}", result.holes);
-}
-
-#[test]
 fn unresolved_continuation_clause_preserves_drawable_predecessor() {
     let source = "背景を灰で埋める。赤いチョークの太い折れ線を右上がりから右下がりへ交互に組み合わせて右下へ引く。線が小さく波打つ。";
     let result = compile(
@@ -152,49 +122,6 @@ fn unresolved_continuation_clause_preserves_drawable_predecessor() {
     );
 }
 
-#[test]
-fn layout_direction_is_attested_separately_and_absence_adds_no_null_key() {
-    let result = compile(
-        "arrange three horizontal lines vertically at center.",
-        ResolvedInstructionLanguage::En,
-        &[],
-        Some(0),
-        LIMITS,
-    );
-    assert!(stage15_transformation_input(&result).is_ok());
-    let directions = result
-        .deliveries
-        .iter()
-        .filter(|delivery| delivery.identity.owner == SemanticDeliveryOwner::LayoutDirection)
-        .collect::<Vec<_>>();
-    assert_eq!(directions.len(), 1);
-    let ast = &result.semantic_document.as_ref().unwrap().ast;
-    let direction = ast.instructions[0].layout_direction.as_ref().unwrap();
-    assert_eq!(directions[0].span, Some(direction.provenance.source.span));
-    let provenance = String::from_utf8(semantic_source_provenance_canonical_bytes(ast)).unwrap();
-    assert!(provenance.contains("\"layout_direction\""));
-    assert!(provenance.contains("vertically"));
-    let old = compile(
-        "line-up three horizontal line at center.",
-        ResolvedInstructionLanguage::En,
-        &[],
-        Some(0),
-        LIMITS,
-    );
-    let old_document = old.semantic_document.as_ref().unwrap();
-    assert!(
-        !String::from_utf8(semantic_source_provenance_canonical_bytes(
-            &old_document.ast
-        ))
-        .unwrap()
-        .contains("layout_direction")
-    );
-    assert!(
-        !String::from_utf8(old_document.canonical_bytes.clone().unwrap())
-            .unwrap()
-            .contains("layout_direction")
-    );
-}
 const V12_FULL_LOCK_KNOWN_ANSWER: &str =
     "ae73dd825955efda06dd344fb464ae56c8d89ef8d38810ec99fb1ccf92cfe449";
 const V13_FULL_LOCK_KNOWN_ANSWER: &str =
@@ -223,10 +150,10 @@ const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
 fn coordinated_group_predicates_have_one_compiler_delivery_owner() {
     let mut canonical = Vec::new();
     for (language, source) in [
-        (ResolvedInstructionLanguage::Ja, "円と線を中心に置く。"),
+        (ResolvedInstructionLanguage::Ja, "円と線を置く。"),
         (
             ResolvedInstructionLanguage::En,
-            "place a circle and a line at the center.",
+            "place a circle and a line.",
         ),
     ] {
         let result = compile(source, language, &[], None, LIMITS);
@@ -257,7 +184,7 @@ fn coordinated_group_predicates_have_one_compiler_delivery_owner() {
                 .iter()
                 .filter(|delivery| delivery.identity.owner == SemanticDeliveryOwner::Position)
                 .count(),
-            1,
+            0,
             "{source}"
         );
         assert_eq!(
@@ -290,7 +217,7 @@ fn coordinated_group_predicates_have_one_compiler_delivery_owner() {
     let fixture = fixture();
     let definition = fixture_definition(&fixture);
     let macro_group = compile_locked(
-        "place circle and ｛Empty｝ at center.",
+        "place circle and ｛Empty｝.",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
         None,
@@ -355,11 +282,11 @@ fn coordinated_group_predicates_have_one_compiler_delivery_owner() {
             .iter()
             .filter(|delivery| delivery.identity.owner == SemanticDeliveryOwner::Position)
             .count(),
-        1
+        0
     );
 
     let blocked = compile(
-        "place a circle and mystery line at the center.",
+        "place a circle and mystery line.",
         ResolvedInstructionLanguage::En,
         &[],
         None,
@@ -876,13 +803,13 @@ fn multi_head_sequence_reaches_lock_while_unresolved_fields_are_conflicts() {
     );
 
     let instruction_ambiguity = compile(
-        "place center circle line",
+        "circle line place",
         ResolvedInstructionLanguage::En,
         &[],
         None,
         LIMITS,
     );
-    assert_eq!(instruction_ambiguity.conflicts.len(), 2);
+    assert_eq!(instruction_ambiguity.conflicts.len(), 1);
     assert_eq!(
         instruction_ambiguity
             .deliveries
@@ -895,9 +822,9 @@ fn multi_head_sequence_reaches_lock_while_unresolved_fields_are_conflicts() {
     let relation = saijiki_asset()
         .relations
         .iter()
-        .find(|relation| relation.relation_type == "touching")
+        .find(|relation| relation.relation_type == "mirrored")
         .and_then(|relation| relation.literals_en.first())
-        .expect("accepted touching relation has one EN full literal");
+        .expect("accepted mirror relation has one EN full literal");
     let relation_ambiguity = compile(
         &format!("circle line {relation}"),
         ResolvedInstructionLanguage::En,
@@ -994,79 +921,6 @@ fn pre_head_modifier_ownership_reaches_compiler_for_primitive_and_macro_heads() 
             .map(|span| &thin_primitive.document.source()[span.start_byte..span.end_byte]),
         Some("thin")
     );
-    for (source, language, expected_surface, expected_key) in [
-        (
-            "small circle",
-            ResolvedInstructionLanguage::En,
-            "small",
-            "small",
-        ),
-        (
-            "very small circle",
-            ResolvedInstructionLanguage::En,
-            "very small",
-            "very_small",
-        ),
-        (
-            "normal-sized circle",
-            ResolvedInstructionLanguage::En,
-            "normal-sized",
-            "normal",
-        ),
-        (
-            "large circle",
-            ResolvedInstructionLanguage::En,
-            "large",
-            "large",
-        ),
-        (
-            "very large circle",
-            ResolvedInstructionLanguage::En,
-            "very large",
-            "very_large",
-        ),
-        (
-            "ごく大きな円",
-            ResolvedInstructionLanguage::Ja,
-            "ごく大きな",
-            "very_large",
-        ),
-        (
-            "ごく小さな円",
-            ResolvedInstructionLanguage::Ja,
-            "ごく小さな",
-            "very_small",
-        ),
-    ] {
-        let sized = compile(source, language, &[], None, LIMITS);
-        assert_eq!(
-            sized.compiler_lock.as_ref().map(|lock| lock.state),
-            Some(CompilerLockState::CanonicalReady),
-            "{source}"
-        );
-        let delivery = sized
-            .deliveries
-            .iter()
-            .find(|delivery| delivery.identity.owner == SemanticDeliveryOwner::RelativeScale)
-            .expect("explicit relative-scale delivery");
-        assert_eq!(delivery.identity.canonical_key, expected_key, "{source}");
-        assert_eq!(
-            delivery
-                .span
-                .map(|span| &sized.document.source()[span.start_byte..span.end_byte]),
-            Some(expected_surface),
-            "{source}"
-        );
-    }
-    assert_eq!(
-        primitive
-            .deliveries
-            .iter()
-            .filter(|delivery| delivery.identity.owner == SemanticDeliveryOwner::Color)
-            .count(),
-        2
-    );
-
     let definition = definition_from(
         r#"{"schema":"inku.macro-definition.v1","namespace":"Canon","heading":"Empty","version":"1.0.0","parameters":{},"components":{},"body":[]}"#,
     );
@@ -1223,53 +1077,17 @@ fn same_macro_meaning_across_language_and_format_has_same_seed_not_source_digest
 }
 
 #[test]
-fn i579_exact_one_availability_is_not_promoted_to_typed_relation_meaning() {
-    let result = compile(
-        "eight along circle",
-        ResolvedInstructionLanguage::En,
-        &[],
-        None,
-        LIMITS,
-    );
-    let binding = result.accepted_parameter_binding().unwrap();
-    assert_eq!(
-        binding
-            .macro_resolution
-            .relation_reference_evidence
-            .evidence[0]
-            .availability,
-        RelationReferenceEvidenceAvailability::ExactOne
-    );
-    assert!(
-        result
-            .semantic_document
-            .as_ref()
-            .unwrap()
-            .ast
-            .instructions
-            .iter()
-            .all(|instruction| instruction.relation.is_none())
-    );
-    assert!(
-        result
-            .deliveries
-            .iter()
-            .all(|delivery| { delivery.identity.owner != SemanticDeliveryOwner::Relation })
-    );
-}
-
-#[test]
 fn structured_ownership_action_position_ground_and_previous_relation_change_the_lock() {
     let plain = compile("circle", ResolvedInstructionLanguage::En, &[], None, LIMITS);
     let action_position = compile(
-        "place circle at center",
+        "place circle in the range horizontal 0.4 to 0.6, vertical 0.4 to 0.6",
         ResolvedInstructionLanguage::En,
         &[],
         None,
         LIMITS,
     );
     let grounded = compile(
-        "paper. place circle at center",
+        "paper. place circle in the range horizontal 0.4 to 0.6, vertical 0.4 to 0.6",
         ResolvedInstructionLanguage::En,
         &[],
         None,
@@ -1293,9 +1111,9 @@ fn structured_ownership_action_position_ground_and_previous_relation_change_the_
     let relation_literal = saijiki_asset()
         .relations
         .iter()
-        .find(|relation| relation.relation_type == "along")
+        .find(|relation| relation.relation_type == "mirrored")
         .and_then(|relation| relation.literals_en.first())
-        .expect("accepted along relation has an English full literal");
+        .expect("accepted mirror relation has an English full literal");
     let relation = compile(
         &format!("line. circle {relation_literal}."),
         ResolvedInstructionLanguage::En,
@@ -1331,7 +1149,7 @@ fn structured_ownership_action_position_ground_and_previous_relation_change_the_
     );
     assert!(relation.deliveries.iter().any(|delivery| {
         delivery.identity.owner == SemanticDeliveryOwner::Relation
-            && delivery.identity.canonical_key == "along:previous_one"
+            && delivery.identity.canonical_key == "mirrored:previous_one"
     }));
     assert_ne!(canonical_bytes_of(&plain), canonical_bytes_of(&relation));
     assert_ne!(
@@ -1341,36 +1159,16 @@ fn structured_ownership_action_position_ground_and_previous_relation_change_the_
 }
 
 #[test]
-fn a_place_word_keeps_its_source_provenance_beside_the_compiler_meaning() {
-    // The v1 alias `middle` shared this meaning; v2 does not read it (SPEC §3.3).
-    let center = compile(
-        "place circle at center",
-        ResolvedInstructionLanguage::En,
-        &[],
-        None,
-        LIMITS,
-    );
-    let (result, source_surface) = (&center, "center");
-    let position = result.semantic_document.as_ref().unwrap().ast.instructions[0]
-        .position
-        .as_ref()
-        .unwrap();
-    assert_eq!(position.identity.category, "place");
-    assert_eq!(position.identity.id, "center");
-    assert_eq!(position.provenance.source.surface, source_surface);
-}
-
-#[test]
 fn spec_ja_and_en_clause_topology_reaches_one_compiler_meaning() {
     let ja = compile(
-        "中心に、鉛筆の細い線をひとつ置く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、鉛筆の細い線をひとつ置く。",
         ResolvedInstructionLanguage::Ja,
         &[],
         None,
         LIMITS,
     );
     let en = compile(
-        "place one thin pencil line at the center",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
         ResolvedInstructionLanguage::En,
         &[],
         None,
@@ -1388,7 +1186,7 @@ fn spec_ja_and_en_clause_topology_reaches_one_compiler_meaning() {
             SemanticDeliveryOwner::Thinness,
             SemanticDeliveryOwner::Touch,
             SemanticDeliveryOwner::Action,
-            SemanticDeliveryOwner::Position,
+            SemanticDeliveryOwner::NumericRange,
         ] {
             assert_eq!(
                 result
@@ -2127,9 +1925,9 @@ fn exhaustive_delivery_mapping_has_no_default_or_ignored_bucket() {
             CompilerLockState::CanonicalReady,
         ),
         (
-            "core-relative-scale-explicit",
+            "numeric-size-explicit",
             compile(
-                "small circle",
+                "circle diameter 0.2",
                 ResolvedInstructionLanguage::En,
                 &[],
                 None,
@@ -2140,7 +1938,7 @@ fn exhaustive_delivery_mapping_has_no_default_or_ignored_bucket() {
         (
             "relation-zero-hole",
             compile(
-                "eight along twelve",
+                "eight mirrored twelve",
                 ResolvedInstructionLanguage::En,
                 &[],
                 None,
@@ -2151,7 +1949,7 @@ fn exhaustive_delivery_mapping_has_no_default_or_ignored_bucket() {
         (
             "relation-exact-one",
             compile(
-                "eight along circle",
+                "eight mirrored circle",
                 ResolvedInstructionLanguage::En,
                 &[],
                 None,

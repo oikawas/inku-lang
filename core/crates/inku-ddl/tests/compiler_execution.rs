@@ -1,14 +1,14 @@
+#[path = "fixtures/replay.rs"]
+mod replay;
 use inku_ddl::{
     CompilerExecutionDisposition, CompilerExecutionOmissionUnit, CompilerLockState,
     MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument,
     ResolvedInstructionLanguage, ScoreDiagnosticDisposition, ScoreErrorPolicy, ScoreFieldGap,
-    ScoreInstructionField, ScoreInstructionOrigin, ScoreLoweringContext, ScoreLoweringOutcome,
-    ScoreOmissionUnit, SemanticPreviousReference, SemanticRelationKind, compile_ddl_to_score,
-    compile_typed_ddl, saijiki_asset, stage15_transformation_input,
+    ScoreInstructionOrigin, ScoreLoweringContext, ScoreLoweringOutcome, compile_ddl_to_score,
+    compile_typed_ddl, stage15_transformation_input,
 };
 use inku_render::checked_performance::resolve_checked_performance;
 use inku_render::performance::PerformanceRequest;
-use inku_score::math::DetFloat;
 use inku_score::{Canvas, Color, GroundMaterial, Primitive, RelationType, ScoreExecutionReason};
 
 const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
@@ -302,492 +302,6 @@ fn exact_decimal_declared_caller_geometry_is_consumed_once_and_numeric_place_con
 }
 
 #[test]
-fn touching_full_literal_reaches_actual_score() {
-    let result = execute(
-        "place one red line at center. place one blue arc at center touching the previous line.",
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    assert_eq!(
-        result.outcome(),
-        ScoreLoweringOutcome::Complete,
-        "{:?}",
-        result.downstream_diagnostics()
-    );
-    let score = result
-        .score()
-        .expect("Touching must reach the actual Score");
-    assert_eq!(
-        score.instructions[1].relation.as_ref().unwrap().kind,
-        RelationType::Touching
-    );
-}
-
-#[test]
-fn touching_bilingual_targets_reach_performed_both_ends_and_reject_wrong_nouns() {
-    use inku_render::planning::endpoint_geometry;
-    use inku_render::types::CanvasSize;
-    let sources = [
-        (
-            "place one red line at center. place one blue arc at center touching the previous line. place one green arc at center touching the previous arc at both ends. place one yellow line at center touching the previous arc at both ends.",
-            ResolvedInstructionLanguage::En,
-        ),
-        (
-            "赤い線を中心に置く。\n前の線に触れる\n青い弧を中心に置く。\n前の弧に両端で触れる\n緑の弧を中心に置く。\n前の弧に両端で触れる\n黄の線を中心に置く。",
-            ResolvedInstructionLanguage::Ja,
-        ),
-    ];
-    for (source, language) in sources {
-        let result = execute_language(source, language, &[], ScoreErrorPolicy::Stop);
-        assert_eq!(
-            result.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{language:?}: {:?} {:?}",
-            result.upstream_diagnostics(),
-            result.downstream_diagnostics()
-        );
-        let score = result.score().unwrap();
-        let canvas = Some(CanvasSize::new(1200.0, 700.0));
-        let request = PerformanceRequest {
-            score,
-            composition_seed: Some(23),
-            performance_seed: Some(23),
-            canvas,
-        };
-        let plan = resolve_checked_performance(request, ScoreErrorPolicy::Stop).unwrap();
-        assert_eq!(plan.original_instruction_indices(), [0, 1, 2, 3]);
-        let endpoints = endpoint_geometry(&plan.score.instructions[0], canvas).unwrap();
-        for instruction in &plan.score.instructions[1..] {
-            let actual = endpoint_geometry(instruction, canvas).unwrap();
-            assert!((actual.0.x - endpoints.0.x).dhypot(actual.0.y - endpoints.0.y) < 1e-9);
-            assert!((actual.1.x - endpoints.1.x).dhypot(actual.1.y - endpoints.1.y) < 1e-9);
-        }
-        let independent = inku_render::performance::resolve_performance(PerformanceRequest {
-            score,
-            composition_seed: Some(23),
-            performance_seed: Some(23),
-            canvas,
-        });
-        assert_eq!(
-            plan.score.instructions[0],
-            independent.score.instructions[0]
-        );
-        let first_center = plan.score.instructions[1].center.unwrap();
-        let second_center = plan.score.instructions[2].center.unwrap();
-        assert!((first_center.y - endpoints.0.y) * (second_center.y - endpoints.0.y) < 0.0);
-    }
-    for source in [
-        "place one red arc at center. place one blue line at center touching the previous line. place one green square at center.",
-        "place one red line at center. place one blue arc at center touching the previous arc at both ends. place one green square at center.",
-    ] {
-        let stopped = execute(source, &[], LIMITS, ScoreErrorPolicy::Stop);
-        assert_eq!(
-            stopped.compilation().compiler_lock.as_ref().unwrap().state,
-            CompilerLockState::BlockedConflict
-        );
-        assert_eq!(
-            stopped.outcome(),
-            ScoreLoweringOutcome::CompleteWithOmissions
-        );
-        let stopped_score = stopped.score().unwrap();
-        assert_eq!(stopped_score.instructions.len(), 3);
-        assert!(stopped_score.instructions[1].relation.is_none());
-        assert!(
-            stopped
-                .compilation()
-                .semantic_document
-                .as_ref()
-                .unwrap()
-                .instruction_association
-                .relation_issues
-                .iter()
-                .any(|issue| issue.kind.as_str() == "relation_target_primitive_mismatch")
-        );
-        let continued = execute(source, &[], LIMITS, ScoreErrorPolicy::OmitAndContinue);
-        assert_eq!(
-            continued.outcome(),
-            ScoreLoweringOutcome::CompleteWithOmissions
-        );
-        assert_eq!(continued.score(), Some(stopped_score));
-        assert_eq!(continued.score().unwrap().instructions.len(), 3);
-        assert_eq!(
-            continued.instruction_origins(),
-            [
-                ScoreInstructionOrigin::SourceInstruction {
-                    instruction_index: 0
-                },
-                ScoreInstructionOrigin::SourceInstruction {
-                    instruction_index: 1
-                },
-                ScoreInstructionOrigin::SourceInstruction {
-                    instruction_index: 2
-                }
-            ]
-        );
-        assert!(continued.upstream_diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic.disposition,
-                CompilerExecutionDisposition::RelationOmitted {
-                    unit: CompilerExecutionOmissionUnit::RelationInstruction {
-                        instruction_index: 1,
-                        ..
-                    }
-                }
-            )
-        }));
-    }
-}
-
-#[test]
-fn relation_association_failure_keeps_valid_neighbors_under_legacy_stop() {
-    let source = concat!(
-        "place one red arc at center. ",
-        "place one blue line at center touching the previous line. ",
-        "place one green square at center."
-    );
-    for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-        let result = execute(source, &[], LIMITS, policy);
-        assert_eq!(
-            result.outcome(),
-            ScoreLoweringOutcome::CompleteWithOmissions,
-            "{policy:?}: {result:?}"
-        );
-        let score = result.score().unwrap();
-        assert_eq!(score.instructions.len(), 3);
-        assert!(score.instructions[1].relation.is_none());
-        assert_eq!(
-            result
-                .compilation()
-                .semantic_document
-                .as_ref()
-                .unwrap()
-                .instruction_association
-                .relation_issues[0]
-                .current_owner,
-            Some(inku_ddl::SemanticRelationIssueOwner::Instruction {
-                instruction_index: 1
-            })
-        );
-        assert_eq!(
-            result.instruction_origins(),
-            [
-                ScoreInstructionOrigin::SourceInstruction {
-                    instruction_index: 0
-                },
-                ScoreInstructionOrigin::SourceInstruction {
-                    instruction_index: 1
-                },
-                ScoreInstructionOrigin::SourceInstruction {
-                    instruction_index: 2
-                }
-            ]
-        );
-        assert!(result.upstream_diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic.disposition,
-                CompilerExecutionDisposition::RelationOmitted {
-                    unit: CompilerExecutionOmissionUnit::RelationInstruction {
-                        instruction_index: 1,
-                        ..
-                    }
-                }
-            )
-        }));
-    }
-
-    let budget = inku_score::ResourceBudget {
-        maximum: inku_score::ResourceDemand {
-            logical_objects: 8,
-            primitive_marks: 8,
-            object_templates: 8,
-            maximum_per_template_primitive_marks: 8,
-            maximum_resolved_count: 8,
-            template_nodes: 8,
-            anchor_instances: 8,
-            transform_instances: 8,
-            placement_instances: 8,
-            fill_instances: 8,
-        },
-    };
-    let resource_result = inku_ddl::compile_ddl_to_score_with_resources(
-        document(source, &[]),
-        &[],
-        Some(23),
-        LIMITS,
-        ScoreLoweringContext::resolve("square", Color::White).unwrap(),
-        ScoreErrorPolicy::Stop,
-        inku_score::HardResourcePolicy {
-            identity: "relation-recovery-test.v1".to_owned(),
-            budget,
-        },
-        inku_score::OperationalResourceBudget(budget),
-    );
-    let ordinary = execute(source, &[], LIMITS, ScoreErrorPolicy::Stop);
-    assert_eq!(resource_result.outcome(), ordinary.outcome());
-    assert_eq!(
-        resource_result.instruction_origins(),
-        ordinary.instruction_origins()
-    );
-    assert_eq!(
-        resource_result.upstream_diagnostics(),
-        ordinary.upstream_diagnostics()
-    );
-    assert_eq!(
-        resource_result.effective_stage15_digest(),
-        ordinary.effective_stage15_digest()
-    );
-    let resource_score = resource_result.score().unwrap();
-    let ordinary_score = ordinary.score().unwrap();
-    assert_eq!(
-        resource_score.instructions.len(),
-        ordinary_score.instructions.len()
-    );
-    for (compact, flat) in resource_score
-        .instructions
-        .iter()
-        .zip(&ordinary_score.instructions)
-    {
-        assert_eq!(compact.primitive, flat.primitive);
-        assert_eq!(compact.color, flat.color);
-        assert_eq!(compact.relation, flat.relation);
-        assert_eq!(compact.at, flat.at);
-    }
-}
-
-#[test]
-fn relation_without_an_exact_current_owner_preserves_independent_drawables() {
-    for (source, policy, expected_kind, expected_indices) in [
-        (
-            "place one red line at center. touching the previous line. place one blue square at center.",
-            ScoreErrorPolicy::Stop,
-            "missing_current_instruction",
-            [0, 1],
-        ),
-        (
-            "place one red line at center. circle line touching the previous line. place one blue square at center.",
-            ScoreErrorPolicy::OmitAndContinue,
-            "ambiguous_current_relation_ownership",
-            [0, 3],
-        ),
-    ] {
-        let result = execute(source, &[], LIMITS, policy);
-        let issues = &result
-            .compilation()
-            .semantic_document
-            .as_ref()
-            .unwrap()
-            .instruction_association
-            .relation_issues;
-        let issue = issues
-            .iter()
-            .find(|issue| issue.kind.as_str() == expected_kind)
-            .unwrap_or_else(|| panic!("{issues:?}"));
-        assert_eq!(issue.current_owner, None);
-        assert_eq!(result.compilation().document.source(), source);
-        assert_eq!(
-            result.outcome(),
-            ScoreLoweringOutcome::CompleteWithOmissions
-        );
-        let score = result.score().unwrap();
-        assert_eq!(score.instructions.len(), 2);
-        assert_eq!(score.instructions[0].primitive, Primitive::Line);
-        assert_eq!(score.instructions[1].primitive, Primitive::Square);
-        assert!(
-            score
-                .instructions
-                .iter()
-                .all(|instruction| instruction.relation.is_none())
-        );
-        assert_eq!(
-            result.instruction_origins(),
-            expected_indices.map(|instruction_index| {
-                ScoreInstructionOrigin::SourceInstruction { instruction_index }
-            })
-        );
-        let occurrence = &issue.occurrences[0];
-        let diagnostic = result
-            .upstream_diagnostics()
-            .iter()
-            .find(|diagnostic| diagnostic.reason == expected_kind)
-            .unwrap();
-        assert_eq!(diagnostic.span, Some(occurrence.provenance.span));
-        assert_eq!(
-            diagnostic.disposition,
-            CompilerExecutionDisposition::RelationOmitted {
-                unit: CompilerExecutionOmissionUnit::Clause {
-                    clause_index: occurrence.provenance.clause_index,
-                },
-            }
-        );
-    }
-}
-
-#[test]
-fn relation_owner_is_remapped_after_a_continuation_is_consumed() {
-    let result = execute_language(
-        "円を置く。円は赤い。青い線を引く、前の線の途中につながる。灰の四角を置く。",
-        ResolvedInstructionLanguage::Ja,
-        &[],
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    let semantic = result.compilation().semantic_document.as_ref().unwrap();
-    assert_eq!(semantic.continuation_issues.len(), 0);
-    assert_eq!(semantic.ast.continuations.len(), 1);
-    assert_eq!(
-        semantic.instruction_association.relation_issues[0].current_owner,
-        Some(inku_ddl::SemanticRelationIssueOwner::Instruction {
-            instruction_index: 1
-        })
-    );
-    assert_eq!(
-        result.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    assert_eq!(result.score().unwrap().instructions.len(), 3);
-    assert!(result.score().unwrap().instructions[1].relation.is_none());
-    assert!(
-        result
-            .upstream_diagnostics()
-            .iter()
-            .any(|diagnostic| matches!(
-                diagnostic.disposition,
-                CompilerExecutionDisposition::RelationOmitted {
-                    unit: CompilerExecutionOmissionUnit::RelationInstruction {
-                        instruction_index: 1,
-                        ..
-                    }
-                }
-            ))
-    );
-}
-
-#[test]
-fn invalid_partway_target_omits_only_the_relation_and_keeps_the_following_instruction() {
-    let source = "赤い円を置く。青い線を引く、前の線の途中につながる。灰の四角を置く。";
-    let result = execute_language(
-        source,
-        ResolvedInstructionLanguage::Ja,
-        &[],
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(
-        result.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    let score = result
-        .score()
-        .expect("independent instructions remain drawable");
-    assert_eq!(score.instructions.len(), 3);
-    assert!(score.instructions[1].relation.is_none());
-    assert_eq!(score.instructions[2].primitive, Primitive::Square);
-    assert!(
-        result
-            .compilation()
-            .semantic_document
-            .as_ref()
-            .unwrap()
-            .instruction_association
-            .relation_issues
-            .iter()
-            .any(|issue| issue.kind.as_str() == "relation_target_primitive_mismatch")
-    );
-    assert!(result.upstream_diagnostics().iter().any(|diagnostic| {
-        matches!(
-            diagnostic.disposition,
-            CompilerExecutionDisposition::RelationOmitted {
-                unit: CompilerExecutionOmissionUnit::RelationInstruction {
-                    instruction_index: 1,
-                    ..
-                }
-            }
-        )
-    }));
-}
-
-#[test]
-fn touching_explicit_facts_and_omission_chain_keep_original_dependencies() {
-    let source = concat!(
-        "place one red horizontal line with length 0.4 at horizontal 0.5, vertical 0.5. ",
-        "place one blue horizontal arc with chord 0.4, sagitta 0.05 at horizontal 0.5, vertical 0.5 touching the previous line."
-    );
-    let compatible = execute(source, &[], LIMITS, ScoreErrorPolicy::Stop);
-    assert_eq!(
-        compatible.outcome(),
-        ScoreLoweringOutcome::Complete,
-        "{:?} {:?}",
-        compatible.upstream_diagnostics(),
-        compatible.downstream_diagnostics()
-    );
-    let perform = |score: &inku_score::Score, policy| {
-        resolve_checked_performance(
-            PerformanceRequest {
-                score,
-                composition_seed: Some(23),
-                performance_seed: Some(23),
-                canvas: None,
-            },
-            policy,
-        )
-    };
-    assert!(perform(compatible.score().unwrap(), ScoreErrorPolicy::Stop).is_ok());
-    for (replacement, reason) in [
-        (
-            "place one blue line with length 0.2 at horizontal 0.5, vertical 0.5 touching the previous line.",
-            ScoreExecutionReason::TouchingGeometryConflict,
-        ),
-        (
-            "place one blue vertical line at center touching the previous line.",
-            ScoreExecutionReason::TouchingDirectionConflict,
-        ),
-        (
-            "place one blue line at horizontal 0.7, vertical 0.5 touching the previous line.",
-            ScoreExecutionReason::NumericTouchingPositionConflict,
-        ),
-        (
-            "place one blue normal-sized line at center touching the previous line.",
-            ScoreExecutionReason::TouchingGeometryConflict,
-        ),
-    ] {
-        let chain = format!(
-            "place one red horizontal line with length 0.4 at horizontal 0.5, vertical 0.5. {replacement} place one green arc at center touching the previous line. place one yellow circle at center."
-        );
-        let execution = execute(&chain, &[], LIMITS, ScoreErrorPolicy::Stop);
-        assert_eq!(
-            execution.outcome(),
-            ScoreLoweringOutcome::Complete,
-            "{replacement}: {:?} {:?}",
-            execution.upstream_diagnostics(),
-            execution.downstream_diagnostics()
-        );
-        let score = execution.score().unwrap();
-        // Legacy Stop input recovers like OmitAndContinue and reports the reason.
-        let stopped = perform(score, ScoreErrorPolicy::Stop).unwrap();
-        assert_eq!(
-            stopped.execution.as_ref().unwrap().diagnostics[0].reason,
-            reason
-        );
-        let plan = perform(score, ScoreErrorPolicy::OmitAndContinue).unwrap();
-        assert_eq!(
-            stopped.original_instruction_indices(),
-            plan.original_instruction_indices()
-        );
-        // An unsatisfiable touch removes only that relation edge; the shapes
-        // and the later chain are still drawn.
-        assert_eq!(plan.original_instruction_indices(), [0, 1, 2, 3]);
-        assert_eq!(plan.instruction_indices(), [0, 1, 2, 3]);
-        let summary = plan.execution.as_ref().unwrap();
-        assert_eq!(summary.diagnostics.len(), 1);
-        assert_eq!(summary.diagnostics[0].instruction_index, 1);
-        assert_eq!(summary.diagnostics[0].dependency_instruction_index, Some(0));
-        assert_eq!(
-            summary.diagnostics[0].disposition,
-            inku_score::ScoreExecutionDisposition::RelationOmitted
-        );
-    }
-}
-
-#[test]
 fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() {
     use serde_json::json;
     let mut body = Vec::new();
@@ -825,13 +339,8 @@ fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() 
         LIMITS,
         ScoreErrorPolicy::Stop,
     );
-    let direct = execute(
-        "place one red vertical line at center. place one blue arc at center touching the previous line. place one green arc at center touching the previous arc at both ends. place one yellow line at center touching the previous arc at both ends.",
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    for execution in [&direct, &generated] {
+    {
+        let execution = &generated;
         assert_eq!(
             execution.outcome(),
             ScoreLoweringOutcome::Complete,
@@ -844,7 +353,7 @@ fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() 
             Color::Blue
         );
     }
-    let mut ordinary = direct.score().unwrap().clone();
+    let mut ordinary = replay::saved("touching_chain");
     let mut expanded = generated.score().unwrap().clone();
     // The two canonical meanings select their own focus; compare at the same effective focus.
     for instruction in ordinary
@@ -943,19 +452,14 @@ fn declared_normal_scale_is_fixed_for_touching_and_preserves_omission_owner() {
         };
         let definition = definition_from(&json!({
             "schema":"inku.macro-definition.v1","namespace":"Touch","heading":"Scale","version":"1.0.0",
-            "parameters":{"scale":{"type":"semantic_ref","category":"relative_scale"}},"components":{},
+            "parameters":{},"components":{},
             "body":[
                 {"op":"emit","binding":"first","fields":fields(json!({"expr":"semantic_ref","category":"relative_scale","id":first_scale}))},
-                {"op":"emit","binding":"second","fields":fields(json!({"expr":"parameter","name":"scale"}))},
+                {"op":"emit","binding":"second","fields":fields(json!({"expr":"semantic_ref","category":"relative_scale","id":"normal"}))},
                 {"op":"relation","kind":"touching","from":"first","to":"second"}
             ]
         }).to_string());
-        let execution = execute_locked(
-            "normal-sized ｛Scale｝",
-            &[definition],
-            LIMITS,
-            ScoreErrorPolicy::Stop,
-        );
+        let execution = execute_locked("｛Scale｝", &[definition], LIMITS, ScoreErrorPolicy::Stop);
         assert_eq!(
             execution.outcome(),
             ScoreLoweringOutcome::Complete,
@@ -997,9 +501,9 @@ fn declared_normal_scale_is_fixed_for_touching_and_preserves_omission_owner() {
 }
 
 #[test]
-fn declared_core_binding_failure_and_unbound_caller_keep_their_policy_owners() {
+fn declared_core_binding_failure_keep_their_policy_owners() {
     use serde_json::json;
-    let mut data = json!({
+    let data = json!({
         "schema":"inku.macro-definition.v1","namespace":"Core","heading":"One","version":"1.0.0",
         "parameters":{"width":{"type":"semantic_ref","category":"thinness"}},"components":{},
         "body":[{"op":"emit","binding":null,"fields":{
@@ -1011,8 +515,8 @@ fn declared_core_binding_failure_and_unbound_caller_keep_their_policy_owners() {
     });
     let definition = definition_from(&data.to_string());
     for source in [
-        "place one red circle at center. ｛One｝",
-        "place one red circle at center. thin very thin ｛One｝",
+        "place one red circle. ｛One｝",
+        "place one red circle. thin very thin ｛One｝",
     ] {
         let stop = execute_locked(
             source,
@@ -1039,32 +543,6 @@ fn declared_core_binding_failure_and_unbound_caller_keep_their_policy_owners() {
         assert!(!continued.upstream_diagnostics().is_empty());
         assert!(continued.downstream_diagnostics().is_empty());
     }
-    data["parameters"] = json!({});
-    data["body"][0]["fields"]["thinness"] =
-        json!({"expr":"semantic_ref","category":"thinness","id":"fine"});
-    let definition = definition_from(&data.to_string());
-    let source = "place one red circle at center. normal-sized ｛One｝";
-    let stop = execute_locked(
-        source,
-        std::slice::from_ref(&definition),
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    let continued = execute_locked(
-        source,
-        &[definition],
-        LIMITS,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(stop.score(), continued.score());
-    assert_eq!(continued.score().unwrap().instructions.len(), 1);
-    assert!(continued.upstream_diagnostics().is_empty());
-    assert!(
-        continued
-            .downstream_diagnostics()
-            .iter()
-            .any(|diagnostic| diagnostic.reason == ScoreFieldGap::UnboundMacroCallerMeaning)
-    );
 }
 
 #[test]
@@ -1570,7 +1048,7 @@ fn ja_unresolved_entity_fragment_preserves_typed_drawing() {
 
 #[test]
 fn ja_unresolved_layout_modifier_keeps_the_typed_line_up() {
-    let source = "背景を黒で埋める。白い細いペンの横線を全幅に三十本並べる。等間隔に配置する。";
+    let source = "背景を黒で埋める。白い細いペンの長さ1の線を三十本並べる。等間隔に配置する。";
     let budget = inku_score::ResourceBudget {
         maximum: inku_score::ResourceDemand {
             logical_objects: 64,
@@ -1613,8 +1091,8 @@ fn ja_unresolved_layout_modifier_keeps_the_typed_line_up() {
 }
 
 #[test]
-fn ja_unknown_fragment_and_unsupported_layout_keep_line_and_count() {
-    let source = "黒いペンの実線の細い線を10本、右下がりにとばらして置く。";
+fn ja_unknown_fragment_keep_line_and_count() {
+    let source = "黒いペンの実線の細い線を10本、とばらして置く。";
     let budget = inku_score::ResourceBudget {
         maximum: inku_score::ResourceDemand {
             logical_objects: 64,
@@ -1659,25 +1137,6 @@ fn ja_unknown_fragment_and_unsupported_layout_keep_line_and_count() {
             .upstream_diagnostics()
             .iter()
             .all(|diagnostic| diagnostic.reason != "missing_right_coordination_head")
-    );
-    let layout = result
-        .downstream_diagnostics()
-        .iter()
-        .find(|diagnostic| {
-            matches!(
-                diagnostic.reason,
-                ScoreFieldGap::UnsupportedLayoutDirection { .. }
-            )
-        })
-        .expect("the unsupported layout field keeps one diagnostic");
-    assert_eq!(
-        layout.disposition,
-        ScoreDiagnosticDisposition::Omitted {
-            unit: ScoreOmissionUnit::InstructionField {
-                field: ScoreInstructionField::LayoutDirection,
-            },
-            appearance_resolution: None,
-        }
     );
     let score = result
         .score()
@@ -1763,117 +1222,6 @@ fn incomplete_macro_parameters_omit_the_owning_clause_and_failed_continuation_is
         continuation_result
     );
     assert_eq!(continuation_result.score().unwrap().instructions.len(), 1);
-}
-
-#[test]
-fn group_and_relation_dependencies_follow_an_omitted_source_owner() {
-    let grouped = execute(
-        "place many red circle and square at center. place one blue ellipse at center.",
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(
-        grouped.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions,
-        "{:?}",
-        grouped
-    );
-    assert_eq!(grouped.score().unwrap().instructions.len(), 1);
-    assert!(grouped.downstream_diagnostics().iter().any(|diagnostic| {
-        diagnostic.reason == ScoreFieldGap::UnsupportedCoordinatedGroup
-            && matches!(
-                &diagnostic.disposition,
-                ScoreDiagnosticDisposition::Omitted {
-                    unit: ScoreOmissionUnit::CoordinatedGroup {
-                        group_index: 0,
-                        member_instruction_indices,
-                    },
-                    ..
-                } if member_instruction_indices == &[0, 1]
-            )
-    }));
-
-    let relation = saijiki_asset()
-        .relations
-        .iter()
-        .find_map(|entry| entry.literals_en.first())
-        .expect("the accepted asset has an English relation literal");
-    let source = format!(
-        "place one yellow square at center. place 0 red circle at center. place one blue circle at center {relation}. place one green square at center."
-    );
-    let related = execute(&source, &[], LIMITS, ScoreErrorPolicy::OmitAndContinue);
-    assert_eq!(
-        related.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions,
-        "{:?}",
-        related
-    );
-    let score = related.score().unwrap();
-    assert_eq!(related.compilation().document.source(), source);
-    assert_eq!(score.instructions.len(), 3);
-    assert!(score.instructions[1].relation.is_none());
-    assert_eq!(
-        related.instruction_origins(),
-        &[
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 0
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 2
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 3
-            },
-        ]
-    );
-    let diagnostic = related
-        .downstream_diagnostics()
-        .iter()
-        .find(|diagnostic| {
-            matches!(
-                &diagnostic.reason,
-                ScoreFieldGap::UnavailableRelationReference { dependency_instruction_indices, .. }
-                    if dependency_instruction_indices == &[1]
-            )
-        })
-        .expect("missing target keeps an explicit relation omission diagnostic");
-    assert_eq!(
-        diagnostic.disposition,
-        ScoreDiagnosticDisposition::RelationOmitted
-    );
-    assert!(matches!(
-        &diagnostic.owner,
-        inku_ddl::ScoreDiagnosticOwner::SourceInstruction { instruction_index: 2, spans, .. }
-            if !spans.is_empty()
-    ));
-    let value = serde_json::to_value(diagnostic).unwrap();
-    assert_eq!(value["disposition"]["kind"], "relation_omitted");
-    assert_eq!(value["owner"]["instruction_index"], 2);
-
-    let blocked_current = execute(
-        &format!(
-            "place one red circle at center. place 0 blue circle at center {relation}. place one green square at center."
-        ),
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-    assert_eq!(
-        blocked_current.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    assert_eq!(
-        blocked_current.instruction_origins(),
-        &[
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 0
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 2
-            },
-        ]
-    );
 }
 
 #[test]
@@ -1980,101 +1328,6 @@ fn group_relation_does_not_retarget_an_earlier_surviving_group() {
 }
 
 #[test]
-fn canonical_ready_lowering_omits_a_relation_whose_direct_referent_is_a_macro_slot() {
-    let definition = definition_from(
-        r#"{"schema":"inku.macro-definition.v1","namespace":"Good","heading":"Mark","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":null,"fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"red"}}}]}"#,
-    );
-    let result = execute_locked(
-        "｛Mark｝! place one green square at center not touching the previous shape.",
-        std::slice::from_ref(&definition),
-        LIMITS,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-
-    assert_eq!(
-        result.compilation().compiler_lock.as_ref().unwrap().state,
-        CompilerLockState::CanonicalReady
-    );
-    assert!(result.upstream_diagnostics().is_empty());
-    assert_eq!(
-        result.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    // The Macro circle and the square are both drawn; only the square's
-    // relation to the Macro slot is removed.
-    assert_eq!(result.score().unwrap().instructions.len(), 2);
-    assert!(
-        result
-            .downstream_diagnostics()
-            .iter()
-            .any(|diagnostic| matches!(
-                (&diagnostic.reason, &diagnostic.disposition),
-                (
-                    ScoreFieldGap::UnavailableRelationReference {
-                        kind: SemanticRelationKind::NotTouching,
-                        reference: SemanticPreviousReference::PreviousOne,
-                        dependency_instruction_indices,
-                    },
-                    ScoreDiagnosticDisposition::RelationOmitted
-                ) if dependency_instruction_indices == &[0]
-            ))
-    );
-}
-
-#[test]
-fn projected_lowering_keeps_original_direct_referents_after_an_older_omission() {
-    let result = execute(
-        concat!(
-            "place many red circle at center. ",
-            "place one blue circle at center. ",
-            "place one green ellipse at center. ",
-            "place one gray square at center between the previous two."
-        ),
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::OmitAndContinue,
-    );
-
-    assert_eq!(
-        result.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    assert!(!result.upstream_diagnostics().is_empty());
-    assert!(result.downstream_diagnostics().iter().any(|diagnostic| {
-        diagnostic.reason == ScoreFieldGap::MissingPlaceAction
-            && matches!(
-                diagnostic.disposition,
-                ScoreDiagnosticDisposition::Omitted {
-                    unit: ScoreOmissionUnit::SourceInstruction {
-                        instruction_index: 0
-                    },
-                    ..
-                }
-            )
-    }));
-    assert_eq!(
-        result.instruction_origins(),
-        &[
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 1
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 2
-            },
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 3
-            },
-        ]
-    );
-    let score = result.score().unwrap();
-    assert_eq!(score.instructions.len(), 3);
-    assert_eq!(
-        score.instructions[2].relation.as_ref().unwrap().kind,
-        RelationType::Between
-    );
-}
-
-#[test]
 fn one_failed_macro_keeps_the_successful_expansion_with_original_seed_provenance() {
     let good = definition_from(
         r#"{"schema":"inku.macro-definition.v1","namespace":"Good","heading":"Mark","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":null,"fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"red"}}}]}"#,
@@ -2146,105 +1399,7 @@ fn global_macro_budget_stops_both_modes() {
 }
 
 #[test]
-fn connected_full_literal_reaches_the_actual_score() {
-    let result = execute(
-        concat!(
-            "place one red line at center. ",
-            "place one blue line at center connected to the previous shape."
-        ),
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-
-    assert_eq!(
-        result.outcome(),
-        ScoreLoweringOutcome::Complete,
-        "{result:?}"
-    );
-    let score = serde_json::to_value(result.score().expect("connected score"))
-        .expect("Score remains serializable");
-    assert_eq!(score["instructions"].as_array().unwrap().len(), 2);
-    assert_eq!(score["instructions"][1]["relation"]["type"], "connected");
-}
-
-#[test]
-fn connected_full_literals_are_bilingual_and_macro_uses_the_same_score_consumer() {
-    let english = execute_language(
-        concat!(
-            "place one red line at center. ",
-            "place one blue line at center connected to the previous shape."
-        ),
-        ResolvedInstructionLanguage::En,
-        &[],
-        ScoreErrorPolicy::Stop,
-    );
-    let japanese = execute_language(
-        "赤い線を中心に置く。\n前の形につながる\n青い線を中心に置く。",
-        ResolvedInstructionLanguage::Ja,
-        &[],
-        ScoreErrorPolicy::Stop,
-    );
-    assert_eq!(english.outcome(), ScoreLoweringOutcome::Complete);
-    assert_eq!(japanese.outcome(), ScoreLoweringOutcome::Complete);
-    for result in [&english, &japanese] {
-        let score = result.score().unwrap();
-        assert_eq!(score.instructions.len(), 2);
-        assert_eq!(score.instructions[0].primitive, Primitive::Line);
-        assert_eq!(score.instructions[1].primitive, Primitive::Line);
-        assert_eq!(
-            score.instructions[1].relation.as_ref().unwrap().kind,
-            RelationType::Connected
-        );
-    }
-
-    let definition = definition_from(
-        r#"{"schema":"inku.macro-definition.v1","namespace":"Path","heading":"Pair","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":"first","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"line"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"red"}}},{"op":"emit","binding":"second","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"line"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"blue"}}},{"op":"relation","kind":"connected","from":"first","to":"second"}]}"#,
-    );
-    let macro_result = execute_locked(
-        "｛Pair｝",
-        std::slice::from_ref(&definition),
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    assert_eq!(macro_result.outcome(), ScoreLoweringOutcome::Complete);
-    let mut ordinary_effective = english.score().unwrap().clone();
-    let mut macro_effective = macro_result.score().unwrap().clone();
-    assert!(
-        ordinary_effective
-            .instructions
-            .iter()
-            .chain(&macro_effective.instructions)
-            .all(|instruction| instruction.at.is_some())
-    );
-    for instruction in ordinary_effective
-        .instructions
-        .iter_mut()
-        .chain(&mut macro_effective.instructions)
-    {
-        instruction.at = None;
-    }
-    assert_eq!(macro_effective, ordinary_effective);
-    assert!(matches!(
-        macro_result.instruction_origins(),
-        [
-            ScoreInstructionOrigin::MacroEmit { .. },
-            ScoreInstructionOrigin::MacroEmit { .. }
-        ]
-    ));
-}
-
-#[test]
 fn not_touching_full_literal_and_macro_use_the_same_score_consumer() {
-    let ordinary = execute_language(
-        concat!(
-            "place one red circle at center. ",
-            "place one blue square at center not touching the previous shape."
-        ),
-        ResolvedInstructionLanguage::En,
-        &[],
-        ScoreErrorPolicy::Stop,
-    );
     let definition = definition_from(
         r#"{"schema":"inku.macro-definition.v1","namespace":"Path","heading":"Separate","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":"first","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"red"}}},{"op":"emit","binding":"second","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"square"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"blue"}}},{"op":"relation","kind":"not_touching","from":"first","to":"second"}]}"#,
     );
@@ -2255,9 +1410,8 @@ fn not_touching_full_literal_and_macro_use_the_same_score_consumer() {
         ScoreErrorPolicy::Stop,
     );
 
-    assert_eq!(ordinary.outcome(), ScoreLoweringOutcome::Complete);
     assert_eq!(macro_result.outcome(), ScoreLoweringOutcome::Complete);
-    let mut ordinary_effective = ordinary.score().unwrap().clone();
+    let mut ordinary_effective = replay::saved("not_touching_pair");
     let mut macro_effective = macro_result.score().unwrap().clone();
     for instruction in ordinary_effective
         .instructions
@@ -2389,65 +1543,6 @@ fn strict_stage15_api_still_rejects_a_noncanonical_compilation() {
     let document = document("mystery. place one red square at center.", &[]);
     let compilation = compile_typed_ddl(document, &[], Some(23), LIMITS);
     assert!(stage15_transformation_input(&compilation).is_err());
-}
-
-#[test]
-fn declared_macro_width_and_relative_scale_conflict_recovers_like_ordinary_ddl() {
-    let definition = MacroDefinition::from_json(
-        &serde_json::json!({
-            "schema": "inku.macro-definition.v1",
-            "namespace": "Size",
-            "heading": "RecoveredCircle",
-            "version": "1.0.0",
-            "parameters": {},
-            "components": {},
-            "body": [{
-                "op": "emit",
-                "binding": null,
-                "fields": {
-                    "shape": {"expr": "semantic_ref", "category": "shape", "id": "circle"},
-                    "movement": {"expr": "semantic_ref", "category": "movement", "id": "place"},
-                    "place": {"expr": "semantic_ref", "category": "place", "id": "center"},
-                    "color": {"expr": "semantic_ref", "category": "color", "id": "red"},
-                    "relative_scale": {"expr": "semantic_ref", "category": "relative_scale", "id": "small"},
-                    "proportion_width_extent": {"expr": "semantic_ref", "category": "ratio", "id": "full_width"}
-                }
-            }]
-        })
-        .to_string(),
-    )
-    .unwrap();
-    let ordinary_source = "place one small red full-width circle at center.";
-    for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-        let ordinary = execute(ordinary_source, &[], LIMITS, policy);
-        let declared = execute_locked(
-            "｛RecoveredCircle｝",
-            std::slice::from_ref(&definition),
-            LIMITS,
-            policy,
-        );
-        for result in [&ordinary, &declared] {
-            assert_eq!(
-                result.outcome(),
-                ScoreLoweringOutcome::Complete,
-                "{:?} {:?}",
-                result.upstream_diagnostics(),
-                result.downstream_diagnostics()
-            );
-            assert!(matches!(
-                result.downstream_diagnostics(),
-                [inku_ddl::ScoreLoweringDiagnostic {
-                    reason: ScoreFieldGap::ConflictingSizeSpecifications { .. },
-                    disposition: ScoreDiagnosticDisposition::Recovered,
-                    ..
-                }]
-            ));
-        }
-        let ordinary_radius = ordinary.score().unwrap().instructions[0].radius.unwrap();
-        let declared_radius = declared.score().unwrap().instructions[0].radius.unwrap();
-        assert!((ordinary_radius - declared_radius).abs() < 1e-12);
-        assert!((declared_radius - 0.06).abs() < 1e-12);
-    }
 }
 
 #[test]

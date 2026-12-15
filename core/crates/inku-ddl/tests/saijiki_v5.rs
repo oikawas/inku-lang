@@ -167,12 +167,70 @@ fn crescent_width_is_a_dimension_in_both_languages() {
 }
 
 #[test]
-fn when_a_group_loses_a_dimension_only_its_sentence_is_refused() {
+fn a_cycle_keeps_both_member_sizes_and_the_next_sentence() {
     let group = "黒い小さな四角と白い小さな四角を交互に三十二個並べる。";
     let m = migrate(
         &format!("{group}\n赤い大きな円を1個置く。"),
         ResolvedInstructionLanguage::Ja,
     );
-    assert_eq!(m.reason, Some("score_mismatch"), "{m:?}");
-    assert_eq!(m.source, format!("{group}\n赤い直径0.36の円を1個置く。"));
+    assert_eq!(m.class, "N", "{m:?}");
+    assert_eq!(
+        m.source,
+        "黒い一辺0.12の四角と白い一辺0.12の四角を交互に三十二個並べる。\n赤い直径0.36の円を1個置く。"
+    );
+}
+
+#[test]
+fn retired_words_are_not_direct_ddl_in_either_language() {
+    let limits = MacroExpansionLimits {
+        max_invocations: 16,
+        max_depth: 16,
+        max_evaluation_steps: 1000,
+        max_nodes_per_invocation: 100,
+        max_total_nodes: 500,
+    };
+    for (ja, en) in [
+        ("中心に円を置く。", "Place a circle at center."),
+        ("斜めの線を引く。", "Draw a diagonal line."),
+        ("小さな円を置く。", "Place a small circle."),
+        ("全幅の線を引く。", "Draw a full-width line."),
+        (
+            "円を置く。前の円に接する円を置く。",
+            "Place a circle. Place a circle touching the previous circle.",
+        ),
+    ] {
+        for (text, lang) in [
+            (ja, ResolvedInstructionLanguage::Ja),
+            (en, ResolvedInstructionLanguage::En),
+        ] {
+            let doc = NormalizedDdlDocument::new(text, lang, vec![]).unwrap();
+            let result = compile_typed_ddl(doc, &[], Some(23), limits);
+            assert!(
+                !result.holes.is_empty() || !result.blocking_diagnostics.is_empty(),
+                "{text}"
+            );
+            assert!(stage15_transformation_input(&result).is_err(), "{text}");
+        }
+    }
+}
+
+#[test]
+fn an_equal_chord_does_not_prove_a_swaying_row_kept_its_domain() {
+    let row = "上半分（横0〜1、縦0〜1/2）に、小さくゆるやかに波打つ灰の太いガッシュの薄い刷きの水平の横長の大きな四角を斜めに7個並べる。";
+    let m = migrate(row, ResolvedInstructionLanguage::Ja);
+    assert_eq!(m.class, "R", "{m:?}");
+    assert_eq!(m.source, row);
+}
+
+#[test]
+fn english_compound_place_keeps_the_reference_inside_the_quote() {
+    let m = migrate(
+        "Draw one tall thick gouache vertical black line at lower left. Place one small purple chalk circle at the top of the previous line.",
+        ResolvedInstructionLanguage::En,
+    );
+    assert!(
+        m.source.contains(r#"at "top of the previous line" ("#),
+        "{m:?}"
+    );
+    assert!(!m.source.contains(" ."));
 }

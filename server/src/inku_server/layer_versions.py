@@ -556,4 +556,5 @@ DDL_ENGINE_VERSION = "86"
 # 37: Numeric positions clip at the paper edge. Angles are written in degrees.
 # 38: Numeric dimensions and rotation, quoted positions and mirrored relations.
 # 39: The width of a crescent determines its height.
-DDL_VERSION = "39"
+# 40: A group accepts one leading range and a numeric size before each member.
+DDL_VERSION = "40"

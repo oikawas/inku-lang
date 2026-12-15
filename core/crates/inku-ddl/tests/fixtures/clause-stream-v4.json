@@ -5,76 +5,23 @@
     {
       "id": "ja-all-atom-kinds",
       "language": "ja",
-      "source": "円 を 八つ 沿う 未知。水平 たくさん\n紙",
-      "expected_clauses": [
-        {
-          "start_byte": 0,
-          "end_byte": 28,
-          "atoms": [
-            {"kind": "core:primitive", "surface": "円", "start_byte": 0, "end_byte": 3},
-            {"kind": "function_word", "surface": "を", "start_byte": 4, "end_byte": 7},
-            {"kind": "exact_number:8", "surface": "八つ", "start_byte": 8, "end_byte": 14},
-            {"kind": "relation:along:short:none", "surface": "沿う", "start_byte": 15, "end_byte": 21},
-            {"kind": "diagnostic:unknown:false", "surface": "未知", "start_byte": 22, "end_byte": 28}
-          ]
-        },
-        {
-          "start_byte": 31,
-          "end_byte": 50,
-          "atoms": [
-            {"kind": "remaining:angle", "surface": "水平", "start_byte": 31, "end_byte": 37},
-            {"kind": "diagnostic:hole:true", "surface": "たくさん", "start_byte": 38, "end_byte": 50}
-          ]
-        },
-        {
-          "start_byte": 51,
-          "end_byte": 54,
-          "atoms": [
-            {"kind": "core:ground", "surface": "紙", "start_byte": 51, "end_byte": 54}
-          ]
-        }
-      ],
-      "expected_separators": [
-        {"kind": "sentence_end", "surface": "。", "start_byte": 28, "end_byte": 31},
-        {"kind": "line_break", "surface": "\n", "start_byte": 50, "end_byte": 51}
-      ],
+      "source": "円 を 八つ 置く 未知。前の形と鏡写し たくさん\n紙",
+      "expected_clauses": [{"atoms": [{"end_byte": 3, "kind": "core:primitive", "start_byte": 0, "surface": "円"}, {"end_byte": 7, "kind": "function_word", "start_byte": 4, "surface": "を"}, {"end_byte": 14, "kind": "exact_number:8", "start_byte": 8, "surface": "八つ"}, {"end_byte": 21, "kind": "remaining:motion", "start_byte": 15, "surface": "置く"}, {"end_byte": 28, "kind": "diagnostic:unknown:false", "start_byte": 22, "surface": "未知"}], "end_byte": 28, "start_byte": 0}, {"atoms": [{"end_byte": 52, "kind": "relation:mirrored:full_literal:previous_one", "start_byte": 31, "surface": "前の形と鏡写し"}, {"end_byte": 65, "kind": "diagnostic:hole:true", "start_byte": 53, "surface": "たくさん"}], "end_byte": 65, "start_byte": 31}, {"atoms": [{"end_byte": 69, "kind": "core:ground", "start_byte": 66, "surface": "紙"}], "end_byte": 69, "start_byte": 66}],
+      "expected_separators": [{"end_byte": 31, "kind": "sentence_end", "start_byte": 28, "surface": "。"}, {"end_byte": 66, "kind": "line_break", "start_byte": 65, "surface": "\n"}],
       "delivery_conservation_count": 7
     },
     {
       "id": "en-leading-trailing-mixed-line-endings",
       "language": "en",
       "source": "\ncircle, blue! horizontal? paper\r\n",
-      "expected_clauses": [
-        {
-          "start_byte": 1,
-          "end_byte": 13,
-          "atoms": [
-            {"kind": "core:primitive", "surface": "circle", "start_byte": 1, "end_byte": 7},
-            {"kind": "core:color", "surface": "blue", "start_byte": 9, "end_byte": 13}
-          ]
-        },
-        {
-          "start_byte": 14,
-          "end_byte": 25,
-          "atoms": [
-            {"kind": "remaining:angle", "surface": "horizontal", "start_byte": 15, "end_byte": 25}
-          ]
-        },
-        {
-          "start_byte": 26,
-          "end_byte": 32,
-          "atoms": [
-            {"kind": "core:ground", "surface": "paper", "start_byte": 27, "end_byte": 32}
-          ]
-        }
-      ],
+      "expected_clauses": [{"atoms": [{"end_byte": 7, "kind": "core:primitive", "start_byte": 1, "surface": "circle"}, {"end_byte": 13, "kind": "core:color", "start_byte": 9, "surface": "blue"}], "end_byte": 13, "start_byte": 1}, {"atoms": [{"end_byte": 25, "kind": "diagnostic:unknown:false", "start_byte": 15, "surface": "horizontal"}], "end_byte": 25, "start_byte": 14}, {"atoms": [{"end_byte": 32, "kind": "core:ground", "start_byte": 27, "surface": "paper"}], "end_byte": 32, "start_byte": 26}],
       "expected_separators": [
         {"kind": "line_break", "surface": "\n", "start_byte": 0, "end_byte": 1},
         {"kind": "sentence_end", "surface": "!", "start_byte": 13, "end_byte": 14},
         {"kind": "sentence_end", "surface": "?", "start_byte": 25, "end_byte": 26},
         {"kind": "line_break", "surface": "\r\n", "start_byte": 32, "end_byte": 34}
       ],
-      "delivery_conservation_count": 4
+      "delivery_conservation_count": 3
     },
     {
       "id": "en-all-sentence-endings",
@@ -135,20 +82,7 @@
       "id": "ja-full-relation-literal",
       "language": "ja",
       "source": "前の弧に両端で触れる。",
-      "expected_clauses": [
-        {
-          "start_byte": 0,
-          "end_byte": 30,
-          "atoms": [
-            {
-              "kind": "relation:touching:full_literal:previous_one",
-              "surface": "前の弧に両端で触れる",
-              "start_byte": 0,
-              "end_byte": 30
-            }
-          ]
-        }
-      ],
+      "expected_clauses": [{"atoms": [{"end_byte": 6, "kind": "diagnostic:unknown:false", "start_byte": 0, "surface": "前の"}, {"end_byte": 9, "kind": "core:primitive", "start_byte": 6, "surface": "弧"}, {"end_byte": 12, "kind": "function_word", "start_byte": 9, "surface": "に"}, {"end_byte": 30, "kind": "diagnostic:unknown:false", "start_byte": 12, "surface": "両端で触れる"}], "end_byte": 30, "start_byte": 0}],
       "expected_separators": [
         {
           "kind": "sentence_end",
@@ -157,26 +91,13 @@
           "end_byte": 33
         }
       ],
-      "delivery_conservation_count": 1
+      "delivery_conservation_count": 2
     },
     {
       "id": "en-full-relation-literal-case",
       "language": "en",
       "source": "TOUCHING THE PREVIOUS ARC AT BOTH ENDS.",
-      "expected_clauses": [
-        {
-          "start_byte": 0,
-          "end_byte": 38,
-          "atoms": [
-            {
-              "kind": "relation:touching:full_literal:previous_one",
-              "surface": "TOUCHING THE PREVIOUS ARC AT BOTH ENDS",
-              "start_byte": 0,
-              "end_byte": 38
-            }
-          ]
-        }
-      ],
+      "expected_clauses": [{"atoms": [{"end_byte": 8, "kind": "diagnostic:unknown:false", "start_byte": 0, "surface": "TOUCHING"}, {"end_byte": 12, "kind": "function_word", "start_byte": 9, "surface": "THE"}, {"end_byte": 21, "kind": "diagnostic:unknown:false", "start_byte": 13, "surface": "PREVIOUS"}, {"end_byte": 25, "kind": "core:primitive", "start_byte": 22, "surface": "ARC"}, {"end_byte": 28, "kind": "function_word", "start_byte": 26, "surface": "AT"}, {"end_byte": 33, "kind": "diagnostic:unknown:false", "start_byte": 29, "surface": "BOTH"}, {"end_byte": 38, "kind": "diagnostic:unknown:false", "start_byte": 34, "surface": "ENDS"}], "end_byte": 38, "start_byte": 0}],
       "expected_separators": [
         {
           "kind": "sentence_end",
@@ -185,7 +106,7 @@
           "end_byte": 39
         }
       ],
-      "delivery_conservation_count": 1
+      "delivery_conservation_count": 3
     },
     {
       "id": "ja-core-thinness-atom",
@@ -210,18 +131,9 @@
       "id": "ja-core-relative-scale-small-atom",
       "language": "ja",
       "source": "小さな円",
-      "expected_clauses": [
-        {
-          "start_byte": 0,
-          "end_byte": 12,
-          "atoms": [
-            {"kind": "core_modifier:relative_scale:small", "surface": "小さな", "start_byte": 0, "end_byte": 9},
-            {"kind": "core:primitive", "surface": "円", "start_byte": 9, "end_byte": 12}
-          ]
-        }
-      ],
+      "expected_clauses": [{"atoms": [{"end_byte": 9, "kind": "diagnostic:unknown:false", "start_byte": 0, "surface": "小さな"}, {"end_byte": 12, "kind": "core:primitive", "start_byte": 9, "surface": "円"}], "end_byte": 12, "start_byte": 0}],
       "expected_separators": [],
-      "delivery_conservation_count": 2
+      "delivery_conservation_count": 1
     }
   ]
 }

@@ -84,10 +84,10 @@ fn relation_body(kind: &str, numeric: bool, constrained: bool, count: u32) -> Ma
 }
 
 #[test]
-fn checked_relation_delivery_preserves_direct_macro_score_and_symbolic_meaning() {
+fn checked_relation_delivery_preserves_macro_score_and_symbolic_meaning() {
     use inku_score::{ConnectedPositionAuthority, RelationType, TouchingConstraints};
     // Each case exercises a distinct consumer rule, without a position/count matrix.
-    for (kind, phrase, numeric, constrained, expected) in [
+    for (kind, _phrase, numeric, constrained, expected) in [
         (
             "connected",
             "connected to the previous shape",
@@ -117,48 +117,16 @@ fn checked_relation_delivery_preserves_direct_macro_score_and_symbolic_meaning()
             RelationType::Cutting,
         ),
     ] {
-        let shape = if constrained {
-            "vertical line of length 0.2"
-        } else {
-            "line"
-        };
-        let (first_position, second_position) = if numeric {
-            (
-                "horizontal 0.2, vertical 0.3",
-                "horizontal 0.7, vertical 0.7",
-            )
-        } else {
-            ("top", "top")
-        };
-        let source = |count| {
-            format!(
-                "place one red line at {first_position}. place {count} blue {shape} at {second_position} {phrase}."
-            )
-        };
         let single_body = relation_body(kind, numeric, constrained, 1);
-        let direct_stage = stage(&source(1), &single_body);
         let macro_stage = stage("｛Pair｝", &single_body);
-        let direct =
-            lower_verified_stage15_score(direct_stage.verified_effective_view(), context());
         let generated =
             lower_verified_stage15_score(macro_stage.verified_effective_view(), context());
-        assert!(
-            direct.diagnostics().is_empty(),
-            "{kind}: {:?}",
-            direct.diagnostics()
-        );
         assert!(
             generated.diagnostics().is_empty(),
             "{kind}: {:?}",
             generated.diagnostics()
         );
-        let a = &direct.score().unwrap().instructions[1];
-        let b = &generated.score().unwrap().instructions[1];
-        assert_eq!(a.relation, b.relation, "{kind}");
-        assert_eq!(a.rotation, b.rotation);
-        if numeric {
-            assert_eq!((a.from_, a.to), (b.from_, b.to));
-        }
+        let a = &generated.score().unwrap().instructions[1];
         let relation = a.relation.as_ref().unwrap();
         assert_eq!(relation.kind, expected);
         assert_eq!(relation.target_instruction_index, Some(0));
@@ -180,15 +148,9 @@ fn checked_relation_delivery_preserves_direct_macro_score_and_symbolic_meaning()
             );
         }
         let repeated_body = relation_body(kind, numeric, constrained, 2);
-        let repeated_direct = stage(&source(2), &repeated_body);
         let repeated_macro = stage("｛Pair｝", &repeated_body);
         let mut plans = Vec::new();
-        for transformed in [
-            &direct_stage,
-            &macro_stage,
-            &repeated_direct,
-            &repeated_macro,
-        ] {
+        for transformed in [&macro_stage, &repeated_macro] {
             let plan = plan_verified_stage15(transformed.verified_effective_view(), context());
             assert!(
                 plan.diagnostics().is_empty(),
@@ -209,15 +171,10 @@ fn checked_relation_delivery_preserves_direct_macro_score_and_symbolic_meaning()
             plans.push(plan);
         }
         assert_eq!(plans[0].objects().unwrap()[1].count(), 1);
-        assert_eq!(plans[2].objects().unwrap()[1].count(), 2);
-        assert_eq!(plans[3].objects().unwrap()[1].count(), 2);
-        assert_eq!(
-            plans[2].objects().unwrap()[1].dimensions(),
-            plans[3].objects().unwrap()[1].dimensions()
-        );
+        assert_eq!(plans[1].objects().unwrap()[1].count(), 2);
         assert_eq!(
             plans[0].objects().unwrap()[1].dimensions(),
-            plans[2].objects().unwrap()[1].dimensions()
+            plans[1].objects().unwrap()[1].dimensions()
         );
     }
     let mut omitted = emit("line", "blue", "0.5", 0);
@@ -226,10 +183,8 @@ fn checked_relation_delivery_preserves_direct_macro_score_and_symbolic_meaning()
     survivor["binding"] = json!("survivor");
     let body = definition(json!([emit("line", "red", "0.2", 1), omitted, survivor,
         {"op":"relation","kind":"connected","from":"missing","to":"survivor"}]));
-    for source in [
-        "｛Pair｝",
-        "place one red line at center. place 0 blue line at center. place 2 green line at center connected to the previous shape.",
-    ] {
+    {
+        let source = "｛Pair｝";
         let transformed = stage(source, &body);
         let plan = plan_verified_stage15(transformed.verified_effective_view(), context());
         let objects = plan.objects().unwrap();

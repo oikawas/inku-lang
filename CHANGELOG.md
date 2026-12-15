@@ -8,7 +8,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Saijiki v5 has 82 words (DDL 39, DDL engine 86, Render 110). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions. Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
+- Saijiki v5 has 82 words (DDL 40, DDL engine 86, Render 110). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
+- Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
+- For grouped, alternating or repeating shapes, a single leading placement phrase or numeric range applies to the entire group. Give each size before its shape. For example, `In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.`
 
 - Android records the DDL and DDL engine versions used to compile a work and shows them in generation info. Older works without these values show “—”. Diagnostics about shapes previously omitted at the edge of the paper are available in Japanese and English.
 

@@ -6,15 +6,7 @@
       "id": "ja-longest-source-and-hole",
       "language": "ja",
       "source": " 画用紙に破線を八つ、薄墨地で少し。\r\n",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "画用紙", "start_byte": 1, "end_byte": 10, "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "画用紙"},
-        {"kind": "function_word", "surface": "に", "start_byte": 10, "end_byte": 13},
-        {"kind": "saijiki_word", "surface": "破線", "start_byte": 13, "end_byte": 19, "asset_id": "inku.saijiki.v4", "category_key": "tsuranari", "canonical_surface_ja": "破線"},
-        {"kind": "function_word", "surface": "を", "start_byte": 19, "end_byte": 22},
-        {"kind": "exact_number", "surface": "八つ", "start_byte": 22, "end_byte": 28, "value": 8},
-        {"kind": "saijiki_word", "surface": "薄墨地", "start_byte": 31, "end_byte": 40, "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "薄墨地"},
-        {"kind": "function_word", "surface": "で", "start_byte": 40, "end_byte": 43}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "画用紙", "category_key": "ji", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 10, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 1, "surface": "画用紙", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 13, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 10, "surface": "に", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "破線", "category_key": "tsuranari", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 19, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 13, "surface": "破線", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 22, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 19, "surface": "を", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 28, "geometry_keyword": null, "kind": "exact_number", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 22, "surface": "八つ", "value": 8}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "薄墨地", "category_key": "ji", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 40, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 31, "surface": "薄墨地", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 43, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 40, "surface": "で", "value": null}],
       "expected_diagnostics": [
         {"kind": "hole", "surface": "少し", "start_byte": 43, "end_byte": 49, "recognized": true}
       ],
@@ -24,15 +16,7 @@
       "id": "en-case-longest-source-and-hole",
       "language": "en",
       "source": "\r\nDrawing Paper with DASHED and twelve, in ink wash ground; a few. ",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "Drawing Paper", "start_byte": 2, "end_byte": 15, "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "画用紙"},
-        {"kind": "function_word", "surface": "with", "start_byte": 16, "end_byte": 20},
-        {"kind": "saijiki_word", "surface": "DASHED", "start_byte": 21, "end_byte": 27, "asset_id": "inku.saijiki.v4", "category_key": "tsuranari", "canonical_surface_ja": "破線"},
-        {"kind": "function_word", "surface": "and", "start_byte": 28, "end_byte": 31},
-        {"kind": "exact_number", "surface": "twelve", "start_byte": 32, "end_byte": 38, "value": 12},
-        {"kind": "function_word", "surface": "in", "start_byte": 40, "end_byte": 42},
-        {"kind": "saijiki_word", "surface": "ink wash ground", "start_byte": 43, "end_byte": 58, "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "薄墨地"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "画用紙", "category_key": "ji", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 15, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 2, "surface": "Drawing Paper", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 20, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 16, "surface": "with", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "破線", "category_key": "tsuranari", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 27, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 21, "surface": "DASHED", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 31, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 28, "surface": "and", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 38, "geometry_keyword": null, "kind": "exact_number", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 32, "surface": "twelve", "value": 12}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 42, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 40, "surface": "in", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "薄墨地", "category_key": "ji", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 58, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 43, "surface": "ink wash ground", "value": null}],
       "expected_diagnostics": [
         {"kind": "hole", "surface": "a few", "start_byte": 60, "end_byte": 65, "recognized": true}
       ],
@@ -42,24 +26,17 @@
       "id": "ja-relation-longest",
       "language": "ja",
       "source": "紙に触れない",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "紙", "start_byte": 0, "end_byte": 3, "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "紙"},
-        {"kind": "function_word", "surface": "に", "start_byte": 3, "end_byte": 6},
-        {"kind": "saijiki_relation", "surface": "触れない", "start_byte": 6, "end_byte": 18, "asset_id": "inku.saijiki.v4", "relation_type": "not_touching", "canonical_relation_kind": "not_touching", "relation_form": "short", "previous_reference": null}
-      ],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 3
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "紙", "category_key": "ji", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 3, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "紙", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 3, "surface": "に", "value": null}],
+      "expected_diagnostics": [{"end_byte": 18, "kind": "unknown", "recognized": false, "start_byte": 6, "surface": "触れない"}],
+      "recognized_delivery_count": 2
     },
     {
       "id": "en-relation-longest",
       "language": "en",
       "source": "paper not touching",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "paper", "start_byte": 0, "end_byte": 5, "asset_id": "inku.saijiki.v4", "category_key": "ji", "canonical_surface_ja": "紙"},
-        {"kind": "saijiki_relation", "surface": "not touching", "start_byte": 6, "end_byte": 18, "asset_id": "inku.saijiki.v4", "relation_type": "not_touching", "canonical_relation_kind": "not_touching", "relation_form": "short", "previous_reference": null}
-      ],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 2
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "紙", "category_key": "ji", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 5, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "paper", "value": null}],
+      "expected_diagnostics": [{"end_byte": 9, "kind": "unknown", "recognized": false, "start_byte": 6, "surface": "not"}, {"end_byte": 18, "kind": "unknown", "recognized": false, "start_byte": 10, "surface": "touching"}],
+      "recognized_delivery_count": 1
     },
     {
       "id": "ja-exact-number-equivalence",
@@ -150,51 +127,23 @@
       "id": "ja-full-relation-literal",
       "language": "ja",
       "source": "前の弧に両端で触れる。",
-      "expected_tokens": [
-        {
-          "kind": "saijiki_relation",
-          "surface": "前の弧に両端で触れる",
-          "start_byte": 0,
-          "end_byte": 30,
-          "asset_id": "inku.saijiki.v4",
-          "relation_type": "touching",
-          "canonical_relation_kind": "touching",
-          "relation_form": "full_literal",
-          "previous_reference": "previous_one"
-        }
-      ],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 1
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "弧", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "弧", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 12, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "に", "value": null}],
+      "expected_diagnostics": [{"end_byte": 6, "kind": "unknown", "recognized": false, "start_byte": 0, "surface": "前の"}, {"end_byte": 30, "kind": "unknown", "recognized": false, "start_byte": 12, "surface": "両端で触れる"}],
+      "recognized_delivery_count": 2
     },
     {
       "id": "en-full-relation-literal-case",
       "language": "en",
       "source": "TOUCHING THE PREVIOUS ARC AT BOTH ENDS.",
-      "expected_tokens": [
-        {
-          "kind": "saijiki_relation",
-          "surface": "TOUCHING THE PREVIOUS ARC AT BOTH ENDS",
-          "start_byte": 0,
-          "end_byte": 38,
-          "asset_id": "inku.saijiki.v4",
-          "relation_type": "touching",
-          "canonical_relation_kind": "touching",
-          "relation_form": "full_literal",
-          "previous_reference": "previous_one"
-        }
-      ],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 1
+      "expected_tokens": [{"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 12, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "THE", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "弧", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 25, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 22, "surface": "ARC", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 28, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 26, "surface": "AT", "value": null}],
+      "expected_diagnostics": [{"end_byte": 8, "kind": "unknown", "recognized": false, "start_byte": 0, "surface": "TOUCHING"}, {"end_byte": 21, "kind": "unknown", "recognized": false, "start_byte": 13, "surface": "PREVIOUS"}, {"end_byte": 33, "kind": "unknown", "recognized": false, "start_byte": 29, "surface": "BOTH"}, {"end_byte": 38, "kind": "unknown", "recognized": false, "start_byte": 34, "surface": "ENDS"}],
+      "recognized_delivery_count": 3
     },
     {
       "id": "ja-unknown-resync-known-suffix",
       "language": "ja",
       "source": "未知円をひとつ。",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "円", "start_byte": 6, "end_byte": 9, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"},
-        {"kind": "function_word", "surface": "を", "start_byte": 9, "end_byte": 12},
-        {"kind": "exact_number", "surface": "ひとつ", "start_byte": 12, "end_byte": 21, "value": 1}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "円", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 12, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "を", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 21, "geometry_keyword": null, "kind": "exact_number", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 12, "surface": "ひとつ", "value": 1}],
       "expected_diagnostics": [
         {"kind": "unknown", "surface": "未知", "start_byte": 0, "end_byte": 6, "recognized": false}
       ],
@@ -265,12 +214,7 @@
       "id": "ja-core-thinness",
       "language": "ja",
       "source": "鉛筆の細い線",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "鉛筆", "start_byte": 0, "end_byte": 6, "asset_id": "inku.saijiki.v4", "category_key": "tezawari", "canonical_surface_ja": "鉛筆"},
-        {"kind": "function_word", "surface": "の", "start_byte": 6, "end_byte": 9},
-        {"kind": "core_modifier", "surface": "細い", "start_byte": 9, "end_byte": 15, "modifier_dimension": "thinness", "modifier_value": "fine"},
-        {"kind": "saijiki_word", "surface": "線", "start_byte": 15, "end_byte": 18, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "鉛筆", "category_key": "tezawari", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "鉛筆", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "の", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 15, "geometry_keyword": null, "kind": "core_modifier", "modifier_dimension": "thinness", "modifier_value": "fine", "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "細い", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "線", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 18, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 15, "surface": "線", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 4
     },
@@ -278,10 +222,7 @@
       "id": "en-core-thinness-case-insensitive",
       "language": "en",
       "source": "THIN line",
-      "expected_tokens": [
-        {"kind": "core_modifier", "surface": "THIN", "start_byte": 0, "end_byte": 4, "modifier_dimension": "thinness", "modifier_value": "fine"},
-        {"kind": "saijiki_word", "surface": "line", "start_byte": 5, "end_byte": 9, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線"}
-      ],
+      "expected_tokens": [{"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 4, "geometry_keyword": null, "kind": "core_modifier", "modifier_dimension": "thinness", "modifier_value": "fine", "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "THIN", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "線", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 5, "surface": "line", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 2
     },
@@ -289,10 +230,7 @@
       "id": "ja-color-i-inflection-known",
       "language": "ja",
       "source": "黒い円",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "黒い", "start_byte": 0, "end_byte": 6, "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "黒"},
-        {"kind": "saijiki_word", "surface": "円", "start_byte": 6, "end_byte": 9, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "黒", "category_key": "iro", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "黒い", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "円", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 2
     },
@@ -300,11 +238,7 @@
       "id": "ja-color-nominal-localized",
       "language": "ja",
       "source": "灰色の線",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "灰色", "start_byte": 0, "end_byte": 6, "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "灰"},
-        {"kind": "function_word", "surface": "の", "start_byte": 6, "end_byte": 9},
-        {"kind": "saijiki_word", "surface": "線", "start_byte": 9, "end_byte": 12, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "灰", "category_key": "iro", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "灰色", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "の", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "線", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 12, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "線", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 3
     },
@@ -312,14 +246,7 @@
       "id": "ja-number-counter",
       "language": "ja",
       "source": "一本の線 十二枚",
-      "expected_tokens": [
-        {"kind": "exact_number", "surface": "一", "start_byte": 0, "end_byte": 3, "value": 1},
-        {"kind": "function_word", "surface": "本", "start_byte": 3, "end_byte": 6},
-        {"kind": "function_word", "surface": "の", "start_byte": 6, "end_byte": 9},
-        {"kind": "saijiki_word", "surface": "線", "start_byte": 9, "end_byte": 12, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線"},
-        {"kind": "exact_number", "surface": "十二", "start_byte": 13, "end_byte": 19, "value": 12},
-        {"kind": "function_word", "surface": "枚", "start_byte": 19, "end_byte": 22}
-      ],
+      "expected_tokens": [{"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 3, "geometry_keyword": null, "kind": "exact_number", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "一", "value": 1}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 3, "surface": "本", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "の", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "線", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 12, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "線", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 19, "geometry_keyword": null, "kind": "exact_number", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 13, "surface": "十二", "value": 12}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 22, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 19, "surface": "枚", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 6
     },
@@ -327,11 +254,7 @@
       "id": "ja-particle-known-term",
       "language": "ja",
       "source": "円に線",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "円", "start_byte": 0, "end_byte": 3, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"},
-        {"kind": "function_word", "surface": "に", "start_byte": 3, "end_byte": 6},
-        {"kind": "saijiki_word", "surface": "線", "start_byte": 6, "end_byte": 9, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 3, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "円", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 3, "surface": "に", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "線", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "線", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 3
     },
@@ -339,10 +262,7 @@
       "id": "ja-particle-unknown-remainder",
       "language": "ja",
       "source": "円を未知",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "円", "start_byte": 0, "end_byte": 3, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"},
-        {"kind": "function_word", "surface": "を", "start_byte": 3, "end_byte": 6}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 3, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "円", "value": null}, {"asset_id": null, "canonical_relation_kind": null, "canonical_surface_ja": null, "category_key": null, "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "function_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 3, "surface": "を", "value": null}],
       "expected_diagnostics": [
         {"kind": "unknown", "surface": "未知", "start_byte": 6, "end_byte": 12, "recognized": false}
       ],
@@ -352,12 +272,7 @@
       "id": "ja-consecutive-known-terms",
       "language": "ja",
       "source": "黒い円赤い線",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "黒い", "start_byte": 0, "end_byte": 6, "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "黒"},
-        {"kind": "saijiki_word", "surface": "円", "start_byte": 6, "end_byte": 9, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"},
-        {"kind": "saijiki_word", "surface": "赤い", "start_byte": 9, "end_byte": 15, "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "赤"},
-        {"kind": "saijiki_word", "surface": "線", "start_byte": 15, "end_byte": 18, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "黒", "category_key": "iro", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "黒い", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "円", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "赤", "category_key": "iro", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 15, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "赤い", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "線", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 18, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 15, "surface": "線", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 4
     },
@@ -365,9 +280,7 @@
       "id": "ja-invalid-derived-suffix-counter",
       "language": "ja",
       "source": "緑い円 一羽",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "円", "start_byte": 6, "end_byte": 9, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 9, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "円", "value": null}],
       "expected_diagnostics": [
         {"kind": "unknown", "surface": "緑い", "start_byte": 0, "end_byte": 6, "recognized": false},
         {"kind": "unknown", "surface": "一羽", "start_byte": 10, "end_byte": 16, "recognized": false}
@@ -378,11 +291,7 @@
       "id": "ja-agglutinative-punctuation-newline",
       "language": "ja",
       "source": "赤い、\n青い線",
-      "expected_tokens": [
-        {"kind": "saijiki_word", "surface": "赤い", "start_byte": 0, "end_byte": 6, "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "赤"},
-        {"kind": "saijiki_word", "surface": "青い", "start_byte": 10, "end_byte": 16, "asset_id": "inku.saijiki.v4", "category_key": "iro", "canonical_surface_ja": "青"},
-        {"kind": "saijiki_word", "surface": "線", "start_byte": 16, "end_byte": 19, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "線"}
-      ],
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "赤", "category_key": "iro", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 6, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 0, "surface": "赤い", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "青", "category_key": "iro", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 16, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 10, "surface": "青い", "value": null}, {"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "線", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 19, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 16, "surface": "線", "value": null}],
       "expected_diagnostics": [],
       "recognized_delivery_count": 3
     },
@@ -390,23 +299,17 @@
       "id": "ja-core-relative-scale-small",
       "language": "ja",
       "source": "小さな円",
-      "expected_tokens": [
-        {"kind": "core_modifier", "surface": "小さな", "start_byte": 0, "end_byte": 9, "modifier_dimension": "relative_scale", "modifier_value": "small"},
-        {"kind": "saijiki_word", "surface": "円", "start_byte": 9, "end_byte": 12, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"}
-      ],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 2
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 12, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 9, "surface": "円", "value": null}],
+      "expected_diagnostics": [{"end_byte": 9, "kind": "unknown", "recognized": false, "start_byte": 0, "surface": "小さな"}],
+      "recognized_delivery_count": 1
     },
     {
       "id": "en-core-relative-scale-small-case-insensitive",
       "language": "en",
       "source": "SMALL circle",
-      "expected_tokens": [
-        {"kind": "core_modifier", "surface": "SMALL", "start_byte": 0, "end_byte": 5, "modifier_dimension": "relative_scale", "modifier_value": "small"},
-        {"kind": "saijiki_word", "surface": "circle", "start_byte": 6, "end_byte": 12, "asset_id": "inku.saijiki.v4", "category_key": "katachi", "canonical_surface_ja": "円"}
-      ],
-      "expected_diagnostics": [],
-      "recognized_delivery_count": 2
+      "expected_tokens": [{"asset_id": "inku.saijiki.v5", "canonical_relation_kind": null, "canonical_surface_ja": "円", "category_key": "katachi", "decimal_coefficient": null, "decimal_scale": null, "end_byte": 12, "geometry_keyword": null, "kind": "saijiki_word", "modifier_dimension": null, "modifier_value": null, "previous_reference": null, "relation_form": null, "relation_type": null, "start_byte": 6, "surface": "circle", "value": null}],
+      "expected_diagnostics": [{"end_byte": 5, "kind": "unknown", "recognized": false, "start_byte": 0, "surface": "SMALL"}],
+      "recognized_delivery_count": 1
     },
     {
       "id": "en-explicit-geometry-decimals",

@@ -353,7 +353,7 @@ pub(crate) fn instructions_with_macro_binding(
 }
 
 pub(crate) fn fill_phrase_ranges(
-    language: crate::ResolvedInstructionLanguage,
+    document: &NormalizedDdlDocument,
     clause: &crate::ClauseSegment,
     action_span: SourceSpan,
 ) -> Option<(SourceSpan, SourceSpan, Vec<usize>)> {
@@ -369,7 +369,7 @@ pub(crate) fn fill_phrase_ranges(
             })
             .collect::<Vec<_>>()
     };
-    let ranges = match language {
+    let ranges = match document.language() {
         crate::ResolvedInstructionLanguage::Ja => {
             let object = marker(MarkerId::JaWo);
             let material = marker(MarkerId::JaDe);
@@ -411,7 +411,26 @@ pub(crate) fn fill_phrase_ranges(
             let [with] = with.as_slice() else {
                 return None;
             };
-            if clause.atoms.first().map(ClauseAtom::span) != Some(action_span)
+            let prefix = &clause.atoms[..clause
+                .atoms
+                .iter()
+                .position(|atom| atom.span() == action_span)?];
+            let leading_range = crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5
+                && matches!(
+                    prefix.last(),
+                    Some(ClauseAtom::FunctionWord {
+                        geometry_keyword: Some(crate::geometry::GeometryKeyword::NumericRange),
+                        ..
+                    })
+                )
+                && (prefix.len() == 1
+                    || (prefix.len() == 2
+                        && ["at", "in", "on"].iter().any(|word| {
+                            let span = prefix[0].span();
+                            document.source()[span.start_byte..span.end_byte]
+                                .eq_ignore_ascii_case(word)
+                        })));
+            if (!prefix.is_empty() && !leading_range)
                 || action_span.end_byte > clause.atoms[*with].span().start_byte
             {
                 return None;
@@ -464,7 +483,7 @@ fn associate_fill_targets(
             continue;
         }
         let Some((target_range, motif_range, marker_indices)) =
-            fill_phrase_ranges(document.language(), clause, action.provenance.source.span)
+            fill_phrase_ranges(document, clause, action.provenance.source.span)
         else {
             continue;
         };
@@ -1596,6 +1615,25 @@ fn semantic_entity_owned_spans(entity: &SemanticEntity) -> BTreeSet<(usize, usiz
         .iter()
         .chain(&entity.additional_explicit_geometries)
     {
+        if crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5 {
+            use crate::SemanticExplicitGeometry::*;
+            let mut add = |v: &crate::SemanticGeometryValue| {
+                for span in [v.keyword_provenance.span, v.decimal.provenance.span] {
+                    spans.insert((span.start_byte, span.end_byte));
+                }
+            };
+            match geometry {
+                Radius(v) | Diameter(v) | Side(v) | Length(v) | CrescentWidth(v) => add(v),
+                WidthHeight { width, height } => {
+                    add(width);
+                    add(height);
+                }
+                ChordSagitta { chord, sagitta } => {
+                    add(chord);
+                    add(sagitta);
+                }
+            }
+        }
         let span = geometry.source().span;
         spans.insert((span.start_byte, span.end_byte));
     }
@@ -1821,8 +1859,20 @@ fn group_layout(
         .end_byte
         .max(action.provenance.source.span.end_byte)
         .max(position.map_or(0, |term| term.provenance.source.span.end_byte));
-    association.clause_stream.clauses[clause_index]
-        .atoms
+    // With a leading range the English layout word can immediately
+    // follow the last member. Never search past the next atom.
+    let atoms = &association.clause_stream.clauses[clause_index].atoms;
+    let end_byte = if first.numeric_range.is_some()
+        && action.provenance.source.span.end_byte <= first.head.source().span.start_byte
+    {
+        atoms
+            .iter()
+            .find(|atom| atom.span().start_byte >= end_byte)
+            .map_or(end_byte, |atom| atom.span().end_byte)
+    } else {
+        end_byte
+    };
+    atoms
         .iter()
         .filter_map(|atom| match atom {
             ClauseAtom::FunctionWord { surface, span, .. }
@@ -2565,6 +2615,9 @@ fn japanese_group_segment_is_clear(
         .head
         .source()
         .clause_index;
+    let leading = association.ast.entities[group.member_instruction_indices[0]]
+        .numeric_range
+        .as_ref();
     let owned_spans = group
         .member_instruction_indices
         .iter()
@@ -2595,7 +2648,16 @@ fn japanese_group_segment_is_clear(
         .filter(|atom| start_byte <= atom.span().start_byte && atom.span().end_byte <= end_byte)
         .all(|atom| {
             let key = (atom.span().start_byte, atom.span().end_byte);
-            owned_spans.contains(&key)
+            leading.is_some_and(|r| {
+                r.source().span == atom.span()
+                    || (matches!(
+                        atom,
+                        ClauseAtom::GrammarMarker {
+                            marker_id: MarkerId::JaNi,
+                            ..
+                        }
+                    ) && r.source().span.end_byte == atom.span().start_byte)
+            }) || owned_spans.contains(&key)
                 || marker_spans.contains(&key)
                 || japanese_owned_genitive_bridge(
                     association,

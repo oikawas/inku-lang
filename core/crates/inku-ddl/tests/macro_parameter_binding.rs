@@ -325,7 +325,7 @@ fn unique_complete_assignments_bind_typed_same_clause_facts_without_changing_i58
                 ..
             } = &actual.value
             {
-                assert_eq!(source_asset_id, "inku.saijiki.v4", "{}", case.id);
+                assert_eq!(source_asset_id, "inku.saijiki.v5", "{}", case.id);
                 assert!(!canonical_surface_ja.is_empty(), "{}", case.id);
             }
         }
@@ -447,7 +447,7 @@ fn core_thinness_is_not_promoted_to_a_macro_semantic_fact() {
     );
 
     let document = NormalizedDdlDocument::new(
-        "｛ThinParam｝ small circle",
+        "｛ThinParam｝ thin circle",
         ResolvedInstructionLanguage::En,
         vec![lock],
     )
@@ -467,13 +467,13 @@ fn core_thinness_is_not_promoted_to_a_macro_semantic_fact() {
         .clauses
         .iter()
         .flat_map(|clause| &clause.atoms)
-        .any(|atom| matches!(atom, ClauseAtom::CoreModifier(modifier) if modifier.identity.dimension.as_str() == "relative_scale")));
+        .any(|atom| matches!(atom, ClauseAtom::CoreModifier(modifier) if modifier.identity.dimension.as_str() == "thinness")));
 }
 
 #[test]
 fn declared_core_binding_requires_a_unique_complete_assignment() {
     let definition = MacroDefinition::from_json(
-        r#"{"schema":"inku.macro-definition.v1","namespace":"Core","heading":"Mark","version":"1.0.0","parameters":{"width":{"type":"semantic_ref","category":"thinness"},"scale":{"type":"semantic_ref","category":"relative_scale"}},"components":{},"body":[]}"#,
+        r#"{"schema":"inku.macro-definition.v1","namespace":"Core","heading":"Mark","version":"1.0.0","parameters":{"width":{"type":"semantic_ref","category":"thinness"},"scale":{"type":"semantic_ref","category":"color"}},"components":{},"body":[]}"#,
     ).unwrap();
     let identity = definition.identity().unwrap();
     let lock = MacroLock::new(
@@ -488,19 +488,19 @@ fn declared_core_binding_requires_a_unique_complete_assignment() {
             MacroParameterBindingDiagnosticKind::MissingCompatibleFact,
         ),
         (
-            "thin small circle ｛Mark｝",
+            "thin red circle ｛Mark｝",
             MacroParameterBindingDiagnosticKind::MissingCompatibleFact,
         ),
         (
-            "thin very thin small ｛Mark｝",
+            "thin very thin red ｛Mark｝",
             MacroParameterBindingDiagnosticKind::AmbiguousCompleteAssignment,
         ),
         (
-            "thin small large ｛Mark｝",
+            "thin red blue ｛Mark｝",
             MacroParameterBindingDiagnosticKind::AmbiguousCompleteAssignment,
         ),
         (
-            "thin small ｛Mark｝ ｛Mark｝",
+            "thin red ｛Mark｝ ｛Mark｝",
             MacroParameterBindingDiagnosticKind::SharedFact,
         ),
     ] {
@@ -519,42 +519,6 @@ fn declared_core_binding_requires_a_unique_complete_assignment() {
         );
         assert!(!result.diagnostics.is_empty(), "{source}");
     }
-}
-
-#[test]
-fn lexical_place_facts_bind_as_one_canonical_value_without_losing_source() {
-    let definition = MacroDefinition::from_json(
-        r#"{"schema":"inku.macro-definition.v1","namespace":"Bind","heading":"Place","version":"1.0.0","parameters":{"where":{"type":"semantic_ref","category":"place"}},"components":{},"body":[]}"#,
-    )
-    .unwrap();
-
-    // The v1 alias `middle` bound the same value; v2 does not read it (SPEC §3.3).
-    let source_surface = "center";
-    let identity = definition.identity().unwrap();
-    let lock = MacroLock::new(
-        identity.qualified_name(),
-        identity.version(),
-        format!("sha256:{}", identity.full_digest_hex()),
-    )
-    .unwrap();
-    let source = format!("｛Place｝ {source_surface}");
-    let document =
-        NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, vec![lock]).unwrap();
-    let result = bind_macro_parameters(&document, std::slice::from_ref(&definition)).unwrap();
-
-    assert!(result.diagnostics.is_empty(), "{source_surface}");
-    let parameter = &result.complete[0].parameters[0];
-    assert_eq!(parameter.source_surface, source_surface);
-    let BoundMacroParameterValue::SemanticRef {
-        category,
-        canonical_id,
-        ..
-    } = &parameter.value
-    else {
-        panic!("{source_surface}: expected semantic Place binding");
-    };
-    assert_eq!(category, "place");
-    assert_eq!(canonical_id, "center");
 }
 
 #[test]
@@ -584,7 +548,7 @@ fn schema_fixture_and_required_boundary_coverage_are_stable() {
         "en-whitespace",
         "integer",
         "integer-to-number",
-        "all-twelve-semantic-categories",
+        "all-nine-semantic-categories",
         "unique-multiple-parameters",
         "two-invocations-disjoint-facts",
         "unrelated-fact-preserved",

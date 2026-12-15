@@ -72,60 +72,13 @@ fn explicit_polygon_sides_and_named_polygon_share_regular_meaning() {
 }
 
 #[test]
-fn layout_direction_continuation_has_same_meaning_and_distinct_source() {
-    for (language, inline, continuation) in [
-        (
-            ResolvedInstructionLanguage::Ja,
-            "中心に、横線を縦に三本並べる。",
-            "中心に、横線を三本並べる。線は縦に。",
-        ),
-        (
-            ResolvedInstructionLanguage::En,
-            "arrange three horizontal lines vertically at center.",
-            "arrange three horizontal lines at center. the line vertically.",
-        ),
-    ] {
-        let build = |source| {
-            associate_semantic_document(
-                &NormalizedDdlDocument::new(source, language, vec![]).unwrap(),
-            )
-            .unwrap()
-        };
-        let left = build(inline);
-        let right = build(continuation);
-        assert!(
-            right.ast.complete,
-            "{continuation}: {:?} {:?}",
-            right.issues, right.continuation_issues
-        );
-        assert_eq!(left.canonical_bytes, right.canonical_bytes);
-        assert_ne!(
-            left.ast.instructions[0]
-                .layout_direction
-                .as_ref()
-                .unwrap()
-                .provenance
-                .source
-                .span,
-            right.ast.instructions[0]
-                .layout_direction
-                .as_ref()
-                .unwrap()
-                .provenance
-                .source
-                .span
-        );
-    }
-}
-
-#[test]
 fn coordinated_head_group_and_predicate_reach_document_canonical_once() {
     let mut canonical = Vec::new();
     for (language, source) in [
-        (ResolvedInstructionLanguage::Ja, "円と線を中心に置く。"),
+        (ResolvedInstructionLanguage::Ja, "円と線を置く。"),
         (
             ResolvedInstructionLanguage::En,
-            "place a circle and a line at the center.",
+            "place a circle and a line.",
         ),
     ] {
         let document = NormalizedDdlDocument::new(source, language, Vec::new()).unwrap();
@@ -148,16 +101,12 @@ fn coordinated_head_group_and_predicate_reach_document_canonical_once() {
             Some("place"),
             "{source}"
         );
-        assert_eq!(
-            edge.position.as_ref().map(|term| term.identity.id.as_str()),
-            Some("center"),
-            "{source}"
-        );
+        assert!(edge.position.is_none());
         canonical.push(result.canonical_bytes.expect("complete group document"));
     }
     assert_eq!(canonical[0], canonical[1]);
 
-    let source = "circle. the circle red. place a line and a square at the center.";
+    let source = "circle. the circle red. place a line and a square.";
     let document =
         NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new()).unwrap();
     let remapped = associate_semantic_document(&document).unwrap();
@@ -176,7 +125,7 @@ fn coordinated_head_group_and_predicate_reach_document_canonical_once() {
             .all(|index| *index < remapped.ast.instructions.len())
     );
 
-    let modified_source = "place a red circle and a thin line at the center.";
+    let modified_source = "place a red circle and a thin line.";
     let modified_document =
         NormalizedDdlDocument::new(modified_source, ResolvedInstructionLanguage::En, Vec::new())
             .unwrap();
@@ -467,12 +416,7 @@ fn indefinite_articles_keep_single_introductions_and_ja_meaning_parity() {
     for (en, ja, expected_head, expected_position) in [
         ("place a circle.", "円を置く。", "circle", None),
         ("place an ellipse.", "楕円を置く。", "ellipse", None),
-        (
-            "place a circle at the center.",
-            "円を中心に置く。",
-            "circle",
-            Some("center"),
-        ),
+        ("place a circle.", "円を置く。", "circle", None),
     ] {
         let results = [
             (ResolvedInstructionLanguage::En, en),
@@ -962,7 +906,7 @@ fn marked_subject_predicate_continues_the_unique_prior_entity() {
 
 #[test]
 fn inline_and_continuation_forms_share_primitive_canonical_meaning() {
-    let sources = ["赤い円を中心に置く。", "円を中心に置く。円は赤い。"];
+    let sources = ["赤い円を置く。", "円を置く。円は赤い。"];
     let results = sources.map(|source| {
         let document =
             NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new())
@@ -986,7 +930,7 @@ fn inline_and_continuation_forms_share_primitive_canonical_meaning() {
                 .position
                 .as_ref()
                 .map(|term| term.identity.id.as_str()),
-            Some("center")
+            None
         );
     }
 
@@ -1119,8 +1063,8 @@ fn leading_marked_predicate_is_missing_target_but_head_only_remains_independent(
 #[test]
 fn continuation_preserves_original_fields_and_accepts_reordered_predicate_atoms() {
     let sources = [
-        "place one thin pencil line at center. the line swaying narrowly.",
-        "place one thin pencil line at center. the line narrowly swaying.",
+        "place one thin pencil line. the line swaying narrowly.",
+        "place one thin pencil line. the line narrowly swaying.",
     ];
     let results = sources.map(|source| {
         let document =
@@ -1163,13 +1107,7 @@ fn continuation_preserves_original_fields_and_accepts_reordered_predicate_atoms(
                 .map(|term| term.identity.id.as_str()),
             Some("place")
         );
-        assert_eq!(
-            instruction
-                .position
-                .as_ref()
-                .map(|term| term.identity.id.as_str()),
-            Some("center")
-        );
+        assert!(instruction.position.is_none());
     }
     assert_eq!(results[0].canonical_bytes, results[1].canonical_bytes);
 }
@@ -1177,7 +1115,7 @@ fn continuation_preserves_original_fields_and_accepts_reordered_predicate_atoms(
 #[test]
 fn continuation_delivers_each_bounded_predicate_dimension_and_action_once() {
     let document = NormalizedDdlDocument::new(
-        "line. the flat dense tall thin small line place.",
+        "line. the flat dense thin line place.",
         ResolvedInstructionLanguage::En,
         Vec::new(),
     )
@@ -1227,15 +1165,7 @@ fn continuation_delivers_each_bounded_predicate_dimension_and_action_once() {
             .map(|term| term.identity.id.as_str()),
         Some("dense")
     );
-    assert_eq!(
-        instruction
-            .entity
-            .proportion
-            .aspect
-            .as_ref()
-            .map(|term| term.identity.id.as_str()),
-        Some("tall")
-    );
+
     assert_eq!(
         instruction
             .entity
@@ -1244,14 +1174,7 @@ fn continuation_delivers_each_bounded_predicate_dimension_and_action_once() {
             .map(|value| value.value.as_str()),
         Some("fine")
     );
-    assert_eq!(
-        instruction
-            .entity
-            .relative_scale
-            .as_ref()
-            .map(|value| value.value.as_str()),
-        Some("small")
-    );
+
     assert_eq!(
         instruction
             .action
@@ -1468,12 +1391,12 @@ fn document_retains_ground_and_owned_relation_edge_without_reparse() {
     let relation = asset
         .relations
         .iter()
-        .find(|relation| relation.relation_type == "along")
-        .expect("accepted along relation");
+        .find(|relation| relation.relation_type == "mirrored")
+        .expect("accepted mirrored relation");
     let literal = relation
         .literals_en
         .first()
-        .expect("accepted along EN literal");
+        .expect("accepted mirrored EN literal");
     let source = format!(
         "{ground}. {}. {} {literal}.",
         english_shape("line"),
@@ -1500,7 +1423,7 @@ fn document_retains_ground_and_owned_relation_edge_without_reparse() {
         .relation
         .as_ref()
         .expect("current instruction retains relation");
-    assert_eq!(relation.kind.as_str(), "along");
+    assert_eq!(relation.kind.as_str(), "mirrored");
     assert_eq!(relation.reference.as_str(), "previous_one");
     assert_eq!(relation.provenance.surface, *literal);
 
@@ -1512,7 +1435,7 @@ fn document_retains_ground_and_owned_relation_edge_without_reparse() {
     )
     .expect("document canonical JSON");
     assert_eq!(canonical["schema"], "inku.semantic-document.v21");
-    assert_eq!(canonical["instructions"][1]["relation"]["kind"], "along");
+    assert_eq!(canonical["instructions"][1]["relation"]["kind"], "mirrored");
     assert_eq!(
         canonical["instructions"][1]["relation"]["reference"],
         "previous_one"
@@ -1647,28 +1570,6 @@ fn core_thinness_reaches_the_document_root_without_reparse_or_default() {
 }
 
 #[test]
-fn core_relative_scale_reaches_the_document_root_without_reparse_or_default() {
-    let document = NormalizedDdlDocument::new(
-        "small circle paper",
-        ResolvedInstructionLanguage::En,
-        Vec::new(),
-    )
-    .unwrap();
-    let result = associate_semantic_document(&document).unwrap();
-    assert!(result.issues.is_empty());
-    let relative_scale = result.ast.instructions[0]
-        .entity
-        .relative_scale
-        .as_ref()
-        .expect("document retains nested explicit relative scale");
-    assert_eq!(relative_scale.value.as_str(), "small");
-    assert_eq!(relative_scale.provenance.surface, "small");
-    assert!(result.ast.instructions[0].entity.thinness.is_none());
-    let canonical = std::str::from_utf8(result.canonical_bytes.as_deref().unwrap()).unwrap();
-    assert!(canonical.contains("\"relative_scale\":\"small\""));
-}
-
-#[test]
 fn macro_parameter_ground_is_not_redelivered_but_unbound_ground_reaches_document_owner() {
     let ground_surface = saijiki_asset()
         .categories
@@ -1757,13 +1658,12 @@ fn declared_core_values_keep_exact_non_asset_owner_and_ordinary_modifiers() {
     let definition = document_macro_definition(
         "Core",
         serde_json::json!({
-            "width":{"type":"semantic_ref","category":"thinness"},
-            "scale":{"type":"semantic_ref","category":"relative_scale"}
+            "width":{"type":"semantic_ref","category":"thinness"}
         }),
     );
     for source in [
-        "thin small ｛Core｝! very thin large circle.",
-        "small ｛Core｝ thin. very thin large circle.",
+        "thin ｛Core｝! very thin circle.",
+        "｛Core｝ thin. very thin circle.",
     ] {
         let document = document_macro_document(source, std::slice::from_ref(&definition));
         let binding = bind_macro_parameters(&document, std::slice::from_ref(&definition)).unwrap();
@@ -1808,10 +1708,6 @@ fn declared_core_values_keep_exact_non_asset_owner_and_ordinary_modifiers() {
         assert_eq!(
             ordinary.thinness.as_ref().unwrap().value,
             inku_ddl::CoreModifierValue::ExtraFine
-        );
-        assert_eq!(
-            ordinary.relative_scale.as_ref().unwrap().value,
-            inku_ddl::CoreModifierValue::Large
         );
     }
 }

@@ -129,7 +129,7 @@ fn assert_on_canvas(centers: &[Point]) {
 fn a_row_at_a_corner_moves_to_the_canvas_center_along_itself() {
     let square = CanvasSize::new(1000.0, 1000.0);
     let row = ja(
-        "右上（横2/3〜1、縦0〜1/3）に、黒い円を5個横に並べる。",
+        "右上（横2/3〜1、縦0〜1/3）に、黒い円を5個並べる。",
         "square",
     );
     let instruction = &row.instructions[0];
@@ -147,7 +147,7 @@ fn a_row_at_a_corner_moves_to_the_canvas_center_along_itself() {
     }
 
     let column = ja(
-        "左下（横0〜1/3、縦2/3〜1）に、黒い円を4個縦に並べる。",
+        "左下（横0〜1/3、縦1/2〜1）に、黒い円を4個並べる。",
         "square",
     );
     let instruction = &column.instructions[0];
@@ -162,7 +162,7 @@ fn a_row_at_a_corner_moves_to_the_canvas_center_along_itself() {
 
     // The English sentence draws the same row.
     let english = score(
-        "line up five black circles horizontally at the top right (horizontal 2/3 to 1, vertical 0 to 1/3).",
+        "line up five black circles at the top right (horizontal 2/3 to 1, vertical 0 to 1/3).",
         ResolvedInstructionLanguage::En,
         "square",
         240,
@@ -173,10 +173,7 @@ fn a_row_at_a_corner_moves_to_the_canvas_center_along_itself() {
     );
 
     // On a wide canvas the row still spans the canvas width in equal cells.
-    let wide = ja(
-        "右上（横2/3〜1、縦0〜1/3）に、黒い円を5個横に並べる。",
-        "wide",
-    );
+    let wide = ja("右上（横2/3〜1、縦0〜1/3）に、黒い円を5個並べる。", "wide");
     let instruction = &wide.instructions[0];
     close(anchor_point(instruction)[0], 0.5);
     let ResolvedPlacementRecipe::HorizontalLine { cell_width } = resolved(instruction).recipe
@@ -193,33 +190,27 @@ fn a_row_at_a_corner_moves_to_the_canvas_center_along_itself() {
 #[test]
 fn a_diagonal_row_runs_its_chord_and_shortens_its_step() {
     let square = CanvasSize::new(1000.0, 1000.0);
-    // Falling through the top-right cell's center, the chord runs from
-    // (2/3, 0) to (1, 1/3): the center stays and the step is a third over 4.
     let falling = ja(
-        "右上（横2/3〜1、縦0〜1/3）に、黒い円を4個右下がりに並べる。",
+        "横0.7、縦0.05から横1、縦0.35まで、黒い円を4個並べる。",
         "square",
     );
     let instruction = &falling.instructions[0];
     let [x, y] = anchor_point(instruction);
-    close(x, 5.0 / 6.0);
-    close(y, 1.0 / 6.0);
-    let arrangement = resolved(instruction);
-    close(arrangement.domain.x, 1.0 / 3.0);
-    close(arrangement.domain.y, 1.0 / 3.0);
-    let ResolvedPlacementRecipe::DiagonalLine { step } = arrangement.recipe else {
+    close(x, 0.85);
+    close(y, 0.2);
+    let ResolvedPlacementRecipe::DiagonalLine { step } = resolved(instruction).recipe else {
         panic!()
     };
-    close(step.x, 1.0 / 12.0);
-    close(step.y, 1.0 / 12.0);
+    close(step.x, 0.1);
+    close(step.y, 0.1);
     let centers = performed_centers(&falling, square, 240);
     for (index, center) in centers.iter().enumerate() {
-        close(center.x, 2.0 / 3.0 + (index as f64 + 0.5) / 12.0);
-        close(center.y, (index as f64 + 0.5) / 12.0);
+        close(center.x, 0.7 + index as f64 * 0.1);
+        close(center.y, 0.05 + index as f64 * 0.1);
     }
-
     // Rising through the same center, the chord is the whole other diagonal.
     let rising = ja(
-        "右上（横2/3〜1、縦0〜1/3）に、黒い円を4個右上がりに並べる。",
+        "横0.125、縦0.875から横0.875、縦0.125まで、黒い円を4個並べる。",
         "square",
     );
     let instruction = &rising.instructions[0];
@@ -234,21 +225,23 @@ fn a_diagonal_row_runs_its_chord_and_shortens_its_step() {
     assert_on_canvas(&performed_centers(&rising, square, 240));
 
     // A position word: falling through the top third's center (1/2, 1/6).
-    let top = ja("上に、黒い円を4個右下がりに並べる。", "square");
+    let top = ja(
+        "横1/3、縦0から横1、縦2/3まで、黒い円を4個並べる。",
+        "square",
+    );
     let [x, y] = anchor_point(&top.instructions[0]);
     close(x, 2.0 / 3.0);
     close(y, 1.0 / 3.0);
     assert_on_canvas(&performed_centers(&top, square, 240));
 
-    // On a wide canvas, measured on its short side, the rising chord through
-    // (47/24, 1/6) is the short side long and its middle is (13/8, 1/2).
+    // The endpoints stay in canvas coordinates on a wide sheet.
     let wide = ja(
-        "右上（横2/3〜1、縦0〜1/3）に、黒い円を4個右上がりに並べる。",
+        "横0.125、縦0.875から横0.875、縦0.125まで、黒い円を4個並べる。",
         "wide",
     );
     let instruction = &wide.instructions[0];
     let [x, y] = anchor_point(instruction);
-    close(x, 65.0 / 94.0);
+    close(x, 0.5);
     close(y, 0.5);
     close(resolved(instruction).domain.x, 47.0 / 20.0);
     close(resolved(instruction).domain.y, 1.0);
@@ -261,13 +254,19 @@ fn a_diagonal_row_runs_its_chord_and_shortens_its_step() {
 
 #[test]
 fn a_row_through_the_canvas_center_and_a_single_mark_stay() {
-    let row = ja("中心に、黒い円を5個横に並べる。", "square");
+    let row = ja(
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒い円を5個並べる。",
+        "square",
+    );
     assert_eq!(anchor_point(&row.instructions[0]), [0.5, 0.5]);
     assert_eq!(
         resolved(&row.instructions[0]).recipe,
         ResolvedPlacementRecipe::HorizontalLine { cell_width: 0.2 }
     );
-    let diagonal = ja("中心に、黒い円を5個右下がりに並べる。", "square");
+    let diagonal = ja(
+        "横0.1、縦0.1から横0.9、縦0.9まで、黒い円を5個並べる。",
+        "square",
+    );
     let arrangement = resolved(&diagonal.instructions[0]);
     assert_eq!(anchor_point(&diagonal.instructions[0]), [0.5, 0.5]);
     assert_eq!((arrangement.domain.x, arrangement.domain.y), (1.0, 1.0));
@@ -294,7 +293,7 @@ fn a_row_through_the_canvas_center_and_a_single_mark_stay() {
 fn a_count_reduced_for_resources_keeps_the_chord() {
     let square = CanvasSize::new(1000.0, 1000.0);
     let row = score(
-        "右上（横2/3〜1、縦0〜1/3）に、黒い円を6個横に並べる。",
+        "右上（横2/3〜1、縦0〜1/3）に、黒い円を6個並べる。",
         ResolvedInstructionLanguage::Ja,
         "square",
         4,
@@ -309,7 +308,7 @@ fn a_count_reduced_for_resources_keeps_the_chord() {
     assert_on_canvas(&performed_centers(&row, square, 4));
 
     let diagonal = score(
-        "右上（横2/3〜1、縦0〜1/3）に、黒い円を6個右下がりに並べる。",
+        "横0.6、縦0.1から横0.9、縦0.4まで、黒い円を6個並べる。",
         ResolvedInstructionLanguage::Ja,
         "square",
         4,
@@ -319,7 +318,7 @@ fn a_count_reduced_for_resources_keeps_the_chord() {
     let ResolvedPlacementRecipe::DiagonalLine { step } = resolved(instruction).recipe else {
         panic!()
     };
-    close(step.x, 1.0 / 12.0);
-    close(step.y, 1.0 / 12.0);
+    close(step.x, 0.1);
+    close(step.y, 0.1);
     assert_on_canvas(&performed_centers(&diagonal, square, 4));
 }

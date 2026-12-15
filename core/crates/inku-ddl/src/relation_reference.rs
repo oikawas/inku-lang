@@ -557,7 +557,7 @@ mod tests {
 
     #[test]
     fn contradictory_relation_identity_fails_closed_without_an_envelope() {
-        let source = "circle along line";
+        let source = "circle mirrored line";
         let mut accepted = attachment(source);
         let relation = accepted
             .noun_phrase

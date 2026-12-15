@@ -102,8 +102,14 @@ fn fill_target_roles_keep_bilingual_canonical_meaning_and_original_operand_indic
         ast.instructions[0].fill_target,
         Some(inku_ddl::SemanticFillTarget::Canvas { .. })
     ));
-    let named = compile("上を赤い点で埋める。", Language::Ja);
-    let named_en = compile("fill top with red points.", Language::En);
+    let named = compile(
+        "画面の横0〜1、縦0〜1/3の範囲に、赤い点で埋める。",
+        Language::Ja,
+    );
+    let named_en = compile(
+        "fill red points in the range horizontal 0 to 1, vertical 0 to 1/3.",
+        Language::En,
+    );
     assert!(
         named.pre_expansion_canonical_bytes().is_some(),
         "{:?} {:?}",
@@ -114,14 +120,11 @@ fn fill_target_roles_keep_bilingual_canonical_meaning_and_original_operand_indic
         named.pre_expansion_canonical_bytes(),
         named_en.pre_expansion_canonical_bytes()
     );
-    assert_eq!(
+    assert!(
         named.semantic_document.as_ref().unwrap().ast.instructions[0]
-            .position
-            .as_ref()
-            .unwrap()
-            .identity
-            .id,
-        "top"
+            .entity
+            .numeric_range
+            .is_some()
     );
     let continued = compile("線を置く。線は赤い。円を点で埋める。", Language::Ja);
     let ast = &continued.semantic_document.as_ref().unwrap().ast;
@@ -285,8 +288,8 @@ fn coordinated_fill_target_roles_are_owned_once_by_the_group() {
             None,
         ),
         (
-            "隅を赤い円と青い点で埋める。",
-            "fill corner with red circles and blue points.",
+            "「隅」（横0〜0.2、縦0〜0.2）に、赤い円と青い点で埋める。",
+            "In the range horizontal 0 to 0.2, vertical 0 to 0.2, fill with red circles and blue points.",
             false,
             Some("corner"),
         ),
@@ -312,9 +315,10 @@ fn coordinated_fill_target_roles_are_owned_once_by_the_group() {
             assert_eq!(ast.group_predicates.len(), 1);
             let edge = &ast.group_predicates[0];
             assert_eq!(edge.action.as_ref().unwrap().identity.id, "fill");
+            assert!(edge.position.is_none());
             assert_eq!(
-                edge.position.as_ref().map(|term| term.identity.id.as_str()),
-                expected_position
+                ast.instructions[0].entity.numeric_range.is_some(),
+                expected_position.is_some()
             );
             assert_eq!(edge.fill_target.is_some(), expected_target);
             assert!(ast.instructions.iter().all(

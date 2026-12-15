@@ -329,19 +329,22 @@ fn omitted_fill_count_tracks_region_and_declared_extent_not_appearance() {
 }
 
 #[test]
-fn named_fill_is_an_area_and_explicit_count_stays_lossless() {
+fn ranged_fill_is_an_area_and_explicit_count_stays_lossless() {
     let transformed = stage(
-        "fill red point at corner.",
+        "fill red point in the range horizontal 0 to 0.2, vertical 0 to 0.2.",
         ResolvedInstructionLanguage::En,
         &[],
     );
     let plan = plan_verified_stage15(transformed.verified_effective_view(), context("square"));
     let object = &plan.objects().unwrap()[0];
     assert_eq!(object.count(), 278);
-    assert!(matches!(fill(object).0.owner, FillRegionOwner::Named(_)));
+    assert!(matches!(
+        fill(object).0.owner,
+        FillRegionOwner::NumericRange(_)
+    ));
     for count in [1, 12, u32::MAX] {
         let transformed = stage(
-            &format!("fill {count} red arc at corner."),
+            &format!("fill {count} red arc in the range horizontal 0 to 0.2, vertical 0 to 0.2."),
             ResolvedInstructionLanguage::En,
             &[],
         );
@@ -415,7 +418,7 @@ fn inline_nonrectangular_regions_keep_target_geometry_and_source_owner() {
         }
     ));
     let transformed = stage(
-        "fill a small circle diameter 0.5 with red points.",
+        "fill a circle diameter 0.5 radius 0.1 with red points.",
         ResolvedInstructionLanguage::En,
         &[],
     );
@@ -424,7 +427,7 @@ fn inline_nonrectangular_regions_keep_target_geometry_and_source_owner() {
         transformed.verified_effective_view(),
         ScoreLoweringContext::resolve("square", Color::White).unwrap(),
     );
-    assert_eq!(plan.objects().unwrap()[0].count(), 79);
+    assert_eq!(plan.objects().unwrap()[0].count(), 219);
     assert!(plan.diagnostics().iter().any(|diagnostic| matches!(
         diagnostic.reason,
         ScoreFieldGap::ConflictingSizeSpecifications { .. }
@@ -471,7 +474,10 @@ fn coordinated_fill_uses_one_density_budget_and_one_region_owner() {
         ("赤い円と青い点で埋める。", vec![18, 17]),
         ("三つの赤い円と青い点で埋める。", vec![3, 5745]),
         ("三つの赤い円と四つの青い点で埋める。", vec![3, 4]),
-        ("隅を赤い円と青い点で埋める。", vec![1, 1]),
+        (
+            "「隅」（横0〜0.2、縦0〜0.2）に、赤い円と青い点で埋める。",
+            vec![1, 1],
+        ),
         ("円を赤い点と青い点で埋める。", vec![158, 157]),
     ] {
         let transformed = stage(source, ResolvedInstructionLanguage::Ja, &[]);

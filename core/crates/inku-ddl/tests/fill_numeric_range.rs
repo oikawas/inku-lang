@@ -54,7 +54,16 @@ fn compile(source: &str, language: ResolvedInstructionLanguage) -> CompilerResou
         &[],
         Some(17),
         LIMITS,
-        ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+        ScoreLoweringContext::resolve_with_palette(
+            "square",
+            Color::White,
+            inku_score::ResolvedPaletteContext::new(
+                inku_score::ResolvedPaletteColor::new(Color::White, [255; 3], 1.),
+                inku_score::ResolvedPaletteColor::new(Color::Black, [0; 3], 0.),
+                inku_score::ResolvedPaletteColor::new(Color::White, [255; 3], 1.),
+            ),
+        )
+        .unwrap(),
         ScoreErrorPolicy::OmitAndContinue,
         hard.clone(),
         OperationalResourceBudget(hard.budget),
@@ -125,24 +134,24 @@ fn as_word(numbers: &Score, word: &Score) -> Score {
 fn a_fill_range_written_in_numbers_draws_as_the_position_word() {
     for (word, numbers, language) in [
         (
-            "下に、赤い小さな円を埋める。",
-            "下（横0〜1、縦2/3〜1）に、赤い小さな円を埋める。",
+            "「下」（横0〜1、縦2/3〜1）に、赤い直径0.12の円を埋める。",
+            "画面の横0〜1、縦2/3〜1の範囲に、赤い直径0.12の円を埋める。",
             ResolvedInstructionLanguage::Ja,
         ),
         (
-            "fill small red circles at the bottom.",
-            "fill small red circles at the bottom (horizontal 0 to 1, vertical 2/3 to 1).",
+            "fill red circles diameter 0.12 at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1).",
+            "fill red circles diameter 0.12 in the range horizontal 0 to 1, vertical 2/3 to 1.",
             ResolvedInstructionLanguage::En,
         ),
         // A fill run of colors or of tools reads the range the same way.
         (
-            "下に、赤と青を交互にして、円を五つ埋める。",
-            "下（横0〜1、縦2/3〜1）に、赤と青を交互にして、円を五つ埋める。",
+            "「下」（横0〜1、縦2/3〜1）に、赤と青を交互にして、円を五つ埋める。",
+            "画面の横0〜1、縦2/3〜1の範囲に、赤と青を交互にして、円を五つ埋める。",
             ResolvedInstructionLanguage::Ja,
         ),
         (
-            "下に、鉛筆とガッシュを交互にして、黒い線を五本埋める。",
-            "下（横0〜1、縦2/3〜1）に、鉛筆とガッシュを交互にして、黒い線を五本埋める。",
+            "「下」（横0〜1、縦2/3〜1）に、鉛筆とガッシュを交互にして、黒い線を五本埋める。",
+            "画面の横0〜1、縦2/3〜1の範囲に、鉛筆とガッシュを交互にして、黒い線を五本埋める。",
             ResolvedInstructionLanguage::Ja,
         ),
     ] {
@@ -193,13 +202,13 @@ fn a_fill_range_written_in_numbers_draws_as_the_position_word() {
 fn a_numeric_range_on_a_filled_shape_places_it_as_the_position_word() {
     for (word, numbers, language) in [
         (
-            "下に、直径0.5の円を三つの赤い点で埋める。",
-            "下（横0〜1、縦2/3〜1）に、直径0.5の円を三つの赤い点で埋める。",
+            "「下」（横0〜1、縦2/3〜1）に、直径0.5の円を三つの赤い点で埋める。",
+            "画面の横0〜1、縦2/3〜1の範囲に、直径0.5の円を三つの赤い点で埋める。",
             ResolvedInstructionLanguage::Ja,
         ),
         (
-            "fill a circle diameter 0.5 at the bottom with 3 red points.",
-            "fill a circle diameter 0.5 at the bottom (horizontal 0 to 1, vertical 2/3 to 1) with 3 red points.",
+            "fill a circle diameter 0.5 at \"bottom\" (horizontal 0 to 1, vertical 2/3 to 1) with 3 red points.",
+            "fill a circle diameter 0.5 in the range horizontal 0 to 1, vertical 2/3 to 1 with 3 red points.",
             ResolvedInstructionLanguage::En,
         ),
     ] {
@@ -217,5 +226,72 @@ fn a_numeric_range_on_a_filled_shape_places_it_as_the_position_word() {
         );
         // The shape keeps its own owner; only its place came from the numbers.
         assert_eq!(numbers, word);
+    }
+}
+
+#[test]
+fn group_geometry() {
+    for (index, s) in [
+        "「右端」（横0.9〜1、縦0〜1）に、赤い円と青い四角を交互に6個並べる。",
+        "画面の横0.9〜1、縦0〜1の範囲に、赤い円と青い四角を交互に6個並べる。",
+        "「右端」（横0.9〜1、縦0〜1）に、赤い円と青い線の組を、灰の弧と交互に5つ並べる。",
+        "「右上」（横2/3〜1、縦0〜1/3）に円と線を置く。",
+        "直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。",
+        "白いチョークの直径0.006の点と直径0.12の円を散らす。",
+        "「右端」（横0.9〜1、縦0〜1）に、赤と灰を交互にして、直径0.05の円を五つ並べる。",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let score = complete_score(s, ResolvedInstructionLanguage::Ja);
+        match index {
+            0..=2 => {
+                let g = &score.placement_groups[0];
+                assert_eq!(g.at.region, [0.95, 0.5, 0.95, 0.5]);
+                assert_eq!(g.end, if index == 2 { 3 } else { 2 });
+            }
+            3 => {
+                let [l, t, r, b] = score.placement_groups[0].at.region;
+                assert!(l >= 2. / 3. && r <= 1. && t >= 0. && b <= 1. / 3.);
+            }
+            4 | 5 => {
+                let radii: Vec<_> = score
+                    .instructions
+                    .iter()
+                    .map(|i| i.radius.unwrap())
+                    .collect();
+                assert_eq!(
+                    radii,
+                    if index == 4 {
+                        [0.01, 0.05]
+                    } else {
+                        [0.003, 0.06]
+                    }
+                );
+            }
+            _ => {
+                assert_eq!(score.instructions[0].radius, Some(0.025));
+                assert_eq!(score.instructions[0].arrangement.as_ref().unwrap().count, 5);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_bilingual_group_examples_keep_the_size_of_each_member() {
+    for (language, text) in [
+        (
+            ResolvedInstructionLanguage::Ja,
+            "画面の横0.9〜1、縦0〜1の範囲に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。",
+        ),
+        (
+            ResolvedInstructionLanguage::En,
+            "In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.",
+        ),
+    ] {
+        let score = complete_score(text, language);
+        assert_eq!(score.instructions[0].radius, Some(0.01));
+        assert_eq!(score.instructions[1].radius, Some(0.05));
+        assert!(score.placement_groups[0].at.region[0] >= 0.9);
     }
 }

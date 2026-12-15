@@ -1,5 +1,8 @@
 {
   "placement_kinds": {
+    "group": [
+      "range"
+    ],
     "line": [
       "point",
       "range",

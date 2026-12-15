@@ -150,7 +150,11 @@ The core vocabulary consists of thirteen Saijiki categories plus relations. The 
 | relations | あいだ | mirrored |
 | colors | いろ | white, black, blue, red, green, gray, yellow, orange, purple |
 
-Saijiki v5 has 82 words (DDL 39, DDL engine 86, Render 110). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions. Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
+Saijiki v5 has 82 words (DDL 40, DDL engine 86, Render 110). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
+
+Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
+
+For grouped, alternating or repeating shapes, a single leading placement phrase or numeric range applies to the entire group. Give each size before its shape. For example, `In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.`
 
 Saijiki v4 uses DDL 32, DDL engine 80 and `inku.work-plan-capabilities.v4`, with `density` for texture packing in the work plan. A path of three or more points requires Score 0.26.0. Otherwise an instruction with `process` requires 0.25.0, and the default remains 0.24.0. Render engine 106 draws the processes (§13.5, “The making processes”). Macro semantic reference categories retain v3 names `ratio`, `variation` and `underlayer`; only the categories visible to authors and readers move.
 

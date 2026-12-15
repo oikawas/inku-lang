@@ -188,7 +188,7 @@ fn locked_visible_macros_resolve_in_source_order_without_changing_i579() {
                     &case.source[span.start_byte..span.end_byte]
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(surfaces, ["｛若葉｝", "を", "上", "に", "八つ", "置く"]);
+            assert_eq!(surfaces, ["｛若葉｝", "を", "上に", "八つ", "置く"]);
         }
     }
 }

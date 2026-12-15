@@ -241,6 +241,16 @@ The focused request-budget check is `swift test --package-path apple/Packages/In
 
 Bounded CLI checks use `apple/scripts/check-core.sh` and `swift run --package-path apple InkuAppCheck` after preparing artifacts and pinned dictionaries. Select only the check needed for a concrete failure. Model selection separates defaults/captured requests; work editing covers saved parents, sketch, DDL authority and cancellation; replay comparison checks provider-free persistence/display preservation. Other selectors include `--authoring-only`, `--comparison-only`, `--automation-only`, `--plugin-only` and `--raster-only <SVG path>`. The older `--refinement-only` no-op-variation check describes a past implementation and does not establish acceptance after new variation was retired. Native screens, real providers and devices need separate evidence.
 
+#### Direct DDL and layout changes without a connection or model selection
+
+`swift test --package-path apple --filter OfflineDDLTests` exercises Mac and iPhone defaults with separate temporary databases. The test provider and HTTP client reject all traffic and both call counts must be zero.
+
+For the UI check, start with a fresh iOS simulator and an isolated Mac environment. Leave providers unconfigured, stay signed out and select no model. Run this check before selecting a mock model.
+
+1. Create new instructions for `「月」（横0.1、縦0.2）に、半径0.03の青の円を1個置く。` and `画面の横0.4、縦0.5の位置に、半径0.03の青の円を1個置く。` separately. Verify that both drawings are saved.
+2. Request another composition. The quoted phrase without a placement record should show only the reason. The older point syntax should produce a candidate with the same instructions and a different composition seed.
+3. Draw the `ranges` example from `OfflineDDLTests`. Choose the principled mode and check that the candidate has different ranges. Keep unread words and unplaced phrases out of the device examples.
+
 `--image-opus-only` sends a request to a real provider API and may incur charges. `--refinement-only` no longer checks retired refinement kinds.
 
 AppCheck options still in use (2026-12-04, after step 5d). "Sends" means a request to a real provider API. A row marked "fails" names the reason; every other row passes on the current main.

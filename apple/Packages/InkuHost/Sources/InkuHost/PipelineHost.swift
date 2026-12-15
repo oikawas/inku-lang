@@ -1255,6 +1255,22 @@ private actor ExecutionDriver {
                     await gate.unlock(); throw HostError("pipeline_view_incomplete")
                 }
                 let action = snapshot["action"]
+                // A saved drawing may have a safe render before completion. A private layout
+                // option must not draw that provisional image when its completion cannot run.
+                let layoutCompletion = kind == "render" && state.derivationKind == "layout_change"
+                    && state.saveHistory == false && action["tag"].string == "complete_visible_ddl_holes"
+                if allowProvider, state.inputKind == "direct_ddl", kind == "send" || layoutCompletion,
+                   let tag = action["tag"].string, let routed = transport as? PersonalPlanRoutingTransport {
+                    do {
+                        try await routed.validateDirectSend(tag: tag, models: state.models, providers: state.providers,
+                                                            session: state.chatGPTSession, credentials: credentials)
+                    } catch {
+                        do { try await advance(.object(["tag": .string("cancel")]), clearProvider: true) }
+                        catch { await gate.unlock(); throw error }
+                        await gate.unlock()
+                        throw error
+                    }
+                }
                 if kind == "render" {
                     do {
                         var report = try ExactJSON(data: runProgressReport())

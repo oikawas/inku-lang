@@ -33,6 +33,34 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         if target["reason"] as? String == "chatgpt_operation_not_supported" { throw HostError("chatgpt_operation_not_supported") }
         try provider.validate(); return model
     }
+    /// Check the actual effect before recording an attempt. Never substitute a new account for the pinned one.
+    func validateDirectSend(tag: String, models: ModelSelection, providers: [ProviderSettings],
+                            session: ChatGPTPlanSession?, credentials: any CredentialStore) async throws {
+        let reference = ProviderWire.modelReference(tag: tag, models: models)
+        guard !reference.isEmpty else { throw HostError("provider_selection_required") }
+        let stage = ProviderWire.effectInfo(tag: tag)?["stage"].string == "stage2" ? "stage2" : "stage1"
+        let target = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage, effect: tag)
+        let id = target["provider"] as? String ?? ""
+        var checked = target
+        if id == "chatgpt" || providers.contains(where: { $0.id == id && $0.kind == .chatGPTPlan }) {
+            guard let session else { throw HostError("chatgpt_not_connected") }
+            let plan = try await runtime.routingPlan(session: session)
+            checked = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage,
+                effect: tag, signIn: ProviderRoutingFacts(plan: plan).signIn)
+        } else if target["reason"] as? String == "api_key_missing",
+                  let provider = providers.first(where: { $0.id == id }) {
+            let configured: Bool
+            if let store = credentials as? any ProviderCredentialStore {
+                configured = try await store.isConfigured(for: provider.credentialID)
+            } else {
+                configured = try await credentials.key(for: provider.credentialID)?.isEmpty == false
+            }
+            checked = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage,
+                effect: tag, keys: [id: configured])
+        }
+        guard checked["available"] as? Bool == true else { throw HostError(checked["reason"] as? String ?? "provider_selection_required") }
+    }
+
     public func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
                         onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
         let parsed = try ParsedProviderAction(action)

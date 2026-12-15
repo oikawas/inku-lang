@@ -181,7 +181,9 @@ struct CreationWorkInfoView: View {
                 if information?.context?.descriptionDDL == nil && (work.sketchGrain != nil || work.sketchState != nil) {
                     group(information?.context?.descriptionDDL != nil ? model.display.label("写生（読み）", "Sketch from life (reading)") : copy("sketchLabel", "写生")) {
                         if let grain = work.sketchGrain { row(copy("sketchGrainLabel", "区切り"), grain, hint: "provenanceHintSketchGrain") }
-                        row(copy("provenanceLabelSketchRecord", "写生の記録"), work.sketchState, hint: "provenanceHintSketchRecord")
+                        row(copy("provenanceLabelSketchRecord", "写生の記録"),
+                            DrawPresentation.sketchRecord(work.sketchState, japanese: model.display.preferences.language != "en"),
+                            hint: "provenanceHintSketchRecord")
                     }
                 }
                 group(copy("provenanceSectionInterpretation", "解釈")) {
@@ -224,7 +226,10 @@ struct CreationWorkInfoView: View {
                         if let dropped = detail.dropped { Text(dropped).inkuFont(12).foregroundStyle(.secondary) }
                     }
                     colorMap(work)
-                    row(model.display.localized("キャンバス"), work.renderCanvasAspect ?? work.renderCanvasAspectID, hint: "provenanceHintCanvas")
+                    row(model.display.localized("キャンバス"),
+                        DrawPresentation.canvasRecord(work.renderCanvasAspectID ?? work.renderCanvasAspect,
+                                                      canvases: model.canvases, japanese: model.display.preferences.language != "en"),
+                        hint: "provenanceHintCanvas")
                     row(copy("provenanceLabelCanvasRatio", "キャンバスの比率"), work.renderCanvasAspectRatio.map { String(format: "%.3f", $0) }, hint: "provenanceHintCanvasRatio")
                     if let weight = svgWeight {
                     row(model.display.localized("SVG サイズ"), ByteCountFormatter.string(fromByteCount: Int64(weight.bytes), countStyle: .file), hint: "provenanceHintSvgSize")

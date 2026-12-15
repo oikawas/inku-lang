@@ -241,6 +241,16 @@ UI差分の限定確認は`--library-browsing-only`、`--lineage-presentation-on
 
 限定したCLI確認は、artifactと固定辞書の準備後の`apple/scripts/check-core.sh`と`swift run --package-path apple InkuAppCheck`です。具体差分に必要なものだけを選びます。`--model-selection-only`は保存default・開始時snapshotの分離、`--work-edit-only`は保存親の編集・写生・DDL authority・取消し、`--replay-comparison-only`はprovider不要の再現比較の保存／表示不変を扱います。ほかに`--authoring-only`、`--comparison-only`、`--automation-only`、`--plugin-only`、`--raster-only <SVG path>`があります。旧`--refinement-only`の無変更variation確認は過去実装の確認であり、新variationを退役した現行の受入証拠へ流用しません。native画面、実providerと実機の受入は別です。変更が防ぐ具体的な失敗に合わせて必要な確認だけを選択してください。
 
+#### モデル未選択・未接続での直接 DDL と配置変更
+
+`swift test --package-path apple --filter OfflineDDLTests` は Mac と iPhone の初期設定を別々の一時 DB で試します。通信を拒否するテスト用の接続先と HTTP クライアントを使い、呼び出しが両方とも 0 件であることを確認します。
+
+端末の表示確認では、新規の iOS シミュレータと隔離した Mac 環境で、接続先を設定せず、サインインもモデルの選択もせずに次を行います。模擬モデルを選ぶ検査より先に行ってください。
+
+1. 「指示書を新規作成」で `「月」（横0.1、縦0.2）に、半径0.03の青の円を1個置く。` と `画面の横0.4、縦0.5の位置に、半径0.03の青の円を1個置く。` を別々に描き、両方が保存されることを確かめます。
+2. 「配置を変える」で、控えのない引用の句では理由だけが出て、旧形の点では指示書を保ち配置の種を変えた候補が描けることを確かめます。
+3. `OfflineDDLTests` の `ranges` の文を描き、「原理に沿う」で範囲が変わった候補を確認します。未読語や未配置の句は端末の入力例には加えません。
+
 `--image-opus-only`は本物のprovider APIに送信し、料金が発生する場合があります。`--refinement-only`から退役した推敲の種類の確認は除いています。
 
 今も走らせるAppCheckのoption（2026-12-04、step 5dの後）です。「送信」は本物のprovider APIへ送ることです。「失敗」と書いた行は理由を書いています。ほかの行は今のmainで通ります。

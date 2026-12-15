@@ -1028,6 +1028,22 @@ public final class AppModel {
             if request.captureProviderIO == true, !developerModeEnabled {
                 throw HostError("developer_provider_observations_not_available")
             }
+            // Direct DDL needs no model to compile. Keep a stable account if one is available,
+            // but only a real send effect requires a usable route (including for layout options).
+            if request.authoring.isDirect {
+                if request.retainedDocument == nil {
+                    if let session = request.chatGPTSession {
+                        guard freshPin == nil || freshPin == session else { throw HostError("chatgpt_session_pin_conflict") }
+                        freshPin = session
+                    } else if PersonalPlanRoutingTransport.isPersonal(request.models.stage1Model, providers: request.providers)
+                                || PersonalPlanRoutingTransport.isPersonal(request.models.stage2Model, providers: request.providers) {
+                        if freshPin == nil { freshPin = try? await personalRuntime.pin() }
+                        request.chatGPTSession = freshPin
+                    }
+                }
+                pinned.append(request)
+                continue
+            }
             let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers, models: request.models, stage: "stage1")
             let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers, models: request.models, stage: "stage2")
             let usesPersonal = stage1 != nil || stage2 != nil
@@ -1037,12 +1053,8 @@ public final class AppModel {
                 guard freshPin == nil || freshPin == session else { throw HostError("chatgpt_session_pin_conflict") }
                 freshPin = session
             }
-            else if !request.authoring.isDirect {
+            else {
                 if freshPin == nil { freshPin = try await personalRuntime.pin() }
-                request.chatGPTSession = freshPin
-            } else {
-                // Local DDL compilation does not require an account. An explicit later hole action can bind one.
-                if freshPin == nil { freshPin = try? await personalRuntime.pin() }
                 request.chatGPTSession = freshPin
             }
             pinned.append(request)
@@ -1053,13 +1065,13 @@ public final class AppModel {
         if request.captureProviderIO == true, !developerModeEnabled {
             throw HostError("developer_provider_observations_not_available")
         }
-        guard request.retainedDocument == nil else { return }
+        guard request.retainedDocument == nil, !request.authoring.isDirect else { return }
         let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers, models: request.models, stage: "stage1")
         let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers, models: request.models, stage: "stage2")
         let usesPersonal = stage1 != nil || stage2 != nil
         guard usesPersonal else { return }
         if let session = request.chatGPTSession { try await personalPlanRuntime().validate(session) }
-        else if !request.authoring.isDirect { throw HostError("chatgpt_session_pin_required") }
+        else { throw HostError("chatgpt_session_pin_required") }
     }
 
     public func clearPreview() async {
@@ -1596,7 +1608,6 @@ public final class AppModel {
         let description = source.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace)
         var models = drawing.models
         models.stage2Model = modelReference ?? drawing.models.stage2Model
-        if let modelReference { try validateAdjustmentModel(modelReference, providers: drawing.providers) }
         var usedSeeds = Set([source.compositionSeed].compactMap { $0 }.compactMap(UInt64.init))
         guard let bootstrap, let canvas = baseOptions["canvas_aspect_id"].string,
               let renderSeed = baseOptions["render_seed"].string ?? baseOptions["render_seed"].number else {
@@ -1693,12 +1704,6 @@ public final class AppModel {
         expected.starred = stored.starred; expected.trashed = stored.trashed
         guard stored == expected else { throw HostError("saved_work_changed_or_unavailable") }
         return work
-    }
-
-    private func validateAdjustmentModel(_ reference: String, providers: [ProviderSettings]) throws {
-        let target = try ProviderModelReference.target(reference, providers: providers, models: settings.models, stage: "stage2",
-            effect: "choose_colors", keys: routingFacts.keys, signIn: routingFacts.signIn)
-        guard target["available"] as? Bool == true else { throw HostError(target["reason"] as? String ?? "provider_selection_required") }
     }
 
     public func makeRefinementRequest(work: SavedWork, kind: String,
@@ -3152,6 +3157,10 @@ public final class AppModel {
                                   "The database check found damage. Consider restoring from a backup in Settings.")
     }
     public func failureMessage(_ error: Error) -> String {
+        if let code = (error as? HostError)?.code,
+           let message = DrawingFailureMessage.hostReason(code, language: display.preferences.language) {
+            return message
+        }
         if (error as? PersistenceError) == .backupTooOld {
             return display.label("この backup は古すぎるため戻せません。", "This backup is too old to restore.")
         }

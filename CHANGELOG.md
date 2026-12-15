@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On macOS and iOS, you can draw from instructions and change the layout without selecting a model when no completion is needed. If completion requires a connection, the affected option explains why. Generation details now show display names for the sketch record and canvas.
+
 - macOS and iOS now read fractional coordinates. For works that require a placement record, Another composition explains that the device lacks the record and draws no candidate. Older works with unchanged ranges still redraw with a new composition seed.
 
 - When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. Another composition matches quoted phrases to the placement record and moves only layers placed by composition. It keeps explicit places, layers placed by laws, manual edits and both sides of each joint. If the record is missing or no layer can move, it explains why and stops before drawing.

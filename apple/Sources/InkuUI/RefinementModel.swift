@@ -133,6 +133,7 @@ public final class RefinementModel {
             guard let self else { return false }
             defer { self.finishOperation() }
             var replacedCandidates = false
+            var savingSelection = false
             do {
                 try Task.checkCancellation()
                 guard self.runID == run, !self.closed, !app.isBusy else { throw CancellationError() }
@@ -146,7 +147,9 @@ public final class RefinementModel {
                         try Task.checkCancellation()
                         try await app.validateSavedAdjustmentParent(parent)
                         guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
+                        savingSelection = true
                         let saved = try await app.saveComparisonCandidate(executionID: candidate.prepared.executionID, token: token)
+                        savingSelection = false
                         self.recordSaved(candidateID: candidate.id, work: saved)
                     }
                     try Task.checkCancellation()
@@ -189,7 +192,7 @@ public final class RefinementModel {
                             try Task.checkCancellation()
                             guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
                             self.slots[index].state = .failed
-                            self.slots[index].error = error.localizedDescription
+                            self.slots[index].error = app.failureMessage(error)
                         }
                     }
                 }
@@ -199,8 +202,8 @@ public final class RefinementModel {
                 if succeeded && !self.candidates.isEmpty { self.status = "候補を選んで採用してください。" }
                 else {
                     if !succeeded && replacedCandidates { self.candidates = []; self.previewID = nil }
-                    self.status = replacedCandidates ? "候補を用意できませんでした。" : "候補を保存できませんでした。未保存の候補を確認してください。"
-                    self.errorText = app.errorText ?? self.status
+                    self.status = savingSelection ? "候補を保存できませんでした。未保存の候補を確認してください。" : "候補を用意できませんでした。"
+                    self.errorText = app.errorText
                 }
                 return succeeded
             } catch is CancellationError {

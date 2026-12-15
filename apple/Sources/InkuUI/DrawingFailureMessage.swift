@@ -168,7 +168,27 @@ enum DrawingFailureMessage {
         "schema_violation": ("モデルの応答が決まった形になっていませんでした", "the model's answer was not in the expected form"),
         "semantic_violation": ("モデルの応答を描画に使えませんでした", "the model's answer could not be used for the drawing"),
     ]
+    static func hostReason(_ code: String, language: String) -> String? {
+        if code.hasPrefix("chatgpt_") || ChatGPTStatusCopy.codes.contains(code) {
+            return ChatGPTStatusCopy.text(code, language: language)
+        }
+        guard let pair = hostReasons[code] else { return nil }
+        return language == "en" ? pair.1 : pair.0
+    }
+
     private static let hostReasons: [String: (String, String)] = [
+        "provider_not_found": ("設定で接続先を選び直してください。", "Choose an available provider in Settings."),
+        "model_not_offered": ("このモデルは使えません。別のモデルを選んでください。", "This model is unavailable. Choose another model."),
+        "drawing_model_not_available": ("描画に使えるモデルを選んでください。", "Choose a model available for drawing."),
+        "model_reference_missing": ("モデルを選んでください。", "Choose a model."),
+        "api_key_missing": ("設定で接続先の API キーを登録してください。", "Add the provider’s API key in Settings."),
+        "provider_configuration_invalid": ("設定で接続先を確認してください。", "Check the provider configuration in Settings."),
+        "provider_url_invalid": ("接続先の URL を確認してください。", "Check the provider URL."),
+        "comparison_candidate_requires_edit": ("この候補は指示書の確認が必要です。", "Review the instructions for this option."),
+        "saved_refinement_options_unavailable": ("保存した描画条件を読み取れません。", "The saved drawing settings could not be read."),
+        "saved_document_unavailable": ("保存した指示書を読み取れません。", "The saved instructions could not be read."),
+        "saved_work_changed_or_unavailable": ("元の作品が変わったか、開けなくなりました。", "The original work has changed or is unavailable."),
+        "saved_authoring_context_unavailable": ("この作品には推敲に必要な記録がありません。", "This work lacks the records needed for refinement."),
         "credentials_unavailable": ("認証情報を利用できませんでした", "The provider credential was unavailable"),
         "provider_selection_required": ("サービスとモデルの選択が必要です", "A provider and model must be selected"),
         "provider_base_url_invalid": ("接続先の設定が不正です", "The provider endpoint configuration is invalid"),
@@ -195,6 +215,26 @@ public enum ChatGPTStatusCopy {
     static var codes: Set<String> { Set(table.keys) }
 
     private static let table: [String: (String, String)] = [
+        "chatgpt_unpublished": ("このモデルは ChatGPT の利用可能な一覧にありません。別のモデルを選んでください。", "This model is not in the available ChatGPT models. Choose another model."),
+        "chatgpt_provider_selection_required": ("ChatGPT にサインインしてモデルを選んでください。", "Sign in to ChatGPT and choose a model."),
+        "chatgpt_session_pin_required": ("ChatGPT の接続を確認し、もう一度やり直してください。", "Check the ChatGPT connection and try again."),
+        "chatgpt_session_pin_conflict": ("異なる ChatGPT の登録が混在しています。接続を確認してください。", "These requests use different ChatGPT accounts. Check the connection."),
+        "chatgpt_session_stale": ("ChatGPT の接続が古くなりました。サインインし直してください。", "The ChatGPT session has expired. Sign in again."),
+        "chatgpt_operation_not_supported": ("この操作には ChatGPT を使えません。別の接続先を選んでください。", "ChatGPT does not support this action. Choose another provider."),
+        "chatgpt_attempt_busy": ("ChatGPT の接続操作が終わるまでお待ちください。", "Wait for the current ChatGPT connection attempt to finish."),
+        "chatgpt_attempt_not_found": ("ChatGPT の接続操作を最初からやり直してください。", "Start the ChatGPT connection again."),
+        "chatgpt_auth_unavailable": ("ChatGPT の認証を開始できません。", "ChatGPT authentication could not start."),
+        "chatgpt_callback_invalid": ("ChatGPT の認証結果を確認できません。", "The ChatGPT sign-in response could not be verified."),
+        "chatgpt_credentials_unavailable": ("ChatGPT の認証情報を読み取れません。", "The ChatGPT credentials could not be read."),
+        "chatgpt_credentials_write_failed": ("ChatGPT の認証情報を保存できません。", "The ChatGPT credentials could not be saved."),
+        "chatgpt_endpoint_invalid": ("ChatGPT の接続先を確認してください。", "Check the ChatGPT endpoint."),
+        "chatgpt_flow_invalid": ("ChatGPT の認証をやり直してください。", "Restart ChatGPT sign-in."),
+        "chatgpt_identity_invalid": ("ChatGPT のアカウントを確認できません。", "The ChatGPT account could not be verified."),
+        "chatgpt_models_unavailable": ("ChatGPT のモデル一覧を取得できません。", "The ChatGPT model list is unavailable."),
+        "chatgpt_profile_limit": ("ChatGPT の登録数が上限に達しました。", "The ChatGPT registration limit has been reached."),
+        "chatgpt_provider_settings_invalid": ("ChatGPT の接続設定を確認してください。", "Check the ChatGPT connection settings."),
+        "chatgpt_publication_invalid": ("ChatGPT で使うモデルの選択を確認してください。", "Check the models selected for ChatGPT."),
+        "chatgpt_storage_full": ("ChatGPT の登録を保存する空き容量がありません。", "There is not enough space to save the ChatGPT registration."),
         "chatgpt_models_loading": ("モデル一覧を取得しています…",
             "Loading models…"),
         "chatgpt_connected": ("接続済み",

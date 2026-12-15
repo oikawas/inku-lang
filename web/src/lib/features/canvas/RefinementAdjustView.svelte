@@ -129,6 +129,7 @@
 			</div>
 		</div>
 		<RefinementCandidateGrid {isJapanese} {refinementSession} {onSaveAndClose} {onDiscardAndClose}
+			placeholder={refinementSession.status ? null : undefined}
 			target={{ artworkUrl, aspectWidth: canvasAspectWidth, aspectHeight: canvasAspectHeight, composition: null }} />
 	</div>
 </div>

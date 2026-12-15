@@ -199,6 +199,10 @@ export class RefinementSessionState implements RefinementSession {
 
 	setPlans(controller: AbortController, labels: string[]): boolean {
 		if (!this.isActive(controller)) return false;
+		if (labels.length !== this.gridTotal) {
+			this.gridTotal = labels.length;
+			this.slotProgress = labels.map(() => null);
+		}
 		this.gridSlotLabels = [...labels];
 		this.gridSlots = labels.map(() => 'waiting');
 		return true;

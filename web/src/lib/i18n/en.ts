@@ -855,7 +855,7 @@ export const en: LangPack = {
 	tooltipCanvasZoomIn: 'Zoom in',
 	tooltipCanvasZoomOut: 'Zoom out',
 	tooltipCanvasZoomReset: 'Reset zoom to fit',
-	tooltipCanvasVaryComposition: 'Chooses the saved instructions\' numeric ranges By principle or By chance. The option\'s seed also reselects explicit tilts and corners. When the ranges cannot move, it explains why and redraws the original instructions with only the composition seed changed',
+	tooltipCanvasVaryComposition: 'Choose By principle or By chance to change placements chosen by composition. Specified positions and orientations stay fixed, as does the corner chosen in the plan. If the required placement record is missing or no placement is eligible, you’ll see the reason and no option is drawn. If there’s no alternative layout or an older work’s ranges can’t be changed, the same instructions are redrawn with a new composition seed.',
 	ddlRangeInvalid: 'Use horizontal 1/3 to 2/3, vertical 2/3 to 1, with numbers from 0 to 1 and each start below its end. You may also join numbers with - or –. The frame shows the last valid range',
 	tooltipCanvasVaryColor: 'Same performance — colors re-translated through a different catalog. The DDL, JSON Score, composition, and touch stay fixed',
 	tooltipCanvasNavNewer: 'To the newer work',

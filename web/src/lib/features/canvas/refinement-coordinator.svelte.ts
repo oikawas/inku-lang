@@ -509,7 +509,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		const abortController = refinementSession.beginGrid({
 			includesReading: false,
 			taskLabel,
-			count
+			count: kind === 'layout' ? 1 : count
 		});
 		const abortTimer = window.setTimeout(() => {
 			refinementSession.enableAbort(abortController);
@@ -533,20 +533,39 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				renderLayout: (seed, label, signal) => composeVariationCandidate(seed, label, signal, recomposeMode),
 				renderColor: renderColorCatalogCandidate
 			});
-			refinementSession.setPlans(abortController, plans.map((plan) => plan.label));
-			const skipped: string[] = [];
-			const candidates = await runRefinementFanout(plans.map((plan) => plan.run), deps.render.fanoutLimit(), {
+			const labels = plans.map((plan) => plan.label);
+			const candidates: VariationCandidate[] = [];
+			// The first layout is a real option. Both no-draw reasons apply to
+			// the whole work, so wait for it before requesting any other seeds.
+			if (kind === 'layout') {
+				refinementSession.setPlans(abortController, [taskLabel]);
+				refinementSession.seatSlot(abortController, 0, 'running');
+				candidates.push(await plans[0].run());
+				if (!refinementSession.isActive(abortController) || abortController.signal.aborted) return;
+			}
+			refinementSession.setPlans(abortController, labels);
+			const offset = candidates.length;
+			if (offset) refinementSession.finishSlot(abortController, 0);
+			const skipped = new Set<string>();
+			const remaining = await runRefinementFanout(plans.slice(offset).map((plan) => plan.run), deps.render.fanoutLimit(), {
 				canSkip: (error) => error instanceof LayoutNotDrawn,
-				onSkipped: (index, error) => { if (error instanceof LayoutNotDrawn) skipped[index] = `${plans[index].label} ${error.message}`; },
-				onStart: (index) => refinementSession.seatSlot(abortController, index, 'running'),
-				onDone: (index) => { refinementSession.finishSlot(abortController, index); },
+				onSkipped: (_, error) => { if (error instanceof LayoutNotDrawn) skipped.add(error.message); },
+				onStart: (index) => refinementSession.seatSlot(abortController, index + offset, 'running'),
+				onDone: (index) => { refinementSession.finishSlot(abortController, index + offset); },
 			});
+			candidates.push(...remaining);
 			if (candidates.length) refinementSession.commitCandidates(abortController, candidates);
-			if (skipped.length && refinementSession.isActive(abortController) && !abortController.signal.aborted) refinementSession.setStatus(skipped.filter(Boolean).join('\n'));
+			if (skipped.size && refinementSession.isActive(abortController) && !abortController.signal.aborted) {
+				refinementSession.setStatus([...skipped].join('\n'));
+			}
 			for (const candidate of candidates) {
 				refinementSession.addTokens(abortController, work.paintTokensIn(candidate.result), work.paintTokensOut(candidate.result));
 			}
 		} catch (e) {
+			if (e instanceof LayoutNotDrawn) {
+				if (refinementSession.finishSlot(abortController, 0)) refinementSession.setStatus(e.message);
+				return;
+			}
 			if (!(e instanceof DOMException && e.name === "AbortError")) {
 				refinementSession.failGrid(abortController, e instanceof Error ? e.message : String(e));
 			}

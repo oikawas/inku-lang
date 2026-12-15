@@ -84,6 +84,7 @@ import InkuPersistence
         try await app.updateHostSettings(settings)
         app.activeDrawTab = "batch_image"
         app.selectImageVisionModel("fixture:vision")
+        app.catalogMode = "fixed"
         let automation = AutomationModel()
         let batch = automation.imageFolderBatch; try await batch.select(input, app: app)
         XCTAssertEqual(batch.total, 3)
@@ -121,6 +122,7 @@ import InkuPersistence
         XCTAssertEqual(reopened.completed, 2)
         app.activeDrawTab = "batch_image"
         app.selectImageVisionModel("fixture:vision")
+        app.catalogMode = "fixed"
         app.canvasID = "image"
         await reopened.run(app: app, restart: false) { _ in "fixture" }
         XCTAssertEqual(reopened.completed, 4); XCTAssertEqual(reopened.failed, 0)

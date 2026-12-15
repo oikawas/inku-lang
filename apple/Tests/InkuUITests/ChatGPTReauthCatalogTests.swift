@@ -52,6 +52,8 @@ import XCTest
             defaults["describe"]?.route = "read_and_draw"
             defaults["describe"]?.composition = "off"
             defaults["describe"]?.sketch = "on"
+            // The fixture rejects the first request. Keep that request on read_description.
+            defaults["describe"]?.catalog.mode = "fixed"
             try app.saveDrawDefaults(defaults)
             var request = try app.requestForPhoneDescription("a red circle")
             request.descriptionReview = false
@@ -168,6 +170,8 @@ import XCTest
         defaults["describe"]?.route = "read_and_draw"
         defaults["describe"]?.composition = "off"
         defaults["describe"]?.sketch = "on"
+        // Automatic catalog selection would consume the first request's unexpected tool.
+        defaults["describe"]?.catalog.mode = "fixed"
         try fixture.app.saveDrawDefaults(defaults)
         fixture.app.phoneDrawText = "a red circle"
 

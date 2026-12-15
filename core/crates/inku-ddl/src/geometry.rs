@@ -10,7 +10,7 @@ use crate::{
     ClauseAtom, ClauseSegment, ExactDecimal, NormalizedDdlDocument, SourceOccurrence, SourceSpan,
 };
 
-pub const GEOMETRY_RESOLUTION_POLICY_ID: &str = "inku.geometry-resolution-policy.v1";
+pub const GEOMETRY_RESOLUTION_POLICY_ID: &str = "inku.geometry-resolution-policy.v2";
 
 const GEOMETRY_RESOLUTION_POLICY_PREFIX: &str = concat!(
     "{\"anchor\":{\"arc_legacy\":\"circle_center\",\"arc_typed\":\"chord_midpoint\",",
@@ -24,7 +24,7 @@ const GEOMETRY_RESOLUTION_POLICY_MIDDLE: &str = concat!(
     "\"touch\":\"pen\"},",
     "\"bounds\":{\"named\":{\"anchor\":\"performance_seed_in_range_shrunk_two_thirds_about_center\",",
     "\"extent\":\"not_must_fit\",\"region\":\"unclipped\"},",
-    "\"numeric\":{\"anchor\":\"declared_unit_interval\",\"extent\":\"must_fit\"},",
+    "\"numeric\":{\"anchor\":\"declared_unit_interval\",\"extent\":\"not_must_fit\"},",
     "\"numeric_range\":{\"anchor\":\"same_as_named_range\",\"extent\":\"not_must_fit\",",
     "\"fill_target\":\"same_as_named_range\",\"region\":\"unclipped\",",
     "\"values\":\"exact_decimal_or_fraction_unit_interval_nonzero_width\",\"words\":\"kept_unread\"},",
@@ -45,7 +45,7 @@ const GEOMETRY_RESOLUTION_POLICY_SUFFIX: &str = concat!(
     "\"line\":{\"length\":\"6/25\"},\"point\":{\"diameter\":\"3/250\"}},",
     "\"width_or_diameter\":\"6/25\"},",
     "\"numeric_basis\":{\"position\":\"canvas_axes\",\"size\":\"canvas_short_edge\"},",
-    "\"policy\":\"inku.geometry-resolution-policy.v1\",",
+    "\"policy\":\"inku.geometry-resolution-policy.v2\",",
     "\"shape_constraints\":{\"aspect\":{\"long_to_short\":\"2:1\",\"explicit_dimensions\":\"retain_and_check_order\"},\"regular_triangle\":\"height=side*sqrt(3)/2_at_final_f64_boundary\",\"polygon\":{\"default_sides\":5,\"sides\":[5,6,7,8],\"radius\":\"circumradius\"},\"triangle_anchor\":\"bbox_center\"},",
     "\"relative_scale\":{\"extra_large\":\"2/1\",\"huge\":\"8/3\",\"large\":\"3/2\",\"normal\":\"1/1\",",
     "\"slightly_large\":\"5/4\",\"slightly_small\":\"3/4\",\"small\":\"1/2\",",
@@ -1282,7 +1282,7 @@ mod tests {
         assert_eq!(payload["numeric_basis"]["size"], "canvas_short_edge");
         assert_eq!(payload["numeric_basis"]["position"], "canvas_axes");
         assert_eq!(payload["anchor"]["square_score"], "top_left_from_center");
-        assert_eq!(payload["bounds"]["numeric"]["extent"], "must_fit");
+        assert_eq!(payload["bounds"]["numeric"]["extent"], "not_must_fit");
         assert_eq!(payload["bounds"]["named"]["extent"], "not_must_fit");
         assert_eq!(payload["angle"]["choices"]["horizontal"], 0);
         assert_eq!(payload["angle"]["choices"]["vertical"], 90);
@@ -1471,7 +1471,7 @@ mod tests {
         );
         assert_eq!(
             geometry_resolution_policy_digest(),
-            "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d"
+            "7c7c8972bdb7e8babef73f39742ee1680ed8ad15d7af14cfad44074761c9b778"
         );
         assert_eq!(
             payload["object_placement"]["layout_direction"]["vertical"],

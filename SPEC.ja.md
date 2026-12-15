@@ -662,7 +662,7 @@ DDLの語彙辞書は **Saijiki** と呼ぶ。英語版でもこの名称を維�
 
 道は頂点を結ぶ折れ線で示す。線か頂点を掴むと全頂点が同じだけ動く。ラベルを取っ手から離す。
 
-向きの句は、物が一つで中心が一つに決まるときだけ、中心から時計回りの角度へ短い線を引き、先に回す取っ手を付ける。複数の物や中心の定まらない物には出さない。取っ手を掴むとパンと位置の移動を止め、core の `move` で度だけを直す。控えと異なる度には「言葉から離れた」が付く。中心と線の先の座標、回した度は core が求める。
+物が一つで中心が決まる数値回転には、引用のない文にも回す取っ手を出す。core の `move` で度だけを変え、「言葉から離れた」は付けない。描くときに置き手を呼ぶ場合は、描く前に「LLM を呼びます」と件数を示す。
 
 「法則が合わせた」「参照先が動いた」は状態に重ねる。「参照先が動いた」の札の操作は「置き直す」一つで、自動では置き直さない。その句の「結び直す」は作品の推敲に置く。言葉で描いた作品で保存した構図と法則の答えから測り直せるとき、作者が数字を動かした、言葉を直した、または置き直した句のうち許す差を超えたものだけに「法則から外れた」を示す。生成直後は、自動で合わせるには遠すぎた句にも出さない。「法則に合わせ直す」は選択分か全部を送信なしで目標へ戻す。自動の合わせの距離制限を外し、言葉を保ち `by: law` とする。繰り返しても変わらない。答えが無いか読めなければこの札と操作を隠す。
 
@@ -1299,7 +1299,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 型を埋める工程のfallback候補はその応答待ちにだけ属する。型を埋める工程が確定したときに候補の文書と下絵をともに外し、続く構図の読み取り待ちへ持ち越さない。
 
-下絵は `place` と `orientation` を必要な層だけに付ける。各欄は `kind`、引用する `words`、数の文字列の配列 `numbers` を持つ。旧 `position`、`angle`、`line_up_direction` は新しい応答で使わない。位置は 0〜1 の半角の小数で頼み、既存の分数も読める。点は横・縦、範囲は左・右・上・下、線や列の二点は始点と終点の横・縦の順。どの隅かを指定しない「隅」は、下絵の依頼文で四隅の一つを選んで範囲の数を書くよう求める。解きは言葉から隅を推定しない。対応する線以外の形の向きは回転の度一つ。情景には付けない。回転は 0 度以上 360 度未満。線・自由線の向きは二点で示し、角度と重ねない。数だけが不明なら空配列とし、訂正枠が尽きても有効な言葉と他の層を保つ。
+下絵は `place` を必要な層だけに付ける。この欄は `kind`、引用する `words`、数の文字列の配列 `numbers` を持つ。旧 `position`、`angle`、`line_up_direction` は新しい応答で使わない。位置は 0〜1 の半角の小数で頼み、既存の分数も読める。点は横・縦、範囲は左・右・上・下、線や列の二点は始点と終点の横・縦の順。どの隅かを指定しない「隅」は、下絵の依頼文で四隅の一つを選んで範囲の数を書くよう求める。解きは言葉から隅を推定しない。対応する線以外の形の向きは数値の `turn` 一つ。情景には付けない。回転は 0 度以上 360 度未満。線・自由線の向きは二点で示し、角度と重ねない。数だけが不明なら空配列とし、訂正枠が尽きても有効な言葉と他の層を保つ。 寸法は短辺単位の数値を持つ `size`、個数は従来どおり `count` とする。新規の応答で大きさや縦横比を語で指定しない。
 
 - `read_composition`（`inku.composition-reading-prompt.v5`）には数を渡さず、固定層に印を付ける。役割、関係、張り、継ぎ目を読み、場所を重ねて聞かない。一文の命題も返す。v4 から、主を「目が最初に行くもの」とし、主を一つに限る指定と白を墨として数える指定を外した（2026-10-21 作者決定）。応答schemaは各objectの項目の順を`propertyOrdering`で名指し（継ぎ目は、ほかの値を書き終えてから書かせるため最後）、system promptには書き足さない（schemaは輸送の構造化出力だけで渡す）。coreのJSONは鍵の順を保たないので、ServerはGeminiの射影に加え、Gemini以外の送り手（OpenAIのResponsesとChat Completions、Ollama・mlxのresponse_format、Anthropic、ChatGPT でサインイン）でも、入れ子を含め`properties`をその順に書いて送る（2026-10-13）。ほかの鍵と`propertyOrdering`は残し、順を名指さないschemaは届いたとおりに送る（例外：Anthropicで model が `claude-sonnet` で始まる時の色カタログの段だけは、strict の tool が受けないので`propertyOrdering`を除く。2026-12-07 作者決定、I-730）。読みは型を埋める工程と同じmodel・上限で送る。再試行の予算は`composition_retry`（無ければ色カタログ選択の予算）。
 - 検査では固定した箱を保つ。言葉だけの位置は解きに含め、空の角度は推測しない。言い換えと同値の数は選択に影響しない。読みを下絵と照らして表せない値を落とし、出来事 `composition_read` には所見の code だけを残す。継ぎ目の欄がないか配列でなければ継ぎ目なしとする。
@@ -1361,7 +1361,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
   - 空気遠近と手: 空気遠近は遠くの層を0.786倍にし、色を、runの色の観測の明るさで、地との差が0.2以上のうち最も差の小さい寒色か灰（青・緑・紫・灰）に替える（観測が無ければ色を変えない）。手は、`still`で揺らぎを無くし、`fine`で揺らぎの幅を小さく・間を遅くし、`keep`で変えない。
   - 当てられない答え: 色を変えた層が地と明るさで0.15未満しか違わないとき（`invisible_color`）、楽譜の指示か痕が上限を超えるとき（`too_many_instructions`・`too_many_marks`。上限はrunのhostの資源の方針と予算の小さいほうの命令の数（設定`max_instructions`）と痕の数（`max_expanded_primitives`）で、読んで描くの依頼の`limits`と同じ。既定の設定では指示64・痕400。2026-12-08までは定数の60・380。読んで描くの道でカードを当てるときも同じ）、層が法則を取れないとき（相手が中心にある天秤、群が二つできない拍の群、3個に満たない間隔の漸進、列の向きに沿わない漸進の向きなど）は、検査と同じく理由を添えて送り直す。当て方の所見（列を伸ばした、縮めた、密な層を元の大きさにした、格子の最後の行が欠けた、疎密の数を減らした、文様の単位を広げた、動機の道筋を伸ばしたなど）は出来事に残す。
 - 印字: 法則が変えた層だけを、数の形で印字し直す。1か所に置いた形と束は数値の位置、2個以上の列と回っていない対は数値の端（対は2個の列）、1本の線と自由線は画面が見せる部分の両端の数値の端、格子は数値の範囲を敷き詰める文、散らしは数値の範囲で書く。B8で回っている対は、2つの文（それぞれ数値の位置と数値の角度。線は両端）にし、2つ目の向きを鏡に返す。大きさが変わった層は、形が読む数の寸法（半径・幅と高さ・一辺・弦長と矢高・長さ）を書き、大きさの語と比率の語を外す。数は小数点以下6桁まで。弧の矢高は、書いた弦長の半分を越えないように書く（半円の矢高を弦長と別々に丸めると半分を越えるときは、書いた弦長の半分を小数点以下6桁で切り捨てて書く）。英語の文が数値の位置・端・範囲の整数で終わるときは、その整数を小数点以下1桁で書く（`vertical 1.0.`。端末の古いcoreのため。DDL engine 71より前の数値の範囲の読みは、整数のすぐ後の点を小数点と読んでいた）。漸進と拍の群で開いた層は、痕1つにつき1文（1個を置く文）にする。カードが作り直した層は指示ごとに1文にし、数・形（C2の形。六角形は「六角形」の名詞）・数の寸法（大きさか形が変わったとき）・色（2色を交互にするときは「AとBを交互にして、」）・C2の面（塗らない文様は空、塗る文様は層の塗りの面か塗り。空か塗りにした面からは、きめ・したじの語を外し、質感の面を残すときは語も残す）・楽譜の揺らぎから書く手（小さく・大きく、ゆるやかに・小刻みに、揺れる・波打つ。中ほどは書かない）を書く。カードが痕の向きを変えた層は、両端で書く線のほかの全ての文で向きの語を外し、数値の角度（§18、0は書かない）を書く。弧に数値の角度を書くときは、弦長と矢高を書いて旧上弦・下弦の語を外す。手を変えた層は揺らぎの語を外すか小さく遅くし、色を変えた層は色の語を書き換える。対と開いた層、関係の外れた層には、継ぎ目の句を書かない。
-- 確かめ: 印字した文書を、runのcommitと同じcompileで組む。数値の位置に置いた痕は画面に収まらなければならない（試作は画面が痕を切るのに任せていた）。変えた層の痕が画面からはみ出すときは、その層と当てた法則（手を除く）を名指す理由（`off_canvas`）で送り直す。1本の線を画面が見せる両端で書き、対を画面が痕を切れる2個の列で書くのも、このためである。canonicalに読めない文書、楽譜にならない文書、診断と省きが構図の文書より増える文書は使わない。確かめを通った文書は、型を埋める工程の理由のままcommitする。
+- 確かめ: 印字した文書を、runのcommitと同じcompileで組む。数字の点も関係を解いた後の形も、はみ出した分は画面の外で切る。はみ出しだけでは聞き直さない。canonicalに読めない文書、楽譜にならない文書、診断と省きが構図の文書より増える文書は使わない。確かめを通った文書は、型を埋める工程の理由のままcommitする。
 - 使えないとき: 要求を組めないとき（記述が無い、楽譜が一文に一つの層として読めない、手のほかに当てられる法則が無い）、予算を使い切ったとき、拒んだ答えの送り直しが尽きたとき、印字した文書が確かめを通らないときは、法則なしで構図の文書をcommitする（出来事`laws_fallback`。`failure`は`prompt`・`context`・`compile`か送りの失敗の種類で、送り直しが尽きたときは拒んだcodeを`detail`に持つ）。
 - 設定: `PipelineConfig.laws`（`LawsConfig`。今は欄が無く`{}`）。無ければ法則の段を行わない。構図を入れた文書が組めた実行だけで動き、構図を行わない実行や、構図を入れずにcommitする実行（`composition_skipped`）では動かない。構図の読みを送らない実行（`read: false`）では、既定の読みで置いた層に法則を当てる。Serverの既定の設定は`laws: {}`と`laws_retry`（既定は1回300秒・合計540秒、§12.8）を持つ。Serverは法則の段を型を埋める工程のmodelと上限で送り、時間と観測を`laws`として記録する（`elapsed_total_ms`に入り、`elapsed_stage1_ms`には入らない）。
 - 出来事`laws_chosen`は、選んだ法則（一覧の順）・主の法則・主の層（2026-10-21からは空の`null`。名前で読むhostのために欄を残す）・当ての所見（code・層・値）・読み手の理由（2026-10-20から）を持つ。
@@ -1412,7 +1412,7 @@ Gemini の `compose_description` に送る関数 schema は大きい制約だけ
 
 ### 12.6.7 読んで描く作品（記述を読み、DDLを直接書く、2026-10-25）
 
-`description_ddl.placement` の既定は `numbers`。CLI の `--placement words` は構図の有無を問わず使える。Web にこの選択は出さない。読み、任意の構図と法則、書く、任意の見比べ・配色の送信数は同じである。型で描く送信も増やさない。`words` では書く回が位置と向きのそれぞれについて言葉と半角の数字を一緒に書き、見比べが画を見て言葉と数字の両方を直せる。全文 `ddl`、文列 `sentences`、修正 `edits` に同じ決まりを当てる。別に置き手を呼ばず、一致の判定や言葉の書き直しも送信しない。
+`description_ddl.placement` の既定は `numbers`。CLI の `--placement words` は構図の有無を問わず使える。Web にこの選択は出さない。読み、任意の構図と法則、書く、任意の見比べ・配色の送信数は同じである。型で描く送信も増やさない。`words` では書く回が位置について言葉と半角の数字を一緒に書き、見比べが画を見て言葉と数字の両方を直せる。全文 `ddl`、文列 `sentences`、修正 `edits` に同じ決まりを当てる。別に置き手を呼ばず、一致の判定や言葉の書き直しも送信しない。
 
 構図と法則の一回の答えは命題・型・物と役・法則の記号と定めた選択値・引用に限り、座標や寸法を含めない。core は句の言葉を法則や位置に読み替えず、閉じた選択値と数字から測り、全ての文を測れない物は全体の合わせから外す。保証・実測・推定・測定不能を区別し、範囲だけから等間隔を推定して誤差ゼロにしない。句と、分数か全角の数を持つ文では、法則は動かした成分だけを直す。ほかの文では従来どおり位置の数を全て印字し直す。カードと配色の再印字で句を失わず、配色では句全体のバイトを保つ。
 
@@ -1601,7 +1601,7 @@ pipeline の JSON view は同じ内容を `progress` に含める。Web が最�
 
 sealed Rust の中間フィルタ v5 のtyped foundationとR1 / R2 / D1、direct instructionのnormal / explicit geometry、finite flat Macro Emit、および両者へ共通の局所回復error policyはactual Scoreまで実装され、通常Server／Web／Androidの共有pipelineから使用される。`compile_ddl_to_score` facadeは元の`NormalizedDdlDocument`を一度だけcompileし、そのsource / state / lock / issuesを保持する。旧StopとContinueの入力は、同じcompilationのtyped owner / dependencyに従うsealed projectionを使う。回復可能な上流hole / conflictは確立済みの局所単位を省略して独立命令を届け、描画単位の全省略はstoppedとする。Canonical pre-meaningでは成功済みmacro outputを元binding / source ordinal / semantic ordinal / seed / provenanceのexact subsetとして再利用し、再seed・再展開しない。NonCanonical pre-expansion projectionでは省略単位を先に確定した後、一度だけseedを導出して展開し、local failure後のretry drawを行わない。Global budgetおよびsource / lock / owner / definition / provenance整合性不良は両modeを止める。中間フィルタのpublic APIは`CanonicalReady`専用のままで、任意のmutable compilationを回復しない。D1のmeaning / seed、source ordinal欠番、generated provenanceは保ち、寸法規則の追加はgeometry policy digestへ記録し、Score 0.2.0で新しい月形を表す。通常APIは旧URLを保ちながらこの共有経路へ接続し、保存済みcompact Scoreの再演もLinuxで確認済みである。
 
-このshared compiler subsetは、directとflat Macro Emitのangleをcircle / ellipse / cloudform / square / triangle / polygonのactual `Score.rotation`まで共有lowererで配達する。Squareもdirectとflat Macro Emitで同じangle resolverを通り、numeric配置だけは回転した宣言矩形をmust-fitし、named位置はmust-fitを追加しない。
+このshared compiler subsetは、directとflat Macro Emitのangleをcircle / ellipse / cloudform / square / triangle / polygonのactual `Score.rotation`まで共有lowererで配達する。Squareもdirectとflat Macro Emitで同じangle resolverを通り、回転後の見切れを許す。
 
 同じshared compiler subsetは有限な四段階のthinness（`extra_fine` / `fine` / `thick` / `extra_thick`、§13.4）をdirectとflat Macro Emitからactual
 `Instruction.thinness`へ届け、明示宣言した細さ・大小parameterも§4.6の経路へbindingする。
@@ -1736,7 +1736,7 @@ Object sizeの基準はcanvas短辺で、count・cell・密度に依存しない
 
 形状制約はprimitive identityと別のoptional meaningである。正三角形はtriangle、正方形 / 正四角形はsquare、五〜八角形はpolygonを保ち、core-head continuationにも制約と元出典を運ぶ。制約不在の旧canonical / source bytesへnull fieldを加えない。通常三角は上頂点・下底の二等辺でnormal幅=高さ=6/25。正三角は一辺sから高さs√3/2を求め、planにはexact sideと固定規則を保持し、irrationalな高さを有限decimalへ偽装しない。通常四角は既定1:1、WidthHeightを明示すれば既存square wireの独立幅高さへ届く。正方形は等辺を要求する。多角形は正多角形で省略5辺、明示5〜8辺、Radius / Diameterは外接円の寸法である。辺数は図形個数と区別する。
 
-縦長 / 縦に長い / 細長いはtall、横長 / 横に長いはwideとしてtriangle / square / ellipse / cloudformの共有consumerへ届く。数値寸法省略時は長辺6/25×size係数、短辺はその半分。明示WidthHeightは保持して縦横の大小関係を照合し、不一致、regularとの併記、範囲外の辺数は元instruction / Emitの説明付き停止・省略となる。日英の有限構文で「横に長い四角形」「一辺0.24の正三角形」「六角形」、`wide rectangle` / `equilateral triangle`等を扱う。三角・四角のsemantic anchorは物理bbox中心で、Scoreではtop-left＋sizeへ変換する。Polygonはcenter / radius / sidesへ写し、numericの回転後頂点boundsを最後のgeometry境界で確認する。Namedは既存regionとclipping方針を保つ。通常DDLと宣言済みflat Emitは同じresolverを使い、place / count1はactual Score、反復は個体を作らないReady planへ届く。
+縦長 / 縦に長い / 細長いはtall、横長 / 横に長いはwideとしてtriangle / square / ellipse / cloudformの共有consumerへ届く。数値寸法省略時は長辺6/25×size係数、短辺はその半分。明示WidthHeightは保持して縦横の大小関係を照合し、不一致、regularとの併記、範囲外の辺数は元instruction / Emitの説明付き停止・省略となる。日英の有限構文で「横に長い四角形」「一辺0.24の正三角形」「六角形」、`wide rectangle` / `equilateral triangle`等を扱う。三角・四角のsemantic anchorは物理bbox中心で、Scoreではtop-left＋sizeへ変換する。Polygonはcenter / radius / sidesへ写し、回転後の見切れを許す。Namedは既存regionとclipping方針を保つ。通常DDLと宣言済みflat Emitは同じresolverを使い、place / count1はactual Score、反復は個体を作らないReady planへ届く。
 
 名前の位置（位置の省略を含む）の散らすは、範囲の各軸の物理長さをdomainとし、群の重心を範囲の中心へ置く（§18）。2個以上の並べるは、範囲の中心を通り列の向きに画面を横切る弦を通る（§18）。横と縦の列はcanvasの各軸の物理長さをdomainとし、列の重心を弦の中点へ置く。斜めの列のdomainは、canvasの各軸の物理長さに、弦の長さの短辺に対する割合を掛けたものとする。数値位置の非Gridのdomainはcanvasの各軸の物理長さで、群の重心を数値のanchorへ置く。数値の端の列は、群の重心を二つの点の真ん中へ置き、区画または一歩を二点の間の物理長さを（個数−1）で割ったものにする（§18）。方向省略のline-upは、名前の範囲が画面の割合で縦に長ければ縦一列、それ以外は横一列で、幅Wをn分したcellの中央、同じ縦中央に置く式を保持する。TileはW>=Hならcolumns=min(n,max(1,ceil(sqrt(n*W/H))))、rows=ceil(n/columns)、H>Wなら同じ式を長辺のrowsへ適用しcolumns=ceil(n/rows)とする。行優先でn個だけを満たし、rows / columns / cell寸法 / filled countを解決する。Numeric anchorへはfilled prefixのexact重心を平行移動し、named Gridは元region内に置いて重心補正しない。Scatterは矩形のX/Y一様samplingと群の重心をanchorへ移すrecipeだけを持ち、既存performance seedと元owner / instance ordinalを後続materializationへ要求する。Composition seedの代用、乱数実行、fit縮小、個数変更、反発や最小間隔の追加は行わない。例えば1200×800 / 800×1200のnormal circle直径は共に192、4個のline-up間隔は300 / 200、8個のtileは4列2行 / 2列4行である。
 
@@ -1758,15 +1758,15 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 
 型で描く下絵は `by: placer` と `stage: work_plan`、構図は `by: composition`、法則は `by: law` を記録する。継ぎ目の相手は `refs`、構図の名は `words_by: core` で識別する。
 
-**向き。** `「右へ傾けて」（回転30度）の`、英語では `with orientation "tilted to the right" (rotated 30 degrees)` と書く。空の `「右へ傾けて」（）の` と `with orientation "tilted to the right" ()` は向きの省略として描き、`placement_unplaced` を知らせる。補完の穴にせず置き手が扱う。位置の「に」や `at`・`in`・`on` とは別に結び、同じ文に両方書ける。英語の合図は大文字小文字を問わない独立した二語で、語間と引用の前に半角空白かタブを一つ以上置く。引用の境と長さ、題の保護は§12.4と同じ。従来の語より先に一つの字句として試し、引用や括弧が成立しなければ字を消費せず戻る。
+**向き。** 向きは時計回りの度で書く（例は `回転30度の`）。線・自由線の向きは二点で示す。旧 `「右へ傾けて」（回転30度）の` と英語の `with orientation` は読み取り専用とする。空の括弧は向きを省く。置き手や控えの対象にしない。
 
-**意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点では画面への収まりを検査し、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。点の控えと手動の移動は 1/3 も受け、照合では 2/6 と同じ値とする。未配置の情景に置き手が範囲を選べるのは、試しに組んで範囲が使われたときだけである。
+**意味。** §12.4の点・範囲・二点は§18の数値の位置・範囲・端と同じ受理、衝突、意味を持つ。点の形は画面で切り、単体の範囲では中心の周りに2/3に縮めた領域から演奏が選ぶ。二点は順序を保つ。言葉は引用符を除いた `annotation` にだけ残る。同じ数字なら言葉の有無を問わず `canonical_ast_bytes`、意味のdigest、同じ条件のScoreのバイトは同じ。従来読めた引用付き範囲は引用符の分だけ出典の範囲が変わる。古いcompiler lockは当時の出典と照らし、新しい組み立てと混ぜない。読点や「を」で途切れていた引用は新たに意味を持ちうる。点の控えと手動の移動は 1/3 も受け、照合では 2/6 と同じ値とする。未配置の情景に置き手が範囲を選べるのは、試しに組んで範囲が使われたときだけである。
 
 括弧の中の誤りは点 `invalid_numeric_position`、範囲 `invalid_numeric_range`、二点と道 `invalid_numeric_segment` で、全て blocking とする。点の誤りを従来の軸不足 `incomplete_numeric_position` と区別する。空の括弧は位置の省略と同じで、core が回復可能な `placement_unplaced` を出す。置く・引くは中央の領域、並べる・散らす・敷き詰めるは画面全体を使う。compiler の穴には入れない。各端末の範囲の読み取りは点・二点・空の句を範囲の誤りとして描画を止めない。引用のある句は、数を打ち直しても範囲の名の書き換え（§12.6.3）を適用せず、引用内の言葉を一字も変えない。「配置を変える」（§12.6.3）でも記述が指定した場所と同じく固定し、範囲の字句を書き換えない。
 
 **保存。** core が作る `inku.placement-record.v1` は `schema` と `placements` の列を持つ。compilerは読まず、lock・組み立ての状態・Scoreに影響しない。host は直接DDLの `authoring.placement_record` から渡し、snapshot の `placement_record` を作品の保存文脈と作品パックで往復させる。列は増やさない。編集と置き直しの子は親の構図と法則の答えも写す。
 
-- `kind` は `point`、`range`、`segment`、`path`（頂点順に横・縦を繰り返す）、`angle`（度を一つ）。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
+- `kind` は `point`、`range`、`segment`、`path`（頂点順に横・縦を繰り返す）。`words` は囲みの内側か従来の範囲の前の言葉。`numbers` は印字を読み直した既約分数の文字列で、横・縦、横始・横終・縦始・縦終、または始点横・縦と終点横・縦の順。`sentence` は引用の始めから閉じ括弧までを U+FFFC 一字に替えた原文。未配置と数だけの位置には記録を作らない。
 - `by` は `placer`（任意の `stage` は `write`・`review`・`place`・`work_plan`）、`completion`、`author`、`composition`、`law`。`reader` は `by` が `placer` か `completion` の記録だけが持ち、読んだ提供者とモデルの名を書く。任意の `words_by` はcoreの名に限り `core`、ほかは省く。任意の `refs` は置き手が頼った図形の文と当時の数字を持つ。行番号は保存しない。
 - `placement_record` を `completion_ranges` より優先する。`inku.completion-ranges.v1` は `range`、`completion`、モデルなしで読み、言葉全体を囲む一組だけを外す。補完の範囲だけ元の囲みのまま旧欄にも書く。旧欄だけを通った他の句は記録を失うが数字は残る。未知の最上位欄と未知の種類・書き手・`stage` の記録は持ち回る。読めない控えは無しとして扱い、過去の作品に推測で補わない。旧入口 `completion_range_states` の答えを保つ。保存済みのScore・SVG・凍結した参照資料は作り直さない。旧端末は新しい句を読めないことがあるため、Webで選択を開く前にAppleとAndroidで読めるようにする。
 
@@ -1777,15 +1777,15 @@ Planは一instruction / 一Emitにつき一件で、exact count、解決済み�
 3. 数字だけ同じなら `words_changed`。
 4. 言葉だけ同じなら `numbers_changed`。
 
-結んだ文を更新し、余った既知の記録は落とす。対応なしは `unrecorded`。数字の変更と記録なしは現状の数字で描く。`placed` で法則の記録なら `law_fitted`、参照先の数字が変われば `reference_moved` を重ねる。`placement_rewrite`（`inku.placement-rewrite.v1`）は句番号を受け、`move` は数字だけを直し不正なら `invalid_request`、`bind` は今の組を `by: author` として `placed` に戻す。host は保存・送信・表示・操作を担い、字句と照合と座標計算を複製しない。 `move` は画面上の移動前後の点と紙の寸法も受け、core が移動量を計算する。向きの句の取っ手を動かしたときは、core が物の中心の周りの角度を度で求め、`move` の答えの `overlay` に回転後の印を返す。`placement_states` は現在と控えの印を紙の各軸に対する割合で返す。`refit` は句番号（省略時は全て）を受け、原文と控えを返す。行の増減後は、保存した文と物の対応を句の外の文から一意に復元でき、位置だけで安定して合わせられるときに限り札と操作を出す。 控えのない句を動かしたときは、元の値を編集時だけの `drag_origin` とし、確定時に捨てる。明示的に結び直すまで作者の記録にはしない。`pending` は設定を使って置ける形があると確かめた対象の数。未保存の控えは Web が保持し、要求ごとに渡す。
+結んだ文を更新し、余った既知の記録は落とす。対応なしは `unrecorded`。数字の変更と記録なしは現状の数字で描く。`placed` で法則の記録なら `law_fitted`、参照先の数字が変われば `reference_moved` を重ねる。`placement_rewrite`（`inku.placement-rewrite.v1`）は句番号を受け、`move` は数字だけを直し不正なら `invalid_request`、`bind` は今の組を `by: author` として `placed` に戻す。host は保存・送信・表示・操作を担い、字句と照合と座標計算を複製しない。 `move` は画面上の移動前後の点と紙の寸法も受け、core が移動量を計算する。数値回転の取っ手を動かしたときは、core が物の中心の周りの角度を度で求め、`move` の答えの `overlay` に回転後の印を返す。`placement_states` は現在と控えの印を紙の各軸に対する割合で返す。`refit` は句番号（省略時は全て）を受け、原文と控えを返す。行の増減後は、保存した文と物の対応を句の外の文から一意に復元でき、位置だけで安定して合わせられるときに限り札と操作を出す。 控えのない句を動かしたときは、元の値を編集時だけの `drag_origin` とし、確定時に捨てる。明示的に結び直すまで作者の記録にはしない。`pending` は設定を使って置ける形があると確かめた対象の数。未保存の控えは Web が保持し、要求ごとに渡す。
 
-法則の記録は記号 `law` と物の番号 `thing` を持つ。線のずれは両端の移動距離を短辺の単位で測った大きい方とする。カードの元の文では位置と回転を数字だけで頼み、句を含む場合は展開せず元の文を残す。配色は句をそのまま戻せない変更を採らない。派生の `copies_composition_record` は親の構図と法則の答えを写し、記述の再読を始めない。写しは保存用で、履歴では子自身の構図にも継承元にも数えない。指示書の編集と置き直しで表示の継承は止まる。置き手の文番号は題の行、画面比の宣言、空行を除き 1 から数える。参照の文が見つからない場合も `reference_moved` を付け、数字だけで結び直さない。新しい補完の `reader` は補完に使ったモデルとし、以前の書き手の欄を引き継がない。
+法則の記録は記号 `law` と物の番号 `thing` を持つ。線のずれは両端の移動距離を短辺の単位で測った大きい方とする。位置を言葉で書いた層にも法則のカードを当てる。複数の文に分かれたときは、各文に元の言葉と新しい数字を入れて「法則が合わせた」を付ける。言葉を直した文だけを置き直す。配色は句をそのまま戻せない変更を採らない。派生の `copies_composition_record` は親の構図と法則の答えを写し、記述の再読を始めない。写しは保存用で、履歴では子自身の構図にも継承元にも数えない。指示書の編集と置き直しで表示の継承は止まる。置き手の文番号は題の行、画面比の宣言、空行を除き 1 から数える。参照の文が見つからない場合も `reference_moved` を付け、数字だけで結び直さない。新しい補完の `reader` は補完に使ったモデルとし、以前の書き手の欄を引き継がない。
 
 **置き手。** 指示書の確定を返す host は、置き手に対応するときだけ `visible_normalized_ddl_committed` に `supports_place_words: true` を添える。Server は Web の操作も含めて宣言する。省略または false なら置き手の送信を求めず、未配置の句は既定の位置（`placement_unplaced`）、言葉を直した句は今の数字で描く。自動送信と移し替え後の一回を消費しない。宣言は作品に保存しない。`inku.placement-prompt.v1` は構造化出力を使い、描画モデルと書く回の温度で送る。予算は `placement_retry`、無ければ `stage1_retry`。段は `placement`。effect `place_words` の結果は `words_placed`、出来事は `words_placed`・`placement_fallback`・`placement_skipped`。直接DDLで自動送信するのは置ける形のある `words_changed` と `unplaced` だけ。明示の置き直しは状態を問わない。対象なしなら送らない。`place_words` は紙の比、全文（対象の括弧を番号で伏せる）、原文順の対象とcoreの `allowed_placement_kinds`、確定した他の文の形 `placed` を一度に渡す。対象由来の形、記述、読み、構図と法則、Score、画を渡さない。単体は箱・中心・角度と円の半径、線・弧・自由線は端、群と単体の範囲は箱だけ。数のない文は除く。`box`・`center`・`ends` は画面の各軸に対する割合、`radius` は短辺に対する割合、`angle` は時計回りの度とし、頼む文に単位を書く。
 
 道は引用のある句だけで書く。単独で 2 個以上並べる対象がある要求だけ、置き手の頼む文と答えの型に `path` を足す。ほかの命令への指定は `unsupported_numeric_segment`。線・弧・自由線の途中の点 `via` は演奏条件がそろい、対象に依らないときだけ各軸の割合で渡す。書く回と見比べの `words` で 17 点以上なら、予算内で一度問い直し、なお超えたら言葉と行を残して括弧の中だけを空にする。置き手では `too_many_points`、隣接同一点は `same_point` で断る。
 
-答え `placements` の `id` を過不足なく照合し、許す `kind`、`numbers` の個数・値・順・非退化を丸めの前後で検査する。向きの対象があるときは答えの種類に `angle` を加える。時計回りの度一つを 0 以上 360 未満で受け、範囲外は `angle_out_of_range` で断る。位置も向きも言わない場合だけ `unplaceable: no_place` を許す。`refs` は題を除いた1始まりの文番号で、別の確定文か先に置いた対象だけを指す。依存を結び、仮採用ごとに再度組み、対象の新しい阻害診断と全体の資源超過などを断る。取り消した答えに依るものも除き、通った答えを保ち、断った分だけ理由 `placement_feedback` 付きで予算内に一度だけ問い直す。断る理由は`too_many_points`・`kind_not_allowed`・`out_of_canvas`・`angle_out_of_range`・`empty_range`・`same_point`・`new_diagnostic`・`schema_violation`とする。
+答え `placements` の `id` を過不足なく照合し、許す `kind`、`numbers` の個数・値・順・非退化を丸めの前後で検査する。位置を言わない場合だけ `unplaceable: no_place` を許す。`refs` は題を除いた1始まりの文番号で、別の確定文か先に置いた対象だけを指す。依存を結び、仮採用ごとに再度組み、対象の新しい阻害診断と全体の資源超過などを断る。取り消した答えに依るものも除き、通った答えを保ち、断った分だけ理由 `placement_feedback` 付きで予算内に一度だけ問い直す。断る理由は`too_many_points`・`kind_not_allowed`・`out_of_canvas`・`empty_range`・`same_point`・`new_diagnostic`・`schema_violation`とする。
 
 直接描画で送信失敗・不採用なら `placement_fallback` を残し、元の数字か空のまま描く。状態を保ち次回また試す。明示の置き直しで送信失敗か全滅なら理由を返し子を作らない。採用時は対象番号と前後のモデルを伴う子 `placement_change` を作る。置き手・合わせ・手動移動は対象の括弧内の変わる成分だけを書き、言葉・外側・動かない成分をバイト単位で保つ。元の版が一致したときだけCAS保存し、成功通知後に控えを更新する。
 
@@ -2417,7 +2417,7 @@ recoverable なrelation失敗は、旧Stop入力を含むどのmodeでもSVG全�
 
 validator / coerce で判明するinvalid relationは従来どおりwarningを記録してdropし、relationを発明しない。checked performerでのみ判明するrecoverableな不成立はerrorを記録し、そのrelationだけをdropする。instruction、所属group、後続dependencyは元の変形後配置で描画を続ける。grid layoutがrelationを消費する場合などwarning-classの失敗はstructured warningを記録する。一方、prior boundsの不足やcanonical-silentな退化幾何のfallbackは警告なしでrelationをdropする。
 
-Engine 45のtyped `touching`も通常directと同flat Macroの隣接bound Emitから同じchecked performerへ届く。日英の四full literalは、有限宣言に書かれたLine / Arc対象を元のPreviousOneと照合し、型が違えばcanonical成功へ進まない。Macroは実際のtyped Emitを確認し、literalのnoun条件を作らない。Line / Arcだけが成功対象で、先行を変えずに両端を一致させ、Arcは上記と同じ劣弧再構成を使う。明示numeric geometryまたはrelative scale（normalのfactor 1も含む）は寸法を固定し、明示angleはcanonical両端順による弦方向を固定する。省略normalはTouchingに合わせて変わりうる。Numeric位置はanchor固定かつ最終geometryの既存must-fitを保ち、named位置はmovable/clippingのままとする。不一致はtyped conflictとなる。
+Engine 45のtyped `touching`も通常directと同flat Macroの隣接bound Emitから同じchecked performerへ届く。日英の四full literalは、有限宣言に書かれたLine / Arc対象を元のPreviousOneと照合し、型が違えばcanonical成功へ進まない。Macroは実際のtyped Emitを確認し、literalのnoun条件を作らない。Line / Arcだけが成功対象で、先行を変えずに両端を一致させ、Arcは上記と同じ劣弧再構成を使う。明示numeric geometryまたはrelative scale（normalのfactor 1も含む）は寸法を固定し、明示angleはcanonical両端順による弦方向を固定する。省略normalはTouchingに合わせて変わりうる。Numeric位置はanchor固定で見切れを許し、named位置はmovable/clippingのままとする。不一致はtyped conflictとなる。
 
 typed Touchingにも上のrelation recoveryと元dependency / owner / drawing ordinal規則を適用する。不成立ならTouchingだけをerrorとして外し、current、同じgroup、後続dependencyを元の変形後配置で描く。新metadataのない旧Touchingには上記legacyの再構成・warning・dropを保ち、Connectedも変えない。
 
@@ -2582,7 +2582,7 @@ PoC と初期機能の完了記録は [CHANGELOG.ja.md](CHANGELOG.ja.md) と [�
 
 Score 0.26.0 の arrangement.resolved.recipe の polyline は絶対位置の配列 points を持ち、一命令を保つ。手で書くときも `jitter: 0` を明記する。揺れ、間隔、軌跡、群の錨を伴う折れ線は受け付けない。短辺単位の総長 L を資源制限後の個数 n で等分する。開いた道は両端を含め iL/(n−1)、始点と終点が同じ輪は始点から iL/n（i は 0 から n−1）。1 個なら L/2。重心を移さない。色の巡り・推移と薄れを保ち、方向の薄れは両端の指定軸の差が 0 なら fade_direction_off_axis とする。輪でも外への薄れは使える。
 
-向きの句は数値の角度と同じ Score になる。丸い点には使えない。線と自由線は二点で向きを示し、向きの句は使えない。丸い点・線・自由線の向きの句は `invalid_numeric_angle` で止める。従来の数値の角度の適用範囲は変わらない。
+旧向きの句は数値の角度と同じ Score になる。丸い点には使えない。線と自由線は二点で向きを示し、向きの句は使えない。丸い点・線・自由線の向きの句は `invalid_numeric_angle` で止める。従来の数値の角度の適用範囲は変わらない。
 
 明示揺らぎは§13.6の三次元resolverから既存`Instruction.variation`へ届く。Scoreのdeserialize default（Medium / Medium / None）は従来どおりであり、sourceの一slot以上から解決するdefaultと区別する。作者は内部Variation JSONを自然DDLへ直接書かない。
 
@@ -2612,7 +2612,7 @@ ordinal / expansion path / generated ordinalをframeし、SHA-256先頭byteのmo
 四択なので異なる構図seedでも同じ隅になり得る。選んだ隅をsource / canonical meaning / provenanceへ書き戻さず、
 隅内のanchorは既存Rendererのrender seedが選ぶ。
 Tableはpolicyの有理数定義から最後にだけScore f64へ変換する。Policy IDは同じでも内容digestは変わり、
-semantic schemaの新versionを意味しない。未指定位置は補わず、named/numeric conflict、numeric must-fitを保つ。
+semantic schemaの新versionを意味しない。未指定位置は補わず、named/numeric conflictを保つ。
 
 数値の範囲（DDL Spec 15、DDL engine 52）: 位置を、画面に対する割合の範囲で書ける。
 
@@ -2630,7 +2630,7 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 - 書き方: 日本語は「（画面の）横A、縦Bから横C、縦Dまで」（`画面の横0.118、縦0.5から横0.882、縦0.5まで、半径0.03の青の細いペンの空の円を5個並べる。`）、英語は`from horizontal A, vertical B to horizontal C, vertical D`（`line up 5 blue thin pen empty circles radius 0.03 from horizontal 0.118, vertical 0.5 to horizontal 0.882, vertical 0.5.`）。数値の範囲と同じく一つの字句として、語より先に読む。「画面の」は書かなくてよい。日本語の横と縦の区切り・全角の字・空白は数値の範囲と同じで、英語は語の大文字小文字を問わず、横と縦の間の読点を省ける（数値の位置と同じ）。数は§18.1の範囲と同じ。
 - 検査: 二つの点は画面の上にあり（各値0〜1）、同じ点ではない。外れたら`invalid_numeric_segment`（blocking）。
 - 意味: 二つの点を正確な有理数で持つ（意味の`numeric_segment`は`{"basis":"canvas_axes","from":[横,縦],"to":[横,縦]}`。数値の端の無い文の意味・出典のbytesとdigestは変わらない）。同じ図形に、名前の位置・数値の位置・数値の範囲・数値の端のうち二つ以上があれば衝突とする。
-- 並べる（2個以上）: 最初の痕を一つ目の点に、最後の痕を二つ目の点に置き、間を等しく分ける。錨は二つの点の真ん中の一点（`named`の領域`[x,y,x,y]`）で、数値の位置のmust-fitは持たない。二つの点の縦が同じで一つ目が左なら横の列（区画は二点の横の差を短い辺の単位にして（個数−1）で割った長さ、domainは［区画×個数、画面の高さ］）、横が同じで一つ目が上なら縦の列（domainは［画面の幅、区画×個数］）、ほか（右から左・下から上を含む）は一つ目の点から二つ目の点へ進む斜めの列（一歩は二点の差を短い辺の単位にして（個数−1）で割ったもの、domainは画面）。資源の上限で個数を減らしたときも、減らした個数で区画・一歩を作り直して両端を保ち、1個になったら真ん中に置く。
+- 並べる（2個以上）: 最初の痕を一つ目の点に、最後の痕を二つ目の点に置き、間を等しく分ける。錨は二つの点の真ん中の一点（`named`の領域`[x,y,x,y]`）で、見切れを許す。二つの点の縦が同じで一つ目が左なら横の列（区画は二点の横の差を短い辺の単位にして（個数−1）で割った長さ、domainは［区画×個数、画面の高さ］）、横が同じで一つ目が上なら縦の列（domainは［画面の幅、区画×個数］）、ほか（右から左・下から上を含む）は一つ目の点から二つ目の点へ進む斜めの列（一歩は二点の差を短い辺の単位にして（個数−1）で割ったもの、domainは画面）。資源の上限で個数を減らしたときも、減らした個数で区画・一歩を作り直して両端を保ち、1個になったら真ん中に置く。
 - 線・自由線（引く・置く、1本）: `from`を一つ目の点、`to`を二つ目の点にし、回転は書かない。
 - 未対応と衝突: 閉じた形・点・弧を1個置く、1個の並べる、散らす・敷き詰める・埋める、線を2本以上置く、まとまりの成員、埋める対象の図形は`unsupported_numeric_segment`。二つの点が向きと長さを決めるので、1本の線の長さ（数の寸法）・大きさの語・幅の語（全幅・半幅）・かたむきの語と、並べる向きの語は`numeric_segment_conflict`。Macroの呼び出しに書いたら`unbound_macro_caller_meaning`。
 - 作品計画（下絵）は数値の端のある文を読まない。数値の位置と同じく、「配置を変える」（§12.6.3）はその作品を選び直さない（法則の記録の層を除く）。Scoreの形は変わらない。
@@ -2681,9 +2681,9 @@ Explicit numeric geometryはdimension、basis、canonical base-10 coefficient / 
 
 同じpolicyは明示angleも所有する。`horizontal=0`、`vertical=90`、`diagonal`は`45 / 135 / 225 / 315`、`rising` / `falling`はそれぞれ整数度`[-37,-23]` / `[23,37]`、`left_rising` / `left_falling`は`[203,217]` / `[143,157]`、`rotated`は各45度境界から5度を超えて離れた整数度を有限一様に選ぶ。SHA-256のangle専用domainへ、lock検証済みoriginal pre / expanded meaning digest、tag付きoptional `composition_seed`、logical occurrence、angle identityをframeして選ぶ。同じmeaningのinline / continuationは同じ選択になり、真の別occurrenceは別keyを持つ。render seed、raw source bytes、full-lock digestは材料にしない。
 
-CircleとPointの回転extentは同じ半径、ellipseは理想楕円、cloudformとsquareは宣言width / heightの矩形envelope、Line・free_line・Arcは最終的な有限端点・弧を使う（free_lineは道筋でなく始点と終点）。数値配置では短辺単位の宣言寸法を物理空間で回してcanvas各軸へ戻し、回転後extentだけをmust-fit判定する。回転前bboxで先に拒否せず、位置移動、縮小、count削減、別角度retryを行わない。Named位置は従来どおりmust-fitを追加せず寸法と`at.region`を保つ。Line / Arc / Squareのangleはdirectとflat Macro Emitの両方で同じresolverを通って`Score.rotation`へ届く。丸いPointの明示angleはunsupportedであり、別の回転形へ読み替えない。
+CircleとPointの回転extentは同じ半径、ellipseは理想楕円、cloudformとsquareは宣言width / heightの矩形envelope、Line・free_line・Arcは最終的な有限端点・弧を使う（free_lineは道筋でなく始点と終点）。数値配置では短辺単位の宣言寸法を物理空間で回してcanvas各軸へ戻し、画面で切る。Line / Arc / Squareのangleはdirectとflat Macro Emitの両方で同じresolverを通って`Score.rotation`へ届く。丸いPointの明示angleはunsupportedであり、別の回転形へ読み替えない。
 
-6つの閉じた形（circle・ellipse・square・triangle・polygon・cloudform）のNamed Score instructionは`center` / `position`を持たず、解決済みの`radius` / `size`と`at.region`を持つ。Line / Arc / Pointは有限な基準geometryとsemantic anchorに加えて`at.region`を持ち、Rendererがそのanchorをregionへ移す。数値positionだけはanchorのunit intervalとshape extentのmust-fitを検査する。Named経路はregionをshape-safe範囲と交差させず、寸法の縮小、fit目的の再配置・再抽選、空intersection停止を行わない。
+6つの閉じた形（circle・ellipse・square・triangle・polygon・cloudform）のNamed Score instructionは`center` / `position`を持たず、解決済みの`radius` / `size`と`at.region`を持つ。Line / Arc / Pointは有限な基準geometryとsemantic anchorに加えて`at.region`を持ち、Rendererがそのanchorをregionへ移す。数値positionだけはanchorのunit intervalを検査する。Named経路はregionをshape-safe範囲と交差させず、寸法の縮小、fit目的の再配置・再抽選、空intersection停止を行わない。
 
 作者A裁定では見切れを許す。Rendererが行うregion extentの短辺換算、performance seedによるanchor選択、基準点のunit-interval clamp（squareのtop-leftを含む）はそのままである。したがって座標補正が一切ない、またはshape全体が常に紙内に収まるという保証ではない。Engine 42では、point座標はcanvas各軸の正規化座標、size / radius / gapはcanvas短辺単位という既存wireを保ったまま、square / triangleのsemantic center、移動、回転pivot、performed bounds、relation、composite offset、arrangement fitを一つの物理短辺座標族で計算して各軸へ戻す。Engine 43ではLineの端点中点、Arcの弦中点、Pointの中心をsemantic anchorとする。Typed Arcは既存optional `position`へ弦中点を運び、field不在の旧Score Arcは円中心anchor・回転を保つ。Canvasを渡さない公開helperは従来の正規化座標互換を保つ。
 
@@ -2715,7 +2715,7 @@ Line / Arcはnormal appearanceで非fill、PointはCircleとは別identityの丸
 
 ### 18.1 数の書き方
 
-向きの句の度も測る数で、時計回りに 0 以上 360 未満。`回転45/2度` と `回転22.5度` は同じ意味になる。英語は半角で符号を付けず `rotated 1 degree`、`rotated 45/2 degrees` と書く。範囲外は `invalid_numeric_angle` で止める。
+回転の度も測る数で、時計回りに 0 以上 360 未満。`回転45/2度` と `回転22.5度` は同じ意味になる。英語は半角で符号を付けず `rotated 1 degree`、`rotated 45/2 degrees` と書く。範囲外は `invalid_numeric_angle` で止める。
 
 位置の句、範囲、二点、角度、法則の測りと物の置き場は同じ読み手を使う。符号なしの整数、整数部のある小数（小数点以下1〜6桁）、分数（分子0〜1,000,000、分母1〜1,000,000）を受ける。半角の数字・点・スラッシュを使い、日本語では全角も受ける。個数は従来の整数のみ。引用なしの位置・寸法とこれを受ける Macro の引数も同じ数を読む。符号付きの数（負のゼロを含む）と小数部7桁以上は、位置では `invalid_numeric_position`、寸法では `invalid_exact_decimal` の blocking 診断とする。画面比の全角の数字とコロンは日本語だけで使える。寸法は短辺に対する正の割合、座標は各軸の0〜1、回転は時計回りで0度以上360度未満。量ごとの検査は字句と分ける。
 

@@ -51,8 +51,7 @@ The Saijiki pictures (`previews/*.png`) are not made by these scripts. Each word
 
 They are also gathered, with figures, in the product guide's [PLUGIN §3.10](../../../PLUGIN.md).
 
-- **Stay inside the canvas.** If a figure leaves the canvas after a `transform`, nothing in that group is drawn (`numeric_transform_group_position_conflict`).
-  A long arc is made at the canvas center and then turned and moved by a `transform`; placed as it is, it leaves the canvas before turning and is dropped (`geometry_extent_out_of_bounds`).
+- **Check the anchors.** A shape at a numeric point, including a long arc, can extend beyond the canvas or object box before or after a transform. The whole group is omitted if a fixed numeric anchor itself leaves the canvas or box after the outermost `transform` (`numeric_transform_group_position_conflict`).
 - **Mind the rounding.** A semicircle's sagitta is half its chord, and if rounding pushes it past half it cannot be drawn (`geometry_dimension_mismatch`). Use values that divide cleanly, such as multiples of 0.002.
 - **No branches.** A `repeat` count cannot be 0, and no statement can be chosen by a condition. Write per-ring or per-line differences as `cycle` tables.
 - **Positions by `cycle`.** Choosing x and y with separate `vary` statements mixes the tables. Choose a candidate as an integer with `vary`, then look up both the x and the y `cycle` tables with it.

@@ -30,22 +30,11 @@ pub(crate) fn remember(
         let Some(layer) = plan.layers.get(k) else {
             continue;
         };
-        let angle = p.kind == "angle";
-        let phrase = if angle {
-            layer.orientation.as_ref()
-        } else {
-            layer.place.as_ref()
-        };
+        let phrase = layer.place.as_ref();
         let numeric = printed
             .and_then(|pr| pr.numeric.get(k))
             .and_then(Option::as_ref);
-        let law = numeric.is_some_and(|n| {
-            if angle {
-                n.turn.is_some()
-            } else {
-                n.place.is_some()
-            }
-        }) || phrase.is_some_and(|v| v.law);
+        let law = numeric.is_some_and(|n| n.place.is_some()) || phrase.is_some_and(|v| v.law);
         if p.numbers.is_empty() || (!law && phrase.is_none()) {
             continue;
         }
@@ -62,7 +51,7 @@ pub(crate) fn remember(
         }
         if by == "law" {
             if let Some(b) = &state.laws_basis {
-                row["law"] = json!(b.main_law);
+                row["law"] = json!(layer.card.as_ref().unwrap_or(&b.main_law));
                 row["goal"] = json!(p.numbers);
             }
         } else if let Some(q) = phrase {
@@ -144,10 +133,9 @@ pub(super) fn repair(
             "shape"
         };
         let permitted = &inku_ddl::work_plan::work_plan_capabilities().placement_kinds[category];
-        for (key, p) in [
-            ("place", &mut layer.place),
-            ("orientation", &mut layer.orientation),
-        ] {
+        {
+            let key = "place";
+            let p = &mut layer.place;
             let Some(v) = p.as_mut() else {
                 if input.get(key).is_some() {
                     reject(key, "malformed");
@@ -177,21 +165,13 @@ pub(super) fn repair(
             v.core_name = false;
             if v.words.trim().is_empty()
                 || v.words.contains(['「', '」', '“', '”', '"', '\n', '\r'])
-                || (key == "orientation" && !permitted.iter().any(|k| k == "angle"))
             {
                 *p = None;
-                reject(key, "invalid_words_or_orientation");
+                reject(key, "invalid_words");
                 continue;
             }
-            if key == "orientation" && v.kind != "angle"
-                || key == "place" && !matches!(v.kind.as_str(), "point" | "range" | "segment")
-            {
-                v.kind = if key == "orientation" {
-                    "angle"
-                } else {
-                    "range"
-                }
-                .into();
+            if !matches!(v.kind.as_str(), "point" | "range" | "segment") {
+                v.kind = "range".into();
                 v.numbers.clear();
                 reject(key, "invalid_kind");
             }
@@ -200,7 +180,7 @@ pub(super) fn repair(
                 reject(key, "invalid_numbers");
             }
         }
-        if layer.place.is_none() && layer.orientation.is_none() {
+        if layer.place.is_none() {
             continue;
         }
         let source = print_work_plan_with_plugins(
@@ -223,22 +203,11 @@ pub(super) fn repair(
                     permitted.iter().any(|k| k == kind)
                         && (kind != "segment" || line || layer.action == "line_up")
                 });
-                let p = if phrase.kind == "angle" {
-                    &mut layer.orientation
-                } else {
-                    &mut layer.place
-                };
+                let p = &mut layer.place;
                 if let Some(v) = p
                     && !allowed.contains(&v.kind.as_str())
                 {
-                    reject(
-                        if phrase.kind == "angle" {
-                            "orientation"
-                        } else {
-                            "place"
-                        },
-                        "unsupported_kind",
-                    );
+                    reject("place", "unsupported_kind");
                     v.numbers.clear();
                     if let Some(&kind) = allowed.iter().find(|&&k| k != "path") {
                         v.kind = kind.to_owned()
@@ -284,7 +253,8 @@ pub(super) fn pin(
 pub(super) fn selection(plan: &WorkPlan, reading: &CheckedReading) -> Result<String, &'static str> {
     let mut normalized = plan.clone();
     for l in &mut normalized.layers {
-        for p in [&mut l.place, &mut l.orientation] {
+        {
+            let p = &mut l.place;
             if let Some(v) = p {
                 if v.numbers.is_empty() {
                     *p = None;
@@ -385,6 +355,7 @@ pub(crate) fn remap_partners(print: &mut colors::ColorsPrint) -> Option<()> {
 }
 
 mod joints;
+pub(crate) use joints::write_position;
 pub(super) use joints::{attach, rejoin};
 pub(super) fn place(plan: &mut WorkPlan, jointed: &composition::Jointed, lang: Language) {
     for (layer, &i) in plan.layers.iter_mut().zip(&jointed.order) {

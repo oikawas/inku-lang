@@ -425,14 +425,15 @@ fn typed_places_and_turns_print_in_both_languages() {
         ] {
             let mut layer = json!({"action":action,"shape":shape,"count":1,"place":{"kind":kind,"words":"A","numbers":numbers}});
             if shape == "square" {
-                layer["orientation"] = json!({"kind":"angle","words":"B","numbers":["45"]});
+                layer["turn"] = json!(45);
+                layer["size"] = json!({"kind":"side","side":0.12});
             }
             let (plan, _) = normalize_work_plan(&json!({"layers":[layer]}));
             let printed = print_work_plan(&plan, language);
             assert!(printed.contains('A'), "{printed}");
             if shape == "square" {
                 assert!(
-                    printed.contains("45") && printed.contains("1/3"),
+                    printed.contains("45") && printed.contains("0.12") && printed.contains("1/3"),
                     "{printed}"
                 );
             }
@@ -449,10 +450,10 @@ fn response_schema_uses_the_portable_subset_and_the_projected_vocabulary() {
     let schema = work_plan_response_schema();
     let text = schema.to_string();
     let fields = &schema["properties"]["layers"]["items"]["properties"];
-    for key in ["angle", "line_up_direction", "position"] {
+    for key in ["angle", "orientation", "line_up_direction", "position"] {
         assert!(fields.get(key).is_none());
     }
-    for key in ["place", "orientation"] {
+    for key in ["place", "turn", "size"] {
         assert!(fields.get(key).is_some());
     }
     // Gemini rejects array item-count bounds in function schemas (HTTP 400);
@@ -507,7 +508,7 @@ fn plan_values_are_the_words_english_with_one_meaning_each() {
     let fields = schema["properties"]["layers"]["items"]["properties"]
         .as_object()
         .unwrap();
-    for field in ["place", "orientation", "handling", "motion_spacing"] {
+    for field in ["place", "turn", "size", "handling", "motion_spacing"] {
         assert!(fields.contains_key(field), "{field}");
     }
     for retired in [
@@ -1427,4 +1428,32 @@ fn texture_words_print_and_compile_cleanly_on_every_closed_shape() {
         print_work_plan(&plan, ResolvedInstructionLanguage::En),
         "Place one red pen faint underpainted fine-grained stipple circle."
     );
+}
+
+#[test]
+fn numeric_draft_preserves_diameter_count_and_zero_turn() {
+    for language in [
+        ResolvedInstructionLanguage::Ja,
+        ResolvedInstructionLanguage::En,
+    ] {
+        let (plan, notes) = normalize_work_plan(&json!({"layers":[
+ {"shape":"circle","action":"scatter","count":7,"size":{"kind":"diameter","diameter":0.06}},
+ {"shape":"square","action":"place","count":1,"turn":0,"size":{"kind":"width_height","width":0.2,"height":0.1}}]}));
+        assert!(notes.is_empty(), "{notes:?}");
+        let printed = print_work_plan(&plan, language);
+        assert!(
+            printed.contains("0.06")
+                && printed.contains('7')
+                && printed.contains(if language == ResolvedInstructionLanguage::Ja {
+                    "回転0度"
+                } else {
+                    "rotated 0 degrees"
+                }),
+            "{printed}"
+        );
+        assert!(
+            work_plan_source_compiles_cleanly(&printed, language),
+            "{printed}"
+        );
+    }
 }

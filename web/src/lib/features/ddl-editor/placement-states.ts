@@ -63,3 +63,12 @@ export async function placementRequest(fetch: ApiFetch, path: string, body: obje
 	if (data.error) throw new Error('placement');
 	return data;
 }
+
+// Share the in-flight check and its successful result for this editor revision.
+export function placementCheck(check: () => Promise<boolean>) {
+	let request: Promise<boolean> | undefined;
+	return () => request ??= check().then((ok) => {
+		if (!ok) request = undefined;
+		return ok;
+	});
+}

@@ -1519,8 +1519,13 @@ impl Execution<'_> {
                 Point::new(anchor.x + delta.x, anchor.y + delta.y),
                 canvas,
             );
-            instruction =
-                crate::planning::move_anchor_to_on_canvas(&instruction, moved, false, canvas);
+            instruction = crate::planning::move_copy(
+                &instruction,
+                moved,
+                false,
+                canvas,
+                relation.position_authority != Some(ConnectedPositionAuthority::NumericFixed),
+            );
         } else {
             let translation = AffineTransform::translation(delta);
             for &member in &run {
@@ -2123,22 +2128,6 @@ impl Execution<'_> {
                     && !self.anchors[anchor].is_some_and(inside)
                 {
                     return Err(ScoreExecutionReason::NumericTransformGroupPositionConflict);
-                }
-            }
-            for &member in &group.fixed_position_indices {
-                for value in &self.sources[member].performed {
-                    if !crate::affine_geometry::bounds(
-                        &value.instruction,
-                        self.request.performance_seed,
-                        value.ordinal,
-                        self.request.canvas,
-                        value.seed_override,
-                        self.sources[member].transform,
-                    )
-                    .is_some_and(|bounds| inside(bounds.min) && inside(bounds.max))
-                    {
-                        return Err(ScoreExecutionReason::NumericTransformGroupPositionConflict);
-                    }
                 }
             }
         }

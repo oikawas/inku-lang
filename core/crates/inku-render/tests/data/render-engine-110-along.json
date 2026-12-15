@@ -1,0 +1,31 @@
+{
+  "instructions": [
+    {
+      "primitive": "line",
+      "from": [
+        0.1,
+        0.1
+      ],
+      "to": [
+        0.9,
+        0.1
+      ]
+    },
+    {
+      "primitive": "line",
+      "from": [
+        0.01,
+        0.02
+      ],
+      "to": [
+        0.01,
+        0.18
+      ],
+      "relation": {
+        "type": "along",
+        "target_instruction_index": 0,
+        "position_authority": "numeric_fixed"
+      }
+    }
+  ]
+}

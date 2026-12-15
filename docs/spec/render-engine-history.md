@@ -171,10 +171,10 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `109` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `110` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `10` | the same input produces a different Onpu or sound |
-| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `84` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
-| `ddl_version` | the DDL language itself (grammar, keywords) | `36` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
+| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `85` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
+| `ddl_version` | the DDL language itself (grammar, keywords) | `37` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.26.0` | the schema's structure changes |
 | `MODEL_CONFIG_VERSION` | the model catalog's (`model_catalog.json`) content | `3.1.0+<hash of the content>` | **changes by itself whenever the catalog file changes** (since 2026-10-13: the content's hash is added to `version`; it used to be raised by hand). A change lays the catalog's model information whole over the matching ids an installation stored (the stored model list, the publication choices, and the installation's names and paid-plan marks survive) |
 | `APP_VERSION` | the application version | v2.15.607 | every stamping. **`web/APP_VERSION` is the one file that owns it**, and the UI, `/api/info` `version` and the CLI all read it |
@@ -455,6 +455,12 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 110 — Clipping at numeric points
+
+The canvas clips overflow at numeric points and after resolving relations. With seed 23 the line along its target spans x = −0.07 to 0.09. [Score](../../core/crates/inku-render/tests/data/render-engine-110-along.json)
+
+A transformed group keeps fixed members whose outlines extend beyond the canvas or object box. Fixed numeric anchors must remain inside. Legacy groups scattered in a region retain their coordinate clamping. Of 8,405 saved scores with instructions and 33 without, engines 109 and 110 produced identical display SVGs for all 8,429 renderable scores. Both engines rejected the legacy `weight: rope` value in the other nine.
 
 ## engine 108 — Compat fill-scope cutting (I-765)
 

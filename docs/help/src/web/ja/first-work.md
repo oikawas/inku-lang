@@ -19,8 +19,8 @@
 
 ### 位置と向きを直す
 
-指示書の点線の下線を押すと数字が開く。{{ui:web:ddlCompletionWordsTag}}と{{ui:web:placementEmpty}}の句だけを描くときに置く。{{ui:web:placementShow}}を点け、十字・枠・線を掴んで動かす。破線は控え、実線は今の位置を示す。向きの句がある文で、物が一つで中心が決まるときは、中心から短い線が伸びる。先の取っ手を回すと度が変わる。
+指示書の点線の下線を押すと数字が開く。{{ui:web:ddlCompletionWordsTag}}と{{ui:web:placementEmpty}}の句だけを描くときに置く。{{ui:web:placementShow}}を点け、十字・枠・線を掴んで動かす。破線は控え、実線は今の位置を示す。回転の度を書いた文で、物が一つで中心が決まるときは、中心から短い線が伸びる。先の取っ手を回すと度が変わる。
 
-{{ui:web:ddlNewButton}}でも、引用内の言葉に歳時記の色は付かず、括弧の数字は畳まれる。描くときに置く句があれば、編集欄の下に件数が出る。
+{{ui:web:ddlNewButton}}でも、引用内の言葉に歳時記の色は付かず、括弧の数字は畳まれる。描くときに置く句があれば、編集欄の下に「LLM を呼びます」と件数が出る。
 
 {{ui:web:placementMoved}}の札を押して{{ui:web:placementBind}}を押すと今の言葉と数字を結ぶ。{{ui:web:placementOff}}には{{ui:web:placementFit}}で送信せずに戻せる。札のない句は言葉か印を押して推敲を開く。全句の操作もここにある。{{ui:web:placementAgain}}は選んだ句か全ての句をモデルが読み直して子の作品を作る。

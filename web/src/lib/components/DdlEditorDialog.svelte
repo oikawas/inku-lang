@@ -160,6 +160,7 @@
 		if (drawing || drawController || rangeStatus.invalid || rangeStatus.composing || !value.trim()) return;
 		drawController = new AbortController();
 		try {
+			if (!await editor?.readyToDraw() || drawController.signal.aborted) return;
 			await onDraw(value, drawController.signal, mode === 'new' && importedPlugins.length ? importedPlugins : undefined);
 		} finally {
 			drawController = null;

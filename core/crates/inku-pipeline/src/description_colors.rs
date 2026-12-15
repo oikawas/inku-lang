@@ -576,7 +576,7 @@ fn keep_placement(
         restore_position(line, &mut candidate, language, definitions, phrase)?;
     }
     let doc = crate::description_laws::locked_document(&candidate, language, definitions)?;
-    let restored = inku_ddl::placement_record::written(&doc);
+    let restored = phrases(doc.source(), language).collect::<Vec<_>>();
     for p in phrases(line, language) {
         let text = &line[p.span.start_byte..p.span.end_byte];
         if !restored
@@ -1026,7 +1026,7 @@ mod tests {
             let phrases = inku_ddl::numeric_range::placement_phrase::phrases(line, lang);
             assert_eq!(
                 inku_ddl::placement_record::written(&doc).len(),
-                2 * phrases.count()
+                2 * phrases.filter(|p| !p.angle).count()
             );
             for phrase in inku_ddl::numeric_range::placement_phrase::phrases(line, lang) {
                 assert_eq!(

@@ -1160,12 +1160,6 @@ pub(crate) fn known_hint(
         "unresolved_clause" => {
             "The compiler could not read this sentence. Rewrite it with the accepted vocabulary and the grammar above, writing numbers as decimals."
         }
-        "GeometryExtentOutOfBounds" if ja => {
-            "回転した後の形が画面からはみ出した。中心を内側へ寄せるか、寸法を小さくする。"
-        }
-        "GeometryExtentOutOfBounds" => {
-            "The rotated shape extends outside the canvas. Move its center inward or make it smaller."
-        }
         "resource_limit" if ja => "痕の数か文の数が上限を超えた。個数を減らすか、文をまとめる。",
         "resource_limit" => {
             "The marks or sentences exceed the limits. Reduce the counts or merge sentences."
@@ -1243,7 +1237,7 @@ const WRITING_JA: &str = r#"あなたは inku の写し手である。添えた�
 2. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
 3. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。長い辺の向きの寸法は 1.0 を超えてよい。寸法の語は形で決まる。円・点は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高。
 4. 数は小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。
-5. 数の位置に置いた形は、回転した後の形全体が画面の内側に収まるようにする。回転していない形なら、横は X × canvas.width − 幅 ÷ 2 ≥ 0.0 と X × canvas.width + 幅 ÷ 2 ≤ canvas.width、縦は Y × canvas.height − 高さ ÷ 2 ≥ 0.0 と Y × canvas.height + 高さ ÷ 2 ≤ canvas.height を満たす（円は幅と高さを直径とする）。はみ出した形は描かれない。
+5. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 6. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
 
 # 描き方
@@ -1262,7 +1256,7 @@ const WRITING_EN: &str = r#"You are inku's tracer. Draw the attached image in in
 2. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
 3. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. A size along the long side may exceed 1.0. The size words depend on the shape: circles and points take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta.
 4. Write numbers as decimals with a point (0.0, 0.5, 1.0), at most six decimal places.
-5. A shape placed at a numeric position must lie wholly inside the canvas after its rotation. For an unrotated shape, horizontally X × canvas.width − width ÷ 2 ≥ 0.0 and X × canvas.width + width ÷ 2 ≤ canvas.width, and vertically Y × canvas.height − height ÷ 2 ≥ 0.0 and Y × canvas.height + height ÷ 2 ≤ canvas.height (a circle's width and height are its diameter). A shape that extends outside is not drawn.
+5. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 6. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
 
 # How to draw
@@ -1441,23 +1435,16 @@ pub(crate) mod tests {
         let check = check_image_ddl(&source, ja, &a4_compiler()).unwrap();
         assert_eq!(
             check.problems,
-            [
-                ImageDdlProblem {
-                    line: "画面の横0.5、縦0.5の位置に、中くらいの赤い円を置く。".into(),
-                    kind: "unresolved_clause".into(),
-                },
-                ImageDdlProblem {
-                    line: "画面の横0.95、縦0.5の位置に、幅0.4、高さ0.3の赤の塗りの楕円を1個置く。"
-                        .into(),
-                    kind: "GeometryExtentOutOfBounds".into(),
-                },
-            ]
+            [ImageDdlProblem {
+                line: "画面の横0.5、縦0.5の位置に、中くらいの赤い円を置く。".into(),
+                kind: "unresolved_clause".into(),
+            },]
         );
         assert!(check.drawable);
         // The words the compiler could not read on each problem's line, in
         // the order of the problems (the prompt optimisation S2,
         // 2026-12-08). They are not part of the answer.
-        assert_eq!(check.unread(), [vec!["中くらいの".to_owned()], Vec::new()]);
+        assert_eq!(check.unread(), [vec!["中くらいの".to_owned()]]);
         assert!(
             serde_json::to_value(&check)
                 .unwrap()

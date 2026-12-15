@@ -10,14 +10,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use inku_ddl::work_plan::WorkPlan;
 use inku_ddl::{
-    CanvasRatioWriting, CompilerLockState, CompilerResourceExecutionFailure,
-    CompilerResourceExecutionResult, CompletionRangeRecord, MacroDefinition, MacroLock,
-    NormalizedDdlDocument, RANGE_WORDS_CHANGED_HOLE_KIND, ResolvedInstructionLanguage,
-    SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID,
-    ScoreDiagnosticOwner, ScoreFieldGap, ScoreInstructionOrigin, ScoreMaterializationError,
-    TypedDdlCompilation, compile_typed_ddl, migrate_macro_definition_from_saijiki_v1,
-    record_after_patch, record_keeping_numbers, validate_visible_ddl_patch,
-    validate_visible_ddl_patch_detailed, visible_ddl_patch_available, with_completion_record,
+    CanvasRatioWriting, CompilerLockState, CompilerResourceExecutionResult, CompletionRangeRecord,
+    MacroDefinition, MacroLock, NormalizedDdlDocument, RANGE_WORDS_CHANGED_HOLE_KIND,
+    ResolvedInstructionLanguage, SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID,
+    SAIJIKI_V3_ASSET_ID, TypedDdlCompilation, compile_typed_ddl,
+    migrate_macro_definition_from_saijiki_v1, record_after_patch, record_keeping_numbers,
+    validate_visible_ddl_patch, validate_visible_ddl_patch_detailed, visible_ddl_patch_available,
+    with_completion_record,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -1875,33 +1874,6 @@ fn shortfalls(compiled: &CompilerResourceExecutionResult) -> usize {
         + compiled.relation_omissions().len()
 }
 
-/// The source instruction a compile could not hold on the canvas: a mark at a
-/// numeric point lies wholly on it, where a named range lets the canvas cut it.
-fn off_canvas_instruction(compiled: &CompilerResourceExecutionResult) -> Option<usize> {
-    if let Some(CompilerResourceExecutionFailure::Materialization(
-        ScoreMaterializationError::Geometry {
-            owner,
-            reason: ScoreFieldGap::GeometryExtentOutOfBounds,
-        },
-    )) = compiled.failure()
-        && let ScoreInstructionOrigin::SourceInstruction { instruction_index } = **owner
-    {
-        return Some(instruction_index);
-    }
-    compiled
-        .downstream_diagnostics()
-        .iter()
-        .find_map(|diagnostic| match (&diagnostic.reason, &diagnostic.owner) {
-            (
-                ScoreFieldGap::GeometryExtentOutOfBounds,
-                ScoreDiagnosticOwner::SourceInstruction {
-                    instruction_index, ..
-                },
-            ) => Some(*instruction_index),
-            _ => None,
-        })
-}
-
 /// Whether an effect's prompt message carries `field`: the feedback a request
 /// that asks once more adds.
 fn message_names(payload: &serde_json::Value, field: &str) -> bool {
@@ -2759,18 +2731,6 @@ impl PipelineSnapshot {
             return self.laws_fallback(json!({"failure": "compile"}), events);
         };
         let record = laws::layers_record(&chosen, &document.source, compiled.compilation());
-        if let Some(refusal) = off_canvas_instruction(&compiled)
-            .and_then(|instruction| laws::off_canvas(&chosen, &context, instruction))
-        {
-            return self.ask_laws_again(
-                &context,
-                &refusal,
-                response,
-                description,
-                spent_ms,
-                events,
-            );
-        }
         if compiled.score().is_none() || shortfalls(&compiled) > composed_shortfalls {
             return self.laws_fallback(json!({"failure": "compile"}), events);
         }

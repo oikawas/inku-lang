@@ -755,7 +755,7 @@ def test_new_instructions_count_only_placeable_empty_phrases(host):
         ("「右」（）に、赤い円を1個置く。", 1),
         ("「右」（）に、。", 0),
         ("「右」（横0.5、縦0.5）に、赤い円を1個置く。", 0),
-        ('Place one red square with orientation "right" () at "above" ().', 2),
+        ('Place one red square with orientation "right" () at "above" ().', 1),
     ]:
         result = client.post("/api/pipeline/placement-states", headers={"x-owner": "owner"},
                              json={"source": source}).json()

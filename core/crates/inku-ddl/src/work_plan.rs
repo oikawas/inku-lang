@@ -22,9 +22,9 @@ use crate::macro_definition::project_macro_semantic_ref;
 use crate::parser::{CoreModifierValue, core_modifier_surface_forms};
 use crate::saijiki::{canonical_wire_id, saijiki_asset};
 
-pub const WORK_PLAN_CAPABILITIES_ASSET_ID: &str = "inku.work-plan-capabilities.v4";
+pub const WORK_PLAN_CAPABILITIES_ASSET_ID: &str = "inku.work-plan-capabilities.v5";
 pub const WORK_PLAN_CAPABILITIES_ASSET_BYTES: &[u8] =
-    include_bytes!("../assets/work-plan-capabilities-v4.json");
+    include_bytes!("../assets/work-plan-capabilities-v5.json");
 pub const UNSPECIFIED: &str = "unspecified";
 /// One layer draws this many marks at most (the shipping hard policy's marks
 /// per instruction).
@@ -398,7 +398,11 @@ pub struct WorkPlanLayer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<crate::work_plan_phrase::PlanPhrase>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub orientation: Option<crate::work_plan_phrase::PlanPhrase>,
+    pub turn: Option<serde_json::Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<String>,
     pub shape: String,
     pub proportion: Option<String>,
     pub action: String,
@@ -549,7 +553,7 @@ fn texture_surfaces() -> &'static [String] {
 }
 
 /// The provider response schema. It uses only object, array, string enum, and
-/// integer so every structured-output transport can carry it unchanged.
+/// numbers so every structured-output transport can carry it unchanged.
 #[must_use]
 pub fn work_plan_response_schema() -> Value {
     work_plan_response_schema_with_plugins(&[])
@@ -570,7 +574,11 @@ pub fn work_plan_response_schema_with_plugins(plugins: &[String]) -> Value {
     layer.insert("shape".into(), json!({"type": "string", "enum": shapes}));
     layer.insert(
         "proportion".into(),
-        enum_schema(ids(WorkPlanSlot::Proportion)),
+        enum_schema(
+            ids(WorkPlanSlot::Proportion)
+                .into_iter()
+                .filter(|v| !matches!(v.as_str(), "tall" | "wide" | "full_width" | "half_width")),
+        ),
     );
     layer.insert(
         "action".into(),
@@ -592,14 +600,21 @@ pub fn work_plan_response_schema_with_plugins(plugins: &[String]) -> Value {
         }
         layer.insert(slot.field().into(), enum_schema(ids(slot)));
     }
-    for (key, kinds) in [
-        ("place", vec!["point", "range", "segment"]),
-        ("orientation", vec!["angle"]),
+    layer.insert("place".into(),json!({"type":"object","properties":{"kind":{"type":"string","enum":["point","range","segment"]},"words":{"type":"string"},"numbers":{"type":"array","items":{"type":"string"}}},"required":["kind","words","numbers"],"propertyOrdering":["kind","words","numbers"]}));
+    layer.insert(
+        "turn".into(),
+        json!({"type":"number","minimum":0,"maximum":359.999999}),
+    );
+    let mut dimensions = json!({"kind":{"type":"string","enum":["radius","diameter","width_height","side","chord_sagitta","length"]}});
+    for field in [
+        "radius", "diameter", "width", "height", "side", "chord", "sagitta", "length",
     ] {
-        layer.insert(key.into(),json!({"type":"object","properties":{
-        "kind":{"type":"string","enum":kinds},"words":{"type":"string"},"numbers":{"type":"array","items":{"type":"string"}}},
-        "required":["kind","words","numbers"],"propertyOrdering":["kind","words","numbers"]}));
+        dimensions[field] = json!({"type":"number"});
     }
+    layer.insert(
+        "size".into(),
+        json!({"type":"object","properties":dimensions,"required":["kind"]}),
+    );
     // Every mark is laid with some handling, as it has a surface. Left optional,
     // providers skipped the field on about half of the layers and dropped the
     // faintness a description stated with it.
@@ -614,7 +629,7 @@ pub fn work_plan_response_schema_with_plugins(plugins: &[String]) -> Value {
                     "type": "object",
                     "properties": layer,
                     "required": [
-                        "shape", "proportion", "action", "count", "size",
+                        "shape", "action", "count",
                         "color", "tool", "surface", "handling", "motion_quality"
                     ]
                 }
@@ -827,9 +842,14 @@ pub fn normalize_work_plan_with_plugins(
             place: layer
                 .get("place")
                 .and_then(|v| serde_json::from_value(v.clone()).ok()),
-            orientation: layer
-                .get("orientation")
-                .and_then(|v| serde_json::from_value(v.clone()).ok()),
+            turn: layer
+                .get("turn")
+                .and_then(Value::as_f64)
+                .filter(|v| {
+                    (0.0..=359.999999).contains(v)
+                        && !matches!(shape.as_str(), "point" | "line" | "free_line")
+                })
+                .and_then(serde_json::Number::from_f64),
             shape: object.map_or(shape, |plugin| plugin.name.clone()),
             proportion,
             ..WorkPlanLayer::default()
@@ -878,7 +898,8 @@ pub fn normalize_work_plan_with_plugins(
             } else {
                 capabilities
             };
-            if slot == WorkPlanSlot::Action {
+            if slot == WorkPlanSlot::Action || (slot.field() == "size" && layer["size"].is_object())
+            {
                 continue;
             }
             let Some(value) = text(layer.get(slot.field())) else {
@@ -955,6 +976,21 @@ pub fn normalize_work_plan_with_plugins(
             && let Some(value) = out.attributes.remove(&WorkPlanSlot::Handling)
         {
             note(Some(index), "handling", value, "unsupported_for_tool");
+        }
+        if layer.get("turn").is_some() && out.turn.is_none() {
+            note(
+                Some(index),
+                "turn",
+                layer["turn"].to_string(),
+                "unsupported_for_form",
+            );
+        }
+        if let Some(raw) = layer.get("size").filter(|v| v.is_object()) {
+            if let Some(size) = NumericSize::for_layer(raw, &out, object.is_some()) {
+                out.size = Some(size);
+            } else {
+                note(Some(index), "size", raw.to_string(), "unsupported_for_form");
+            }
         }
         plan.layers.push(out);
     }
@@ -1116,6 +1152,7 @@ impl NumericPlace {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NumericSize {
+    Diameter { diameter: f64 },
     Radius { radius: f64 },
     WidthHeight { width: f64, height: f64 },
     Side { side: f64 },
@@ -1124,8 +1161,48 @@ pub enum NumericSize {
 }
 
 impl NumericSize {
+    // Typed responses share the same dimensions as law and color output.
+    // Keep only the keys consumed by the chosen shape.
+    fn for_layer(raw: &Value, layer: &WorkPlanLayer, object: bool) -> Option<Value> {
+        let size: Self = serde_json::from_value(raw.clone()).ok()?;
+        let valid = match size {
+            Self::Radius { .. } | Self::Diameter { .. } => {
+                matches!(layer.shape.as_str(), "circle" | "point" | "polygon")
+            }
+            Self::WidthHeight { .. } => {
+                object
+                    || matches!(
+                        layer.shape.as_str(),
+                        "square" | "triangle" | "ellipse" | "cloudform"
+                    )
+            }
+            Self::Side { .. } => layer.shape == "square",
+            Self::Length { .. } => {
+                matches!(layer.shape.as_str(), "line" | "free_line")
+                    && !(layer.count == 1
+                        && layer.place.as_ref().is_some_and(|p| p.kind == "segment"))
+            }
+            Self::ChordSagitta { chord, sagitta } => {
+                layer.shape == "arc"
+                    && sagitta <= chord / 2.0
+                    && match layer.proportion.as_deref() {
+                        Some("semicircle") => (chord - 2.0 * sagitta).abs() < 1e-9,
+                        Some("crescent") => false,
+                        _ => true,
+                    }
+            }
+        };
+        let value = serde_json::to_value(size).ok()?;
+        (valid
+            && value.as_object()?.iter().all(|(k, v)| {
+                k == "kind" || v.as_f64().is_some_and(|d| number(d) != "0" && d > 0.0)
+            }))
+        .then_some(value)
+    }
+
     fn written_ja(self) -> String {
         match self {
+            Self::Diameter { diameter } => format!("直径{}の", number(diameter)),
             Self::Radius { radius } => format!("半径{}の", number(radius)),
             Self::WidthHeight { width, height } => {
                 format!("幅{}、高さ{}の", number(width), number(height))
@@ -1141,6 +1218,7 @@ impl NumericSize {
 
     fn written_en(self) -> String {
         match self {
+            Self::Diameter { diameter } => format!("diameter {}", number(diameter)),
             Self::Radius { radius } => format!("radius {}", number(radius)),
             Self::WidthHeight { width, height } => {
                 format!("width {}, height {}", number(width), number(height))
@@ -1299,13 +1377,17 @@ fn print_layer_ja(
     }
     // A numeric size heads the noun phrase, before every word of the layer, and
     // a numeric angle follows it.
-    if let Some(size) = numeric.and_then(|numeric| numeric.size) {
+    if let Some(size) = numeric
+        .and_then(|numeric| numeric.size)
+        .or_else(|| serde_json::from_value(layer.size.clone()?).ok())
+    {
         out.push_str(&size.written_ja());
     }
-    if let Some(turn) = numeric.and_then(|numeric| numeric.turn) {
+    if let Some(turn) = numeric
+        .and_then(|numeric| numeric.turn)
+        .or_else(|| layer.turn.as_ref()?.as_f64())
+    {
         out.push_str(&format!("回転{}度の", number(turn)));
-    } else if let Some(p) = &layer.orientation {
-        out.push_str(&p.written(true));
     }
     if let Some(quality) = layer.attribute(WorkPlanSlot::MotionQuality) {
         for slot in [WorkPlanSlot::MotionAmplitude, WorkPlanSlot::MotionSpacing] {
@@ -1461,15 +1543,19 @@ fn print_layer_en(
         }
     }
     // A numeric size follows the noun it measures, and a numeric angle follows it.
-    if let Some(size) = numeric.and_then(|numeric| numeric.size) {
+    if let Some(size) = numeric
+        .and_then(|numeric| numeric.size)
+        .or_else(|| serde_json::from_value(layer.size.clone()?).ok())
+    {
         words.push(size.written_en());
     }
-    if let Some(turn) = numeric.and_then(|numeric| numeric.turn) {
+    if let Some(turn) = numeric
+        .and_then(|numeric| numeric.turn)
+        .or_else(|| layer.turn.as_ref()?.as_f64())
+    {
         #[allow(clippy::float_cmp)]
         let unit = if turn == 1.0 { "degree" } else { "degrees" };
         words.push(format!("rotated {} {unit}", number(turn)));
-    } else if let Some(p) = &layer.orientation {
-        words.push(p.written(false));
     }
     let action = surface(WorkPlanSlot::Action, &layer.action, en);
     let mut action = action.replace('-', " ");
@@ -2048,12 +2134,7 @@ pub fn derive_work_plan_capabilities() -> WorkPlanCapabilities {
         placement_kinds: BTreeMap::from([
             (
                 "shape".into(),
-                vec![
-                    "point".into(),
-                    "range".into(),
-                    "segment".into(),
-                    "angle".into(),
-                ],
+                vec!["point".into(), "range".into(), "segment".into()],
             ),
             (
                 "line".into(),
@@ -2061,12 +2142,7 @@ pub fn derive_work_plan_capabilities() -> WorkPlanCapabilities {
             ),
             (
                 "object".into(),
-                vec![
-                    "point".into(),
-                    "range".into(),
-                    "segment".into(),
-                    "angle".into(),
-                ],
+                vec!["point".into(), "range".into(), "segment".into()],
             ),
             ("scene".into(), vec![]),
         ]),
@@ -2101,7 +2177,9 @@ fn derive_shape_capabilities(
             .find_map(|action| {
                 let layer = WorkPlanLayer {
                     place: None,
-                    orientation: None,
+                    turn: None,
+                    size: None,
+                    card: None,
                     shape: shape.id.clone(),
                     proportion: proportion.clone(),
                     action: action.id.clone(),

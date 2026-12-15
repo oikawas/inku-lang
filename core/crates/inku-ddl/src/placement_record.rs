@@ -179,6 +179,16 @@ impl WrittenPlacement {
                 number_text(value.numerator() as f64 / value.denominator() as f64)
             };
             *value = measure(&text, lang)?;
+            if self.kind == "angle" && lang == Language::En {
+                let rest = &source[span.end_byte..];
+                if let Some(suffix) = rest.strip_prefix(" degree") {
+                    let end = span.end_byte + 7 + usize::from(suffix.starts_with('s'));
+                    source.replace_range(
+                        span.end_byte..end,
+                        if text == "1" { " degree" } else { " degrees" },
+                    );
+                }
+            }
             source.replace_range(span.start_byte..span.end_byte, &text);
         }
         // Rounding must not collapse the width or the two endpoints.
@@ -187,14 +197,18 @@ impl WrittenPlacement {
 }
 
 pub fn written(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
-    collect(doc, false)
+    collect(doc, false, false)
 }
 
 /// Include unquoted numeric positions only for work with recorded numeric writers.
 pub fn written_with_numbers(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
-    collect(doc, true)
+    collect(doc, true, false)
 }
-fn collect(doc: &NormalizedDdlDocument, bare: bool) -> Vec<WrittenPlacement> {
+/// Unquoted degree handles are editor controls only.
+pub fn turns(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
+    collect(doc, true, true)
+}
+fn collect(doc: &NormalizedDdlDocument, bare: bool, turns: bool) -> Vec<WrittenPlacement> {
     let Ok(stream) = parse_clause_stream(doc) else {
         return vec![];
     };
@@ -214,12 +228,15 @@ fn collect(doc: &NormalizedDdlDocument, bare: bool) -> Vec<WrittenPlacement> {
                 ..
             } = atom
                 && let Some(p) = WrittenPlacement::read(doc, *span, *k, clause.span, i + 1)
+                && (p.kind == "angle") == turns
+                && (!turns || p.quotes.is_none())
                 && (bare || !p.words.is_empty())
             {
                 out.push(p)
             }
         }
         if bare
+            && !turns
             && !out
                 .iter()
                 .rev()
@@ -497,7 +514,7 @@ impl PlacementRecord {
 
     pub fn bind(mut self, index: usize) -> Option<Value> {
         let p = self.phrases.get(index)?;
-        if p.numbers.is_empty() {
+        if p.kind == "angle" || p.numbers.is_empty() {
             return None;
         }
         let mut entry = json!({"kind":p.kind,"by":"author","sentence":p.sentence,"words":p.words,"numbers":p.numbers});

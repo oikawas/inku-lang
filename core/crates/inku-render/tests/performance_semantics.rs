@@ -13,7 +13,7 @@ fn score(json: &str) -> Score {
 }
 
 #[test]
-fn fixed_transform_group_checks_short_side_canvas_extent() {
+fn fixed_transform_group_can_extend_past_the_canvas() {
     let input = score(
         r#"{"version":"0.5.0","instructions":[{"primitive":"line","from":[0.3,0.5],"to":[0.7,0.5]}],"transform_groups":[{"start":0,"end":1,"rotation_degrees":30,"fixed_position_indices":[0]}]}"#,
     );
@@ -35,10 +35,7 @@ fn fixed_transform_group_checks_short_side_canvas_extent() {
         assert_eq!(run(&input).unwrap().score.instructions.len(), 1);
         let mut outside = input.clone();
         outside.transform_groups[0].translate_x = 2.0;
-        assert_eq!(
-            run(&outside).unwrap_err().diagnostics[0].reason,
-            ScoreExecutionReason::NumericTransformGroupPositionConflict
-        );
+        assert_eq!(run(&outside).unwrap().score.instructions.len(), 1);
     }
 }
 
@@ -69,12 +66,10 @@ fn affine_groups_scale_geometry_spacing_and_compose_in_physical_order() {
     assert!((second.x - first.x).abs() < 1e-9 && (second.y - first.y - 0.9).abs() < 1e-9);
     let mut fixed = input.clone();
     fixed.transform_groups[0].fixed_position_indices = vec![0];
+    let kept = resolve_checked_performance(request(&fixed), ScoreErrorPolicy::Stop).unwrap();
     assert_eq!(
-        resolve_checked_performance(request(&fixed), ScoreErrorPolicy::Stop)
-            .unwrap_err()
-            .diagnostics[0]
-            .reason,
-        ScoreExecutionReason::NumericTransformGroupPositionConflict
+        kept.instruction_transforms(),
+        result.instruction_transforms()
     );
 
     let nested = score(
@@ -161,7 +156,65 @@ fn affine_groups_connect_whole_geometry_and_keep_fixed_omission_indices() {
 }
 
 #[test]
-fn checked_touching_preserves_numeric_final_bounds_and_never_drops_partial_metadata() {
+fn numeric_touching_and_cutting_keep_the_center_and_length_across_the_edge() {
+    for (kind, prior, constraints) in [
+        (
+            "touching",
+            r#"{"primitive":"line","from":[-0.05,0.5],"to":[0.15,0.5]}"#,
+            r#","touching_constraints":{"dimensions_fixed":true,"direction_fixed":false}"#,
+        ),
+        (
+            "cutting",
+            r#"{"primitive":"line","from":[0.1,0.1],"to":[0.1,0.9]}"#,
+            "",
+        ),
+    ] {
+        let input = score(&format!(
+            r#"{{"instructions":[{prior},
+            {{"primitive":"line","from":[0.05,0.4],"to":[0.05,0.6],
+            "relation":{{"type":"{kind}","target_instruction_index":0,"position_authority":"numeric_fixed"{constraints}}}}}]}}"#
+        ));
+        let result = resolve_checked_performance(
+            PerformanceRequest {
+                score: &input,
+                performance_seed: Some(23),
+                composition_seed: Some(23),
+                canvas: None,
+            },
+            ScoreErrorPolicy::Stop,
+        )
+        .unwrap();
+        assert!(result.execution.is_none());
+        let (a, b, _, _) = endpoint_geometry(&result.score.instructions[1], None).unwrap();
+        assert!(
+            (a.x.min(b.x) + 0.05).abs() < 1e-9 && (a.x.max(b.x) - 0.15).abs() < 1e-9,
+            "{kind}: {a:?} {b:?}"
+        );
+        assert!((a.y - 0.5).abs() < 1e-9 && (b.y - 0.5).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn legacy_scatter_keeps_the_arc_center_at_the_edge() {
+    let input = score(
+        r#"{"version":"0.1.0","instructions":[
+        {"primitive":"circle","center":[0.5,0.5],"radius":0.08,"at":{"region":[0,0.4,0.1,0.6]},
+         "arrangement":{"count":2,"group_size":2,"layout":"scatter"}},
+        {"primitive":"arc","center":[0.02,0.5],"radius":0.04,"angle_start":0,"angle_end":180}
+    ]}"#,
+    );
+    let result = resolve_performance(PerformanceRequest {
+        score: &input,
+        performance_seed: Some(23),
+        composition_seed: Some(23),
+        canvas: None,
+    });
+    assert_eq!(result.score.instructions.len(), 4);
+    assert_eq!(result.score.instructions[1].center.unwrap().x, 0.0);
+}
+
+#[test]
+fn checked_touching_allows_clipping_and_never_drops_partial_metadata() {
     let input = score(
         r#"{"instructions":[
         {"primitive":"arc","center":[0.5,-0.07],"position":[0.5,0.03],"radius":0.2,"angle_start":210,"angle_end":330},
@@ -177,13 +230,11 @@ fn checked_touching_preserves_numeric_final_bounds_and_never_drops_partial_metad
     };
     let own_bounds = inku_render::planning::instruction_bounds(&input.instructions[1]).unwrap();
     assert!(own_bounds.min.y >= 0.0);
-    let stopped = resolve_checked_performance(request(&input), ScoreErrorPolicy::Stop)
-        .unwrap()
-        .execution
-        .unwrap();
-    assert_eq!(
-        stopped.diagnostics[0].reason,
-        ScoreExecutionReason::NumericTouchingBoundsConflict
+    assert!(
+        resolve_checked_performance(request(&input), ScoreErrorPolicy::Stop)
+            .unwrap()
+            .execution
+            .is_none()
     );
     let continued =
         resolve_checked_performance(request(&input), ScoreErrorPolicy::OmitAndContinue).unwrap();
@@ -355,13 +406,7 @@ fn typed_along_derives_only_an_omitted_line_direction_and_preserves_fixed_positi
             < 1.0e-9
     );
 
-    let fixed_outside = score(
-        r#"{"instructions":[
-        {"primitive":"line","from":[0.1,0.1],"to":[0.9,0.1]},
-        {"primitive":"line","from":[0.01,0.02],"to":[0.01,0.18],
-         "relation":{"type":"along","target_instruction_index":0,"position_authority":"numeric_fixed"}}
-        ]}"#,
-    );
+    let fixed_outside = score(include_str!("data/render-engine-110-along.json"));
     let fixed_outside = resolve_checked_performance(
         PerformanceRequest {
             score: &fixed_outside,
@@ -371,13 +416,12 @@ fn typed_along_derives_only_an_omitted_line_direction_and_preserves_fixed_positi
         },
         ScoreErrorPolicy::Stop,
     )
-    .expect("relation failure preserves geometry")
-    .execution
-    .expect("relation diagnostic");
-    assert_eq!(
-        fixed_outside.diagnostics[0].reason,
-        ScoreExecutionReason::NumericAlongPositionConflict
-    );
+    .unwrap();
+    assert!(fixed_outside.execution.is_none());
+    assert_eq!(fixed_outside.original_instruction_indices(), [0, 1]);
+    let (a, b, _, _) = endpoint_geometry(&fixed_outside.score.instructions[1], None).unwrap();
+    assert!((a.x.min(b.x) + 0.07).abs() < 1e-9);
+    assert!((a.x.max(b.x) - 0.09).abs() < 1e-9);
 }
 
 #[test]

@@ -124,7 +124,7 @@
 			{/if}
 			{#if onPaint}
 				<Tooltip placement="left" text={t().tooltipDdlPaint}>
-					<button class="ghost-btn has-icon" type="button" disabled={paintBlocked} onclick={() => onPaint?.()}><InkuIcon name="btn-replay-ddl" />{t().replayFromDdlButton}</button>
+					<button class="ghost-btn has-icon" type="button" disabled={paintBlocked} onclick={async () => { if (await editor?.readyToDraw() && !paintBlocked) await onPaint?.(); }}><InkuIcon name="btn-replay-ddl" />{t().replayFromDdlButton}</button>
 				</Tooltip>
 			{/if}
 		</div>

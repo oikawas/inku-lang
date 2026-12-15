@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ja } from '../../i18n/ja.ts';
 import { en } from '../../i18n/en.ts';
-import { placementStateBody, tagAction, placementLabels, type Placement } from './placement-states.ts';
+import { placementCheck, placementStateBody, tagAction, placementLabels, type Placement } from './placement-states.ts';
 test('each active tag offers one operation and information tags offer none', () => {
 	const rows = ['placed', 'unrecorded', 'words_changed', 'numbers_changed', 'unplaced'].map(
 		(state) => ({ state, quoted: true, flags: [] }) as unknown as Placement
@@ -23,12 +23,13 @@ test('each active tag offers one operation and information tags offer none', () 
 	assert(!JSON.stringify(rows.map((p) => placementLabels(p, en))).includes('left_composition'));
 });
 
-test('an orientation with no overlay still has a tag and a binding action', () => {
-	const angle = { kind: 'angle', quoted: true, flags: [], overlay: null, state: 'numbers_changed' } as unknown as Placement;
-	for (const lang of [ja, en]) {
-		assert.equal(tagAction(placementLabels(angle, lang)[0], lang), 'bind');
-		assert.deepEqual(placementLabels({ ...angle, state: 'unplaced' }, lang), [lang.placementEmpty]);
-	}
+test('bare turns have no placement badge, and the editor announces the LLM', () => {
+ const turn = {quoted:false,flags:[],state:'unrecorded'} as unknown as Placement;
+ for(const lang of [ja,en]){
+ assert.deepEqual(placementLabels(turn,lang),[]);
+ assert.match(lang.placementLlm,/LLM/);
+ assert.match(lang.placementHint(2),/2/);
+ }
 });
 
 test('new instructions request core spans with source alone, even after editing a saved work', () => {
@@ -38,4 +39,15 @@ test('new instructions request core spans with source alone, even after editing 
 	for (const work of [{ history_id: 'saved' }, { execution_id: 'current' }]) {
 		assert.deepEqual(placementStateBody(source, work, 'signed'), { ...work, source, placement_draft: 'signed' });
 	}
+});
+
+test('a failed placement check can be retried without editing the instructions', async () => {
+	let calls = 0;
+	const ensure = placementCheck(async () => ++calls > 1);
+	const first = ensure();
+	assert.equal(ensure(), first);
+	assert.equal(await first, false);
+	assert.equal(await ensure(), true);
+	assert.equal(await ensure(), true);
+	assert.equal(calls, 2);
 });

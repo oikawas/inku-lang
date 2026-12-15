@@ -38,7 +38,7 @@ test('the dialog draw handler passes complete numeric source and blocks invalid/
 	const dialog = read('../../components/DdlEditorDialog.svelte');
 	const ast = ts.createSourceFile('dialog.ts', dialog.slice(dialog.indexOf('<script lang="ts">') + 18, dialog.indexOf('</script>')), ts.ScriptTarget.Latest, true);
 	const draw = ast.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'requestDraw')!.getText(ast);
-	const harness = `export function setup(value, rangeStatus, onDraw) {
+	const harness = `export function setup(value, rangeStatus, onDraw, editor = { readyToDraw: async () => true }) {
 		let drawing = false, drawController = null, importedPlugins = [], mode = 'edit';
 		${draw}
 		return requestDraw;
@@ -50,7 +50,15 @@ test('the dialog draw handler passes complete numeric source and blocks invalid/
 	const record = (ddl: string) => drawn.push(ddl);
 	await setup(raw, { invalid: false, composing: false }, record)();
 	for (const status of [{ invalid: true, composing: false }, { invalid: false, composing: true }]) await setup(raw, status, record)();
+	await setup(raw, {invalid:false,composing:false}, record, {readyToDraw:async()=>false})();
 	assert.deepEqual(drawn, [raw]);
 	assert.match(dialog, /onRanges=\{\(status\) => \(rangeStatus = status\)\}/);
 	assert.match(dialog, /event\.isComposing \|\| event\.defaultPrevented/);
+});
+
+test('a rotation handle alone enables the canvas overlay but no phrase actions', () => {
+	const menu = read('../../components/WorkActionMenu.svelte');
+	const canvas = read('../canvas/CanvasArtworkWorkspace.svelte');
+	assert.ok(menu.includes('{#if placements?.offer && placements.rows.some(p=>p.quoted)}'));
+	assert.ok(canvas.includes("placements.rows.some(p=>p.quoted || p.overlay?.shape === 'turn')"));
 });

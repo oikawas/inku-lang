@@ -1007,16 +1007,11 @@ mod tests {
             refused(place(unplaced, "地", "center")).1.as_deref(),
             Some("no_numeric_place")
         );
-        // Two arcs (step 3a's measure, work 0082c231): stopped at the left edge,
-        // the grey one would be left out by the compiler without a word, so
-        // that place is refused; the center draws.
+        // The canvas clips an arc that crosses the edge after the move.
         let arcs = "画面比1:1。\n\n「山里」\n\
             画面の横0.33、縦0.618034の位置に、弦長0.424、矢高0.045の灰の水彩の薄い細いゆるやかに揺れる弧を1本引く。\n\
             画面の横0.67、縦0.618034の位置に、弦長0.424、矢高0.055の青の水彩の薄い細いゆるやかに揺れる弧を1本引く。";
-        assert_eq!(
-            refused(place(arcs, "山里", "golden_ul")).1.as_deref(),
-            Some("undrawable")
-        );
+        assert_eq!(place(arcs, "山里", "golden_ul")["outcome"], "ok");
         assert_eq!(place(arcs, "山里", "center")["outcome"], "ok");
         // boxes tell each place's outcome before it is asked.
         let boxes = ask(json!({"action": "boxes", "config": config(), "ddl": centered}));

@@ -506,6 +506,45 @@ impl PipelineSnapshot {
             language,
             &self.config.definitions,
         );
+        if cards.iter().any(|card| card.built) && self.placement_record.is_some() {
+            let mut rows = Vec::new();
+            for (i, line) in current.iter().enumerate() {
+                let Some(doc) = crate::description_laws::locked_document(
+                    &line.text,
+                    language,
+                    &self.config.definitions,
+                ) else {
+                    continue;
+                };
+                let set = inku_ddl::placement_record::PlacementRecord::resolve(
+                    &doc,
+                    self.placement_record.as_ref(),
+                    None,
+                );
+                for (p, m) in set.phrases.iter().zip(&set.matches) {
+                    if p.quotes.is_none() || p.numbers.is_empty() {
+                        continue;
+                    }
+                    let prior = m.index.map(|j| &set.record["placements"][j]);
+                    if let Some(card) = cards
+                        .iter()
+                        .find(|card| card.built && card.things.contains(&line.thing))
+                        && (current.iter().filter(|s| s.thing == line.thing).count()
+                            > card.motif.iter().filter(|s| s.thing == line.thing).count()
+                            || !matches!(m.state, "placed"))
+                    {
+                        rows.push(json!({"kind":p.kind,"words":p.words,"numbers":p.numbers,"sentence":p.sentence,"by":"law","law":card.law,"goal":p.numbers,"layer":i,"thing":line.thing}));
+                    } else if let Some(old) = prior {
+                        let mut row = old.clone();
+                        row["sentence"] = json!(p.sentence);
+                        rows.push(row);
+                    }
+                }
+            }
+            if let Some(record) = &mut self.placement_record {
+                record["placements"] = json!(rows);
+            }
+        }
         let composition = self.composition_mut()?;
         composition.measures.push(super::CompositionMeasures {
             stage,

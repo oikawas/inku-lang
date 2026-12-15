@@ -3355,20 +3355,11 @@ fn m7_object_angle() {
     c.definitions=vec![inku_ddl::MacroDefinition::from_json(&json!({"schema":"inku.macro-definition.v2","namespace":"Trial","id":"Boat","names":{"ja":["舟"],"en":["boat"]},"kind":"object","aspect":"2:1","counter":"general","version":"1.0.0","parameters":{},"components":{},"body":[]}).to_string()).unwrap()];
     let source = r#"Place 2 {boat} with orientation "tilted" (rotated 30 degrees)."#;
     let doc = crate::recompose::document(source, c.language, &c.definitions).unwrap();
-    let p = &inku_ddl::placement_record::written(&doc)[0];
+    assert!(inku_ddl::placement_record::written(&doc).is_empty());
     assert!(
-        inku_ddl::work_plan::work_plan_capabilities().placement_kinds["object"]
+        !inku_ddl::work_plan::work_plan_capabilities().placement_kinds["object"]
             .iter()
             .any(|k| k == "angle")
-    );
-    assert_eq!(
-        crate::machine::placer::allowed_placement_kinds(
-            source,
-            p.span.start_byte,
-            &c,
-            &mut Default::default()
-        ),
-        ["angle"]
     );
 }
 
@@ -3453,7 +3444,17 @@ fn m7_card_keeps_words() {
         &json!({"main_law":"C4","description_counts":[],"laws":{"C4":{"layer":1,"repeats":3,"sequence":["echo"],"path":"row"},"B15":{"layers":[2]}},"reason":"“A red circle” leads the picture."}),
     );
     let events = serde_json::to_string(&result.events).unwrap();
-    assert!(events.contains("card_kept_words"), "{events}");
+    assert!(events.contains("laws_chosen"), "{events}");
+    let rows = result.snapshot.placement_record.as_ref().unwrap()["placements"]
+        .as_array()
+        .unwrap();
+    let above: Vec<_> = rows.iter().filter(|r| r["words"] == "above").collect();
+    assert_eq!(above.len(), 5, "{rows:?}");
+    assert!(
+        above
+            .iter()
+            .all(|r| r["by"] == "law" && r["law"] == "C4" && r["numbers"] == r["goal"])
+    );
     assert!(committed_source(&result.snapshot).contains("\"above\""));
 }
 
@@ -3906,27 +3907,14 @@ fn a_failed_laws_request_commits_the_composed_document() {
 }
 
 #[test]
-fn a_printed_layer_the_canvas_cannot_hold_is_asked_again_with_the_reason() {
+fn a_printed_layer_the_canvas_cannot_hold_clips_without_retry() {
     let start = laws_start(Some(LawsConfig {}));
     let asked = plan_answer_with(&start, &bottom_circle_plan_response()).snapshot;
     // The golden section's left line keeps the circle's height at the bottom,
     // where a large circle at a numeric point crosses the lower edge.
     let refused = laws_answer(&asked, &golden("line_left"));
-    let retried = event(&refused, "retry_scheduled").expect("a retry");
-    assert_eq!(retried["failure"], "semantic_violation");
-    assert_eq!(retried["detail"], "off_canvas");
-    let again = refused.snapshot.action.as_ref().unwrap();
-    assert_eq!(again.tag, "choose_laws");
-    let message = again.payload["prompt"]["message"].as_str().unwrap();
-    assert!(
-        message.ends_with(
-            "The previous answer could not be used: layer 1 does not fit on the canvas where the \
-             laws on it (B1) place and size it; change or drop those laws\nReturn a corrected answer."
-        ),
-        "{message}"
-    );
-    // The upper left crossing holds it.
-    let chosen = laws_answer(&refused.snapshot, &golden("point_ul"));
+    assert!(event(&refused, "retry_scheduled").is_none());
+    let chosen = refused;
     assert!(
         event(&chosen, "laws_chosen").is_some(),
         "{:?}",
@@ -3934,7 +3922,7 @@ fn a_printed_layer_the_canvas_cannot_hold_is_asked_again_with_the_reason() {
     );
     let source = committed_source(&chosen.snapshot);
     assert!(
-        source.contains(" at \"bottom\" (horizontal 0.381966, vertical 0.381966)."),
+        source.contains(" at \"bottom\" (horizontal 0.381966, vertical 0."),
         "{source}"
     );
     let committed = run(
@@ -3968,24 +3956,14 @@ fn beats_and_golden(at: &str) -> serde_json::Value {
 }
 
 #[test]
-fn a_layer_after_an_opened_layer_is_asked_again_by_its_own_number() {
+fn a_layer_after_an_opened_layer_clips_without_retry() {
     let start = laws_start(Some(LawsConfig {}));
     let asked = plan_answer_with(&start, &dots_then_circle_plan_response()).snapshot;
     // The six dots are printed one sentence each, so the circle is the printed
-    // document's seventh instruction; the reason names it as the request did.
+    // document's seventh instruction; it still clips without a retry.
     let refused = laws_answer(&asked, &beats_and_golden("line_left"));
-    let retried = event(&refused, "retry_scheduled").expect("a retry");
-    assert_eq!(retried["detail"], "off_canvas");
-    let again = refused.snapshot.action.as_ref().unwrap();
-    let message = again.payload["prompt"]["message"].as_str().unwrap();
-    assert!(
-        message.ends_with(
-            "The previous answer could not be used: layer 1 does not fit on the canvas where the \
-             laws on it (B1) place and size it; change or drop those laws\nReturn a corrected answer."
-        ),
-        "{message}"
-    );
-    let chosen = laws_answer(&refused.snapshot, &beats_and_golden("point_ul"));
+    assert!(event(&refused, "retry_scheduled").is_none());
+    let chosen = refused;
     assert!(
         event(&chosen, "laws_chosen").is_some(),
         "{:?}",
@@ -4002,7 +3980,7 @@ fn a_layer_after_an_opened_layer_is_asked_again_by_its_own_number() {
         "{source}"
     );
     assert!(
-        lines[8].contains(" at \"bottom\" (horizontal 0.381966, vertical 0.381966)."),
+        lines[8].contains(" at \"bottom\" (horizontal 0.381966, vertical 0."),
         "{source}"
     );
     let committed = run(

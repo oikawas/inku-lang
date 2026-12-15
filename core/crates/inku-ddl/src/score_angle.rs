@@ -182,7 +182,7 @@ pub(crate) fn write_angle_policy_json(output: &mut String) {
         "\"angle\":{\"bounds\":{\"circle\":\"radius\",",
         "\"cloudform\":\"rotated_declared_rectangle\",",
         "\"ellipse\":\"rotated_ideal_ellipse\",\"named\":\"not_must_fit\",",
-        "\"numeric\":\"must_fit\",",
+        "\"numeric\":\"not_must_fit\",",
         "\"physical_units\":\"short_edge_then_canvas_axes\",",
         "\"square\":\"rotated_declared_rectangle\"},",
         "\"choices\":{\"diagonal\":["

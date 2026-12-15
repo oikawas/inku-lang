@@ -210,7 +210,7 @@ const V21_SEED_DIGEST_KNOWN_ANSWER: &str =
 const V21_EXPANDED_MEANING_SHA256_KNOWN_ANSWER: &str =
     "251884860862eff7347cd6cf9c016c1b562d5a2682ce6739f267556a9b370a1c";
 const V21_FULL_LOCK_KNOWN_ANSWER: &str =
-    "719546cad546a2f780d51025cad7e9d3b4624fe21d5c26a45e8ff40dddb74e4a";
+    "2ac6237baf811aa5f895079f92ceeb337f33c1c89bf1b158b8262feee8cc7cd2";
 const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
     max_invocations: 16,
     max_depth: 16,

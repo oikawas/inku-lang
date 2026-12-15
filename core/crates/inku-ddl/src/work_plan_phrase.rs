@@ -38,7 +38,7 @@ impl PlanPhrase {
         let n = &self.numbers;
         let count = match self.kind.as_str() {
             "point" => 2,
-            "angle" => 1,
+            "angle" => return String::new(),
             _ => 4,
         };
         let text = if n.len() == count {
@@ -55,9 +55,7 @@ impl PlanPhrase {
             };
         }
         match (ja, self.kind.as_str()) {
-            (true, "angle") => format!("「{}」（{text}）の", self.words),
             (true, _) => format!("「{}」（{text}）に、", self.words),
-            (false, "angle") => format!("with orientation \"{}\" ({text})", self.words),
             (false, _) => format!(" at \"{}\" ({text})", self.words),
         }
     }
@@ -83,12 +81,6 @@ pub fn body(kind: &str, n: &[String], ja: bool) -> String {
                 format!("from {}", points.join(" to "))
             }
         }
-        ("angle", true) => format!("回転{}度", n[0]),
-        ("angle", false) => format!(
-            "rotated {} degree{}",
-            n[0],
-            if n[0] == "1" { "" } else { "s" }
-        ),
         ("point", true) => format!("横{}、縦{}", n[0], n[1]),
         ("range", true) => format!("横{}〜{}、縦{}〜{}", n[0], n[1], n[2], n[3]),
         (_, true) => format!("横{}、縦{}から横{}、縦{}まで", n[0], n[1], n[2], n[3]),

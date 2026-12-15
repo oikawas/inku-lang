@@ -578,7 +578,10 @@ class ProductPipelineEffects:
         if kind in {"description", "direct_ddl"}:
             config["placement_reader"] = model
         config.pop("placement_render", None)
-        if kind == "direct_ddl":
+        if kind == "direct_ddl" or (
+            kind == "description" and (selected.get("route") or "stages") == "stages"
+            and config.get("composition") is not None
+        ):
             render = self.settings.render_for({"delivery": {"compiler_options": config["compiler"]}})
             config["placement_render"] = dict(
                 render["options"], render_seed=str(seed), wild=selected.get("wild") is True,

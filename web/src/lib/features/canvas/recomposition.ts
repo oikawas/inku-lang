@@ -37,6 +37,10 @@ export async function requestLayoutComposition(
 	return await response.json() as LayoutComposeResponse;
 }
 
+export function layoutNotDrawn(result?: Recomposition | null): boolean {
+	return result?.outcome === 'unchanged' && (result.reason === 'missing_placement_record' || result.reason === 'no_eligible_placement');
+}
+
 export function layoutCandidateResult(data: LayoutComposeResponse, originalDdl: string, seed: Seed, mode: RecomposeMode) {
 	return {
 		...data,
@@ -62,6 +66,7 @@ export function recompositionLines(
 	strings: Pick<LangPack, 'recomposeReason' | 'recomposeKeptRanges'>
 ): string[] {
 	if (!result) return [];
+	if (layoutNotDrawn(result)) return [strings.recomposeReason(result.reason)];
 	if (result.outcome === 'unchanged') return [strings.recomposeReason(result.reason), strings.recomposeKeptRanges];
 	return result.moves.map((move) => `${move.layer + 1}: ${move.from} → ${move.to}`);
 }

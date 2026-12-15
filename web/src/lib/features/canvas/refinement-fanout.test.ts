@@ -11,6 +11,23 @@ import {
 	type RefinementFanoutLabels
 } from './refinement-fanout.ts';
 
+test('a skipped layout leaves its siblings in order', async () => {
+	const skipped: number[] = [];
+	const values = await runRefinementFanout([
+		async () => 1,
+		async () => { throw new Error('no placement'); },
+		async () => 3
+	], 2, {
+		onSkipped: (index) => skipped.push(index),
+		canSkip: (error) => error instanceof Error && error.message === 'no placement'
+	});
+	assert.deepEqual(values, [1, 3]);
+	assert.deepEqual(skipped, [1]);
+	await assert.rejects(runRefinementFanout([async () => { throw new Error('network'); }], 1, {
+		canSkip: () => false
+	}), /network/);
+});
+
 const labels: RefinementFanoutLabels = {
 	layout: 'Layout',
 	noAlternateCatalog: 'No alternate catalog'

@@ -1,6 +1,6 @@
 # inku プロジェクトコンテキスト
 
-**対象バージョン: v2.15.605 / Build 1690**
+**対象バージョン: v2.15.605 / Build 1691**
 
 この文書は、開発者とAIが毎回 `SPEC.ja.md` 全文を読み直さずに作業を始めるための入口である。
 設計判断の正本は `SPEC.ja.md` であり、この文書と食い違う場合は日本語仕様を優先する。
@@ -144,6 +144,7 @@ Render Engine・DDL・Score・アプリ・配布物の現在の値と上げる�
 ### パイプラインの各層
 
 - **共有authoring state machine** — 通常Server／WebとAndroidは、version付きsnapshotへcommandを適用する同じ共有Rust coreを使う。Androidの通常UIは`InkuRepository`、`AndroidWorkPipeline`、JNIを通る。Coreは次snapshot、進行event、最大1件のtyped effectを返す。
+- **型で描く** — 下絵は記述にある場所を言葉と数で示す。構図は空いた場所を決め、継ぎ目を点か二点で書く。旧形式の作品（名のない数の範囲だけの作品を含む）で配置を選び直せないときは、指示書を保ち、配置の seed を変えて描き直す。
 - **Host effect** — Python／Kotlin hostは、coreが要求したStage 1またはknown-hole補完のprovider呼出し、もしくはvisible DDLのCAS保存を一度だけ実行し、identityを保ったresultを返す。再試行、authority遷移、次のeffectはcoreが決め、hostは別の意味分岐を持たない。
 - **Visible DDLとauthority** — 記述起点だけがStage 1を使ってvisible normalized DDLを作る。Direct DDLと作者が承認した補完patchは同じCAS保存境界へ入り、保存acknowledgment後のexact bytesだけを再parseする。Description authorityはsource bytesを変更する最初の作者確定後にDDL authorityへ単調にlockする。
 - **Typed compiler／Stage 1.5／lowerer** — compiler lockでsource、provenance、Macro definitionを検証し、bounded Macro expansionと入力を検証するtyped Stage 1.5を経てactual Scoreまたはcompact recipeへ一度だけ下ろす。Known holeだけが補完候補となり、holeなしではStage 2 LLMを呼ばない。Recoverableな不成立は最小のfieldまたは実行単位を診断付きで省略し、独立した後続を保つ。

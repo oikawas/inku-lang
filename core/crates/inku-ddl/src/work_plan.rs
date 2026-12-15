@@ -22,9 +22,9 @@ use crate::macro_definition::project_macro_semantic_ref;
 use crate::parser::{CoreModifierValue, core_modifier_surface_forms};
 use crate::saijiki::{canonical_wire_id, saijiki_asset};
 
-pub const WORK_PLAN_CAPABILITIES_ASSET_ID: &str = "inku.work-plan-capabilities.v3";
+pub const WORK_PLAN_CAPABILITIES_ASSET_ID: &str = "inku.work-plan-capabilities.v4";
 pub const WORK_PLAN_CAPABILITIES_ASSET_BYTES: &[u8] =
-    include_bytes!("../assets/work-plan-capabilities-v3.json");
+    include_bytes!("../assets/work-plan-capabilities-v4.json");
 pub const UNSPECIFIED: &str = "unspecified";
 /// One layer draws this many marks at most (the shipping hard policy's marks
 /// per instruction).
@@ -357,6 +357,8 @@ pub fn work_plan_vocabulary() -> &'static WorkPlanVocabulary {
 /// Accepted values per form (`shape` or `shape/proportion`) and slot.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub struct WorkPlanCapabilities {
+    #[serde(default)]
+    pub placement_kinds: BTreeMap<String, Vec<String>>,
     pub asset_id: String,
     pub forms: BTreeMap<String, BTreeMap<WorkPlanSlot, Vec<String>>>,
 }
@@ -381,9 +383,22 @@ pub fn work_plan_capabilities() -> &'static WorkPlanCapabilities {
     })
 }
 
+/// Retired vocabulary is used only to read historical plan responses.
+#[must_use]
+pub fn legacy_work_plan_capabilities() -> &'static WorkPlanCapabilities {
+    static LEGACY: OnceLock<WorkPlanCapabilities> = OnceLock::new();
+    LEGACY.get_or_init(|| {
+        serde_json::from_slice(include_bytes!("../assets/work-plan-capabilities-v3.json"))
+            .expect("archived capability matrix")
+    })
+}
 /// One drawing layer: a single standalone DDL sentence.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct WorkPlanLayer {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::work_plan_phrase::PlanPhrase>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orientation: Option<crate::work_plan_phrase::PlanPhrase>,
     pub shape: String,
     pub proportion: Option<String>,
     pub action: String,
@@ -566,10 +581,24 @@ pub fn work_plan_response_schema_with_plugins(plugins: &[String]) -> Value {
         json!({"type": "integer", "minimum": 1, "maximum": MAX_WORK_PLAN_COUNT}),
     );
     for slot in WorkPlanSlot::LAYER_ATTRIBUTES {
-        if slot == WorkPlanSlot::Action {
+        if matches!(
+            slot,
+            WorkPlanSlot::Action
+                | WorkPlanSlot::Position
+                | WorkPlanSlot::Angle
+                | WorkPlanSlot::LineUpDirection
+        ) {
             continue;
         }
         layer.insert(slot.field().into(), enum_schema(ids(slot)));
+    }
+    for (key, kinds) in [
+        ("place", vec!["point", "range", "segment"]),
+        ("orientation", vec!["angle"]),
+    ] {
+        layer.insert(key.into(),json!({"type":"object","properties":{
+        "kind":{"type":"string","enum":kinds},"words":{"type":"string"},"numbers":{"type":"array","items":{"type":"string"}}},
+        "required":["kind","words","numbers"],"propertyOrdering":["kind","words","numbers"]}));
     }
     // Every mark is laid with some handling, as it has a surface. Left optional,
     // providers skipped the field on about half of the layers and dropped the
@@ -585,7 +614,7 @@ pub fn work_plan_response_schema_with_plugins(plugins: &[String]) -> Value {
                     "type": "object",
                     "properties": layer,
                     "required": [
-                        "shape", "proportion", "action", "count", "position", "size",
+                        "shape", "proportion", "action", "count", "size",
                         "color", "tool", "surface", "handling", "motion_quality"
                     ]
                 }
@@ -795,6 +824,12 @@ pub fn normalize_work_plan_with_plugins(
             form
         };
         let mut out = WorkPlanLayer {
+            place: layer
+                .get("place")
+                .and_then(|v| serde_json::from_value(v.clone()).ok()),
+            orientation: layer
+                .get("orientation")
+                .and_then(|v| serde_json::from_value(v.clone()).ok()),
             shape: object.map_or(shape, |plugin| plugin.name.clone()),
             proportion,
             ..WorkPlanLayer::default()
@@ -835,6 +870,14 @@ pub fn normalize_work_plan_with_plugins(
             }
         };
         for slot in WorkPlanSlot::LAYER_ATTRIBUTES {
+            let capabilities = if matches!(
+                slot,
+                WorkPlanSlot::Position | WorkPlanSlot::Angle | WorkPlanSlot::LineUpDirection
+            ) {
+                legacy_work_plan_capabilities()
+            } else {
+                capabilities
+            };
             if slot == WorkPlanSlot::Action {
                 continue;
             }
@@ -1215,6 +1258,8 @@ fn print_layer_ja(
     let mut out = String::new();
     if let Some(place) = numeric.and_then(|numeric| numeric.place) {
         out.push_str(&place.written_ja());
+    } else if let Some(p) = &layer.place {
+        out.push_str(&p.written(true));
     } else if let Some(range) = range {
         out.push_str(&format!(
             "{}（横{}〜{}、縦{}〜{}）",
@@ -1259,6 +1304,8 @@ fn print_layer_ja(
     }
     if let Some(turn) = numeric.and_then(|numeric| numeric.turn) {
         out.push_str(&format!("回転{}度の", number(turn)));
+    } else if let Some(p) = &layer.orientation {
+        out.push_str(&p.written(true));
     }
     if let Some(quality) = layer.attribute(WorkPlanSlot::MotionQuality) {
         for slot in [WorkPlanSlot::MotionAmplitude, WorkPlanSlot::MotionSpacing] {
@@ -1421,6 +1468,8 @@ fn print_layer_en(
         #[allow(clippy::float_cmp)]
         let unit = if turn == 1.0 { "degree" } else { "degrees" };
         words.push(format!("rotated {} {unit}", number(turn)));
+    } else if let Some(p) = &layer.orientation {
+        words.push(p.written(false));
     }
     let action = surface(WorkPlanSlot::Action, &layer.action, en);
     let mut action = action.replace('-', " ");
@@ -1442,6 +1491,8 @@ fn print_layer_en(
     }
     if let Some(place) = numeric.and_then(|numeric| numeric.place) {
         out.push_str(&place.written_en());
+    } else if let Some(p) = &layer.place {
+        out.push_str(&p.written(false));
     } else if let Some(range) = range {
         out.push_str(&format!(
             " at the {} (horizontal {} to {}, vertical {} to {})",
@@ -1726,6 +1777,7 @@ pub fn composition_layer(instruction: &crate::SemanticInstruction) -> Option<Wor
         action,
         count,
         attributes,
+        ..WorkPlanLayer::default()
     })
 }
 
@@ -1993,6 +2045,31 @@ pub fn derive_work_plan_capabilities() -> WorkPlanCapabilities {
     });
     WorkPlanCapabilities {
         asset_id: WORK_PLAN_CAPABILITIES_ASSET_ID.to_owned(),
+        placement_kinds: BTreeMap::from([
+            (
+                "shape".into(),
+                vec![
+                    "point".into(),
+                    "range".into(),
+                    "segment".into(),
+                    "angle".into(),
+                ],
+            ),
+            (
+                "line".into(),
+                vec!["point".into(), "range".into(), "segment".into()],
+            ),
+            (
+                "object".into(),
+                vec![
+                    "point".into(),
+                    "range".into(),
+                    "segment".into(),
+                    "angle".into(),
+                ],
+            ),
+            ("scene".into(), vec![]),
+        ]),
         forms,
     }
 }
@@ -2023,6 +2100,8 @@ fn derive_shape_capabilities(
             .iter()
             .find_map(|action| {
                 let layer = WorkPlanLayer {
+                    place: None,
+                    orientation: None,
                     shape: shape.id.clone(),
                     proportion: proportion.clone(),
                     action: action.id.clone(),
@@ -2036,6 +2115,12 @@ fn derive_shape_capabilities(
         };
         let mut slots = BTreeMap::new();
         for slot in WorkPlanSlot::LAYER_ATTRIBUTES {
+            if matches!(
+                slot,
+                WorkPlanSlot::Position | WorkPlanSlot::Angle | WorkPlanSlot::LineUpDirection
+            ) {
+                continue;
+            }
             let mut values = Vec::new();
             for term in vocabulary.terms(slot) {
                 if slot == WorkPlanSlot::Angle

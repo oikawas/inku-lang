@@ -3,6 +3,7 @@
 mod description;
 mod image;
 pub(crate) mod placer;
+pub(crate) mod plan_places;
 mod written;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -771,6 +772,8 @@ pub struct WorkTitleRecord {
 pub enum AuthoringInput {
     DirectDdl {
         source: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        allow_placement: bool,
         /// The record of the ranges completions wrote, kept with the work this
         /// DDL comes from (A3). A text alone, or a work without completions,
         /// has none.
@@ -1007,6 +1010,8 @@ pub struct PipelineSnapshot {
     pub completion_ranges: Option<CompletionRangeRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement_record: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_placement: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) placing: Option<placer::Pending>,
     /// The record of the layers the laws stage placed in this work's DDL
@@ -2372,6 +2377,9 @@ impl PipelineSnapshot {
         // settles it ends, also when the composition reading comes next.
         self.stage1_fallback = None;
         self.stage1_fallback_plan = None;
+        if let Some(plan) = &plan {
+            plan_places::remember(self, &candidate, plan, None);
+        }
         let (Some(config), Some(plan)) = (
             self.config.composition,
             plan.filter(|plan| !plan.layers.is_empty()),
@@ -2478,13 +2486,18 @@ impl PipelineSnapshot {
             .composition
             .as_ref()
             .ok_or(ProtocolError::InternalInvariant)?;
-        let Ok(parsed) = parse_composition_reading_response(
+        let Ok(mut parsed) = parse_composition_reading_response(
             response,
             pending.plan.layers.len(),
             self.config.prompt_limits,
         ) else {
             return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
         };
+        if self.action.as_ref().is_some_and(|a| {
+            a.payload["prompt"]["prompt_id"] == "inku.composition-reading-prompt.v4"
+        }) {
+            plan_places::restore_v4_places(&mut parsed.reading, response);
+        }
         let text = description.clone().unwrap_or_default();
         let quoted = |_: usize, words: &str| text.contains(words);
         let Ok((reading, findings)) =
@@ -2498,10 +2511,12 @@ impl PipelineSnapshot {
             .take()
             .ok_or(ProtocolError::InternalInvariant)?;
         let codes: Vec<&str> = findings.iter().map(|finding| finding.code).collect();
+        let mut plan = pending.plan;
+        plan_places::joint_words(&mut plan, &reading, &parsed.reading.joints, &text);
         self.event(events, "composition_read", json!({"findings": codes}))?;
         self.compose_and_commit(
             pending.document,
-            pending.plan,
+            plan,
             reading,
             &pending.reason,
             description,
@@ -2521,7 +2536,13 @@ impl PipelineSnapshot {
         description: Option<String>,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
-        match self.composed_document(&candidate, &plan, &reading) {
+        let mut reading = reading;
+        plan_places::pin(self, &candidate, &plan, &mut reading);
+        let result = self.composed_document(&candidate, &plan, &reading);
+        if let Ok((document, composed)) = &result {
+            plan_places::remember(self, document, &composed.plan, None);
+        }
+        match result {
             Ok((document, composed)) if self.config.laws.is_some() => {
                 self.ask_laws(document, composed, reason, description, events)
             }
@@ -2542,7 +2563,7 @@ impl PipelineSnapshot {
 
     fn composed_document(
         &self,
-        candidate: &VisibleDocument,
+        _candidate: &VisibleDocument,
         plan: &WorkPlan,
         reading: &CheckedReading,
     ) -> Result<(VisibleDocument, ComposedPlan), &'static str> {
@@ -2562,7 +2583,7 @@ impl PipelineSnapshot {
             .compiler
             .composition_seed()
             .map_err(|_| "policy")?;
-        let work_id = candidate.source_digest();
+        let work_id = plan_places::selection(plan, reading)?;
         let solution = prepared
             .solve(&searched, composition_seed.unwrap_or(1), &work_id)
             .map_err(|_| "unsolved")?;
@@ -2577,8 +2598,10 @@ impl PipelineSnapshot {
         // I-715 B2: a free line takes its direction from how the reading moves
         // it, by the layer numbers of the plan the reading saw.
         let plan = composition::with_free_line_angles(plan, reading);
-        let (composed, ranges, joints) = composition::composed_plan_with_joints(&plan, &jointed);
-        let composed = ComposedPlan {
+        let (mut composed, ranges, joints) =
+            composition::composed_plan_with_joints(&plan, &jointed);
+        plan_places::place(&mut composed, &jointed, self.config.language);
+        let mut composed = ComposedPlan {
             plan: composed,
             ranges,
             joints: joints
@@ -2587,6 +2610,7 @@ impl PipelineSnapshot {
                 .collect(),
         };
         let plugins = crate::prompts::work_plan_plugins(&self.config.definitions);
+        plan_places::attach(self, &mut composed, &jointed, reading);
         let source = composed.source(self.config.language, &plugins);
         let document = self.new_document(source).map_err(|_| "document")?;
         let compiled = compile_typed_ddl(
@@ -2708,7 +2732,7 @@ impl PipelineSnapshot {
         else {
             return self.laws_fallback(json!({"failure": "context"}), events);
         };
-        let chosen = match laws::choose_laws(
+        let mut chosen = match laws::choose_laws(
             response,
             &description,
             &pending.counted,
@@ -2729,6 +2753,7 @@ impl PipelineSnapshot {
             }
         };
         let plugins = crate::prompts::work_plan_plugins(&self.config.definitions);
+        plan_places::rejoin(self, &mut chosen.print);
         let printed = chosen.print.source(self.config.language, &plugins);
         let Some((document, compiled)) = self.laws_document(printed) else {
             return self.laws_fallback(json!({"failure": "compile"}), events);
@@ -2780,6 +2805,10 @@ impl PipelineSnapshot {
             reason: chosen.reason.clone(),
         });
         let printed = PrintedPlan::laws(&chosen.print);
+        plan_places::remember(self, &document, &printed.plan, Some(&printed));
+        if let Some(r) = &mut self.placement_record {
+            r["typed_laws"] = json!({"plan":pending.composed,"order":chosen.print.composed});
+        }
         let handoff = LawsHandoff::of(&chosen, pending.composed.plan.plugins.len());
         self.after_laws(
             document,
@@ -3061,12 +3090,16 @@ impl PipelineSnapshot {
         else {
             return self.colors_fallback(json!({"failure": "context"}), events);
         };
-        let chosen = match colors::choose_colors(response, &context, self.config.prompt_limits) {
+        let mut chosen = match colors::choose_colors(response, &context, self.config.prompt_limits)
+        {
             Ok(chosen) => chosen,
             Err(refusal) => {
                 return self.ask_colors_again(&context, &refusal, text, spent_ms, events);
             }
         };
+        if plan_places::remap_partners(&mut chosen.print).is_none() {
+            return self.colors_fallback(json!({"failure":"joint_partner"}), events);
+        }
         let plugins = crate::prompts::work_plan_plugins(&self.config.definitions);
         let Some((document, compiled)) =
             self.laws_document(chosen.print.printed.source(self.config.language, &plugins))
@@ -3105,6 +3138,20 @@ impl PipelineSnapshot {
                 &document.source,
             );
             self.laws_layers = Some(record).filter(|record| !record.is_empty());
+        }
+        let printed = &chosen.print.printed;
+        plan_places::remember(self, &document, &printed.plan, Some(printed));
+        if let Some(r) = &mut self.placement_record
+            && let Some(old) = r["typed_laws"]["order"].as_array()
+        {
+            r["typed_laws"]["order"] = json!(
+                chosen
+                    .print
+                    .from
+                    .iter()
+                    .filter_map(|&i| old.get(i))
+                    .collect::<Vec<_>>()
+            );
         }
         self.commit_stage1(document, &pending.reason, events)
     }
@@ -4477,7 +4524,7 @@ impl PipelineSnapshot {
             }
             LlmStage::GenerateNormalizedDdl => {
                 let plugins = crate::prompts::work_plan_plugins(&self.config.definitions);
-                let (generated, plan) = match parse_stage1_response_and_plan_with_plugins(
+                let (mut generated, mut plan) = match parse_stage1_response_and_plan_with_plugins(
                     &response,
                     self.config.prompt_limits,
                     self.config.language,
@@ -4488,6 +4535,48 @@ impl PipelineSnapshot {
                         return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
                     }
                 };
+                if let Some(plan) = plan.as_mut()
+                    && self.action.as_ref().is_some_and(|a| {
+                        a.payload["prompt"]["prompt_id"] != "inku.typed-stage1-work-plan-prompt.v1"
+                    })
+                    && let issues = plan_places::repair(plan, &response, &self.config, &plugins)
+                    && !issues.is_empty()
+                {
+                    let attempt = self
+                        .action
+                        .as_ref()
+                        .ok_or(ProtocolError::InvalidState)?
+                        .identity
+                        .attempt;
+                    if let Some(next) = self
+                        .config
+                        .stage1_retry
+                        .next_budgeted_attempt(attempt, total)
+                    {
+                        let text = description.ok_or(ProtocolError::InternalInvariant)?;
+                        let prompt = crate::prompts::with_stage1_place_feedback(
+                            self.stage1_prompt(&text)?,
+                            &issues,
+                        )
+                        .map_err(|_| ProtocolError::InvalidPolicy)?;
+                        self.reissue_stage1(prompt, text, total, next, events)?;
+                        self.event(
+                            events,
+                            "retry_scheduled",
+                            json!({
+                                "identity":self.action.as_ref().unwrap().identity,
+                                "failure":ProviderFailure::SemanticViolation,
+                                "detail":"invalid_plan_place","issues":issues
+                            }),
+                        )?;
+                        return Ok(());
+                    }
+                    generated.normalized_ddl = inku_ddl::work_plan::print_work_plan_with_plugins(
+                        plan,
+                        self.config.language,
+                        &plugins,
+                    );
+                }
                 let candidate = self.new_document(generated.normalized_ddl)?;
                 let compiled = compile_typed_ddl(
                     candidate.document()?,
@@ -4999,6 +5088,7 @@ fn advance_impl(
             colors: None,
             completion_ranges: None,
             placement_record: None,
+            allow_placement: false,
             placing: None,
             laws_layers: None,
             laws_basis: None,
@@ -5019,12 +5109,14 @@ fn advance_impl(
         match authoring {
             AuthoringInput::DirectDdl {
                 source,
+                allow_placement,
                 completion_ranges,
                 placement_record,
                 laws_layers,
                 laws_basis,
                 declare_canvas,
             } => {
+                state.allow_placement = allow_placement;
                 state.placement_record =
                     placement_record.filter(inku_ddl::placement_record::readable);
                 if state.placement_record.is_none() {
@@ -5422,6 +5514,7 @@ impl PipelineSnapshot {
                     return Ok(());
                 }
                 if supports_place_words
+                    && self.allow_placement
                     && matches!(
                         reason.as_str(),
                         "direct_ddl" | "user_approved_patch" | "user_ddl_mutation"

@@ -26,10 +26,12 @@ DESCRIPTION = "赤い円がひとつ浮かび、下に黒い点が散らばる"
 
 def _layer(action: str, shape: str, count: int, position: str, size: str, color: str) -> dict:
     return {
-        "action": action, "angle": "unspecified", "bleeding": "unspecified", "color": color,
+        **({"place": {"kind": "range", "words": "下", "numbers": ["0", "1", "2/3", "1"]}}
+           if position == "bottom" else {}),
+        "action": action, "bleeding": "unspecified", "color": color,
         "continuity": "unspecified", "count": count, "handling": "dense",
-        "line_up_direction": "unspecified", "motion_amplitude": "unspecified",
-        "motion_quality": "unspecified", "position": position, "proportion": "unspecified",
+        "motion_amplitude": "unspecified",
+        "motion_quality": "unspecified", "proportion": "unspecified",
         "shape": shape, "size": size, "surface": "empty" if shape == "point" else "flat",
         "thinness": "unspecified", "tool": "pen",
     }
@@ -47,7 +49,6 @@ READING = {
     "relations": [{"type": "above", "layers": [1, 2], "side": "unspecified", "toward": "unspecified"}],
     "tension": {"motion": "still", "focus": "unspecified", "vertical": "unspecified",
                 "balance": "unspecified", "symmetry": "unspecified", "void": "unspecified"},
-    "stated_places": [{"layer": 2, "words": "下に", "place": "bottom"}],
 }
 
 
@@ -114,7 +115,7 @@ def test_a_description_is_composed_from_its_reading(author, sent):
     ]
     reading = sent[1]["payload"]["prompt"]
     assert reading["message"].startswith("記述:\n" + DESCRIPTION + "\n")
-    assert "〔下絵が付けた場所: 下〕" in reading["message"]
+    assert "〔固定〕" in reading["message"]
 
     body = painted.json()
     layers = body["ddl"].splitlines()[-3:]
@@ -122,7 +123,7 @@ def test_a_description_is_composed_from_its_reading(author, sent):
     # place the description states.
     assert "（横" in layers[0], body["ddl"]
     assert "（横" in layers[1], body["ddl"]
-    assert layers[2].startswith("下に、"), body["ddl"]
+    assert layers[2].startswith("「下」（横0〜1、縦2/3〜1）に、"), body["ddl"]
     assert body["elapsed_stage1_ms"] == 3
     assert body["elapsed_total_ms"] == 8
 
@@ -138,7 +139,6 @@ FREE_LINE_READING = {
     "relations": [{"type": "rising", "layers": [1], "side": "unspecified", "toward": "unspecified"}],
     "tension": {"motion": "moving", "focus": "unspecified", "vertical": "unspecified",
                 "balance": "unspecified", "symmetry": "unspecified", "void": "unspecified"},
-    "stated_places": [],
 }
 
 
@@ -168,5 +168,5 @@ def test_a_free_line_is_written_in_the_direction_its_reading_moves_it(author, mo
     ddl = painted.json()["ddl"]
     free_lines = [line for line in ddl.splitlines() if "自由線" in line]
     assert len(free_lines) == 1, ddl
-    assert "右上がり" in free_lines[0], ddl
+    assert "から横" in free_lines[0] and "まで" in free_lines[0], ddl
     assert "（横" in free_lines[0], ddl

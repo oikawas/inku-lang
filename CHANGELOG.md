@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. Another composition matches quoted phrases to the placement record and moves only layers placed by composition. It keeps explicit places, layers placed by laws, manual edits and both sides of each joint. If the record is missing or no layer can move, it explains why and stops before drawing.
+
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.
 
 - macOS, iPad, and iPhone: tap Build seven times in Settings to reveal the developer mode switch. The device retains the setting, which also controls provider capture.

@@ -171,36 +171,75 @@ pub fn applying(
     record: &LawsLayerRecord,
     source: &str,
 ) -> Vec<(usize, Vec<std::ops::Range<usize>>)> {
-    let mut taken: Vec<std::ops::Range<usize>> = Vec::new();
+    let Ok(language) = inku_ddl::resolve_instruction_language(source, Some("auto"), "ja") else {
+        return vec![];
+    };
+    let Ok(doc) = inku_ddl::NormalizedDdlDocument::new(source, language, vec![]) else {
+        return vec![];
+    };
+    let Ok(stream) = inku_ddl::parse_clause_stream(&doc) else {
+        return vec![];
+    };
+    let sentences: Vec<_> = stream
+        .clauses
+        .iter()
+        .map(|c| {
+            let end = stream
+                .separators
+                .iter()
+                .find(|x| x.span.start_byte >= c.span.end_byte)
+                .filter(|x| x.kind == inku_ddl::ClauseSeparatorKind::SentenceEnd)
+                .map_or(c.span.end_byte, |x| x.span.end_byte);
+            let s = &source[c.span.start_byte..end];
+            let start = c.span.start_byte + s.len() - s.trim_start().len();
+            (s.trim(), start..start + s.trim().len())
+        })
+        .collect();
+    let mut from = 0;
     let mut found = Vec::new();
-    for (index, layer) in record.layers.iter().enumerate() {
-        let mut ranges = Vec::with_capacity(layer.sentences.len());
-        let mut from = 0;
-        for sentence in &layer.sentences {
-            let sentence = sentence.trim();
-            let Some(at) = source[from..]
-                .match_indices(sentence)
-                .map(|(offset, _)| from + offset)
-                .find(|start| {
-                    let range = *start..*start + sentence.len();
-                    taken
-                        .iter()
-                        .chain(&ranges)
-                        .all(|other: &std::ops::Range<usize>| {
-                            other.end <= range.start || range.end <= other.start
-                        })
-                })
+    for (i, layer) in record.layers.iter().enumerate() {
+        let mut next = from;
+        let mut ranges = Vec::new();
+        for text in &layer.sentences {
+            let Some(j) = sentences[next..]
+                .iter()
+                .position(|(s, _)| *s == text.trim())
             else {
-                ranges.clear();
                 break;
             };
-            ranges.push(at..at + sentence.len());
-            from = at + sentence.len();
+            next += j;
+            ranges.push(sentences[next].1.clone());
+            next += 1;
         }
         if ranges.len() == layer.sentences.len() {
-            taken.extend(ranges.iter().cloned());
-            found.push((index, ranges));
+            from = next;
+            found.push((i, ranges));
         }
+    }
+    // Compare the earliest and latest complete embeddings. If a sentence
+    // can denote several layers, protect every compatible occurrence.
+    let mut end = sentences.len();
+    for (i, ranges) in found.iter_mut().rev() {
+        let first = ranges.clone();
+        for (text, span) in record.layers[*i].sentences.iter().zip(&first).rev() {
+            let Some(last) = sentences[..end]
+                .iter()
+                .rposition(|(s, _)| *s == text.trim())
+            else {
+                continue;
+            };
+            end = last;
+            if sentences[last].1 != *span {
+                ranges.extend(
+                    sentences[..=last]
+                        .iter()
+                        .filter(|(s, r)| *s == text.trim() && r.start > span.start)
+                        .map(|(_, r)| r.clone()),
+                );
+            }
+        }
+        ranges.sort_by_key(|r| r.start);
+        ranges.dedup();
     }
     found
 }

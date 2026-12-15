@@ -80,6 +80,8 @@ export async function planRefinementCandidates(
 export type RefinementFanoutHooks = {
 	onStart?: (index: number) => void;
 	onDone?: (index: number) => void;
+	canSkip?: (error: unknown) => boolean;
+	onSkipped?: (index: number, error: unknown) => void;
 };
 
 /** Run indexed jobs within the resolved cap while retaining input-order results. */
@@ -94,10 +96,15 @@ export async function runRefinementFanout<T>(
 		for (let index = next++; index < jobs.length; index = next++) {
 			// Index hooks identify the lane in flight; completion count alone cannot.
 			hooks?.onStart?.(index);
-			results[index] = await jobs[index]();
+			try {
+				results[index] = await jobs[index]();
+			} catch (error) {
+				if (!hooks?.canSkip?.(error)) throw error;
+				hooks.onSkipped?.(index, error);
+			}
 			hooks?.onDone?.(index);
 		}
 	});
 	await Promise.all(workers);
-	return results;
+	return results.filter(() => true); // Only skipped jobs leave holes.
 }

@@ -36,7 +36,7 @@ pub fn recorded_number(kind: &str, text: &str) -> Option<ExactFraction> {
     })
 }
 
-fn valid(kind: &str, values: &[ExactFraction]) -> bool {
+pub(crate) fn valid(kind: &str, values: &[ExactFraction]) -> bool {
     if kind == "angle" {
         return matches!(values,[x] if u128::from(x.numerator()) < 360*u128::from(x.denominator()));
     }
@@ -65,13 +65,17 @@ impl WrittenPlacement {
         let s = doc.source();
         let lang = doc.language();
         let start = span.start_byte;
+        let empty = SourceSpan {
+            start_byte: start,
+            end_byte: start,
+        };
         let phrase = placement_phrase::at(s, start, lang).filter(|p| p.span == span);
         let (kind, words_span, values, number_spans) = match key {
             Keyword::NumericAngle => {
                 let a = crate::numeric_range::numeric_angle_at(s, start, lang)?;
                 (
                     "angle",
-                    phrase?.words,
+                    phrase.map_or(empty, |p| p.words),
                     vec![a.degrees],
                     vec![a.degrees_span],
                 )
@@ -94,7 +98,7 @@ impl WrittenPlacement {
                     } else {
                         "path"
                     },
-                    phrase?.words,
+                    phrase.map_or(empty, |p| p.words),
                     seg.ends[..2]
                         .iter()
                         .copied()
@@ -114,7 +118,7 @@ impl WrittenPlacement {
                 let order = [0, 2, 1, 3];
                 (
                     "range",
-                    r.annotation?,
+                    r.annotation.unwrap_or(empty),
                     order.map(|i| r.bounds[i]).to_vec(),
                     order.map(|i| r.bound_spans[i]).to_vec(),
                 )
@@ -183,6 +187,14 @@ impl WrittenPlacement {
 }
 
 pub fn written(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
+    collect(doc, false)
+}
+
+/// Include unquoted numeric positions only for work with recorded numeric writers.
+pub fn written_with_numbers(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
+    collect(doc, true)
+}
+fn collect(doc: &NormalizedDdlDocument, bare: bool) -> Vec<WrittenPlacement> {
     let Ok(stream) = parse_clause_stream(doc) else {
         return vec![];
     };
@@ -202,11 +214,64 @@ pub fn written(doc: &NormalizedDdlDocument) -> Vec<WrittenPlacement> {
                 ..
             } = atom
                 && let Some(p) = WrittenPlacement::read(doc, *span, *k, clause.span, i + 1)
+                && (bare || !p.words.is_empty())
             {
                 out.push(p)
             }
         }
+        if bare
+            && !out
+                .iter()
+                .rev()
+                .take_while(|p| p.sentence_number == i + 1)
+                .any(|p| p.kind != "angle")
+        {
+            let source = doc.source();
+            let line = &source[clause.span.start_byte..clause.span.end_byte];
+            let ja = doc.language() == Language::Ja;
+            let prefix = if ja { "画面の" } else { "at " };
+            for (offset, _) in line.match_indices(prefix) {
+                let a = clause.span.start_byte + offset;
+                let pos = a + prefix.len();
+                let Some((end, point)) = (if ja {
+                    crate::numeric_range::japanese_point(source, pos)
+                } else {
+                    crate::numeric_range::english_point(source, pos)
+                }) else {
+                    continue;
+                };
+                if end > clause.span.end_byte || ja && !source[end..].starts_with("の位置に") {
+                    continue;
+                }
+                let [Some(x), Some(y)] = point.values else {
+                    continue;
+                };
+                out.push(WrittenPlacement {
+                    kind: "point",
+                    words: String::new(),
+                    numbers: vec![fraction_text(x), fraction_text(y)],
+                    sentence: format!(
+                        "{}{SENTENCE_RANGE_MARK}{}",
+                        &source[clause.span.start_byte..a],
+                        &source[end..clause.span.end_byte]
+                    ),
+                    sentence_number: i + 1,
+                    span: SourceSpan {
+                        start_byte: a,
+                        end_byte: end,
+                    },
+                    words_span: SourceSpan {
+                        start_byte: a,
+                        end_byte: a,
+                    },
+                    number_spans: point.spans.to_vec(),
+                    quotes: None,
+                });
+                break;
+            }
+        }
     }
+    out.sort_by_key(|p| p.span.start_byte);
     out
 }
 
@@ -248,8 +313,17 @@ fn known(r: &Value) -> bool {
         return false;
     };
     valid(kind, &values)
-        // Wordless law and composition entries await their own matching rules.
-        && r["words"].as_str().is_some_and(|words| !words.is_empty())
+        && r["words"].as_str().is_some_and(|words| {
+            !words.is_empty()
+                || (r.get("refs").is_none_or(|v| {
+                    v.as_array().is_some_and(|a| {
+                        a.iter()
+                            .all(|x| x["sentence"].is_string() && x["numbers"].is_array())
+                    })
+                }) && (r["by"] == "law"
+                    || r["by"] == "composition"
+                        && r["refs"].as_array().is_some_and(|a| !a.is_empty())))
+        })
         && r["sentence"].is_string()
         && matches!(
             r["by"].as_str(),
@@ -331,7 +405,11 @@ impl PlacementRecord {
             .unwrap_or_else(|| json!({"schema":SCHEMA,"placements":[]}));
         let entries = record["placements"].as_array().unwrap();
         let mut free = entries.iter().map(known).collect::<Vec<_>>();
-        let phrases = written(doc);
+        let phrases = if entries.iter().any(|r| known(r) && r["words"] == "") {
+            written_with_numbers(doc)
+        } else {
+            written(doc)
+        };
         let mut matches = phrases
             .iter()
             .map(|p| Match {
@@ -360,6 +438,33 @@ impl PlacementRecord {
                             v.len() == p.numbers.len()
                                 && v.iter().zip(&p.numbers).all(|(a, b)| a == b)
                         });
+                    if p.words.is_empty() || r["words"] == "" {
+                        if !words
+                            || !(pass == 0 && same
+                                || pass == 2
+                                    && numbers
+                                    && phrases
+                                        .iter()
+                                        .filter(|q| {
+                                            q.words.is_empty()
+                                                && q.kind == p.kind
+                                                && q.numbers == p.numbers
+                                        })
+                                        .count()
+                                        == 1
+                                    && entries
+                                        .iter()
+                                        .filter(|e| {
+                                            e["words"] == "" && e["numbers"] == r["numbers"]
+                                        })
+                                        .count()
+                                        == 1)
+                        {
+                            continue;
+                        }
+                        best = Some((j, if numbers { "placed" } else { "numbers_changed" }));
+                        break;
+                    }
                     if [words && numbers, same, numbers, words][pass] && (same || best.is_none()) {
                         best = Some((
                             j,
@@ -395,12 +500,15 @@ impl PlacementRecord {
         if p.numbers.is_empty() {
             return None;
         }
-        let entry = json!({"kind":p.kind,"by":"author","sentence":p.sentence,"words":p.words,"numbers":p.numbers});
+        let mut entry = json!({"kind":p.kind,"by":"author","sentence":p.sentence,"words":p.words,"numbers":p.numbers});
         if !known(&entry) {
             return None;
         }
         let entries = self.record["placements"].as_array_mut()?;
         if let Some(j) = self.matches[index].index {
+            if let Some(layer) = entries[j].get("layer") {
+                entry["layer"] = layer.clone();
+            }
             entries[j] = entry
         } else {
             entries.push(entry);

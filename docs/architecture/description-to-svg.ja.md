@@ -168,9 +168,9 @@ flowchart TD
 
 ## 型を埋める（旧 Stage 1）— 下絵と印字
 
-型で描く経路（`stages`）の LLM は可視 DDL の文字列を書かず、閉じた型の**下絵 JSON** を返す（プロンプト `inku.typed-stage1-work-plan-prompt.v1`）。プロンプトは歳時記から導出した有限語彙、解決済みキャンバス・カタログ同一性、検証済み Macro のシグネチャと翻訳済み要約だけを持ち、Macro 本文や展開後 DDL を渡さない。
+型で描く経路（`stages`）の LLM は可視 DDL の文字列を書かず、閉じた型の**下絵 JSON** を返す（プロンプト `inku.typed-stage1-work-plan-prompt.v2`）。プロンプトは歳時記から導出した有限語彙、解決済みキャンバス・カタログ同一性、検証済み Macro のシグネチャと翻訳済み要約だけを持ち、Macro 本文や展開後 DDL を渡さない。
 
-- **正規化** — `normalize_work_plan` が各値を受理行列（`work-plan-capabilities-v3.json`、コンパイラへ一文ずつ問い合わせて生成したもの）と照合し、範囲外の値は項目単位で未指定に、形の無い層はその層だけを除く。層が1つも残らなければスキーマ違反として予算内で再試行する。
+- **正規化** — `normalize_work_plan` が各値を受理行列（`work-plan-capabilities-v4.json`、コンパイラへ一文ずつ問い合わせて生成したもの）と照合し、範囲外の値は項目単位で未指定に、形の無い層はその層だけを除く。層が1つも残らなければスキーマ違反として予算内で再試行する。
 - **印字** — `print_work_plan` が要求言語の可視 DDL へ決定的に印字する。コンパイラへ渡るのはこの文字列だけで、下絵は一時物である。
 - **保存済み実行の再生** — `normalized_ddl` を持つ旧応答はそのまま読む。
 
@@ -186,7 +186,7 @@ flowchart TD
 
 ## 構図の読み
 
-下絵が落ち着くと、記述が置き場所を言わない層の置き場所を記述から読む effect が1回走る（`read_composition`、プロンプト `inku.composition-reading-prompt.v4`）。コアは答えを紙が見せられる値だけに絞り（`composition::check`）、層を数の範囲（範囲の名前と数）で印字する。端末内の Vision モデルの実行では読まずに既定の読みで置く（`composition_skipped`）。使えない答えや予算切れも、既定の読みで置いて続ける（`composition_fallback`）。残部採用で保存する候補は構図を通らない。
+下絵で固定した層には印を付け、数を渡さずに役割・関係・張り・継ぎ目を読む（`read_composition`、`inku.composition-reading-prompt.v5`）。`composition::check` が答えを検査し、構図が空いた場所を決める。位置は言葉と数で、継ぎ目は点か二点で印字する。読みを省いたときと、読みが使えないとき（`composition_fallback`）は既定の読みを使う。構図を組めないときは下絵を保つ（`composition_skipped`）。残部採用の候補は構図を通らない。
 
 ## 法則の段
 

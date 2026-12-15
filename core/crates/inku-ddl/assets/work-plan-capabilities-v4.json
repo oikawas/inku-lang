@@ -1,0 +1,3335 @@
+{
+  "placement_kinds": {
+    "line": [
+      "point",
+      "range",
+      "segment"
+    ],
+    "object": [
+      "point",
+      "range",
+      "segment",
+      "angle"
+    ],
+    "scene": [],
+    "shape": [
+      "point",
+      "range",
+      "segment",
+      "angle"
+    ]
+  },
+  "asset_id": "inku.work-plan-capabilities.v4",
+  "forms": {
+    "arc": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "arc/crescent": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "flat"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "arc/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "arc/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "arc/semicircle": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "circle": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "circle/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "circle/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "cloudform": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "cloudform/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "cloudform/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "cloudform/tall": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "cloudform/wide": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "ellipse": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "ellipse/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "ellipse/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "ellipse/tall": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "ellipse/wide": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "free_line": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid",
+        "dashed",
+        "dotted"
+      ],
+      "surface": [
+        "empty",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "free_line/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid",
+        "dashed",
+        "dotted"
+      ],
+      "surface": [
+        "empty",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "free_line/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid",
+        "dashed",
+        "dotted"
+      ],
+      "surface": [
+        "empty",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "line": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid",
+        "dashed",
+        "dotted"
+      ],
+      "surface": [
+        "empty",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "line/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid",
+        "dashed",
+        "dotted"
+      ],
+      "surface": [
+        "empty",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "line/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "draw",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid",
+        "dashed",
+        "dotted"
+      ],
+      "surface": [
+        "empty",
+        "sweep",
+        "grain"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "point": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [],
+      "motion_amplitude": [],
+      "motion_spacing": [],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "point/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [],
+      "motion_amplitude": [],
+      "motion_spacing": [],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "point/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [],
+      "density": [],
+      "underlayer": [],
+      "motion_quality": [],
+      "motion_amplitude": [],
+      "motion_spacing": [],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "polygon": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "polygon/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "polygon/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "square": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "square/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "square/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "square/tall": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "square/wide": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "triangle": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "triangle/full_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "triangle/half_width": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "triangle/tall": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    },
+    "triangle/wide": {
+      "action": [
+        "place",
+        "line_up",
+        "scatter",
+        "fill",
+        "tile"
+      ],
+      "size": [
+        "normal_sized",
+        "very_small",
+        "very_large",
+        "small",
+        "large"
+      ],
+      "color": [
+        "white",
+        "black",
+        "blue",
+        "red",
+        "green",
+        "gray",
+        "yellow",
+        "orange",
+        "purple"
+      ],
+      "tool": [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "digital"
+      ],
+      "thinness": [
+        "very_thin",
+        "very_thick",
+        "thin",
+        "thick"
+      ],
+      "continuity": [
+        "solid"
+      ],
+      "surface": [
+        "empty",
+        "flat",
+        "sweep",
+        "brushmarks",
+        "grain",
+        "stipple",
+        "hatch",
+        "crosshatch",
+        "mezzotint"
+      ],
+      "handling": [
+        "dense",
+        "moderate",
+        "faint"
+      ],
+      "fineness": [
+        "fine_grained",
+        "coarse_grained"
+      ],
+      "density": [
+        "packed",
+        "sparse"
+      ],
+      "underlayer": [
+        "underpainted"
+      ],
+      "motion_quality": [
+        "swaying",
+        "undulating"
+      ],
+      "motion_amplitude": [
+        "narrowly",
+        "broadly"
+      ],
+      "motion_spacing": [
+        "loosely",
+        "tightly"
+      ],
+      "bleeding": [
+        "bleeding"
+      ]
+    }
+  }
+}

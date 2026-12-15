@@ -624,7 +624,8 @@ class PipelineService:
     def start(self, owner: str, kind: str, text: str, *, parent: dict | None = None, source_work: dict | None = None,
               canvas_format_id: str | None = None, canvas_aspect: str | None = None,
               options: dict | None = None, prepared: tuple[dict, dict] | None = None,
-              reposition: list[int] | None = None,
+              allow_placement: bool = True, reposition: list[int] | None = None,
+              recomposed_record: dict | None = None,
               image_id: str | None = None, batch_lease: str | None = None) -> dict:
         """Start from a description, direct DDL or transient image."""
         draft = None
@@ -651,6 +652,8 @@ class PipelineService:
                 if facts.get(key) is not None:
                     source_work[key] = facts[key]
             source_work["saved_config"] = facts["config"]
+        if recomposed_record is not None:
+            source_work = {**(source_work or {}), "placement_record": recomposed_record}
         description = text if kind == "description" else (source_work or {}).get("description", "")
         drawn = "" if kind == "image" else (_drawn_description(text) if kind == "description" else text)
         context = {"description": description, "committed_description": description, "parent": parent, "derivation_kind": "new"}
@@ -715,7 +718,12 @@ class PipelineService:
                 authoring = {"tag": "description", "description": drawn, "auto_catalog": context.get("auto_catalog", self.auto_catalog),
                              **_route_fields(context, text)}
             else:
-                authoring = {"tag": "direct_ddl", "source": text}
+                authoring = {
+                    "tag": "direct_ddl", "source": text,
+                    "allow_placement": allow_placement and (options or {}).get(
+                        "derivation_kind", "ddl_edit"
+                    ) in {"new", "ddl_edit", "placement_change"},
+                }
                 if parent is None and source_work is None:
                     # A new work's DDL declares the paper it is drawn on; a
                     # DDL from a saved work is drawn as written (DDL 26).

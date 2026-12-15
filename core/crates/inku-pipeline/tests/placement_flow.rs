@@ -194,7 +194,7 @@ fn begin(
     selection: Option<Vec<usize>>,
     record: Option<Value>,
 ) -> StepOutput {
-    begin_with_host(c, source, selection, record, true)
+    begin_with_host(c, source, selection, record, true, true)
 }
 fn begin_with_host(
     mut c: PipelineConfig,
@@ -202,6 +202,7 @@ fn begin_with_host(
     selection: Option<Vec<usize>>,
     record: Option<Value>,
     supports: bool,
+    allow_placement: bool,
 ) -> StepOutput {
     c.reposition = selection;
     c.placement_reader = Some("script/model".into());
@@ -213,6 +214,7 @@ fn begin_with_host(
             config: Box::new(c),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement,
                 source: source.into(),
                 completion_ranges: None,
                 placement_record: record,
@@ -263,6 +265,15 @@ fn message(s: &PipelineSnapshot) -> Value {
     serde_json::from_str(p["message"].as_str().unwrap()).unwrap()
 }
 const SOURCE: &str = "place one red circle at \"above\" ().";
+#[test]
+fn m7_direct_allow_is_independent_of_host_support() {
+    let source = SOURCE.replace("()", "(horizontal 0.5, vertical 0.5)");
+    let run = |allow| begin_with_host(config(), &source, Some(vec![0]), None, true, allow).snapshot;
+    assert_eq!(run(true).action.unwrap().tag, "place_words");
+    let done = run(false);
+    assert!(done.action.is_none());
+    assert_eq!(done.document.unwrap().source, source);
+}
 #[test]
 fn direct_and_explicit_placement() {
     let s = start(SOURCE, None, None);
@@ -787,7 +798,7 @@ fn draw_locally(source: &str, record: Option<Value>) -> PipelineSnapshot {
     if source.starts_with('「') {
         c.language = inku_ddl::ResolvedInstructionLanguage::Ja;
     }
-    let ready = begin_with_host(c, source, None, record, false);
+    let ready = begin_with_host(c, source, None, record, false, true);
     assert!(
         ready
             .events

@@ -108,8 +108,20 @@ def test_a_range_without_a_catalog_key_survives_the_http_projection(monkeypatch)
     assert projected["recomposition"]["moves"][0].get("from_key") is None
 
 
+@pytest.mark.parametrize("reason", ["missing_placement_record", "no_eligible_placement"])
+def test_phrase_without_an_eligible_placement_stops_before_start(monkeypatch, reason):
+    reply = {"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": reason}
+    service = ComposeService(lambda _: json.dumps(reply).encode())
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
+    result = pipeline_compat.compose("author", {"ddl": SOURCE, "recompose_mode": "chance"})
+    assert result == {"recomposition": {"mode": "chance", "outcome": "unchanged", "reason": reason, "moves": []}}
+    assert not service.starts
+
+
 def test_unchanged_errors_and_older_bindings_keep_the_saved_ddl(monkeypatch):
     replies = [
+        ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "same_ranges"}, "same_ranges"),
+        ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "no_other_answer"}, "no_other_answer"),
         ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "nothing_to_move"}, "nothing_to_move"),
         ({"schema": "inku.composition-recompose.v1", "outcome": "unchanged", "reason": "unsolved"}, "unsolved"),
         ({"error": "internal_invariant"}, "internal_invariant"),
@@ -126,6 +138,7 @@ def test_unchanged_errors_and_older_bindings_keep_the_saved_ddl(monkeypatch):
         monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
         result = pipeline_compat.compose("author", {"ddl": source, "recompose_mode": "principled", "composition_seed": 17})
         assert result["ddl"] == service.starts[0][2] == source
+        assert service.starts[0][3]["allow_placement"] is False
         assert result["recomposition"] == {"mode": "principled", "outcome": "unchanged", "reason": reason, "moves": []}
         assert len(service.preparations) == 1
     assert len(set(stable_work_ids)) == 1
@@ -202,6 +215,45 @@ class SavedWorks:
         # Neither work was drawn from a parent without a run (2026-10-20).
         assert owner == "author"
         return {}
+
+
+def test_plugin_example_disables_automatic_placement(monkeypatch):
+    service = ComposeService(None)
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
+    monkeypatch.setattr(pipeline_compat, "_wait", lambda _owner, view, _: view)
+    monkeypatch.setattr(pipeline_compat, "_discard", lambda *_: None)
+    pipeline_compat.draw_plugin_example("owner", "赤い円を1個置く。", "ja", [])
+    assert len(service.starts) == 1
+    assert service.starts[0][3]["allow_placement"] is False
+
+
+def test_layout_uses_the_authorized_parent_and_only_starts_with_an_updated_record(monkeypatch):
+    from inku_server import pipeline_api
+    record = {"schema": "inku.placement-record.v1", "placements": [{"by": "composition", "words": "右下"}]}
+    updated = {"schema": record["schema"], "placements": [{"by": "composition", "words": "左上"}]}
+    parent = {"placement_record": record}
+    monkeypatch.setattr(pipeline_api, "saved_work_parent", lambda *_: ({"id": "work"}, parent))
+    reply = {"schema": "inku.composition-recompose.v1", "outcome": "recomposed",
+             "source": RECOMPOSED, "moves": [MOVE], "answer": "chance"}
+
+    def native(request):
+        assert json.loads(request)["placement_record"] == record
+        return json.dumps(reply).encode()
+
+    service = ComposeService(native)
+    service.store = object()
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
+    data = {"ddl": SOURCE, "recompose_mode": "chance", "work_id": "work"}
+    with pytest.raises(HTTPException, match="recompose_failed"):
+        pipeline_compat.compose("author", data)
+    assert not service.starts
+    reply["placement_record"] = updated
+    pipeline_compat.compose("author", data)
+    kwargs = service.starts[0][3]
+    assert kwargs["recomposed_record"] == updated
+    assert kwargs["options"]["derivation_kind"] == "layout_change"
+    assert kwargs["allow_placement"] is False
+    assert parent["placement_record"] == record
 
 
 def test_a_recomposition_of_a_saved_work_forks_from_it(monkeypatch):

@@ -210,6 +210,7 @@ fn proposed(
             config: Box::new(settings),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                allow_placement: false,
                 source: source.into(),
                 completion_ranges: None,
                 placement_record: None,

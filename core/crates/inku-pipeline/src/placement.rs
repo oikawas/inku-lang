@@ -13,6 +13,7 @@ struct Input {
     placement_record: Option<Value>,
     completion_ranges: Option<Value>,
     description_ddl: Option<Value>,
+    laws_basis: Option<crate::laws_record::LawsBasis>,
     drag: Option<[f64; 6]>,
     operation: Option<String>,
     index: Option<usize>,
@@ -109,10 +110,11 @@ fn coordinates(kind: &str, numbers: &[String]) -> Option<Vec<f64>> {
         .map(|x| {
             let v = measure(x, inku_ddl::ResolvedInstructionLanguage::En)?;
             let f = v.numerator() as f64 / v.denominator() as f64;
-            (0.0..=1.0).contains(&f).then_some(f)
+            (kind == "angle" || (0.0..=1.0).contains(&f)).then_some(f)
         })
         .collect::<Option<Vec<_>>>()?;
     match (kind, values.as_slice()) {
+        ("angle", [_]) => Some(values),
         ("path", v) if (6..=32).contains(&v.len()) && v.len().is_multiple_of(2) => Some(values),
         ("point", [_, _]) | ("segment", [_, _, _, _]) => Some(values),
         ("range", [l, r, t, b]) if l < r && t < b => Some(values),
@@ -299,6 +301,113 @@ struct Target {
 }
 
 /// Never use an edited line's ordinal to look up the original thing.
+fn typed_targets(input: &Input, set: &PlacementRecord) -> Option<BTreeMap<usize, Target>> {
+    let b = input.laws_basis.as_ref()?;
+    let c = input.config.as_ref()?;
+    let side = &set.record["typed_laws"];
+    let plan: crate::laws::ComposedPlan = serde_json::from_value(side["plan"].clone()).ok()?;
+    let plugins = crate::prompts::work_plan_plugins(&c.definitions);
+    if plan.ranges.len() != plan.plan.layers.len() || plan.joints.len() != plan.plan.layers.len() {
+        return None;
+    }
+    if plan.source(c.language, &plugins) != b.composed {
+        return None;
+    }
+    let doc = crate::recompose::document(&b.composed, c.language, &c.definitions)?;
+    let delivery =
+        crate::core_boundary::compile_committed(doc, &c.definitions, &c.compiler).ok()?;
+    let context = crate::laws::LawsContext::new_with_plugins(
+        delivery.score?,
+        &plan,
+        c.compiler.host.palette(),
+        c.compiler.host.canvas_format_id(),
+        &plugins,
+        crate::laws::ScoreLimits::of(&c.compiler),
+    )?;
+    let reply =
+        json!({"main_law":b.main_law,"laws":b.laws,"reason":b.reason,"description_counts":[]});
+    let chosen = crate::laws::apply_laws_without_count_rule(&reply, &context, &plan).ok()?;
+    let mut goals = BTreeMap::new();
+    for (i, p) in set.phrases.iter().enumerate() {
+        let Some(j) = set.matches[i].index else {
+            continue;
+        };
+        let entry = &set.record["placements"][j];
+        let Some(layer) = entry["layer"]
+            .as_u64()
+            .and_then(|k| usize::try_from(k).ok())
+        else {
+            continue;
+        };
+        let Some(original) = side["order"][layer]
+            .as_u64()
+            .and_then(|k| usize::try_from(k).ok())
+        else {
+            continue;
+        };
+        if entry["sentence"] != p.sentence
+            || set
+                .phrases
+                .iter()
+                .filter(|q| q.sentence == p.sentence && q.kind == p.kind)
+                .count()
+                != 1
+        {
+            continue;
+        }
+        let mut hits = chosen
+            .print
+            .composed
+            .iter()
+            .enumerate()
+            .filter(|(_, k)| **k == original);
+        let Some((pos, _)) = hits.next() else {
+            continue;
+        };
+        if hits.next().is_some() {
+            continue;
+        }
+        let Some(edit) = chosen.print.numeric.get(pos).and_then(Option::as_ref) else {
+            continue;
+        };
+        use inku_ddl::work_plan::NumericPlace;
+        let v = match (p.kind, edit.place, edit.turn) {
+            ("angle", _, Some(d)) => vec![d],
+            ("point", Some(NumericPlace::Point { at }), _) => at.to_vec(),
+            (
+                "range",
+                Some(NumericPlace::Range {
+                    bounds: [l, t, r, b],
+                }),
+                _,
+            ) => vec![l, r, t, b],
+            ("segment", Some(NumericPlace::Segment { from, to }), _) => [from, to].concat(),
+            _ => continue,
+        };
+        let Some(old) = coordinates(p.kind, &p.numbers) else {
+            continue;
+        };
+        if v.len() != old.len() || v.iter().zip(old).all(|(a, b)| (a - b).abs() <= 1e-6) {
+            continue;
+        }
+        let law = chosen
+            .named
+            .get(&(original + plan.plan.plugins.len()))
+            .and_then(|names| names.first())
+            .copied()
+            .unwrap_or(&b.main_law);
+        goals.insert(
+            i,
+            Target {
+                law: law.to_owned(),
+                thing: layer as u64,
+                numbers: v.into_iter().map(number_text).collect(),
+            },
+        );
+    }
+    Some(goals)
+}
+
 fn targets(
     input: &Input,
     doc: &NormalizedDdlDocument,
@@ -312,6 +421,11 @@ fn targets(
                 entry["by"] == "placer" && entry["stage"] == "place"
             })
     };
+    if input.laws_basis.is_some() && set.record.get("typed_laws").is_some() {
+        let mut goals = typed_targets(input, set)?;
+        goals.retain(|i, _| edited(*i));
+        return Some(goals);
+    }
     if !set
         .phrases
         .iter()
@@ -451,9 +565,12 @@ fn refit(input: &Input, doc: &NormalizedDdlDocument, mut set: PlacementRecord) -
             p.span.start_byte..p.span.end_byte,
             &moved[p.span.start_byte..moved.len() - (doc.source().len() - p.span.end_byte)],
         );
-        let entry = json!({"by":"law","law":target.law,"thing":target.thing,"kind":p.kind,"words":p.words,"numbers":target.numbers,"sentence":p.sentence});
+        let mut entry = json!({"by":"law","law":target.law,"thing":target.thing,"kind":p.kind,"words":p.words,"numbers":target.numbers,"sentence":p.sentence});
         let rows = set.record["placements"].as_array_mut()?;
         if let Some(j) = set.matches[i].index {
+            if let Some(layer) = rows[j].get("layer") {
+                entry["layer"] = layer.clone();
+            }
             rows[j] = entry;
         } else {
             rows.push(entry);

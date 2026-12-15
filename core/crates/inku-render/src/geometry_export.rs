@@ -350,6 +350,116 @@ pub fn reference_path(scene: &GeometryScene, canvas: CanvasSize) -> Option<Vec<[
     )
 }
 
+/// The same performed geometry the renderer uses to resolve adjacent shapes.
+pub struct JointGeometry {
+    pub bounds: crate::planning::Bounds,
+    pub anchor: Point,
+    pub ends: Option<(Point, Point)>,
+    pub primitive: Primitive,
+    outline: Option<Vec<Point>>,
+    ordinal: usize,
+}
+
+/// Resolve the work once, preserving the source positions and performance ordinals.
+pub fn joint_geometry(
+    score: &Score,
+    canvas: CanvasSize,
+    seed: Option<Seed>,
+    composition: Option<Seed>,
+    hard: &HardResourcePolicy,
+    budget: OperationalResourceBudget,
+    wild: bool,
+) -> Option<Vec<(usize, JointGeometry)>> {
+    let plan = resolve_checked_performance_with_resources_and_omissions(
+        PerformanceRequest {
+            score,
+            performance_seed: seed,
+            composition_seed: composition,
+            canvas: Some(canvas),
+        },
+        ScoreErrorPolicy::Stop,
+        hard,
+        budget,
+        &[],
+        wild,
+    )
+    .ok()?;
+    let transform = AffineTransform::identity();
+    plan.performed_instructions()
+        .enumerate()
+        .map(|(ordinal, (i, p))| {
+            let bounds =
+                crate::affine_geometry::bounds(i, seed, ordinal, Some(canvas), None, transform)?;
+            let anchor = crate::geometry::point_to_short_side_units(
+                instruction_anchor_on_canvas(i, Some(canvas)),
+                Some(canvas),
+            );
+            let ends = crate::affine_geometry::endpoints(i, Some(canvas), transform)
+                .map(|(a, b, _, _)| (a, b));
+            let outline = crate::affine_geometry::closed_outline(i, Some(canvas), transform);
+            Some((
+                p.original_instruction_index,
+                JointGeometry {
+                    bounds,
+                    anchor,
+                    ends,
+                    primitive: i.primitive,
+                    outline,
+                    ordinal,
+                },
+            ))
+        })
+        .collect()
+}
+
+impl JointGeometry {
+    pub fn include(&mut self, other: &Self) {
+        self.bounds.min.x = self.bounds.min.x.min(other.bounds.min.x);
+        self.bounds.min.y = self.bounds.min.y.min(other.bounds.min.y);
+        self.bounds.max.x = self.bounds.max.x.max(other.bounds.max.x);
+        self.bounds.max.y = self.bounds.max.y.max(other.bounds.max.y);
+    }
+    pub fn joint_translation(
+        &self,
+        prior: &Self,
+        kind: RelationType,
+        canvas: CanvasSize,
+        seed: Seed,
+        verify: bool,
+    ) -> Option<Point> {
+        use crate::joint_relation as joint;
+        let paper = crate::planning::Bounds {
+            min: Point::new(0., 0.),
+            max: crate::geometry::point_to_short_side_units(Point::new(1., 1.), Some(canvas)),
+        };
+        let inside = joint::inside_region(prior.primitive, prior.bounds);
+        if kind == RelationType::Connected {
+            let start = self.ends.map_or(self.anchor, |v| v.0);
+            let target = if let Some(outline) = &prior.outline {
+                joint::nearest_on_outline(outline, start)?
+            } else {
+                prior.ends?.1
+            };
+            let d = Point::new(target.x - start.x, target.y - start.y);
+            return (!verify || d.x.dhypot(d.y) <= 1e-6).then_some(d);
+        }
+        if verify {
+            return joint::accepts(kind, self.bounds, prior.bounds, inside, Point::new(0., 0.))
+                .then_some(Point::new(0., 0.));
+        }
+        joint::preferred(
+            kind,
+            self.bounds,
+            prior.bounds,
+            inside,
+            prior.primitive,
+            paper,
+            seed,
+            self.ordinal,
+        )
+    }
+}
+
 fn xy(point: Point, unit: f64) -> [f64; 2] {
     [point.x / unit, point.y / unit]
 }

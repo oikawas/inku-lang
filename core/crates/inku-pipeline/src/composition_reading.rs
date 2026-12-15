@@ -13,11 +13,11 @@ use inku_ddl::ResolvedInstructionLanguage;
 use inku_ddl::work_plan::{WorkPlan, WorkPlanPlugin, WorkPlanSlot, print_work_plan_with_plugins};
 use serde_json::{Value, json};
 
-use crate::composition::{self, LayerKind, PLACES, RawReading, RawRelation, RawStatedPlace};
+use crate::composition::{self, LayerKind, RawReading, RawRelation};
 use crate::prompts::{LlmPrompt, LlmStage, PromptError, PromptLimits};
 
 /// Distinct composition reading prompt edition.
-pub const COMPOSITION_READING_PROMPT_ID: &str = "inku.composition-reading-prompt.v4";
+pub const COMPOSITION_READING_PROMPT_ID: &str = "inku.composition-reading-prompt.v5";
 
 const UNSPECIFIED: &str = "unspecified";
 
@@ -73,7 +73,6 @@ tension（全体の張り）。言わなくてよいものはunspecified:
 - balance（static / dynamic / unbalanced）: 静かな均衡（static）、等しくない量の釣り合い（dynamic）、意図した不均衡（unbalanced）。
 - symmetry（symmetric / asymmetric）: 左右対称（symmetric、静かな均衡のときだけ）か、非対称か。言わなくてよい。
 - void（strong / medium / weak）: 描かない場所の強さ。strong（広く空ける）、medium、weak（画面全体を使ってよい）。
-stated_places: 記述が、ある層を画面のどこに置くかを、位置の言葉で言うときだけ。位置の言葉は、画面の部分を指す言葉（上・下・中央・左・右・隅・端など）。描く物や情景の名前は、位置の言葉ではない。layer（層の番号）と、位置の言葉を含む記述の部分をそのまま短く引いたwordsと、その言葉が言う場所を場所の値から1つ選んだplace（top＝上、bottom＝下、center＝中心、left_edge＝左端、right_edge＝右端、top_edge＝上端、bottom_edge＝下端、corner＝隅、top_left_corner＝左上の隅、top_right_corner＝右上の隅、bottom_left_corner＝左下の隅、bottom_right_corner＝右下の隅）。記述がどの隅かを言うときはその隅を、どの隅かを言わないときはcornerを選ぶ。下絵に場所が無い層でも、記述が言うなら書く。無ければ空にする。
 joints（層どうしの継ぎ目）: 記述が、描く物どうしが接する・つながる・中に入る・重なる・横切ることを言葉で言うときだけ書く。typeと、layers（層の番号を、a・bの順に）と、その継ぎ目を言う記述の部分をそのまま短く引いたwords。
 - rests_on（載る） [a, b]: aがbの上に接して載る。
 - inside（中に） [a, b]: aがbの形の中にある。
@@ -87,7 +86,6 @@ joints（層どうしの継ぎ目）: 記述が、描く物どうしが接する
 - 記述から読めない関係は書かない。関係は0個でもよい。
 - 記述から読めない張りは unspecified にする（作者が決めた既定が使われる）。
 - rolesは、層の数と同じ数だけ、層の番号の順に書く。
-- 下絵の層の〔下絵が付けた場所〕は、下絵を作ったときの推測で、記述の言葉とは限らない。記述がその場所をはっきり言うときだけ、stated_placesに書く。
 - jointsは、記述が物どうしの接し方を言葉で言うときだけ書く。接しない近さ・離れ・上下はrelationsに書き、jointsには書かない。継ぎ目は0個でもよい。
 - 1つの層をaとする継ぎ目は1つまで。"#;
 
@@ -143,7 +141,6 @@ tension (the whole picture). Use unspecified where you have nothing to say:
 - balance (static / dynamic / unbalanced): static balance, dynamic balance of unequal weights, or intended imbalance.
 - symmetry (symmetric / asymmetric): left-right symmetric (only with static balance) or asymmetric. May be left out.
 - void (strong / medium / weak): how strongly empty space works: strong (wide empty space), medium, or weak (the whole canvas may be used).
-stated_places: only when the description says, in words of position, where on the canvas a layer is. Words of position name a part of the picture (top, bottom, center, left, right, corner, edge and the like); the names of things or of the scene are not words of position. layer (its number); words, a short verbatim quote of the part of the description that contains the words of position; and place, the place those words name, chosen from the place values (top, bottom, center, left_edge, right_edge, top_edge, bottom_edge, corner, top_left_corner, top_right_corner, bottom_left_corner, bottom_right_corner). When the description says which corner, choose that corner; when it does not say which, choose corner. Write it even when the plan has no place for that layer, if the description states one. Leave it empty when there are none.
 joints (how layers are joined): only when the description says in words that the drawn things touch, connect, lie inside, overlap or cross one another. A type, layers (the layer numbers, as a, b in order), and words: the part of the description that says the joint, quoted short and verbatim.
 - rests_on [a, b]: a rests on top of b, touching it.
 - inside [a, b]: a lies inside the shape of b.
@@ -157,7 +154,6 @@ joints (how layers are joined): only when the description says in words that the
 - Do not write relations the description does not let you read. Zero relations is fine.
 - Use unspecified for any tension the description does not let you read (the author's defaults apply).
 - Write exactly one role per layer, in layer order.
-- A layer's [place set by the work plan] was guessed when the plan was made; it is not necessarily the description's words. Only when the description clearly states that place, write it in stated_places.
 - Write joints only when the description says in words how the things meet. Closeness, distance, and above or below without touching go in relations, not in joints. There may be no joints.
 - A layer is a in at most one joint."#;
 
@@ -171,29 +167,6 @@ fn kind_name(kind: LayerKind, language: ResolvedInstructionLanguage) -> &'static
         (LayerKind::Area, ResolvedInstructionLanguage::En) => "area",
         (LayerKind::Row, ResolvedInstructionLanguage::En) => "row",
         (LayerKind::Line, ResolvedInstructionLanguage::En) => "full-width line",
-    }
-}
-
-fn place_name(place: &str, language: ResolvedInstructionLanguage) -> &str {
-    match language {
-        ResolvedInstructionLanguage::Ja => match place {
-            "center" => "中心",
-            "top" => "上",
-            "bottom" => "下",
-            "left_edge" => "左端",
-            "right_edge" => "右端",
-            "top_edge" => "上端",
-            "bottom_edge" => "下端",
-            "corner" => "隅",
-            other => other,
-        },
-        ResolvedInstructionLanguage::En => match place {
-            "left_edge" => "left edge",
-            "right_edge" => "right edge",
-            "top_edge" => "top edge",
-            "bottom_edge" => "bottom edge",
-            other => other,
-        },
     }
 }
 
@@ -247,18 +220,19 @@ fn message(
     };
     for (index, layer) in plan.layers.iter().enumerate() {
         let mut bare = layer.clone();
-        let place = bare.attributes.remove(&WorkPlanSlot::Position);
+        bare.attributes.remove(&WorkPlanSlot::Position);
+        let fixed = bare.place.take().is_some_and(|p| !p.numbers.is_empty());
+        bare.orientation = None;
         let one = WorkPlan {
             layers: vec![bare],
             ..WorkPlan::default()
         };
         let mut text = print_work_plan_with_plugins(&one, language, plugins);
         let kind = kind_name(composition::layer_kind(layer), language);
-        if let Some(place) = place {
-            let name = place_name(&place, language);
+        if fixed {
             text.push_str(&match language {
-                ResolvedInstructionLanguage::Ja => format!("〔下絵が付けた場所: {name}〕"),
-                ResolvedInstructionLanguage::En => format!(" [place set by the work plan: {name}]"),
+                ResolvedInstructionLanguage::Ja => "〔固定〕".to_owned(),
+                ResolvedInstructionLanguage::En => " [fixed]".to_owned(),
             });
         }
         lines.push(match language {
@@ -289,7 +263,7 @@ fn response_schema(layer_count: usize) -> Value {
     let axes: Vec<&str> = composition::TENSION.iter().map(|(axis, _)| *axis).collect();
     json!({
         "type": "object",
-        "propertyOrdering": ["thesis", "roles", "relations", "tension", "stated_places", "joints"],
+        "propertyOrdering": ["thesis", "roles", "relations", "tension", "joints"],
         "properties": {
             "thesis": {"type": "string"},
             "roles": {
@@ -310,16 +284,6 @@ fn response_schema(layer_count: usize) -> Value {
                 "required": ["type", "layers", "side", "toward"]
             }},
             "tension": {"type": "object", "propertyOrdering": axes, "properties": tension, "required": axes},
-            "stated_places": {"type": "array", "items": {
-                "type": "object",
-                "propertyOrdering": ["layer", "words", "place"],
-                "properties": {
-                    "layer": {"type": "integer", "minimum": 0},
-                    "words": {"type": "string"},
-                    "place": {"type": "string", "enum": PLACES}
-                },
-                "required": ["layer", "words", "place"]
-            }},
             "joints": {"type": "array", "items": {
                 "type": "object",
                 "propertyOrdering": ["type", "layers", "words"],
@@ -331,7 +295,7 @@ fn response_schema(layer_count: usize) -> Value {
                 "required": ["type", "layers", "words"]
             }}
         },
-        "required": ["thesis", "roles", "relations", "tension", "stated_places", "joints"]
+        "required": ["thesis", "roles", "relations", "tension", "joints"]
     })
 }
 
@@ -380,15 +344,6 @@ fn not_unspecified(value: Option<&Value>) -> Option<Value> {
     value
         .filter(|value| !value.is_null() && value.as_str() != Some(UNSPECIFIED))
         .cloned()
-}
-
-/// The key a stated place is filed under: its layer number as the reply wrote it.
-fn layer_key(value: Option<&Value>) -> String {
-    match value {
-        None | Some(Value::Null) => "None".to_owned(),
-        Some(Value::String(text)) => text.clone(),
-        Some(other) => other.to_string(),
-    }
 }
 
 /// Read a composition reply. It fails when the reply is not the requested shape:
@@ -460,35 +415,6 @@ pub fn parse_composition_reading_response(
         }
         Some(_) => return Err(unreadable()),
     }
-    let mut stated_places: Vec<(String, RawStatedPlace)> = Vec::new();
-    for entry in value
-        .get("stated_places")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        let entry = entry.as_object().ok_or_else(unreadable)?;
-        let key = layer_key(entry.get("layer"));
-        let place = entry
-            .get("place")
-            .and_then(Value::as_str)
-            .filter(|place| PLACES.contains(place))
-            .map(str::to_owned);
-        let stated = RawStatedPlace {
-            words: entry
-                .get("words")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-            place,
-        };
-        match stated_places
-            .iter_mut()
-            .find(|(existing, _)| *existing == key)
-        {
-            Some(slot) => slot.1 = stated,
-            None => stated_places.push((key, stated)),
-        }
-    }
     let joints = match value.get("joints") {
         Some(Value::Array(joints)) => joints.clone(),
         _ => Vec::new(),
@@ -503,7 +429,7 @@ pub fn parse_composition_reading_response(
             roles,
             relations,
             tension,
-            stated_places,
+            stated_places: Vec::new(),
             joints,
         },
         thesis,
@@ -547,9 +473,6 @@ mod tests {
             .map(|(axis, _)| axis.as_str())
             .collect();
         assert_eq!(axes, ["balance", "motion", "void"]);
-        assert_eq!(reading.stated_places[0].0, "1");
-        assert_eq!(reading.stated_places[0].1.place.as_deref(), Some("bottom"));
-        assert_eq!(reading.stated_places[1].1.place, None);
         assert_eq!(parsed.thesis, "t");
     }
 
@@ -586,6 +509,6 @@ mod tests {
     fn the_system_text_is_the_prototype_text() {
         assert!(SYSTEM_JA.starts_with("あなたは、言葉から絵を作るアプリinkuの構図の読み手です。"));
         assert!(SYSTEM_EN.starts_with("You are the composition reader of inku"));
-        assert!(SYSTEM_JA.contains("stated_places"));
+        assert!(!SYSTEM_JA.contains("stated_places"));
     }
 }

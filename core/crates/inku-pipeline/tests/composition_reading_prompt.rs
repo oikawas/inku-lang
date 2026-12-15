@@ -88,8 +88,39 @@ fn excerpt(text: &str, at: usize) -> &str {
 }
 
 #[test]
-fn the_reading_request_is_built_as_the_prototype_built_it() {
-    let fixture: Fixture = serde_json::from_str(FIXTURE).expect("the fixture is JSON");
+fn reading_preserves_the_prototype_except_for_retired_place_fields() {
+    let mut fixture: Fixture = serde_json::from_str(FIXTURE).expect("the fixture is JSON");
+    // Compare with the frozen v4 corpus, projecting out only the retired field.
+    for text in fixture.system.values_mut() {
+        *text = text
+            .split('\n')
+            .filter(|line| !line.contains("stated_places"))
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+    for schema in fixture.response_schemas.values_mut() {
+        schema["properties"]
+            .as_object_mut()
+            .unwrap()
+            .remove("stated_places");
+        for key in ["required", "propertyOrdering"] {
+            schema[key]
+                .as_array_mut()
+                .unwrap()
+                .retain(|item| item != "stated_places");
+        }
+    }
+    for case in &mut fixture.cases {
+        for (prefix, end) in [
+            ("〔下絵が付けた場所:", '〕'),
+            (" [place set by the work plan:", ']'),
+        ] {
+            while let Some(i) = case.message.find(prefix) {
+                let stop = i + case.message[i..].find(end).unwrap() + end.len_utf8();
+                case.message.replace_range(i..stop, "");
+            }
+        }
+    }
     assert_eq!(fixture.schema, "inku.composition-reading-prompt-fixture.v1");
     let definitions = nature_definitions();
     let plugins = work_plan_plugins(&definitions);

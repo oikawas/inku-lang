@@ -160,6 +160,9 @@ test('recomposition cards show human layer numbers and explain unchanged ranges 
 	] }, ja), ['1: 右下 → 左上']);
 	const unchanged = (reason: string): Recomposition => ({ mode: 'principled', outcome: 'unchanged', reason, moves: [] });
 	assert.deepEqual(recompositionLines(unchanged('nothing_to_move'), ja), ['この作品には構図の範囲が無い。', '指示書は変えず、配置の seed を変えて描き直しました。']);
+	for (const reason of ['missing_placement_record', 'no_eligible_placement']) {
+		assert.deepEqual(recompositionLines(unchanged(reason), ja), [ja.recomposeReason(reason)]);
+	}
 	assert.deepEqual(recompositionLines(unchanged('unsolved'), en), ['There are too many combinations to find another composition.', 'Redrawn with a new composition seed; the instructions are unchanged.']);
 	for (const strings of [ja, en]) {
 		assert.equal(recompositionLines(unchanged('binding_unavailable'), strings)[0], strings.recomposeReason('unknown'));

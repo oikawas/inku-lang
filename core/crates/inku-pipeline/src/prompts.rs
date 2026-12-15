@@ -34,7 +34,7 @@ pub const LLM_PROMPT_SCHEMA_ID: &str = "inku.llm-prompt.v1";
 /// Distinct typed catalog-selection prompt edition.
 pub const CATALOG_SELECTION_PROMPT_ID: &str = "inku.description-catalog-selection-prompt.v1";
 /// Distinct typed Stage 1 prompt edition. This is not the legacy runtime template.
-pub const TYPED_STAGE1_PROMPT_ID: &str = "inku.typed-stage1-work-plan-prompt.v1";
+pub const TYPED_STAGE1_PROMPT_ID: &str = "inku.typed-stage1-work-plan-prompt.v2";
 /// Distinct cue-judging sketch prompt edition.
 pub const SKETCH_PROMPT_ID: &str = "inku.sketch-supplement-prompt.v1";
 /// Distinct visible-hole completion prompt edition.
@@ -927,6 +927,20 @@ pub fn build_stage1_prompt_for_run(
     Ok(prompt)
 }
 
+pub(crate) fn with_stage1_place_feedback(
+    mut prompt: LlmPrompt,
+    issues: &[Value],
+) -> Result<LlmPrompt, PromptError> {
+    prompt.message = with_message_field(&prompt.message, "place_feedback", &json!(issues))?;
+    prompt.system.push_str(match prompt.instruction_language {
+        ResolvedInstructionLanguage::Ja => "\n\nplace_feedback が示す層（0から数える）の place・orientation を直す。数が不明なら空配列にする。",
+        ResolvedInstructionLanguage::En => "\n\nCorrect place and orientation on the zero-based layers in place_feedback. Use [] for unknown numbers.",
+    });
+    let schema =
+        serde_json::to_string(&prompt.response_schema).map_err(|_| PromptError::Serialization)?;
+    Ok(hash_prompt(prompt, &schema))
+}
+
 /// Add one rejected, uncommitted candidate and the compiler's bounded diagnostics.
 pub(crate) fn with_stage1_compiler_feedback(
     mut prompt: LlmPrompt,
@@ -1227,7 +1241,7 @@ const STAGE1_WORK_PLAN_JA: &str = r#"あなたは inku の作品計画者であ�
 5. 画材は、痕の質に合わせて層ごとに選ぶ。軽く繊細な痕には細い画材や細さ、重く強い痕には太い画材を選ぶ。主ははっきり見える濃さと太さにし、薄い・細い痕は主を支える層に使う。
 6. 複数の痕は、並べる・散らす・敷き詰める・埋めるで配置する。置く・引くは一か所に置く動作で、複数にすると一か所の束になる。埋めるは範囲の中を痕の反復で満たし、範囲からはみ出した部分は切り取られる。痕の大きさは記述に合わせる。
 7. 揺らぎは、記述が揺れ・波・震え・流れを言う層にだけ選ぶ。それ以外の層は揺らぎなし（still）にして、形の幾何をそのまま見せる。同じ形の同一の繰り返しは、秩序の表現として正しい。
-8. 位置は、記述が場所を言葉で言う層にだけ選ぶ。それ以外の層は位置を unspecified にする（画面のどこに置くかは、後で構図を決めるときに選ばれる）。
+8. 記述に場所がある層だけplaceに言葉と数を書く。点は横・縦、範囲は左・右・上・下、列や線の向きは始点と終点の横・縦の順で0から1の半角の小数を書く。どの隅か言わない隅は、四隅の一つを選び、その範囲の数を書く。線以外の向きはorientationに言葉と回転の度を書く。数字を決められないときだけnumbersを空の配列にする。自由な欄は省く。
 9. 背景は画面の地色、groundは紙などの支持体である。どちらも任意で、描く対象の代わりにしない。背景を暗くするなら、痕の色がそれと見分けられるようにする。
 10. 感情・物語・題材名・説明は出力しない。
 
@@ -1248,7 +1262,7 @@ const STAGE1_WORK_PLAN_EN: &str = r#"You are inku's work planner. Read the autho
 5. Choose the tool for each layer to fit the quality of its marks. Thin tools or thinness for light, delicate marks and thick tools for heavy, strong ones. Give the main presence a handling and thickness that are clearly seen; use faint or thin marks for the layers that support it.
 6. Arrange multiple marks with line up, scatter, tile, or fill. Place and draw put marks at one spot, where several form a bundle. Fill repeats marks inside the region and clips what crosses its edge; size the marks to the description.
 7. Choose fluctuation only for a layer whose description speaks of swaying, waves, trembling, or flow. Leave every other layer still so its geometry shows as it is. An identical repetition of the same shape is a correct expression of order.
-8. Choose a place only for a layer whose place the description states in words. Leave the place of every other layer unspecified; where it goes on the canvas is chosen later, when the composition is decided.
+8. Only where the description gives a place, supply words and numbers in place. Use decimal digits from 0 to 1 for point (x,y), range (left,right,top,bottom), or segment (start x,y then end x,y, including line or row direction alone). If the description says corner without specifying which one, choose one of the four corners and give its range in numbers. For non-lines use orientation with words and degrees. Leave numbers empty only if unknown. Omit unconstrained fields.
 9. Background is the canvas color and ground is the support such as paper. Both are optional and never replace a drawn subject. With a dark background, keep mark colors distinguishable from it.
 10. Output no emotions, narrative, subject names, or explanations.
 
@@ -1379,37 +1393,15 @@ pub fn work_plan_plugins<'a>(
     plugins
 }
 
-/// Principle 8 for a run that composes: a place only where the description states it.
-const STAGE1_STATED_PLACES_JA: &str = "8. 位置は、記述が場所を言葉で言う層にだけ選ぶ。それ以外の層は位置を unspecified にする（画面のどこに置くかは、後で構図を決めるときに選ばれる）。";
-const STAGE1_STATED_PLACES_EN: &str = "8. Choose a place only for a layer whose place the description states in words. Leave the place of every other layer unspecified; where it goes on the canvas is chosen later, when the composition is decided.";
-/// Principle 8 for a run without the composition step: the plan spreads its layers.
-const STAGE1_SPREAD_PLACES_JA: &str = "8. 全層を中心に集めず、位置・大きさ・個数で重心を作る。";
-const STAGE1_SPREAD_PLACES_EN: &str = "8. Do not gather every layer at the center; use position, size, and count to create a center of weight.";
-
 fn stage1_work_plan_system_for(
     language: ResolvedInstructionLanguage,
-    composes: bool,
+    _composes: bool,
 ) -> Result<String, PromptError> {
     let tool_guidance =
         saijiki_tool_guidance(language).map_err(|_| PromptError::SaijikiProjection)?;
-    let (plan, context, stated, spread) = match language {
-        ResolvedInstructionLanguage::Ja => (
-            STAGE1_WORK_PLAN_JA,
-            STAGE1_CONTEXT_JA,
-            STAGE1_STATED_PLACES_JA,
-            STAGE1_SPREAD_PLACES_JA,
-        ),
-        ResolvedInstructionLanguage::En => (
-            STAGE1_WORK_PLAN_EN,
-            STAGE1_CONTEXT_EN,
-            STAGE1_STATED_PLACES_EN,
-            STAGE1_SPREAD_PLACES_EN,
-        ),
-    };
-    let plan = if composes {
-        plan.to_owned()
-    } else {
-        plan.replace(stated, spread)
+    let (plan, context) = match language {
+        ResolvedInstructionLanguage::Ja => (STAGE1_WORK_PLAN_JA, STAGE1_CONTEXT_JA),
+        ResolvedInstructionLanguage::En => (STAGE1_WORK_PLAN_EN, STAGE1_CONTEXT_EN),
     };
     Ok(format!(
         "{plan}\n\n{context}\n\n# tool_marks\n{tool_guidance}"
@@ -2460,26 +2452,14 @@ Use accepted_saijiki_vocabulary and the shared grammar. An unresolved_clause mus
 #[cfg(test)]
 mod tests {
     #[test]
-    fn principle_8_asks_for_stated_places_only_in_a_run_that_composes() {
-        for (language, stated, spread, plan) in [
-            (
-                ResolvedInstructionLanguage::Ja,
-                STAGE1_STATED_PLACES_JA,
-                STAGE1_SPREAD_PLACES_JA,
-                STAGE1_WORK_PLAN_JA,
-            ),
-            (
-                ResolvedInstructionLanguage::En,
-                STAGE1_STATED_PLACES_EN,
-                STAGE1_SPREAD_PLACES_EN,
-                STAGE1_WORK_PLAN_EN,
-            ),
+    fn work_plan_uses_one_placement_contract() {
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
         ] {
-            assert_eq!(plan.matches(stated).count(), 1);
-            let composing = stage1_work_plan_system_for(language, true).unwrap();
-            assert!(composing.contains(stated) && !composing.contains(spread));
-            let printing = stage1_work_plan_system_for(language, false).unwrap();
-            assert!(printing.contains(spread) && !printing.contains(stated));
+            let text = stage1_work_plan_system_for(language, true).unwrap();
+            assert!(text.contains("orientation") && text.contains("numbers"));
+            assert_eq!(text, stage1_work_plan_system_for(language, false).unwrap());
         }
     }
 

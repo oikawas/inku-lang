@@ -763,6 +763,8 @@ export const en: LangPack = {
 	recomposeByPrinciple: 'By principle',
 	recomposeByChance: 'By chance',
 	recomposeReason: (reason) => ({
+		missing_placement_record: 'The placement record is missing. The layout cannot be changed.',
+		no_eligible_placement: 'No placement can be changed.',
 		nothing_to_move: 'This work has no composition ranges.',
 		laws_placed: 'Every layer was placed by the laws or at a place the description states, so no layer can move.',
 		not_canonical: 'The instructions have unresolved parts, so the composition cannot move.',
@@ -831,7 +833,7 @@ export const en: LangPack = {
 	tooltipInputLang: 'Text input language detection',
 	tooltipInputModel: "Select the drawing model",
 	tooltipInputSketch: 'Before the writing, the AI puts the scene of the description into prose. The prose appears in the description panel for reading. Choosing In words turns it on; it never stops to ask.',
-	tooltipInputRoute: 'In words: the AI writes the instructions itself and corrects them once beside the drawing. With a plan: the AI fills the fields of a fixed plan, and the program writes the instructions from it; the composition, laws and colors always follow. In words by default.',
+	tooltipInputRoute: 'In words: the AI writes the instructions itself and corrects them once beside the drawing. With a plan: the AI fills the fields of a fixed plan, and the program writes the instructions from it; the composition, laws and colors always follow. When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. In words is the default.',
 	tooltipInputComposition: 'Decides a composition and laws, fits the picture to them, and chooses its colors last. The colors cannot be left out alone. In words decides the composition and laws before the writing and measures the writing against them; With a plan always passes all three.',
 	wildButton: 'Lift the stroke limit',
 	tooltipInputCanvas: 'Choose the canvas aspect ratio (square, wide, tall, and so on).',

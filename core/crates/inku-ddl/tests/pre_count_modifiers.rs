@@ -113,3 +113,24 @@ fn a_thinness_before_a_counted_line_keeps_the_count_and_the_action() {
         Some(3)
     );
 }
+
+#[test]
+fn a_scale_before_the_count_reaches_the_head() {
+    let variants = &[
+        "四つの直径0.2の赤い円を置く。",
+        "直径0.2の四つの赤い円を置く。",
+        "赤い直径0.2の四つの円を置く。",
+        "直径0.2の赤い円を四つ置く。",
+        "4個の直径0.2の赤い円を置く。",
+        "直径0.2の4個の赤い円を置く。",
+    ];
+    assert_same_score(variants);
+    assert_eq!(
+        score(variants[0]).instructions[0]
+            .arrangement
+            .as_ref()
+            .unwrap()
+            .count,
+        4
+    );
+}

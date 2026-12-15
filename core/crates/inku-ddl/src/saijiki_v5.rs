@@ -157,8 +157,14 @@ fn row_segment(
 }
 // Remove an unused relation together with its object. Restrict this to
 // the tail of a rewritten sentence, outside quotes and numeric ranges.
-fn clean_tail(line: &str, ja: bool) -> String {
+fn clean_tail(line: &str, ja: bool, following: &str) -> String {
     if ja {
+        if line.starts_with("回転") && line.contains("度の弧はで、") {
+            let arc = line
+                .replace("度の弧はで、", "度の弧は、")
+                .replace("長さは弦長", "弦長");
+            return arc.strip_suffix('の').unwrap_or(&arc).to_owned();
+        }
         let mut out = line.to_owned();
         for (word, angle) in [("水平な", 0), ("垂直な", 90)] {
             if let Some((before, after)) = out.split_once(word)
@@ -172,11 +178,68 @@ fn clean_tail(line: &str, ja: bool) -> String {
                 };
             }
         }
+        // Only reorder the modifier immediately following a placement.
+        let start = out
+            .rsplit_once("に、")
+            .map_or(0, |(_, tail)| out.len() - tail.len());
+        let (prefix, tail) = out.split_at(start);
+        if let Some((rotation, body)) = tail.split_once("度の")
+            && rotation.starts_with("回転")
+            && let Some(place) = [
+                "中央左に",
+                "中央右に",
+                "中央付近に",
+                "中央右寄りに",
+                "上方に",
+                "上端付近に",
+                "右側に",
+                "上半分に",
+                "下半分に",
+                "左半分に",
+                "右半分に",
+                "上部に",
+                "下部に",
+                "左から右へ",
+            ]
+            .into_iter()
+            .find(|place| body.starts_with(place))
+        {
+            let rest = &body[place.len()..];
+            let comma = if rest.starts_with('、') { "、" } else { "" };
+            out = format!(
+                "{prefix}{place}{comma}{rotation}度の{}",
+                rest.trim_start_matches('、')
+            );
+        }
         return out;
+    }
+    if line.contains("\" ()") {
+        // A prefixed placement moves the initial verb inside the sentence.
+        // Leave the quoted words and any existing targets intact.
+        let mut result = line.to_owned();
+        if let Some((prefix, rest)) = line.split_once("\" (), ")
+            && prefix.trim_start().starts_with("At \"")
+            && ["Draw ", "Scatter ", "Place ", "Line up ", "Fill "]
+                .iter()
+                .any(|verb| rest.starts_with(verb))
+        {
+            let start = line.len() - rest.len();
+            result[start..start + 1].make_ascii_lowercase();
+        }
+        return result;
     }
     let core = line.trim_end_matches([' ', '.', '!', '?', '\n', '\r']);
     let suffix = &line[core.len()..];
-    let mut stem = core.trim_end_matches(" the").trim_end_matches(" toward");
+    let mut stem = core.trim_end_matches(" the");
+    // Removing a reference before a scatter can renumber its source
+    // owner and change the random seed. Preserve that reference.
+    if !(stem.contains(" from the previous ")
+        && following
+            .trim_start_matches(['.', ' ', '\n', '\r'])
+            .starts_with("Scatter "))
+    {
+        stem = stem.trim_end_matches(" toward");
+    }
 
     loop {
         let last = stem.split_whitespace().next_back().unwrap_or_default();
@@ -239,7 +302,7 @@ fn clean_tail(line: &str, ja: bool) -> String {
                 break;
             }
         }
-        stem = end;
+        stem = end.trim_end_matches(" toward");
     }
     let suffix = if suffix.trim_start().starts_with(['.', '!', '?']) {
         suffix.trim_start()
@@ -613,7 +676,9 @@ fn rewrite(
             .enumerate()
             .filter(|(_, u)| belongs(u.entity.head.source().span))
             .peekable();
-        if members.peek().is_none() {
+        // A continuation can hold an earlier head's rotation and dimensions.
+        let arc_continuation = ja && w.text(clause.span).starts_with("弧は");
+        if members.peek().is_none() && !arc_continuation {
             continue;
         }
         let mut drawn = false;
@@ -1205,7 +1270,7 @@ fn rewrite(
         if let Err(reason) = attempt.and(if overlap { Err("overlap") } else { Ok(()) }) {
             w.edits = before;
             refused.get_or_insert(reason);
-        } else if drawn {
+        } else if drawn || arc_continuation {
             let span = clause.span;
             let keys: Vec<_> = w
                 .edits
@@ -1222,11 +1287,11 @@ fn rewrite(
                 }
                 if cursor <= span.end_byte {
                     line.push_str(&src[cursor..span.end_byte]);
-                    let mut cleaned = clean_tail(&line, ja);
+                    let mut cleaned = clean_tail(&line, ja, &src[span.end_byte..]);
                     if !ja && src[span.end_byte..].starts_with(['.', '!', '?']) {
                         cleaned.truncate(cleaned.trim_end().len());
                     }
-                    if line != cleaned && !line.contains("（）") && !line.contains("\" ()") {
+                    if line != cleaned && !line.contains("（）") {
                         for k in keys {
                             w.edits.remove(&k);
                         }
@@ -1414,21 +1479,35 @@ fn equivalent(
             return None;
         }
         let mut entity = i.entity.clone();
-        let bounds = if let Some(r) = entity.numeric_range.take() {
-            Some(r.rational_bounds())
-        } else if let Some(p) = &i.position {
-            let ranges = crate::geometry::place_word_ranges(&p.identity.id);
-            if ranges.len() != 1 {
-                return None;
-            }
-            Some(ranges[0].map(|(a, b)| (u64::from(a), u64::from(b))))
-        } else {
-            None
-        };
+        // A named location may have been parsed but never applied to the
+        // scene. Read the actual call layout independently of expansion size.
+        entity.numeric_range = None;
+        let score = run.score()?;
+        let ids = owners(run, span.clone());
+        let overlaps = |start, end| ids.iter().any(|id| (start..end).contains(id));
+        let placements = score
+            .placement_groups
+            .iter()
+            .filter(|g| overlaps(g.start, g.end))
+            .map(|g| {
+                (
+                    &g.layout,
+                    &g.at,
+                    g.resolved.as_ref().map(|r| (&r.anchor, r.logical_count)),
+                )
+            })
+            .collect::<Vec<_>>();
+        let repetitions = score
+            .repetition_groups
+            .iter()
+            .filter(|g| overlaps(g.member.start, g.member.end))
+            .map(|g| g.member.symbolic.as_ref().map(|m| m.instance_count))
+            .collect::<Vec<_>>();
         Some(serde_json::json!([
             h.definition_digest,
             crate::semantic_association::semantic_entity_value(&entity),
-            bounds,
+            placements,
+            repetitions,
             i.action.as_ref().map(|a| &a.identity.id)
         ]))
     }
@@ -1549,20 +1628,11 @@ fn equivalent(
                 let (Some(left), Some(right)) = (&mut u.resolved, &v.resolved) else {
                     return false;
                 };
-                // Endpoint equality permits only the coordinate rounding of a
-                // straight row. Its domain still matters to position variation.
-                if ((left.domain.x - right.domain.x).abs() > 4e-6
-                    || (left.domain.y - right.domain.y).abs() > 4e-6)
-                    && (u.jitter > 0.0
-                        || x.variation.as_ref().is_some_and(|variation| {
-                            variation.dimensions.iter().any(|d| {
-                                matches!(
-                                    d,
-                                    inku_score::Dimension::PositionX
-                                        | inku_score::Dimension::PositionY
-                                )
-                            })
-                        }))
+                // Only jitter scales the offsets by the cell domain. Stroke
+                // variation acts on the centres already checked above.
+                if u.jitter > 0.0
+                    && ((left.domain.x - right.domain.x).abs() > 4e-6
+                        || (left.domain.y - right.domain.y).abs() > 4e-6)
                 {
                     return false;
                 }

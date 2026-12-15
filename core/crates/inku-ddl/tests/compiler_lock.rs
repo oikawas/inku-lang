@@ -2887,3 +2887,31 @@ fn canonical_bytes_of(result: &inku_ddl::TypedDdlCompilation) -> &[u8] {
         .pre_expansion_canonical_bytes()
         .expect("focused input has complete I-595 canonical bytes")
 }
+
+#[test]
+fn recoverable_fragments_do_not_block_an_anchored_clause_hole() {
+    let source = "薄墨地。赤いガッシュの線を一本引く。赤いガッシュの極細の横線を前の線に沿って右から左へ波打つ軌跡に引く。";
+    let result = compile(
+        source,
+        ResolvedInstructionLanguage::Ja,
+        &[],
+        Some(23),
+        LIMITS,
+    );
+
+    assert_eq!(
+        result.compiler_lock.as_ref().unwrap().state,
+        CompilerLockState::IncompleteKnownHole,
+        "holes={:?}; conflicts={:?}; blocking={:?}",
+        result.holes,
+        result.conflicts,
+        result.blocking_diagnostics
+    );
+    assert!(result.conflicts.is_empty(), "{:?}", result.conflicts);
+    assert!(
+        result.blocking_diagnostics.is_empty(),
+        "{:?}",
+        result.blocking_diagnostics
+    );
+    assert_eq!(result.holes.len(), 1, "{:?}", result.holes);
+}

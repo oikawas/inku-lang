@@ -1662,3 +1662,33 @@ fn lock_for(definition: &MacroDefinition) -> MacroLock {
     )
     .unwrap()
 }
+
+#[test]
+fn an_unavailable_group_is_omitted_as_a_unit() {
+    let grouped = execute(
+        "place many red circle and square. place one blue ellipse.",
+        &[],
+        LIMITS,
+        ScoreErrorPolicy::OmitAndContinue,
+    );
+    assert_eq!(
+        grouped.outcome(),
+        ScoreLoweringOutcome::CompleteWithOmissions,
+        "{:?}",
+        grouped
+    );
+    assert_eq!(grouped.score().unwrap().instructions.len(), 1);
+    assert!(grouped.downstream_diagnostics().iter().any(|diagnostic| {
+        diagnostic.reason == ScoreFieldGap::UnsupportedCoordinatedGroup
+            && matches!(
+                &diagnostic.disposition,
+                ScoreDiagnosticDisposition::Omitted {
+                    unit: inku_ddl::ScoreOmissionUnit::CoordinatedGroup {
+                        group_index: 0,
+                        member_instruction_indices,
+                    },
+                    ..
+                } if member_instruction_indices == &[0, 1]
+            )
+    }));
+}

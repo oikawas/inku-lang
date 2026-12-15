@@ -215,11 +215,11 @@ fn retired_words_are_not_direct_ddl_in_either_language() {
 }
 
 #[test]
-fn an_equal_chord_does_not_prove_a_swaying_row_kept_its_domain() {
+fn a_swaying_row_without_jitter_can_change_domain() {
     let row = "上半分（横0〜1、縦0〜1/2）に、小さくゆるやかに波打つ灰の太いガッシュの薄い刷きの水平の横長の大きな四角を斜めに7個並べる。";
     let m = migrate(row, ResolvedInstructionLanguage::Ja);
-    assert_eq!(m.class, "R", "{m:?}");
-    assert_eq!(m.source, row);
+    assert_eq!(m.class, "N", "{m:?}");
+    assert!(m.source.contains("から横"), "{m:?}");
 }
 
 #[test]
@@ -233,4 +233,77 @@ fn english_compound_place_keeps_the_reference_inside_the_quote() {
         "{m:?}"
     );
     assert!(!m.source.contains(" ."));
+}
+
+#[test]
+fn a_parsed_location_does_not_prove_the_scene_used_it() {
+    let definition = MacroDefinition::from_json(
+        &serde_json::json!({
+            "schema":"inku.macro-definition.v1","namespace":"Scene","heading":"枯草",
+            "version":"1.0.0","parameters":{},"components":{},
+            "body":[{"op":"emit","binding":null,"fields":{
+                "shape":{"expr":"semantic_ref","category":"shape","id":"circle"},
+                "movement":{"expr":"semantic_ref","category":"movement","id":"place"},
+                "color":{"expr":"semantic_ref","category":"color","id":"red"},
+                "position_x":{"expr":"exact_decimal","value":"0.5"},
+                "position_y":{"expr":"exact_decimal","value":"0.5"},
+                "radius":{"expr":"exact_decimal","value":"0.1"}
+            }}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let id = definition.identity().unwrap();
+    let lock = MacroLock::new(
+        id.qualified_name(),
+        id.version(),
+        format!("sha256:{}", id.full_digest_hex()),
+    )
+    .unwrap();
+    for source in ["下端に｛枯草｝を2個置く。", "下端に｛枯草｝を置く。"] {
+        let doc =
+            NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, vec![lock.clone()])
+                .unwrap();
+        let m = migrate_document_from_saijiki_v4(
+            &doc,
+            std::slice::from_ref(&definition),
+            Some(23),
+            ScoreLoweringContext::resolve("square", inku_score::Color::White).unwrap(),
+        );
+        assert_eq!(m.class, "R", "{m:?}");
+        assert_eq!(m.reason, Some("score_mismatch"));
+        assert_eq!(m.source, source);
+    }
+}
+
+#[test]
+fn a_reference_before_scatter_keeps_the_source_owner() {
+    let m = migrate(
+        "Draw one thin black pen line from the previous ellipse toward the left edge. Scatter forty-five gray cloudforms across the whole canvas.",
+        ResolvedInstructionLanguage::En,
+    );
+    assert!(
+        m.source
+            .contains("from the previous ellipse toward. Scatter"),
+        "{m:?}"
+    );
+}
+
+#[test]
+fn a_prefixed_placement_preserves_target_boundaries_and_lowercases_the_verb() {
+    let m = migrate(
+        "Fill background with gray. Draw one thick gouache green line vertically.",
+        ResolvedInstructionLanguage::En,
+    );
+    assert_eq!(m.class, "U", "{m:?}");
+    assert_eq!(m.targets.len(), 1);
+    let target = &m.targets[0];
+    assert_eq!(
+        &m.source[target.start_byte..target.end_byte],
+        r#""vertically" ()"#
+    );
+    assert!(
+        m.source.ends_with("(), draw one thick gouache green line."),
+        "{m:?}"
+    );
 }

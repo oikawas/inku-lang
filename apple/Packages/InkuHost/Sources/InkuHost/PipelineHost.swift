@@ -1265,12 +1265,12 @@ private actor ExecutionDriver {
                         try await routed.validateDirectSend(tag: tag, models: state.models, providers: state.providers,
                                                             session: state.chatGPTSession, credentials: credentials)
                     } catch {
-                        let saved = tag == "complete_visible_ddl_holes" && state.savedWorkID != nil
+                        let savedID = tag == "complete_visible_ddl_holes" ? state.savedWorkID : nil
                         do { try await advance(.object(["tag": .string("cancel")]), clearProvider: true) }
                         catch { await gate.unlock(); throw error }
                         await gate.unlock()
-                        if saved, var failure = error as? HostError {
-                            failure.savedBeforeCompletion = true
+                        if let savedID, var failure = error as? HostError {
+                            failure.workIDBeforeCompletion = savedID
                             throw failure
                         }
                         throw error

@@ -2154,7 +2154,7 @@ public final class AppModel {
             try await self.validatePinnedRequest(request)
             // The transport reports attempt diagnostics before core decides whether the run can continue.
             let phoneOutcome = Mutex<(diagnostic: String?, connection: Bool, savedAt: ContinuousClock.Instant?)>((nil, false, nil))
-            let view = try await host.generate(request, image: image, onStarted: onExecutionStarted, phoneProcess: wait != nil) { [weak self] progress in
+            let progressHandler: PipelineProgressHandler = { [weak self] progress in
                 let instant = ContinuousClock.now
                 if phoneHome {
                     switch progress {
@@ -2167,6 +2167,19 @@ public final class AppModel {
                     self?.receivePhoneDrawing(progress, wait: wait, at: instant)
                     self?.receive(progress, token: token, models: request.models, presentProviderDiagnostic: !phoneHome)
                 }
+            }
+            let view: PipelineView
+            do {
+                view = try await host.generate(request, image: image, onStarted: onExecutionStarted,
+                                               phoneProcess: wait != nil, progress: progressHandler)
+            } catch let failure as HostError {
+                if let id = failure.workIDBeforeCompletion, let work = try await self.database?.work(id: id) {
+                    await self.notifySavedWork(work)
+                    try Task.checkCancellation()
+                    try await self.reloadWorks()
+                    try await self.showCommittedWork(work, host: host, background: background, detach: true)
+                }
+                throw failure
             }
             if phoneHome {
                 let outcome = phoneOutcome.withLock { $0 }
@@ -2202,18 +2215,7 @@ public final class AppModel {
             else if !background { self.finishProviderStage(view); self.status = self.statusText(for: view) }
             try await self.reloadWorks()
             if let id = view.savedWorkID, let work = try await self.database?.work(id: id) {
-                if !background && self.runFollowed {
-                    let context = try await host.savedAuthoringContext(workID: id)
-                    if self.runFollowed {
-                        self.displayWork(work)
-                        self.selectedContext = context
-                        if request.retainedDocument != nil {
-                            // Retained compilation stores a completed candidate, not an editable core execution.
-                            self.currentExecutionID = nil
-                            self.currentView = nil
-                        }
-                    }
-                }
+                try await self.showCommittedWork(work, host: host, background: background, detach: request.retainedDocument != nil)
                 result = work
             } else if !request.saveHistory, let work = view.candidateWork {
                 if !background && self.runFollowed {
@@ -2225,6 +2227,16 @@ public final class AppModel {
             }
         }
         return result
+    }
+
+    private func showCommittedWork(_ work: SavedWork, host: PipelineHost, background: Bool, detach: Bool) async throws {
+        guard !background, runFollowed else { return }
+        let context = try await host.savedAuthoringContext(workID: work.id)
+        guard runFollowed, !Task.isCancelled else { return }
+        // A retained compilation or a cancelled completion has no editable execution.
+        if detach { currentExecutionID = nil; currentView = nil }
+        displayWork(work)
+        selectedContext = context
     }
 
     func savedAutomationWork(executionID: String) async throws -> SavedWork? {
@@ -3170,7 +3182,7 @@ public final class AppModel {
                 reason = DrawingFailureMessage.hostReason(failure.code, language: display.preferences.language)
             }
             if failure.savedBeforeCompletion {
-                let saved = display.label("補完が必要な部分は描かずに保存しました。", "The drawing was saved without the parts that need completion.")
+                let saved = display.label("補完が必要な部分は描かずに保存しました。", "The work was saved without the parts that need completion.")
                 if ["chatgpt_not_connected", "chatgpt_provider_selection_required", "chatgpt_session_pin_required"].contains(failure.code) {
                     return saved + display.label("ChatGPT にサインインしてモデルを選び、もう一度描いてください。",
                                                  " Sign in with ChatGPT, select a model and draw again.")

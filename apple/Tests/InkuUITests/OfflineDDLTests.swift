@@ -31,6 +31,38 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
     func testMacDefaults() async throws { try await checkOffline(phone: false) }
     func testPhoneDefaults() async throws { try await checkOffline(phone: true) }
 
+    func testBlockedCompletionShowsTheCommittedWork() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("offline-display-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let block = OfflineTransport()
+        let runtime = ChatGPTPlanRuntime(store: ChatGPTPlanStore(directory: root.appendingPathComponent("vault"),
+                                                                 keys: OfflineKeys()), http: block)
+        let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: block, personalRuntime: runtime)
+        await app.initialize()
+        let first = await app.drawNewDDL("画面の横0.4、縦0.5の位置に、半径0.03の青の円を1個置く。")
+        XCTAssertTrue(first)
+        let previousID = try XCTUnwrap(app.selectedWorkID)
+        var notifications: [String] = []
+        app.onSavedWork = { notifications.append($0.id) }
+        let completed = await app.drawNewDDL("scatter ten small orange circles randomly at the bottom right.")
+        XCTAssertFalse(completed)
+        let work = try XCTUnwrap(app.selectedWork)
+        XCTAssertNotEqual(work.id, previousID)
+        XCTAssertEqual(notifications, [work.id])
+        XCTAssertEqual(app.selectedWorkID, work.id)
+        XCTAssertEqual(app.works.first?.id, work.id)
+        XCTAssertTrue(app.library.works.contains { $0.id == work.id })
+        XCTAssertEqual(app.visibleDDL, work.ddl)
+        XCTAssertFalse(work.svg.isEmpty)
+        XCTAssertEqual(app.currentSVG, work.svg)
+        XCTAssertNil(app.currentExecutionID)
+        XCTAssertTrue(app.errorText?.contains("保存しました") == true)
+        let actions = await block.actions, http = await block.http
+        XCTAssertEqual(actions, 0)
+        XCTAssertEqual(http, 0)
+        await app.shutdownPersonalPlan()
+    }
+
     private func checkOffline(phone: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("offline-ddl-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -138,9 +170,9 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
         for lang in ["ja", "en"] {
             app.display.preferences.language = lang
             var saved = HostError("chatgpt_not_connected")
-            saved.savedBeforeCompletion = true
+            saved.workIDBeforeCompletion = "saved-work"
             XCTAssertEqual(app.failureMessage(saved), lang == "en"
-                ? "The drawing was saved without the parts that need completion. Sign in with ChatGPT, select a model and draw again."
+                ? "The work was saved without the parts that need completion. Sign in with ChatGPT, select a model and draw again."
                 : "補完が必要な部分は描かずに保存しました。ChatGPT にサインインしてモデルを選び、もう一度描いてください。")
             XCTAssertEqual(app.failureMessage(HostError("saved_authoring_context_unavailable")),
                            app.display.localized(SavedWorkActionState.missingSavedConditionsReason))

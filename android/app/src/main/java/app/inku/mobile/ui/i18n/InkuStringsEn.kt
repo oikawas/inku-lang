@@ -306,6 +306,9 @@ object InkuStringsEn : InkuStrings {
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
         "geometry_extent_out_of_bounds" -> "The shape extended beyond the paper and was omitted when this work was drawn."
         "invalid_exact_decimal" -> "Use a positive number without a sign for each dimension. Use at most six decimal places. For fractions, use a numerator and denominator from 1 to 1,000,000."
+        "saijiki_migration_required" -> "Migrate this work to Saijiki v5 before redrawing it."
+        "edition_not_migrated" -> "This work could not be migrated to Saijiki v5."
+        "edition_unknown" -> "This Saijiki edition is not supported."
         "invalid_numeric_position" -> "Write both coordinates from 0 to 1 without signs. Use at most six decimal places. For fractions, use a numerator from 0 to 1,000,000 and a denominator from 1 to 1,000,000."
         "unsupported_numeric_position" -> "This coordinate has too many digits to represent. Use fewer digits."
         else -> reason

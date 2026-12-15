@@ -129,7 +129,7 @@ internal fun SaijikiAndUnreadPanel(
             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
         ) {
             listOf(
-                0 to (if (isEn) "Saijiki" else "歳時記"),
+                0 to (if (isEn) "Saijiki v5" else "歳時記 v5"),
                 1 to (if (isEn) "Unread (${unreadWords.size})" else "未読語 (${unreadWords.size})"),
             ).forEach { (idx, label) ->
                 Surface(

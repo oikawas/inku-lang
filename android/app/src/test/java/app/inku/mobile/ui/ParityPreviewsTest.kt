@@ -23,7 +23,7 @@ class ParityPreviewsTest {
     }
 
     @Test fun generatedDescriptionsFollowUiLanguageIncludingRelations() {
-        for ((key, word, english) in listOf(Triple("omote", "刷き", "sweep"), Triple("aida", "沿う", "along"))) {
+        for ((key, word, english) in listOf(Triple("omote", "刷き", "sweep"), Triple("aida", "鏡写し", "mirrored"))) {
             for (ui in UiLanguage.entries) for (ddl in listOf("ja", "en")) {
                 val preview = saijikiPreview(key, word, if (ddl == "ja") word else english, ui, ddl, generated)
                 assertEquals(description(key, word, ui), preview.effect)
@@ -59,7 +59,8 @@ class ParityPreviewsTest {
     }
 
     @Test fun everyGeneratedWordUsesItsExampleAndDrawing() {
-        assertTrue(generated.size >= 107)
+        assertEquals(72, generated.size)
+        assertTrue(SaijikiGenerated.CATEGORIES.flatMap { it.wordsJa }.containsAll(generated.keys))
         for ((word, entry) in generated) assertTrue(word, entry.svg.startsWith("<svg viewBox=\"0 0 180 92\""))
         val category = SaijikiGenerated.CATEGORIES.first { it.key != "ji" }
         for ((word, entry) in generated) {

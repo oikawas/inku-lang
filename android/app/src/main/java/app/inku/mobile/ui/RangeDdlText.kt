@@ -51,7 +51,7 @@ internal fun RangeDdlText(
     val showPreview = LocalDdlRangePreview.current
     val strings = LocalStrings.current
     val tokens = rememberDdlVocabularyTokens(LocalUiLanguage.current)
-    val placeColor = tokens.firstOrNull { it.group.key == "basho" }?.color ?: MaterialTheme.colorScheme.primaryContainer
+    val placeColor = app.inku.mobile.ui.theme.SaijikiGroupMoss
     val placeInk = if (isLightColor(placeColor)) PillInkOnLight else PillInkOnDark
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var edit by remember { mutableStateOf<DdlRangeEdit?>(null) }

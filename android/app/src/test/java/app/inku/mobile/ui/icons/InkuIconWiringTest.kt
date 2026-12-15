@@ -197,18 +197,18 @@ class InkuIconWiringTest {
 
     /**
      * The saijiki's category headings (the author, 2026-12-10): the design data
-     * 2026-12-10-saijiki-v2 `category_mapping`, 18 categories, each drawing a
+     * 2026-12-10-saijiki-v2 `category_mapping`, 14 categories, each drawing a
      * 16 shape the table has; both lists, and the settings page's Saijiki tab
      * (2026-12-11), draw the heading through one place.
      */
     @Test fun everySaijikiCategoryHeadingHasItsIcon() {
         assertEquals(
             mapOf(
-                "katachi" to "saijiki-katachi", "katamuki" to "saijiki-katamuki", "tezawari" to "menu-tool",
+                "katachi" to "saijiki-katachi", "tezawari" to "menu-tool",
                 "tsuranari" to "saijiki-tsuranari", "omote" to "saijiki-omote", "sabaki" to "saijiki-sabaki",
                 "kime" to "saijiki-kime", "ji" to "menu-ground", "iro" to "saijiki-iro", "yuragi" to "saijiki-yuragi",
-                "basho" to "saijiki-basho", "ugoki" to "saijiki-ugoki", "jun" to "saijiki-jun", "wariai" to "saijiki-wariai",
-                "futosa" to "saijiki-futosa", "ookisa" to "saijiki-ookisa", "kotei" to "saijiki-kotei", "aida" to "saijiki-aida",
+                "ugoki" to "saijiki-ugoki", "jun" to "saijiki-jun",
+                "futosa" to "saijiki-futosa", "kotei" to "saijiki-kotei", "aida" to "saijiki-aida",
             ),
             SAIJIKI_CATEGORY_ICON,
         )

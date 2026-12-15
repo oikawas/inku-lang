@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The one-time move of saved Saijiki v1/v2/v3 records to v4.
+ * The one-time move of saved Saijiki v1–v4 records to v5.
  *
  * Saijiki names its edition on every visible document; a saved
  * document without the field was written with v1, and the core refuses it, and
@@ -35,8 +35,8 @@ import org.json.JSONObject
  * - the execution snapshots (`pipeline_candidate_executions`) are discarded
  *   when [discardExecutions] says so, not migrated.
  *
- * A record the core refuses is left as it was and listed; it need not be
- * perfect (the author, 2026-09-30). Everything is written in one transaction,
+ * A refused record leaves the entire batch pending. R and K are successful
+ * classifications. Everything is written in one transaction,
  * with the setting [DONE_SETTING], so a failure writes nothing and the next
  * start tries again, and a second run after success does nothing.
  */
@@ -45,6 +45,7 @@ internal class SaijikiMigration(
     private val migrateV2: (ByteArray) -> ByteArray = app.inku.mobile.pipeline.NativePipelineBridge::migrateSaijikiV2,
     private val discardExecutions: Boolean,
     private val migrateV3: (ByteArray) -> ByteArray = app.inku.mobile.pipeline.NativePipelineBridge::migrateSaijikiV3,
+    private val migrateV4: (ByteArray) -> ByteArray = app.inku.mobile.pipeline.NativePipelineBridge::migrateSaijikiV4,
     private val now: () -> Long = System::currentTimeMillis,
     private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
@@ -68,7 +69,20 @@ internal class SaijikiMigration(
         db.beginTransaction()
         try {
             if (alreadyWritten(db)) return null
+            val v4 = db.query("SELECT 1 FROM app_settings WHERE key='saijiki_v4_saved_records'").use { it.moveToFirst() }
+            val savedContexts = db.query("SELECT 1 FROM app_settings WHERE key=?",
+                arrayOf(SavedWorkContextMigration.DONE_SETTING)).use { it.moveToFirst() }
+            if (v4 && savedContexts) {
+                val report = SaijikiV5Migration(db, migrateV4).run()
+                if (discardExecutions) db.execSQL("DELETE FROM $DISCARDED_TABLE")
+                report.put("total_ms", elapsedMillis() - started)
+                db.execSQL("INSERT INTO app_settings(key,value_json,updated_at) VALUES (?,?,?)",
+                    arrayOf<Any>(DONE_SETTING, report.toString(), now()))
+                db.setTransactionSuccessful()
+                return report
+            }
             val plan = plan(db)
+            if (plan.report.getJSONArray("refused_records").length() != 0) return plan.report
             for ((sql, args) in plan.statements) db.execSQL(sql, args)
             if (discardExecutions) db.execSQL("DELETE FROM $DISCARDED_TABLE")
             val report = plan.report
@@ -127,10 +141,11 @@ internal class SaijikiMigration(
         val thinness = JSONArray()
         val approximatedRefs = JSONArray()
         val approximated = JSONArray()
-        val historyEdition = db.query("SELECT key FROM app_settings WHERE key IN ('saijiki_v2_saved_records', 'saijiki_v3_saved_records')").use {
+        val historyEdition = db.query("SELECT key FROM app_settings WHERE key IN ('saijiki_v2_saved_records', 'saijiki_v3_saved_records', 'saijiki_v4_saved_records')").use {
             val editions = mutableSetOf<String>()
             while (it.moveToNext()) editions.add(it.getString(0))
             when {
+                "saijiki_v4_saved_records" in editions -> "inku.saijiki.v4"
                 "saijiki_v3_saved_records" in editions -> "inku.saijiki.v3"
                 "saijiki_v2_saved_records" in editions -> "inku.saijiki.v2"
                 else -> null
@@ -265,18 +280,18 @@ internal class SaijikiMigration(
                     refused.put(refusal("variation_documents", "$ownerId/$variationId", JSONObject().put("code", "unreadable_document")))
                     continue
                 }
-                if (document.optString("saijiki") == "inku.saijiki.v4") {
+                if (document.optString("saijiki") == SaijikiV5.EDITION) {
                     count("variation_documents", "current")
                     continue
                 }
                 val edition = if (document.has("saijiki")) document.optString("saijiki") else null
-                if (edition != null && edition != "inku.saijiki.v2" && edition != "inku.saijiki.v3") {
+                if (edition != null && edition != "inku.saijiki.v2" && edition != "inku.saijiki.v3" && edition != "inku.saijiki.v4") {
                     count("variation_documents", "refused")
                     refused.put(refusal("variation_documents", "$ownerId/$variationId", JSONObject().put("code", "other_edition"))
                         .put("source", document.optString("source")).put("locks", document.optJSONArray("macro_locks")?.length() ?: 0))
                     continue
                 }
-                count("variation_documents", when (edition) { null -> "v1"; "inku.saijiki.v2" -> "v2"; else -> "v3" })
+                count("variation_documents", when (edition) { null -> "v1"; "inku.saijiki.v2" -> "v2"; "inku.saijiki.v3" -> "v3"; else -> "v4" })
                 val locks = documentLocks(document.optJSONArray("macro_locks"))
                 val definitions = distinct(locks.objects().mapNotNull { lock ->
                     val key = listOf(lock.optString("qualified_name"), lock.optString("version"), lock.optString("digest"))
@@ -285,7 +300,13 @@ internal class SaijikiMigration(
                     candidates.values.singleOrNull()
                 })
                 val source = document.optString("source")
-                val unit = documentUnit(source, document.optString("language"), locks, definitions, edition)
+                val unit = db.query("""SELECT h.composition_seed,h.canvas_aspect FROM pipeline_history_links l
+                    JOIN history_items h ON h.id=l.history_id WHERE l.owner_id=? AND l.variation_id=? AND l.ddl_digest=? LIMIT 1""",
+                    arrayOf(ownerId, variationId, ddlDigest)).use {
+                    val found = it.moveToFirst()
+                    documentUnit(source, document.optString("language"), locks, definitions, edition,
+                        if (found) it.getString(0) else null, if (found) it.getString(1) else null)
+                }
                 val migrated = documentAnswer(
                     "variation_documents", "$ownerId/$variationId", unit, source,
                     document.optJSONArray("macro_locks")?.length() ?: 0,
@@ -308,7 +329,8 @@ internal class SaijikiMigration(
         // Each work's instructions, one unit with its performance's link.
         val present = mutableSetOf<String>()
         db.query(
-            "SELECT id, normalized_ddl, instruction_lang_resolved FROM history_items",
+            """SELECT h.id,h.normalized_ddl,h.instruction_lang_resolved,h.composition_seed,h.canvas_aspect,p.render_metadata_json
+                FROM history_items h JOIN history_payloads p ON p.id=h.id""",
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val historyId = cursor.getString(0)
@@ -331,13 +353,17 @@ internal class SaijikiMigration(
                     val source = checkNotNull(ddl)
                     count("history", "ddl_present")
                     val answer = documentAnswer(
-                        "history", "$historyId:ddl", documentUnit(source, language, locks, definitions, historyEdition),
+                        "history", "$historyId:ddl", documentUnit(source, language, locks, definitions, historyEdition, cursor.getString(3), cursor.getString(4)),
                         source, link?.catalogLocks?.length() ?: 0,
                     )
                     if (answer == null) {
                         refusedWork = true
                     } else {
                         recovered = answer.optJSONArray("recovered_definitions")?.objects().orEmpty()
+                        val metadata = JSONObject(cursor.getString(5))
+                        count("classes", SaijikiV5.record(metadata, answer))
+                        statements += "UPDATE history_payloads SET render_metadata_json=? WHERE id=?" to
+                            arrayOf<Any?>(metadata.toString(), historyId)
                         val migratedSource = answer.getJSONObject("document").getString("source")
                         if (migratedSource != source) migratedTexts["ddl"] = migratedSource
                     }
@@ -470,6 +496,7 @@ internal class SaijikiMigration(
         val document = JSONObject(unit).optJSONObject("document")
         val edition = if (document == null) definitionsEdition else document.optString("saijiki").ifEmpty { null }
         val call = when (edition) {
+            "inku.saijiki.v4" -> migrateV4
             "inku.saijiki.v3" -> migrateV3
             "inku.saijiki.v2" -> migrateV2
             else -> migrate
@@ -511,19 +538,18 @@ internal class SaijikiMigration(
     private fun distinct(definitions: List<Any>): List<Any> =
         definitions.associateBy(::definitionDigest).values.toList()
 
-    private fun documentUnit(source: String, language: String, locks: JSONArray, definitions: List<Any>, edition: String?): String =
-        LineagePlanner.canonicalJson(
-            JSONObject()
-                .put("document", JSONObject().put("source", source).put("language", language).put("macro_locks", locks).apply { if (edition != null) put("saijiki", edition) })
-                .put("definitions", JSONArray(distinct(definitions))),
-        )
+    private fun documentUnit(source: String, language: String, locks: JSONArray, definitions: List<Any>,
+        edition: String?, seed: String?, canvas: String?): String {
+        val doc = JSONObject().put("source", source).put("language", language).put("macro_locks", locks).put("saijiki", edition)
+        return SaijikiV5.input(doc, LineagePlanner.canonicalJson(JSONArray(distinct(definitions))), seed, canvas).decodeToString()
+    }
 
     companion object {
         /** The table whose rows the migration discards instead of moving. */
         const val DISCARDED_TABLE = "pipeline_candidate_executions"
 
         /** The app setting that records the migration was written; the Server's name. */
-        const val DONE_SETTING = "saijiki_v4_saved_records"
+        const val DONE_SETTING = "saijiki_v5_saved_records"
 
         private val LOCK_FIELDS = listOf("qualified_name", "version", "digest", "aliases")
 

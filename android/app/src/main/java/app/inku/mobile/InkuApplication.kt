@@ -26,8 +26,8 @@ import kotlinx.coroutines.launch
 
 private const val MIGRATION_LOG_TAG = "InkuMigration"
 
-/** The report of the Saijiki v4 migration, kept in the app's files for the count. */
-internal const val MIGRATION_REPORT = "saijiki-v4-migration.json"
+/** The report of the Saijiki v5 migration, kept in the app's files for the count. */
+internal const val MIGRATION_REPORT = "saijiki-v5-migration.json"
 
 /** The database as it was just before the last restore from a file. */
 internal const val PRE_RESTORE_COPY = "inku-before-restore.sqlite"
@@ -169,7 +169,7 @@ class InkuApplication : Application() {
     }
 
     /**
-     * Moves the saved records to Saijiki v4 once, before any screen reads a work.
+     * Moves the saved records to Saijiki v5 once, before any screen reads a work.
      * A failure writes nothing and is logged; the app opens, an unmoved work is
      * refused with `saijiki_migration_required`, and the next start tries again.
      */
@@ -177,12 +177,13 @@ class InkuApplication : Application() {
         val report = runCatching {
             SaijikiMigration(NativePipelineBridge::migrateSaijikiV1, NativePipelineBridge::migrateSaijikiV2, discardExecutions = true, migrateV3 = NativePipelineBridge::migrateSaijikiV3).runOnce(db)
         }.getOrElse { error ->
-            Log.e(MIGRATION_LOG_TAG, "Saijiki v4 migration failed; nothing was written", error)
+            Log.e(MIGRATION_LOG_TAG, "Saijiki v5 migration failed; nothing was written", error)
             return
         }
         if (report != null) {
+            if (report.getJSONArray("refused_records").length() != 0) return
             runCatching { filesDir.resolve(MIGRATION_REPORT).writeText(report.toString(1)) }
-            Log.i(MIGRATION_LOG_TAG, "Saijiki v4 migration written: ${report.optLong("total_ms")} ms, " +
+            Log.i(MIGRATION_LOG_TAG, "Saijiki v5 migration written: ${report.optLong("total_ms")} ms, " +
                 "${report.optInt("statements")} statements, ${report.optJSONArray("refused_records")?.length() ?: 0} refused records")
         }
         val pluginReport = runCatching { PluginNamesV2Migration(NativePipelineBridge::migratePluginNames).runOnce(db) }

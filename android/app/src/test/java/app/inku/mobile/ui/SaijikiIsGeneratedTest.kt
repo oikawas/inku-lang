@@ -34,7 +34,7 @@ class SaijikiIsGeneratedTest {
                 assertEquals(if (lang.isEnglish) generated.nameEn else generated.nameJa, bundle.label)
                 assertEquals(SaijikiGenerated.CATEGORIES.filter { it.bundle == generated.key }.map { it.key }, bundle.groups.map { it.key })
             }
-            val selected = groups.first { it.key == "basho" }
+            val selected = groups.first { it.key == "aida" }
             val prioritized = saijikiGroupBundles(groups, lang, selected.key)
             assertEquals(selected.bundle, prioritized.first().key)
             assertEquals(selected.key, prioritized.first().groups.first().key)
@@ -57,15 +57,16 @@ class SaijikiIsGeneratedTest {
     /**
      * T1: what the screen builds, in either language, is the server's table.
      *
-     * The v4 table has 18 groups including relations and 118 displayed words.
+     * The v5 table has 14 groups including relations and 82 distinct words.
      * These move when the server's table does; the generator checks the copy.
      */
     @Test
-    fun testScreenShowsV4CategoriesAndWordsInBothLanguages() {
+    fun testScreenShowsV5CategoriesAndWordsInBothLanguages() {
         for (lang in UiLanguage.entries) {
             val groups = saijikiGroups(lang)
-            assertEquals("$lang: display categories", 18, groups.size)
-            assertEquals("$lang: display words", 118, groups.sumOf { it.words.size })
+            assertEquals("$lang: display categories", 14, groups.size)
+            assertEquals("$lang: display entries", 83, groups.sumOf { it.words.size })
+            assertEquals("$lang: distinct words", 82, groups.flatMap { it.words }.toSet().size)
             val grounds = groups.first { it.key == "ji" }.words
             assertEquals("$lang: grounds words", 8, grounds.size)
             assertEquals(if (lang == UiLanguage.Ja) "画面比" else "aspect ratio", grounds.last())
@@ -94,7 +95,7 @@ class SaijikiIsGeneratedTest {
         assertTrue("the aida category is absent from the screen", aida != null)
         assertEquals(
             "aida words",
-            listOf("沿う", "触れない", "切る", "間に", "触れる", "つながる", "載る", "中に", "重なる", "横切る", "鏡写し"),
+            listOf("鏡写し"),
             aida!!.words,
         )
     }
@@ -170,7 +171,8 @@ class SaijikiIsGeneratedTest {
             assertTrue("$lang: does not recognise brushmarks", "brushmarks" in words)
             assertTrue("$lang: does not recognise 画面比", "画面比" in words)
             assertTrue("$lang: does not recognise aspect ratio", "aspect ratio" in words)
-            assertEquals("$lang: detection surfaces", 234, words.size)
+            assertEquals("$lang: detection surfaces", 164, words.size)
+            assertFalse(words.any { it in setOf("中心", "隅", "沿う", "center", "corner", "along") })
         }
     }
 
@@ -184,14 +186,14 @@ class SaijikiIsGeneratedTest {
         val colors = SaijikiGenerated.CATEGORIES.map { saijikiGroupColor(it.key) }
         assertEquals("one colour per category", SaijikiGenerated.CATEGORIES.size, colors.toSet().size)
         val previousColours = mapOf(
-            "katachi" to SaijikiGroupSand, "katamuki" to SaijikiGroupSky,
+            "katachi" to SaijikiGroupSand,
             "tezawari" to SaijikiGroupLeaf, "tsuranari" to SaijikiGroupClay,
             "omote" to SaijikiGroupIris, "sabaki" to SaijikiGroupMint,
             "kime" to SaijikiGroupLilac, "futosa" to SaijikiGroupFlax,
             "ji" to SaijikiGroupAmber, "iro" to SaijikiGroupSlate,
-            "yuragi" to SaijikiGroupBlossom, "basho" to SaijikiGroupMoss,
+            "yuragi" to SaijikiGroupBlossom,
             "ugoki" to SaijikiGroupShell, "jun" to SaijikiGroupMist,
-            "wariai" to SaijikiGroupLemon, "aida" to SaijikiGroupPeach,
+            "aida" to SaijikiGroupPeach,
         )
         for ((key, color) in previousColours) {
             assertTrue("$key exists", SaijikiGenerated.CATEGORIES.any { it.key == key })

@@ -98,7 +98,14 @@ internal class HostSqlite(databasePath: String = ":memory:") : AutoCloseable {
     companion object {
         private val PYTHON = """
             import base64, json, sqlite3, sys
-            db = sqlite3.connect(sys.argv[1], isolation_level=None)
+            path = sys.argv[1]
+            if path.startswith('file:') and path.endswith('?mode=ro'):
+                db = sqlite3.connect(':memory:', isolation_level=None)
+                source = sqlite3.connect(path, uri=True)
+                source.backup(db)
+                source.close()
+            else:
+                db = sqlite3.connect(path, isolation_level=None)
             def encode(value):
                 return {'blob': base64.b64encode(value).decode()} if isinstance(value, bytes) else value
             for line in sys.stdin:

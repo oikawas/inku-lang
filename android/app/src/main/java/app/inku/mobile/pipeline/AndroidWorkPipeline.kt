@@ -342,6 +342,10 @@ class AndroidWorkPipeline(
                 run.request.config,
                 it,
                 workId = "sha256:" + sha256(ddl),
+                migrationPlacement = run.request.parentHistoryId?.let { id ->
+                    readHistory(id)?.history?.takeIf { parent -> parent.normalizedDdl == ddl }
+                        ?.let { parent -> JSONObject(parent.renderMetadataJson).optJSONObject("migration_placement") }
+                },
                 seed = run.request.config.compositionSeed ?: run.request.renderSeed
                     ?: throw PipelineHostException("render_seed_required"),
                 lawsLayersJson = run.request.lawsRecordsJson?.let { JSONObject(it).optJSONObject("laws_layers")?.toString() },

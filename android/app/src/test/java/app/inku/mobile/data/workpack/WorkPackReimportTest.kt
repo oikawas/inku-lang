@@ -11,6 +11,7 @@ import app.inku.mobile.data.db.VariationAuthorityEntity
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -93,6 +94,45 @@ class WorkPackReimportTest {
                 pack(cache).use { block(Store(host), it) }
             }
         } finally { cache.deleteRecursively() }
+    }
+
+    @Test fun migrationMarkerTravelsWithTheNewSourceAndSurvivesReimport() {
+        for (edition in 1..4) for (place in listOf("corner", "bottom")) withStore { store, _ ->
+            val cache = java.nio.file.Files.createTempDirectory("inku-migrated-pack").toFile()
+            try {
+                val fixture = fixtures.resolve("workpack-refinement.inkupack").readText()
+                    .replace("inku.saijiki.v4", "inku.saijiki.v$edition")
+                    .replace("place one small blue circle at center.", "Place one blue circle at the $place.")
+                WorkPackReader.read(fixture.byteInputStream(), cache).use { pack ->
+                    val work = store.import(pack).single { it.id == "work-1" }
+                    val source = requireNotNull(work.normalizedDdl)
+                    assertTrue(source.contains("\"$place\""))
+                    val marker = JSONObject(work.renderMetadataJson).getJSONObject("migration_placement")
+                    assertTrue(marker.getBoolean("legacy_redraw"))
+                    assertFalse(marker.getBoolean("consumed"))
+                    assertEquals(if (place == "corner") "[\"corner\"]" else "[]", marker.getJSONArray("words").toString())
+                    store.deletePermanently(work.id)
+                    val again = store.import(pack).single()
+                    assertEquals(source, again.normalizedDdl)
+                    assertEquals(marker.toString(), JSONObject(again.renderMetadataJson).getJSONObject("migration_placement").toString())
+                    for (consumed in listOf(false, true)) {
+                        val meta = JSONObject(work.renderMetadataJson).put("migration_placement", marker.put("consumed", consumed))
+                        val history = workPackHistory(work.copy(renderMetadataJson = meta.toString()), null)
+                        val encoded = WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history))!!
+                        val transported = fixture.lineSequence().map { line ->
+                            if (line.contains("\"id\":\"work-1\"")) encoded.decodeToString()
+                            else line.replace("inku.saijiki.v$edition", "inku.saijiki.v5")
+                        }.joinToString("\n")
+                        store.deletePermanently(work.id)
+                        WorkPackReader.read(transported.byteInputStream(), cache).use { back ->
+                            val restored = store.import(back).single()
+                            assertEquals(source, restored.normalizedDdl)
+                            assertEquals(marker.toString(), JSONObject(restored.renderMetadataJson).getJSONObject("migration_placement").toString())
+                        }
+                    }
+                }
+            } finally { cache.deleteRecursively() }
+        }
     }
 
     @Test fun aTrashedWorkIsSkippedAndCountedApart() = withStore { store, pack ->

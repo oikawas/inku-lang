@@ -39,6 +39,7 @@ internal fun recomposeDdl(
     seed: Long,
     /** The layers the work's laws placed, which keep their place (server `pipeline_compat.py`). */
     lawsLayersJson: String? = null,
+    migrationPlacement: JSONObject? = null,
 ): RecomposedDdl {
     fun unchanged(reason: String) = RecomposedDdl(source, RecompositionInfo(unchangedReason = reason))
     try {
@@ -48,6 +49,7 @@ internal fun recomposeDdl(
             .put("mode", mode.id)
             .put("seed", java.lang.Long.toUnsignedString(seed))
             .put("work_id", workId)
+            .put("migration_placement", migrationPlacement)
             .also { request -> lawsLayersJson?.let { request.put("laws_layers", JSONObject(it)) } }
         val output = JSONObject(binding.recompose(input.toString().encodeToByteArray()).toString(Charsets.UTF_8))
         if (output.has("error")) return unchanged(output.optString("error", "recompose_failed"))

@@ -77,7 +77,7 @@ internal fun DdlRangeEditor(
     val currentPluginCalls by rememberUpdatedState(pluginCalls)
     val currentFocused by rememberUpdatedState(focused)
     val wordTap by rememberUpdatedState(onWordTap)
-    val placeColor = tokens.firstOrNull { it.group.key == "basho" }?.color ?: MaterialTheme.colorScheme.primaryContainer
+    val placeColor = app.inku.mobile.ui.theme.SaijikiGroupMoss
     val placeInk = if (isLightColor(placeColor)) PillInkOnLight else PillInkOnDark
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val tagColor = MaterialTheme.colorScheme.primaryContainer

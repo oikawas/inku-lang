@@ -301,6 +301,9 @@ object InkuStringsJa : InkuStrings {
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
         "geometry_extent_out_of_bounds" -> "この作品を描いたとき、形が紙からはみ出したため描かれませんでした。"
         "invalid_exact_decimal" -> "寸法は符号を付けず、正の数で書いてください。小数点以下は6桁まで、分数の分子と分母はそれぞれ1〜1,000,000です。"
+        "saijiki_migration_required" -> "この作品を描き直すには、歳時記 v5 への移行が必要です。"
+        "edition_not_migrated" -> "この作品を歳時記 v5 に移せませんでした。"
+        "edition_unknown" -> "この歳時記の版には対応していません。"
         "invalid_numeric_position" -> "横と縦は符号を付けず、0〜1の値で書いてください。小数点以下は6桁までです。分数は分子を0〜1,000,000、分母を1〜1,000,000にしてください。"
         "unsupported_numeric_position" -> "この位置の数は桁数が多すぎて扱えません。桁数を減らしてください。"
         else -> reason

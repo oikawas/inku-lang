@@ -15,7 +15,9 @@ class SaijikiMigrationTest {
     private fun schema(host: HostSqlite) {
         listOf(
             "CREATE TABLE app_settings(key TEXT, value_json TEXT, updated_at INTEGER)",
-            "CREATE TABLE history_items(id TEXT, normalized_ddl TEXT, instruction_lang_resolved TEXT)",
+            "CREATE TABLE history_items(id TEXT, normalized_ddl TEXT, instruction_lang_resolved TEXT,composition_seed TEXT,canvas_aspect TEXT)",
+            "CREATE TABLE history_payloads(id TEXT,render_metadata_json TEXT)",
+            "CREATE TRIGGER payload AFTER INSERT ON history_items BEGIN INSERT INTO history_payloads VALUES (new.id,'{}'); END",
             "CREATE TABLE pipeline_history_links(owner_id TEXT, history_id TEXT, variation_id TEXT, fork_context_bytes BLOB, fork_context_digest TEXT, ddl_digest TEXT)",
             "CREATE TABLE variation_authority(owner_id TEXT, variation_id TEXT, revision TEXT, source TEXT, document_json TEXT, ddl_digest TEXT)",
             "CREATE TABLE variation_authority_actions(owner_id TEXT, variation_id TEXT, revision TEXT, ddl_digest TEXT)",
@@ -90,7 +92,7 @@ class SaijikiMigrationTest {
             host.db.query("SELECT document_json FROM variation_authority").use {
                 assertTrue(it.moveToFirst())
                 val moved = JSONObject(it.getString(0))
-                assertEquals("inku.saijiki.v4", moved.getString("saijiki"))
+                assertEquals("inku.saijiki.v5", moved.getString("saijiki"))
                 assertEquals("破線の線を引く。", moved.getString("source"))
                 assertEquals(answer.getString("digest"), moved.getJSONArray("macro_locks").getJSONObject(0).getString("digest"))
             }
@@ -108,18 +110,18 @@ class SaijikiMigrationTest {
     @Test fun editionsAndIdempotenceUseRealCore() {
         HostSqlite().use { host ->
             schema(host)
-            for ((id, edition) in listOf("v1" to null, "v2" to "inku.saijiki.v2", "v3" to "inku.saijiki.v3", "current" to "inku.saijiki.v4", "other" to "inku.saijiki.v5")) {
+            for ((id, edition) in listOf("v1" to null, "v2" to "inku.saijiki.v2", "v3" to "inku.saijiki.v3", "v4" to "inku.saijiki.v4", "current" to "inku.saijiki.v5")) {
                 val doc = JSONObject().put("source", "青の細筆の線を3個引く。").put("language", "ja").put("macro_locks", org.json.JSONArray())
                 if (edition != null) doc.put("saijiki", edition)
                 host.db.execSQL("INSERT INTO variation_authority VALUES (?, ?, ?, ?, ?, ?)", arrayOf<Any>("u", id, "1", doc.getString("source"), doc.toString(), "old"))
             }
             val report = migration().runOnce(host.db)!!
-            assertEquals(1, report.getJSONArray("refused_records").length())
-            assertEquals("other_edition", report.getJSONArray("refused_records").getJSONObject(0).getJSONObject("error").getString("code"))
-            assertEquals(3, report.getJSONObject("variation_documents").getInt("written"))
+            assertEquals(0, report.getJSONArray("refused_records").length())
+            assertEquals(4, report.getJSONObject("variation_documents").getInt("written"))
+            assertEquals(1, report.getJSONObject("variation_documents").getInt("current"))
             host.db.query("SELECT document_json FROM variation_authority WHERE variation_id = 'v2'").use {
                 assertTrue(it.moveToFirst()); val doc = JSONObject(it.getString(0))
-                assertEquals("inku.saijiki.v4", doc.getString("saijiki")); assertTrue(doc.getString("source").contains("ガッシュ"))
+                assertEquals("inku.saijiki.v5", doc.getString("saijiki")); assertTrue(doc.getString("source").contains("ガッシュ"))
             }
             assertNull(migration().runOnce(host.db))
         }
@@ -128,7 +130,7 @@ class SaijikiMigrationTest {
     @Test fun failureRollsBackAndAllowsRetry() {
         HostSqlite().use { host ->
             schema(host)
-            host.db.execSQL("INSERT INTO history_items VALUES ('h', '黒い太筆の線。', 'ja')")
+            host.db.execSQL("INSERT INTO history_items(id,normalized_ddl,instruction_lang_resolved) VALUES ('h', '黒い太筆の線。', 'ja')")
             try { migration { error("injected core failure") }.runOnce(host.db); fail() } catch (_: IllegalStateException) { }
             assertEquals("[[\"黒い太筆の線。\"]]", host.rows("SELECT normalized_ddl FROM history_items"))
             assertFalse(SaijikiMigration.alreadyWritten(host.db))
@@ -146,7 +148,7 @@ class SaijikiMigrationTest {
             val bytes = app.inku.mobile.data.lineage.LineagePlanner.canonicalJson(context).toByteArray()
             val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
             host.db.execSQL("INSERT INTO pipeline_history_links VALUES ('u', 'linked', 'v', ?, ?, 'old')", arrayOf<Any>(bytes, digest))
-            for (id in listOf("linked", "unlinked")) host.db.execSQL("INSERT INTO history_items VALUES (?, ?, NULL)", arrayOf<Any>(id, source))
+            for (id in listOf("linked", "unlinked")) host.db.execSQL("INSERT INTO history_items(id,normalized_ddl,instruction_lang_resolved) VALUES (?, ?, NULL)", arrayOf<Any>(id, source))
             val report = migration().runOnce(host.db)!!
             assertEquals(0, report.getJSONArray("refused_records").length())
             host.db.query("SELECT normalized_ddl FROM history_items").use {
@@ -179,6 +181,9 @@ class SaijikiMigrationTest {
             val report = migration().runOnce(host.db)!!
             assertEquals(2, report.getJSONObject("variation_documents").getInt("written"))
             assertEquals(1, report.getJSONArray("refused_records").length())
+            assertFalse(SaijikiMigration.alreadyWritten(host.db))
+            host.db.execSQL("DELETE FROM variation_authority WHERE variation_id='wrong'")
+            assertNotNull(migration().runOnce(host.db))
             host.db.query("SELECT fork_context_bytes FROM pipeline_history_links").use {
                 assertTrue(it.moveToFirst())
                 val moved = JSONObject(it.getBlob(0).decodeToString()).getJSONObject("macro_catalog").getJSONArray("definition_locks")
@@ -203,7 +208,7 @@ class SaijikiMigrationTest {
                 .put("macro_catalog", JSONObject().put("definition_locks", org.json.JSONArray().put(lock)))
             val bytes = app.inku.mobile.data.lineage.LineagePlanner.canonicalJson(context).toByteArray()
             val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            host.db.execSQL("INSERT INTO history_items VALUES ('other-version', '黒い太筆の線を引く。', 'ja')")
+            host.db.execSQL("INSERT INTO history_items(id,normalized_ddl,instruction_lang_resolved) VALUES ('other-version', '黒い太筆の線を引く。', 'ja')")
             host.db.execSQL("INSERT INTO pipeline_history_links VALUES ('u', 'other-version', 'v', ?, ?, 'old')", arrayOf<Any>(bytes, digest))
             val report = migration().runOnce(host.db)!!
             assertEquals(0, report.getJSONArray("refused_records").length())
@@ -236,7 +241,7 @@ class SaijikiMigrationTest {
                 .put("macro_catalog", JSONObject().put("definition_locks", org.json.JSONArray().put(lock)))
             val bytes = app.inku.mobile.data.lineage.LineagePlanner.canonicalJson(context).toByteArray()
             val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            host.db.execSQL("INSERT INTO history_items VALUES ('recovered', ?, 'ja')", arrayOf<Any>(doc.getString("source")))
+            host.db.execSQL("INSERT INTO history_items(id,normalized_ddl,instruction_lang_resolved) VALUES ('recovered', ?, 'ja')", arrayOf<Any>(doc.getString("source")))
             host.db.execSQL("INSERT INTO pipeline_history_links VALUES ('u', 'recovered', 'fallback', ?, ?, 'old')", arrayOf<Any>(bytes, digest))
             val packageEntries = JSONObject(productFile("core/crates/inku-ddl/tests/fixtures/nature-leaves-1.0-package.json").readText()).getJSONArray("entries")
             val wrongDefinition = (0 until packageEntries.length()).map { packageEntries.getJSONObject(it).getJSONObject("definition") }.first { it.getString("heading") == "下草" }
@@ -253,7 +258,7 @@ class SaijikiMigrationTest {
                 .put("definitions", org.json.JSONArray().put(wrongDefinition)).put("macro_summaries", org.json.JSONArray().put("下草")))
             val wrongBytes = app.inku.mobile.data.lineage.LineagePlanner.canonicalJson(wrongContext).toByteArray()
             val wrongDigest = java.security.MessageDigest.getInstance("SHA-256").digest(wrongBytes).joinToString("") { "%02x".format(it) }
-            host.db.execSQL("INSERT INTO history_items VALUES ('wrong-copy', ?, 'ja')", arrayOf<Any>(doc.getString("source")))
+            host.db.execSQL("INSERT INTO history_items(id,normalized_ddl,instruction_lang_resolved) VALUES ('wrong-copy', ?, 'ja')", arrayOf<Any>(doc.getString("source")))
             host.db.execSQL("INSERT INTO pipeline_history_links VALUES ('u', 'wrong-copy', 'fallback', ?, ?, 'old')", arrayOf<Any>(wrongBytes, wrongDigest))
             val report = migration().runOnce(host.db)!!
             assertEquals(0, report.getJSONArray("refused_records").length())

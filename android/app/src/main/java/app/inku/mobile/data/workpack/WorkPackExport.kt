@@ -143,6 +143,7 @@ internal fun workPackHistory(item: app.inku.mobile.data.db.HistoryItemEntity, no
     for (key in listOf("render_platform", "render_build_number")) {
         (metadata.opt(key) as? String)?.takeIf { it.isNotEmpty() }?.let { put(key, it) }
     }
+    metadata.optJSONObject("migration_placement")?.let { put("migration_placement", it) }
     put("description_hash", node?.descriptionHash)
     return history
 }

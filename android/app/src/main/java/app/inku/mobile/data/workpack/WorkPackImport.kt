@@ -66,8 +66,12 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
             val imported = SavedWorkCore.call(JSONObject().put("action", "import_work").put("history", row)
                 .put("refinement", refinement ?: JSONObject.NULL).put("variation_id", UUID.randomUUID().toString())
                 .put("render_defaults", JSONObject().put("canvas_height", 1000).put("clip", clipPolicy())))
+            require(imported.optString("context_skipped") != "edition_not_migrated") { "saijiki_migration_required" }
             val fields = imported.getJSONObject("history")
             val metadata = JSONObject()
+            // A transported marker takes precedence, including an already consumed U.
+            (row.optJSONObject("migration_placement") ?: imported.optJSONObject("migration_placement"))
+                ?.let { metadata.put("migration_placement", it) }
             for (key in listOf("render_engine_id", "render_engine_version", "render_color_catalog_id", "render_color_catalog_name",
                 "render_color_catalog_sub", "render_color_profile", "render_color_map", "render_canvas_aspect_id", "render_canvas_aspect_ratio",
                 // The device and build that drew the work, kept as the pack has them;

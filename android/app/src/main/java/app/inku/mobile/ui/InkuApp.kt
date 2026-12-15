@@ -477,7 +477,6 @@ internal fun saijikiDetectionWords(lang: UiLanguage): List<Pair<String, SaijikiG
 
 private val saijikiGroupColors = mapOf(
     "katachi" to SaijikiGroupSand,
-    "katamuki" to SaijikiGroupSky,
     "tezawari" to SaijikiGroupLeaf,
     "tsuranari" to SaijikiGroupClay,
     "omote" to SaijikiGroupIris,
@@ -487,12 +486,9 @@ private val saijikiGroupColors = mapOf(
     "ji" to SaijikiGroupAmber,
     "iro" to SaijikiGroupSlate,
     "yuragi" to SaijikiGroupBlossom,
-    "basho" to SaijikiGroupMoss,
     "ugoki" to SaijikiGroupShell,
     "jun" to SaijikiGroupMist,
-    "wariai" to SaijikiGroupLemon,
     "aida" to SaijikiGroupPeach,
-    "ookisa" to SaijikiGroupSage,
     "kotei" to SaijikiGroupLagoon,
 )
 
@@ -577,7 +573,6 @@ internal fun saijikiGroupColor(key: String): Color = saijikiGroupColors.getValue
  */
 internal val SAIJIKI_CATEGORY_ICON: Map<String, String> = mapOf(
     "katachi" to "saijiki-katachi",
-    "katamuki" to "saijiki-katamuki",
     "tezawari" to "menu-tool",
     "tsuranari" to "saijiki-tsuranari",
     "omote" to "saijiki-omote",
@@ -586,12 +581,9 @@ internal val SAIJIKI_CATEGORY_ICON: Map<String, String> = mapOf(
     "ji" to "menu-ground",
     "iro" to "saijiki-iro",
     "yuragi" to "saijiki-yuragi",
-    "basho" to "saijiki-basho",
     "ugoki" to "saijiki-ugoki",
     "jun" to "saijiki-jun",
-    "wariai" to "saijiki-wariai",
     "futosa" to "saijiki-futosa",
-    "ookisa" to "saijiki-ookisa",
     "kotei" to "saijiki-kotei",
     "aida" to "saijiki-aida",
 )
@@ -2127,7 +2119,7 @@ private fun SaijikiPanel(state: InkuUiState, viewModel: InkuViewModel) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-            Text(S.saijiki, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            Text("${S.saijiki} v5", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             Text(S.saijikiTapNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             saijikiGroups(uiLanguage).forEach { group ->
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {

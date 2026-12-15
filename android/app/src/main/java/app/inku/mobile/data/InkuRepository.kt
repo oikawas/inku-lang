@@ -468,6 +468,12 @@ class InkuRepository(
     suspend fun resumePipeline(executionId: String, originalPhoto: File? = null): HistoryItemEntity =
         saveResumedPerformance(pipeline.resume(executionId), originalPhoto)
 
+    private suspend fun inheritMigration(parentId: String?, metadata: JSONObject) {
+        if (parentId == null || metadata.has("migration_placement")) return
+        database.historyDao().getById(parentId)?.let { JSONObject(it.renderMetadataJson).optJSONObject("migration_placement") }
+            ?.let { metadata.put("migration_placement", it) }
+    }
+
     private suspend fun saveResumedPerformance(result: PaintResult, originalPhoto: File? = null): HistoryItemEntity {
         val metadata = JSONObject(result.renderMetadataJson)
         val parent = metadata.optString("parent_history_id").takeIf { it.isNotBlank() }
@@ -585,7 +591,10 @@ class InkuRepository(
             "managed history identity and source must not be empty"
         }
         val nodeId = item.lineageNodeId ?: newLineageId()
-        val saved = item.copy(lineageNodeId = nodeId)
+        val parentNode = lineage.parentNodeId?.takeIf { it.isNotEmpty() }?.let { database.lineageDao().getNodeById(it) }
+        val metadata = JSONObject(item.renderMetadataJson)
+        inheritMigration(parentNode?.historyId, metadata)
+        val saved = item.copy(lineageNodeId = nodeId, renderMetadataJson = if (metadata.has("migration_placement")) metadata.toString() else item.renderMetadataJson)
         val descriptionSource = saved.sourceText ?: saved.originalInput
         val write = LineagePlanner.plan(
             nodeId = nodeId,
@@ -596,9 +605,7 @@ class InkuRepository(
             renderHash = saved.renderHash,
             historyVisibility = historyVisibility,
             declaration = lineage,
-            parentNode = lineage.parentNodeId
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { database.lineageDao().getNodeById(it) },
+            parentNode = parentNode,
         )
         sharedPipelineStore.saveManagedHistory(saved, write, link)
         scheduleThumbnailGeneration(saved.id, saved.displaySvg, saved.renderHash)
@@ -1692,6 +1699,9 @@ class InkuRepository(
             JSONObject(result.renderMetadataJson),
             inputProvenance ?: result.inputProvenance,
         )
+        // No placer runs on this host yet. Inherit the one-time state verbatim.
+        val parentNode = lineage.parentNodeId?.takeIf { it.isNotEmpty() }?.let { database.lineageDao().getNodeById(it) }
+        inheritMigration(parentNode?.historyId ?: (renderMetadata.opt("parent_history_id") as? String), renderMetadata)
         val renderMetadataJson = withRenderDevice(renderMetadata)
             .put("render_hash", result.renderHash)
             .put("render_hash_short", result.renderHashShort)
@@ -1734,9 +1744,7 @@ class InkuRepository(
             renderHash = result.renderHash,
             historyVisibility = historyVisibility,
             declaration = lineage,
-            parentNode = lineage.parentNodeId
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { database.lineageDao().getNodeById(it) },
+            parentNode = parentNode,
         )
         val item = HistoryItemEntity(
             id = historyId,

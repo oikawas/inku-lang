@@ -14,9 +14,11 @@ import org.junit.Test
 class SaijikiMigrationHeapTest {
     @Test fun deviceCopyFitsLimitedHeap() {
         val path = System.getenv("INKU_SAIJIKI_HEAP_DB") ?: return
-        require(path.contains("/local/evidence/android/saijiki-v4-v3-20261117/"))
+        val source = File(path).canonicalFile
+        require(source.name == "inku.sqlite" && source.parentFile.parentFile.parentFile.name == "apk-deploy")
         assertTrue("Run this rehearsal with at most -Xmx192m", Runtime.getRuntime().maxMemory() <= 192L * 1024 * 1024)
-        val folder = requireNotNull(File(path).parentFile)
+        val folder = File(requireNotNull(System.getenv("INKU_SAIJIKI_HEAP_REFERENCE"))).canonicalFile
+        require(folder.path.contains("/local/evidence/android/") && folder.isDirectory)
         val runtime = Runtime.getRuntime()
         val running = AtomicBoolean(true)
         val peak = AtomicLong(runtime.totalMemory() - runtime.freeMemory())
@@ -31,7 +33,7 @@ class SaijikiMigrationHeapTest {
         val started = System.nanoTime()
         var report: JSONObject? = null
         try {
-            HostSqlite(path).use { host ->
+            HostSqlite(source.toURI().toASCIIString() + "?mode=ro").use { host ->
                 report = requireNotNull(SaijikiMigration(NativePipelineBridge::migrateSaijikiV1,
                     NativePipelineBridge::migrateSaijikiV2, true).runOnce(host.db))
                 assertNull(SaijikiMigration(NativePipelineBridge::migrateSaijikiV1,
@@ -47,7 +49,7 @@ class SaijikiMigrationHeapTest {
         }
         val completed = requireNotNull(report)
         writePrivate(folder.resolve("report.json"), completed)
-        assertTrue(completed.has("approximated_word_records"))
+        assertTrue(completed.has("classes"))
         assertTrue(completed.has("refused_records"))
     }
 

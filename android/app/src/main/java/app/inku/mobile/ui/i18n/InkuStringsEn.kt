@@ -303,6 +303,12 @@ object InkuStringsEn : InkuStrings {
     }
     override val pipelineAnswerProposalFirst = "Answer the completion proposal before editing the DDL."
     override val pipelineDiagnostics = "Drawing diagnostics"
+    override fun pipelineDiagnostic(reason: String): String = when (reason) {
+        "invalid_exact_decimal" -> "Use a positive number without a sign for each dimension. Use at most six decimal places. For fractions, use a numerator and denominator from 1 to 1,000,000."
+        "invalid_numeric_position" -> "Write both coordinates from 0 to 1 without signs. Use at most six decimal places. For fractions, use a numerator from 0 to 1,000,000 and a denominator from 1 to 1,000,000."
+        "unsupported_numeric_position" -> "This coordinate has too many digits to represent. Use fewer digits."
+        else -> reason
+    }
     override fun pipelinePluginDiagnostic(reason: String, name: String, suggestion: String?) = when (reason) {
         "plugin_disabled" -> "The plugin $name is disabled, so this sentence was not drawn. Enable it to draw it."
         "plugin_name_mismatch" -> "$name does not match an installed plugin, so this sentence was not drawn." +
@@ -381,6 +387,15 @@ object InkuStringsEn : InkuStrings {
         }
     }
     override fun recomposeReason(reason: String): String = when (reason) {
+        "missing_placement_record" -> "The placement record is missing. The layout cannot be changed."
+        "no_eligible_placement" -> "No placement can be changed."
+        "laws_placed" -> "Laws or the description fix every layer in place."
+        "binding_unavailable" -> "The layout tool is unavailable."
+        "invalid_request" -> "The layout request could not be read."
+        "internal_invariant" -> "The layout constraints are inconsistent."
+        "internal" -> "An internal error prevented a layout change."
+        "invalid_response" -> "The layout result could not be read."
+        "recompose_failed" -> "The layout change failed."
         "nothing_to_move" -> "This work has no numeric ranges."
         "not_canonical" -> "The instructions have unresolved parts, so the composition cannot move."
         "unsupported_sentence" -> "These instructions include a sentence that cannot change composition."

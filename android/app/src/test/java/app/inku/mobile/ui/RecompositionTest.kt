@@ -9,6 +9,25 @@ import org.junit.Test
 
 class RecompositionTest {
     @Test
+    fun placementReasonsAndNumberDiagnosticsHaveTranslations() {
+        val reasons = listOf(
+            "missing_placement_record", "no_eligible_placement", "nothing_to_move", "laws_placed",
+            "not_canonical", "unsupported_sentence", "unplaced_sentence", "author_range", "no_other_answer",
+            "same_ranges", "unsolved", "not_canonical_after", "binding_unavailable", "invalid_request",
+            "internal_invariant", "internal", "invalid_response", "recompose_failed",
+        )
+        for (strings in listOf(InkuStringsJa, InkuStringsEn)) {
+            for (reason in reasons) {
+                org.junit.Assert.assertNotEquals(reason, strings.recomposeReason("unknown"), strings.recomposeReason(reason))
+            }
+            for (reason in listOf("invalid_exact_decimal", "invalid_numeric_position", "unsupported_numeric_position")) {
+                org.junit.Assert.assertNotEquals(reason, strings.pipelineDiagnostic(reason))
+            }
+            assertEquals("unknown", strings.pipelineDiagnostic("unknown"))
+        }
+    }
+
+    @Test
     fun candidatesShowTheAuthorsModeNamesAndMovementsOrWhyTheRangesStay() {
         assertEquals("原理に沿う", InkuStringsJa.recomposeModeLabel("principled"))
         assertEquals("偶然に委ねる", InkuStringsJa.recomposeModeLabel("chance"))

@@ -19,6 +19,16 @@ data class RecompositionInfo(
 
 internal data class RecomposedDdl(val source: String, val info: RecompositionInfo)
 
+internal class LayoutUnavailable(val reason: String) : Exception(reason)
+
+/** Only these two outcomes forbid starting a candidate with a new seed. */
+internal fun RecomposedDdl.sourceForDrawing(): String {
+    when (val reason = info.unchangedReason) {
+        "missing_placement_record", "no_eligible_placement" -> throw LayoutUnavailable(reason)
+    }
+    return source
+}
+
 /** Rust alone decides the ranges; a failed selection keeps the original DDL. */
 internal fun recomposeDdl(
     binding: SharedPipelineBinding,
@@ -40,8 +50,9 @@ internal fun recomposeDdl(
             .put("work_id", workId)
             .also { request -> lawsLayersJson?.let { request.put("laws_layers", JSONObject(it)) } }
         val output = JSONObject(binding.recompose(input.toString().encodeToByteArray()).toString(Charsets.UTF_8))
-        if (output.has("error") || output.optString("schema") != "inku.composition-recompose.v1") {
-            return unchanged("unavailable")
+        if (output.has("error")) return unchanged(output.optString("error", "recompose_failed"))
+        if (output.optString("schema") != "inku.composition-recompose.v1") {
+            return unchanged("invalid_response")
         }
         return when (output.getString("outcome")) {
             "recomposed" -> {
@@ -57,12 +68,12 @@ internal fun recomposeDdl(
                 RecomposedDdl(selected, info)
             }
             "unchanged" -> unchanged(output.getString("reason"))
-            else -> unchanged("unavailable")
+            else -> unchanged("invalid_response")
         }
     } catch (error: Exception) {
         if (error is CancellationException) throw error
-        return unchanged("unavailable")
+        return unchanged("recompose_failed")
     } catch (_: LinkageError) {
-        return unchanged("unavailable")
+        return unchanged("binding_unavailable")
     }
 }

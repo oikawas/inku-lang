@@ -64,6 +64,7 @@ import app.inku.mobile.pipeline.drawingModelOf
 import app.inku.mobile.pipeline.InstructionLanguages
 import app.inku.mobile.pipeline.PaintResult
 import app.inku.mobile.pipeline.RecomposeMode
+import app.inku.mobile.pipeline.LayoutUnavailable
 import app.inku.mobile.pipeline.AndroidWorkPipeline
 import app.inku.mobile.pipeline.PipelineInteractionRequired
 import app.inku.mobile.pipeline.PipelineView
@@ -4550,12 +4551,16 @@ class InkuViewModel @JvmOverloads constructor(
                 val jobs = candidateJobs(current, parent)
                 val append = current.refinementSubview == RefinementSubview.Model ||
                     current.refinementSubview == RefinementSubview.ColorArrangement
-                val discarded = if (append) emptyList() else unsavedCandidateDrafts(localState.value.refinementCandidates)
+                // Keep the previous layout grid until the first replacement actually draws.
+                var replaceLayouts = current.refinementSubview == RefinementSubview.Adjust &&
+                    current.refinementElement == RefinementElement.Layout
+                val keep = append || replaceLayouts
+                val discarded = if (keep) emptyList() else unsavedCandidateDrafts(localState.value.refinementCandidates)
                 localState.value = localState.value.copy(
-                    refinementCandidates = if (append) localState.value.refinementCandidates else emptyList(),
-                    refinementPreviewId = if (append) localState.value.refinementPreviewId else null,
+                    refinementCandidates = if (keep) localState.value.refinementCandidates else emptyList(),
+                    refinementPreviewId = if (keep) localState.value.refinementPreviewId else null,
                     refinementPlannedCount = jobs.size,
-                    refinementRoundStartCount = if (append) localState.value.refinementCandidates.size else 0,
+                    refinementRoundStartCount = if (keep) localState.value.refinementCandidates.size else 0,
                 )
                 discardDraftsLater(discarded)
                 jobs.forEach { job ->
@@ -4585,6 +4590,13 @@ class InkuViewModel @JvmOverloads constructor(
                             instructionLangRequested = result.instructionLangRequested,
                             instructionLangResolved = result.instructionLangResolved,
                         )
+                        if (replaceLayouts) {
+                            discardDraftsLater(unsavedCandidateDrafts(localState.value.refinementCandidates))
+                            localState.value = localState.value.copy(
+                                refinementCandidates = emptyList(), refinementPreviewId = null, refinementRoundStartCount = 0,
+                            )
+                            replaceLayouts = false
+                        }
                         localState.value = localState.value.copy(
                             refinementCandidates = localState.value.refinementCandidates + candidate,
                             modelCompareFailedModels = localState.value.modelCompareFailedModels - job.plan.stage1Model.orEmpty(),
@@ -4612,7 +4624,9 @@ class InkuViewModel @JvmOverloads constructor(
                 // used to be presented as the drawing, closing the refinement,
                 // and it came back at every start as the drawing in progress.
                 // It is cancelled now, and the failure stays in the panel.
-                if (error is PipelineInteractionRequired) {
+                if (error is LayoutUnavailable) {
+                    localState.value = localState.value.copy(refinementStatus = strings().recomposeReason(error.reason))
+                } else if (error is PipelineInteractionRequired) {
                     withContext(NonCancellable + Dispatchers.IO) {
                         runCatching { repository.cancelPipeline(error.view.executionId) }
                     }

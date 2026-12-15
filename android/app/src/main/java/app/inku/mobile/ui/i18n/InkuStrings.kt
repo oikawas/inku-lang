@@ -309,6 +309,7 @@ interface InkuStrings {
     /** An edit sent while a completion proposal still waits; the core refuses it. */
     val pipelineAnswerProposalFirst: String
     val pipelineDiagnostics: String
+    fun pipelineDiagnostic(reason: String): String
     /** Same wording as the web's `pipelinePluginDiagnostic`. */
     fun pipelinePluginDiagnostic(reason: String, name: String, suggestion: String?): String
     /** Same wording as the web's `pipelineRenderWarning`: what the render core drew around. */

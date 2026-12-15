@@ -345,7 +345,7 @@ class AndroidWorkPipeline(
                 lawsLayersJson = run.request.lawsRecordsJson?.let { JSONObject(it).optJSONObject("laws_layers")?.toString() },
             )
         }
-        val request = run.request.copy(text = selected?.source ?: ddl)
+        val request = run.request.copy(text = selected?.sourceForDrawing() ?: ddl)
         return readyResult(authoring.startDirectDdl(request)).copy(recomposition = selected?.info)
     }
 

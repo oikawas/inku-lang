@@ -298,6 +298,12 @@ object InkuStringsJa : InkuStrings {
     }
     override val pipelineAnswerProposalFirst = "補完候補に答えてから、DDLを編集してください。"
     override val pipelineDiagnostics = "描画の診断"
+    override fun pipelineDiagnostic(reason: String): String = when (reason) {
+        "invalid_exact_decimal" -> "寸法は符号を付けず、正の数で書いてください。小数点以下は6桁まで、分数の分子と分母はそれぞれ1〜1,000,000です。"
+        "invalid_numeric_position" -> "横と縦は符号を付けず、0〜1の値で書いてください。小数点以下は6桁までです。分数は分子を0〜1,000,000、分母を1〜1,000,000にしてください。"
+        "unsupported_numeric_position" -> "この位置の数は桁数が多すぎて扱えません。桁数を減らしてください。"
+        else -> reason
+    }
     override fun pipelinePluginDiagnostic(reason: String, name: String, suggestion: String?) = when (reason) {
         "plugin_disabled" -> "プラグイン $name は無効になっているため、この文は描かれていません。有効にすると描けます。"
         "plugin_name_mismatch" -> "プラグイン $name は登録名と一致しないため、この文は描かれていません。" +
@@ -375,6 +381,15 @@ object InkuStringsJa : InkuStrings {
         }
     }
     override fun recomposeReason(reason: String): String = when (reason) {
+        "missing_placement_record" -> "置きの控えがないため、配置を変えられない。"
+        "no_eligible_placement" -> "選び直せる置きがない。"
+        "laws_placed" -> "法則か記述で全ての層の場所が決まっているため、動かせる層がない。"
+        "binding_unavailable" -> "配置を変える機能を利用できない。"
+        "invalid_request" -> "配置変更の指定を読み取れない。"
+        "internal_invariant" -> "配置の条件に矛盾がある。"
+        "internal" -> "内部エラーで配置を選び直せない。"
+        "invalid_response" -> "配置変更の結果を読み取れない。"
+        "recompose_failed" -> "配置の選び直しに失敗した。"
         "nothing_to_move" -> "この作品には数で書いた範囲が無い。"
         "not_canonical" -> "指示書に未確定の部分があるため、構図を動かせない。"
         "unsupported_sentence" -> "この指示書には構図の変更に対応していない文がある。"

@@ -8859,7 +8859,7 @@ private fun PipelineStatusPanel(state: InkuUiState, viewModel: InkuViewModel) {
                         Text(S.pipelinePluginDiagnostic(plugin.reason, plugin.name, plugin.suggestion), style = MaterialTheme.typography.bodySmall)
                     } else {
                         val reason = issue.optString("reason").ifBlank { issue.optString("issue_id") }
-                        if (reason.isNotBlank()) Text(reason, style = MaterialTheme.typography.bodySmall)
+                        if (reason.isNotBlank()) Text(S.pipelineDiagnostic(reason), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

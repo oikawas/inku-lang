@@ -658,6 +658,24 @@ class SharedPipelineHostTest {
     }
 
     @Test
+    fun recompositionStopsBeforeStartingWhenPlacementCannotChange() = runBlocking {
+        for (reason in listOf("missing_placement_record", "no_eligible_placement")) {
+            val binding = ScriptedBinding(uniqueExecutions = true)
+            binding.recompositionResponse = JSONObject()
+                .put("schema", "inku.composition-recompose.v1").put("outcome", "unchanged").put("reason", reason)
+            val failure = runCatching {
+                androidPipeline(binding).composeFromDdl(
+                    """Place one red circle at "moon" (horizontal 1/3, vertical 0.5).""",
+                    layoutRequest(RecomposeMode.Principled, 42L),
+                )
+            }.exceptionOrNull()
+            assertEquals(reason, (failure as LayoutUnavailable).reason)
+            assertTrue(binding.inputs.isEmpty())
+            assertTrue(!binding.recompositionRequests.single().has("placement_record"))
+        }
+    }
+
+    @Test
     fun recompositionErrorsKeepTheNormalComposePath() = runBlocking {
         val binding = ScriptedBinding(uniqueExecutions = true)
         binding.recompositionResponse = JSONObject().put("error", "invalid_request")
@@ -666,7 +684,7 @@ class SharedPipelineHostTest {
 
         assertEquals(original, result.normalizedDdl)
         assertEquals(44L, result.compositionSeed)
-        assertEquals("unavailable", result.recomposition!!.unchangedReason)
+        assertEquals("invalid_request", result.recomposition!!.unchangedReason)
         assertEquals("completed", result.pipelineView!!.phaseTag)
     }
 

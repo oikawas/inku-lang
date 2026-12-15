@@ -189,6 +189,61 @@ import XCTest
         XCTAssertNil(fixture.app.phoneDrawFailure)
     }
 
+    func testDirectCompletionSendGate() async throws {
+        let fixture = try ReauthFixture(existing: true, failure: .completion)
+        defer { fixture.remove() }
+        await fixture.app.initialize()
+        let block = OfflineTransport()
+        let routed = PersonalPlanRoutingTransport(ordinary: block, runtime: fixture.runtime)
+        let host = PipelineHost(database: try fixture.app.auxiliaryDatabase(), transport: routed, credentials: NoDirectKey())
+        let base = try Bootstrap().request(inputMode: "ddl", source: "scatter ten small orange circles randomly at the bottom right.",
+            description: "", language: "en", catalogID: "default", canvasID: "square", seed: "42", wild: false,
+            settings: await fixture.app.nextGenerationSettings(), derivationKind: "new")
+        let keyed = ProviderSettings(id: "check", baseURL: URL(string: "https://example.invalid/v1")!,
+                                     models: [ProviderModelSettings(id: "m")])
+        var invalid = ProviderSettings.personalPlan
+        invalid.requiresAPIKey = true
+        let cases: [(String, [ProviderSettings], String)] = [
+            ("", [.personalPlan], "provider_selection_required"),
+            ("check:m", [keyed], "api_key_missing"),
+            ("chatgpt:hidden", [.personalPlan], "chatgpt_unpublished"),
+            ("chatgpt:offered", [], "chatgpt_provider_selection_required"),
+            ("chatgpt:offered", [invalid], "chatgpt_provider_settings_invalid")
+        ]
+        for (reference, providers, expected) in cases {
+            var request = base
+            request.models = ModelSelection(stage1Model: reference, stage2Model: reference)
+            request.providers = providers
+            let pinned = try await fixture.app.pinPersonalPlanRequests([request])[0]
+            do {
+                _ = try await host.generate(pinned) { progress in
+                    if case .providerAttempt = progress { XCTFail("Claim before validation: " + expected) }
+                }
+                XCTFail("Expected " + expected)
+            } catch let error as HostError {
+                XCTAssertEqual(error.code, expected)
+                XCTAssertTrue(error.savedBeforeCompletion)
+            }
+        }
+        let attempts = await block.actions, http = await fixture.http.drawingCalls, unexpected = await fixture.http.otherCalls
+        XCTAssertEqual(attempts, 0)
+        XCTAssertEqual(http, 0)
+        XCTAssertEqual(unexpected, 0)
+        var request = base
+        request.models = ModelSelection(stage1Model: "chatgpt:offered", stage2Model: "chatgpt:offered")
+        request.providers = [.personalPlan]
+        let pinned = try await fixture.app.pinPersonalPlanRequests([request])[0]
+        XCTAssertEqual(pinned.chatGPTSession?.profileID, fixture.profileID)
+        XCTAssertEqual(pinned.chatGPTSession?.generation, 1)
+        let result = try await host.generate(pinned)
+        XCTAssertEqual(result.providerMetrics.first?.action, "complete_visible_ddl_holes")
+        XCTAssertEqual(result.providerMetrics.first?.outcome, .completed)
+        XCTAssertNotNil(result.patchProposalJSON)
+        let calls = await fixture.http.drawingCalls
+        XCTAssertEqual(calls, 1)
+        await fixture.app.shutdownPersonalPlan()
+    }
+
     func testPhoneDrawPinsChatGPTSessionBeforeRunning() async throws {
         let fixture = try ReauthFixture(existing: true, failure: .none)
         defer { fixture.remove() }
@@ -357,8 +412,12 @@ private func captureDigest(_ body: Data) -> ExactJSON {
              "sha256": .string(SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined())])
 }
 
+private struct NoDirectKey: CredentialStore {
+    func key(for credentialID: String) async throws -> String? { nil }
+}
+
 private actor ReauthHTTP: ChatGPTHTTPClient {
-    enum Failure { case none, login, catalog, recoveredDraw, reportedDrawFailure, observedDraw }
+    enum Failure { case none, login, catalog, recoveredDraw, reportedDrawFailure, observedDraw, completion }
     let failure: Failure
     let key: P256.Signing.PrivateKey
     var nonce = ""
@@ -393,6 +452,24 @@ private actor ReauthHTTP: ChatGPTHTTPClient {
             modelCalls += 1
             if failure == .catalog { throw HostError("chatgpt_transport_unavailable") }
             return .init(status: 200, data: Data(#"{"models":[{"visibility":"list","slug":"offered","display_name":"Offered"}]}"#.utf8))
+        case "/v1/responses" where failure == .completion:
+            drawingCalls += 1
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer access")
+            let body = try ExactJSON(data: XCTUnwrap(request.httpBody))
+            XCTAssertEqual(body["model"].string, "offered")
+            let content = try XCTUnwrap(body["input"].array?.last?["content"])
+            let message = try XCTUnwrap(content.string ?? content.array?.first?["text"].string)
+            let prompt = try ExactJSON(data: Data(message.utf8))
+            let hole = try XCTUnwrap(prompt["selected_holes"].array?.first)
+            let replacement = try hole.requiredString("source").replacingOccurrences(of: " randomly", with: "")
+                .replacingOccurrences(of: "at the bottom right", with: "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)")
+            let patch: ExactJSON = .object(["results": .array([.object(["id": hole["id"], "status": .string("proposed"),
+                "replacement": .string(replacement)])])])
+            let item: ExactJSON = .object(["type": .string("function_call"), "id": .string("fixture"),
+                "namespace": .string("inku"), "name": .string("submit_pipeline_response"), "arguments": .string(patch.text)])
+            let response: ExactJSON = .object(["status": .string("completed"), "output": .array([item])])
+            return .init(status: 200, data: encode([.object(["type": .string("response.output_item.added"), "item": item]),
+                .object(["type": .string("response.completed"), "response": response])]))
         case "/v1/responses" where failure == .recoveredDraw || failure == .reportedDrawFailure || failure == .observedDraw:
             drawingCalls += 1
             if failure == .reportedDrawFailure && drawingCalls == 1 {

@@ -10,6 +10,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Android, changing the layout stops before drawing and explains why when a placement phrase lacks its record or no placement can move. Older works still redraw with a new seed if the layout stays the same. Dimension and coordinate diagnostics are available in Japanese and English.
 
+- On macOS and iOS, you can draw from instructions and use Another composition without selecting a model when no completion is needed. If completion requires a connection, the affected option explains why. If completion is unavailable when drawing from instructions, the app shows the work saved without the parts that need completion and explains how to draw again. The provenance panel shows the canvas name and the same Sketch from life note as the Web app. It omits the note for fine and coarse records.
+
+- macOS and iOS now read fractional coordinates. For works that require a placement record, Another composition explains that the device lacks the record and draws no candidate. Older works with unchanged ranges still redraw with a new composition seed.
+
 - When drawing with a plan, the underdrawing gives the words and numbers for places in the description. Composition chooses the remaining places and writes joints as points or pairs of endpoints. Another composition matches quoted phrases to the placement record and moves only layers placed by composition. It keeps explicit places, layers placed by laws, manual edits and both sides of each joint. If the record is missing or no layer can move, it explains why and stops before drawing.
 
 - macOS and iOS: Listen is available for saved works without developer mode. About Inku shows the version of the app's own sound engine.

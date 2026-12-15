@@ -17,7 +17,9 @@ import XCTest
         let reference = try JSONDecoder().decode(ProductReference.self, from: bytes)
         for language in ["ja", "en"] {
             let copy = try XCTUnwrap(reference.copy[language])
-            for reason in reasons { XCTAssertNotNil(copy.texts["diagnosticReason." + reason], "\(language): \(reason)") }
+            for reason in reasons + ["invalid_exact_decimal", "invalid_numeric_position", "unsupported_numeric_position"] {
+                XCTAssertFalse(copy.texts["diagnosticReason." + reason, default: ""].isEmpty, "\(language): \(reason)")
+            }
         }
     }
 }

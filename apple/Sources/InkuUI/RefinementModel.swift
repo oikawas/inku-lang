@@ -133,6 +133,7 @@ public final class RefinementModel {
             guard let self else { return false }
             defer { self.finishOperation() }
             var replacedCandidates = false
+            var savingSelection = false
             do {
                 try Task.checkCancellation()
                 guard self.runID == run, !self.closed, !app.isBusy else { throw CancellationError() }
@@ -146,15 +147,23 @@ public final class RefinementModel {
                         try Task.checkCancellation()
                         try await app.validateSavedAdjustmentParent(parent)
                         guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
+                        savingSelection = true
                         let saved = try await app.saveComparisonCandidate(executionID: candidate.prepared.executionID, token: token)
+                        savingSelection = false
                         self.recordSaved(candidateID: candidate.id, work: saved)
                     }
                     try Task.checkCancellation()
                     try await app.validateSavedAdjustmentParent(parent)
                     guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
-                    let plans = try await app.makeDrawingAdjustmentPlans(work: parent,
-                        count: count,
-                        wildOverride: selectedWild, modelReference: selectedModel, recomposeMode: selectedMode)
+                    let plans: [DrawingAdjustmentPlan]
+                    do {
+                        plans = try await app.makeDrawingAdjustmentPlans(work: parent, count: count,
+                            wildOverride: selectedWild, modelReference: selectedModel, recomposeMode: selectedMode)
+                    } catch let refusal as Recomposition.DrawingStopped {
+                        self.errorText = refusal.message
+                        self.status = ""
+                        return
+                    }
                     try Task.checkCancellation()
                     try await app.validateSavedAdjustmentParent(parent)
                     guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
@@ -183,17 +192,19 @@ public final class RefinementModel {
                             try Task.checkCancellation()
                             guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
                             self.slots[index].state = .failed
-                            self.slots[index].error = error.localizedDescription
+                            let label = app.display.localizedFormat("候補 %ld", index + 1)
+                            self.slots[index].error = label + app.display.label("：", ": ") + app.failureMessage(error)
                         }
                     }
                 }
                 try Task.checkCancellation()
                 guard self.runID == run, !self.closed else { throw CancellationError() }
+                if succeeded && !replacedCandidates { return false }
                 if succeeded && !self.candidates.isEmpty { self.status = "候補を選んで採用してください。" }
                 else {
                     if !succeeded && replacedCandidates { self.candidates = []; self.previewID = nil }
-                    self.status = replacedCandidates ? "候補を用意できませんでした。" : "候補を保存できませんでした。未保存の候補を確認してください。"
-                    self.errorText = app.errorText ?? self.status
+                    self.status = savingSelection ? "候補を保存できませんでした。未保存の候補を確認してください。" : "候補を用意できませんでした。"
+                    self.errorText = app.errorText
                 }
                 return succeeded
             } catch is CancellationError {

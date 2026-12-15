@@ -15,6 +15,7 @@ import InkuUI
     let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
                                     models: [ProviderModelSettings(id: "m")])
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
+    try await app.selectSharedDrawingModel("check:m")
     let source = "scatter ten small orange circles randomly at the bottom right."
     let previous = app.patchReview
     let savedImmediately = await app.drawNewDDL(source)
@@ -67,6 +68,7 @@ import InkuUI
     let unresolved = AppModel(databaseURL: folder.appendingPathComponent("unresolved/works.sqlite"), transport: unresolvedProvider)
     await unresolved.initialize()
     try await unresolved.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
+    try await unresolved.selectSharedDrawingModel("check:m")
     _ = await unresolved.drawNewDDL(source)
     guard unresolved.selectedWork != nil, !unresolved.completionIssues.isEmpty,
           unresolved.completionIssues.contains(where: { $0.reason == "unsupported" && !$0.source.isEmpty }),

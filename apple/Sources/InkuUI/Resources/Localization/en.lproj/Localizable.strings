@@ -1108,6 +1108,15 @@
 "作者が指定した範囲を保つため、構図を動かせない。" = "The ranges the author specified keep the composition in place.";
 "今と違う構図が見つからない。" = "No other composition was found.";
 "偶然が今と同じ構図の範囲を選んだ。" = "Chance chose the same composition ranges.";
+"置きの控えがないため、配置を変えられない。" = "The placement record is missing. The layout cannot be changed.";
+"選び直せる置きがない。" = "No placement can be changed.";
+"法則が置いた層と、記述が場所を言った層だけなので、動かせる層が無い。" = "Every layer was placed by the laws or at a place the description states, so no layer can move.";
+"構図を選ぶ機能を利用できない。" = "The composition tool is unavailable.";
+"構図を選ぶための指定に誤りがある。" = "The composition request is invalid.";
+"選んだ構図に矛盾がある。" = "The chosen composition is inconsistent.";
+"構図を選ぶ途中で内部エラーが起きた。" = "An internal error occurred while choosing the composition.";
+"構図を選んだ結果を読み取れない。" = "The composition result could not be read.";
+"別の構図を選ぶ処理に失敗した。" = "The attempt to choose another composition failed.";
 "組み合わせが多すぎて別の構図を探せない。" = "There are too many combinations to find another composition.";
 "変更後の指示書を確かめられないため、構図を動かせない。" = "The changed instructions could not be checked, so the composition cannot move.";
 "別の構図を使えないため、構図の範囲を保つ。" = "Another composition is unavailable, so the composition ranges are kept.";

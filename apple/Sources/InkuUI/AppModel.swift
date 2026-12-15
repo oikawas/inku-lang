@@ -1028,6 +1028,22 @@ public final class AppModel {
             if request.captureProviderIO == true, !developerModeEnabled {
                 throw HostError("developer_provider_observations_not_available")
             }
+            // Direct DDL needs no model to compile. Keep a stable account if one is available,
+            // but only a real send effect requires a usable route (including for layout options).
+            if request.authoring.isDirect {
+                if request.retainedDocument == nil {
+                    if let session = request.chatGPTSession {
+                        guard freshPin == nil || freshPin == session else { throw HostError("chatgpt_session_pin_conflict") }
+                        freshPin = session
+                    } else if PersonalPlanRoutingTransport.isPersonal(request.models.stage1Model, providers: request.providers)
+                                || PersonalPlanRoutingTransport.isPersonal(request.models.stage2Model, providers: request.providers) {
+                        if freshPin == nil { freshPin = try? await personalRuntime.pin() }
+                        request.chatGPTSession = freshPin
+                    }
+                }
+                pinned.append(request)
+                continue
+            }
             let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers, models: request.models, stage: "stage1")
             let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers, models: request.models, stage: "stage2")
             let usesPersonal = stage1 != nil || stage2 != nil
@@ -1037,12 +1053,8 @@ public final class AppModel {
                 guard freshPin == nil || freshPin == session else { throw HostError("chatgpt_session_pin_conflict") }
                 freshPin = session
             }
-            else if !request.authoring.isDirect {
+            else {
                 if freshPin == nil { freshPin = try await personalRuntime.pin() }
-                request.chatGPTSession = freshPin
-            } else {
-                // Local DDL compilation does not require an account. An explicit later hole action can bind one.
-                if freshPin == nil { freshPin = try? await personalRuntime.pin() }
                 request.chatGPTSession = freshPin
             }
             pinned.append(request)
@@ -1053,13 +1065,13 @@ public final class AppModel {
         if request.captureProviderIO == true, !developerModeEnabled {
             throw HostError("developer_provider_observations_not_available")
         }
-        guard request.retainedDocument == nil else { return }
+        guard request.retainedDocument == nil, !request.authoring.isDirect else { return }
         let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers, models: request.models, stage: "stage1")
         let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers, models: request.models, stage: "stage2")
         let usesPersonal = stage1 != nil || stage2 != nil
         guard usesPersonal else { return }
         if let session = request.chatGPTSession { try await personalPlanRuntime().validate(session) }
-        else if !request.authoring.isDirect { throw HostError("chatgpt_session_pin_required") }
+        else { throw HostError("chatgpt_session_pin_required") }
     }
 
     public func clearPreview() async {
@@ -1142,9 +1154,9 @@ public final class AppModel {
         guard let host, let parentNodeID = work.lineageNodeID else { throw HostError("lineage_parent_unavailable") }
         let result = try await host.compositionPlace(work: work, chunk: chunk, at: at)
         let context = try await savedConfiguration(workID: work.id)
-        var request = try await makeRefinementRequest(work: work, kind: "layout_change")
-        request.authoring = .directDDL(try result.requiredString("ddl"))
-        request.retainedDocument = nil; request.retainedAuthority = nil
+        // Manual placement already chose the source. It does not ask for another composition.
+        var request = try await makeRefinementRequest(work: work, kind: "layout_change",
+                                                     placedDDL: result.requiredString("ddl"))
         request.noProviderEffects = true
         request.derivationMetadata = nil
         let parentConfig = try ExactJSON(data: context.configuration)
@@ -1596,7 +1608,6 @@ public final class AppModel {
         let description = source.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace)
         var models = drawing.models
         models.stage2Model = modelReference ?? drawing.models.stage2Model
-        if let modelReference { try validateAdjustmentModel(modelReference, providers: drawing.providers) }
         var usedSeeds = Set([source.compositionSeed].compactMap { $0 }.compactMap(UInt64.init))
         guard let bootstrap, let canvas = baseOptions["canvas_aspect_id"].string,
               let renderSeed = baseOptions["render_seed"].string ?? baseOptions["render_seed"].number else {
@@ -1605,7 +1616,6 @@ public final class AppModel {
         var requests: [GenerationRequest] = []
         var recompositions: [Recomposition?] = []
         for _ in 0..<count {
-            var recomposition: Recomposition?
             var seed: UInt64
             repeat { seed = UInt64.random(in: 0...((UInt64(1) << 53) - 1)) } while usedSeeds.contains(seed)
             usedSeeds.insert(seed)
@@ -1618,12 +1628,12 @@ public final class AppModel {
                 parentColorMap: source.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
             let configuration = try ExactJSON(data: request.configuration)
             // Server compose: the numeric ranges are chosen again with this option's exact configuration.
-            recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode, seed: String(seed),
-                                                 lawsRecords: saved.lawsRecords)
+            let recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode,
+                                                     seed: String(seed), lawsRecords: saved.lawsRecords)
+            let chosen = try recomposition.sourceForDrawing(display: display)
             let metadata = try SavedVariants.refinementMetadata(["kind": .string("layout_change"),
                 "composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
             // A recomposed option is a new direct DDL from the saved work; unchanged ranges keep its document.
-            let chosen = recomposition?.source
             let retains = chosen == nil
             request.authoring = .directDDL(chosen ?? ddl); request.models = models; request.saveHistory = false
             request.retainedDocument = retains ? document : nil; request.retainedAuthority = retains ? saved.authorityJSON : nil
@@ -1696,17 +1706,12 @@ public final class AppModel {
         return work
     }
 
-    private func validateAdjustmentModel(_ reference: String, providers: [ProviderSettings]) throws {
-        let target = try ProviderModelReference.target(reference, providers: providers, models: settings.models, stage: "stage2",
-            effect: "choose_colors", keys: routingFacts.keys, signIn: routingFacts.signIn)
-        guard target["available"] as? Bool == true else { throw HostError(target["reason"] as? String ?? "provider_selection_required") }
-    }
-
     public func makeRefinementRequest(work: SavedWork, kind: String,
                                       modelReference: String? = nil, catalogIDOverride: String? = nil,
                                       wildOverride: Bool? = nil, compositionForm: String? = nil,
                                       compositionMainLaw: String? = nil, compositionThesis: String? = nil,
-                                      thesisSource: String? = nil, thesisPromptDigest: String? = nil) async throws -> GenerationRequest {
+                                      thesisSource: String? = nil, thesisPromptDigest: String? = nil,
+                                      placedDDL: String? = nil) async throws -> GenerationRequest {
         guard let bootstrap else { throw HostError("installation_unavailable") }
         guard ["layout_change", "catalog_change", "model_comparison", CompositionForm.derivationKind].contains(kind) else {
             throw HostError("unknown_refinement_kind")
@@ -1766,10 +1771,14 @@ public final class AppModel {
         let nextConfig = try ExactJSON(data: request.configuration)
         // Web composeLayoutGeneration: the AI process chooses the ranges again by principle.
         var recomposed: String?
-        if kind == "layout_change", !reading, let ddl = work.ddl {
-            let recomposition = Recomposition.choose(configuration: nextConfig, source: ddl, mode: .principled, seed: fresh,
-                                                     lawsRecords: saved.lawsRecords)
-            recomposed = recomposition.source
+        if kind == "layout_change", !reading {
+            if let placedDDL {
+                recomposed = placedDDL
+            } else if let ddl = work.ddl {
+                let result = Recomposition.choose(configuration: nextConfig, source: ddl, mode: .principled, seed: fresh,
+                                                  lawsRecords: saved.lawsRecords)
+                recomposed = try result.sourceForDrawing(display: display)
+            }
             if let chosen = recomposed { request.authoring = .directDDL(chosen) }
         }
         if let modelReference {
@@ -2145,7 +2154,7 @@ public final class AppModel {
             try await self.validatePinnedRequest(request)
             // The transport reports attempt diagnostics before core decides whether the run can continue.
             let phoneOutcome = Mutex<(diagnostic: String?, connection: Bool, savedAt: ContinuousClock.Instant?)>((nil, false, nil))
-            let view = try await host.generate(request, image: image, onStarted: onExecutionStarted, phoneProcess: wait != nil) { [weak self] progress in
+            let progressHandler: PipelineProgressHandler = { [weak self] progress in
                 let instant = ContinuousClock.now
                 if phoneHome {
                     switch progress {
@@ -2158,6 +2167,19 @@ public final class AppModel {
                     self?.receivePhoneDrawing(progress, wait: wait, at: instant)
                     self?.receive(progress, token: token, models: request.models, presentProviderDiagnostic: !phoneHome)
                 }
+            }
+            let view: PipelineView
+            do {
+                view = try await host.generate(request, image: image, onStarted: onExecutionStarted,
+                                               phoneProcess: wait != nil, progress: progressHandler)
+            } catch let failure as HostError {
+                if let id = failure.workIDBeforeCompletion, let work = try await self.database?.work(id: id) {
+                    await self.notifySavedWork(work)
+                    try Task.checkCancellation()
+                    try await self.reloadWorks()
+                    try await self.showCommittedWork(work, host: host, background: background, detach: true)
+                }
+                throw failure
             }
             if phoneHome {
                 let outcome = phoneOutcome.withLock { $0 }
@@ -2193,18 +2215,7 @@ public final class AppModel {
             else if !background { self.finishProviderStage(view); self.status = self.statusText(for: view) }
             try await self.reloadWorks()
             if let id = view.savedWorkID, let work = try await self.database?.work(id: id) {
-                if !background && self.runFollowed {
-                    let context = try await host.savedAuthoringContext(workID: id)
-                    if self.runFollowed {
-                        self.displayWork(work)
-                        self.selectedContext = context
-                        if request.retainedDocument != nil {
-                            // Retained compilation stores a completed candidate, not an editable core execution.
-                            self.currentExecutionID = nil
-                            self.currentView = nil
-                        }
-                    }
-                }
+                try await self.showCommittedWork(work, host: host, background: background, detach: request.retainedDocument != nil)
                 result = work
             } else if !request.saveHistory, let work = view.candidateWork {
                 if !background && self.runFollowed {
@@ -2216,6 +2227,16 @@ public final class AppModel {
             }
         }
         return result
+    }
+
+    private func showCommittedWork(_ work: SavedWork, host: PipelineHost, background: Bool, detach: Bool) async throws {
+        guard !background, runFollowed else { return }
+        let context = try await host.savedAuthoringContext(workID: work.id)
+        guard runFollowed, !Task.isCancelled else { return }
+        // A retained compilation or a cancelled completion has no editable execution.
+        if detach { currentExecutionID = nil; currentView = nil }
+        displayWork(work)
+        selectedContext = context
     }
 
     func savedAutomationWork(executionID: String) async throws -> SavedWork? {
@@ -3148,6 +3169,32 @@ public final class AppModel {
                                   "The database check found damage. Consider restoring from a backup in Settings.")
     }
     public func failureMessage(_ error: Error) -> String {
+        if let failure = error as? HostError {
+            let reason: String?
+            switch failure.code {
+            case "model_not_offered", "drawing_model_not_available":
+                reason = display.webCopy("drawingModelUnavailable", "選択した描画モデルは利用できません。使えるモデルを選んでください。")
+            case "api_key_missing":
+                reason = display.webCopy("drawingKeyMissingAdmin", "描画モデルの接続先にAPIキーがありません。設定の「モデル設定」でAPIキーを入力すると描けます。")
+            case "saved_authoring_context_unavailable":
+                reason = display.localized(SavedWorkActionState.missingSavedConditionsReason)
+            default:
+                reason = DrawingFailureMessage.hostReason(failure.code, language: display.preferences.language)
+            }
+            if failure.savedBeforeCompletion {
+                let saved = display.label("補完が必要な部分は描かずに保存しました。", "The work was saved without the parts that need completion.")
+                if ["chatgpt_not_connected", "chatgpt_provider_selection_required", "chatgpt_session_pin_required"].contains(failure.code) {
+                    return saved + display.label("ChatGPT にサインインしてモデルを選び、もう一度描いてください。",
+                                                 " Sign in with ChatGPT, select a model and draw again.")
+                }
+                let english = display.preferences.language == "en"
+                let stop = english ? "." : "。"
+                let explanation = reason.map { $0.hasSuffix(stop) ? $0 : $0 + stop }
+                return [saved, explanation, display.label("もう一度描いてください。", "Draw again.")].compactMap { $0 }
+                    .joined(separator: english ? " " : "")
+            }
+            if let reason { return reason }
+        }
         if (error as? PersistenceError) == .backupTooOld {
             return display.label("この backup は古すぎるため戻せません。", "This backup is too old to restore.")
         }

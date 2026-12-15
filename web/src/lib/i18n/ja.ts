@@ -186,7 +186,7 @@ export const ja: LangPack = {
 	placementRejected: '置き手が使える位置を一つも返さなかったため、子の作品を作りませんでした。',
 	placementFailed: '置きを更新できませんでした。',
 	placementLlm: 'LLM を呼びます',
-	placementHint: (n) => `描くと、言葉を直した句と未配置の句（計 ${n} 件）を LLM が置きます。`,
+	placementHint: (n) => `描くと、言葉を直した句とまだ置いていない句（計 ${n} 件）を LLM が置きます。`,
 	ddlCompletionTag: '補完',
 	ddlCompletionNumbersTag: '言葉から離れた',
 	ddlCompletionWordsTag: '言葉を直した',

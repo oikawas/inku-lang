@@ -2669,11 +2669,9 @@ mod tests {
     }
 
     #[test]
-    fn rectangular_object_transforms_draw_and_report_body_omissions_at_parent() {
+    fn rectangular_object_transforms_keep_members_outside_the_box() {
         for aspect in [[1, 2], [2, 1]] {
-            for (rotation, translation, fails) in
-                [(30.0, 0.0, false), (0.0, 0.05, false), (0.0, 2.0, true)]
-            {
+            for (rotation, translation) in [(30.0, 0.0), (0.0, 0.05), (0.0, 2.0)] {
                 let body: Score = serde_json::from_value(serde_json::json!({"version":"0.22.0","instructions":[
                     {"primitive":"line","from":[0.3,0.5],"to":[0.7,0.5],"color":"red"}
                 ],"transform_groups":[{"start":0,"end":1,"rotation_degrees":rotation,"translate_x":translation,"fixed_position_indices":[0]}]})).unwrap();
@@ -2709,12 +2707,8 @@ mod tests {
                     .as_ref()
                     .map(|s| s.diagnostics.as_slice())
                     .unwrap_or(&[]);
-                if fails {
-                    assert!(diagnostics.iter().any(|d| d.instruction_index == 1 && d.anchor_index.is_none() && d.reason == inku_score::ScoreExecutionReason::NumericTransformGroupPositionConflict), "{diagnostics:?}");
-                } else {
-                    assert!(diagnostics.is_empty(), "{diagnostics:?}");
-                    assert!(output.svg.matches("<path").count() >= 2, "{}", output.svg);
-                }
+                assert!(diagnostics.is_empty(), "{diagnostics:?}");
+                assert!(output.svg.matches("<path").count() >= 2, "{}", output.svg);
             }
         }
     }

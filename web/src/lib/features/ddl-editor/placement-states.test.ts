@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ja } from '../../i18n/ja.ts';
 import { en } from '../../i18n/en.ts';
-import { placementStateBody, tagAction, placementLabels, type Placement } from './placement-states.ts';
+import { placementCheck, placementStateBody, tagAction, placementLabels, type Placement } from './placement-states.ts';
 test('each active tag offers one operation and information tags offer none', () => {
 	const rows = ['placed', 'unrecorded', 'words_changed', 'numbers_changed', 'unplaced'].map(
 		(state) => ({ state, quoted: true, flags: [] }) as unknown as Placement
@@ -39,4 +39,15 @@ test('new instructions request core spans with source alone, even after editing 
 	for (const work of [{ history_id: 'saved' }, { execution_id: 'current' }]) {
 		assert.deepEqual(placementStateBody(source, work, 'signed'), { ...work, source, placement_draft: 'signed' });
 	}
+});
+
+test('a failed placement check can be retried without editing the instructions', async () => {
+	let calls = 0;
+	const ensure = placementCheck(async () => ++calls > 1);
+	const first = ensure();
+	assert.equal(ensure(), first);
+	assert.equal(await first, false);
+	assert.equal(await ensure(), true);
+	assert.equal(await ensure(), true);
+	assert.equal(calls, 2);
 });

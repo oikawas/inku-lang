@@ -55,3 +55,10 @@ test('the dialog draw handler passes complete numeric source and blocks invalid/
 	assert.match(dialog, /onRanges=\{\(status\) => \(rangeStatus = status\)\}/);
 	assert.match(dialog, /event\.isComposing \|\| event\.defaultPrevented/);
 });
+
+test('a rotation handle alone enables the canvas overlay but no phrase actions', () => {
+	const menu = read('../../components/WorkActionMenu.svelte');
+	const canvas = read('../canvas/CanvasArtworkWorkspace.svelte');
+	assert.ok(menu.includes('{#if placements?.offer && placements.rows.some(p=>p.quoted)}'));
+	assert.ok(canvas.includes("placements.rows.some(p=>p.quoted || p.overlay?.shape === 'turn')"));
+});

@@ -4,7 +4,7 @@
 	import { PipelineApi, PipelineApiError, type PipelineView } from '$lib/features/pipeline/api';
 	import { PipelineController } from '$lib/features/pipeline/controller';
 	import { describeDrawingApiErrorDetail } from '$lib/apiError';
-	import {type PlacementAction, placementRequest, placementStateBody} from '$lib/features/ddl-editor/placement-states';
+	import {type PlacementAction, placementRequest, placementStateBody, placementCheck} from '$lib/features/ddl-editor/placement-states';
     import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
@@ -112,7 +112,6 @@
 			return;
 		}
 		const controller = new AbortController();
-		let request: Promise<boolean> | undefined;
 		const check = async () => {
 			try {
 				const result = await placementRequest(
@@ -136,9 +135,12 @@
 			}
 			return false;
 		};
-		const ensure = () => request ??= check();
-		checkNow = ensure;
+		const ensure = placementCheck(check);
 		const timer = setTimeout(ensure, 140);
+		checkNow = () => {
+			clearTimeout(timer);
+			return ensure();
+		};
 		return () => {
 			checkNow = undefined;
 			clearTimeout(timer);

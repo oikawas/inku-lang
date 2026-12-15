@@ -309,7 +309,7 @@ A work whose instructions (DDL) were edited follows its DDL, not its description
 
 ### Check placement phrases
 
-A dotted underline marks position words. Click the words to expand their numbers. When you draw, the model places only phrases marked **Words edited** or **not placed yet**. The count appears below the editor. In **New instructions**, quoted words also appear without vocabulary highlighting, numbers are folded, and the count appears when there are phrases to place. Before drawing, show “Uses an LLM” and the count when placement needs the model.
+A dotted underline marks position words. Click the words to expand their numbers. When you draw, the model places only phrases marked **Words edited** or **not placed yet**. Before you draw, “Uses an LLM” and the phrase count appear below the editor. In **New instructions**, quoted words also appear without vocabulary highlighting, numbers are folded, and the count appears when there are phrases to place.
 
 Turn on **Show placements** to see crosses for points, frames for ranges and lines for two endpoints. Drag a mark to change the numbers. If a numeric rotation describes a single object with a definite center, a short line extends from that center. Drag the handle at its tip to change only the angle. For **moved from the words**, a dashed mark shows the recorded position and a solid mark shows the current one. Draw from the instructions to update the picture.
 

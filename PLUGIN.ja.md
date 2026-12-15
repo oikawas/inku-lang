@@ -476,7 +476,7 @@ PY
 検査は形と定義の正しさを見ますが、見た目の良し悪しは見ません。以下の決まりは、作例（[docs/plugins](docs/plugins/README.ja.md)）を共有 core で作りながら確認したものです。
 
 - **描いて確かめる**: 見た目は実際に描かないと分かりません。`inku-cli plugin preview FILE` は導入せずに各語の例文を複数 seed で描き、SVG と比較用 `index.html` を出力します（[CLI リファレンス](manual/ja/cli-reference.md)）。Web では `inku.ddl-export.v2` として「指示書を新規作成」の「読み込む」から 1 作品として描けます。管理者や macOS 利用者は「プラグインを追加」の検査画面で例文の絵を見てから「キャンセル」で閉じることもできます。
-- **画面（箱）に収める**: `transform` の前に画面（物では箱）から出る図形は、その図形だけが `geometry_extent_out_of_bounds` で外れます。最も外の `transform` の後に一つでもはみ出す図形があると、そのまとまり全体が描かれません（`numeric_transform_group_position_conflict`）。すべての `vary` 候補で収まる大きさにします。
+- **錨の位置を確かめる。** 数字の点に置いた形は、画面（物では箱）からはみ出しても、変形の前後ともそれだけでは省かれません。最も外の `transform` の後に数字で固定した錨の点が画面や箱の外に出ると、まとまり全体が描かれません（`numeric_transform_group_position_conflict`）。各 `vary` 候補で錨の位置を確かめます。
 - **丸めに気をつける**: 寸法は `exact_decimal` の値そのままで、半円の矢高が丸めで弦の半分を超えると描けません（`geometry_dimension_mismatch`）。弦は `0.002` の倍数にするなど、2 で割り切れる値にします。
 - **条件分岐の代わりに `cycle` 表**: 回数 `0` の `repeat`（literal `0`、および展開時に `<= 0` となる値）は失敗します。枝や輪ごとの違いは `cycle` の表で書きます。
 - **`cycle` の番号は整数**: `vary` の `range` が選ぶ値は小数なので、`cycle` の `index` には使えません。整数の `choices` を `vary` で選び、その値で表を引きます。
@@ -643,7 +643,7 @@ uv run --no-sync inku-cli plugin --base-url http://127.0.0.1:8100 preview packag
 ### 7.3 ファイル・例文・絵の問題コード
 
 - **ファイル**: `invalid_json`、`package_too_large`、`not_an_object`、`unknown_field`、`wrong_schema`、`rewrite_as_v2`（v1 を v2 へ書き直して再投入する意）、`definition_requires_v2`、`invalid_identifier`、`invalid_semantic_version`、`not_a_string`、`not_a_list_of_strings`、`text_too_long`、`no_words`、`too_many_words`、`namespace_differs_from_package`、`id_differs_from_directory`、`invalid_package_id`、`bundled_package_id`、`no_note`、`example_without_name`、`package_exists`（既存 ID に対し `replace: false` で追加したとき）。
-- **例文描画**: `macro_binding_count_out_of_range`、`macro_resolution_missing_lock`、`compiler_diagnostics`、`example_draws_nothing`、`example_not_drawn`。描画の診断が構造化オブジェクトで渡された場合は、その理由の型名（`missing_place_action`、`geometry_extent_out_of_bounds`、`numeric_transform_group_position_conflict`、`geometry_dimension_mismatch`、`fluctuation_amplitude_without_quality`、`budget_exceeded` 等）が `code` となり、残りの欄は詳細 JSON に入ります。
+- **例文描画**: `macro_binding_count_out_of_range`、`macro_resolution_missing_lock`、`compiler_diagnostics`、`example_draws_nothing`、`example_not_drawn`。描画の診断が構造化オブジェクトで渡された場合は、その理由の型名（`missing_place_action`、`numeric_transform_group_position_conflict`、`geometry_dimension_mismatch`、`fluctuation_amplitude_without_quality`、`budget_exceeded` 等）が `code` となり、残りの欄は詳細 JSON に入ります。
 - **絵と zip**: `not_a_png`、`image_too_large`、`preview_needs_zip`、`preview_not_found`、`invalid_preview_path`、`invalid_zip`、`not_base64`（サーバー受け取り時）、`archive_too_large`、`too_many_archive_members`、`archive_without_package_json`、`not_utf8`。
 
 ---

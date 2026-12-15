@@ -2130,22 +2130,6 @@ impl Execution<'_> {
                     return Err(ScoreExecutionReason::NumericTransformGroupPositionConflict);
                 }
             }
-            for &member in &group.fixed_position_indices {
-                for value in &self.sources[member].performed {
-                    if !crate::affine_geometry::bounds(
-                        &value.instruction,
-                        self.request.performance_seed,
-                        value.ordinal,
-                        self.request.canvas,
-                        value.seed_override,
-                        self.sources[member].transform,
-                    )
-                    .is_some_and(|bounds| inside(bounds.min) && inside(bounds.max))
-                    {
-                        return Err(ScoreExecutionReason::NumericTransformGroupPositionConflict);
-                    }
-                }
-            }
         }
         Ok(())
     }

@@ -145,7 +145,7 @@
 				{#if ddlOrigin}<span class="work-action-origin">{t().workActionDdlOrigin}</span>{/if}
 				{#if descriptionLocked}<span class="work-action-origin">{t().descriptionLockedMark}</span>{/if}
 			</div>
-			{#if placements?.offer && placements.rows.some(p=>p.quoted || p.overlay?.shape === 'turn')}
+			{#if placements?.offer && placements.rows.some(p=>p.quoted)}
 				<div class="work-action-group" role="group" aria-label={t().placementAll}>
 					{#if selected && (selected.state==='placed'||selected.state==='unrecorded')}
 						<div class="work-action-group-label">{selected.label}</div>

@@ -37,8 +37,13 @@ class DdlRangesTest {
                 val request = JSONObject().put("source", source).put("config", settings)
                 val states = JSONObject(NativePipelineBridge.placementStates(request.toString().encodeToByteArray()).decodeToString())
                 assertEquals(0, states.getInt("pending"))
-                if (phrase.contains("「") || phrase.contains("orientation")) {
-                    assertEquals(0, states.getJSONArray("placements").length())
+                // DDL 40 exposes the numeric turn handle separately from placer targets.
+                val handles = states.getJSONArray("placements")
+                if (phrase.contains("（）") || phrase.contains("()")) {
+                    assertEquals(phrase, 0, handles.length())
+                } else {
+                    assertEquals(phrase, 1, handles.length())
+                    assertEquals(phrase, "angle", handles.getJSONObject(0).getString("kind"))
                 }
                 assertEquals(source, displayDdlRanges(source, table).text)
             }

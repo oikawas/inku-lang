@@ -26,12 +26,15 @@ struct Input {
 
 impl Input {
     fn document(&self) -> Option<NormalizedDdlDocument> {
+        self.document_for(&self.source)
+    }
+    fn document_for(&self, source: &str) -> Option<NormalizedDdlDocument> {
         if let Some(c) = &self.config {
-            crate::recompose::document(&self.source, c.language, &c.definitions)
+            crate::recompose::document(source, c.language, &c.definitions)
         } else {
             let language =
-                inku_ddl::resolve_instruction_language(&self.source, Some("auto"), "ja").ok()?;
-            NormalizedDdlDocument::new(&self.source, language, vec![]).ok()
+                inku_ddl::resolve_instruction_language(source, Some("auto"), "ja").ok()?;
+            NormalizedDdlDocument::new(source, language, vec![]).ok()
         }
     }
     fn resolve(&self, doc: &NormalizedDdlDocument) -> PlacementRecord {
@@ -723,6 +726,23 @@ fn rewrite(input: Input) -> Option<Value> {
         "bind" => Some(json!({"schema":schema,"placement_record":set.bind(index)?})),
         "move" => {
             let p = set.phrases.get(index)?;
+            let opened = if let Some(source) = input.opened_source.as_deref() {
+                let old_doc = input.document_for(source)?;
+                let old_set = input.resolve(&old_doc);
+                let old = old_set.phrases.get(index)?;
+                if p.kind != "range"
+                    || old.kind != p.kind
+                    || old.quotes != p.quotes
+                    || old_doc.language() != doc.language()
+                    || old_doc.source()[..old.span.start_byte] != doc.source()[..p.span.start_byte]
+                    || old_doc.source()[old.span.end_byte..] != doc.source()[p.span.end_byte..]
+                {
+                    return None;
+                }
+                Some(old_set)
+            } else {
+                None
+            };
             let pivot = if p.kind == "angle" && input.drag.is_some() {
                 Some(Pivot::read(
                     &input,
@@ -756,7 +776,7 @@ fn rewrite(input: Input) -> Option<Value> {
                 out["overlay"] = center.mark(&numbers)?;
             }
             if p.kind != "angle" && set.matches[index].state == "unrecorded" {
-                let mut preview = set.bind(index)?;
+                let mut preview = opened.unwrap_or(set).bind(index)?;
                 preview["placements"].as_array_mut()?.last_mut()?["by"] = json!("drag_origin");
                 out["placement_record"] = preview;
             }
@@ -810,6 +830,36 @@ mod tests {
         ] {
             let view = run(json!({"source":source}), false);
             assert_eq!(view["ranges"][0]["matches_name"], true, "{view}");
+            let typed = source
+                .replace("2/3〜1", "0〜1/3")
+                .replace("2/3 to 1", "0 to 1/3");
+            let edit = |s: &str| {
+                run(
+                    json!({"source":s,"opened_source":source,"index":0,"operation":"move"}),
+                    true,
+                )
+            };
+            for name in [old, "River"] {
+                let result = edit(&typed.replace(old, name));
+                assert_eq!(
+                    result["source"],
+                    typed.replace(old, if name == old { new } else { name })
+                );
+                let reread = run(result, false);
+                assert_eq!(reread["placements"][0]["state"], "numbers_changed");
+                assert_eq!(
+                    reread["placements"][0]["previous"],
+                    view["placements"][0]["overlay"]
+                );
+                assert_eq!(reread["pending"], 0);
+            }
+            assert_eq!(edit(&source.replace(old, new))["source"], source);
+            let outside = source.replace("2/3", "0.6").replace(old, "River");
+            assert_eq!(edit(&outside)["source"], outside);
+            assert_eq!(
+                edit(&format!("{source}\nextra"))["error"],
+                "invalid_request"
+            );
             assert!(view["placements"][0]["fold_from"].is_number());
             let moved = run(
                 json!({"source":source,"index":0,"operation":"move","numbers":["0","1/3","0","1/3"]}),
@@ -845,6 +895,43 @@ mod tests {
             true,
         );
         assert!(result["source"].as_str().unwrap().starts_with("「右下」"));
+    }
+
+    #[test]
+    fn legacy_prefix_and_display_name_have_separate_spans() {
+        for (source, marker, name) in [
+            (
+                "［構図］右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。",
+                "［構図］",
+                "右下",
+            ),
+            (
+                "place one red circle at [composition] the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
+                "[composition] ",
+                "bottom right",
+            ),
+        ] {
+            let view = run(json!({"source":source}), false);
+            let row = &view["ranges"][0];
+            assert_eq!(row["matches_name"], true);
+            for (key, expected) in [("marker_span", marker), ("name_span", name)] {
+                let s = &row[key];
+                let utf16 = source.encode_utf16().collect::<Vec<_>>();
+                assert_eq!(
+                    &source[s["start"].as_u64().unwrap() as usize
+                        ..s["end"].as_u64().unwrap() as usize],
+                    expected
+                );
+                assert_eq!(
+                    String::from_utf16(
+                        &utf16[s["utf16_start"].as_u64().unwrap() as usize
+                            ..s["utf16_end"].as_u64().unwrap() as usize]
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
     }
 
     #[test]

@@ -307,9 +307,7 @@ pub(crate) fn target(
     explicit: Option<&[usize]>,
     remaining: &mut Option<MigrationPlacement>,
 ) -> Option<bool> {
-    if p.quotes.is_none() {
-        return None;
-    }
+    p.quotes?;
     if let Some(indices) = explicit {
         return (indices.is_empty() || indices.contains(&index)).then_some(false);
     }

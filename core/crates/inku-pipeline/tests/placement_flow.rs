@@ -224,6 +224,22 @@ fn begin_migration(
     migration_placement: Option<inku_pipeline::machine::MigrationPlacement>,
 ) -> StepOutput {
     c.reposition = selection;
+    start_direct(
+        c,
+        supports,
+        AuthoringInput::DirectDdl {
+            migration_placement,
+            allow_placement,
+            source: source.into(),
+            completion_ranges: None,
+            placement_record: record,
+            laws_layers: None,
+            laws_basis: None,
+            declare_canvas: false,
+        },
+    )
+}
+fn start_direct(mut c: PipelineConfig, supports: bool, authoring: AuthoringInput) -> StepOutput {
     c.placement_reader = Some("script/model".into());
     let input = envelope(
         None,
@@ -232,16 +248,7 @@ fn begin_migration(
             authoring_nonce: "place-1".into(),
             config: Box::new(c),
             authority: VariationAuthorityState::new_direct_ddl(),
-            authoring: AuthoringInput::DirectDdl {
-                migration_placement,
-                allow_placement,
-                source: source.into(),
-                completion_ranges: None,
-                placement_record: record,
-                laws_layers: None,
-                laws_basis: None,
-                declare_canvas: false,
-            },
+            authoring,
         },
     );
     let initial = run(None, &input).snapshot;
@@ -839,6 +846,48 @@ fn absent_placement_support_draws_paths_in_both_languages() {
     ] {
         let drawn = draw_locally(source, None);
         assert_eq!(drawn.delivery.unwrap().score.unwrap().version, "0.26.0");
+    }
+}
+
+#[test]
+fn completing_an_empty_phrase_keeps_the_legacy_completion_in_both_records() {
+    let first =
+        "place one blue circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
+    let old = json!({"schema":"inku.completion-ranges.v1","ranges":[{
+        "words":"the bottom right","horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":first
+    }]});
+    let s = start_direct(
+        config(),
+        true,
+        AuthoringInput::DirectDdl {
+            migration_placement: None,
+            allow_placement: true,
+            source: format!("{first}\n{SOURCE}"),
+            completion_ranges: Some(serde_json::from_value(old.clone()).unwrap()),
+            placement_record: None,
+            laws_layers: None,
+            laws_basis: None,
+            declare_canvas: false,
+        },
+    )
+    .snapshot;
+    assert_eq!(message(&s)["targets"].as_array().unwrap().len(), 1);
+    let done = commit(&answer(
+        &s,
+        json!({"id":1,"kind":"point","numbers":[0.2,0.3],"refs":[]}),
+    ));
+    let record = done.placement_record.unwrap();
+    let entries = record["placements"].as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(
+        entries
+            .iter()
+            .any(|r| r["by"] == "completion" && r["words"] == "the bottom right")
+    );
+    assert!(entries.iter().any(|r| r["by"] == "placer"));
+    let kept = serde_json::to_value(done.completion_ranges.unwrap()).unwrap();
+    for key in ["words", "horizontal", "vertical"] {
+        assert_eq!(kept["ranges"][0][key], old["ranges"][0][key]);
     }
 }
 

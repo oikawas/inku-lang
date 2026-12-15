@@ -160,6 +160,11 @@ extension InkuDatabase {
                     try db.execute(sql: "UPDATE history SET \"\(column)\" = json_extract(?, '$[0]') WHERE id = ?",
                                    arguments: [String(decoding: json, as: UTF8.self), id])
                 }
+                // A pack already on v5 carries the original one-shot state, including consumption.
+                // Older editions receive their newly derived marker from import_work.
+                if let marker = (history["migration_placement"] ?? result["migration_placement"]) as? [String: Any] {
+                    try SaijikiV5Migration.store(marker, id: id, db: db)
+                }
                 if let context = result["context"] as? [String: Any], let bytes = context["bytes"] as? String {
                     if let definitions = result["definitions"] {
                         let saved = try JSONSerialization.jsonObject(with: Data(bytes.utf8)) as? [String: Any]
@@ -309,6 +314,7 @@ extension InkuDatabase {
                 }
                 try write(data)
             }
+            let hasMigration = try db.tableExists("saijiki_migration")
             func common(_ kind: String, table: String, columns: [String], id: String) throws {
                 guard let row = try Row.fetchOne(db, sql: "SELECT * FROM \(table) WHERE id = ?", arguments: [id]) else { throw WorkPackError.invalid("missing export record") }
                 var object: [String: Any] = [:]
@@ -328,6 +334,10 @@ extension InkuDatabase {
                         object[column] = s
                     case .blob: throw WorkPackError.invalid("unexpected binary field")
                     }
+                }
+                if hasMigration, kind == "history", let marker = try String.fetchOne(db,
+                    sql: "SELECT placement FROM saijiki_migration WHERE work_id = ?", arguments: [id]) {
+                    object["migration_placement"] = try JSONSerialization.jsonObject(with: Data(marker.utf8))
                 }
                 try writeRecord(kind, object)
             }

@@ -60,7 +60,8 @@ struct SavedContextBodiesTests {
         let ackBefore = try #require(try await raw.read { try String.fetchOne($0, sql: "SELECT json_extract(CAST(acknowledgement AS TEXT), '$.performance') FROM effect_acknowledgements WHERE execution_id = 'run'") })
         let expectedACK = try SavedContextBodies.compact(Data(ackBefore.utf8))
         try raw.close()
-        let db = try InkuDatabase(url: url)
+        // Compare the compact bytes before the subsequent vocabulary upgrade rewrites the document.
+        let db = try InkuDatabase(url: url, migrationLimit: 19)
         let reports = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         let reportURL = try #require(reports.first { $0.lastPathComponent.hasPrefix(".inku-migration-report-") && $0.lastPathComponent.hasSuffix("-v14.json") })
         let report = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: reportURL)) as? [String: Any])

@@ -156,7 +156,7 @@ final class SVGGenerationLimitChecks: XCTestCase, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = try InkuDatabase(url: directory.appendingPathComponent("works.sqlite"))
         let refusing = PipelineHost(database: database, svgLimitBytes: { 1 })
-        let failed = try await refusing.generate(fixture(.directDDL("place one red circle at center.")))
+        let failed = try await refusing.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         XCTAssertEqual(failed.phase, "failed")
         XCTAssertNil(failed.svg)
         let projection = try ExactJSON(data: XCTUnwrap(failed.projectionJSON))
@@ -202,7 +202,7 @@ final class SVGGenerationLimitChecks: XCTestCase, @unchecked Sendable {
         // Stop immediately before rendering to retain a real sealed score_ready snapshot.
         let setup = PipelineHost(database: database, svgLimitBytes: { throw HostError("fixture_stop_before_render") })
         do {
-            _ = try await setup.generate(fixture(.directDDL("place one red circle at center.")))
+            _ = try await setup.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
             XCTFail("render unexpectedly started")
         } catch let error as HostError { XCTAssertEqual(error.code, "fixture_stop_before_render") }
         let ids = try await database.listExecutionIDs()

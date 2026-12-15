@@ -182,7 +182,7 @@ import InkuPersistence
         defaults["describe"]?.route = "stages"; defaults["describe"]?.sketch = "off"
         try app.saveDrawDefaults(defaults)
         var request = try app.requestForPhoneDescription("orange circles at the bottom right")
-        request.authoring = .directDDL("scatter ten small orange circles randomly at the bottom right.")
+        request.authoring = .directDDL("scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).")
         let requestSnapshot = request
         let database = try InkuDatabase(url: root.appendingPathComponent("works.sqlite"))
         let host = PipelineHost(database: database, transport: transport)
@@ -279,13 +279,13 @@ private actor PhonePendingCompletionFixture: ProviderTransport {
             let message = try ExactJSON(data: Data(try value["payload"]["prompt"].requiredString("message").utf8))
             guard let hole = message["selected_holes"].array?.first, let id = hole["id"].string, let source = hole["source"].string else { throw HostError("completion_fixture_missing_hole") }
             let replacement = source.replacingOccurrences(of: " randomly", with: "")
-                .replacingOccurrences(of: "at the bottom right", with: "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)")
+
             let response: ExactJSON = .object(["results": .array([.object(["id": .string(id), "status": .string("proposed"), "replacement": .string(replacement)])])])
             return ExactJSON.object(["tag": .string("visible_ddl_hole_patch_generated"), "identity": value["identity"],
                 "response": .string(response.text), "elapsed_ms": .string("1")]).data
         }
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": value["identity"],
-            "response": .string(#"{"normalized_ddl":"scatter ten small orange circles randomly at the bottom right."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."}"#), "elapsed_ms": .string("1")]).data
     }
 }
 
@@ -302,7 +302,7 @@ private actor PhonePendingSketchFixture: ProviderTransport {
                 "response": .string(#"{"sketch":"a wide marsh"}"#), "elapsed_ms": .string("1")]).data
         }
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": value["identity"],
-            "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
     }
 }
 
@@ -320,6 +320,6 @@ private actor PhoneDrawFixture: ProviderTransport {
         await beforeResponse?()
         let value = try ExactJSON(data: action)
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": value["identity"],
-            "response": .string(#"{"normalized_ddl":"place one red circle at center.\nplace one blue circle at left."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5.\nplace one blue circle at horizontal 0.2, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
     }
 }

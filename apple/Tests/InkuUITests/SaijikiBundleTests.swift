@@ -10,7 +10,7 @@ final class SaijikiBundleTests: XCTestCase {
         let generated = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: [String: String]])
         let bootstrap = try Bootstrap()
         let words = bootstrap.saijiki.filter { $0.id != "ji" }.flatMap(\.words)
-        XCTAssertEqual(generated.count, 107)
+        XCTAssertEqual(generated.count, 72)
         let genericSVG = try XCTUnwrap(bootstrap.productReference.saijikiPreviews["katachi:点"]?.svg)
         for (surface, entry) in generated {
             let matches = words.filter { $0.japanese == surface && !$0.referenceOnly }
@@ -50,8 +50,11 @@ final class SaijikiBundleTests: XCTestCase {
         XCTAssertThrowsError(try Bootstrap.relationBundle(in: [:], bundles: bundles)) { error in
             XCTAssertEqual(error as? HostError, HostError("bundled_vocabulary_invalid"))
         }
-        let places = try XCTUnwrap(bootstrap.saijiki.first { $0.id == "basho" })
-        XCTAssertTrue(Set(places.words.map(\.japanese)).isDisjoint(with: ["始点", "終点", "途中"]))
+        XCTAssertEqual(bootstrap.productReference.saijikiPreviews.count, 82)
+        XCTAssertTrue(Set(bootstrap.saijiki.map(\.id)).isDisjoint(with: ["basho", "katamuki", "wariai", "ookisa"]))
+        let placement = try XCTUnwrap(bundles.first { $0.key == "where" })
+        XCTAssertEqual(placement.labelJa, "どう置くか")
+        XCTAssertEqual(placement.labelEn, "How it's placed")
         XCTAssertEqual(bootstrap.saijiki.flatMap(\.words).filter { !$0.referenceOnly && (!$0.id.hasPrefix("aida:") || $0.preview != nil) }.count,
                        bootstrap.productReference.saijikiPreviews.count)
     }
@@ -71,9 +74,8 @@ final class SaijikiBundleTests: XCTestCase {
         XCTAssertEqual(paper.effect(language: "ja"), "地を無地の紙にする。細かな繊維の点がうっすら見える。")
         XCTAssertEqual(paper.effect(language: "en"), "Makes the ground plain paper, with faint specks of fiber.")
         let relations = try XCTUnwrap(bootstrap.saijiki.first { $0.id == "aida" })
-        let along = try XCTUnwrap(relations.words.first { $0.japanese == "沿う" })
-        XCTAssertEqual(along.effect(language: "ja"), "直前の線を参照する関係。")
-        XCTAssertEqual(along.effect(language: "en"), "A relation that refers to the preceding line.")
+        XCTAssertEqual(relations.words.map(\.japanese), ["鏡写し"])
+        XCTAssertEqual(relations.words.first?.english, "mirrored")
 
         let appleRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let asset = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: appleRoot.appendingPathComponent("Sources/InkuUI/Resources/saijiki.json"))) as? [String: Any])
@@ -91,7 +93,7 @@ final class SaijikiBundleTests: XCTestCase {
                 checked += 1
             }
         }
-        XCTAssertEqual(checked, 106)
+        XCTAssertEqual(checked, 81)
         let entries = try XCTUnwrap(asset["relations"] as? [[String: Any]])
         for entry in entries {
             let ja = try XCTUnwrap(entry["surface_ja"] as? String)
@@ -100,6 +102,6 @@ final class SaijikiBundleTests: XCTestCase {
             XCTAssertEqual(word.effect(language: "ja"), description["ja"])
             XCTAssertEqual(word.effect(language: "en"), description["en"])
         }
-        XCTAssertEqual(entries.count, 11)
+        XCTAssertEqual(entries.count, 1)
     }
 }

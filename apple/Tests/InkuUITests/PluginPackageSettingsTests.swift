@@ -24,7 +24,7 @@ import InkuHost
         let start = try XCTUnwrap(spec.range(of: "```json", range: section.upperBound..<spec.endIndex))
         let end = try XCTUnwrap(spec.range(of: "```", range: start.upperBound..<spec.endIndex))
         let definition = try JSONSerialization.jsonObject(with: Data(spec[start.upperBound..<end.lowerBound].utf8))
-        let word: [String: Any] = ["definition": definition, "note_ja": "星を散らす。", "example_ja": "中心に、｛星｝を3個置く。", "example_en": "Place 3 {stars} in the center."]
+        let word: [String: Any] = ["definition": definition, "note_ja": "星を散らす。", "example_ja": "「中心」（横1/3〜2/3、縦1/3〜2/3）に、｛星｝を3個置く。", "example_en": "Place 3 {stars} in \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3)."]
         let file = folder.appendingPathComponent("package.json")
         try JSONSerialization.data(withJSONObject: ["schema": "inku.plugin-package.v2", "namespace": "Sky", "name": "night", "version": "1.0.0", "words": [word]]).write(to: file)
         let app = AppModel(databaseURL: folder.appendingPathComponent("works.sqlite"), transport: NoPackageProvider())
@@ -79,7 +79,7 @@ import InkuHost
         XCTAssertEqual(settings.check?.ok, true)
         await settings.install(model: app)
         XCTAssertTrue(settings.packages.contains { $0.id == "Sky.night" && $0.installed && $0.words.count == 1 })
-        XCTAssertEqual(app.pluginWords.first { $0.id == "Sky.Stars" }?.exampleJapanese, "中心に、｛星｝を3個置く。")
+        XCTAssertEqual(app.pluginWords.first { $0.id == "Sky.Stars" }?.exampleJapanese, "「中心」（横1/3〜2/3、縦1/3〜2/3）に、｛星｝を3個置く。")
         await settings.setEnabled(false, packageID: "Sky.night", model: app)
         XCTAssertFalse(settings.preferences.isEnabled("Sky.night"))
         await settings.delete("Sky.night", model: app)

@@ -81,6 +81,6 @@ private actor BrowseDuringDrawingProvider: ProviderTransport {
             await withCheckedContinuation { continuation = $0 }
         }
         return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": value["identity"],
-            "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
+            "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
     }
 }

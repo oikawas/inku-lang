@@ -67,7 +67,7 @@ import XCTest
         try await app.updateHostSettings(HostSettings(providers: [provider]))
         try await app.selectSharedDrawingModel("check:m")
         app.seedText = "42"
-        let drawn = await app.drawNewDDL("place one red circle at center.")
+        let drawn = await app.drawNewDDL("place one red circle at horizontal 0.5, vertical 0.5.")
         XCTAssertTrue(drawn, app.errorText ?? "")
         let work = try XCTUnwrap(app.selectedWork)
         await app.library.toggleStar(work)

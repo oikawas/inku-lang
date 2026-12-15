@@ -1,5 +1,6 @@
 import Foundation
 import InkuCore
+import InkuHost
 import SwiftUI
 
 #if os(macOS)
@@ -129,6 +130,7 @@ struct AboutInkuView: View {
     }
 
     @ViewBuilder private func layerVersions(_ reference: ProductReference, copy: ProductReferenceCopy) -> some View {
+        versionRow(model.display.label("歳時記", "Saijiki"), value: SaijikiEdition.current.components(separatedBy: ".").last)
         versionRow("DDL Spec. ver.", value: reference.versions["ddlSpec"], hint: copy.text("appInfoHintDdlSpec"))
         versionRow("DDL engine ver.", value: reference.versions["ddlEngine"], hint: copy.text("appInfoHintDdlEngine"))
         // +page.svelte:3490 (0bf463cd6): the Score version the linked core reads and writes.

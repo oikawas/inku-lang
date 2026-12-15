@@ -12,7 +12,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let host = PipelineHost(database: database, transport: ImmediateProvider(), credentials: EmptyCredentials())
         let gate = CancelStartedGate()
-        let request = try fixture(.directDDL("place one red circle at center."))
+        let request = try fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5."))
         let generation = Task { try await host.generate(request, onStarted: { id in await gate.enter(id) }) }
         let id = await gate.waitForStart()
         try await host.cancelAll()
@@ -26,13 +26,13 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let host = PipelineHost(database: database, transport: ImmediateProvider(), credentials: EmptyCredentials())
-        let generated = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let generated = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         let loaded = try await database.loadExecution(id: generated.executionID)
         let current = try XCTUnwrap(loaded)
         var wrapper = try XCTUnwrap(JSONSerialization.jsonObject(with: current.snapshot) as? [String: Any])
         let bytes = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(wrapper["snapshot"] as? String)))
         var core = try ExactJSON(data: bytes)
-        XCTAssertEqual(core["document"]["saijiki"].string, "inku.saijiki.v4")
+        XCTAssertEqual(core["document"]["saijiki"].string, "inku.saijiki.v5")
         let expectedView = try PipelineProjection.read(snapshot: bytes, facts: .object([
             "svg_refusal": .bool(false), "saved_revision": .bool(generated.savedWorkID != nil),
             "provider_failure": .bool(false)
@@ -84,11 +84,11 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let host = PipelineHost(database: database, transport: ImmediateProvider(), credentials: EmptyCredentials())
-        let parent = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let parent = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         let parentID = try XCTUnwrap(parent.savedWorkID)
         let context = try await host.savedAuthoringContext(workID: parentID)
         XCTAssertNotNil(try ExactJSON(data: context.renderOptions)["canvas"].object)
-        var request = try fixture(.directDDL("place one red circle at center."))
+        var request = try fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5."))
         request.parentWorkID = parentID
         request.derivationKind = "ddl_edit"
         let child = try await host.generate(request)
@@ -143,10 +143,10 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let host = PipelineHost(database: db, transport: ImmediateProvider(), credentials: EmptyCredentials())
-        let parent = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let parent = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         let parentID = try XCTUnwrap(parent.savedWorkID)
         let context = try await host.savedAuthoringContext(workID: parentID)
-        var request = try fixture(.directDDL("place one red circle at center."))
+        var request = try fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5."))
         request.parentWorkID = parentID; request.derivationKind = "catalog_change"
         request.retainedDocument = context.document; request.retainedAuthority = context.authorityJSON
         let child = try await host.generate(request)
@@ -253,7 +253,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let transport = ImmediateProvider()
         let host = PipelineHost(database: database, transport: transport, credentials: EmptyCredentials())
-        let generated = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let generated = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         let loadedCurrent = try await database.loadExecution(id: generated.executionID)
         let current = try XCTUnwrap(loadedCurrent)
         var wrapper = try XCTUnwrap(JSONSerialization.jsonObject(with: current.snapshot) as? [String: Any])
@@ -398,7 +398,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let transport = ImageProvider()
         let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
-        let old = try await host.generate(fixture(.directDDL("place one blue circle at center.")))
+        let old = try await host.generate(fixture(.directDDL("place one blue circle at horizontal 0.5, vertical 0.5.")))
         let oldID = try XCTUnwrap(old.savedWorkID)
         let before = try await host.restoreSavedWork(workID: oldID)
         let image = PreparedImageInput(jpeg: Data("fixture".utf8), width: 800, height: 600,
@@ -447,7 +447,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
             XCTAssertFalse(text.contains("data:image"), "image URL persisted in \(key)")
             XCTAssertFalse(text.contains(image.jpeg.base64EncodedString()), "image bytes persisted in \(key)")
         }
-        var childRequest = try fixture(.directDDL("place one blue circle at center."))
+        var childRequest = try fixture(.directDDL("place one blue circle at horizontal 0.5, vertical 0.5."))
         childRequest.parentWorkID = view.savedWorkID
         childRequest.derivationKind = "ddl_edit"
         let child = try await host.generate(childRequest)
@@ -544,12 +544,12 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let transport = ImmediateProvider()
         let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
-        let direct = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let direct = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         XCTAssertEqual(direct.phase, "completed")
         XCTAssertTrue(direct.svg?.contains("<svg") == true)
         let id = try XCTUnwrap(direct.savedWorkID)
         let saved = try await host.restoreSavedWork(workID: id)
-        XCTAssertEqual(saved.ddl, "place one red circle at center.")
+        XCTAssertEqual(saved.ddl, "place one red circle at horizontal 0.5, vertical 0.5.")
         XCTAssertEqual(saved.svg, direct.svg)
         XCTAssertEqual(saved.compositionSeed, "18446744073709551615")
         let reopened = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
@@ -565,7 +565,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(calls, 1)
         // A stale author revision cannot mutate or insert a history row.
         do {
-            _ = try await host.perform(executionID: description.executionID, command: .commitUserDDL(expectedRevision: "0", source: "place one blue circle at center."))
+            _ = try await host.perform(executionID: description.executionID, command: .commitUserDDL(expectedRevision: "0", source: "place one blue circle at horizontal 0.5, vertical 0.5."))
             XCTFail("stale revision accepted")
         } catch let error as HostError { XCTAssertEqual(error.code, "authority_conflict") }
         let after = try await db.list()
@@ -588,7 +588,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let firstPrompts = try ExactJSON(data: XCTUnwrap(before.promptJSON))
         XCTAssertEqual(firstPrompts.array?.count, 1)
         let second = try await host.perform(executionID: first.executionID,
-            command: .commitUserDDL(expectedRevision: first.revision, source: "place one blue circle at center."))
+            command: .commitUserDDL(expectedRevision: first.revision, source: "place one blue circle at horizontal 0.5, vertical 0.5."))
         let secondID = try XCTUnwrap(second.savedWorkID)
         XCTAssertNotEqual(firstID, secondID)
         let newer = try await host.savedWorkPresentation(workID: secondID)
@@ -627,7 +627,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let host = PipelineHost(database: db, transport: ImmediateProvider(), credentials: EmptyCredentials())
-        let generated = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let generated = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         let id = try XCTUnwrap(generated.savedWorkID)
         let original = try await host.restoreSavedWork(workID: id)
         // A fresh host recovers the immutable render options and policies from the durable save ACK.
@@ -654,7 +654,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let url = folder.appendingPathComponent("works.sqlite")
         let db = try InkuDatabase(url: url)
         let host = PipelineHost(database: db, transport: ImmediateProvider(), credentials: EmptyCredentials())
-        let generated = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let generated = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
         let id = try XCTUnwrap(generated.savedWorkID)
         let drawn = try await host.restoreSavedWork(workID: id)
         XCTAssertEqual(drawn.renderPlatform, RenderPlatform.current)
@@ -701,7 +701,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let transport = LegacyApprovalProvider()
         let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
-        let waiting = try await host.generate(fixture(.directDDL("scatter ten small orange circles randomly at the bottom right.")))
+        let waiting = try await host.generate(fixture(.directDDL("scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).")))
         XCTAssertEqual(waiting.phase, "awaiting_patch_approval")
         let proposal = try ExactJSON(data: XCTUnwrap(waiting.patchProposalJSON))
         let digest = try proposal.requiredString("proposal_digest")
@@ -720,7 +720,7 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
             command: .approvePatch(expectedRevision: restored.revision, proposalDigest: digest))
         XCTAssertEqual(approved.phase, "completed")
         let sent = try await reopened.perform(executionID: waiting.executionID,
-            command: .commitUserDDL(expectedRevision: approved.revision, source: "scatter ten small orange circles randomly at the bottom right."))
+            command: .commitUserDDL(expectedRevision: approved.revision, source: "scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."))
         XCTAssertEqual(sent.phase, "awaiting_patch_approval")
         let actions = await transport.actions
         XCTAssertEqual(actions, ["complete_visible_ddl_holes", "complete_visible_ddl_holes"])
@@ -790,7 +790,7 @@ private actor LegacyApprovalProvider: ProviderTransport {
             guard let hole = message["selected_holes"].array?.first, let id = hole["id"].string,
                   let source = hole["source"].string else { throw HostError("completion_fixture_missing_hole") }
             let replacement = source.replacingOccurrences(of: " randomly", with: "")
-                .replacingOccurrences(of: "at the bottom right", with: "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)")
+
             let result: ExactJSON = .object(["results": .array([.object(["id": .string(id), "status": .string("proposed"), "replacement": .string(replacement)])])])
             return ExactJSON.object(["tag": .string("visible_ddl_hole_patch_generated"), "identity": value["identity"],
                 "response": .string(result.text), "elapsed_ms": .string("1")]).data
@@ -903,8 +903,8 @@ private actor ImageProvider: ProviderTransport {
         let tag: String, response: String
         switch effect["tag"].string {
         case "select_image_catalog": tag = "image_catalog_selected"; response = #"{"catalog_id":"default"}"#
-        case "write_image_ddl": tag = "image_ddl_written"; response = #"{"ddl":"place one red circle at center."}"#
-        default: tag = "image_ddl_reviewed"; response = #"{"ddl":"place one red circle at center."}"#
+        case "write_image_ddl": tag = "image_ddl_written"; response = #"{"ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#
+        default: tag = "image_ddl_reviewed"; response = #"{"ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#
         }
         return ExactJSON.object(["tag": .string(tag), "identity": effect["identity"],
             "response": .string(response), "elapsed_ms": .string("1")]).data
@@ -955,7 +955,7 @@ private final class ViewCapture: @unchecked Sendable {
 private func response(_ action: Data) throws -> Data {
     let effect = try ExactJSON(data: action)
     return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": effect["identity"],
-                             "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
+                             "response": .string(#"{"normalized_ddl":"place one red circle at horizontal 0.5, vertical 0.5."}"#), "elapsed_ms": .string("1")]).data
 }
 
 func fixture(_ authoring: GenerationAuthoring) throws -> GenerationRequest {

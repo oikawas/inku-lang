@@ -1,3 +1,11 @@
+## Saijiki v5 and database v20
+
+macOS, iOS and iPadOS use Saijiki v5 (82 words). Previews, highlighting, category labels and icons follow the current vocabulary. Mirroring is the only relation under “How it's placed”.
+
+After verifying a backup, database v20 migrates saved instructions, definitions, locks and refinement contexts through the shared core. Text without a context in an old database is treated as v4. The database records the class, reason and target UTF-8 byte offsets. Retained and skipped text also counts as processed. Failure rolls back the entire migration including its completion marker. Drafts, saved SVG, Score, seeds and execution logs stay unchanged. Older apps cannot open a v20 database.
+
+Work packs carry the words, consumption state and seed-only redraw flag in the history record's `migration_placement`. Children that do not reread the description inherit it. When migration introduces placement phrases, `legacy_redraw` lets Another composition redraw the work with a new seed. The device does not call the placer or consume the record.
+
 ## Developer mode
 
 Press Build seven times in Settings to reveal the developer mode switch. The switch is stored on the device and remains visible while developer mode is enabled. Either the `INKU_DEVELOPER_MODE` environment variable or the switch enables developer mode. The switch cannot be changed while the environment variable enables it. Changes take effect without restarting. The provider capture preference is retained but does not capture while developer mode is off.
@@ -1737,7 +1745,7 @@ Restoring a saved execution is read-only and never automatically repeats an inte
 
 ### Storage, reading, and saved Score replay
 
-Storage semantics follow the [portable persistence contract](../persistence/README.md), [contract.json](../persistence/contract.json), and [logical projection v2](../persistence/reference/logical-projection-v2.sql). Swift has an independent physical schema, currently v19, built from the [bundled v1 SQL](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql) and successive migrations; see also the [schema export](../persistence/reference/swift-schema-v19.json) and [record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift). Its physical schema version is not interchangeable with the portable contract or other hosts' schema versions.
+Storage semantics follow the [portable persistence contract](../persistence/README.md), [contract.json](../persistence/contract.json), and [logical projection v2](../persistence/reference/logical-projection-v2.sql). Swift has an independent physical schema, currently v20, built from the [bundled v1 SQL](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql) and successive migrations; see also the [schema export](../persistence/reference/swift-schema-v20.json) and [record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift). Its physical schema version is not interchangeable with the portable contract or other hosts' schema versions.
 
 `ddl` is the only instruction body used for saving, display, editing, and replay. Optional `ddl_source_origin` records adoption of a legacy body; it is neither a second body nor authoring authority. NULL versus empty strings, unknown states/fallbacks and JSON fields, and original whitespace and line endings are preserved. When `source_text` is NULL, readers can display `input` without changing the stored value. Seeds are decimal TEXT; `at` is Unix epoch milliseconds.
 

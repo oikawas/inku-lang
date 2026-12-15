@@ -200,7 +200,7 @@ import XCTest
         let block = OfflineTransport()
         let routed = PersonalPlanRoutingTransport(ordinary: block, runtime: fixture.runtime)
         let host = PipelineHost(database: try fixture.app.auxiliaryDatabase(), transport: routed, credentials: NoDirectKey())
-        let base = try Bootstrap().request(inputMode: "ddl", source: "scatter ten small orange circles randomly at the bottom right.",
+        let base = try Bootstrap().request(inputMode: "ddl", source: "scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
             description: "", language: "en", catalogID: "default", canvasID: "square", seed: "42", wild: false,
             settings: await fixture.app.nextGenerationSettings(), derivationKind: "new")
         let keyed = ProviderSettings(id: "check", baseURL: URL(string: "https://example.invalid/v1")!,
@@ -466,7 +466,7 @@ private actor ReauthHTTP: ChatGPTHTTPClient {
             let prompt = try ExactJSON(data: Data(message.utf8))
             let hole = try XCTUnwrap(prompt["selected_holes"].array?.first)
             let replacement = try hole.requiredString("source").replacingOccurrences(of: " randomly", with: "")
-                .replacingOccurrences(of: "at the bottom right", with: "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)")
+
             let patch: ExactJSON = .object(["results": .array([.object(["id": hole["id"], "status": .string("proposed"),
                 "replacement": .string(replacement)])])])
             let item: ExactJSON = .object(["type": .string("function_call"), "id": .string("fixture"),
@@ -493,7 +493,7 @@ private actor ReauthHTTP: ChatGPTHTTPClient {
             } else {
                 let item: ExactJSON = .object(["type": .string("function_call"), "id": .string("fixture"),
                     "namespace": .string("inku"), "name": .string("submit_pipeline_response"),
-                    "arguments": .string(#"{"ddl":"place one red circle at center.","figures":[]}"#)])
+                    "arguments": .string(#"{"ddl":"place one red circle at horizontal 0.5, vertical 0.5.","figures":[]}"#)])
                 let body = request.httpBody ?? Data()
                 let containsImage = String(decoding: body, as: UTF8.self).contains("data:image/png;base64,")
                 var response: ExactJSON = .object(["status": .string("completed"), "output": .array([item])])

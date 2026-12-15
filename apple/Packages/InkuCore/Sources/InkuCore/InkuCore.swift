@@ -434,6 +434,14 @@ public enum InkuCore {
         InkuCoreBindings.explainPluginDiagnostics(inputBytes: input)
     }
 
+    public static func migrateSaijikiV1(_ input: Data) -> Data {
+        InkuCoreBindings.migrateSaijikiV1(inputBytes: input)
+    }
+
+    public static func migrateSaijikiV4(_ input: Data) -> Data {
+        InkuCoreBindings.migrateSaijikiV4(inputBytes: input)
+    }
+
     public static func migrateSaijikiV2(_ input: Data) -> Data {
         InkuCoreBindings.migrateSaijikiV2(inputBytes: input)
     }

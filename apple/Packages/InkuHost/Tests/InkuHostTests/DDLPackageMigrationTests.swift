@@ -8,7 +8,7 @@ struct DDLPackageMigrationTests {
         let file: ExactJSON = .object(["schema": .string("inku.ddl-export.v2"), "saijiki": .string("inku.saijiki.v3"),
             "language": .string("ja"), "ddl": .string("中心に、黒のペンの右上がりの上弦の弧を1本引く。"), "plugins": .array([])])
         let result = try DDLPackageImport.parse(file.data)
-        #expect(result.source == "中心に、黒のペンの右上がりの半円の弧を1本引く。")
+        #expect(result.source == "「中心」（横1/3〜2/3、縦1/3〜2/3）に、回転331度の黒のペンの半円の弧を1本引く。")
         #expect(result.approximatedWords.count == 1)
     }
 
@@ -20,7 +20,7 @@ struct DDLPackageMigrationTests {
         let migrated = try DDLPackageImport.parse(file.data)
         #expect(migrated.approximatedDefinitionReferenceCount == 1)
         #expect(migrated.approximatedWords.isEmpty)
-        let unchanged = try DDLPackageImport.parse(Data(#"{"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v4","ddl":"青い線を引く。","plugins":[]}"#.utf8))
+        let unchanged = try DDLPackageImport.parse(Data(#"{"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v5","ddl":"青い線を引く。","plugins":[]}"#.utf8))
         #expect(unchanged.approximatedDefinitionReferenceCount == 0)
     }
 
@@ -33,7 +33,7 @@ struct DDLPackageMigrationTests {
             "language": .string("ja"), "ddl": .string("｛若葉｝。青い小さめの線を引く。"),
             "plugins": .array([.object(["definition": definition, "note": .string("keep")])])])
         let result = try DDLPackageImport.parse(input.data)
-        #expect(result.source.contains("小さな"))
+        #expect(result.source.contains("長さ0.12"))
         #expect(!result.approximatedWords.isEmpty)
         #expect(result.plugins.count == 1)
         #expect(result.plugins[0].note == "keep")
@@ -84,16 +84,16 @@ struct DDLPackageMigrationTests {
         #expect(try output.resolveCatalog(language: "ja")["entries"].array?.count == 1)
     }
 
-    @Test func legacyAndV3PackagesMigrateButPlainTextAndV4DoNot() throws {
+    @Test func legacyAndV3PackagesMigrateButPlainTextAndV5DoNot() throws {
         let old = Data(#"{"schema":"inku.ddl-export.v2","language":"ja","ddl":"青い細筆の線を引く。","plugins":[]}"#.utf8)
         let migrated = try DDLPackageImport.parse(old)
         #expect(migrated.source.contains("ガッシュ"))
         #expect((migrated.migratedEdits ?? 0) > 0)
         let v3 = Data(#"{"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v3","language":"ja","ddl":"青い小さめの線を引く。","plugins":[]}"#.utf8)
         let migratedV3 = try DDLPackageImport.parse(v3)
-        #expect(migratedV3.source.contains("小さな"))
+        #expect(migratedV3.source.contains("長さ0.12"))
         #expect(!migratedV3.approximatedWords.isEmpty)
-        let current = Data(#"{"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v4","language":"ja","ddl":"青い水彩の線を引く。","plugins":[]}"#.utf8)
+        let current = Data(#"{"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v5","language":"ja","ddl":"青い水彩の線を引く。","plugins":[]}"#.utf8)
         let unchanged = try DDLPackageImport.parse(current)
         #expect(unchanged.source == "青い水彩の線を引く。")
         #expect(unchanged.migratedEdits == nil)

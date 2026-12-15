@@ -58,7 +58,7 @@ final class RenderPlatformBuildTests: XCTestCase {
         }
         let version = try await raw.read { try Int.fetchOne($0, sql: "PRAGMA user_version") }
         let identifiers = try await raw.read { try String.fetchAll($0, sql: "SELECT identifier FROM schema_migrations WHERE identifier = 'swift-v19-render-platform-build'") }
-        XCTAssertEqual(version, 19)
+        XCTAssertEqual(version, InkuDatabase.currentSchemaVersion)
         XCTAssertEqual(identifiers.count, 1)
         XCTAssertEqual(rows["drawn"], [RenderPlatform.current, "600"])
         XCTAssertEqual(rows["edited"], [RenderPlatform.current, "601"])

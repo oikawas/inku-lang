@@ -15,7 +15,7 @@ func runSaijikiV3Checks() throws {
         "source": .string("青い細筆の線を引く。"), "language": .string("ja"),
         "macro_locks": .array([]), "saijiki": .string("inku.saijiki.v2")])])
     let answer = try ExactJSON(data: InkuCore.migrateSaijikiV2(request.data))
-    guard answer["document"]["document"]["saijiki"].string == "inku.saijiki.v4",
+    guard answer["document"]["document"]["saijiki"].string == SaijikiEdition.current,
           answer["document"]["document"]["source"].string == migrated.source,
           answer["document"]["edits"].array?.count == migrated.migratedEdits else {
         throw CheckFailure.message("Import and core migration disagree")
@@ -23,7 +23,7 @@ func runSaijikiV3Checks() throws {
     let v3: ExactJSON = .object(["schema": .string("inku.ddl-export.v2"), "saijiki": .string("inku.saijiki.v3"),
         "language": .string("ja"), "ddl": .string("青い小さめの線を引く。"), "plugins": .array([])])
     let migratedV3 = try DDLPackageImport.parse(v3.data)
-    guard migratedV3.source.contains("小さな"), !migratedV3.approximatedWords.isEmpty else {
+    guard migratedV3.source.contains("長さ0.12"), !migratedV3.approximatedWords.isEmpty else {
         throw CheckFailure.message("V3 export and approximated words were not migrated")
     }
     print("Saijiki v4 checks passed: v2 and v3 exports migrate; no provider calls.")

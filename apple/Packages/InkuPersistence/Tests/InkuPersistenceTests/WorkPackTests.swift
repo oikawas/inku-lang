@@ -95,8 +95,55 @@ final class WorkPackTests: XCTestCase {
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: context) as? [String: Any])
             let document = try XCTUnwrap(object["document"] as? [String: Any])
             let savedWork = try await db.work(id: "work-1")
-            XCTAssertEqual(document["saijiki"] as? String, "inku.saijiki.v4")
+            XCTAssertEqual(document["saijiki"] as? String, "inku.saijiki.v5")
             XCTAssertEqual(document["source"] as? String, savedWork?.ddl)
+        }
+    }
+
+    func testMigrationPlacementSurvivesDuplicateAndRoundTrip() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let original = try String(contentsOf: fixture("workpack-refinement"), encoding: .utf8)
+        for (place, words) in [("corner", ["corner"]), ("bottom", [])] {
+            let source = original.replacingOccurrences(of: "place one small blue circle at center.",
+                                                       with: "Place one blue circle at the \(place).")
+            let file = dir.appendingPathComponent("\(place).inkupack")
+            try source.write(to: file, atomically: true, encoding: .utf8)
+            let url = dir.appendingPathComponent("\(place).sqlite")
+            let db = try InkuDatabase(url: url)
+            let reader = try WorkPackReader(url: file)
+            _ = try await db.importWorkPack(reader, renderDefaults: renderDefaults())
+            let first = try await db.migrationPlacement(workID: "work-1")
+            let mark = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(first)) as? [String: Any])
+            XCTAssertEqual(mark["words"] as? [String], words)
+            XCTAssertEqual(mark["legacy_redraw"] as? Bool, true)
+            XCTAssertEqual(mark["consumed"] as? Bool, false)
+            for consumed in [false, true] {
+                if consumed {
+                    let raw = try DatabaseQueue(path: url.path)
+                    try await raw.write { db in
+                        try db.execute(sql: "UPDATE saijiki_migration SET placement=json_set(placement,'$.consumed',json('true'))")
+                    }
+                }
+                let duplicate = try await db.importWorkPack(reader, renderDefaults: renderDefaults())
+                XCTAssertTrue(duplicate.workIDs.isEmpty)
+                let exported = dir.appendingPathComponent("\(place)-\(consumed).inkupack")
+                try await db.exportWorkPack(ids: ["work-1"], to: exported, host: "test", appVersion: "1", build: 1)
+                let copy = try InkuDatabase(url: dir.appendingPathComponent(UUID().uuidString))
+                _ = try await copy.importWorkPack(WorkPackReader(url: exported), renderDefaults: renderDefaults())
+                let marker = try await copy.migrationPlacement(workID: "work-1")
+                let result = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(marker)) as? [String: Any])
+                XCTAssertEqual(result["consumed"] as? Bool, consumed)
+                XCTAssertEqual(result["words"] as? [String], words)
+                XCTAssertEqual(result["legacy_redraw"] as? Bool, true)
+                let saved = try await copy.work(id: "work-1")
+                let bytes = try await copy.performanceContext(workID: "work-1")
+                let record = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(bytes)) as? [String: Any])
+                let document = try XCTUnwrap(record["document"] as? [String: Any])
+                XCTAssertEqual(document["saijiki"] as? String, "inku.saijiki.v5")
+                XCTAssertEqual(document["source"] as? String, saved?.ddl)
+            }
         }
     }
 
@@ -110,6 +157,8 @@ final class WorkPackTests: XCTestCase {
         let raw = try DatabaseQueue(path: url.path)
         try await raw.write { db in
             try db.execute(sql: """
+                DROP TABLE saijiki_migration;
+                DELETE FROM schema_migrations WHERE identifier = 'swift-v20-saijiki-v5';
                 DELETE FROM schema_migrations WHERE identifier = 'swift-v19-render-platform-build';
                 ALTER TABLE history DROP COLUMN render_build_number;
                 ALTER TABLE history DROP COLUMN render_platform;

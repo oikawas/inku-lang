@@ -16,7 +16,7 @@ import XCTest
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         try? await app.selectSharedDrawingModel("fixture:model")
         app.inputMode = "ddl"
-        app.ddlText = "place one green square at center."
+        app.ddlText = "place one green square at horizontal 0.5, vertical 0.5."
         app.seedText = "42"
         await app.generate()
         XCTAssertNil(app.errorText)

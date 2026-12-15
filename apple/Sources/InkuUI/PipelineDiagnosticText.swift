@@ -44,7 +44,10 @@ import InkuHost
             return copiedTemplate(code == "invalid_color" ? "diagnosticWarning.invalid_color" : "diagnosticWarning.other", "%@", [code == "invalid_color" ? (value["name"].string ?? "?") : code], display)
         }
         let name = reason(value)
-        let fallback = display.label("理由: \(name)。", "Reason: \(name).")
+        // Older works retain this omission even though new drawings clip at the paper edge.
+        let fallback = name == "geometry_extent_out_of_bounds"
+            ? display.label("描いたときに形が紙からはみ出したためです。", "The shape extended beyond the paper when this work was drawn.")
+            : display.label("理由: \(name)。", "Reason: \(name).")
         let reasonText = display.webCopy("diagnosticReason." + name, fallback)
         if channel == "catalog" {
             let id = value["qualified_name"].string

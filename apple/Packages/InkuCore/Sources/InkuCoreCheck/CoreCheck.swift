@@ -153,8 +153,8 @@ enum CoreCheck {
         ]
         let compileInput = try bytes([
             "document": [
-                "source": "place one red circle at center.", "language": "en",
-                "macro_locks": [], "saijiki": "inku.saijiki.v4",
+                "source": "Place one red circle at horizontal 0.5, vertical 0.5.", "language": "en",
+                "macro_locks": [], "saijiki": "inku.saijiki.v5",
             ],
             "definitions": [], "compiler": compiler,
         ])
@@ -237,7 +237,7 @@ enum CoreCheck {
         let reference = crates.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("apple/Sources/InkuUI/Resources/ui-reference.json")
         let layers = try object(Data(contentsOf: reference))["versions"] as? [String: String]
-        try require(layers?["ddlSpec"] == "37" && layers?["ddlEngine"] == "85" && layers?["renderEngine"] == "110",
+        try require(layers?["ddlSpec"] == "40" && layers?["ddlEngine"] == "86" && layers?["renderEngine"] == "110",
                     "unexpected Apple DDL, DDL engine or render reference")
         try require(InkuCore.scoreVersion == "0.26.0", "unexpected Score version")
         try checkOnpu(crates: crates)

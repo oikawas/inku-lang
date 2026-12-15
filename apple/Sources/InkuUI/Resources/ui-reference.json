@@ -1,11 +1,11 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.607",
-  "build": "1694",
-  "buildDate": "2026-12-15T05:53:27.560Z",
+  "version": "v2.15.608",
+  "build": "1695",
+  "buildDate": "2026-12-15T13:24:05.613Z",
   "versions": {
-    "ddlSpec": "37",
-    "ddlEngine": "85",
+    "ddlSpec": "40",
+    "ddlEngine": "86",
     "renderEngine": "110"
   },
   "canvasMetadata": {
@@ -3993,36 +3993,36 @@
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"25\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/></svg>",
       "effectJa": "正円を描く。中心と半径で配置される。",
       "effectEn": "Draws a true circle, placed by its center and radius.",
-      "exampleJa": "中心に黒い円を置く",
-      "exampleEn": "Place a black circle at center"
+      "exampleJa": "黒い円を置く",
+      "exampleEn": "Place a black circle"
     },
     "katachi:楕円": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><ellipse cx=\"90\" cy=\"46\" rx=\"42\" ry=\"22\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/></svg>",
-      "effectJa": "横に長い円を描く（幅と高さは 5:3）。縦長を添えると縦に長くなる。",
-      "effectEn": "Draws a circle stretched sideways, 5:3 wide to high. Tall turns it upright.",
-      "exampleJa": "横長の楕円を置く",
-      "exampleEn": "Place a wide ellipse"
+      "effectJa": "幅と高さが 5:3 の楕円を描く。幅と高さを数字で指定できる。",
+      "effectEn": "Draws an ellipse with a 5:3 aspect ratio. Width and height can be specified numerically.",
+      "exampleJa": "幅0.4、高さ0.2の楕円を置く",
+      "exampleEn": "Place an ellipse width 0.4 height 0.2"
     },
     "katachi:三角": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M90 20 L132 70 L48 70 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linejoin=\"round\"/></svg>",
       "effectJa": "頂点を上にした三角を描く。",
       "effectEn": "Draws a triangle with its apex at the top.",
-      "exampleJa": "上に三角を置く",
-      "exampleEn": "Place a triangle at the top"
+      "exampleJa": "「上」（横0〜1、縦0〜1/3）に三角を置く",
+      "exampleEn": "Place a triangle at \"top\" (horizontal 0 to 1, vertical 0 to 1/3)"
     },
     "katachi:四角": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><rect x=\"58\" y=\"24\" width=\"64\" height=\"44\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" rx=\"2\"/></svg>",
-      "effectJa": "正方形を描く。縦長・横長を添えると長方形になる。",
-      "effectEn": "Draws a square. Tall or wide makes it a rectangle.",
-      "exampleJa": "中心に四角を置く",
-      "exampleEn": "Place a square at center"
+      "effectJa": "正方形を描く。幅と高さを変えると長方形になる。",
+      "effectEn": "Draws a square. Different widths and heights give a rectangle.",
+      "exampleJa": "四角を置く",
+      "exampleEn": "Place a square"
     },
     "katachi:線": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\" /></svg>",
       "effectJa": "始点から終点へ、まっすぐな線を引く。",
       "effectEn": "Draws a straight line from its start to its end.",
-      "exampleJa": "水平の線を引く",
-      "exampleEn": "Draw a horizontal line"
+      "exampleJa": "線を引く",
+      "exampleEn": "Draw a line"
     },
     "katachi:弧": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M44 58 Q90 18 136 58\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>",
@@ -4049,15 +4049,15 @@
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M45 52 C40 34 58 22 77 28 C90 15 111 22 113 36 C135 35 143 52 131 65 C116 76 96 66 82 72 C63 78 46 68 45 52 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linejoin=\"round\"/></svg>",
       "effectJa": "輪郭がゆるく膨らみ、ところどころくびれる閉じた形を描く。輪郭は描くたびに決まる。",
       "effectEn": "Draws a closed form whose outline swells and pinches here and there, decided anew at each drawing.",
-      "exampleJa": "中心に横長の雲形を置く",
-      "exampleEn": "Place a wide cloudform at center"
+      "exampleJa": "幅0.4、高さ0.2の雲形を置く",
+      "exampleEn": "Place a cloudform width 0.4 height 0.2"
     },
     "katachi:多角形": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M90.0 20.0 L115.7 38.7 L105.9 68.8 L74.1 68.8 L64.3 38.7 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linejoin=\"round\"/></svg>",
       "effectJa": "頂点を上にした正多角形を描く。五角形が既定で、六角形〜八角形とも書ける。",
       "effectEn": "Draws a regular polygon with a vertex at the top: five sides by default, or six to eight when written.",
-      "exampleJa": "中心に多角形を置く",
-      "exampleEn": "Place a polygon at center"
+      "exampleJa": "多角形を置く",
+      "exampleEn": "Place a polygon"
     },
     "katachi:半円": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M50 60 A40 40 0 0 1 130 60\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>",
@@ -4072,62 +4072,6 @@
       "effectEn": "Draws a thin crescent moon.",
       "exampleJa": "三日月の弧を引く",
       "exampleEn": "Draw a crescent arc"
-    },
-    "katamuki:水平": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(0 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/></svg>",
-      "effectJa": "0度の向き。線なら横線として扱う。",
-      "effectEn": "A 0-degree orientation. A line is read as horizontal.",
-      "exampleJa": "水平の線を引く",
-      "exampleEn": "Draw a horizontal line"
-    },
-    "katamuki:垂直": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(90 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/></svg>",
-      "effectJa": "90度の向き。線なら縦線として扱う。",
-      "effectEn": "A 90-degree orientation. A line is read as vertical.",
-      "exampleJa": "垂直の線を引く",
-      "exampleEn": "Draw a vertical line"
-    },
-    "katamuki:斜め": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(45 90 46)\"><rect x=\"58\" y=\"29\" width=\"64\" height=\"34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" rx=\"2\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/></svg>",
-      "effectJa": "45 度・135 度・225 度・315 度のどれかに傾ける。",
-      "effectEn": "Tilts the form to one of 45, 135, 225 or 315 degrees.",
-      "exampleJa": "斜めの四角を置く",
-      "exampleEn": "Place a diagonal square"
-    },
-    "katamuki:右上がり": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(-30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/></svg>",
-      "effectJa": "左下から右上へ、23〜37 度上がる傾きにする。",
-      "effectEn": "Tilts the form up to the right by 23 to 37 degrees.",
-      "exampleJa": "右上がりの線",
-      "exampleEn": "A rising line"
-    },
-    "katamuki:右下がり": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/></svg>",
-      "effectJa": "左上から右下へ、23〜37 度下がる傾きにする。",
-      "effectEn": "Tilts the form down to the right by 23 to 37 degrees.",
-      "exampleJa": "右下がりの線",
-      "exampleEn": "A falling line"
-    },
-    "katamuki:左上がり": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/><circle cx=\"131.6\" cy=\"70.0\" r=\"5\" fill=\"#c9362d\"/></svg>",
-      "effectJa": "右下から左上へ、23〜37 度上がる傾きにする。線は右下がりの線と同じに見え、始点と終点が入れ替わる。",
-      "effectEn": "Tilts the form up to the left by 23 to 37 degrees. A line looks like a falling line with its start and end swapped.",
-      "exampleJa": "左上がりの線",
-      "exampleEn": "A left-rising line"
-    },
-    "katamuki:左下がり": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(-30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/><circle cx=\"131.6\" cy=\"22.0\" r=\"5\" fill=\"#c9362d\"/></svg>",
-      "effectJa": "右上から左下へ、23〜37 度下がる傾きにする。線は右上がりの線と同じに見え、始点と終点が入れ替わる。",
-      "effectEn": "Tilts the form down to the left by 23 to 37 degrees. A line looks like a rising line with its start and end swapped.",
-      "exampleJa": "左下がりの線",
-      "exampleEn": "A left-falling line"
-    },
-    "katamuki:回転": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><g transform=\"rotate(30 90 46)\"><rect x=\"58\" y=\"29\" width=\"64\" height=\"34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" rx=\"2\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/></svg>",
-      "effectJa": "形全体を中心まわりに回す。角度は、45 度の倍数から 6 度以上離れた所から選ぶ。",
-      "effectEn": "Turns the whole form about its center, to an angle at least 6 degrees away from any multiple of 45.",
-      "exampleJa": "回転の横長の四角",
-      "exampleEn": "A rotated wide square"
     },
     "tezawari:銀筆": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 54 C58 37 106 58 158 39\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\" opacity=\"0.72\"/></svg>",
@@ -4507,68 +4451,12 @@
       "exampleJa": "波打つ青い線",
       "exampleEn": "An undulating blue line"
     },
-    "basho:上": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"25\" r=\"14\" fill=\"#2b2b2b\"/><path d=\"M28 70 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/></svg>",
-      "effectJa": "画面の上の 3 分の 1 に置く。",
-      "effectEn": "Places it in the top third of the frame.",
-      "exampleJa": "上に円を置く",
-      "exampleEn": "Place a circle at the top"
-    },
-    "basho:下": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M28 22 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/><circle cx=\"90\" cy=\"67\" r=\"14\" fill=\"#2b2b2b\"/></svg>",
-      "effectJa": "画面の下の 3 分の 1 に置く。",
-      "effectEn": "Places it in the bottom third of the frame.",
-      "exampleJa": "下に円を置く",
-      "exampleEn": "Place a circle at the bottom"
-    },
-    "basho:中心": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"16\" fill=\"#2b2b2b\"/></svg>",
-      "effectJa": "画面の中央（縦横とも 3 分の 1〜3 分の 2）に置く。",
-      "effectEn": "Places it in the middle of the frame, a third to two thirds across and down.",
-      "exampleJa": "中心に円を置く",
-      "exampleEn": "Place a circle at center"
-    },
-    "basho:左端": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M30 18 V74\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M90 16 V76\" stroke=\"#d7d1c4\" stroke-width=\"2\"/></svg>",
-      "effectJa": "画面の左の縁から幅 10 分の 1 の帯に寄せる。",
-      "effectEn": "Pulls it into the strip a tenth of the width from the left edge.",
-      "exampleJa": "左端に線を置く",
-      "exampleEn": "Place a line at the left edge"
-    },
-    "basho:右端": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M90 16 V76\" stroke=\"#d7d1c4\" stroke-width=\"2\"/><path d=\"M150 18 V74\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/></svg>",
-      "effectJa": "画面の右の縁から幅 10 分の 1 の帯に寄せる。",
-      "effectEn": "Pulls it into the strip a tenth of the width from the right edge.",
-      "exampleJa": "右端に線を置く",
-      "exampleEn": "Place a line at the right edge"
-    },
-    "basho:上端": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M30 18 H150\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M28 46 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/></svg>",
-      "effectJa": "画面の上の縁から高さ 10 分の 1 の帯に寄せる。",
-      "effectEn": "Pulls it into the strip a tenth of the height from the top edge.",
-      "exampleJa": "上端に線を引く",
-      "exampleEn": "Draw a line at the top edge"
-    },
-    "basho:下端": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M28 46 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/><path d=\"M30 74 H150\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/></svg>",
-      "effectJa": "画面の下の縁から高さ 10 分の 1 の帯に寄せる。",
-      "effectEn": "Pulls it into the strip a tenth of the height from the bottom edge.",
-      "exampleJa": "下端に線を引く",
-      "exampleEn": "Draw a line at the bottom edge"
-    },
-    "basho:隅": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"36\" cy=\"25\" r=\"11\" fill=\"#2b2b2b\"/><circle cx=\"144\" cy=\"67\" r=\"11\" fill=\"#2b2b2b\" opacity=\"0.28\"/></svg>",
-      "effectJa": "四隅のどれかの、縦横 5 分の 1 の範囲に置く。",
-      "effectEn": "Places it in one of the four corners, within a fifth of the frame each way.",
-      "exampleJa": "隅に小さな円を置く",
-      "exampleEn": "Place a small circle in a corner"
-    },
     "ugoki:置く": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"22\" fill=\"#2b2b2b\"/></svg>",
       "effectJa": "書いた場所に一つ置く。場所を書かなければ画面の中央に置く。",
       "effectEn": "Places one at the given place, or at the middle of the frame when no place is written.",
-      "exampleJa": "中心に円を置く",
-      "exampleEn": "Place a circle at center"
+      "exampleJa": "円を置く",
+      "exampleEn": "Place a circle"
     },
     "ugoki:並べる": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"55\" cy=\"46\" r=\"12\" fill=\"#2b2b2b\"/><circle cx=\"90\" cy=\"46\" r=\"12\" fill=\"#2b2b2b\"/><circle cx=\"125\" cy=\"46\" r=\"12\" fill=\"#2b2b2b\"/></svg>",
@@ -4619,34 +4507,6 @@
       "exampleJa": "赤い円・青い線・灰の弧の順に繰り返して、八つ並べる。",
       "exampleEn": "Line up eight, repeating a red circle, a blue line, and a gray arc in order."
     },
-    "wariai:縦長": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><ellipse cx=\"90\" cy=\"46\" rx=\"20\" ry=\"34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/></svg>",
-      "effectJa": "縦に長い形にする（長い辺と短い辺は 2:1）。",
-      "effectEn": "Makes the form tall, 2:1 long side to short.",
-      "exampleJa": "縦長の楕円",
-      "exampleEn": "A tall ellipse"
-    },
-    "wariai:横長": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><ellipse cx=\"90\" cy=\"46\" rx=\"42\" ry=\"18\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/></svg>",
-      "effectJa": "横に長い形にする（長い辺と短い辺は 2:1）。",
-      "effectEn": "Makes the form wide, 2:1 long side to short.",
-      "exampleJa": "横長の楕円",
-      "exampleEn": "A wide ellipse"
-    },
-    "wariai:全幅": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M14 46 H166\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>",
-      "effectJa": "画面幅いっぱいに広げる。",
-      "effectEn": "Spreads across the full width of the frame.",
-      "exampleJa": "全幅の線",
-      "exampleEn": "A full-width line"
-    },
-    "wariai:半幅": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M45 46 H135\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M14 72 H166\" stroke=\"#d7d1c4\" stroke-width=\"2\"/></svg>",
-      "effectJa": "画面の半分程度の幅にする。",
-      "effectEn": "Sets the width to about half the frame.",
-      "exampleJa": "半幅の線",
-      "exampleEn": "A half-width line"
-    },
     "futosa:ごく細い": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"1\" stroke-linecap=\"round\" /></svg>",
       "effectJa": "線と輪郭の幅を、道具の普通の幅の約 3 分の 1 にする。",
@@ -4675,41 +4535,6 @@
       "exampleJa": "ごく太い線を引く",
       "exampleEn": "Draw a very thick line"
     },
-    "ookisa:ごく小さな": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"5\" fill=\"#2b2b2b\"/></svg>",
-      "effectJa": "形を普通の大きさの 8 分の 3 にする。",
-      "effectEn": "Makes the form 3/8 of the normal size.",
-      "exampleJa": "ごく小さな円を置く",
-      "exampleEn": "Place a very small circle"
-    },
-    "ookisa:小さな": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"10\" fill=\"#2b2b2b\"/></svg>",
-      "effectJa": "形を普通の大きさの半分にする。",
-      "effectEn": "Makes the form half the normal size.",
-      "exampleJa": "小さな円を置く",
-      "exampleEn": "Place a small circle"
-    },
-    "ookisa:普通の大きさ": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"16\" fill=\"#2b2b2b\"/></svg>",
-      "effectJa": "普通の大きさで描く。円なら直径が画面の短い辺の約 4 分の 1。大きさを書かない時と同じ。",
-      "effectEn": "Draws the form at its normal size: a circle about a quarter of the frame's short side across. The same as writing no size.",
-      "exampleJa": "普通の大きさ円を置く",
-      "exampleEn": "Place a normal-sized circle"
-    },
-    "ookisa:大きな": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"24\" fill=\"#2b2b2b\"/></svg>",
-      "effectJa": "形を普通の大きさの 1.5 倍にする。",
-      "effectEn": "Makes the form 1.5 times the normal size.",
-      "exampleJa": "大きな円を置く",
-      "exampleEn": "Place a large circle"
-    },
-    "ookisa:ごく大きな": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"32\" fill=\"#2b2b2b\"/></svg>",
-      "effectJa": "形を普通の大きさの 1.75 倍にする。",
-      "effectEn": "Makes the form 1.75 times the normal size.",
-      "exampleJa": "ごく大きな円を置く",
-      "exampleEn": "Place a very large circle"
-    },
     "kotei:削り跡": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><defs><clipPath id=\"scraped-clip\"><rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\"/></clipPath></defs><rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\" fill=\"#c9362d\"/><g clip-path=\"url(#scraped-clip)\"><g transform=\"rotate(-22 90 46)\"><g fill=\"#fffdf8\"><path d=\"M30 2 L130 2 L127 8 L32 8 Z\"/><path d=\"M52 13 L150 13 L147 18 L54 18 Z\"/><path d=\"M30 23 L120 23 L117 29 L32 29 Z\"/><path d=\"M66 34 L150 34 L147 39 L68 39 Z\"/><path d=\"M30 45 L136 45 L133 51 L32 51 Z\"/><path d=\"M42 56 L108 56 L105 61 L44 61 Z\"/><path d=\"M30 66 L150 66 L147 72 L32 72 Z\"/><path d=\"M80 77 L150 77 L147 82 L82 82 Z\"/></g><g fill=\"none\" stroke=\"#c9362d\" stroke-width=\"0.8\" stroke-linecap=\"round\" opacity=\"0.7\"><path d=\"M36 5.6 H54\"/><path d=\"M63 7.2 H73\"/><path d=\"M65 14.8 H88\"/><path d=\"M100 16.4 H114\"/><path d=\"M39 26.6 H67\"/><path d=\"M82 28.2 H100\"/><path d=\"M82 35.8 H102\"/><path d=\"M113 37.4 H126\"/><path d=\"M42 48.6 H67\"/><path d=\"M81 50.2 H98\"/><path d=\"M50 57.8 H80\"/><path d=\"M90 59.4 H102\"/><path d=\"M45 69.6 H67\"/><path d=\"M80 71.2 H96\"/><path d=\"M91 78.8 H118\"/><path d=\"M127 80.3 H138\"/></g></g></g></svg>",
       "effectJa": "その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。",
@@ -4721,8 +4546,8 @@
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M50 20 H130 V72 H50 Z M90 26 A20 20 0 1 0 90 66 A20 20 0 1 0 90 26 Z\" fill=\"#2c5fb8\" fill-rule=\"evenodd\"/><circle cx=\"90\" cy=\"46\" r=\"20\" fill=\"none\" stroke=\"#d7d1c4\" stroke-width=\"1.5\" stroke-dasharray=\"3 4\"/></svg>",
       "effectJa": "その物は描かない。物の形の中では、ほかの文の痕が欠けて地が見える。",
       "effectEn": "Does not draw the thing; inside its shape, the marks of other statements are left out and the ground shows.",
-      "exampleJa": "青い塗りの四角を置く。中心に塗り残しの円を置く。",
-      "exampleEn": "Place a blue flat square. Place a reserved circle at center."
+      "exampleJa": "青い塗りの四角を置く。塗り残しの円を置く。",
+      "exampleEn": "Place a blue flat square. Place a reserved circle."
     },
     "kotei:重ね描き": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.6\" stroke-linecap=\"round\" opacity=\"0.42\"/><path d=\"M23.8 52.9 C58.4 23.6 96.1 72.4 159.8 34.9\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.6\" stroke-linecap=\"round\" opacity=\"0.42\"/><path d=\"M20.4 59.4 C53.8 30.1 94.2 78.8 156.4 41.4\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.6\" stroke-linecap=\"round\" opacity=\"0.42\"/></svg>",
@@ -4731,96 +4556,26 @@
       "exampleJa": "重ね描きの黒い線を引く",
       "exampleEn": "Draw a restated black line"
     },
-    "aida:沿う": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M24 56 C58 28 104 70 156 34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"45\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"94\" cy=\"51\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"126\" cy=\"43\" r=\"5\" fill=\"#c9362d\"/></svg>",
-      "effectJa": "直前の線を参照する関係。",
-      "effectEn": "A relation that refers to the preceding line.",
-      "exampleJa": "前の線に沿って",
-      "exampleEn": "along the previous line"
-    },
-    "aida:触れない": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"78\" cy=\"46\" r=\"22\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"124\" cy=\"46\" r=\"10\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/></svg>",
-      "effectJa": "直前の形に接触しない関係。",
-      "effectEn": "A relation that makes no contact with the preceding shape.",
-      "exampleJa": "前の形に触れない",
-      "exampleEn": "not touching the previous shape"
-    },
-    "aida:触れる": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"78\" cy=\"46\" r=\"22\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"124\" cy=\"46\" r=\"24\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/></svg>",
-      "effectJa": "直前の形に接触する関係。",
-      "effectEn": "A relation that makes contact with the preceding shape.",
-      "exampleJa": "前の線に触れる",
-      "exampleEn": "touching the previous line"
-    },
-    "aida:切る": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M38 46 H142\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M92 20 L78 72\" stroke=\"#c9362d\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>",
-      "effectJa": "直前の線を横切る関係。",
-      "effectEn": "A relation that crosses the preceding line.",
-      "exampleJa": "前の線を切る",
-      "exampleEn": "cutting the previous line"
-    },
-    "aida:間に": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"56\" cy=\"46\" r=\"14\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"124\" cy=\"46\" r=\"14\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"90\" cy=\"46\" r=\"8\" fill=\"#c9362d\"/></svg>",
-      "effectJa": "直前の二つの要素の間に置く関係。",
-      "effectEn": "A relation that places between the two preceding elements.",
-      "exampleJa": "前の二つの間に",
-      "exampleEn": "between the previous two"
-    },
-    "aida:つながる": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M26 62 L90 40\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M90 40 L154 56\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
-      "effectJa": "線・弧・自由線・点の始点を、前の形の終点（閉じた形なら輪郭のいちばん近い所）へ動かしてつなぐ。「始点」「終点」「途中」を添えると、つなぐ所を選べる。",
-      "effectEn": "Moves the start of a line, arc, free line or point onto the end of the previous form (for a closed shape, the nearest point of its outline). Start, end or partway picks where it joins.",
-      "exampleJa": "前の形につながる",
-      "exampleEn": "connected to the previous shape"
-    },
-    "aida:載る": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><rect x=\"44\" y=\"52\" width=\"92\" height=\"26\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"96\" cy=\"40\" r=\"12\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/></svg>",
-      "effectJa": "直前の形の上の縁に、下端を接して載せる関係。",
-      "effectEn": "A relation that rests the shape's lower edge on the top of the preceding shape.",
-      "exampleJa": "前の形に載る",
-      "exampleEn": "resting on the previous shape"
-    },
-    "aida:中に": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"90\" cy=\"46\" r=\"32\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"98\" cy=\"50\" r=\"9\" fill=\"#c9362d\"/></svg>",
-      "effectJa": "直前の閉じた形の内側に置く関係。",
-      "effectEn": "A relation that places the shape inside the preceding closed shape.",
-      "exampleJa": "前の形の中に",
-      "exampleEn": "inside the previous shape"
-    },
-    "aida:重なる": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><circle cx=\"76\" cy=\"46\" r=\"24\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"108\" cy=\"46\" r=\"24\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/></svg>",
-      "effectJa": "直前の形に一部を重ねて置く関係。",
-      "effectEn": "A relation that overlaps part of the preceding shape.",
-      "exampleJa": "前の形に重なる",
-      "exampleEn": "overlapping the previous shape"
-    },
-    "aida:横切る": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><rect x=\"68\" y=\"18\" width=\"44\" height=\"56\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><path d=\"M36 50 H144\" stroke=\"#c9362d\" stroke-width=\"6\" stroke-linecap=\"round\"/></svg>",
-      "effectJa": "直前の形を、片方の縁から反対の縁まで越えて置く関係。",
-      "effectEn": "A relation that crosses the preceding shape from one edge past the other.",
-      "exampleJa": "前の形を横切る",
-      "exampleEn": "crossing the previous shape"
-    },
     "aida:鏡写し": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M55 30 Q92 6 125 28\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M55 62 Q92 86 125 64\" fill=\"none\" stroke=\"#2c5fb8\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
       "effectJa": "二つの形の間の軸を挟んで、前の形の向きを鏡に映したように写す。同じ種類の形どうしにだけ効く。",
       "effectEn": "Mirrors the previous form's orientation across the axis between the two. Only between forms of the same kind.",
-      "exampleJa": "上に斜めの小さな赤い弧を置く。下に前の形と鏡写しの青い弧を置く。",
-      "exampleEn": "Place a small diagonal red arc at top. Place a blue arc at bottom, mirrored with the previous shape."
+      "exampleJa": "回転45度の赤い弧を置く。前の形と鏡写しの青い弧を置く。",
+      "exampleEn": "Place a red arc rotated 45 degrees. Place a blue arc mirrored with the previous shape."
     }
   },
   "source": {
-    "commit": "367952658b4e79d65afeea69b0c1ed48daf00e66",
+    "commit": "528d17a820bd5e61c8377254ccebb3a6f453b2eb",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "2ddc88d2ff281a6e166c23581e468d61e300a9e73afe9130be685ae4ff417559",
       "web/src/lib/saijiki-surface.ts": "b6c2f8b1cec882c8dba65c279dbd8e868de46a18a98fd4b5563c4918d2ab95df",
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
-      "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "58ee0493f947944183d3965fb5a4d2128617e6b56315cd4238552fe4c3368bac",
+      "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "c9280b41a29baed1b9070f7908ad5ae0e88880a66ae8bcb4fdf687328e70cd95",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "f086a467e22eafd670c2c49c311401b22c5ba9262f0c52b138952904de20545f",
-      "web/BUILD_NUMBER": "20cace6d85957965450e4b68f033a23abd2e924adf39f854993d54cd50015d06",
-      "server/src/inku_server/layer_versions.py": "5f18ff053df3465d8276a97c1403b920852e414643b55d610e6e46e0354e8a90",
+      "web/APP_VERSION": "9969a5e6ef80847e560da3fb0aa1d23455a09b0e8915e835be4f824f56c57f34",
+      "web/BUILD_NUMBER": "6cf8cd2305a4515b7e524d00e6b998b9854cbc03d314f54754821f8aabeb4499",
+      "server/src/inku_server/layer_versions.py": "cde478e020e7d9222255cbb7073d686e093ad7c3fa4be5ccefe290241c2ad7e5",
       "core/crates/inku-render/src/lib.rs": "827931f162d43f9461d5a647def48bc41e8bc6199ac470028ea5db1684c2e296",
       "web/src/lib/i18n/ja.ts": "7c5597bba684ab8cf504b42a25b0078533fe2e45a64328e698e8bd690862e0d0",
       "web/src/lib/i18n/en.ts": "349a04b74b3e16969f5d13834a06fb93a28b41f898dd5f0e4abd6cbb1951f3e3"

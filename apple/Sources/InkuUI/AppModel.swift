@@ -1615,6 +1615,7 @@ public final class AppModel {
         }
         var requests: [GenerationRequest] = []
         var recompositions: [Recomposition?] = []
+        let migrationPlacement = try await host.database.migrationPlacement(workID: source.id)
         for _ in 0..<count {
             var seed: UInt64
             repeat { seed = UInt64.random(in: 0...((UInt64(1) << 53) - 1)) } while usedSeeds.contains(seed)
@@ -1629,7 +1630,7 @@ public final class AppModel {
             let configuration = try ExactJSON(data: request.configuration)
             // Server compose: the numeric ranges are chosen again with this option's exact configuration.
             let recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode,
-                                                     seed: String(seed), lawsRecords: saved.lawsRecords)
+                                                     seed: String(seed), lawsRecords: saved.lawsRecords, migrationPlacement: migrationPlacement)
             let chosen = try recomposition.sourceForDrawing(display: display)
             let metadata = try SavedVariants.refinementMetadata(["kind": .string("layout_change"),
                 "composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
@@ -1776,7 +1777,8 @@ public final class AppModel {
                 recomposed = placedDDL
             } else if let ddl = work.ddl {
                 let result = Recomposition.choose(configuration: nextConfig, source: ddl, mode: .principled, seed: fresh,
-                                                  lawsRecords: saved.lawsRecords)
+                                                  lawsRecords: saved.lawsRecords,
+                                                  migrationPlacement: try await database?.migrationPlacement(workID: work.id))
                 recomposed = try result.sourceForDrawing(display: display)
             }
             if let chosen = recomposed { request.authoring = .directDDL(chosen) }
@@ -3169,6 +3171,11 @@ public final class AppModel {
                                   "The database check found damage. Consider restoring from a backup in Settings.")
     }
     public func failureMessage(_ error: Error) -> String {
+        if let failure = error as? PersistenceError, case .invalidRecord(let reason) = failure,
+           reason.hasPrefix("saijiki_migration") {
+            return display.label("歳時記 v5 への移行を完了できませんでした。保存作品は移行前の状態です。",
+                                 "The migration to Saijiki v5 failed. Your saved works are unchanged.")
+        }
         if let failure = error as? HostError {
             let reason: String?
             switch failure.code {

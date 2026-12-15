@@ -44,7 +44,7 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
         let previousID = try XCTUnwrap(app.selectedWorkID)
         var notifications: [String] = []
         app.onSavedWork = { notifications.append($0.id) }
-        let completed = await app.drawNewDDL("scatter ten small orange circles randomly at the bottom right.")
+        let completed = await app.drawNewDDL("scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).")
         XCTAssertFalse(completed)
         let work = try XCTUnwrap(app.selectedWork)
         XCTAssertNotEqual(work.id, previousID)
@@ -79,8 +79,8 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
         let ranges = """
         Paper.
         Fill the background with white.
-        Fill one gray pen dense flat large square at the left half (horizontal 0 to 1/2, vertical 0 to 1).
-        Place one red pen dense flat small circle at the upper left quarter (horizontal 0 to 1/2, vertical 0 to 1/2).
+        Fill one gray pen dense flat square side length 0.4 at the left half (horizontal 0 to 1/2, vertical 0 to 1).
+        Place one red pen dense flat circle diameter 0.12 at the upper left quarter (horizontal 0 to 1/2, vertical 0 to 1/2).
         """
         for source in [quoted, point, ranges] {
             let drawn = await app.drawNewDDL(source)
@@ -106,7 +106,7 @@ private final class OfflineKeys: ChatGPTVaultKeyStore, @unchecked Sendable {
         }
         // A real hole must stop at the send boundary without using the default account.
         let savedCount = try await database.list().count
-        let needsCompletion = "scatter ten small orange circles randomly at the bottom right."
+        let needsCompletion = "scatter 10 orange circles diameter 0.12 randomly at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
         let completed = await app.drawNewDDL(needsCompletion)
         XCTAssertFalse(completed)
         XCTAssertEqual(app.errorText, "補完が必要な部分は描かずに保存しました。ChatGPT にサインインしてモデルを選び、もう一度描いてください。")

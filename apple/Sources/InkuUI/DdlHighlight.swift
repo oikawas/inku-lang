@@ -15,10 +15,7 @@ enum DdlTokenClass: String, Sendable, Equatable {
         case "tsuranari": self = .line
         case "iro": self = .color
         case "yuragi": self = .motion
-        case "basho": self = .place
         case "ugoki": self = .action
-        case "katamuki": self = .angle
-        case "wariai": self = .ratio
         default: self = .word
         }
     }

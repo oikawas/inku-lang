@@ -12,7 +12,7 @@ struct SaijikiV4MigrationTests {
         let path = try #require(ProcessInfo.processInfo.environment["INKU_SAIJIKI_V4_REHEARSAL_COPY"])
         guard path.hasPrefix("/private/tmp/") else { throw PersistenceError.invalidFileURL }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        let database = try InkuDatabase(url: url)
+        let database = try InkuDatabase(url: url, migrationLimit: 12)
         _ = database
         let files = try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)
         let reportURL = try #require(files.first { $0.lastPathComponent.hasPrefix(".inku-migration-report-") && $0.lastPathComponent.hasSuffix("-v10.json") })
@@ -28,7 +28,7 @@ struct SaijikiV4MigrationTests {
             if let lockID = try String.fetchOne(db, sql: """
                 SELECT json_extract(CAST(acknowledgement AS TEXT), '$.work_id')
                 FROM effect_acknowledgements WHERE json_array_length(CAST(acknowledgement AS TEXT), '$.performance.document.macro_locks') > 0
-                  AND json_extract(CAST(acknowledgement AS TEXT), '$.performance.document.saijiki') = 'inku.saijiki.v4' LIMIT 1
+                  AND json_extract(CAST(acknowledgement AS TEXT), '$.performance.document.saijiki') = 'inku.saijiki.v5' LIMIT 1
                 """) { selected.append(lockID) }
             return try selected.compactMap { id in
                 try Data.fetchOne(db, sql: "SELECT acknowledgement FROM effect_acknowledgements WHERE json_extract(CAST(acknowledgement AS TEXT), '$.work_id') = ?", arguments: [id])
@@ -82,7 +82,7 @@ struct SaijikiV4MigrationTests {
         }
         try old.close()
         let migrated = try InkuDatabase(url: url, migrationLimit: 12)
-        #expect(try await migrated.work(id: "good")?.ddl?.contains("小さな") == true)
+        #expect(try await migrated.work(id: "good")?.ddl?.contains("長さ0.12") == true)
         let reader = try DatabaseQueue(path: url.path)
         let values = try await reader.read { db in
             let row = try Row.fetchOne(db, sql: "SELECT snapshot_sha256, save_payload_sha256, acknowledgement FROM effect_acknowledgements WHERE execution_id='good'")!

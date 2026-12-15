@@ -21,7 +21,7 @@ import XCTest
         let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
         await app.initialize()
         try await chooseLocalDrawingModel(app)
-        let drawn = await app.drawNewDDL("place one red circle at center.")
+        let drawn = await app.drawNewDDL("place one red circle at horizontal 0.5, vertical 0.5.")
         XCTAssertTrue(drawn, app.errorText ?? "")
         let work = try XCTUnwrap(app.selectedWork)
         let sources = try await app.prepareExportSources(works: [work], lineAnimation: true)
@@ -39,7 +39,7 @@ import XCTest
         await app.initialize()
         try await chooseLocalDrawingModel(app)
         app.seedText = "42"
-        let drawn = await app.drawNewDDL("place one red circle at center.")
+        let drawn = await app.drawNewDDL("place one red circle at horizontal 0.5, vertical 0.5.")
         XCTAssertTrue(drawn, app.errorText ?? "")
         let work = try XCTUnwrap(app.selectedWork)
         let sources = try await app.prepareExportSources(works: [work], lineAnimation: true)
@@ -65,7 +65,7 @@ import XCTest
         await app.initialize()
         try await chooseLocalDrawingModel(app)
         app.seedText = "42"
-        let drawn = await app.drawNewDDL("place one red circle at center.")
+        let drawn = await app.drawNewDDL("place one red circle at horizontal 0.5, vertical 0.5.")
         XCTAssertTrue(drawn, app.errorText ?? "")
         let work = try XCTUnwrap(app.selectedWork)
         let sources = try await app.prepareExportSources(works: [work], lineAnimation: true)

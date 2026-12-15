@@ -20,7 +20,7 @@ final class SaijikiCategoryIconTests: XCTestCase {
 
     func testTableIsTheWebTable() throws {
         let web = try webTable()
-        XCTAssertEqual(web.count, 18, "the Web table was not read whole")
+        XCTAssertEqual(web.count, 14, "the Web table was not read whole")
         XCTAssertEqual(SaijikiCategoryIcon.table.map(\.key), web.map(\.0))
         XCTAssertEqual(SaijikiCategoryIcon.table.map(\.icon.rawValue), web.map(\.1))
         for (key, name) in web {

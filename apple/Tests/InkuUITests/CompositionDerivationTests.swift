@@ -1,5 +1,6 @@
 import XCTest
 import InkuPersistence
+import InkuHost
 @testable import InkuUI
 
 final class CompositionDerivationTests: XCTestCase {
@@ -29,6 +30,23 @@ final class CompositionDerivationTests: XCTestCase {
                 XCTAssertEqual(english.count, 2)
                 XCTAssertNil(try result.sourceForDrawing(display: display))
             }
+        }
+    }
+
+    @MainActor func testMigratedPlacementKeepsSeedOnlyRedraw() throws {
+        let source = #"Place one blue circle at "bottom" (horizontal 0 to 1, vertical 2/3 to 1)."#
+        let request = try Bootstrap().request(inputMode: "ddl", source: source, description: "", language: "en",
+                                              catalogID: "default", canvasID: "square", seed: "42", wild: false,
+                                              settings: HostSettings(), compositionSeed: "42")
+        let config = try ExactJSON(data: request.configuration)
+        let marker = Data(#"{"words":[],"consumed":false,"legacy_redraw":true}"#.utf8)
+        for mode in [Recomposition.Mode.principled, .chance] {
+            XCTAssertEqual(Recomposition.choose(configuration: config, source: source, mode: mode, seed: "43").reason,
+                           "missing_placement_record")
+            let choice = Recomposition.choose(configuration: config, source: source, mode: mode, seed: "43",
+                                              migrationPlacement: marker)
+            XCTAssertEqual(choice.reason, "nothing_to_move")
+            XCTAssertNil(try choice.sourceForDrawing(display: DisplaySettings()))
         }
     }
 

@@ -34,7 +34,7 @@ public actor InkuDatabase {
         let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
         return (libraryWriteGeneration, version)
     }
-    public static let currentSchemaVersion = 19
+    public static let currentSchemaVersion = 20
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     private let migrationLimit: Int
@@ -129,10 +129,10 @@ public actor InkuDatabase {
         let id = UUID().uuidString
         func backup(version: Int) -> URL { directory.appendingPathComponent(".inku-before-migration-v\(version)-\(id).sqlite") }
         func report(_ version: Int) -> URL { directory.appendingPathComponent(".inku-migration-report-\(id)-v\(version).json") }
-        func removeReports() { for version in [10, 13, 14, 15, 19] { try? FileManager.default.removeItem(at: report(version)) } }
+        func removeReports() { for version in [10, 13, 14, 15, 19, 20] { try? FileManager.default.removeItem(at: report(version)) } }
         func removeOlder(keepingBackup: URL? = nil) throws {
             let backupPattern = try NSRegularExpression(pattern: #"^\.inku-before-migration-v[0-9]+-([0-9A-Fa-f-]{36})\.sqlite$"#)
-            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14|15|19)\.json$"#)
+            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14|15|19|20)\.json$"#)
             for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) {
                 let name = file.lastPathComponent
                 let range = NSRange(name.startIndex..., in: name)
@@ -153,9 +153,13 @@ public actor InkuDatabase {
         let v10ReportURL = artifacts.report(10), v13ReportURL = artifacts.report(13)
         if try Int.fetchOne(db, sql: "PRAGMA user_version") == 9 {
             try Self.validateSchema(db)
-            let report = try SaijikiV4Migration.run(db)
-            try report.write(to: v10ReportURL, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: v10ReportURL.path)
+            // The v3 entry now produces v5 directly. Keep the original until the v20
+            // step can persist its targets and legacy-redraw flag in the same transaction.
+            if migrationLimit < 20 {
+                let report = try SaijikiV4Migration.run(db)
+                try report.write(to: v10ReportURL, options: .atomic)
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: v10ReportURL.path)
+            }
             try db.execute(sql: Self.resourceSQL("migration-v10"))
         }
         if try Int.fetchOne(db, sql: "PRAGMA user_version") == 10 {
@@ -214,6 +218,14 @@ public actor InkuDatabase {
             let url = artifacts.report(19)
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(report).write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+        if migrationLimit >= 20, try Int.fetchOne(db, sql: "PRAGMA user_version") == 19 {
+            try Self.validateSchema(db)
+            try db.execute(sql: Self.resourceSQL("migration-v20"))
+            let report = try SaijikiV5Migration.run(db)
+            let url = artifacts.report(20)
+            try JSONEncoder().encode(report).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         }
     }
@@ -1260,7 +1272,7 @@ public actor InkuDatabase {
 
     /// The save acknowledgement a work id names: the execution before its last `_`, and `save-render:` with the
     /// sequence after it (digits only).
-    private static func saveLocation(workID: String) -> (executionID: String, effectID: String)? {
+    static func saveLocation(workID: String) -> (executionID: String, effectID: String)? {
         guard let separator = workID.lastIndex(of: "_"), separator != workID.startIndex else { return nil }
         let sequence = workID[workID.index(after: separator)...]
         guard !sequence.isEmpty, sequence.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
@@ -1546,6 +1558,14 @@ public actor InkuDatabase {
         if let edge {
             try validateJSONObject(edge.metadataJSON)
             try edge.insert(db)
+            if try db.tableExists("saijiki_migration"), try SaijikiV5Migration.inheritsPlacement(edge.derivationKind) {
+                try db.execute(sql: """
+                    INSERT INTO saijiki_migration(work_id, detail, placement)
+                    SELECT ?, m.detail, m.placement FROM saijiki_migration m
+                    JOIN lineage_nodes n ON n.history_id = m.work_id
+                    WHERE n.id = ? AND m.placement IS NOT NULL
+                    """, arguments: [work.id, edge.parentNodeID])
+            }
         }
     }
 
@@ -1664,7 +1684,9 @@ public actor InkuDatabase {
         if version == 17 { return seventeenth }
         let eighteenth = seventeenth + "\n" + (try resourceSQL("migration-v18"))
         if version == 18 { return eighteenth }
-        return eighteenth + "\n" + (try resourceSQL("migration-v19"))
+        let nineteenth = eighteenth + "\n" + (try resourceSQL("migration-v19"))
+        if version == 19 { return nineteenth }
+        return nineteenth + "\n" + (try resourceSQL("migration-v20"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1705,6 +1727,7 @@ public actor InkuDatabase {
         if version >= 17 { identifiers.append("swift-v17-work-title") }
         if version >= 18 { identifiers.append("swift-v18-kotei-requested") }
         if version >= 19 { identifiers.append("swift-v19-render-platform-build") }
+        if version >= 20 { identifiers.append("swift-v20-saijiki-v5") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = (identifiers + [vacuumMarker]).sorted()

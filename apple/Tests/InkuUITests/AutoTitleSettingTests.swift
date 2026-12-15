@@ -39,7 +39,7 @@ import XCTest
         request.saveHistory = true
         request.parentWorkID = "parent"
         XCTAssertFalse(request.asksForAutoTitle, "a refinement takes its parent's title instead")
-        let ddl = try app.requestForCurrentInput(inputMode: "ddl", source: "place one red circle at center.")
+        let ddl = try app.requestForCurrentInput(inputMode: "ddl", source: "place one red circle at horizontal 0.5, vertical 0.5.")
         XCTAssertNotEqual(ddl.autoTitle, true, "a direct DDL has no description to name it from")
         XCTAssertFalse(ddl.asksForAutoTitle)
     }

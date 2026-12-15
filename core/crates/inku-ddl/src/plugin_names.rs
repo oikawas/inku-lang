@@ -133,6 +133,6 @@ mod tests {
         ));
         assert!(!valid_plugin_name("123", ResolvedInstructionLanguage::Ja));
         assert!(plugin_name_is_core_word("ＣＩＲＣＬＥ"));
-        assert!(plugin_name_is_core_word("大きい"));
+        assert!(!plugin_name_is_core_word("大きい"));
     }
 }

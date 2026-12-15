@@ -2290,14 +2290,14 @@ fn writing_shape_grammar_ja() -> String {
     format!(
         r#"単独の形の文は「[<位置句>] [<head前修飾句>]<head>{wo} [<数量句>] <動作>。」と組む。位置句は受理された位置に「{ni}」を一つ付けた句、head は描く対象一つ、数量句は数と対象に合う助数詞一つの句である。数量句に助数詞があれば、つなぐ時に足さない。動作はうごきの語で文を閉じる。
 色・道具・線の連続性・形の向き・面・揺らぎ・数値の寸法・太さ・形・辺数は head 前修飾句にまとめ、名詞は「{no}」、形容は受理された形容形で head へ結ぶ。修飾句は head の直前の接続までで、head を含まない（「赤いペンの実線の空の」＋「円」、「青いチョークの塗りの」＋「四角」）。境目に接続語を足さず、面の名詞を動詞の連体節に開かない。例はつなぎ方だけで、属性・対象・構図を写さない。
-かたちの行の弧形の語（半円・三日月）は head にせず、「<弧形の語>{no}弧」の形で弧の head の直前に一つだけ結び、その弧の arc_form を決める。弧でない head には付けない。
-形の向きと揺らぎは head の前の属性にし、揺らぎを動作の前後の説明にしない。列の向きは二点で書く。向きを省いた「並べる」は横の左から右なので、それだけを言い直す語は書かない。組・順序の配置・関係はそれぞれの構文を使い、この骨格に縮めない。出す前に、全ての単独の形の文で修飾句と head、head と「{wo}」、数量句、文末の動作がこの形で結ばれているかを照らし、照らした事は出さない。"#
+かたちの行の弧形の語（半円・三日月）は head にせず、「<弧形の語>{no}弧」の形で弧の head の直前に一つだけ結び、その弧の arc_form を決める。弧でない head には付けない。三日月の弧だけは幅一つで大きさを書く。例「幅0.36の三日月の弧」。高さは形の比で決まる。
+形の向きと揺らぎは head の前の属性にし、揺らぎを動作の前後の説明にしない。列の向きは二点で書く。組・順序の配置・鏡写しはそれぞれの構文を使い、この骨格に縮めない。出す前に、全ての単独の形の文で修飾句と head、head と「{wo}」、数量句、文末の動作がこの形で結ばれているかを照らし、照らした事は出さない。"#
     )
 }
 
 const WRITING_SHAPE_GRAMMAR_EN: &str = r#"Build each standalone drawing command as <action> [<quantity>] [<pre-head modifiers>] <head> [<position phrase>]. The quantity is one complete count, the head one drawing subject, the position phrase one position preposition with an accepted place, and the action an accepted motions word. Do not repeat a connector or count part when joining these slots.
 Put color, tool, continuity, shape angle, surface, fluctuation, numeric dimensions, thinness, shape form, and sides in the pre-head modifiers, which exclude the head: "red pen solid empty" + "circle", "blue chalk flat" + "square". Add no connector at this boundary and do not turn a surface noun into a relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-An arc-form word in the forms row (semicircle, crescent) is never a head: attach one directly before an arc head as "<arc-form word> arc" to set that arc's arc_form, and never to another head.
+An arc-form word in the forms row (semicircle, crescent) is never a head: attach one directly before an arc head as "<arc-form word> arc" to set that arc's arc_form, and never to another head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Use degrees for rotation. Fluctuation modifies the head; do not add fluctuation as wording around the action. Use two endpoints for a row. Groups, ordered placements, and mirroring keep their own grammar; do not reduce them to this form. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure, and do not output the checks."#;
 
 fn standalone_shape_grammar_ja() -> String {
@@ -2307,14 +2307,14 @@ fn standalone_shape_grammar_ja() -> String {
     format!(
         r#"各単独図形命令を「[<位置句>] [<head前修飾句>]<head>{wo} [<数量句>] <動作>。」として組み立てる。位置句は受理位置に「{ni}」を一つ付けた句、headは描画対象一つ、数量句は数と対象に合う助数詞一つを結合した句である。数量句が既に助数詞を含むなら、命令への接続時に助数詞を加えない。動作はうごきの語形で文末を閉じる。
 色・道具・線の連続性・図形の向き・面・揺らぎ・数値の寸法・太さ・形・辺数はhead前修飾句へまとめる。名詞修飾は「{no}」、形容修飾は受理された形容形でheadへ結ぶ。修飾句はhead直前の接続までを含み、head自体は含まない。接続例は「赤いペンの実線の空の」＋「円」、「青いチョークの塗りの」＋「四角」。境界に接続語を再挿入せず、面の名詞を動詞の連体節へ展開しない。例は接続だけを示し、属性・対象・構図を今回の記述へ転写しない。
-accepted_saijiki_vocabularyのかたち行で弧形を表す語（半円・三日月）は独立headにせず、対応する弧headの直前へ名詞修飾として一つ結ぶ。「<受理済みの弧形語>{no}弧」の形を使い、その弧の既存arc_formを決める。非弧headへ転用しない。
+accepted_saijiki_vocabularyのかたち行で弧形を表す語（半円・三日月）は独立headにせず、対応する弧headの直前へ名詞修飾として一つ結ぶ。「<受理済みの弧形語>{no}弧」の形を使い、その弧の既存arc_formを決める。非弧headへ転用しない。三日月の弧だけは幅一つで大きさを書く。例「幅0.36の三日月の弧」。高さは形の比で決まる。
 図形の回転は度数でhead前に書き、列の向きは二点で書く。揺らぎもhead前の属性として結び、動作の前後へ説明句として移さない。出力前に全ての単独図形命令で、修飾句とhead、headと「{wo}」、数量句、文末動作がこの構造で結ばれることを照合する。組・順序配置・鏡写しはそれぞれの既存構文を使い、この単独図形骨格へ縮約しない。照合内容は出力しない。"#
     )
 }
 
 const STANDALONE_SHAPE_GRAMMAR_EN: &str = r#"Assemble every standalone drawing command as <action> [<quantity>] [<pre-head modifier phrase>] <head> [<position phrase>]. A quantity is one complete count expression, the head names one drawing subject, and a position phrase contains one position preposition and the accepted place. Do not repeat a connector or count component when joining complete slots. Use an accepted movement word as the command's action.
 Keep color, tool, continuity, shape angle, surface, fluctuation, numeric dimensions, thinness, shape form, and sides in the pre-head modifier phrase. That phrase excludes the final head: "red pen solid empty" + "circle", or "blue chalk flat" + "square". Do not insert another connector at this boundary or expand a surface noun into a verbal relative clause. These examples show attachment only; do not copy their attributes, subjects, or composition.
-An arc-form term in the forms row of accepted_saijiki_vocabulary (semicircle, crescent) is never an independent head. Attach one immediately before its corresponding arc head as an accepted noun modifier, in the form "<accepted arc-form term> arc"; it selects that arc's existing arc_form. Do not attach it to a non-arc head.
+An arc-form term in the forms row of accepted_saijiki_vocabulary (semicircle, crescent) is never an independent head. Attach one immediately before its corresponding arc head as an accepted noun modifier, in the form "<accepted arc-form term> arc"; it selects that arc's existing arc_form. Do not attach it to a non-arc head. Only a crescent arc takes width alone, as in "crescent arc width 0.36". Its aspect ratio determines its height.
 Write rotation in degrees and use two endpoints for a row. Fluctuation also modifies the head rather than becoming extra wording around the action. Before output, check every standalone command's modifier/head boundary, quantity, action, and position against this structure. Groups, ordered placements, and mirroring retain their own existing grammar and must not be reduced to this standalone form. Do not output the checks."#;
 
 fn hole_attachment_grammar(language: ResolvedInstructionLanguage) -> String {

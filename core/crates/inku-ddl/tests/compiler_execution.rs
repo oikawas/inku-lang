@@ -912,7 +912,7 @@ fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() 
 
 #[test]
 fn canonical_input_preserves_the_existing_score_in_both_modes() {
-    let source = "place one red circle at center.";
+    let source = "place one red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.";
     let stop = execute(source, &[], LIMITS, ScoreErrorPolicy::Stop);
     let continued = execute(source, &[], LIMITS, ScoreErrorPolicy::OmitAndContinue);
 
@@ -1083,7 +1083,7 @@ fn ground_is_drawable_content_for_both_facade_modes_and_continue_omissions() {
         ));
 
         let ground_and_instruction = execute(
-            "paper. place one red circle at center.",
+            "paper. place one red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             &[],
             LIMITS,
             policy,
@@ -1100,7 +1100,7 @@ fn ground_is_drawable_content_for_both_facade_modes_and_continue_omissions() {
     }
 
     let continued = execute(
-        "paper. place many red circle at center.",
+        "paper. place many red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         &[],
         LIMITS,
         ScoreErrorPolicy::OmitAndContinue,
@@ -1118,7 +1118,7 @@ fn ground_is_drawable_content_for_both_facade_modes_and_continue_omissions() {
     assert!(!continued.upstream_diagnostics().is_empty());
 
     let stopped = execute(
-        "paper. place many red circle at center.",
+        "paper. place many red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         &[],
         LIMITS,
         ScoreErrorPolicy::Stop,
@@ -1128,7 +1128,7 @@ fn ground_is_drawable_content_for_both_facade_modes_and_continue_omissions() {
     assert_eq!(stopped.score(), continued.score());
 
     let all_omitted = execute(
-        "paper washi. place many red circle at center.",
+        "paper washi. place many red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         &[],
         LIMITS,
         ScoreErrorPolicy::OmitAndContinue,
@@ -1308,12 +1308,14 @@ fn resource_overage_draws_the_safe_prefix_and_reports_the_unexecuted_suffix() {
         (240, "", ScoreLoweringOutcome::Complete, &[0][..]),
         (
             300,
-            " place one blue circle at center.",
+            " place one blue circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             ScoreLoweringOutcome::CompleteWithOmissions,
             &[0, 1][..],
         ),
     ] {
-        let source = format!("scatter {count} red square at center.{later}");
+        let source = format!(
+            "scatter {count} red square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.{later}"
+        );
         let result = inku_ddl::compile_ddl_to_score_with_resources(
             document(&source, &[]),
             &[],
@@ -1387,7 +1389,7 @@ fn resource_overage_draws_the_safe_prefix_and_reports_the_unexecuted_suffix() {
 fn undelivered_occurrences_preserve_accepted_drawables_in_the_same_clause() {
     let source = concat!(
         "place red circle at horizontal 0.5, vertical 0.5 many mystery. ",
-        "place one red square at center."
+        "place one red square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
     );
     let continued = execute(source, &[], LIMITS, ScoreErrorPolicy::OmitAndContinue);
     let stopped_policy = execute(source, &[], LIMITS, ScoreErrorPolicy::Stop);

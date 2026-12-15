@@ -85,16 +85,6 @@ fn full_language_projections_preserve_python_prompt_and_marker_behavior() {
             "scatter",
             "tile",
             "fill",
-            "touching",
-            "connected",
-            "along",
-            "crossing",
-            "cutting",
-            "not touching",
-            "between",
-            "resting on",
-            "inside",
-            "overlaps",
             "mirrored",
         ]
     );
@@ -123,56 +113,27 @@ fn ordered_marker_relation_reference_and_display_projections_match_asset_semanti
             .iter()
             .map(|row| row.marker_class.as_str())
             .collect::<Vec<_>>(),
-        ["material", "color", "variation", "angle", "ratio", "place"]
+        ["material", "color", "variation"]
     );
     assert_eq!(marker_classes[0].markers[0], "silverpoint");
-    let angles = marker_classes
-        .iter()
-        .find(|row| row.marker_class == "angle")
-        .unwrap();
-    assert!(angles.markers.iter().any(|marker| marker == "left-rising"));
-    assert!(angles.markers.iter().any(|marker| marker == "left-falling"));
-
     let relations = saijiki_relation_literal_table();
     assert_eq!(
         relations
             .iter()
             .map(|row| row.relation_type.as_str())
             .collect::<Vec<_>>(),
-        [
-            "along",
-            "not_touching",
-            "touching",
-            "cutting",
-            "between",
-            "connected",
-            "resting_on",
-            "inside",
-            "overlapping",
-            "crossing",
-            "mirrored"
-        ]
+        ["mirrored"]
     );
-    assert_eq!(relations[2].literals[0], "前の線に触れる");
-    assert_eq!(relations[2].literals[2], "touching the previous line");
+    assert_eq!(
+        relations[0].literals,
+        ["前の形と鏡写し", "mirrored with the previous shape"]
+    );
 
     let ja = saijiki_derived_projection(ResolvedInstructionLanguage::Ja).unwrap();
     let en = saijiki_derived_projection(ResolvedInstructionLanguage::En).unwrap();
-    // Saijiki v4 (D9 B): the four direction words are shown and handed to the reader.
-    assert!(en.prompt_block.contains("left-rising"));
-    assert!(en.prompt_block.contains("left-falling"));
-    let angle_display = en
-        .display_categories
-        .iter()
-        .find(|category| category.key == "katamuki")
-        .unwrap();
-    assert!(angle_display.words.iter().any(|word| word == "left-rising"));
-    assert!(
-        angle_display
-            .words
-            .iter()
-            .any(|word| word == "left-falling")
-    );
+    assert!(!en.prompt_block.contains("left-rising"));
+    assert!(!en.prompt_block.contains("left-falling"));
+    assert!(!en.display_categories.iter().any(|c| c.key == "katamuki"));
     assert!(
         !ja.reference_categories[9]
             .words
@@ -189,22 +150,7 @@ fn ordered_marker_relation_reference_and_display_projections_match_asset_semanti
     let aida = en.display_categories.last().unwrap();
     assert_eq!(aida.key, "aida");
     assert_eq!(aida.name_en, "relations");
-    assert_eq!(
-        aida.words,
-        [
-            "along",
-            "not touching",
-            "cutting",
-            "between",
-            "touching",
-            "connected",
-            "resting on",
-            "inside",
-            "overlaps",
-            "crossing",
-            "mirrored"
-        ]
-    );
+    assert_eq!(aida.words, ["mirrored"]);
     // The canvas ratio declaration (DDL 26) is shown last in じ, and only in
     // the display list: no category of its own, no prompt line.
     for (projection, head) in [(&ja, "画面比"), (&en, "aspect ratio")] {
@@ -215,7 +161,7 @@ fn ordered_marker_relation_reference_and_display_projections_match_asset_semanti
             .unwrap();
         assert_eq!(ground.words.last().map(String::as_str), Some(head));
         // Saijiki v4: 17 categories (ふとさ・おおきさ・こうてい added, したじ gone) and あいだ.
-        assert_eq!(projection.display_categories.len(), 18);
+        assert_eq!(projection.display_categories.len(), 14);
         assert!(!projection.prompt_block.contains(head));
     }
 }

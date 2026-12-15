@@ -47,7 +47,7 @@ fn missing_drawings(dictionary: &Value, source: &Value) -> Vec<String> {
 #[test]
 fn every_displayed_word_has_a_drawing_or_explicit_fallback() {
     let dictionary: Value =
-        serde_json::from_str(include_str!("../../inku-ddl/assets/saijiki-v4.json")).unwrap();
+        serde_json::from_str(include_str!("../../inku-ddl/assets/saijiki-v5.json")).unwrap();
     let source: Value =
         serde_json::from_str(include_str!("../data/saijiki-previews.json")).unwrap();
     let missing = missing_drawings(&dictionary, &source);
@@ -60,7 +60,7 @@ fn every_displayed_word_has_a_drawing_or_explicit_fallback() {
 #[test]
 fn an_added_word_is_detected_as_missing() {
     let mut dictionary: Value =
-        serde_json::from_str(include_str!("../../inku-ddl/assets/saijiki-v4.json")).unwrap();
+        serde_json::from_str(include_str!("../../inku-ddl/assets/saijiki-v5.json")).unwrap();
     let source: Value =
         serde_json::from_str(include_str!("../data/saijiki-previews.json")).unwrap();
     dictionary["categories"][0]["words"]

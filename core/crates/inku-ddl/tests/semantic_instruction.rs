@@ -15,7 +15,7 @@ use serde::Deserialize;
 fn constrained_shape_and_quantity_have_separate_exact_owners() {
     let result = associate_semantic_instructions(
         &NormalizedDdlDocument::new(
-            "place three red hexagon at center.",
+            "place three red hexagon in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             ResolvedInstructionLanguage::En,
             vec![],
         )

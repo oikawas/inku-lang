@@ -56,13 +56,16 @@ pub(crate) enum SaijikiEdition {
 // Restore the previous reader even on unwind; caches remain edition-specific.
 thread_local! { static V4_READER: std::cell::Cell<bool> = const {std::cell::Cell::new(false)}; }
 pub(crate) fn read_v4<T>(f: impl FnOnce() -> T) -> T {
+    with_reader(true, f)
+}
+pub(crate) fn with_reader<T>(legacy: bool, f: impl FnOnce() -> T) -> T {
     struct Restore(bool);
     impl Drop for Restore {
         fn drop(&mut self) {
             V4_READER.set(self.0);
         }
     }
-    let _restore = Restore(V4_READER.replace(true));
+    let _restore = Restore(V4_READER.replace(legacy));
     f()
 }
 pub(crate) fn reader() -> SaijikiEdition {

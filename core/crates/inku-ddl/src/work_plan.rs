@@ -824,17 +824,10 @@ pub fn normalize_work_plan_with_plugins(
         let form = proportion
             .as_ref()
             .map_or_else(|| shape.clone(), |value| format!("{shape}/{value}"));
-        let form = if let Some(object) = object {
-            match object
-                .aspect
-                .as_deref()
-                .and_then(|a| a.split_once(':'))
-                .and_then(|(w, h)| Some((w.parse::<u8>().ok()?, h.parse::<u8>().ok()?)))
-            {
-                Some((w, h)) if w < h => "square/tall".to_owned(),
-                Some((w, h)) if w > h => "square/wide".to_owned(),
-                _ => "square".to_owned(),
-            }
+        let form = if object.is_some() {
+            // v5 keeps the aspect in the object definition. All aspects
+            // share the square's appearance capabilities.
+            "square".to_owned()
         } else {
             form
         };
@@ -1152,6 +1145,7 @@ impl NumericPlace {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NumericSize {
+    Width { width: f64 },
     Diameter { diameter: f64 },
     Radius { radius: f64 },
     WidthHeight { width: f64, height: f64 },
@@ -1175,6 +1169,9 @@ impl NumericSize {
                         layer.shape.as_str(),
                         "square" | "triangle" | "ellipse" | "cloudform"
                     )
+            }
+            Self::Width { .. } => {
+                layer.shape == "arc" && layer.proportion.as_deref() == Some("crescent")
             }
             Self::Side { .. } => layer.shape == "square",
             Self::Length { .. } => {
@@ -1207,6 +1204,7 @@ impl NumericSize {
             Self::WidthHeight { width, height } => {
                 format!("幅{}、高さ{}の", number(width), number(height))
             }
+            Self::Width { width } => format!("幅{}の", number(width)),
             Self::Side { side } => format!("一辺{}の", number(side)),
             Self::ChordSagitta { chord, sagitta } => {
                 let (chord, sagitta) = written_chord_sagitta(chord, sagitta);
@@ -1223,6 +1221,7 @@ impl NumericSize {
             Self::WidthHeight { width, height } => {
                 format!("width {}, height {}", number(width), number(height))
             }
+            Self::Width { width } => format!("width {}", number(width)),
             Self::Side { side } => format!("side length {}", number(side)),
             Self::ChordSagitta { chord, sagitta } => {
                 let (chord, sagitta) = written_chord_sagitta(chord, sagitta);

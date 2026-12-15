@@ -566,6 +566,7 @@ fn clause_facts(
             crate::SemanticExplicitGeometry::Radius(value)
             | crate::SemanticExplicitGeometry::Diameter(value)
             | crate::SemanticExplicitGeometry::Length(value)
+            | crate::SemanticExplicitGeometry::CrescentWidth(value)
             | crate::SemanticExplicitGeometry::Side(value) => vec![value],
             crate::SemanticExplicitGeometry::WidthHeight { width, height } => vec![width, height],
             crate::SemanticExplicitGeometry::ChordSagitta { chord, sagitta } => {

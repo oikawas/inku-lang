@@ -245,56 +245,51 @@ fn i695_unread_words_are_attached_to_each_approval_and_event() {
     let cases = [
         (
             Ja,
-            "謎めいた青い線を中心に置く。",
-            "青い線を中心に置く。",
+            "謎めいた青い線を置く。",
+            "青い線を置く。",
             Some("謎めいた青い"),
         ),
         (
             En,
-            "place one enigmatic blue line at center.",
-            "place one blue line at center.",
+            "place one enigmatic blue line.",
+            "place one blue line.",
             Some("enigmatic"),
         ),
         (
             Ja,
-            "青い線を上から下へ散らす。",
-            "青い線を下に散らす。",
+            "上から、画面の横0〜1、縦0.7〜1の範囲に、青い線を散らす。",
+            "画面の横0〜1、縦0.7〜1の範囲に、青い線を散らす。",
             Some("上から"),
         ),
         (
             Ja,
-            "点状に青い線を中心に置く。",
-            "点線の青い線を中心に置く。",
+            "点状に青い線を置く。",
+            "点線の青い線を置く。",
             Some("点状に"),
         ),
         (
             En,
-            "scatter blue lines in dots at center.",
-            "scatter dotted blue lines at center.",
+            "scatter blue lines in dots.",
+            "scatter dotted blue lines.",
             Some("dots"),
         ),
         (
             Ja,
-            "ちっちゃい青い円を中心に置く。",
-            "小さい青い円を中心に置く。",
-            Some("ちっちゃい青い"),
+            "ほっそりした青い円を置く。",
+            "細い青い円を置く。",
+            Some("ほっそりした青い"),
         ),
         (
             En,
-            "place one tiny blue circle at center.",
-            "place one small blue circle at center.",
-            Some("tiny"),
+            "place one slender blue circle.",
+            "place one thin blue circle.",
+            Some("slender"),
         ),
-        (
-            Ja,
-            "円 青い 小さい を中心に置く。",
-            "小さい青い円を中心に置く。",
-            None,
-        ),
+        (Ja, "円 青い 細 を置く。", "細い青い円を置く。", None),
         (
             En,
-            "place one circle blue small at center.",
-            "place one small blue circle at center.",
+            "place one circle blue pastel.",
+            "place one blue oil pastel circle.",
             None,
         ),
     ];
@@ -327,8 +322,8 @@ fn i695_unread_words_are_attached_to_each_approval_and_event() {
 fn i695_old_approval_snapshot_and_digest_remain_usable() {
     let output = proposed(
         inku_ddl::ResolvedInstructionLanguage::En,
-        "place one enigmatic blue line at center.",
-        "place one blue line at center.",
+        "place one enigmatic blue line.",
+        "place one blue line.",
     );
     let state = output.snapshot;
     let digest = match &state.phase {

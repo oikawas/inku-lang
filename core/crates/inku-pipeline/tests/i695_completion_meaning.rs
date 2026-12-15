@@ -96,16 +96,16 @@ fn i695_current_deletion_ja_en() {
     check(
         "ja-delete",
         Lang::Ja,
-        "謎めいた青い線を中心に置く。",
-        "青い線を中心に置く",
+        "謎めいた青い線を置く。",
+        "青い線を置く",
         "謎めいた",
         Ok(()),
     );
     check(
         "en-delete",
         Lang::En,
-        "place one enigmatic blue line at center.",
-        "place one blue line at center",
+        "place one enigmatic blue line.",
+        "place one blue line",
         "enigmatic",
         Ok(()),
     );
@@ -116,18 +116,18 @@ fn i695_current_distribution_to_position_ja_en() {
     check(
         "ja-move",
         Lang::Ja,
-        "青い線を上から下へ散らす。",
-        "青い線を下に散らす",
+        "上から、画面の横0〜1、縦0.7〜1の範囲に、青い線を散らす。",
+        "画面の横0〜1、縦0.7〜1の範囲に、青い線を散らす",
         "上から",
         Ok(()),
     );
     check(
         "en-move",
         Lang::En,
-        "scatter blue lines from top to bottom.",
-        "scatter blue lines at bottom",
-        "from",
-        Err(VisiblePatchDiagnostic::EstablishedFactChanged),
+        "scatter blue lines enigmatically in the range horizontal 0 to 1, vertical 0 to 0.3.",
+        "scatter blue lines in the range horizontal 0 to 1, vertical 0.7 to 1",
+        "enigmatically",
+        Err(VisiblePatchDiagnostic::OwnerAssociationChanged),
     );
 }
 
@@ -136,16 +136,16 @@ fn i695_current_distribution_to_continuity_ja_en() {
     check(
         "ja-attr",
         Lang::Ja,
-        "点状に青い線を中心に置く。",
-        "点線の青い線を中心に置く",
+        "点状に青い線を置く。",
+        "点線の青い線を置く",
         "点状に",
         Ok(()),
     );
     check(
         "en-attr",
         Lang::En,
-        "scatter blue lines in dots at center.",
-        "scatter dotted blue lines at center",
+        "scatter blue lines in dots.",
+        "scatter dotted blue lines",
         "dots",
         Ok(()),
     );
@@ -156,17 +156,17 @@ fn i695_current_legitimate_paraphrase_ja_en() {
     check(
         "ja-paraphrase",
         Lang::Ja,
-        "ちっちゃい青い円を中心に置く。",
-        "小さい青い円を中心に置く",
-        "ちっちゃい",
+        "ほっそりした青い円を置く。",
+        "細い青い円を置く",
+        "ほっそりした",
         Ok(()),
     );
     check(
         "en-paraphrase",
         Lang::En,
-        "place one tiny blue circle at center.",
-        "place one small blue circle at center",
-        "tiny",
+        "place one slender blue circle.",
+        "place one thin blue circle",
+        "slender",
         Ok(()),
     );
 }
@@ -176,17 +176,17 @@ fn i695_current_legitimate_word_order_ja_en() {
     check(
         "ja-order",
         Lang::Ja,
-        "円 青い 小さい を中心に置く。",
-        "小さい青い円を中心に置く",
-        "小さい",
+        "円 青い 細 を置く。",
+        "細い青い円を置く",
+        "細",
         Ok(()),
     );
     check(
         "en-order",
         Lang::En,
-        "place one circle blue small at center.",
-        "place one small blue circle at center",
-        "small",
+        "place one circle blue pastel.",
+        "place one blue oil pastel circle",
+        "pastel",
         Ok(()),
     );
 }

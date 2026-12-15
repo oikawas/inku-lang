@@ -1,5 +1,5 @@
 //! Saijiki v4 words (2026-11-17, V1 core): the shared メゾチント surface is read by place,
-//! and the thinness and size words are the asset's ふとさ・おおきさ.
+//! while v5 keeps thinness and retires named sizes.
 
 use inku_ddl::{
     CoreModifierValue, NeutralTokenKind, NormalizedDdlDocument, ResolvedInstructionLanguage,
@@ -21,17 +21,13 @@ fn modifiers_of(source: &str, language: ResolvedInstructionLanguage) -> Vec<Core
 // Concrete failure: the forms still come from the fixed v3 tables, so the v4 words are
 // unknown and the retired words still read.
 #[test]
-fn thinness_and_size_read_the_v4_words_only() {
-    use CoreModifierValue::{ExtraFine, ExtraThick, Large, Normal, Small, VeryLarge, VerySmall};
+fn thinness_remains_and_named_sizes_are_retired() {
+    use CoreModifierValue::{ExtraFine, ExtraThick};
     use ResolvedInstructionLanguage::{En, Ja};
     for (source, language, expected) in [
-        ("ごく小さな円を置く。", Ja, vec![VerySmall]),
-        ("ごく大きい円を置く。", Ja, vec![VeryLarge]),
-        (
-            "小さい円と大きな円と普通の大きさの円を置く。",
-            Ja,
-            vec![Small, Large, Normal],
-        ),
+        ("ごく小さな円を置く。", Ja, vec![]),
+        ("ごく大きい円を置く。", Ja, vec![]),
+        ("小さい円と大きな円と普通の大きさの円を置く。", Ja, vec![]),
         (
             "ごく細い線とごく太い線を引く。",
             Ja,
@@ -40,7 +36,7 @@ fn thinness_and_size_read_the_v4_words_only() {
         (
             "place a very small circle and a very large circle.",
             En,
-            vec![VerySmall, VeryLarge],
+            vec![],
         ),
         (
             "draw a very thin line and a very thick line.",

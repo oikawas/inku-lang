@@ -804,7 +804,7 @@ fn many_copies_share_one_vary_choice() {
     };
     let result = compile_ddl_to_score_with_resources(
         NormalizedDdlDocument::new(
-            "上に｛葉｝を60枚散らす。",
+            "画面の横0〜1、縦0〜1/3の範囲に｛葉｝を60枚散らす。",
             ResolvedInstructionLanguage::Ja,
             vec![lock(&object)],
         )

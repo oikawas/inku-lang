@@ -570,7 +570,7 @@ fn source_background_selects_the_work_palette_for_implicit_color_and_preserves_e
     assert_eq!(selected.background().concrete_rgb(), [8, 0, 0]);
     let ctx = ScoreLoweringContext::resolve_with_palette("square", Color::White, palette).unwrap();
     let result = execute(
-        "fill the background with red. draw a line length 0.2 at horizontal 0.5 vertical 0.5. place one blue circle at center.",
+        "fill the background with red. draw a line length 0.2 at horizontal 0.5 vertical 0.5. place one blue circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         Language::En,
         &[],
         ctx,
@@ -594,7 +594,7 @@ fn source_background_selects_the_work_palette_for_implicit_color_and_preserves_e
     let legacy_context =
         ScoreLoweringContext::resolve_with_palette("square", Color::White, legacy).unwrap();
     let partial = execute(
-        "fill background with red. draw a line at center. place one blue circle at center.",
+        "fill background with red. draw a line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. place one blue circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         Language::En,
         &[],
         legacy_context,
@@ -611,7 +611,12 @@ fn source_background_selects_the_work_palette_for_implicit_color_and_preserves_e
             .iter()
             .any(|diagnostic| diagnostic.reason == ScoreFieldGap::MissingResolvedPaletteContext)
     );
-    let fallback = execute("draw a red line at center.", Language::En, &[], context());
+    let fallback = execute(
+        "draw a red line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+        Language::En,
+        &[],
+        context(),
+    );
     assert_eq!(fallback.score().unwrap().background, Color::White);
 }
 

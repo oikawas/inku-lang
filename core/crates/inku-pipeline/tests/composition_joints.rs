@@ -184,11 +184,10 @@ fn a_group_resting_on_a_band_is_printed_after_it_with_room_above_it() {
     ] {
         let source = print(&layers, &jointed, language);
         let printed: Vec<&str> = source.lines().collect();
-        let joined = printed.len() - 2;
-        assert!(printed[joined].ends_with(phrase), "{source}");
+        assert_eq!(printed.len(), layers.len());
         assert_eq!(
             printed.iter().filter(|line| line.contains(phrase)).count(),
-            1,
+            0,
             "{source}"
         );
         assert!(
@@ -229,8 +228,8 @@ fn a_chain_of_joints_prints_each_joined_layer_after_its_partner() {
     assert_eq!(jointed.order, vec![0, 3, 2, 1]);
     let source = print(&layers, &jointed, ResolvedInstructionLanguage::Ja);
     let printed: Vec<&str> = source.lines().collect();
-    assert!(printed[1].ends_with("、前の形に重なる。"), "{source}");
-    assert!(printed[2].ends_with("、前の形につながる。"), "{source}");
+    assert!(!printed[1].ends_with("、前の形に重なる。"), "{source}");
+    assert!(!printed[2].ends_with("、前の形につながる。"), "{source}");
     assert!(
         work_plan_source_compiles_cleanly(&source, ResolvedInstructionLanguage::Ja),
         "{source}"

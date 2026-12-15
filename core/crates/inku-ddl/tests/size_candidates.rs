@@ -55,7 +55,7 @@ fn size_candidates_keep_every_original_owner_through_compiler_admission() {
 #[test]
 fn non_size_conflicts_still_block_compiler_admission() {
     let document = NormalizedDdlDocument::new(
-        "place one red blue circle at center.",
+        "place one red blue circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
         vec![],
     )

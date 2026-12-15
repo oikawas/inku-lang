@@ -1,7 +1,8 @@
 //! The definitions' identities are made once for a step. A config with a
 //! definition whose identity fails answers the same bytes and errors as it did
 //! when each use computed its own identity (PIPE-M4). The expected digests were
-//! taken from the commit before the table.
+//! taken from the commit before the table. The successful start snapshot
+//! was refreshed for the v5 vocabulary.
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -158,6 +159,6 @@ const EXPECTED: [&str; 5] = [
     "7865156b0519a9e5babf56110d9814376f0dc677fd8409c63e8d974ae004b73a",
     "bf25353a8d478351d3b88cbd9e2657e008696607f3e60c5eafe60c220ce85ee0",
     "98be1f10a190ebd9ff9b9c60f244e70fbefa9940c8667823441dce38561c4f80",
-    "dc14da292fc551b453c6885cbd2f4c9503e80a546214567b8e1937592bf8872c",
+    "b84984acbd5dce055663786f60addd970a2ffdddaaad2837d6452512d6ef9249",
     "7865156b0519a9e5babf56110d9814376f0dc677fd8409c63e8d974ae004b73a",
 ];

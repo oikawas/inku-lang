@@ -133,7 +133,18 @@ fn a_migrated_pale_ink_wash_draws_as_a_faint_sweep() {
     ] {
         let migrated = migrate(v1, language);
         let execution = compile_ddl_to_score(
-            NormalizedDdlDocument::new(migrated.as_str(), language, Vec::new()).unwrap(),
+            NormalizedDdlDocument::new(
+                inku_ddl::migrate_document_from_saijiki_v4(
+                    &NormalizedDdlDocument::new(migrated.as_str(), language, Vec::new()).unwrap(),
+                    &[],
+                    Some(1),
+                    ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+                )
+                .source,
+                language,
+                vec![],
+            )
+            .unwrap(),
             &[],
             Some(37),
             MacroExpansionLimits {

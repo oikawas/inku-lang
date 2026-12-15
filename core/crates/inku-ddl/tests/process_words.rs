@@ -95,37 +95,37 @@ fn instructions<'a>(compiled: &'a Compiled, source: &str) -> &'a [Instruction] {
 fn each_word_reaches_the_score_in_both_languages() {
     for (source, language, primitive, process) in [
         (
-            "中心に、幅0.4、高さ0.1の削り跡の赤のガッシュの塗りの四角を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、幅0.4、高さ0.1の削り跡の赤のガッシュの塗りの四角を1個置く。",
             JA,
             Primitive::Square,
             Process::Scraped,
         ),
         (
-            "Place one scraped red gouache solid square width 0.4, height 0.1 at the center.",
+            "Place one scraped red gouache solid square width 0.4, height 0.1 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Primitive::Square,
             Process::Scraped,
         ),
         (
-            "中心に、幅0.09、高さ0.05の塗り残しの楕円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、幅0.09、高さ0.05の塗り残しの楕円を1個置く。",
             JA,
             Primitive::Ellipse,
             Process::Reserved,
         ),
         (
-            "Place one reserved ellipse width 0.09, height 0.05 at the center.",
+            "Place one reserved ellipse width 0.09, height 0.05 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Primitive::Ellipse,
             Process::Reserved,
         ),
         (
-            "中心に、直径0.1の重ね描きの白のガッシュの塗りの円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、直径0.1の重ね描きの白のガッシュの塗りの円を1個置く。",
             JA,
             Primitive::Circle,
             Process::Restated,
         ),
         (
-            "Place one restated white gouache solid circle diameter 0.1 at the center.",
+            "Place one restated white gouache solid circle diameter 0.1 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Primitive::Circle,
             Process::Restated,
@@ -157,27 +157,43 @@ fn each_word_reaches_the_score_in_both_languages() {
 #[test]
 fn the_words_go_where_the_table_says() {
     for (source, language, process) in [
-        ("中心に、削り跡の赤の線を1本引く。", JA, Process::Scraped),
-        ("中心に、重ね描きの赤の弧を1本引く。", JA, Process::Restated),
         (
-            "Place one scraped red gouache arc at the center.",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、削り跡の赤の線を1本引く。",
+            JA,
+            Process::Scraped,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、重ね描きの赤の弧を1本引く。",
+            JA,
+            Process::Restated,
+        ),
+        (
+            "Place one scraped red gouache arc in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Process::Scraped,
         ),
         (
-            "中心に、削り跡の赤の自由線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、削り跡の赤の自由線を1本引く。",
             JA,
             Process::Scraped,
         ),
-        ("中心に、塗り残しの点を1個置く。", JA, Process::Reserved),
-        ("中心に、塗り残しの雲形を1個置く。", JA, Process::Reserved),
         (
-            "中心に、塗り残しの三日月の赤の弧を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの点を1個置く。",
             JA,
             Process::Reserved,
         ),
         (
-            "中心に、塗り残しの赤の三角を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの雲形を1個置く。",
+            JA,
+            Process::Reserved,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの三日月の赤の弧を1個置く。",
+            JA,
+            Process::Reserved,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの赤の三角を1個置く。",
             JA,
             Process::Reserved,
         ),
@@ -207,23 +223,23 @@ fn the_words_go_where_the_table_says() {
 fn a_reserved_word_on_a_line_is_left_out_with_its_reason() {
     for (source, without, language) in [
         (
-            "中心に、塗り残しの赤の線を1本引く。",
-            "中心に、赤の線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの赤の線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の線を1本引く。",
             JA,
         ),
         (
-            "中心に、塗り残しの赤の弧を1本引く。",
-            "中心に、赤の弧を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの赤の弧を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の弧を1本引く。",
             JA,
         ),
         (
-            "中心に、塗り残しの赤の自由線を1本引く。",
-            "中心に、赤の自由線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの赤の自由線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の自由線を1本引く。",
             JA,
         ),
         (
-            "Place one reserved red gouache line at the center.",
-            "Place one red gouache line at the center.",
+            "Place one reserved red gouache line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            "Place one red gouache line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
         ),
     ] {
@@ -315,13 +331,28 @@ fn two_process_words_conflict_and_both_are_left_out() {
 #[test]
 fn a_reserved_sentence_needs_no_color_and_takes_one_when_written() {
     for (source, language) in [
-        ("中心に、塗り残しの楕円を1個置く。", JA),
-        ("中心に、幅0.09、高さ0.05の塗り残しの楕円を1個置く。", JA),
-        ("Place one reserved ellipse at the center.", EN),
-        ("中心に、塗り残しの赤のガッシュの楕円を1個置く。", JA),
-        ("中心に、塗り残しの赤のガッシュの塗りの四角を1個置く。", JA),
         (
-            "Place one reserved red gouache solid square at the center.",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの楕円を1個置く。",
+            JA,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、幅0.09、高さ0.05の塗り残しの楕円を1個置く。",
+            JA,
+        ),
+        (
+            "Place one reserved ellipse in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            EN,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの赤のガッシュの楕円を1個置く。",
+            JA,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残しの赤のガッシュの塗りの四角を1個置く。",
+            JA,
+        ),
+        (
+            "Place one reserved red gouache solid square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
         ),
     ] {
@@ -343,8 +374,8 @@ fn a_reserved_sentence_needs_no_color_and_takes_one_when_written() {
     }
     // The other two words still need the color the sentence leaves out.
     for source in [
-        "中心に、削り跡の楕円を1個置く。",
-        "中心に、重ね描きの楕円を1個置く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、削り跡の楕円を1個置く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、重ね描きの楕円を1個置く。",
     ] {
         let compiled = compile(source, JA);
         assert_eq!(compiled.outcome, ScoreLoweringOutcome::Stopped, "{source}");
@@ -363,7 +394,7 @@ fn a_reserved_sentence_needs_no_color_and_takes_one_when_written() {
 #[test]
 fn the_words_keep_their_borders() {
     // 重ねて still lays a group over itself, with no process.
-    let source = "赤い円と青い四角を中心に重ねて置く。";
+    let source = "赤い円と青い四角を重ねて置く。";
     let compiled = compile(source, JA);
     assert_eq!(
         compiled.outcome,
@@ -387,9 +418,9 @@ fn the_words_keep_their_borders() {
         ScoreEdition::V0_25.as_str(),
         "{source}"
     );
-    // 重なる (a relation) beside 重ね描き: the relation is kept, and the word
+    // With 重なる retired, 重ね描き does not imply a relation. The word
     // is the second mark's.
-    let source = "赤の円を中心に置く。前の形に重なる重ね描きの青の四角を中心に置く。";
+    let source = "赤の円を置く。重ね描きの青の四角を置く。";
     let compiled = compile(source, JA);
     assert_eq!(
         compiled.outcome,
@@ -406,8 +437,8 @@ fn the_words_keep_their_borders() {
     assert_eq!(marks.len(), 2, "{source}");
     assert_eq!(marks[0].process, None, "{source}");
     assert_eq!(marks[1].process, Some(Process::Restated), "{source}");
-    assert!(marks[1].relation.is_some(), "{source}");
-    let source = "赤の円を中心に置く。前の形に重なる青の四角を中心に置く。";
+    assert!(marks[1].relation.is_none(), "{source}");
+    let source = "赤の円を置く。青の四角を置く。";
     let compiled = compile(source, JA);
     assert!(
         instructions(&compiled, source)
@@ -417,11 +448,26 @@ fn the_words_keep_their_borders() {
     );
     // The word reads whole or not at all: a longer or shorter form is not it.
     for (source, language) in [
-        ("中心に、削り跡の跡の赤の円を1個置く。", JA),
-        ("中心に、塗り残された赤の円を1個置く。", JA),
-        ("Place one rescraped red gouache circle at the center.", EN),
-        ("Place one unreserved red gouache circle at the center.", EN),
-        ("Place one restatedcircle at the center.", EN),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、削り跡の跡の赤の円を1個置く。",
+            JA,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、塗り残された赤の円を1個置く。",
+            JA,
+        ),
+        (
+            "Place one rescraped red gouache circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            EN,
+        ),
+        (
+            "Place one unreserved red gouache circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            EN,
+        ),
+        (
+            "Place one restatedcircle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            EN,
+        ),
     ] {
         let compiled = compile(source, language);
         assert!(
@@ -435,8 +481,14 @@ fn the_words_keep_their_borders() {
     }
     // A comma after the word does not bind it to another word.
     for (source, language) in [
-        ("中心に、削り跡、赤の円を1個置く。", JA),
-        ("Place one scraped, red gouache circle at the center.", EN),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、削り跡、赤の円を1個置く。",
+            JA,
+        ),
+        (
+            "Place one scraped, red gouache circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            EN,
+        ),
     ] {
         let compiled = compile(source, language);
         assert_eq!(
@@ -452,9 +504,18 @@ fn the_words_keep_their_borders() {
 #[test]
 fn a_sentence_without_a_process_word_is_written_as_before() {
     for (source, language) in [
-        ("中心に、赤のペンの円を1個置く。", JA),
-        ("中心に、赤の太いガッシュの点描の四角を1個置く。", JA),
-        ("Place one red pen circle at the center.", EN),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの円を1個置く。",
+            JA,
+        ),
+        (
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の太いガッシュの点描の四角を1個置く。",
+            JA,
+        ),
+        (
+            "Place one red pen circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            EN,
+        ),
     ] {
         let compiled = compile(source, language);
         let score = compiled.score.as_ref().expect(source);
@@ -469,7 +530,10 @@ fn a_sentence_without_a_process_word_is_written_as_before() {
 /// newer field needs beyond 0.25.0: it is the newest, and the rest still holds.
 #[test]
 fn a_score_with_a_process_word_validates_as_0_25() {
-    let compiled = compile("中心に、削り跡の赤の円を1個置く。", JA);
+    let compiled = compile(
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、削り跡の赤の円を1個置く。",
+        JA,
+    );
     let score = compiled.score.as_ref().unwrap();
     assert!(score.uses_process());
     score

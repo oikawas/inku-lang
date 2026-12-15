@@ -113,7 +113,7 @@ fn texture(texture: SurfaceTexture) -> Expected {
 fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
     let samples = [
         (
-            "中心に、赤のペンの細かい点描の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの細かい点描の円を1個置く。",
             JA,
             Expected {
                 scale: 0.05,
@@ -121,7 +121,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "Place one red pen fine-grained stipple circle at the center.",
+            "Place one red pen fine-grained stipple circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Expected {
                 scale: 0.05,
@@ -129,7 +129,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "中心に、赤のペンの粗い粒の楕円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの粗い粒の楕円を1個置く。",
             JA,
             Expected {
                 scale: 0.90,
@@ -137,7 +137,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "Place one red pen coarse-grained grain ellipse at the center.",
+            "Place one red pen coarse-grained grain ellipse in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Expected {
                 scale: 0.90,
@@ -145,7 +145,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "中心に、赤のペンの密な平行線の四角を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの密な平行線の四角を1個置く。",
             JA,
             Expected {
                 density: 0.85,
@@ -153,7 +153,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "Place one red pen packed hatch square at the center.",
+            "Place one red pen packed hatch square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Expected {
                 density: 0.85,
@@ -161,7 +161,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "中心に、赤のペンの疎なメゾチントの雲形を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの疎なメゾチントの雲形を1個置く。",
             JA,
             Expected {
                 density: 0.05,
@@ -169,7 +169,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "Place one red pen sparse mezzotint cloudform at the center.",
+            "Place one red pen sparse mezzotint cloudform in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Expected {
                 density: 0.05,
@@ -177,7 +177,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "中心に、赤のペンの下塗りの点描の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの下塗りの点描の円を1個置く。",
             JA,
             Expected {
                 filled: true,
@@ -185,7 +185,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "Place one red pen underpainted stipple circle at the center.",
+            "Place one red pen underpainted stipple circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Expected {
                 filled: true,
@@ -193,7 +193,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "中心に、赤の太いガッシュの下塗りの密な交差線の薄い四角を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の太いガッシュの下塗りの密な交差線の薄い四角を1個置く。",
             JA,
             Expected {
                 density: 0.85,
@@ -203,7 +203,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "Place one red thick gouache faint underpainted packed crosshatch square at the center.",
+            "Place one red thick gouache faint underpainted packed crosshatch square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Expected {
                 density: 0.85,
@@ -214,7 +214,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
         ),
         // Saijiki v4: the size and the packing are two slots of きめ, so both stand.
         (
-            "中心に、赤のペンの細かい密な点描の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの細かい密な点描の円を1個置く。",
             JA,
             Expected {
                 scale: 0.05,
@@ -223,7 +223,7 @@ fn a_texture_word_sets_its_field_on_a_closed_shapes_named_texture() {
             },
         ),
         (
-            "Place one red pen coarse-grained sparse stipple circle at the center.",
+            "Place one red pen coarse-grained sparse stipple circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Expected {
                 scale: 0.90,
@@ -405,19 +405,19 @@ fn an_amplitude_word_without_a_sway_word_makes_no_sway() {
 fn an_amplitude_word_with_a_sway_word_sways_as_before() {
     for (source, language, amplitude, quality) in [
         (
-            "中心に、赤のペンの小さく揺れる点描の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの小さく揺れる点描の円を1個置く。",
             JA,
             Amplitude::Fine,
             Quality::Perlin,
         ),
         (
-            "中心に、赤のペンの大きく波打つ線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの大きく波打つ線を1本引く。",
             JA,
             Amplitude::Broad,
             Quality::Wave,
         ),
         (
-            "Place one red pen narrowly swaying stipple circle at the center.",
+            "Place one red pen narrowly swaying stipple circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             Amplitude::Fine,
             Quality::Perlin,
@@ -460,38 +460,38 @@ fn a_word_the_mark_cannot_show_is_left_out_with_its_reason() {
     };
     for (source, without, expected) in [
         (
-            "中心に、黒のペンの破線の弧を1本引く。",
-            "中心に、黒のペンの弧を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの破線の弧を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの弧を1本引く。",
             gap(without_line, "continuity", "dashed"),
         ),
         (
-            "中心に、黒の鉛筆の点線の円を1個置く。",
-            "中心に、黒の鉛筆の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒の鉛筆の点線の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒の鉛筆の円を1個置く。",
             gap(without_line, "continuity", "dotted"),
         ),
         (
-            "中心に、黒のペンの点描の線を1本引く。",
-            "中心に、黒のペンの線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの点描の線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの線を1本引く。",
             gap(without_face, "surface", "stipple"),
         ),
         (
-            "中心に、黒のペンのメゾチントの弧を1本引く。",
-            "中心に、黒のペンの弧を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンのメゾチントの弧を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの弧を1本引く。",
             gap(without_face, "surface", "aquatint"),
         ),
         (
-            "中心に、黒のペンの塗りの自由線を1本引く。",
-            "中心に、黒のペンの自由線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの塗りの自由線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの自由線を1本引く。",
             gap(without_face, "surface", "solid"),
         ),
         (
-            "中心に、黒のペンの大きく波打つ点を1個置く。",
-            "中心に、黒のペンの点を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの大きく波打つ点を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のペンの点を1個置く。",
             gap(on_point, "variation", "undulating"),
         ),
         (
-            "中心に、黒のデジタルの薄い線を1本引く。",
-            "中心に、黒のデジタルの線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のデジタルの薄い線を1本引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のデジタルの線を1本引く。",
             gap(digital, "handling", "faint"),
         ),
     ] {
@@ -506,8 +506,8 @@ fn a_word_the_mark_cannot_show_is_left_out_with_its_reason() {
     }
     // The handling word still lays a digital fill and a textured face.
     for source in [
-        "中心に、黒のデジタルの濃い円を1個置く。",
-        "中心に、黒のデジタルの薄い点描の円を1個置く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のデジタルの濃い円を1個置く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のデジタルの薄い点描の円を1個置く。",
     ] {
         assert!(compile(source, JA).gaps.is_empty(), "{source}");
     }
@@ -536,9 +536,12 @@ fn canonical(source: &str) -> String {
 // write, has a density field.
 #[test]
 fn a_density_alone_keeps_its_v3_place_in_the_meaning_digest() {
-    let alone = canonical("中心に、黒のチョークの疎な粒の円を1個置く。");
+    let alone =
+        canonical("画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のチョークの疎な粒の円を1個置く。");
     assert!(alone.contains("\"surface\":{\"fineness\":"), "{alone}");
     assert!(!alone.contains("\"density\":"), "{alone}");
-    let both = canonical("中心に、黒のチョークの細かい疎な粒の円を1個置く。");
+    let both = canonical(
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のチョークの細かい疎な粒の円を1個置く。",
+    );
     assert!(both.contains("\"density\":"), "{both}");
 }

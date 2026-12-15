@@ -3107,6 +3107,7 @@ pub(crate) fn semantic_source_occurrences(ast: &SemanticDocumentAst) -> Vec<&Sou
                 crate::SemanticExplicitGeometry::Radius(value)
                 | crate::SemanticExplicitGeometry::Diameter(value)
                 | crate::SemanticExplicitGeometry::Length(value)
+                | crate::SemanticExplicitGeometry::CrescentWidth(value)
                 | crate::SemanticExplicitGeometry::Side(value) => {
                     push_geometry_value(occurrences, value);
                 }
@@ -3610,6 +3611,7 @@ fn explicit_geometry_provenance_value(geometry: &crate::SemanticExplicitGeometry
         crate::SemanticExplicitGeometry::Radius(value)
         | crate::SemanticExplicitGeometry::Diameter(value)
         | crate::SemanticExplicitGeometry::Length(value)
+        | crate::SemanticExplicitGeometry::CrescentWidth(value)
         | crate::SemanticExplicitGeometry::Side(value) => vec![geometry_value_provenance(value)],
         crate::SemanticExplicitGeometry::WidthHeight { width, height } => vec![
             geometry_value_provenance(width),

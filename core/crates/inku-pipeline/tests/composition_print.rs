@@ -1,10 +1,6 @@
-//! A composed placement prints as the prototype printed it, and the printed DDL
-//! compiles with no diagnostic: a range replaces a guessed place, a stated place
-//! keeps its word, and every composition range and corner reads in both languages.
-//! The expected lines are written in the Saijiki v4 words (the size 特大の of the
-//! prototype's output is ごく大きな, I-709 / v4); the fixture's layers keep the
-//! Score values the solver port reads, and `plan_values` gives the values the work
-//! plan writes in v4 (`computer` is `digital`, `huge` is `very_large`, ...).
+//! The prototype's selected regions and layers with v5 printed sentences.
+//! Keep the solver inputs fixed. The old named dimensions and directions
+//! no longer appear in the reference lines.
 
 mod common;
 
@@ -129,7 +125,7 @@ fn composed_source(
 }
 
 #[test]
-fn composed_placements_print_as_the_prototype_and_compile_cleanly() {
+fn composed_placements_print_in_v5_and_compile_cleanly() {
     let cases = fixture_cases();
     let checked = common::par_map(&cases, |case| {
         let language = language(&case.lang);

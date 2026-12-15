@@ -109,56 +109,56 @@ fn brushmarks_lays_a_closed_shapes_face_in_score_0_22() {
     // (source, language, scale, filled, intensity)
     for (source, language, scale, filled, intensity) in [
         (
-            "中心に、白の太いガッシュの刷毛目の四角を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、白の太いガッシュの刷毛目の四角を1個置く。",
             JA,
             0.35,
             false,
             SurfaceIntensity::Normal,
         ),
         (
-            "Place one white thick gouache brushmarks square at the center.",
+            "Place one white thick gouache brushmarks square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             0.35,
             false,
             SurfaceIntensity::Normal,
         ),
         (
-            "中心に、赤のペンの刷毛目の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤のペンの刷毛目の円を1個置く。",
             JA,
             0.35,
             false,
             SurfaceIntensity::Normal,
         ),
         (
-            "中心に、赤の細いペンの刷毛目の楕円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の細いペンの刷毛目の楕円を1個置く。",
             JA,
             0.35,
             false,
             SurfaceIntensity::Normal,
         ),
         (
-            "中心に、赤の太いガッシュの細かい刷毛目の円を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の太いガッシュの細かい刷毛目の円を1個置く。",
             JA,
             0.05,
             false,
             SurfaceIntensity::Normal,
         ),
         (
-            "中心に、赤の太いガッシュの下塗りの刷毛目の薄い三角を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤の太いガッシュの下塗りの刷毛目の薄い三角を1個置く。",
             JA,
             0.35,
             true,
             SurfaceIntensity::Faint,
         ),
         (
-            "Place one red thick gouache faint underpainted brushmarks triangle at the center.",
+            "Place one red thick gouache faint underpainted brushmarks triangle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             EN,
             0.35,
             true,
             SurfaceIntensity::Faint,
         ),
         (
-            "中心に、刷毛目の白の太いガッシュの雲形を1個置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、刷毛目の白の太いガッシュの雲形を1個置く。",
             JA,
             0.35,
             false,
@@ -283,8 +283,8 @@ fn a_sweep_and_brushmarks_on_one_mark_conflict() {
 #[test]
 fn brushmarks_for_a_sweep_changes_only_the_texture_and_the_edition() {
     let sweep = "背景を黒で埋める。\n\
-                 画面の横0.5、縦0.5の位置に、白のごく太いガッシュの薄い刷きの全幅の四角を1個置く。\n\
-                 画面の横0.5、縦0.5の位置に、白のごく太いガッシュの薄い刷きの全幅の四角を1個置く。";
+                 画面の横0.5、縦0.5の位置に、白のごく太いガッシュの薄い刷きの一辺1の四角を1個置く。\n\
+                 画面の横0.5、縦0.5の位置に、白のごく太いガッシュの薄い刷きの一辺1の四角を1個置く。";
     let brushmarks = sweep.replace("刷き", "刷毛目");
     let before = compile(sweep, JA);
     let after = compile(&brushmarks, JA);
@@ -345,7 +345,7 @@ fn the_plan_offers_brushmarks_on_closed_shapes_only() {
             assert!(!slots[&WorkPlanSlot::Fineness].is_empty(), "{form}");
         }
     }
-    assert_eq!(closed, 26);
+    assert_eq!(closed, CLOSED.len());
 
     let (plan, diagnostics) = normalize_work_plan(&json!({"layers": [
         {"shape": "square", "action": "place", "count": 1, "surface": "brushmarks",

@@ -19,7 +19,7 @@ fn embedded_asset_has_stable_identity_and_exact_digest() {
 
     assert_eq!(asset.schema_version, 1);
     assert_eq!(asset.asset_id, SAIJIKI_ASSET_ID);
-    assert_eq!(SAIJIKI_ASSET_ID, "inku.saijiki.v4");
+    assert_eq!(SAIJIKI_ASSET_ID, "inku.saijiki.v5");
     assert_eq!(
         saijiki_asset_sha256_hex(),
         Sha256::digest(SAIJIKI_ASSET_BYTES)
@@ -38,23 +38,8 @@ fn embedded_asset_has_stable_identity_and_exact_digest() {
 #[test]
 fn embedded_asset_is_complete_and_orders_are_lossless() {
     let asset = saijiki_asset();
-    let angles = asset
-        .categories
-        .iter()
-        .find(|category| category.key == "katamuki")
-        .unwrap();
-    assert_eq!(
-        angles.words[0].parser_surfaces_ja.as_deref(),
-        Some(["横".to_owned()].as_slice())
-    );
-    assert_eq!(
-        angles.words[1].parser_surfaces_ja.as_deref(),
-        Some(["縦".to_owned()].as_slice())
-    );
-    assert!(angles.words[0].marker_surfaces_ja.is_none());
-
     assert_eq!(asset.languages, ["ja", "en"]);
-    assert_eq!(asset.categories.len(), 17);
+    assert_eq!(asset.categories.len(), 13);
     let shape = asset
         .categories
         .iter()
@@ -78,10 +63,9 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
             .iter()
             .map(|category| category.words.len())
             .sum::<usize>(),
-        // ばしょ keeps 始点・終点・途中 as marker-only rows, read as in v3. こうてい adds three.
-        109
+        81
     );
-    assert_eq!(asset.relations.len(), 11);
+    assert_eq!(asset.relations.len(), 1);
     assert_eq!(
         asset
             .categories
@@ -90,7 +74,6 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
             .collect::<Vec<_>>(),
         [
             "katachi",
-            "katamuki",
             "tezawari",
             "tsuranari",
             "omote",
@@ -99,88 +82,16 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
             "ji",
             "iro",
             "yuragi",
-            "basho",
             "ugoki",
             "jun",
-            "wariai",
             "futosa",
-            "ookisa",
             "kotei",
         ]
     );
-    assert_eq!(
-        asset
-            .relations
-            .iter()
-            .map(|relation| relation.relation_type.as_str())
-            .collect::<Vec<_>>(),
-        [
-            "along",
-            "not_touching",
-            "touching",
-            "cutting",
-            "between",
-            "connected",
-            "resting_on",
-            "inside",
-            "overlapping",
-            "crossing",
-            "mirrored"
-        ]
-    );
-    assert_eq!(
-        asset.relation_marker_order.ja,
-        [
-            "触れる",
-            "つながる",
-            "沿う",
-            "横切る",
-            "切る",
-            "触れない",
-            "間に",
-            "載る",
-            "中に",
-            "重なる",
-            "鏡写し"
-        ]
-    );
-    assert_eq!(
-        asset.relation_marker_order.en,
-        [
-            "touching",
-            "connected",
-            "along",
-            "crossing",
-            "cutting",
-            "not touching",
-            "between",
-            "resting on",
-            "inside",
-            "overlaps",
-            "mirrored"
-        ]
-    );
-    assert_eq!(
-        asset.relation_display_order,
-        [
-            "along",
-            "not_touching",
-            "cutting",
-            "between",
-            "touching",
-            "connected",
-            "resting_on",
-            "inside",
-            "overlapping",
-            "crossing",
-            "mirrored"
-        ]
-    );
-    assert_eq!(
-        asset.marker_class_order,
-        ["material", "color", "variation", "angle", "ratio", "place"]
-    );
-
+    assert_eq!(asset.relations[0].relation_type, "mirrored");
+    assert_eq!(asset.relations[0].surface_ja, "鏡写し");
+    assert_eq!(asset.relation_display_order, ["mirrored"]);
+    assert_eq!(asset.marker_class_order, ["material", "color", "variation"]);
     let category_keys = asset
         .categories
         .iter()
@@ -191,8 +102,8 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
         .iter()
         .map(|relation| relation.relation_type.as_str())
         .collect::<HashSet<_>>();
-    assert_eq!(category_keys.len(), 17);
-    assert_eq!(relation_types.len(), 11);
+    assert_eq!(category_keys.len(), 13);
+    assert_eq!(relation_types.len(), 1);
 
     let aliases = asset
         .categories
@@ -205,25 +116,6 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
         })
         .collect::<Vec<_>>();
     assert!(aliases.is_empty());
-
-    let angles = asset
-        .categories
-        .iter()
-        .find(|category| category.key == "katamuki")
-        .unwrap();
-    for (ja, en) in [("左上がり", "left-rising"), ("左下がり", "left-falling")] {
-        let word = angles
-            .words
-            .iter()
-            .find(|word| word.surface_ja == ja)
-            .unwrap();
-        assert_eq!(word.surface_en.as_deref(), Some(en));
-        // v4 offers both to the list and the reader (prompt and display).
-        assert!(word.prompt);
-        assert!(word.display);
-        assert_eq!(word.marker, Some(true));
-        assert!(word.score_value.is_none());
-    }
 }
 
 #[test]
@@ -232,22 +124,22 @@ fn invalid_semantic_aliases_fail_closed_with_distinct_stable_kinds() {
         (
             "missing_semantic_alias_target",
             |asset: &mut SaijikiAsset| {
-                place_word_mut(asset, "中心").semantic_alias = Some("absent".to_owned());
+                shape_word_mut(asset, "円").semantic_alias = Some("absent".to_owned());
             },
         ),
         (
             "semantic_alias_category_crossing",
             |asset: &mut SaijikiAsset| {
-                place_word_mut(asset, "中心").semantic_alias = Some("blue".to_owned());
+                shape_word_mut(asset, "円").semantic_alias = Some("blue".to_owned());
             },
         ),
         ("semantic_alias_cycle", |asset: &mut SaijikiAsset| {
-            place_word_mut(asset, "中心").semantic_alias = Some("center".to_owned());
+            shape_word_mut(asset, "円").semantic_alias = Some("circle".to_owned());
         }),
         ("conflicting_semantic_alias", |asset: &mut SaijikiAsset| {
-            place_word_mut(asset, "中心").semantic_alias = Some("center".to_owned());
+            shape_word_mut(asset, "円").semantic_alias = Some("circle".to_owned());
             // The id is the word's own field (Saijiki v4, D1), not derived from its English.
-            place_word_mut(asset, "上").id = Some("center".to_owned());
+            shape_word_mut(asset, "四角").id = Some("circle".to_owned());
         }),
     ];
 
@@ -306,7 +198,7 @@ fn typed_english_grammar_is_row_owned_and_does_not_leak_into_public_projections(
             .clone()
             .filter(|word| word.get("english_grammar").is_some())
             .count(),
-        5
+        2
     );
     assert!(
         words
@@ -319,7 +211,6 @@ fn typed_english_grammar_is_row_owned_and_does_not_leak_into_public_projections(
     for (category, word) in [
         ("yuragi", "揺れる"),
         ("sabaki", "にじみ"),
-        ("basho", "中心"),
         ("omote", "点描"),
     ] {
         let row = word_value(&asset_value, category, word);
@@ -392,8 +283,8 @@ fn typed_english_grammar_is_row_owned_and_does_not_leak_into_public_projections(
 fn invalid_typed_english_grammar_fails_closed_with_stable_kinds() {
     let cases: [ValueMutation; 9] = [
         ("duplicate_english_grammatical_form", |asset| {
-            word_value_mut(asset, "katamuki", "水平")["english_grammar"]["permitted_forms"] =
-                json!(["adverb", "adverb"]);
+            word_value_mut(asset, "yuragi", "揺れる")["english_grammar"]["permitted_forms"] =
+                json!(["third_person_singular", "third_person_singular"]);
         }),
         ("parser_surface_collision", |asset| {
             let first = word_value_mut(asset, "yuragi", "大きく");
@@ -432,25 +323,23 @@ fn invalid_typed_english_grammar_fails_closed_with_stable_kinds() {
             });
         }),
         ("missing_language_surface", |asset| {
-            word_value_mut(asset, "katamuki", "水平")["surface_en"] = Value::Null;
+            word_value_mut(asset, "yuragi", "揺れる")["surface_en"] = Value::Null;
         }),
         ("invalid_english_lemma", |asset| {
-            word_value_mut(asset, "katamuki", "水平")["english_grammar"]["lemma"] =
-                json!(" horizontal ");
+            word_value_mut(asset, "yuragi", "揺れる")["english_grammar"]["lemma"] = json!(" sway ");
         }),
         ("incompatible_english_grammar_form", |asset| {
-            word_value_mut(asset, "katamuki", "水平")["english_grammar"]["canonical_form"] =
-                json!("present_participle");
+            word_value_mut(asset, "yuragi", "揺れる")["english_grammar"]["canonical_form"] =
+                json!("adverb");
         }),
         ("canonical_english_form_mismatch", |asset| {
-            word_value_mut(asset, "katamuki", "水平")["english_grammar"]["lemma"] =
-                json!("horizontals");
+            word_value_mut(asset, "yuragi", "揺れる")["english_grammar"]["lemma"] = json!("swings");
         }),
         ("reserved_parser_surface_collision", |asset| {
             let word = word_value_mut(asset, "yuragi", "大きく");
-            word["surface_en"] = json!("touch");
+            word["surface_en"] = json!("small");
             word["english_grammar"] = json!({
-                "lemma": "touch",
+                "lemma": "small",
                 "lexical_class": "verb",
                 "canonical_form": "base",
                 "permitted_forms": ["present_participle"]
@@ -472,7 +361,7 @@ fn invalid_typed_english_grammar_fails_closed_with_stable_kinds() {
         ("canonical_form", "past_tense"),
     ] {
         let mut value: Value = serde_json::from_slice(SAIJIKI_ASSET_BYTES).unwrap();
-        word_value_mut(&mut value, "katamuki", "水平")["english_grammar"][field] = json!(unknown);
+        word_value_mut(&mut value, "yuragi", "揺れる")["english_grammar"][field] = json!(unknown);
         assert!(serde_json::from_value::<SaijikiAsset>(value).is_err());
     }
 }
@@ -513,8 +402,8 @@ fn alias_free_rows_keep_their_existing_lexical_semantic_identity() {
     }
 }
 
-fn place_word_mut<'a>(asset: &'a mut SaijikiAsset, surface_ja: &str) -> &'a mut SaijikiWordAsset {
-    word_mut(asset, "basho", surface_ja)
+fn shape_word_mut<'a>(asset: &'a mut SaijikiAsset, surface_ja: &str) -> &'a mut SaijikiWordAsset {
+    word_mut(asset, "katachi", surface_ja)
 }
 
 fn word_mut<'a>(
@@ -666,7 +555,7 @@ fn every_category_belongs_to_one_listed_bundle_in_the_screen_order() {
             .unwrap_or_else(|| panic!("{}", category.key));
         assert!(keys.contains(&bundle), "{} {bundle}", category.key);
     }
-    // あいだ (the relation words) is shown under どこに置くか (RECUT-PLAN §3).
+    // あいだ (the relation words) is shown under どう置くか (RECUT-PLAN §3).
     assert_eq!(asset.relations_bundle.as_deref(), Some("where"));
     for bundle in &keys {
         assert!(

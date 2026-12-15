@@ -72,22 +72,18 @@ fn a_recorded_laws_layer_stays_and_the_others_move() {
 }
 
 #[test]
-fn numeric_points_keep_their_box_even_when_an_edit_breaks_the_record() {
+fn a_bare_point_requires_the_unchanged_laws_record() {
     let changed = ONE_LAWS_LAYER.replace("幅0.06、高さ0.12の楕円", "幅0.18、高さ0.36の楕円");
     for (source, laws) in [
         (ONE_LAWS_LAYER, None),
         (changed.as_str(), Some(record(&[ELLIPSE]))),
     ] {
-        let Recomposition::Recomposed {
-            source: after,
-            moves,
-            ..
-        } = recomposed(source, RecomposeMode::Chance, laws.as_ref())
-        else {
-            panic!("a range should still move")
-        };
-        assert_eq!(after.lines().nth(1), source.lines().nth(1));
-        assert!(!moves.is_empty() && moves.iter().all(|m| m.layer != 0));
+        assert_eq!(
+            recomposed(source, RecomposeMode::Chance, laws.as_ref()),
+            Recomposition::Unchanged {
+                reason: "unsupported_sentence"
+            }
+        );
     }
 }
 

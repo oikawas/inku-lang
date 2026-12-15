@@ -1605,7 +1605,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 7 broadly loosely swaying black thin pen solid dense sweep small lines."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 7 broadly loosely swaying black thin pen solid dense sweep lines."
   },
   {
    "id": "en-02",
@@ -1683,7 +1683,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 20 broadly loosely swaying orange thin gouache moderate sweep small arcs.\n1 (area): Scatter 15 narrowly tightly swaying blue very thin pencil faint grain small lines.\n2 (bundle): Draw one black very thick gouache dense flat large line. [place set by the work plan: center]\n3 (row): Line up 2 narrowly tightly swaying gray chalk faint grain small ellipses. [place set by the work plan: bottom]"
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 20 broadly loosely swaying orange thin gouache moderate sweep arcs.\n1 (area): Scatter 15 narrowly tightly swaying blue very thin pencil faint grain lines.\n2 (bundle): Draw one black very thick gouache dense flat line.\n3 (row): Line up 2 narrowly tightly swaying gray chalk faint grain ellipses."
   },
   {
    "id": "en-03",
@@ -1727,7 +1727,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (row): Line up 15 narrowly loosely swaying gray thin pencil faint sweep horizontal full-width lines horizontally. [place set by the work plan: bottom]\n1 (bundle): Place one red pen dense flat very small circle."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (row): Line up 15 narrowly loosely swaying gray thin pencil faint sweep lines.\n1 (bundle): Place one red pen dense flat circle."
   },
   {
    "id": "en-04",
@@ -1772,7 +1772,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one narrowly swaying gray thin gouache dense sweep small line. [place set by the work plan: bottom]\n1 (bundle): Draw one broadly undulating gray thin gouache faint sweep large arc."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one narrowly swaying gray thin gouache dense sweep line.\n1 (bundle): Draw one broadly undulating gray thin gouache faint sweep arc."
   },
   {
    "id": "en-05",
@@ -1831,7 +1831,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 40 broadly loosely swaying yellow gouache moderate flat tall normal-sized ellipses. [place set by the work plan: top]\n1 (area): Scatter 30 narrowly tightly undulating yellow thick gouache dense sweep wide small ellipses. [place set by the work plan: bottom]\n2 (area): Scatter 20 gray pencil faint very small points."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 40 broadly loosely swaying yellow gouache moderate flat ellipses.\n1 (area): Scatter 30 narrowly tightly undulating yellow thick gouache dense sweep ellipses.\n2 (area): Scatter 20 gray pencil faint points."
   },
   {
    "id": "en-07",
@@ -1877,7 +1877,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one undulating gray chalk faint grain full-width ellipse. [place set by the work plan: bottom]\n1 (bundle): Draw 3 narrowly tightly swaying white very thick gouache solid dense sweep vertical large lines. [place set by the work plan: center]"
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one undulating gray chalk faint grain ellipse.\n1 (bundle): Draw 3 narrowly tightly swaying white very thick gouache solid dense sweep lines."
   },
   {
    "id": "en-08",
@@ -1942,7 +1942,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 12 broadly loosely undulating gray thin gouache solid moderate sweep large arcs.\n1 (area): Scatter 8 narrowly tightly swaying black thick gouache solid dense flat normal-sized ellipses.\n2 (area): Scatter 15 narrowly loosely swaying gray chalk solid faint grain small circles."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 12 broadly loosely undulating gray thin gouache solid moderate sweep arcs.\n1 (area): Scatter 8 narrowly tightly swaying black thick gouache solid dense flat ellipses.\n2 (area): Scatter 15 narrowly loosely swaying gray chalk solid faint grain circles."
   },
   {
    "id": "en-09",
@@ -1998,7 +1998,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one black very thick gouache dense sweep large line. [place set by the work plan: center]\n1 (area): Scatter 30 gray pen moderate very small points.\n2 (bundle): Draw 3 broadly tightly swaying gray thin gouache faint sweep semicircle very large arcs."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one black very thick gouache dense sweep line.\n1 (area): Scatter 30 gray pen moderate points.\n2 (bundle): Draw 3 broadly tightly swaying gray thin gouache faint sweep semicircle arcs."
   },
   {
    "id": "en-10",
@@ -2028,7 +2028,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with black.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one narrowly tightly swaying white thin gouache dense flat rotated crescent normal-sized arc."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with black.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one narrowly tightly swaying white thin gouache dense flat crescent arc."
   },
   {
    "id": "en-11",
@@ -2091,7 +2091,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill 40 broadly loosely undulating green thick gouache faint sweep wide large cloudforms.\n1 (area): Scatter 15 narrowly tightly swaying black thin pen moderate grain small lines.\n2 (bundle): Draw one black very thick gouache solid dense sweep vertical very large line. [place set by the work plan: center]"
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill 40 broadly loosely undulating green thick gouache faint sweep cloudforms.\n1 (area): Scatter 15 narrowly tightly swaying black thin pen moderate grain lines.\n2 (bundle): Draw one black very thick gouache solid dense sweep line."
   },
   {
    "id": "en-12",
@@ -2140,7 +2140,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with yellow.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one broadly loosely undulating yellow chalk faint grain horizontal full-width cloudform. [place set by the work plan: bottom]\n1 (row): Line up 8 narrowly tightly swaying black thin pen solid dense sweep vertical normal-sized lines horizontally."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with yellow.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one broadly loosely undulating yellow chalk faint grain cloudform.\n1 (row): Line up 8 narrowly tightly swaying black thin pen solid dense sweep lines."
   },
   {
    "id": "en-13",
@@ -2175,7 +2175,7 @@
      }
     ]
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white. {fallen leaves}.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 40 broadly loosely swaying black very thin pen faint grain falling small lines."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white. {fallen leaves}.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 40 broadly loosely swaying black very thin pen faint grain lines."
   },
   {
    "id": "en-14",
@@ -2205,7 +2205,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill 4 narrowly loosely swaying orange thin gouache faint sweep diagonal large lines."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill 4 narrowly loosely swaying orange thin gouache faint sweep lines."
   },
   {
    "id": "en-15",
@@ -2233,7 +2233,7 @@
      }
     ]
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with gray. {undergrowth}.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one chalk faint grain full-width square."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with gray. {undergrowth}.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one chalk faint grain square."
   },
   {
    "id": "en-16",
@@ -2279,7 +2279,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with gray.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 12 broadly loosely undulating white thin gouache faint sweep horizontal full-width lines.\n1 (bundle): Place one narrowly swaying red very thick gouache dense flat normal-sized circle. [place set by the work plan: center]"
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with gray.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 12 broadly loosely undulating white thin gouache faint sweep lines.\n1 (bundle): Place one narrowly swaying red very thick gouache dense flat circle."
   },
   {
    "id": "en-17",
@@ -2324,7 +2324,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one narrowly swaying gray thin gouache dense sweep small line. [place set by the work plan: bottom]\n1 (bundle): Draw one broadly undulating gray very thick gouache moderate sweep large arc."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (bundle): Draw one narrowly swaying gray thin gouache dense sweep line.\n1 (bundle): Draw one broadly undulating gray very thick gouache moderate sweep arc."
   },
   {
    "id": "en-18",
@@ -2379,7 +2379,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one undulating white chalk faint flat full-width cloudform.\n1 (area): Scatter 20 loosely swaying gray thin pencil moderate stipple small ellipses.\n2 (bundle): Place one black very thick gouache dense normal-sized point. [place set by the work plan: center]"
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one undulating white chalk faint flat cloudform.\n1 (area): Scatter 20 loosely swaying gray thin pencil moderate stipple ellipses.\n2 (bundle): Place one black very thick gouache dense point."
   },
   {
    "id": "en-19",
@@ -2442,7 +2442,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill 3 narrowly loosely swaying gray thin pencil faint sweep horizontal large lines.\n1 (bundle): Scatter one broadly tightly undulating black thick gouache moderate flat small cloudform.\n2 (bundle): Scatter one broadly tightly undulating gray chalk faint flat small cloudform."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill 3 narrowly loosely swaying gray thin pencil faint sweep lines.\n1 (bundle): Scatter one broadly tightly undulating black thick gouache moderate flat cloudform.\n2 (bundle): Scatter one broadly tightly undulating gray chalk faint flat cloudform."
   },
   {
    "id": "en-20",
@@ -2496,7 +2496,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with black.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 40 gray very thin pencil faint very small points.\n1 (bundle): Place one broadly undulating white gouache dense stipple normal-sized circle.\n2 (bundle): Draw 3 gray very thick gouache dense sweep large lines."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with black.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 40 gray very thin pencil faint points.\n1 (bundle): Place one broadly undulating white gouache dense stipple circle.\n2 (bundle): Draw 3 gray very thick gouache dense sweep lines."
   },
   {
    "id": "en-21",
@@ -2542,7 +2542,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (row): Line up 4 narrowly tightly undulating gray thin gouache faint sweep horizontal full-width lines horizontally.\n1 (area): Scatter 15 broadly loosely swaying black chalk moderate stipple small ellipses."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (row): Line up 4 narrowly tightly undulating gray thin gouache faint sweep lines.\n1 (area): Scatter 15 broadly loosely swaying black chalk moderate stipple ellipses."
   },
   {
    "id": "en-22",
@@ -2588,7 +2588,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 12 broadly loosely swaying blue thin gouache moderate sweep large lines.\n1 (area): Scatter 15 narrowly tightly undulating gray very thin pencil dense grain small lines."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Scatter 12 broadly loosely swaying blue thin gouache moderate sweep lines.\n1 (area): Scatter 15 narrowly tightly undulating gray very thin pencil dense grain lines."
   },
   {
    "id": "en-23",
@@ -2679,7 +2679,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one gray thick gouache dense flat wide very large square. [place set by the work plan: bottom]\n1 (area): Tile 12 narrowly tightly swaying red chalk moderate flat small squares.\n2 (area): Tile 12 narrowly tightly swaying blue chalk moderate flat small squares.\n3 (area): Tile 12 narrowly tightly swaying green chalk moderate flat small squares.\n4 (area): Tile 12 narrowly tightly swaying gray chalk moderate flat small squares."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one gray thick gouache dense flat square.\n1 (area): Tile 12 narrowly tightly swaying red chalk moderate flat squares.\n2 (area): Tile 12 narrowly tightly swaying blue chalk moderate flat squares.\n3 (area): Tile 12 narrowly tightly swaying green chalk moderate flat squares.\n4 (area): Tile 12 narrowly tightly swaying gray chalk moderate flat squares."
   },
   {
    "id": "en-24",
@@ -2727,7 +2727,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one broadly loosely undulating gray thin pencil faint grain horizontal full-width cloudform. [place set by the work plan: bottom]\n1 (area): Scatter 40 broadly tightly swaying gray thin gouache dense flat small ellipses. [place set by the work plan: top]"
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Paper. Fill the background with white.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one broadly loosely undulating gray thin pencil faint grain cloudform.\n1 (area): Scatter 40 broadly tightly swaying gray thin gouache dense flat ellipses."
   },
   {
    "id": "en-25",
@@ -2766,7 +2766,7 @@
     ],
     "plugins": []
    },
-   "message": "Description:\n(description)\n\nFirst lines of the work plan: Canvas. Fill the background with gray.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one gray chalk faint stipple full-width square.\n1 (area): Scatter 12 swaying white thin chalk moderate grain small lines."
+   "message": "Description:\n(description)\n\nFirst lines of the work plan: Canvas. Fill the background with gray.\n\nLayers of the work plan (number (kind): instruction):\n0 (area): Fill one gray chalk faint stipple square.\n1 (area): Scatter 12 swaying white thin chalk moderate grain lines."
   },
   {
    "id": "ja-01",
@@ -2824,7 +2824,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 灰の鉛筆の薄い空の横長の大きな四角を1個置く。〔下絵が付けた場所: 中心〕\n1（束）: 小さく小刻みに揺れる黒の細いガッシュの実線の濃い粒の垂直の普通の大きさの線を1個引く。〔下絵が付けた場所: 下〕\n2（面）: 緑のペンの程よいごく小さな点を5個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 灰の鉛筆の薄い空の四角を1個置く。\n1（束）: 小さく小刻みに揺れる黒の細いガッシュの実線の濃い粒の線を1個引く。\n2（面）: 緑のペンの程よい点を5個散らす。"
   },
   {
    "id": "ja-02",
@@ -2874,7 +2874,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: メゾチント。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 小さく小刻みに揺れる灰の細い銀筆の実線の程よい粒の垂直の大きな線を1個引く。〔下絵が付けた場所: 中心〕\n1（束）: 大きくゆるやかに波打つ灰のごく細い鉛筆の実線の薄い刷きの小さな弧を20個引く。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: メゾチント。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 小さく小刻みに揺れる灰の細い銀筆の実線の程よい粒の線を1個引く。\n1（束）: 大きくゆるやかに波打つ灰のごく細い鉛筆の実線の薄い刷きの弧を20個引く。"
   },
   {
    "id": "ja-03",
@@ -2949,7 +2949,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 大きくゆるやかに波打つ灰のごく太いガッシュの薄い刷きの垂直のごく大きな線を1個引く。\n1（束）: 小さく小刻みに揺れる黒のごく太いガッシュの濃い粒の垂直の大きな線を3個引く。〔下絵が付けた場所: 中心〕\n2（束）: 白の油彩の程よい塗りの大きな円を1個置く。〔下絵が付けた場所: 中心〕\n3（面）: 白のペンの濃いごく小さな点を30個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 大きくゆるやかに波打つ灰のごく太いガッシュの薄い刷きの線を1個引く。\n1（束）: 小さく小刻みに揺れる黒のごく太いガッシュの濃い粒の線を3個引く。\n2（束）: 白の油彩の程よい塗りの円を1個置く。\n3（面）: 白のペンの濃い点を30個散らす。"
   },
   {
    "id": "ja-04",
@@ -3011,7 +3011,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 小さく小刻みに波打つ灰のごく太いガッシュの実線の濃い粒の右上がりの全幅の線を1個引く。\n1（束）: 黒のペンの程よい塗りの縦長の小さな楕円を3個置く。\n2（束）: 大きくゆるやかに揺れる黒の細い鉛筆の薄い空の垂直の普通の大きさの線を5個引く。〔下絵が付けた場所: 上端〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 小さく小刻みに波打つ灰のごく太いガッシュの実線の濃い粒の線を1個引く。\n1（束）: 黒のペンの程よい塗りの楕円を3個置く。\n2（束）: 大きくゆるやかに揺れる黒の細い鉛筆の薄い空の線を5個引く。"
   },
   {
    "id": "ja-05",
@@ -3074,7 +3074,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 小さくゆるやかに波打つ灰の細いガッシュの薄い刷きの水平の全幅の線を1個引く。〔下絵が付けた場所: 下〕\n1（束）: 灰の太いガッシュの程よい塗りの横長のごく大きな雲形を1個置く。〔下絵が付けた場所: 下〕\n2（面）: 小さく小刻みに揺れる白の油彩の濃い塗りの垂直の縦長の普通の大きさの四角を7個散らす。〔下絵が付けた場所: 中心〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 小さくゆるやかに波打つ灰の細いガッシュの薄い刷きの線を1個引く。\n1（束）: 灰の太いガッシュの程よい塗りの雲形を1個置く。\n2（面）: 小さく小刻みに揺れる白の油彩の濃い塗りの四角を7個散らす。"
   },
   {
    "id": "ja-06",
@@ -3155,7 +3155,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 画用紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い塗りの垂直の横長のごく大きな四角を1個埋める。〔下絵が付けた場所: 下〕\n1（束）: 小さく小刻みに波打つ黒の細いペンの実線の濃い粒の小さな線を12個引く。〔下絵が付けた場所: 中心〕\n2（束）: 大きくゆるやかに揺れる黄のごく細い銀筆の実線の程よい空の回転のごく小さな弧を40個引く。〔下絵が付けた場所: 中心〕\n3（束）: 黄のチョークの実線の濃い普通の大きさの点を6個置く。〔下絵が付けた場所: 中心〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 画用紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い塗りの四角を1個埋める。\n1（束）: 小さく小刻みに波打つ黒の細いペンの実線の濃い粒の線を12個引く。\n2（束）: 大きくゆるやかに揺れる黄のごく細い銀筆の実線の程よい空の弧を40個引く。\n3（束）: 黄のチョークの実線の濃い点を6個置く。"
   },
   {
    "id": "ja-07",
@@ -3220,7 +3220,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さく小刻みに波打つ灰の太いガッシュの薄い刷きの水平の横長の大きな楕円を1個埋める。〔下絵が付けた場所: 下〕\n1（束）: 大きくゆるやかに揺れる赤の細い鉛筆の実線の濃い粒の水平の小さな線を1個引く。〔下絵が付けた場所: 中心〕\n2（束）: 赤の油彩の濃い塗りのごく小さな円を1個置く。〔下絵が付けた場所: 中心〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さく小刻みに波打つ灰の太いガッシュの薄い刷きの楕円を1個埋める。\n1（束）: 大きくゆるやかに揺れる赤の細い鉛筆の実線の濃い粒の線を1個引く。\n2（束）: 赤の油彩の濃い塗りの円を1個置く。"
   },
   {
    "id": "ja-08",
@@ -3261,7 +3261,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さく小刻みに揺れる灰のチョークの濃い粒の横長の大きな雲形を1個埋める。〔下絵が付けた場所: 下〕\n1（面）: 橙のガッシュの程よいごく小さな点を10個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さく小刻みに揺れる灰のチョークの濃い粒の雲形を1個埋める。\n1（面）: 橙のガッシュの程よい点を10個散らす。"
   },
   {
    "id": "ja-09",
@@ -3304,7 +3304,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ黄の太いガッシュの薄い刷きの垂直の縦長のごく大きな四角を1個埋める。〔下絵が付けた場所: 中心〕\n1（面）: 白の鉛筆の濃いごく小さな点を40個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ黄の太いガッシュの薄い刷きの四角を1個埋める。\n1（面）: 白の鉛筆の濃い点を40個散らす。"
   },
   {
    "id": "ja-10",
@@ -3382,7 +3382,7 @@
      }
     ]
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。 ｛落葉｝。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い刷きの全幅の雲形を1個埋める。\n1（束）: 小さく小刻みに揺れる橙のごく太いガッシュの実線の濃い粒の斜めの大きな線を2個引く。〔下絵が付けた場所: 中心〕\n2（束）: 黒のペンの実線の濃い塗りの回転の横長の小さな楕円を1個置く。〔下絵が付けた場所: 中心〕\n3（面）: 灰の鉛筆の程よいごく小さな点を15個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。 ｛落葉｝。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い刷きの雲形を1個埋める。\n1（束）: 小さく小刻みに揺れる橙のごく太いガッシュの実線の濃い粒の線を2個引く。\n2（束）: 黒のペンの実線の濃い塗りの楕円を1個置く。\n3（面）: 灰の鉛筆の程よい点を15個散らす。"
   },
   {
    "id": "ja-11",
@@ -3459,7 +3459,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い刷きの横長のごく大きな雲形を1個埋める。〔下絵が付けた場所: 下〕\n1（束）: 小さく小刻みに揺れる白のペンの実線の濃い粒の垂直の大きな線を2個引く。〔下絵が付けた場所: 中心〕\n2（面）: 青の鉛筆の薄いごく小さな点を12個散らす。\n3（束）: 小さく小刻みに揺れる白の細いガッシュの程よい粒の回転の小さな弧を8個引く。〔下絵が付けた場所: 上〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い刷きの雲形を1個埋める。\n1（束）: 小さく小刻みに揺れる白のペンの実線の濃い粒の線を2個引く。\n2（面）: 青の鉛筆の薄い点を12個散らす。\n3（束）: 小さく小刻みに揺れる白の細いガッシュの程よい粒の弧を8個引く。"
   },
   {
    "id": "ja-12",
@@ -3521,7 +3521,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 大きくゆるやかに波打つ灰の太いガッシュの薄いメゾチントの全幅の雲形を1個埋める。\n1（束）: 小さく小刻みに揺れる青の太い鉛筆の実線の程よい粒の右上がりの縦長の大きな三角を3個置く。〔下絵が付けた場所: 中心〕\n2（面）: 黒のごく細い銀筆の薄いごく小さな点を12個散らす。〔下絵が付けた場所: 下〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 大きくゆるやかに波打つ灰の太いガッシュの薄いメゾチントの雲形を1個埋める。\n1（束）: 小さく小刻みに揺れる青の太い鉛筆の実線の程よい粒の三角を3個置く。\n2（面）: 黒のごく細い銀筆の薄い点を12個散らす。"
   },
   {
    "id": "ja-13",
@@ -3604,7 +3604,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: カンバス。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ青の太いガッシュの薄い塗りの水平の横長の大きな四角を1個埋める。〔下絵が付けた場所: 下〕\n1（束）: 白の太いガッシュの濃い塗りの大きな円を1個置く。〔下絵が付けた場所: 上〕\n2（束）: 大きくゆるやかに揺れる白の細い鉛筆の程よい刷きの斜めの小さな線を12個引く。\n3（束）: 小さく小刻みに波打つ白のごく太いチョークの濃い粒の斜めの普通の大きさの線を8個引く。〔下絵が付けた場所: 中心〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: カンバス。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ青の太いガッシュの薄い塗りの四角を1個埋める。\n1（束）: 白の太いガッシュの濃い塗りの円を1個置く。\n2（束）: 大きくゆるやかに揺れる白の細い鉛筆の程よい刷きの線を12個引く。\n3（束）: 小さく小刻みに波打つ白のごく太いチョークの濃い粒の線を8個引く。"
   },
   {
    "id": "ja-14",
@@ -3660,7 +3660,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 白のチョークの濃いごく小さな点を40個散らす。\n1（束）: 小さく揺れる灰の細い鉛筆の実線の程よい粒の垂直の普通の大きさの線を3個引く。〔下絵が付けた場所: 中心〕\n2（束）: 白のガッシュの薄い空のごく小さな円を1個置く。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を黒で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 白のチョークの濃い点を40個散らす。\n1（束）: 小さく揺れる灰の細い鉛筆の実線の程よい粒の線を3個引く。\n2（束）: 白のガッシュの薄い空の円を1個置く。"
   },
   {
    "id": "ja-15",
@@ -3742,7 +3742,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 画用紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い塗りの横長のごく大きな四角を1個埋める。〔下絵が付けた場所: 下〕\n1（束）: 小さく小刻みに揺れる黒のペンの実線の濃い粒の垂直の大きな線を6個引く。\n2（面）: 小さく小刻みに波打つ黄のチョークの濃い塗りの小さな円を24個散らす。〔下絵が付けた場所: 中心〕\n3（束）: 小さくゆるやかに揺れる黄の細いガッシュの実線の程よい粒の回転の小さな弧を40個引く。〔下絵が付けた場所: 中心〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 画用紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄い塗りの四角を1個埋める。\n1（束）: 小さく小刻みに揺れる黒のペンの実線の濃い粒の線を6個引く。\n2（面）: 小さく小刻みに波打つ黄のチョークの濃い塗りの円を24個散らす。\n3（束）: 小さくゆるやかに揺れる黄の細いガッシュの実線の程よい粒の弧を40個引く。"
   },
   {
    "id": "ja-16",
@@ -3786,7 +3786,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 小さく揺れる灰の細い鉛筆の実線の薄い粒の水平の半幅の線を1個引く。〔下絵が付けた場所: 中心〕\n1（束）: 白のチョークの程よい塗りの大きな円を1個置く。〔下絵が付けた場所: 上端〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 小さく揺れる灰の細い鉛筆の実線の薄い粒の線を1個引く。\n1（束）: 白のチョークの程よい塗りの円を1個置く。"
   },
   {
    "id": "ja-17",
@@ -3841,7 +3841,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 小さく小刻みに波打つ黒のペンの濃い塗りの水平の全幅の線を1個引く。〔下絵が付けた場所: 中心〕\n1（束）: 赤のチョークの濃い塗りの小さな楕円を1個置く。〔下絵が付けた場所: 隅〕\n2（面）: 灰の鉛筆の薄いごく小さな点を30個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 小さく小刻みに波打つ黒のペンの濃い塗りの線を1個引く。\n1（束）: 赤のチョークの濃い塗りの楕円を1個置く。\n2（面）: 灰の鉛筆の薄い点を30個散らす。"
   },
   {
    "id": "ja-18",
@@ -3915,7 +3915,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の鉛筆の薄いごく小さな点を40個散らす。\n1（全幅の線）: 大きくゆるやかに波打つ黒の細いガッシュの実線の程よい刷きの水平の全幅の線を3個引く。\n2（束）: 黒の太いガッシュの濃い塗りの横長の大きな雲形を1個置く。〔下絵が付けた場所: 下〕\n3（面）: 小さく小刻みに揺れる黒のガッシュの程よい塗りの右上がりの小さな楕円を15個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の鉛筆の薄い点を40個散らす。\n1（全幅の線）: 大きくゆるやかに波打つ黒の細いガッシュの実線の程よい刷きの線を3個引く。\n2（束）: 黒の太いガッシュの濃い塗りの雲形を1個置く。\n3（面）: 小さく小刻みに揺れる黒のガッシュの程よい塗りの楕円を15個散らす。"
   },
   {
    "id": "ja-19",
@@ -3998,7 +3998,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ灰の太いガッシュの薄い刷きの横長のごく大きな雲形を1個埋める。〔下絵が付けた場所: 下〕\n1（束）: 小さく小刻みに揺れる黒の細い鉛筆の実線の濃い粒の垂直の小さな線を2個引く。〔下絵が付けた場所: 中心〕\n2（束）: 黒のペンの実線の程よい塗りのごく小さな円を2個置く。〔下絵が付けた場所: 中心〕\n3（束）: 小さく揺れる黒のごく細い銀筆の実線の薄い刷きの水平の半幅の弧を1個引く。〔下絵が付けた場所: 中心〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ灰の太いガッシュの薄い刷きの雲形を1個埋める。\n1（束）: 小さく小刻みに揺れる黒の細い鉛筆の実線の濃い粒の線を2個引く。\n2（束）: 黒のペンの実線の程よい塗りの円を2個置く。\n3（束）: 小さく揺れる黒のごく細い銀筆の実線の薄い刷きの弧を1個引く。"
   },
   {
    "id": "ja-20",
@@ -4025,7 +4025,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 黒のごく太いペンの濃い塗りの水平の全幅の線を1個引く。〔下絵が付けた場所: 中心〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（全幅の線）: 黒のごく太いペンの濃い塗りの線を1個引く。"
   },
   {
    "id": "ja-21",
@@ -4079,7 +4079,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ灰の太いガッシュの薄い刷きの横長の大きな雲形を1個埋める。〔下絵が付けた場所: 下〕\n1（面）: 白の鉛筆の濃いごく小さな点を40個散らす。\n2（面）: 黒のペンの程よい小さな点を15個散らす。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 小さくゆるやかに波打つ灰の太いガッシュの薄い刷きの雲形を1個埋める。\n1（面）: 白の鉛筆の濃い点を40個散らす。\n2（面）: 黒のペンの程よい点を15個散らす。"
   },
   {
    "id": "ja-22",
@@ -4124,7 +4124,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 小さくゆるやかに揺れる灰の細い鉛筆の薄い粒の水平の大きな線を1個引く。〔下絵が付けた場所: 中心〕\n1（束）: 白のチョークの程よい塗りの普通の大きさの円を1個置く。〔下絵が付けた場所: 上端〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 小さくゆるやかに揺れる灰の細い鉛筆の薄い粒の線を1個引く。\n1（束）: 白のチョークの程よい塗りの円を1個置く。"
   },
   {
    "id": "ja-23",
@@ -4200,7 +4200,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を黄で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 橙の太いガッシュの薄いメゾチントの全幅の雲形を1個埋める。\n1（面）: 大きくゆるやかに揺れる赤の油彩の濃い塗りの縦長の普通の大きさの楕円を12個散らす。\n2（束）: 黒のごく太いガッシュの実線の程よい刷きの水平の大きな線を1個引く。\n3（束）: 小さく小刻みに波打つ灰の細い鉛筆の薄い粒の斜めの小さな線を4個引く。〔下絵が付けた場所: 下〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を黄で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 橙の太いガッシュの薄いメゾチントの雲形を1個埋める。\n1（面）: 大きくゆるやかに揺れる赤の油彩の濃い塗りの楕円を12個散らす。\n2（束）: 黒のごく太いガッシュの実線の程よい刷きの線を1個引く。\n3（束）: 小さく小刻みに波打つ灰の細い鉛筆の薄い粒の線を4個引く。"
   },
   {
    "id": "ja-24",
@@ -4277,7 +4277,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄いメゾチントの横長のごく大きな雲形を1個埋める。〔下絵が付けた場所: 中心〕\n1（束）: 小さくゆるやかに揺れる黒の細い鉛筆の実線の程よい粒の右下がりの大きな線を15個引く。\n2（束）: 黒のペンの濃いごく小さな点を3個置く。〔下絵が付けた場所: 下〕\n3（束）: 大きく小刻みに波打つ灰のごく細い銀筆の破線の薄い刷きの小さな弧を20個引く。"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 和紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（面）: 灰の太いガッシュの薄いメゾチントの雲形を1個埋める。\n1（束）: 小さくゆるやかに揺れる黒の細い鉛筆の実線の程よい粒の線を15個引く。\n2（束）: 黒のペンの濃い点を3個置く。\n3（束）: 大きく小刻みに波打つ灰のごく細い銀筆の破線の薄い刷きの弧を20個引く。"
   },
   {
    "id": "ja-25",
@@ -4412,7 +4412,7 @@
     ],
     "plugins": []
    },
-   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 灰の細い鉛筆の薄い粒の水平の普通の大きさの線を1個引く。〔下絵が付けた場所: 中心〕\n1（束）: 白のチョークの程よい塗りの普通の大きさの円を1個置く。〔下絵が付けた場所: 上端〕\n2（束）: 小さく揺れる細いガッシュの薄い刷きの小さな弧を1個引く。〔下絵が付けた場所: 右端〕\n3（束）: 緑の太いガッシュの濃い塗りの横長の大きな楕円を1個置く。〔下絵が付けた場所: 下〕\n4（束）: チョークの程よい粒の回転の小さな四角を1個置く。〔下絵が付けた場所: 下端〕\n5（束）: 黒の太いエッチングの濃いごく小さな点を1個置く。〔下絵が付けた場所: 上〕\n6（束）: 黄のごく太いガッシュの濃い刷きの垂直の大きな線を1個引く。〔下絵が付けた場所: 上端〕\n7（束）: 小さく小刻みに波打つ細いエッチングの程よい粒の水平の普通の大きさの線を1個引く。〔下絵が付けた場所: 下〕"
+   "message": "記述:\n（記述）\n\n下絵のはじめの行: 紙。 背景を白で埋める。\n\n下絵の層（番号（種類）: 指示）:\n0（束）: 灰の細い鉛筆の薄い粒の線を1個引く。\n1（束）: 白のチョークの程よい塗りの円を1個置く。\n2（束）: 小さく揺れる細いガッシュの薄い刷きの弧を1個引く。\n3（束）: 緑の太いガッシュの濃い塗りの楕円を1個置く。\n4（束）: チョークの程よい粒の四角を1個置く。\n5（束）: 黒の太いエッチングの濃い点を1個置く。\n6（束）: 黄のごく太いガッシュの濃い刷きの線を1個引く。\n7（束）: 小さく小刻みに波打つ細いエッチングの程よい粒の線を1個引く。"
   }
  ]
 }

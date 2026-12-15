@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 #[test]
 fn shape_constraint_source_language_and_owner_are_sealed() {
     let original = compile(
-        "place one red equilateral triangle at center.",
+        "place one red equilateral triangle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
         &[],
         None,
@@ -149,7 +149,7 @@ fn step9i_input_boundary_rejects_visible_source_replacement() {
 #[test]
 fn verified_stage15_input_rejects_a_self_consistent_foreign_geometry_policy() {
     let mut compilation = compile(
-        "scatter eight red circle at center.",
+        "scatter eight red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
         &[],
         None,

@@ -186,6 +186,12 @@ fn without_color_clauses(instruction: &SemanticInstruction) -> SemanticInstructi
 fn half_extent(instruction: &SemanticInstruction, layer: &WorkPlanLayer) -> (f64, f64) {
     let value = |value: &SemanticGeometryValue| value.decimal.value.to_f64().ok();
     let written = match &instruction.entity.explicit_geometry {
+        Some(SemanticExplicitGeometry::CrescentWidth(width)) => value(width).map(|w| {
+            (
+                w / 2.,
+                w / (2. * inku_score::crescent_reference_aspect_ratio()),
+            )
+        }),
         Some(SemanticExplicitGeometry::Radius(radius)) => value(radius).map(|r| (r, r)),
         Some(
             SemanticExplicitGeometry::Diameter(side)
@@ -337,14 +343,11 @@ fn read_layers(
     {
         return Err("unsupported_sentence");
     }
-    // An old plan has named ranges. Do not turn arbitrary direct numeric
-    // documents with points into composition searches at migration time.
-    let composed = ast.instructions.iter().any(|u| {
-        u.entity
-            .numeric_range
-            .as_ref()
-            .is_some_and(|r| r.annotation.is_some())
-    });
+    let quoted_positions =
+        inku_ddl::numeric_range::placement_phrase::phrases(source, doc.language())
+            .filter(|p| !p.angle)
+            .map(|p| p.span.start_byte..p.span.end_byte)
+            .collect::<Vec<_>>();
     let mut read: Vec<ReadLayer> = Vec::new();
     let mut joints = Vec::new();
     // Whether the sentence before was read as a layer, the partner a joint needs.
@@ -413,9 +416,24 @@ fn read_layers(
         });
         let unplaced = unplaced_clauses.iter().any(|s| s.contains(&at));
         if quoted
-            || (composed
-                && (instruction.entity.numeric_position.is_some()
-                    || instruction.entity.numeric_segment.is_some()))
+            || instruction
+                .entity
+                .numeric_position
+                .as_ref()
+                .is_some_and(|p| {
+                    quoted_positions
+                        .iter()
+                        .any(|span| span.contains(&p.x.keyword_provenance.span.start_byte))
+                })
+            || instruction
+                .entity
+                .numeric_segment
+                .as_ref()
+                .is_some_and(|p| {
+                    quoted_positions
+                        .iter()
+                        .any(|span| span.contains(&p.end_spans[0].start_byte))
+                })
             || unplaced
         {
             let layer = pinned_layer(instruction).ok_or("unsupported_sentence")?;

@@ -189,7 +189,9 @@ fn new_tools_and_english_aliases_compile_to_v024_while_older_tools_keep_their_ed
         ("painting-knife", Weight::PaintingKnife),
         ("etching", Weight::Etching),
     ] {
-        let source = format!("Draw one black {word} line at center.");
+        let source = format!(
+            "Draw one black {word} line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
+        );
         let result = compile(&source);
         assert_eq!(
             result.outcome(),
@@ -201,7 +203,9 @@ fn new_tools_and_english_aliases_compile_to_v024_while_older_tools_keep_their_ed
         assert_eq!(score.version, "0.24.0", "{source}");
         assert_eq!(score.instructions[0].weight, weight, "{source}");
     }
-    let result = compile("Draw one black pencil line at center.");
+    let result = compile(
+        "Draw one black pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+    );
     assert_eq!(result.outcome(), ScoreLoweringOutcome::Complete);
     assert_ne!(result.score().unwrap().version, "0.24.0");
 }

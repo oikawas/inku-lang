@@ -95,10 +95,10 @@ fn an_adjective_right_before_a_size_is_read() {
         "長さ0.6の細い黒い線を1本引く。",
         "細い長さ0.6の黒い線を1本引く。",
     ]);
-    // The scale and the explicit length meet as they do after the size.
+    // Brush weight applies on either side of the explicit length.
     assert_same_score(&[
-        "長さ0.6の大きな赤い線を1本引く。",
-        "大きな長さ0.6の赤い線を1本引く。",
+        "長さ0.36の太い赤い線を1本引く。",
+        "太い長さ0.36の赤い線を1本引く。",
     ]);
     assert_same_score(&[
         "一辺0.2の赤い四角を1個置く。",
@@ -122,8 +122,8 @@ fn a_pair_of_sizes_keeps_the_modifier() {
         "赤の幅0.3、高さ0.2の四角を1個置く。",
     ]);
     assert_same_score(&[
-        "幅0.3、高さ0.2の大きな赤い四角を1個置く。",
-        "大きな幅0.3、高さ0.2の赤い四角を1個置く。",
+        "幅0.3、高さ0.2の太い赤い四角を1個置く。",
+        "太い幅0.3、高さ0.2の赤い四角を1個置く。",
     ]);
     assert_same_score(&[
         "弦長0.4、矢高0.1の赤い弧を1個置く。",

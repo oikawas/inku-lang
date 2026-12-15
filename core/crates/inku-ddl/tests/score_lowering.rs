@@ -782,7 +782,7 @@ fn shared_shape_numeric_anchors_and_conflicts_are_never_repaired() {
 #[test]
 fn explicit_left_edge_reaches_actual_score() {
     let result = stage15(
-        "place one red pen solid empty circle radius 0.1 at left-edge.",
+        "place one red pen solid empty circle radius 0.1 in the range horizontal 0 to 0.1, vertical 0 to 1.",
         ResolvedInstructionLanguage::En,
     );
     let lowered = lower_verified_stage15_score(
@@ -1295,9 +1295,9 @@ fn endpoint_family_normal_flat_macro_emit_uses_the_same_effective_defaults() {
     );
     let direct_result = stage15(
         concat!(
-            "place one red line at center. ",
-            "place one blue arc at center. ",
-            "place one black point at center."
+            "place one red line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. ",
+            "place one blue arc in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. ",
+            "place one black point in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
         ),
         ResolvedInstructionLanguage::En,
     );
@@ -1369,22 +1369,22 @@ fn direct_fine_reaches_actual_score_thinness() {
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
     for (source, language, expected) in [
         (
-            "place one thin red circle at center.",
+            "place one thin red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             ResolvedInstructionLanguage::En,
             Thinness::Fine,
         ),
         (
-            "中心に細い赤い円をひとつ置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に細い赤い円をひとつ置く。",
             ResolvedInstructionLanguage::Ja,
             Thinness::Fine,
         ),
         (
-            "place one very thin red circle at center.",
+            "place one very thin red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             ResolvedInstructionLanguage::En,
             Thinness::ExtraFine,
         ),
         (
-            "中心にごく細い赤い円をひとつ置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲にごく細い赤い円をひとつ置く。",
             ResolvedInstructionLanguage::Ja,
             Thinness::ExtraFine,
         ),
@@ -1484,7 +1484,7 @@ fn seeded_angles_are_reproducible_and_bilingual() {
 #[test]
 fn center_reaches_the_owned_actual_score_instruction() {
     let result = stage15(
-        "place one red circle at the center.",
+        "place one red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let expected_region = CENTER_REGION;
@@ -1877,7 +1877,7 @@ fn mixed_numeric_and_center_use_their_exact_instruction_owners_in_order() {
     let result = stage15(
         concat!(
             "place one red circle at horizontal 0.3, vertical 0.5. ",
-            "place one blue square at center."
+            "place one blue square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
         ),
         ResolvedInstructionLanguage::En,
     );
@@ -1903,11 +1903,11 @@ fn mixed_numeric_and_center_use_their_exact_instruction_owners_in_order() {
 #[test]
 fn actual_named_score_reaches_existing_non_square_planning_without_shape_fit() {
     let circle_result = stage15(
-        "place one red circle radius 0.9 at the center.",
+        "place one red circle radius 0.9 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let square_result = stage15(
-        "place one blue square side length 0.9 at the center.",
+        "place one blue square side length 0.9 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let circle_lowered = lower_verified_stage15_score(
@@ -2138,11 +2138,11 @@ fn multiple_independent_count_one_instructions_preserve_count_and_source_order()
 #[test]
 fn inline_and_continuation_explicit_geometry_share_one_score_meaning() {
     let inline = stage15(
-        "place one red pen solid empty diagonal circle with radius 0.25 at horizontal 0.5, vertical 0.5.",
+        "place one red pen solid empty circle rotated 135 degrees with radius 0.25 at horizontal 0.5, vertical 0.5.",
         ResolvedInstructionLanguage::En,
     );
     let continuation = stage15(
-        "one red pen solid empty diagonal circle. the circle radius 0.25 horizontal 0.5 vertical 0.5 place.",
+        "one red pen solid empty circle rotated 135 degrees. the circle radius 0.25 horizontal 0.5 vertical 0.5 place.",
         ResolvedInstructionLanguage::En,
     );
     assert_eq!(
@@ -2415,11 +2415,11 @@ fn five_size_classes_apply_table_b_once_and_explicit_normal_remains_source_fact(
 #[test]
 fn japanese_size_with_intervening_drawing_modifiers_reaches_the_same_score() {
     let ja = stage15(
-        "画面の横0.5、縦0.5の位置に、ごく小さな赤いペンの実線の空の円をひとつ置く。",
+        "画面の横0.5、縦0.5の位置に、直径0.09の赤いペンの実線の空の円をひとつ置く。",
         ResolvedInstructionLanguage::Ja,
     );
     let en = stage15(
-        "place one very small red pen solid empty circle at horizontal 0.5, vertical 0.5.",
+        "place one diameter 0.09 red pen solid empty circle at horizontal 0.5, vertical 0.5.",
         ResolvedInstructionLanguage::En,
     );
     let context = ScoreLoweringContext::resolve("square", Color::White).unwrap();
@@ -2517,7 +2517,7 @@ fn an_omitted_color_on_a_covering_ground_is_told_from_what_the_ground_shows() {
 fn unsupported_instruction_among_independent_instructions_keeps_the_drawable_rest() {
     let result = stage15(
         concat!(
-            "place red circle at center. ",
+            "place red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. ",
             "place two blue square at horizontal 0.7, vertical 0.5."
         ),
         ResolvedInstructionLanguage::En,
@@ -2545,7 +2545,7 @@ fn unsupported_instruction_among_independent_instructions_keeps_the_drawable_res
 fn omit_and_continue_keeps_supported_instruction_when_a_sibling_cannot_lower() {
     let result = stage15(
         concat!(
-            "place red circle at center. ",
+            "place red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. ",
             "place two blue square at horizontal 0.7, vertical 0.5."
         ),
         ResolvedInstructionLanguage::En,
@@ -2594,7 +2594,7 @@ fn omit_and_continue_keeps_supported_instruction_when_a_sibling_cannot_lower() {
 #[test]
 fn supported_input_is_identical_under_both_error_modes() {
     let result = stage15(
-        "place one red circle at center.",
+        "place one red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
@@ -2651,7 +2651,9 @@ fn named_surface_texture_is_the_area_performance_without_a_hidden_flat_base() {
         ("empty", false, None),
     ] {
         let result = stage15(
-            &format!("place one red {surface} circle at center."),
+            &format!(
+                "place one red {surface} circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
+            ),
             ResolvedInstructionLanguage::En,
         );
         let lowered = lower_verified_stage15_score(result.verified_effective_view(), context);
@@ -2670,7 +2672,7 @@ fn ordinary_non_solid_surface_intensity_reaches_the_score_and_keeps_quality() {
     // Before Score 0.17.0 the intensity of a textured surface was omitted;
     // now it reaches the mark beside its surface quality.
     let result = stage15(
-        "place one red grain dense circle at center.",
+        "place one red grain dense circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
@@ -2730,7 +2732,9 @@ fn surface_intensity_reaches_direct_and_macro_scores_with_owned_provenance() {
             }}]
         }).to_string()).unwrap();
         let transformed = stage15_locked(
-            &format!("place one red flat {written} circle at center. ｛Intensity｝"),
+            &format!(
+                "place one red flat {written} circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. ｛Intensity｝"
+            ),
             ResolvedInstructionLanguage::En,
             &[definition],
         );
@@ -2757,7 +2761,9 @@ fn surface_intensity_reaches_direct_and_macro_scores_with_owned_provenance() {
     // mark that is not a closed flat fill).
     for shape in ["line", "point"] {
         let transformed = stage15(
-            &format!("place one red dense {shape} at center."),
+            &format!(
+                "place one red dense {shape} in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
+            ),
             ResolvedInstructionLanguage::En,
         );
         let result = lower_verified_stage15_score(transformed.verified_effective_view(), context);
@@ -2785,7 +2791,7 @@ fn surface_intensity_reaches_direct_and_macro_scores_with_owned_provenance() {
 #[test]
 fn explicit_surface_and_ground_reach_the_actual_score() {
     let result = stage15(
-        "paper. place one red grain circle at center.",
+        "paper. place one red grain circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let lowered = lower_verified_stage15_score(
@@ -2879,7 +2885,7 @@ fn flat_macro_thinness_uses_literal_and_component_parameter_through_the_shared_l
     let definition = thinness_pair_definition();
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
     let paired = stage15_locked(
-        "place one thin red circle at center. ｛ThinnessPair｝",
+        "place one thin red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. ｛ThinnessPair｝",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
     );
@@ -2906,7 +2912,7 @@ fn flat_macro_thinness_uses_literal_and_component_parameter_through_the_shared_l
     ));
 
     let caller = stage15_locked(
-        "place one green circle at center. very thin ｛ThinnessPair｝",
+        "place one green circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. very thin ｛ThinnessPair｝",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
     );
@@ -3955,7 +3961,9 @@ fn macro_group_delivery_keeps_unsupported_emit_and_caller_stop_policy() {
     ];
 
     for (definition, macro_source, expected_gap) in cases {
-        let source = format!("place one green circle at center. {macro_source}");
+        let source = format!(
+            "place one green circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. {macro_source}"
+        );
         let result = stage15_locked(
             &source,
             ResolvedInstructionLanguage::En,
@@ -4749,7 +4757,7 @@ fn resolved_palette(
 #[test]
 fn explicit_fluctuation_reaches_actual_score() {
     let result = stage15(
-        "place one red narrowly loosely undulating circle at center.",
+        "place one red narrowly loosely undulating circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let lowered = lower_verified_stage15_score(
@@ -4840,7 +4848,7 @@ fn fluctuation_closed_words_defaults_and_six_consumers_reach_score() {
         assert!(lowered.score().unwrap().instructions[0].variation.is_some());
     }
     let absent = stage15(
-        "place one red circle at left-edge.",
+        "place one red circle in the range horizontal 0 to 0.1, vertical 0 to 1.",
         ResolvedInstructionLanguage::En,
     );
     let absent = lower_verified_stage15_score(absent.verified_effective_view(), context);
@@ -4858,7 +4866,7 @@ fn fluctuation_ordinary_literal_and_declared_macro_share_effective_score_and_own
     for (language, ordinary, caller, slots, gaps) in [
         (
             ResolvedInstructionLanguage::En,
-            "place one red narrowly loosely undulating circle at left-edge.",
+            "place one red narrowly loosely undulating circle in the range horizontal 0 to 0.1, vertical 0 to 1.",
             "｛Pair｝ narrowly loosely undulating",
             vec![
                 ("amplitude", "narrowly"),
@@ -4869,7 +4877,7 @@ fn fluctuation_ordinary_literal_and_declared_macro_share_effective_score_and_own
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "左端に、赤い円をひとつ置く。円は小さくゆるやかに波打つ。",
+            "画面の横0〜0.1、縦0〜1の範囲に、赤い円をひとつ置く。円は小さくゆるやかに波打つ。",
             "｛Pair｝ 小さくゆるやかに波打つ",
             vec![
                 ("amplitude", "narrowly"),
@@ -4881,7 +4889,7 @@ fn fluctuation_ordinary_literal_and_declared_macro_share_effective_score_and_own
         // An amplitude word alone makes no sway (DDL 24), on every route.
         (
             ResolvedInstructionLanguage::En,
-            "place one red narrowly circle at left-edge.",
+            "place one red narrowly circle in the range horizontal 0 to 0.1, vertical 0 to 1.",
             "｛Pair｝ narrowly",
             vec![("amplitude", "narrowly")],
             vec![ScoreFieldGap::FluctuationAmplitudeWithoutQuality {
@@ -4937,7 +4945,7 @@ fn fluctuation_rejections_preserve_instruction_invocation_and_emit_units() {
     // words and the point is drawn (Saijiki v4; texture_words
     // `a_word_the_mark_cannot_show_is_left_out_with_its_reason`).
     let unbound = stage15_locked(
-        "place one blue circle at left-edge. swaying ｛Pair｝",
+        "place one blue circle in the range horizontal 0 to 0.1, vertical 0 to 1. swaying ｛Pair｝",
         ResolvedInstructionLanguage::En,
         &[fluctuation_definition(&[], false, "circle")],
     );
@@ -4954,7 +4962,7 @@ fn fluctuation_rejections_preserve_instruction_invocation_and_emit_units() {
         .remove("dimension");
     let malformed = MacroDefinition::from_json(&malformed.to_string()).unwrap();
     let malformed = stage15_locked(
-        "place one blue circle at left-edge. ｛Pair｝ narrowly",
+        "place one blue circle in the range horizontal 0 to 0.1, vertical 0 to 1. ｛Pair｝ narrowly",
         ResolvedInstructionLanguage::En,
         &[malformed],
     );

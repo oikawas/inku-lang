@@ -388,10 +388,8 @@ fn all_finite_core_values_validate_only_their_own_category_and_field() {
 }
 
 #[test]
-fn the_center_row_projects_from_its_own_word_only() {
-    let center = project_macro_semantic_ref("basho", "中心").unwrap();
-    assert_eq!(center.category, "place");
-    assert_eq!(center.canonical_id, "center");
+fn the_retired_center_word_is_not_an_entry_to_macro_references() {
+    assert_eq!(project_macro_semantic_ref("basho", "中心"), None);
     // 中央 was an accepted spelling in v1; the v2 migration rewrote it to 中心.
     assert_eq!(project_macro_semantic_ref("basho", "中央"), None);
 }

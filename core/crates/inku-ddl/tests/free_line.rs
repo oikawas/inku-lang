@@ -104,11 +104,11 @@ fn execution_reasons(plan: &PerformancePlan) -> Vec<ScoreExecutionReason> {
 fn the_free_line_word_reaches_score_0_21_as_a_long_line() {
     for (source, language) in [
         (
-            "中心に、黒のガッシュの自由線を1個引く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のガッシュの自由線を1個引く。",
             ResolvedInstructionLanguage::Ja,
         ),
         (
-            "place one black free line at center.",
+            "place one black free line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             ResolvedInstructionLanguage::En,
         ),
     ] {
@@ -136,7 +136,7 @@ fn the_free_line_word_reaches_score_0_21_as_a_long_line() {
         assert!((to.y - from.y).abs() < 1.0e-9, "{source}");
     }
     let line = compile(
-        "中心に、黒のガッシュの線を1個引く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、黒のガッシュの線を1個引く。",
         ResolvedInstructionLanguage::Ja,
     );
     assert_ne!(line.score.version, "0.21.0");

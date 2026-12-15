@@ -119,15 +119,60 @@ fn rows_follow_the_long_axis_only_when_it_matches_the_words() {
 }
 
 #[test]
-fn refusing_one_crescent_does_not_roll_back_a_neighbour() {
+fn crescent_width_preserves_the_size_and_a_neighbour() {
     let m = migrate(
         "黒の大きな三日月の弧を1個引く。\n中心に、赤い小さな円を1個置く。",
         ResolvedInstructionLanguage::Ja,
     );
-    assert_eq!(m.reason, Some("dimension_precision"), "{m:?}");
+    assert_eq!(m.reason, None, "{m:?}");
     assert!(
         m.source
-            .starts_with("黒の大きな三日月の弧を1個引く。\n「中心」")
+            .starts_with("黒の幅0.36の三日月の弧を1個引く。\n「中心」")
     );
     assert!(m.source.ends_with("直径0.12の円を1個置く。"));
+}
+
+#[test]
+fn crescent_width_is_a_dimension_in_both_languages() {
+    let limits = MacroExpansionLimits {
+        max_invocations: 16,
+        max_depth: 16,
+        max_evaluation_steps: 1000,
+        max_nodes_per_invocation: 100,
+        max_total_nodes: 500,
+    };
+    for (lang, s) in [
+        (
+            ResolvedInstructionLanguage::Ja,
+            "幅0.36の赤い三日月の弧を1個置く。",
+        ),
+        (
+            ResolvedInstructionLanguage::En,
+            "Place one red crescent arc width 0.36.",
+        ),
+    ] {
+        let doc = NormalizedDdlDocument::new(s, lang, vec![]).unwrap();
+        let result = compile_ddl_to_score(
+            doc,
+            &[],
+            Some(23),
+            limits,
+            ScoreLoweringContext::resolve("square", inku_score::Color::White).unwrap(),
+            ScoreErrorPolicy::OmitAndContinue,
+        );
+        let size = result.score().unwrap().instructions[0].size.unwrap();
+        assert_eq!(size.x, 0.36);
+        assert!((size.y - 0.36 / inku_score::crescent_reference_aspect_ratio()).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn when_a_group_loses_a_dimension_only_its_sentence_is_refused() {
+    let group = "黒い小さな四角と白い小さな四角を交互に三十二個並べる。";
+    let m = migrate(
+        &format!("{group}\n赤い大きな円を1個置く。"),
+        ResolvedInstructionLanguage::Ja,
+    );
+    assert_eq!(m.reason, Some("score_mismatch"), "{m:?}");
+    assert_eq!(m.source, format!("{group}\n赤い直径0.36の円を1個置く。"));
 }

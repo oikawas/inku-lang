@@ -2431,6 +2431,7 @@ fn build_semantic_entities(
                     SemanticExplicitGeometry::Radius(value)
                     | SemanticExplicitGeometry::Diameter(value)
                     | SemanticExplicitGeometry::Length(value)
+                    | SemanticExplicitGeometry::CrescentWidth(value)
                     | SemanticExplicitGeometry::Side(value) => !consumed(value),
                     SemanticExplicitGeometry::WidthHeight { width, height } => {
                         !(consumed(width) && consumed(height))
@@ -3194,6 +3195,7 @@ fn associate_fill_geometry_ownership(
                     SemanticExplicitGeometry::Radius(value)
                     | SemanticExplicitGeometry::Diameter(value)
                     | SemanticExplicitGeometry::Length(value)
+                    | SemanticExplicitGeometry::CrescentWidth(value)
                     | SemanticExplicitGeometry::Side(value) => value_within(value),
                     SemanticExplicitGeometry::WidthHeight { width, height } => {
                         value_within(width) && value_within(height)
@@ -4844,6 +4846,16 @@ pub(crate) fn semantic_explicit_geometry_value(geometry: &SemanticExplicitGeomet
         }
         SemanticExplicitGeometry::Diameter(value) => {
             record.insert("dimension".to_owned(), Value::String("diameter".to_owned()));
+            record.insert(
+                "value".to_owned(),
+                semantic_decimal_value(value.decimal.value),
+            );
+        }
+        SemanticExplicitGeometry::CrescentWidth(value) => {
+            record.insert(
+                "dimension".to_owned(),
+                Value::String("crescent_width".to_owned()),
+            );
             record.insert(
                 "value".to_owned(),
                 semantic_decimal_value(value.decimal.value),

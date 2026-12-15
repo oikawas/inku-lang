@@ -555,4 +555,5 @@ DDL_ENGINE_VERSION = "86"
 # 36: Shared bare measurements and language-specific aspect ratios.
 # 37: Numeric positions clip at the paper edge. Angles are written in degrees.
 # 38: Numeric dimensions and rotation, quoted positions and mirrored relations.
-DDL_VERSION = "38"
+# 39: The width of a crescent determines its height.
+DDL_VERSION = "39"

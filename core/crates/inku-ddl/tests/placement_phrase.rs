@@ -323,14 +323,10 @@ fn orientation_boundaries() {
         "「右」（）の黒い自由線を1本引く。",
         "Place one red square with orientation \"right\" (rotated -1 degree).",
     ] {
-        let r = compile(src);
+        let lang = resolve_instruction_language(src, Some("auto"), "ja").unwrap();
         assert!(
-            r.compilation()
-                .blocking_diagnostics
-                .iter()
-                .any(|d| d.kind == "invalid_numeric_angle"),
-            "{src}: {:?}",
-            r.compilation().blocking_diagnostics
+            !numeric_range::placement_phrase::phrases(src, lang).any(|p| p.angle),
+            "{src}"
         );
     }
     for bad in [
@@ -342,26 +338,37 @@ fn orientation_boundaries() {
         let src = format!("{bad}\nPlace one square with orientation \"right\" (rotated 1 degree).");
         assert_eq!(
             numeric_range::placement_phrase::phrases(&src, En).count(),
-            1
+            0
         );
     }
 }
 
 #[test]
-fn orientations() {
-    same(
+fn orientations_only_migrate() {
+    fn same_after_migration(src: &str, expected: &str) {
+        let lang = if src.starts_with("Place") { En } else { Ja };
+        let doc = NormalizedDdlDocument::new(src, lang, vec![]).unwrap();
+        let migrated = migrate_document_from_saijiki_v4(
+            &doc,
+            &[],
+            Some(19),
+            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+        );
+        same(&migrated.source, expected);
+    }
+    same_after_migration(
         "画面の横0.5、縦0.5の位置に、一辺0.1の「右へ傾けて」（回転45/2度）の赤い四角を1個置く。",
         "画面の横0.5、縦0.5の位置に、一辺0.1の回転22.5度の赤い四角を1個置く。",
     );
-    same(
+    same_after_migration(
         "Place one red square side length 0.1 WITH\torientation “月. rotated 5 degrees” (rotated 45/2 degrees) at horizontal 0.5, vertical 0.5.",
         "Place one red square side length 0.1 rotated 22.5 degrees at horizontal 0.5, vertical 0.5.",
     );
-    same(
+    same_after_migration(
         "一辺0.1の「右」（）の赤い四角を1個置く。",
         "一辺0.1の赤い四角を1個置く。",
     );
-    same(
+    same_after_migration(
         "Place one red square with orientation \"right\" ().",
         "Place one red square.",
     );
@@ -402,7 +409,7 @@ fn quoted_positions_keep_conflicts() {
         ));
         parity(&r, &bare, other);
         if other == "中心に" {
-            assert!(!r.downstream_diagnostics().is_empty());
+            assert!(!r.compilation().holes.is_empty());
         } else {
             assert!(
                 r.compilation()

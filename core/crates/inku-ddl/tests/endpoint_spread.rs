@@ -8,7 +8,7 @@ use serde_json::json;
 #[test]
 fn consolidated_words_carry_their_meaning_and_self_endpoint_is_not_retargeted() {
     let spread = compile(
-        "place red bleeding circle at center.",
+        "place red bleeding circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
         &[],
     );
@@ -48,7 +48,7 @@ fn consolidated_words_carry_their_meaning_and_self_endpoint_is_not_retargeted() 
     }
 
     let aliases = compile(
-        "中心に赤い揺れる点描の円を置く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に赤い揺れる点描の円を置く。",
         ResolvedInstructionLanguage::Ja,
         &[],
     );

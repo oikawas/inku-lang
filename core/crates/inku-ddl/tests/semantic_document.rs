@@ -58,11 +58,16 @@ fn explicit_polygon_sides_and_named_polygon_share_regular_meaning() {
         )
         .unwrap()
     };
-    let named = build("place one red hexagon at center.");
-    let counted = build("place one red sides 6 polygon at center.");
+    let named =
+        build("place one red hexagon in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.");
+    let counted = build(
+        "place one red sides 6 polygon in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+    );
     assert!(named.ast.complete && counted.ast.complete);
     assert_eq!(named.canonical_bytes, counted.canonical_bytes);
-    let conflict = build("place one red hexagon at center. the polygon sides 7.");
+    let conflict = build(
+        "place one red hexagon in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. the polygon sides 7.",
+    );
     assert!(!conflict.ast.complete);
 }
 
@@ -906,11 +911,11 @@ fn marked_subject_predicate_continues_the_unique_prior_entity() {
     for (language, source) in [
         (
             ResolvedInstructionLanguage::Ja,
-            "中心に鉛筆の細い線をひとつ置く。線は小さく揺れる。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に鉛筆の細い線をひとつ置く。線は小さく揺れる。",
         ),
         (
             ResolvedInstructionLanguage::En,
-            "place one thin pencil line at the center. the line swaying narrowly.",
+            "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. the line swaying narrowly.",
         ),
     ] {
         let document = NormalizedDdlDocument::new(source, language, Vec::new()).unwrap();

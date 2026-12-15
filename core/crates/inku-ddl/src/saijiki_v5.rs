@@ -87,7 +87,7 @@ fn size(d: Dim, ja: bool) -> ResultOf<String> {
 fn explicit_span(g: &SemanticExplicitGeometry) -> SourceSpan {
     use SemanticExplicitGeometry::*;
     let last = match g {
-        Radius(x) | Diameter(x) | Length(x) | Side(x) => x,
+        Radius(x) | Diameter(x) | Length(x) | CrescentWidth(x) | Side(x) => x,
         WidthHeight { height, .. } => height,
         ChordSagitta { sagitta, .. } => sagitta,
     };
@@ -155,10 +155,152 @@ fn row_segment(
         format!("from horizontal {a}, vertical {b} to horizontal {c}, vertical {d}")
     }))
 }
+// Remove an unused relation together with its object. Restrict this to
+// the tail of a rewritten sentence, outside quotes and numeric ranges.
+fn clean_tail(line: &str, ja: bool) -> String {
+    if ja {
+        let mut out = line.to_owned();
+        for (word, angle) in [("水平な", 0), ("垂直な", 90)] {
+            if let Some((before, after)) = out.split_once(word)
+                && !before.contains('「')
+                && after.contains('線')
+            {
+                out = if before.contains("回転") {
+                    format!("{before}{after}")
+                } else {
+                    format!("回転{angle}度の{before}{after}")
+                };
+            }
+        }
+        return out;
+    }
+    let core = line.trim_end_matches([' ', '.', '!', '?', '\n', '\r']);
+    let suffix = &line[core.len()..];
+    let mut stem = core.trim_end_matches(" the");
+    loop {
+        let last = stem.split_whitespace().next_back().unwrap_or_default();
+        let noun = last.trim_end_matches('s');
+        if !matches!(
+            noun,
+            "line"
+                | "circle"
+                | "square"
+                | "ellipse"
+                | "arc"
+                | "point"
+                | "triangle"
+                | "shape"
+                | "object"
+                | "polygon"
+                | "cloudform"
+        ) {
+            break;
+        }
+        let lead = stem[..stem.len() - last.len()].trim_end();
+        let Some(target) = lead
+            .strip_suffix(" the previous")
+            .or_else(|| lead.strip_suffix(" the"))
+        else {
+            break;
+        };
+        if target.contains(" of") && target.ends_with(" of") {
+            break;
+        }
+        let mut end = target.trim_end_matches([' ', ',']);
+        for prep in [
+            " an undulating trace within",
+            " an undulating trace",
+            " dotted across",
+            " falling from",
+            " to the right from",
+            " to the right",
+            " to the left",
+            " inside",
+            " below",
+            " above",
+            " on",
+            " over",
+            " under",
+            " along",
+            " within",
+            " across",
+            " near",
+            " from",
+            " at",
+            " in",
+            " around",
+            " touching",
+            " between",
+            " beside",
+        ] {
+            if let Some(prefix) = end.strip_suffix(prep) {
+                end = prefix.trim_end_matches([' ', ',']);
+                break;
+            }
+        }
+        stem = end;
+    }
+    let suffix = if suffix.trim_start().starts_with(['.', '!', '?']) {
+        suffix.trim_start()
+    } else {
+        suffix
+    };
+    format!("{}{suffix}", stem.trim_end_matches([' ', ',']))
+}
+
+fn relation_span(src: &str, mut span: SourceSpan, ja: bool) -> SourceSpan {
+    if ja {
+        for prefix in ["前の四角の", "前の線の", "前の円の", "その"] {
+            if src[..span.start_byte].ends_with(prefix) {
+                span.start_byte -= prefix.len();
+                break;
+            }
+        }
+    } else {
+        let after = &src[span.end_byte..];
+        for lead in [" the previous ", " the ", " previous ", " "] {
+            if let Some(rest) = after.strip_prefix(lead) {
+                for noun in [
+                    "free line",
+                    "line",
+                    "circle",
+                    "square",
+                    "ellipse",
+                    "arc",
+                    "point",
+                    "triangle",
+                    "shape",
+                    "object",
+                    "polygon",
+                    "cloudform",
+                ] {
+                    if rest
+                        .strip_prefix(noun)
+                        .is_some_and(|s| s.is_empty() || s.starts_with(['.', ',', ' ', '\n']))
+                    {
+                        span.end_byte += lead.len() + noun.len();
+                        return span;
+                    }
+                }
+            }
+        }
+        if after.starts_with(" the.") {
+            span.end_byte += 4;
+        }
+    }
+    span
+}
 fn phrase_span(src: &str, mut span: SourceSpan, ja: bool) -> SourceSpan {
     let before = &src[..span.start_byte];
     if ja {
         for prefix in [
+            "前の四角の",
+            "前の円の",
+            "前の線の",
+            "四角の",
+            "楕円の",
+            "円の",
+            "線の",
             "画面の右",
             "画面の左",
             "画面の",
@@ -192,6 +334,7 @@ fn phrase_span(src: &str, mut span: SourceSpan, ja: bool) -> SourceSpan {
     }
     span
 }
+#[derive(Clone)]
 struct Rewrite<'a> {
     src: &'a str,
     ja: bool,
@@ -221,12 +364,19 @@ impl Rewrite<'_> {
                 s.start_byte -= 1
             }
         }
+        if !self.ja
+            && self.src[s.end_byte..].starts_with('.')
+            && self.src[..s.start_byte].ends_with(' ')
+            && !self.edits.keys().any(|&(_, b)| b == s.start_byte)
+        {
+            s.start_byte -= 1;
+        }
         self.edit(s, String::new())
     }
     fn modifier(&mut self, mut s: SourceSpan, mut value: String) -> ResultOf<()> {
         let rest = &self.src[s.end_byte..];
         if self.ja {
-            if rest.starts_with('の') {
+            if rest.starts_with(['の', 'な']) {
                 s.end_byte += 'の'.len_utf8();
             }
             if !value.is_empty() {
@@ -360,11 +510,11 @@ fn rewrite(
         return w.finish(lang, false);
     }
     let limits = MacroExpansionLimits {
-        max_invocations: 8,
-        max_depth: 8,
-        max_evaluation_steps: 128,
-        max_nodes_per_invocation: 32,
-        max_total_nodes: 64,
+        max_invocations: 64,
+        max_depth: 16,
+        max_evaluation_steps: 8192,
+        max_nodes_per_invocation: 128,
+        max_total_nodes: 128,
     };
     // The single-mark compiler omits repeated counts. Use the same
     // arrangement materialization as a saved drawing, including row steps.
@@ -399,7 +549,7 @@ fn rewrite(
         limits,
         context,
         ScoreErrorPolicy::OmitAndContinue,
-        hard,
+        hard.clone(),
         budget,
     );
     let comp = exec.compilation();
@@ -591,6 +741,23 @@ fn rewrite(
                                 .rfind(['、', '，', ','])
                                 .map_or(0, |i| i + prefix[i..].chars().next().unwrap().len_utf8());
                             let mut boundary = clause.span.start_byte + start;
+                            if span.start_byte < head.start_byte {
+                                let attrs = &src[boundary..span.start_byte];
+                                for part in [
+                                    "周囲に",
+                                    "左右に",
+                                    "の中に",
+                                    "の上に",
+                                    "の下に",
+                                    "画面下半分に",
+                                    "画面上半分に",
+                                ] {
+                                    if let Some(end) = attrs.rfind(part) {
+                                        boundary += end + part.len();
+                                        break;
+                                    }
+                                }
+                            }
                             if let Some(g) = e.explicit_geometry.as_ref().map(explicit_span)
                                 && g.start_byte < boundary
                                 && boundary < g.end_byte
@@ -671,6 +838,7 @@ fn rewrite(
                         words.push(w.text(s).to_owned());
                         body.clear();
                     }
+                    s = relation_span(src, s, ja);
                     if src[..s.start_byte].ends_with('、') {
                         s.start_byte -= 3;
                     }
@@ -808,10 +976,13 @@ fn rewrite(
                                 if e.proportion
                                     .arc_form
                                     .as_ref()
-                                    .is_some_and(|a| a.identity.id == "crescent")
-                                    && width.to_f64().ok() == Some(0.24) =>
+                                    .is_some_and(|a| a.identity.id == "crescent") =>
                             {
-                                String::new()
+                                if ja {
+                                    format!("幅{}", number(width)?)
+                                } else {
+                                    format!("width {}", number(width)?)
+                                }
                             }
                             Ok(d) => size(d, ja)?,
                             Err(_) if !lowered.contains(&j) => continue,
@@ -871,6 +1042,22 @@ fn rewrite(
                     };
                     if unused {
                         let mut span = span;
+                        if matches!(atom, ClauseAtom::SaijikiRelation { .. }) {
+                            span = relation_span(src, span, ja);
+                        }
+                        if ja && matches!(atom, ClauseAtom::CoreRole(t) if t.category_key=="basho")
+                            || ja
+                                && matches!(atom,ClauseAtom::RemainingRole(t) if t.category_key=="basho")
+                        {
+                            let full = phrase_span(src, span, true);
+                            if !w
+                                .edits
+                                .keys()
+                                .any(|&(a, b)| a < full.end_byte && b > full.start_byte)
+                            {
+                                span = full;
+                            }
+                        }
                         if !ja {
                             let prefix = &src[..span.start_byte];
                             for lead in [
@@ -919,6 +1106,95 @@ fn rewrite(
         if let Err(reason) = attempt.and(if overlap { Err("overlap") } else { Ok(()) }) {
             w.edits = before;
             refused.get_or_insert(reason);
+        } else if drawn {
+            let span = clause.span;
+            let keys: Vec<_> = w
+                .edits
+                .range((span.start_byte, 0)..(span.end_byte, 0))
+                .map(|(&k, _)| k)
+                .collect();
+            if !keys.is_empty() {
+                let mut line = String::new();
+                let mut cursor = span.start_byte;
+                for &(a, b) in &keys {
+                    line.push_str(&src[cursor..a]);
+                    line.push_str(&w.edits[&(a, b)]);
+                    cursor = b;
+                }
+                if cursor <= span.end_byte {
+                    line.push_str(&src[cursor..span.end_byte]);
+                    let cleaned = clean_tail(&line, ja);
+                    if line != cleaned && !line.contains("（）") && !line.contains("\" ()") {
+                        for k in keys {
+                            w.edits.remove(&k);
+                        }
+                        w.edit(span, cleaned)?;
+                    }
+                }
+            }
+        }
+    }
+    if !w.edits.is_empty() {
+        let proposed = w.clone().finish(lang, true)?;
+        let candidate =
+            NormalizedDdlDocument::new(proposed.source.clone(), lang, doc.macro_locks().to_vec())
+                .map_err(|_| "invalid_document")?;
+        let next = crate::saijiki::with_reader(false, || {
+            compile_ddl_to_score_with_resources(
+                candidate,
+                defs,
+                seed,
+                limits,
+                context,
+                ScoreErrorPolicy::OmitAndContinue,
+                hard,
+                budget,
+            )
+        });
+        let offsets = w
+            .edits
+            .iter()
+            .map(|(&(a, b), t)| (a, b, t.len()))
+            .collect::<Vec<_>>();
+        let shifted = |pos: usize| {
+            offsets
+                .iter()
+                .take_while(|&&(a, _, _)| a < pos)
+                .fold(pos, |n, &(a, b, len)| n + len - (b.min(pos) - a))
+        };
+        for clause in &stream.clauses {
+            let span = clause.span;
+            let edits = w
+                .edits
+                .range((span.start_byte, 0)..(span.end_byte, 0))
+                .map(|(&k, v)| (k, v.len()))
+                .collect::<Vec<_>>();
+            let start = shifted(span.start_byte);
+            let end = shifted(span.end_byte);
+            if edits.is_empty()
+                || proposed
+                    .targets
+                    .iter()
+                    .any(|p| (start..end).contains(&p.start_byte))
+            {
+                continue;
+            }
+            let Some(text) = proposed.source.get(start..end) else {
+                return Err("invalid_span");
+            };
+            if !equivalent(
+                &exec,
+                span.start_byte..span.end_byte,
+                &next,
+                start..end,
+                text,
+                context.canvas_format().ratio_f64(),
+            ) {
+                for (key, _) in edits {
+                    w.edits.remove(&key);
+                }
+                refused.get_or_insert("score_mismatch");
+            }
         }
     }
     let mut result = w.finish(lang, true)?;
@@ -927,4 +1203,206 @@ fn rewrite(
         result.reason = refused;
     }
     Ok(result)
+}
+
+// Compare by source owner, not by absolute instruction number. A hole before
+// the sentence can gain an instruction on the new reader.
+fn owners(run: &CompilerResourceExecutionResult, bytes: std::ops::Range<usize>) -> Vec<usize> {
+    let Some(doc) = &run.compilation().semantic_document else {
+        return vec![];
+    };
+    run.instruction_origins()
+        .iter()
+        .enumerate()
+        .filter_map(|(i, o)| {
+            let index = match o {
+                ScoreInstructionOrigin::SourceInstruction { instruction_index } => {
+                    *instruction_index
+                }
+                ScoreInstructionOrigin::MacroEmit {
+                    source_instruction_index,
+                    ..
+                } => *source_instruction_index,
+            };
+            bytes
+                .contains(
+                    &doc.ast
+                        .instructions
+                        .get(index)?
+                        .entity
+                        .head
+                        .source()
+                        .span
+                        .start_byte,
+                )
+                .then_some(i)
+        })
+        .collect()
+}
+
+// Group bounds and member intervals are absolute in a Score.
+fn relative_indices(value: &mut serde_json::Value, base: usize) {
+    match value {
+        serde_json::Value::Array(list) => {
+            for item in list {
+                relative_indices(item, base)
+            }
+        }
+        serde_json::Value::Object(fields) => {
+            // A source owner indexes the AST, not the expanded score.
+            if fields.get("kind").and_then(|k| k.as_str()) == Some("source_instruction") {
+                return;
+            }
+            for (key, v) in fields {
+                if matches!(key.as_str(), "start" | "end" | "instruction_index")
+                    && let Some(n) = v.as_u64()
+                {
+                    *v = serde_json::json!(i128::from(n) - base as i128);
+                } else {
+                    relative_indices(v, base)
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn equivalent(
+    old: &CompilerResourceExecutionResult,
+    from: std::ops::Range<usize>,
+    new: &CompilerResourceExecutionResult,
+    to: std::ops::Range<usize>,
+    text: &str,
+    ratio: f64,
+) -> bool {
+    let composed = old
+        .compilation()
+        .semantic_document
+        .as_ref()
+        .is_some_and(|doc| {
+            doc.ast.instructions.iter().any(|i| {
+                i.entity.numeric_range.is_some()
+                    && from.contains(&i.entity.head.source().span.start_byte)
+            })
+        });
+    let indices = owners(old, from);
+    if indices.is_empty() {
+        return true;
+    }
+    let next = owners(new, to);
+    let (Some(a), Some(b)) = (old.score(), new.score()) else {
+        return false;
+    };
+    if indices.len() != next.len() {
+        return false;
+    }
+    let groups = |s: &inku_score::Score, ids: &[usize]| {
+        let mut values = serde_json::json!([
+            s.object_templates
+                .iter()
+                .filter(|g| ids.contains(&g.instruction_index))
+                // The locked definition is unchanged. Its private local score
+                // draws from the document digest, independently of placement.
+                .map(|g| (g.instruction_index - ids[0], g.aspect))
+                .collect::<Vec<_>>(),
+            s.transform_groups
+                .iter()
+                .filter(|g| ids.iter().any(|i| (g.start..g.end).contains(i)))
+                .collect::<Vec<_>>(),
+            s.placement_groups
+                .iter()
+                .filter(|g| ids.iter().any(|i| (g.start..g.end).contains(i)))
+                .collect::<Vec<_>>(),
+            s.repetition_groups
+                .iter()
+                .filter(|g| ids
+                    .iter()
+                    .any(|i| (g.member.start..g.member.end).contains(i)))
+                .collect::<Vec<_>>(),
+            s.fill_groups
+                .iter()
+                .filter(|g| ids.iter().any(|i| (g.start..g.end).contains(i)))
+                .cloned()
+                .map(|mut g| {
+                    if matches!(
+                        g.target.owner,
+                        inku_score::FillTargetOwner::Named { .. }
+                            | inku_score::FillTargetOwner::NumericRange { .. }
+                    ) {
+                        // Geometry and area are compared. Only the source of the same rectangle changes.
+                        g.target.owner = inku_score::FillTargetOwner::OmittedCanvas;
+                    }
+                    g
+                })
+                .collect::<Vec<_>>()
+        ]);
+        relative_indices(&mut values, ids[0]);
+        values
+    };
+    if groups(a, &indices) != groups(b, &next) {
+        return false;
+    }
+    for (i, j) in indices.into_iter().zip(next) {
+        let mut x = a.instructions[i].clone();
+        let mut y = b.instructions[j].clone();
+        if y.relation.is_none() && composed {
+            x.relation = None;
+        }
+        x.rotation = Some(x.rotation.unwrap_or_default().rem_euclid(360.));
+        y.rotation = Some(y.rotation.unwrap_or_default().rem_euclid(360.));
+        if let (Some(u), Some(v)) = (&mut x.arrangement, &mut y.arrangement)
+            && let (Some(r), Some(t)) = (&mut u.resolved, &mut v.resolved)
+        {
+            if let (
+                inku_score::ResolvedPlacementAnchor::Numeric { point },
+                inku_score::ResolvedPlacementAnchor::Named {
+                    region: [l, top, rr, bb],
+                },
+            ) = (&r.anchor, &t.anchor)
+                && [l, rr].iter().all(|&&v| (point.x - v).abs() < 1e-12)
+                && [top, bb].iter().all(|&&v| (point.y - v).abs() < 1e-12)
+            {
+                if let (Some(start), Some(end), Some(first), Some(last)) =
+                    (x.from_, x.to, y.from_, y.to)
+                    && x.rotation == Some(90.)
+                    && y.rotation == Some(0.)
+                {
+                    let equal = |p: inku_score::Point, q: inku_score::Point| {
+                        (q.x - point.x).abs() < 1e-12
+                            && (p.y - point.y).abs() < 1e-12
+                            && ((p.x - point.x) * ratio - (q.y - point.y)).abs() < 1e-10
+                    };
+                    if equal(start, first) && equal(end, last) {
+                        x.from_ = y.from_;
+                        x.to = y.to;
+                        x.rotation = y.rotation;
+                    }
+                }
+                r.anchor = t.anchor.clone();
+            }
+            if matches!(
+                r.owner,
+                inku_score::ScoreSourceOwner::SourceInstruction { .. }
+            ) && matches!(
+                t.owner,
+                inku_score::ScoreSourceOwner::SourceInstruction { .. }
+            ) {
+                r.owner = t.owner.clone();
+            }
+            if row_segment(u, ratio, true).ok().flatten().is_some()
+                && (text.contains("から横") || text.contains("from horizontal"))
+            {
+                // Reprinting the two terminal centres rounds their coordinates.
+                if row_segment(u, ratio, true).ok() != row_segment(v, ratio, true).ok() {
+                    return false;
+                }
+                u.resolved = v.resolved.clone();
+                x.at = y.at.clone();
+            }
+        }
+        if x != y {
+            return false;
+        }
+    }
+    true
 }

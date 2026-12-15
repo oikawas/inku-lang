@@ -17,7 +17,9 @@ fn surface_intensity_stays_one_recipe_at_maximum_repetition() {
         ("faint", inku_score::SurfaceIntensity::Faint),
     ] {
         let transformed = stage(
-            &format!("tile 4294967295 red flat {level} circle at center."),
+            &format!(
+                "tile 4294967295 red flat {level} circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
+            ),
             ResolvedInstructionLanguage::En,
             &[],
         );
@@ -630,7 +632,9 @@ fn exact_counts_default_and_object_dimensions_are_independent() {
         ("eight ", 8),
         ("4294967295 ", u32::MAX),
     ] {
-        let source = format!("scatter {quantity}large red circle at center.");
+        let source = format!(
+            "scatter {quantity}red circle diameter 0.36 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
+        );
         let transformed = stage(&source, ResolvedInstructionLanguage::En, &[]);
         let view = transformed.verified_effective_view();
         let result = plan_verified_stage15(view, context("square"));
@@ -668,7 +672,9 @@ fn exact_counts_default_and_object_dimensions_are_independent() {
     }
     for quantity in ["0", "4294967296", "many", "unknown"] {
         let compilation = compile(
-            &format!("scatter {quantity} red circle at center."),
+            &format!(
+                "scatter {quantity} red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
+            ),
             ResolvedInstructionLanguage::En,
             &[],
         );
@@ -698,7 +704,8 @@ fn seven_shapes_retain_normal_aspect_and_thinness_is_separate() {
         ("cloudform", Primitive::Cloudform),
         ("point", Primitive::Point),
     ] {
-        let source = format!("scatter four red {word} at left-edge.");
+        let source =
+            format!("scatter four red {word} in the range horizontal 0 to 0.1, vertical 0 to 1.");
         let transformed = stage(&source, ResolvedInstructionLanguage::En, &[]);
         let result = plan_verified_stage15(transformed.verified_effective_view(), context("oban"));
         let object = &result
@@ -730,7 +737,7 @@ fn seven_shapes_retain_normal_aspect_and_thinness_is_separate() {
         }
     }
     let transformed = stage(
-        "line-up four red thin line at left-edge.",
+        "line-up four red thin line in the range horizontal 0 to 0.1, vertical 0 to 1.",
         ResolvedInstructionLanguage::En,
         &[],
     );
@@ -773,7 +780,7 @@ fn layouts_keep_physical_axes_numeric_centroid_and_named_domain() {
         }
         assert!(!object.requires_numeric_must_fit());
         let line = stage(
-            "line-up four red circle at left-edge.",
+            "line-up four red circle in the range horizontal 0 to 0.1, vertical 0 to 1.",
             ResolvedInstructionLanguage::En,
             &[],
         );
@@ -789,7 +796,7 @@ fn layouts_keep_physical_axes_numeric_centroid_and_named_domain() {
         ratio(*cell_height, h.into(), i128::from(w.min(h)) * 4);
     }
     let named = stage(
-        "tile eight red circle at left-edge.",
+        "tile eight red circle in the range horizontal 0 to 0.1, vertical 0 to 1.",
         ResolvedInstructionLanguage::En,
         &[],
     );
@@ -804,7 +811,7 @@ fn layouts_keep_physical_axes_numeric_centroid_and_named_domain() {
         }
     ));
     let thirds = stage(
-        "tile 12 red circle at top.",
+        "tile 12 red circle in the range horizontal 0 to 1, vertical 0 to 1/3.",
         ResolvedInstructionLanguage::En,
         &[],
     );
@@ -1080,22 +1087,22 @@ fn numeric_ranges_draw_like_the_named_range_they_spell() {
     for (language, named, numeric) in [
         (
             ResolvedInstructionLanguage::Ja,
-            "右端に、灰色の弧を3本並べる。",
+            "画面の横0.9〜1、縦0〜1の範囲に、灰色の弧を3本並べる。",
             "右端（横0.9〜1、縦0〜1）に、灰色の弧を3本並べる。",
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "下に、黒い円を6個散らす。",
+            "画面の横0〜1、縦2/3〜1の範囲に、黒い円を6個散らす。",
             "下(横0~1, 縦２／３～１)に、黒い円を6個散らす。",
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "中心に、赤い小さな円を八個散らす。",
-            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い小さな円を八個散らす。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い直径0.12の円を八個散らす。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い直径0.12の円を八個散らす。",
         ),
         (
             ResolvedInstructionLanguage::En,
-            "line up three gray arcs at the right-edge.",
+            "line up three gray arcs in the range horizontal 0.9 to 1, vertical 0 to 1.",
             "line up three gray arcs at the right edge (horizontal 0.9 to 1, vertical 0 to 1).",
         ),
     ] {

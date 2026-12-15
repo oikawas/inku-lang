@@ -538,6 +538,7 @@ pub enum SemanticExplicitGeometry {
         width: SemanticGeometryValue,
         height: SemanticGeometryValue,
     },
+    CrescentWidth(SemanticGeometryValue),
     Side(SemanticGeometryValue),
 }
 
@@ -547,6 +548,7 @@ impl SemanticExplicitGeometry {
             Self::Radius(value)
             | Self::Diameter(value)
             | Self::Length(value)
+            | Self::CrescentWidth(value)
             | Self::Side(value) => &value.keyword_provenance,
             Self::ChordSagitta { chord, .. } => &chord.keyword_provenance,
             Self::WidthHeight { width, .. } => &width.keyword_provenance,
@@ -566,6 +568,7 @@ pub enum ExactGeometry {
     Radius(ExactDecimal),
     Diameter(ExactDecimal),
     Length(ExactDecimal),
+    CrescentWidth(ExactDecimal),
     Side(ExactDecimal),
     WidthHeight {
         width: ExactDecimal,
@@ -583,6 +586,7 @@ impl From<&SemanticExplicitGeometry> for ExactGeometry {
             SemanticExplicitGeometry::Radius(value) => Self::Radius(value.decimal.value),
             SemanticExplicitGeometry::Diameter(value) => Self::Diameter(value.decimal.value),
             SemanticExplicitGeometry::Length(value) => Self::Length(value.decimal.value),
+            SemanticExplicitGeometry::CrescentWidth(v) => Self::CrescentWidth(v.decimal.value),
             SemanticExplicitGeometry::Side(value) => Self::Side(value.decimal.value),
             SemanticExplicitGeometry::WidthHeight { width, height } => Self::WidthHeight {
                 width: width.decimal.value,
@@ -831,6 +835,22 @@ pub(crate) fn analyze_clause_geometry(
                     result
                         .geometries
                         .push(SemanticExplicitGeometry::WidthHeight { width, height });
+                } else if crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5
+                    && !keyword_at(atoms, index + 2, GeometryKeyword::Height)
+                    && atoms.iter().any(|atom| {
+                        matches!(atom, ClauseAtom::CoreRole(t) if t.canonical_surface_ja == "三日月")
+                            || matches!(atom, ClauseAtom::RemainingRole(t) if t.canonical_surface_ja == "三日月")
+                    })
+                    && let Some(width) = geometry_value(
+                        document, atoms, clause_index, region_index, index, keyword,
+                    )
+                {
+                    result
+                        .consumed_numeric_spans
+                        .insert(span_key(width.decimal.provenance.span));
+                    result
+                        .geometries
+                        .push(SemanticExplicitGeometry::CrescentWidth(width));
                 } else {
                     result.issues.push(issue(
                         GeometrySyntaxIssueKind::IncompleteGeometry,

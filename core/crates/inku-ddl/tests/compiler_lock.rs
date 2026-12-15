@@ -1424,21 +1424,21 @@ fn spec_ja_and_en_clause_topology_reaches_one_compiler_meaning() {
 #[test]
 fn typed_subject_continuation_reaches_canonical_lock_and_fail_closed_states() {
     let ja = compile(
-        "中心に鉛筆の細い線をひとつ置く。線は小さく揺れる。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に鉛筆の細い線をひとつ置く。線は小さく揺れる。",
         ResolvedInstructionLanguage::Ja,
         &[],
         None,
         LIMITS,
     );
     let en = compile(
-        "Place one thin pencil line at the center. The line sways narrowly.",
+        "Place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. The line sways narrowly.",
         ResolvedInstructionLanguage::En,
         &[],
         None,
         LIMITS,
     );
     let legacy_en = compile(
-        "place one thin pencil line at the center. the line swaying narrowly.",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. the line swaying narrowly.",
         ResolvedInstructionLanguage::En,
         &[],
         None,

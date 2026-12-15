@@ -362,6 +362,7 @@ fn numbers_of(
         .chain(&entity.additional_explicit_geometries)
     {
         match geometry {
+            SemanticExplicitGeometry::CrescentWidth(width) => size("width", width)?,
             SemanticExplicitGeometry::Radius(value) => size("radius", value)?,
             SemanticExplicitGeometry::Diameter(value) => size("diameter", value)?,
             SemanticExplicitGeometry::Length(value) => size("length", value)?,

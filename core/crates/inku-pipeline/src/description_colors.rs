@@ -223,6 +223,9 @@ fn numeric_of(instruction: &SemanticInstruction) -> NumericWriting {
         .next()
     {
         numeric.size = match geometry {
+            SemanticExplicitGeometry::CrescentWidth(width) => {
+                value(width).map(|width| NumericSize::Width { width })
+            }
             SemanticExplicitGeometry::Radius(radius) => {
                 value(radius).map(|radius| NumericSize::Radius { radius })
             }

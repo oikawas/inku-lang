@@ -95,7 +95,7 @@ fn saved_variants_raise_only_new_weights_and_do_not_rename_old_drawn_tools() {
 }
 
 #[test]
-fn stage1_offers_every_tool_with_bilingual_description_for_all_40_forms() {
+fn stage1_offers_every_tool_with_bilingual_description_for_all_12_forms() {
     let vocab = work_plan_vocabulary();
     let ids = vocab
         .terms(WorkPlanSlot::Tool)
@@ -104,10 +104,8 @@ fn stage1_offers_every_tool_with_bilingual_description_for_all_40_forms() {
         .collect::<Vec<_>>();
     assert_eq!(ids, PLAN_TOOLS);
     let table = work_plan_capabilities();
-    // Saijiki v4: the 39 forms of v3 less `arc/waxing` and `arc/waning` (the
-    // half-moon arcs are now a rotated semicircle) and plus `polygon` with its
-    // two proportions.
-    assert_eq!(table.forms.len(), 40);
+    // v5 expresses the former proportional variants as numeric dimensions.
+    assert_eq!(table.forms.len(), 12);
     for form in table.forms.keys() {
         for id in PLAN_TOOLS {
             assert!(table.accepts(form, WorkPlanSlot::Tool, id), "{form}/{id}");
@@ -163,7 +161,7 @@ use inku_score::{
 #[test]
 fn animation_line_ranges_include_a_separate_continuation() {
     let document = inku_ddl::NormalizedDdlDocument::new(
-        "Place one thin pencil line at the center.\nThe line sways narrowly.\nPlace a circle.",
+        "Place one thin pencil line at horizontal 0.5, vertical 0.5.\nThe line sways narrowly.\nPlace a circle.",
         inku_ddl::ResolvedInstructionLanguage::En,
         vec![],
     )

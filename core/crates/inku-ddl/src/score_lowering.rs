@@ -8067,6 +8067,7 @@ fn resolve_size_candidates(
                                 .ok_or(ScoreFieldGap::ShapeConstraintMismatch { primitive })?;
                         normal.mul_ratio(n, d)?
                     }
+                    Some(crate::geometry::ExactGeometry::CrescentWidth(width)) => positive(width)?,
                     Some(crate::geometry::ExactGeometry::WidthHeight { width, height }) => {
                         let width = positive(width)?;
                         let height = positive(height)?;

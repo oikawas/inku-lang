@@ -44,7 +44,7 @@ fn offered_scene_and_object_words_are_normalized_and_printed() {
             .contains(&json!("｛舟｝"))
     );
     let (plan, diagnostics) = normalize_work_plan_with_plugins(
-        &json!({"plugins":[{"name":"｛若葉｝","count":3}], "layers":[{"shape":"｛舟｝","action":"place","count":2,"color":"red","position":"center"}]}),
+        &json!({"plugins":[{"name":"｛若葉｝","count":3}], "layers":[{"shape":"｛舟｝","action":"place","count":2,"color":"red"}]}),
         &plugins,
     );
     assert_eq!(plan.layers.len(), 1);
@@ -68,11 +68,11 @@ fn offered_scene_and_object_words_are_normalized_and_printed() {
     );
     assert_eq!(
         print_work_plan_with_plugins(&plan, ResolvedInstructionLanguage::Ja, &plugins),
-        "3枚の｛若葉｝。\n中心に、｛舟｝を2個置く。"
+        "3枚の｛若葉｝。\n｛舟｝を2個置く。"
     );
     assert_eq!(
         print_work_plan_with_plugins(&plan, ResolvedInstructionLanguage::En, &plugins),
-        "3 {young leaves}.\nPlace 2 {boat} at the center."
+        "3 {young leaves}.\nPlace 2 {boat}."
     );
     let asset: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/nature-leaves-2.1-v1.json")).unwrap();
@@ -121,11 +121,8 @@ fn offered_scene_and_object_words_are_normalized_and_printed() {
     )
     .unwrap();
     for (source, language) in [
-        ("中心に、｛舟｝を2個置く。", ResolvedInstructionLanguage::Ja),
-        (
-            "Place 2 {boat} at the center.",
-            ResolvedInstructionLanguage::En,
-        ),
+        ("｛舟｝を2個置く。", ResolvedInstructionLanguage::Ja),
+        ("Place 2 {boat}.", ResolvedInstructionLanguage::En),
     ] {
         let budget = inku_score::ResourceBudget {
             maximum: inku_score::ResourceDemand {
@@ -183,44 +180,15 @@ fn embedded_capabilities_match_the_current_compiler() {
     assert_eq!(&derive_work_plan_capabilities(), work_plan_capabilities());
 }
 
-/// `vertical` turns a shape 90°, so a tall shape that took it would lie down
-/// although both words say upright. The plan drops the angle there and keeps
-/// it where the turn and the proportion do not contradict each other (I-710).
 #[test]
-fn a_tall_shape_does_not_take_vertical() {
-    let layer = |proportion: &str, angle: &str| {
-        json!({"shape": "square", "proportion": proportion, "action": "fill", "count": 1,
-               "angle": angle})
-    };
-    let (plan, diagnostics) = normalize_work_plan(&json!({"layers": [
-        layer("tall", "vertical"), layer("tall", "rising"), layer("wide", "vertical"),
+fn retired_angle_and_proportion_do_not_change_the_form() {
+    let (plan, diagnostics) = normalize_work_plan(&json!({"layers":[
+        {"shape":"square","action":"fill","count":1,"angle":"vertical","proportion":"tall"}
     ]}));
-    let angles: Vec<Option<&str>> = plan
-        .layers
-        .iter()
-        .map(|layer| {
-            layer
-                .attributes
-                .get(&WorkPlanSlot::Angle)
-                .map(String::as_str)
-        })
-        .collect();
-    assert_eq!(angles, [None, Some("rising"), Some("vertical")]);
-    let dropped: Vec<_> = diagnostics
-        .iter()
-        .map(|item| {
-            (
-                item.layer,
-                item.field.as_str(),
-                item.value.as_str(),
-                item.reason,
-            )
-        })
-        .collect();
-    assert_eq!(
-        dropped,
-        [(Some(0), "angle", "vertical", "unsupported_for_form")]
-    );
+    assert_eq!(plan.layers.len(), 1);
+    assert_eq!(plan.layers[0].proportion, None);
+    assert!(!plan.layers[0].attributes.contains_key(&WorkPlanSlot::Angle));
+    assert!(diagnostics.iter().any(|item| item.field == "proportion"));
 }
 
 struct SplitMix(u64);
@@ -499,7 +467,7 @@ fn plan_values_are_the_words_english_with_one_meaning_each() {
             compared += 1;
         }
     }
-    assert!(compared > 100, "compared {compared}");
+    assert_eq!(compared, 76);
     for (value, uses) in &meanings {
         let words: std::collections::BTreeSet<&String> = uses.iter().map(|(_, ja)| ja).collect();
         assert_eq!(words.len(), 1, "{value} names two meanings: {uses:?}");
@@ -554,6 +522,16 @@ fn japanese_layers_never_double_the_particle_no() {
         .chain([WorkPlanSlot::Proportion])
     {
         let terms = vocabulary.terms(slot);
+        if matches!(
+            slot,
+            WorkPlanSlot::Position
+                | WorkPlanSlot::Size
+                | WorkPlanSlot::Angle
+                | WorkPlanSlot::LineUpDirection
+        ) {
+            assert!(terms.is_empty(), "{slot:?}");
+            continue;
+        }
         assert!(!terms.is_empty(), "{slot:?} has no values to print");
         for term in terms {
             let mut layer = WorkPlanLayer {
@@ -784,24 +762,24 @@ fn numeric_places_and_sizes_print_where_the_compiler_reads_them() {
         ),
         // A size alone keeps the layer's own place word.
         (
-            numeric_layer("square", "place", 3, &[(WorkPlanSlot::Position, "center")]),
+            numeric_layer("square", "place", 3, &[]),
             NumericWriting {
                 place: None,
                 size: Some(NumericSize::Side { side: 0.1 }),
                 ..NumericWriting::default()
             },
-            "中心に、一辺0.1の四角を3個置く。",
-            "Place 3 squares side length 0.1 at the center.",
+            "一辺0.1の四角を3個置く。",
+            "Place 3 squares side length 0.1.",
         ),
         (
-            numeric_layer("free_line", "draw", 1, &[(WorkPlanSlot::Position, "top")]),
+            numeric_layer("free_line", "draw", 1, &[]),
             NumericWriting {
                 place: None,
                 size: Some(NumericSize::Length { length: 0.4 }),
                 ..NumericWriting::default()
             },
-            "上に、長さ0.4の自由線を1個引く。",
-            "Draw one free line length 0.4 at the top.",
+            "長さ0.4の自由線を1個引く。",
+            "Draw one free line length 0.4.",
         ),
     ];
     for (layer, written, ja, en) in cases {

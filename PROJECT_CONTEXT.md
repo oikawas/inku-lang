@@ -99,7 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
-- DDL 38 / DDL engine 86 / Render 110 — The canvas clips overflow at numeric points and after resolving relations. Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
+- DDL 39 / DDL engine 86 / Render 110 — The canvas clips overflow at numeric points and after resolving relations. Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
 
 - DDL text may be written in the author's language.
 JSON Score keys remain English.

@@ -115,7 +115,7 @@ fn angle_of(plan: &WorkPlan, index: usize) -> Option<&str> {
 }
 
 #[test]
-fn a_free_line_is_written_in_the_direction_the_reading_moves_it() {
+fn a_reading_direction_is_not_printed_as_a_retired_angle_word() {
     for (kind, angle, ja, en) in [
         (RelationKind::Rising, "rising", "右上がり", "rising"),
         (RelationKind::Falling, "falling", "右下がり", "falling"),
@@ -140,13 +140,12 @@ fn a_free_line_is_written_in_the_direction_the_reading_moves_it() {
             (ResolvedInstructionLanguage::Ja, ja, "自由線"),
             (ResolvedInstructionLanguage::En, en, "free line"),
         ] {
-            // The range is written in words too ("horizontal 0 to 1/3"), so the
-            // direction is the one more the sentence holds than without it.
+            // A direction can affect the solver, but adds no angle word in v5.
             let source = print(&layers, &reading, &jointed, language);
             let plain = print_plan(&plan, &jointed, language);
             assert_eq!(
                 free_line_sentence_count(&source, name, word),
-                free_line_sentence_count(&plain, name, word) + 1,
+                free_line_sentence_count(&plain, name, word),
                 "{source}"
             );
             assert!(
@@ -258,7 +257,7 @@ fn a_free_line_is_joined_by_the_connection_on_either_side() {
         let source = print(&layers, &reading, &jointed, language);
         assert_eq!(
             source.lines().filter(|line| line.ends_with(phrase)).count(),
-            4,
+            0,
             "{source}"
         );
         assert!(

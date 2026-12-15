@@ -127,6 +127,18 @@ pub fn move_anchor_to_on_canvas(
     keep_relation: bool,
     canvas: Option<CanvasSize>,
 ) -> Instruction {
+    move_copy(instruction, target, keep_relation, canvas, true)
+}
+
+/// A fixed center constrains neither a corner nor a line endpoint.
+pub(crate) fn move_copy(
+    instruction: &Instruction,
+    target: Point,
+    keep_relation: bool,
+    canvas: Option<CanvasSize>,
+    constrain: bool,
+) -> Instruction {
+    let clamp_point = |p| if constrain { self::clamp_point(p) } else { p };
     let anchor = instruction_anchor_on_canvas(instruction, canvas);
     let delta = Point::new(target.x - anchor.x, target.y - anchor.y);
     let mut moved = instruction.clone();

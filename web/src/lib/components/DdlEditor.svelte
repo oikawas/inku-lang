@@ -62,7 +62,16 @@
 	}: Props = $props();
 
 	const placementWork = $derived(historyId ? { history_id: historyId } : completionWork);
-	const count = $derived(placements.pending);
+	const count = $derived(placements.source === value ? placements.pending : 0);
+	let checkNow: (() => Promise<boolean>) | undefined;
+	export async function readyToDraw(): Promise<boolean> {
+		const original = value;
+		await tick();
+		if (original !== value) return false;
+		if (checkNow && !(await checkNow())) return false;
+		await tick();
+		return alive && original === value && placements.source === original && !placements.failed;
+	}
 	const active = $derived(placements.hover >= 0 ? placements.hover : placements.selected);
 	let choice = $state<{action:PlacementAction;index:number}>();
 	let failure = $state('');
@@ -103,7 +112,8 @@
 			return;
 		}
 		const controller = new AbortController();
-		const timer = setTimeout(async () => {
+		let request: Promise<boolean> | undefined;
+		const check = async () => {
 			try {
 				const result = await placementRequest(
 					fetch,
@@ -117,14 +127,20 @@
 					placements.pending=result.pending;
 					placements.rows = result.placements;
 					if (!placements.rows.some((p) => p.quoted && p.index === placements.selected)) placements.selected = -1;
+					return true;
 				}
 			} catch {
 				if (!controller.signal.aborted) {
 					placements.failed=true; placements.rows=[]; placements.pending=0; placements.source=source;
 				}
 			}
-		}, 140);
+			return false;
+		};
+		const ensure = () => request ??= check();
+		checkNow = ensure;
+		const timer = setTimeout(ensure, 140);
 		return () => {
+			checkNow = undefined;
 			clearTimeout(timer);
 			controller.abort();
 		};
@@ -304,11 +320,11 @@
 	<div class="ddl-editor-workspace" class:with-vocabulary={!compact && showVocabulary} class:with-support={!compact && (showGuide || unknownNames.length > 0)}>
 		<div class="ddl-editor-main">
 			<div class="ddl-editor-frame" class:readonly={disabled} bind:this={editorHost}></div>
-			{#if count}<p class="ddl-completion-hint" role="status">{t().placementHint(count)}</p>{/if}
+			{#if count}<p class="ddl-completion-hint" role="status"><strong>{t().placementLlm}</strong> {t().placementHint(count)}</p>{/if}
 			{#if choice}
 				<button type="button" bind:this={actionButton} class="placement-action" disabled={disabled || placements.busy}
 					onclick={()=>choice && change(choice.action,choice.index)}>
-					{choice.action==='bind'?t().placementBind:choice.action==='refit'?t().placementFit:t().placementAgain+' · '+modelLabel}
+					{choice.action==='bind'?t().placementBind:choice.action==='refit'?t().placementFit:t().placementAgain+' · '+t().placementLlm+' · '+modelLabel}
 				</button>
 			{/if}
 			{#if sending || failure}

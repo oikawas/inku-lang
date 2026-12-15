@@ -8528,13 +8528,11 @@ fn lower_numeric_geometry(
                     Point::new(width.to_f64()?, height.to_f64()?),
                     rotation.unwrap_or(0.0),
                 );
-                let epsilon = 1e-12;
-                if minimum.x < -epsilon
-                    || minimum.y < -epsilon
-                    || maximum.x > scale_x + epsilon
-                    || maximum.y > scale_y + epsilon
+                if ![minimum.x, minimum.y, maximum.x, maximum.y]
+                    .iter()
+                    .all(|v| v.is_finite())
                 {
-                    return Err(ScoreFieldGap::GeometryExtentOutOfBounds);
+                    return Err(ScoreFieldGap::GeometryRepresentationLimit);
                 }
             } else {
                 ensure_rotated_centered_extent(
@@ -8578,15 +8576,6 @@ fn lower_numeric_geometry(
             let extent_y = half.mul_ratio(i128::from(short_units), i128::from(height_units))?;
             let top_left_x = x.sub(extent_x)?;
             let top_left_y = y.sub(extent_y)?;
-            let full_x = extent_x.mul_i128(2)?;
-            let full_y = extent_y.mul_i128(2)?;
-            if !top_left_x.in_unit_interval()
-                || !top_left_y.in_unit_interval()
-                || !top_left_x.add(full_x)?.in_unit_interval()
-                || !top_left_y.add(full_y)?.in_unit_interval()
-            {
-                return Err(ScoreFieldGap::GeometryExtentOutOfBounds);
-            }
             Ok(LoweredGeometry {
                 from: None,
                 to: None,
@@ -8658,16 +8647,8 @@ fn ensure_rotated_centered_extent(
     };
     let extent_x = physical_extent_x / f64::from(width_units);
     let extent_y = physical_extent_y / f64::from(height_units);
-    let center_x = x.to_f64()?;
-    let center_y = y.to_f64()?;
-    if !extent_x.is_finite()
-        || !extent_y.is_finite()
-        || !(0.0..=1.0).contains(&(center_x - extent_x))
-        || !(0.0..=1.0).contains(&(center_x + extent_x))
-        || !(0.0..=1.0).contains(&(center_y - extent_y))
-        || !(0.0..=1.0).contains(&(center_y + extent_y))
-    {
-        return Err(ScoreFieldGap::GeometryExtentOutOfBounds);
+    if !extent_x.is_finite() || !extent_y.is_finite() {
+        return Err(ScoreFieldGap::GeometryRepresentationLimit);
     }
     Ok(())
 }
@@ -8692,12 +8673,8 @@ fn lower_vertex_geometry(
     let check = |dx: f64, dy: f64| -> Result<(), ScoreFieldGap> {
         let px = (cx + dx * cosine - dy * sine) * short / f64::from(cw);
         let py = (cy + dx * sine + dy * cosine) * short / f64::from(ch);
-        if !px.is_finite()
-            || !py.is_finite()
-            || !(0.0..=1.0).contains(&px)
-            || !(0.0..=1.0).contains(&py)
-        {
-            return Err(ScoreFieldGap::GeometryExtentOutOfBounds);
+        if !px.is_finite() || !py.is_finite() {
+            return Err(ScoreFieldGap::GeometryRepresentationLimit);
         }
         Ok(())
     };
@@ -8846,12 +8823,8 @@ fn ensure_arc_extent(
         let delta_y = point_y - anchor_y;
         let rotated_x = anchor_x + delta_x * rotation.dcos() - delta_y * rotation.dsin();
         let rotated_y = anchor_y + delta_x * rotation.dsin() + delta_y * rotation.dcos();
-        if !rotated_x.is_finite()
-            || !rotated_y.is_finite()
-            || !(0.0..=f64::from(width_units)).contains(&rotated_x)
-            || !(0.0..=f64::from(height_units)).contains(&rotated_y)
-        {
-            return Err(ScoreFieldGap::GeometryExtentOutOfBounds);
+        if !rotated_x.is_finite() || !rotated_y.is_finite() {
+            return Err(ScoreFieldGap::GeometryRepresentationLimit);
         }
     }
     Ok(())
@@ -8875,13 +8848,10 @@ fn ensure_centered_extent(
 ) -> Result<(), ScoreFieldGap> {
     let x_extent = half_width.mul_ratio(i128::from(short_units), i128::from(width_units))?;
     let y_extent = half_height.mul_ratio(i128::from(short_units), i128::from(height_units))?;
-    if !x.sub(x_extent)?.in_unit_interval()
-        || !x.add(x_extent)?.in_unit_interval()
-        || !y.sub(y_extent)?.in_unit_interval()
-        || !y.add(y_extent)?.in_unit_interval()
-    {
-        return Err(ScoreFieldGap::GeometryExtentOutOfBounds);
-    }
+    x.sub(x_extent)?;
+    x.add(x_extent)?;
+    y.sub(y_extent)?;
+    y.add(y_extent)?;
     Ok(())
 }
 

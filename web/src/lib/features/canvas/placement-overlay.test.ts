@@ -7,7 +7,7 @@ test('show the core marks and a recorded mark without parsing number strings', (
 		(shape, index) =>
 			({
 				index,
-				quoted: true,
+				quoted: shape !== 'turn',
 				overlay: { shape, x: 0.125, y: 0.75 },
 				previous: index === 1 ? { shape, x: 0.5, y: 0.5 } : null
 			}) as Placement

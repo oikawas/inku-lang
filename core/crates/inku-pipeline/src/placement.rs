@@ -35,7 +35,15 @@ impl Input {
             .completion_ranges
             .as_ref()
             .and_then(|v| serde_json::from_value(v.clone()).ok());
-        PlacementRecord::resolve(doc, self.placement_record.as_ref(), old.as_ref())
+        let mut set = PlacementRecord::resolve(doc, self.placement_record.as_ref(), old.as_ref());
+        for p in inku_ddl::placement_record::turns(doc) {
+            set.phrases.push(p);
+            set.matches.push(inku_ddl::placement_record::Match {
+                index: None,
+                state: "unrecorded",
+            });
+        }
+        set
     }
 }
 
@@ -408,7 +416,49 @@ fn typed_targets(input: &Input, set: &PlacementRecord) -> Option<BTreeMap<usize,
     Some(goals)
 }
 
+// A rebuilt card can have several identical sentence templates. The
+// matched placement owns its own goal, even when its neighbors share words.
 fn targets(
+    input: &Input,
+    doc: &NormalizedDdlDocument,
+    set: &PlacementRecord,
+) -> Option<BTreeMap<usize, Target>> {
+    let mut goals = calculated_targets(input, doc, set).unwrap_or_default();
+    for (i, (p, m)) in set.phrases.iter().zip(&set.matches).enumerate() {
+        let Some(j) = m.index else { continue };
+        let r = &set.record["placements"][j];
+        let Some(law) = r["law"]
+            .as_str()
+            .filter(|s| matches!(*s, "C1" | "C2" | "C3" | "C4" | "C5" | "C6"))
+        else {
+            continue;
+        };
+        if p.kind == "angle"
+            || r["kind"] != p.kind
+            || !(m.state == "numbers_changed" || r["stage"] == "place")
+        {
+            continue;
+        }
+        let Ok(numbers) = serde_json::from_value::<Vec<String>>(r["goal"].clone()) else {
+            continue;
+        };
+        if numbers != p.numbers && p.moved(doc, &numbers).is_some() {
+            goals.insert(
+                i,
+                Target {
+                    law: law.to_owned(),
+                    thing: r["thing"]
+                        .as_u64()
+                        .or_else(|| r["layer"].as_u64())
+                        .unwrap_or_default(),
+                    numbers,
+                },
+            );
+        }
+    }
+    Some(goals)
+}
+fn calculated_targets(
     input: &Input,
     doc: &NormalizedDdlDocument,
     set: &PlacementRecord,
@@ -566,6 +616,7 @@ fn refit(input: &Input, doc: &NormalizedDdlDocument, mut set: PlacementRecord) -
             &moved[p.span.start_byte..moved.len() - (doc.source().len() - p.span.end_byte)],
         );
         let mut entry = json!({"by":"law","law":target.law,"thing":target.thing,"kind":p.kind,"words":p.words,"numbers":target.numbers,"sentence":p.sentence});
+        entry["goal"] = json!(target.numbers);
         let rows = set.record["placements"].as_array_mut()?;
         if let Some(j) = set.matches[i].index {
             if let Some(layer) = rows[j].get("layer") {
@@ -678,7 +729,7 @@ fn rewrite(input: Input) -> Option<Value> {
             if let Some(center) = pivot {
                 out["overlay"] = center.mark(&numbers)?;
             }
-            if set.matches[index].state == "unrecorded" {
+            if p.kind != "angle" && set.matches[index].state == "unrecorded" {
                 let mut preview = set.bind(index)?;
                 preview["placements"].as_array_mut()?.last_mut()?["by"] = json!("drag_origin");
                 out["placement_record"] = preview;
@@ -718,20 +769,33 @@ mod tests {
     #[test]
     fn identical_words_do_not_bind_a_position_to_an_angle() {
         let source = "「右」（横0.5、縦0.5）に、一辺0.1の「右」（回転45/2度）の赤い四角を1個置く。";
-        let bound = run(json!({"operation":"bind","source":source,"index":1}), true);
-        for (angle, state) in [("22.5", "placed"), ("30", "numbers_changed")] {
-            let result = run(
-                json!({"source":source.replace("45/2",angle),"placement_record":bound["placement_record"]}),
-                false,
-            );
-            let rows = &result["placements"];
-            assert_eq!(rows[0]["state"], "unrecorded");
-            assert_eq!(rows[1]["state"], state);
-            assert_eq!(rows[1]["kind"], "angle");
-            assert_eq!(rows[0]["overlay"]["shape"], "cross");
-        }
+        let result = run(json!({"source":source}), false);
+        assert_eq!(result["placements"].as_array().unwrap().len(), 1);
+        assert_eq!(result["placements"][0]["kind"], "point");
+        assert_eq!(result["pending"], 0);
     }
 
+    #[test]
+    fn three_card_copies_keep_independent_matches_and_goals() {
+        let source = ["0.2", "0.5", "0.8"]
+            .map(|x| format!("「川辺」（横{x}、縦0.5）に、赤い円を1個置く。"))
+            .join("\n");
+        let view = run(json!({"source":source}), false);
+        let rows=view["placements"].as_array().unwrap().iter().map(|p|json!({"words":"川辺","kind":"point","numbers":p["numbers"],"goal":p["numbers"],"by":"law","law":"C4","thing":1,"sentence":"￼に、赤い円を1個置く。"})).collect::<Vec<_>>();
+        let record = json!({"schema":inku_ddl::placement_record::SCHEMA,"placements":rows});
+        let edit = source.replace("川辺」（横0.5", "岸」（横0.5");
+        let view = run(json!({"source":edit,"placement_record":record}), false);
+        assert_eq!(view["placements"][1]["state"], "words_changed");
+        for i in [0, 2] {
+            assert_eq!(view["placements"][i]["flags"], json!(["law_fitted"]));
+        }
+        let changed = source.replace("横0.5", "横0.6");
+        let result = run(
+            json!({"source":changed,"placement_record":record,"operation":"refit","index":1}),
+            true,
+        );
+        assert_eq!(result["source"], source);
+    }
     #[test]
     fn five_states_and_empty_flags() {
         let source = "「月」（横0、縦1）に、赤い円を1個置く。";
@@ -900,8 +964,8 @@ mod tests {
         }
     }
     #[test]
-    fn turn_handle_tracks_only_the_angle_and_retains_the_original() {
-        let src = "「中央」（横1/2、縦0.5）に、一辺0.1の「右」（回転0度）の赤い四角を1個置く。";
+    fn turn_handle_tracks_only_the_angle_without_creating_a_record() {
+        let src = "「中央」（横1/2、縦0.5）に、一辺0.1の回転0度の赤い四角を1個置く。";
         let view = run(json!({"source":src}), false);
         let rows = &view["placements"];
         assert_eq!(rows[0]["overlay"]["shape"], "cross");
@@ -914,8 +978,8 @@ mod tests {
         assert_eq!(moved["source"], src.replace("回転0", "回転270"));
         let changed = run(moved.clone(), false);
         let p = &changed["placements"][1];
-        assert_eq!(p["state"], "numbers_changed");
-        assert_eq!(p["previous"], rows[1]["overlay"]);
+        assert!(p["previous"].is_null());
+        assert!(moved.get("placement_record").is_none());
         assert_eq!(p["overlay"], moved["overlay"]);
         let wide = Pivot {
             x: 0.5,
@@ -930,41 +994,47 @@ mod tests {
     }
 
     #[test]
-    fn fractional_pixel_drag_keeps_a_six_place_angle_visible_and_bindable() {
-        let source = "「中央」（横0.5、縦0.5）に、一辺0.1の「右」（回転0度）の赤い四角を1個置く。";
+    fn fractional_pixel_drag_keeps_a_six_place_angle_visible() {
+        let source = "「中央」（横0.5、縦0.5）に、一辺0.1の回転0度の赤い四角を1個置く。";
         let moved = run(
             json!({"source":source,"operation":"move","index":1,"drag":[1104.8599853515625,437,1019,522.8600158691406,954,954]}),
             true,
         );
         let view = run(moved.clone(), false);
         assert_eq!(view["placements"][1]["overlay"]["shape"], "turn");
-        let bound = run(
-            json!({"source":moved["source"],"operation":"bind","index":1}),
-            true,
-        );
-        let view = run(
-            json!({"source":moved["source"],"placement_record":bound["placement_record"]}),
-            false,
-        );
-        assert_eq!(view["placements"][1]["state"], "placed");
+        assert!(moved.get("placement_record").is_none());
     }
 
     #[test]
     fn no_turn_handle_without_a_single_fixed_center() {
         for source in [
-            "一辺0.1の「右」（回転30度）の赤い四角を1個置く。",
-            "「空」（横0〜1、縦0〜1）に、一辺0.1の「右」（回転30度）の赤い四角を2個散らす。",
-            "「空」（横0〜1、縦0〜1）に、一辺0.1の「右」（回転30度）の赤い四角を1個置く。",
+            "一辺0.1の回転30度の赤い四角を1個置く。",
+            "「空」（横0〜1、縦0〜1）に、一辺0.1の回転30度の赤い四角を2個散らす。",
+            "「空」（横0〜1、縦0〜1）に、一辺0.1の回転30度の赤い四角を1個置く。",
             "画面の横0.5、縦0.5の位置に、一辺0.1の「右」（）の赤い四角を1個置く。",
-            "画面の横0.5、縦0.5の位置に、一辺0.1の「右」（回転30度）の赤い四角を2個並べる。",
+            "画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を2個並べる。",
         ] {
             let view = run(json!({"source":source}), false);
-            let p = view["placements"].as_array().unwrap().last().unwrap();
-            assert_eq!(p["kind"], "angle");
-            assert_eq!(p["overlay"], Value::Null, "{source}");
+            assert!(
+                !view["placements"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|p| p["overlay"]["shape"] == "turn")
+            );
         }
     }
-
+    #[test]
+    fn degree_handle_needs_no_quoted_location() {
+        let s = "Place one red square side length 0.1 rotated 1 degree at horizontal 0.5, vertical 0.5.";
+        let view = run(json!({"source":s}), false);
+        assert_eq!(view["placements"][0]["overlay"]["shape"], "turn");
+        let moved = run(
+            json!({"source":s,"index":0,"operation":"move","numbers":["30"]}),
+            true,
+        );
+        assert_eq!(moved["source"], s.replace("1 degree", "30 degrees"));
+    }
     #[test]
     fn moving_a_loop_preserves_its_closure() {
         let src = "「池」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.3まで）に、白い点を8つ並べる。";

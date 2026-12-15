@@ -222,7 +222,6 @@ fn message(
         let mut bare = layer.clone();
         bare.attributes.remove(&WorkPlanSlot::Position);
         let fixed = bare.place.take().is_some_and(|p| !p.numbers.is_empty());
-        bare.orientation = None;
         let one = WorkPlan {
             layers: vec![bare],
             ..WorkPlan::default()

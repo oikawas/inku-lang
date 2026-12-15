@@ -55,7 +55,7 @@ fn surface_intensity_stays_one_recipe_at_maximum_repetition() {
 }
 
 #[test]
-fn exact_decimal_generated_repetition_plan_keeps_must_fit_anchor_and_dimensions() {
+fn exact_decimal_generated_repetition_plan_keeps_declared_anchor_and_dimensions() {
     let definition = MacroDefinition::from_json(&json!({"schema":"inku.macro-definition.v1","namespace":"Exact","heading":"Row","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":null,"fields":{
         "shape":{"expr":"semantic_ref","category":"shape","id":"ellipse"},"movement":{"expr":"semantic_ref","category":"movement","id":"tile"},"color":{"expr":"semantic_ref","category":"color","id":"red"},"count":{"expr":"integer","value":3},"width":{"expr":"exact_decimal","value":"0.3"},"height":{"expr":"exact_decimal","value":"0.2"},"position_x":{"expr":"exact_decimal","value":"0.4"},"position_y":{"expr":"exact_decimal","value":"0.5"}
     }}]}).to_string()).unwrap();
@@ -76,7 +76,7 @@ fn exact_decimal_generated_repetition_plan_keeps_must_fit_anchor_and_dimensions(
     assert_eq!(actual.count(), expected.count());
     assert_eq!(actual.dimensions(), expected.dimensions());
     assert_eq!(actual.recipe(), expected.recipe());
-    assert!(actual.requires_numeric_must_fit());
+    assert!(!actual.requires_numeric_must_fit());
     assert!(matches!(actual.anchor(), ObjectAnchor::GeneratedNumeric(_)));
     assert_eq!(actual.generated_geometries().len(), 1);
 }
@@ -771,7 +771,7 @@ fn layouts_keep_physical_axes_numeric_centroid_and_named_domain() {
             ratio(centroid[0], 11, 24);
             ratio(centroid[1], 11, 24);
         }
-        assert!(object.requires_numeric_must_fit());
+        assert!(!object.requires_numeric_must_fit());
         let line = stage(
             "line-up four red circle at left-edge.",
             ResolvedInstructionLanguage::En,

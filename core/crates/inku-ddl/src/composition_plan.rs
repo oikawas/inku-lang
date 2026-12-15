@@ -550,10 +550,7 @@ impl ObjectPlacementPlan {
         self.relation.as_ref()
     }
     pub fn requires_numeric_must_fit(&self) -> bool {
-        matches!(
-            self.anchor,
-            ObjectAnchor::Numeric(_) | ObjectAnchor::GeneratedNumeric(_)
-        )
+        false
     }
 }
 

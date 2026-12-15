@@ -1519,8 +1519,13 @@ impl Execution<'_> {
                 Point::new(anchor.x + delta.x, anchor.y + delta.y),
                 canvas,
             );
-            instruction =
-                crate::planning::move_anchor_to_on_canvas(&instruction, moved, false, canvas);
+            instruction = crate::planning::move_copy(
+                &instruction,
+                moved,
+                false,
+                canvas,
+                relation.position_authority != Some(ConnectedPositionAuthority::NumericFixed),
+            );
         } else {
             let translation = AffineTransform::translation(delta);
             for &member in &run {

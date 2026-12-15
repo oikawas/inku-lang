@@ -13,9 +13,8 @@ use crate::performance::{
 };
 use crate::planning::{
     endpoint_geometry, ensure_line_coordinates, instruction_anchor_on_canvas,
-    performed_arc_sagitta, performed_instruction_bounds_on_canvas, resolve_at_region,
-    resolve_relation_on_canvas, touching_candidate_with_transform,
-    translate_endpoint_instruction_on_canvas,
+    performed_arc_sagitta, resolve_at_region, resolve_relation_on_canvas,
+    touching_candidate_with_transform, translate_endpoint_instruction_on_canvas,
 };
 
 #[path = "anchor_execution.rs"]
@@ -82,17 +81,6 @@ fn checked_touching_candidate(
         if (anchor.x - candidate_anchor.x).dhypot(anchor.y - candidate_anchor.y) > GEOMETRY_EPSILON
         {
             return Err(ScoreExecutionReason::NumericTouchingPositionConflict);
-        }
-        let bounds = performed_instruction_bounds_on_canvas(&candidate, None, 0, canvas)
-            .ok_or(ScoreExecutionReason::UnsupportedTouchingPrimitive)?;
-        let extent =
-            crate::geometry::point_to_short_side_units(crate::types::Point::new(1.0, 1.0), canvas);
-        if bounds.min.x < -GEOMETRY_EPSILON
-            || bounds.min.y < -GEOMETRY_EPSILON
-            || bounds.max.x > extent.x + GEOMETRY_EPSILON
-            || bounds.max.y > extent.y + GEOMETRY_EPSILON
-        {
-            return Err(ScoreExecutionReason::NumericTouchingBoundsConflict);
         }
     }
     Ok(candidate)
@@ -294,18 +282,6 @@ fn clamp_short_side_point(
     crate::types::Point::new(point.x.clamp(0.0, extent.x), point.y.clamp(0.0, extent.y))
 }
 
-fn fits_canvas_bounds(instruction: &Instruction, canvas: Option<crate::types::CanvasSize>) -> bool {
-    let Some(bounds) = performed_instruction_bounds_on_canvas(instruction, None, 0, canvas) else {
-        return false;
-    };
-    let extent =
-        crate::geometry::point_to_short_side_units(crate::types::Point::new(1.0, 1.0), canvas);
-    bounds.min.x >= -GEOMETRY_EPSILON
-        && bounds.min.y >= -GEOMETRY_EPSILON
-        && bounds.max.x <= extent.x + GEOMETRY_EPSILON
-        && bounds.max.y <= extent.y + GEOMETRY_EPSILON
-}
-
 fn typed_along_target(
     prior_start: crate::types::Point,
     prior_end: crate::types::Point,
@@ -391,11 +367,6 @@ fn checked_along_candidate(
         )
         .ok_or(ScoreExecutionReason::UnsupportedAlongPrimitive)?
     };
-    if authority == ConnectedPositionAuthority::NumericFixed
-        && !fits_canvas_bounds(&candidate, canvas)
-    {
-        return Err(ScoreExecutionReason::NumericAlongPositionConflict);
-    }
     Ok(candidate)
 }
 
@@ -427,9 +398,7 @@ fn checked_cutting_candidate(
                 return Err(ScoreExecutionReason::CuttingDirectionConflict);
             }
             let candidate = without_performed_relation(instruction);
-            return fits_canvas_bounds(&candidate, canvas)
-                .then_some(candidate)
-                .ok_or(ScoreExecutionReason::NumericCuttingPositionConflict);
+            return Ok(candidate);
         }
         let target = closest_interior_point_on_segment(center, prior_start, prior_end);
         let direction = crate::types::Point::new(target.x - center.x, target.y - center.y);
@@ -443,9 +412,6 @@ fn checked_cutting_candidate(
         };
         let candidate = line_with_center_and_direction(instruction, center, direction, canvas)
             .ok_or(ScoreExecutionReason::UnsupportedCuttingPrimitive)?;
-        if !fits_canvas_bounds(&candidate, canvas) {
-            return Err(ScoreExecutionReason::NumericCuttingPositionConflict);
-        }
         return candidate_properly_cuts(&candidate, prior_start, prior_end, canvas)
             .then_some(candidate)
             .ok_or(ScoreExecutionReason::CuttingDirectionConflict);

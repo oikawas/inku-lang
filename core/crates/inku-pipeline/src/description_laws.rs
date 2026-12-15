@@ -499,6 +499,15 @@ pub(crate) fn sentence_box(numbers: &Numbers, units: [f64; 2]) -> [f64; 4] {
     }
 }
 
+// Only the declared point must stay on paper. Other operations still measure the mark.
+fn movement_bounds(n: &Numbers, units: [f64; 2]) -> [f64; 4] {
+    if n.kind == PlaceKind::Point {
+        [n.values[0], n.values[1], n.values[0], n.values[1]]
+    } else {
+        sentence_box(n, units)
+    }
+}
+
 pub(crate) fn union(boxes: impl IntoIterator<Item = [f64; 4]>) -> Option<[f64; 4]> {
     boxes.into_iter().reduce(|a, b| {
         [
@@ -812,7 +821,7 @@ impl ThingDocument {
             ) else {
                 return false;
             };
-            if !inside(sentence_box(&numbers, self.units)) {
+            if !inside(movement_bounds(&numbers, self.units)) {
                 return false;
             }
             read.push((index, line, numbers));
@@ -973,7 +982,11 @@ impl Measurer<'_> {
 /// Move a whole thing, stopping at the canvas's edge.
 fn translate_thing(doc: &mut ThingDocument, thing: u64, dx: f64, dy: f64) -> Fit {
     let members = doc.members(thing);
-    let Some(b) = doc.box_of(&members) else {
+    let Some(b) = union(
+        members
+            .iter()
+            .map(|&i| movement_bounds(doc.numbers(i), doc.units)),
+    ) else {
         return Fit::Refused;
     };
     let kept = (dx.max(-b[0]).min(1.0 - b[2]), dy.max(-b[1]).min(1.0 - b[3]));
@@ -2066,26 +2079,17 @@ pub(crate) fn build_cards_with_locks(
             .filter(|item| things.contains(&item.thing))
             .cloned()
             .collect();
-        let protected = motif.iter().any(|item| {
-            inku_ddl::numeric_range::placement_phrase::phrases(&item.text, language)
-                .next()
-                .is_some()
-        });
-        match if protected {
-            Err("placement_phrase".to_owned())
-        } else {
-            build_card(
-                &sentences,
-                head,
-                law,
-                value,
-                ground,
-                language,
-                definitions,
-                locks,
-                compile,
-            )
-        } {
+        match build_card(
+            &sentences,
+            head,
+            law,
+            value,
+            ground,
+            language,
+            definitions,
+            locks,
+            compile,
+        ) {
             Ok(built) => {
                 sentences = built;
                 records.push(CardRecord {
@@ -2179,18 +2183,54 @@ fn build_card(
         if !print.changed.contains(composed_layer) {
             continue;
         }
+        let original = sentence_of[*composed_layer]
+            .and_then(|i| sentences.get(i))
+            .ok_or("missing_source")?;
+        let mut layer = print.plan.layers[at].clone();
+        let mut numeric = print.numeric[at].clone();
+        if let Some(p) =
+            inku_ddl::numeric_range::placement_phrase::phrases(&original.text, language)
+                .find(|p| !p.angle)
+            && let Some(place) = numeric.as_mut().and_then(|n| n.place.take())
+        {
+            let doc = NormalizedDdlDocument::new(
+                original.text.clone(),
+                language,
+                locks.ok_or("unreadable")?.to_vec(),
+            )
+            .ok()
+            .ok_or("unreadable")?;
+            let written = inku_ddl::placement_record::written(&doc);
+            let previous = written
+                .iter()
+                .find(|q| q.span == p.span)
+                .ok_or("missing_place")?;
+            let mut phrase = inku_ddl::work_plan_phrase::PlanPhrase {
+                kind: previous.kind.into(),
+                numbers: previous
+                    .number_spans
+                    .iter()
+                    .map(|span| original.text[span.start_byte..span.end_byte].to_owned())
+                    .collect(),
+                words: previous.words.clone(),
+                law: true,
+                ..Default::default()
+            };
+            crate::machine::plan_places::write_position(&mut phrase, place);
+            layer.place = Some(phrase);
+        }
         let text = print_work_plan_with_numbers(
             &WorkPlan {
                 ground: None,
                 background: None,
                 plugins: Vec::new(),
-                layers: vec![print.plan.layers[at].clone()],
+                layers: vec![layer],
             },
             language,
             &plugins,
             &[print.ranges[at].clone()],
             &[None],
-            &[print.numeric[at].clone()],
+            &[numeric],
         );
         printed.entry(*composed_layer).or_default().push(text);
     }

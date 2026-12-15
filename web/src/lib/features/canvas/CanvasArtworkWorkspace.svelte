@@ -489,7 +489,7 @@
 				{/if}
 </div>
 			<div class="zoom-controls">
-				{#if placements && placements.rows.some(p=>p.quoted)}
+				{#if placements && placements.rows.some(p=>p.quoted || p.overlay?.shape === 'turn')}
 					<button class="placement-toggle" style="width:auto;padding:0 6px" aria-pressed={placements.show} onclick={()=>{if(placements) placements.show=!placements.show;}}>{t().placementShow}</button>
 				{/if}
 				<Tooltip text={t().tooltipCanvasZoomOut}>

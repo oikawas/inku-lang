@@ -254,3 +254,4 @@ grep -rhE -o "getLang\(\) === 'ja' \? '[^']*'" web/src | LC_ALL=C sort | md5
 | まだ置いていない | not placed yet | 札 | — |
 | 参照先が動いた | reference moved | 札 | — |
 | 法則が合わせた | fitted by a law | 札 | — |
+| LLM を呼びます | Uses an LLM | 描く前の知らせ | 件数は対象の句の数 |

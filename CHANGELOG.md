@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The canvas clips overflow at numeric points and after resolving relations. Cards apply to layers with placement words. Each resulting sentence keeps the original words with its own numbers and law flag. Editing words repositions only that sentence. Before drawing, show “Uses an LLM” and the count when placement needs the model.
+
 - On Android, changing the layout stops before drawing and explains why when a placement phrase lacks its record or no placement can move. Older works still redraw with a new seed if the layout stays the same. Dimension and coordinate diagnostics are available in Japanese and English.
 
 - On macOS and iOS, you can draw from instructions and use Another composition without selecting a model when no completion is needed. If completion requires a connection, the affected option explains why. If completion is unavailable when drawing from instructions, the app shows the work saved without the parts that need completion and explains how to draw again. The provenance panel shows the canvas name and the same Sketch from life note as the Web app. It omits the note for fine and coarse records.

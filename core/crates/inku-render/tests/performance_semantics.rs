@@ -177,13 +177,11 @@ fn checked_touching_preserves_numeric_final_bounds_and_never_drops_partial_metad
     };
     let own_bounds = inku_render::planning::instruction_bounds(&input.instructions[1]).unwrap();
     assert!(own_bounds.min.y >= 0.0);
-    let stopped = resolve_checked_performance(request(&input), ScoreErrorPolicy::Stop)
-        .unwrap()
-        .execution
-        .unwrap();
-    assert_eq!(
-        stopped.diagnostics[0].reason,
-        ScoreExecutionReason::NumericTouchingBoundsConflict
+    assert!(
+        resolve_checked_performance(request(&input), ScoreErrorPolicy::Stop)
+            .unwrap()
+            .execution
+            .is_none()
     );
     let continued =
         resolve_checked_performance(request(&input), ScoreErrorPolicy::OmitAndContinue).unwrap();
@@ -355,13 +353,7 @@ fn typed_along_derives_only_an_omitted_line_direction_and_preserves_fixed_positi
             < 1.0e-9
     );
 
-    let fixed_outside = score(
-        r#"{"instructions":[
-        {"primitive":"line","from":[0.1,0.1],"to":[0.9,0.1]},
-        {"primitive":"line","from":[0.01,0.02],"to":[0.01,0.18],
-         "relation":{"type":"along","target_instruction_index":0,"position_authority":"numeric_fixed"}}
-        ]}"#,
-    );
+    let fixed_outside = score(include_str!("data/render-engine-110-along.json"));
     let fixed_outside = resolve_checked_performance(
         PerformanceRequest {
             score: &fixed_outside,
@@ -371,13 +363,12 @@ fn typed_along_derives_only_an_omitted_line_direction_and_preserves_fixed_positi
         },
         ScoreErrorPolicy::Stop,
     )
-    .expect("relation failure preserves geometry")
-    .execution
-    .expect("relation diagnostic");
-    assert_eq!(
-        fixed_outside.diagnostics[0].reason,
-        ScoreExecutionReason::NumericAlongPositionConflict
-    );
+    .unwrap();
+    assert!(fixed_outside.execution.is_none());
+    assert_eq!(fixed_outside.original_instruction_indices(), [0, 1]);
+    let (a, b, _, _) = endpoint_geometry(&fixed_outside.score.instructions[1], None).unwrap();
+    assert!((a.x.min(b.x) + 0.07).abs() < 1e-9);
+    assert!((a.x.max(b.x) - 0.09).abs() < 1e-9);
 }
 
 #[test]

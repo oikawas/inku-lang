@@ -421,25 +421,10 @@ fn crescent_numeric_bounds_and_non_size_errors_keep_their_authority() {
                 ScoreLoweringContext::resolve("wide", Color::White).unwrap(),
                 policy,
             );
-            assert_eq!(
-                lowered.score().is_some(),
-                fits,
-                "{source}: {:?}",
-                lowered.diagnostics()
-            );
-            if fits {
-                let instruction = &lowered.score().unwrap().instructions[0];
-                assert_eq!(instruction.center, Some(Point::new(0.5, 0.5)));
-                assert!(instruction.filled && instruction.arc_form.is_some());
-            } else {
-                assert!(
-                    lowered
-                        .diagnostics()
-                        .iter()
-                        .all(|diagnostic| diagnostic.disposition
-                            != ScoreDiagnosticDisposition::Recovered)
-                );
-            }
+            let instruction = &lowered.score().expect("clipped crescent").instructions[0];
+            let center = if fits { 0.5 } else { 0.01 };
+            assert_eq!(instruction.center, Some(Point::new(center, center)));
+            assert!(instruction.filled && instruction.arc_form.is_some());
         }
     }
     for modifier in ["tall", "regular", "empty", "hatch"] {
@@ -781,7 +766,11 @@ fn shared_shape_numeric_anchors_and_conflicts_are_never_repaired() {
                 context,
                 policy,
             );
-            assert!(result.score().is_none(), "{source}: {policy:?}");
+            if body.contains(" at ") {
+                assert!(result.score().is_some(), "{source}");
+                continue;
+            }
+            assert!(result.score().is_none(), "{source}");
             assert!(
                 !result.upstream_diagnostics().is_empty()
                     || !result.downstream_diagnostics().is_empty()
@@ -2183,8 +2172,8 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
     );
     assert!(
         lower_verified_stage15_score(unrotated.verified_effective_view(), context)
-            .gaps()
-            .contains(&ScoreFieldGap::GeometryExtentOutOfBounds)
+            .score()
+            .is_some()
     );
     let vertical = lower_verified_stage15_score(vertical.verified_effective_view(), context);
     assert_eq!(vertical.outcome(), ScoreLoweringOutcome::Complete);
@@ -2227,32 +2216,22 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
         ),
         ResolvedInstructionLanguage::En,
     );
-    // Both policies omit only the out-of-bounds cloud and keep the circle.
+    // Both policies keep both instructions.
     let stop = lower_verified_stage15_score_with_policy(
         cloud.verified_effective_view(),
         context,
         ScoreErrorPolicy::Stop,
     );
-    assert_eq!(stop.outcome(), ScoreLoweringOutcome::CompleteWithOmissions);
-    assert_eq!(stop.score().unwrap().instructions.len(), 1);
+    assert_eq!(stop.outcome(), ScoreLoweringOutcome::Complete);
+    assert_eq!(stop.score().unwrap().instructions.len(), 2);
     let continued = lower_verified_stage15_score_with_policy(
         cloud.verified_effective_view(),
         context,
         ScoreErrorPolicy::OmitAndContinue,
     );
     assert_eq!(
-        continued.outcome(),
-        ScoreLoweringOutcome::CompleteWithOmissions
-    );
-    assert_eq!(continued.score().unwrap().instructions.len(), 1);
-    assert_eq!(
-        continued.score().unwrap().instructions[0].primitive,
-        Primitive::Circle
-    );
-    assert!(
-        continued
-            .gaps()
-            .contains(&ScoreFieldGap::GeometryExtentOutOfBounds)
+        continued.score().unwrap().instructions,
+        stop.score().unwrap().instructions
     );
 
     let named = stage15(
@@ -2267,7 +2246,7 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
 }
 
 #[test]
-fn square_angle_is_delivered_in_both_modes_and_numeric_rotation_must_fit() {
+fn square_angle_is_delivered_in_both_modes_and_numeric_rotation_can_cross_the_edge() {
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
     let result = stage15(
         concat!(
@@ -2300,21 +2279,15 @@ fn square_angle_is_delivered_in_both_modes_and_numeric_rotation_must_fit() {
         context,
         ScoreErrorPolicy::Stop,
     );
-    assert_eq!(stopped.score().unwrap().instructions.len(), 1);
-    assert!(
-        stopped
-            .gaps()
-            .contains(&ScoreFieldGap::GeometryExtentOutOfBounds)
-    );
+    assert_eq!(stopped.score().unwrap().instructions.len(), 2);
     let continued = lower_verified_stage15_score_with_policy(
         out_of_bounds.verified_effective_view(),
         context,
         ScoreErrorPolicy::OmitAndContinue,
     );
-    assert_eq!(continued.score().unwrap().instructions.len(), 1);
     assert_eq!(
-        continued.score().unwrap().instructions[0].primitive,
-        Primitive::Circle
+        continued.score().unwrap().instructions,
+        stopped.score().unwrap().instructions
     );
 
     let plain = stage15(
@@ -3097,11 +3070,6 @@ fn eligibility_rejects_partial_repeated_and_invalid_geometry_without_partial_sco
             "place one red pen solid empty circle with radius 0.0 at horizontal 0.5, vertical 0.5.",
             Primitive::Circle,
             ScoreFieldGap::NonPositiveDimension,
-        ),
-        (
-            "place one red pen solid empty circle with radius 0.2 at horizontal 0.1, vertical 0.5.",
-            Primitive::Circle,
-            ScoreFieldGap::GeometryExtentOutOfBounds,
         ),
     ] {
         let result = stage15(source, ResolvedInstructionLanguage::En);

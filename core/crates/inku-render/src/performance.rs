@@ -6,9 +6,8 @@ use crate::arrangement::{ArrangementRequest, expand_arrangement};
 use crate::effects::MarkEffects;
 use crate::geometry::{point_from_short_side_units, point_to_short_side_units};
 use crate::planning::{
-    PlanningWarning, ensure_line_coordinates, instruction_anchor_on_canvas,
-    move_anchor_to_on_canvas, resolve_at_region, resolve_relation_on_canvas,
-    scale_instruction_on_canvas,
+    PlanningWarning, ensure_line_coordinates, instruction_anchor_on_canvas, move_copy,
+    resolve_at_region, resolve_relation_on_canvas, scale_instruction_on_canvas,
 };
 use crate::types::{CanvasSize, Color, Instruction, Layout, Point, Score, Seed};
 
@@ -202,7 +201,7 @@ fn composite_member_copy(
     );
     let target_anchor =
         point_to_short_side_units(instruction_anchor_on_canvas(target_head, canvas), canvas);
-    let mut moved = move_anchor_to_on_canvas(
+    let mut moved = move_copy(
         &scaled,
         point_from_short_side_units(
             Point::new(target_anchor.x + rotated.x, target_anchor.y + rotated.y),
@@ -210,6 +209,7 @@ fn composite_member_copy(
         ),
         true,
         canvas,
+        member.at.is_some(),
     );
     moved.arrangement = None;
     if rotation_delta != 0.0 {

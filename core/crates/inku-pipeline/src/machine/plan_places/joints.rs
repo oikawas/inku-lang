@@ -144,7 +144,7 @@ pub(in crate::machine) fn attach(
     composed.joints = printed.joints;
 }
 
-pub(super) fn write_position(p: &mut PlanPhrase, place: NumericPlace) {
+pub(crate) fn write_position(p: &mut PlanPhrase, place: NumericPlace) {
     let (kind, nums) = match place {
         NumericPlace::Point { at } => ("point", at.to_vec()),
         NumericPlace::Range {
@@ -152,8 +152,23 @@ pub(super) fn write_position(p: &mut PlanPhrase, place: NumericPlace) {
         } => ("range", vec![a, c, b, d]),
         NumericPlace::Segment { from, to } => ("segment", [from, to].concat()),
     };
+    let numbers = nums
+        .into_iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let text = number_text(v);
+            if p.kind == kind
+                && let Some(old) = p.numbers.get(i)
+                && let Some(f) = inku_ddl::placement_record::recorded_number(kind, old)
+                && number_text(f.numerator() as f64 / f.denominator() as f64) == text
+            {
+                return old.clone();
+            }
+            text
+        })
+        .collect();
     p.kind = kind.into();
-    p.numbers = nums.into_iter().map(number_text).collect();
+    p.numbers = numbers;
 }
 
 pub(in crate::machine) fn rejoin(state: &PipelineSnapshot, print: &mut laws::LawsPrint) {
@@ -165,20 +180,20 @@ pub(in crate::machine) fn rejoin(state: &PipelineSnapshot, print: &mut laws::Law
         if let Some(place) = n.place
             && let Some(p) = &mut l.place
         {
+            let previous = p.clone();
+            write_position(p, place);
+            if l.card.is_none() && previous == *p {
+                n.place = None;
+                continue;
+            }
             p.partner = None;
             p.joint = None;
             if p.core_name || p.words.is_empty() {
                 l.place = None
             } else {
-                write_position(p, place);
                 p.law = true;
                 n.place = None;
             }
-        }
-        if let (Some(p), Some(t)) = (&mut l.orientation, n.turn) {
-            p.numbers = vec![number_text(t)];
-            p.law = true;
-            n.turn = None
         }
     }
     for i in 0..plan.plan.layers.len() {

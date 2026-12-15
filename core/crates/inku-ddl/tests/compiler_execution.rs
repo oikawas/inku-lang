@@ -21,7 +21,7 @@ const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
 
 #[test]
 fn resource_geometry_omission_preserves_later_drawing_and_original_owner() {
-    let invalid = "place one red rectangle width 1 height 1.2 at horizontal 0.5 vertical 0.5.";
+    let invalid = "place one red rectangle width 1 height 1.2 at horizontal 1.1 vertical 0.5.";
     let valid = "place one green circle radius 0.05 at center.";
     let budget = inku_score::ResourceBudget {
         maximum: inku_score::ResourceDemand {
@@ -64,7 +64,7 @@ fn resource_geometry_omission_preserves_later_drawing_and_original_owner() {
             assert_eq!(result.downstream_diagnostics().len(), 1);
             assert_eq!(
                 result.downstream_diagnostics()[0].reason,
-                ScoreFieldGap::GeometryExtentOutOfBounds
+                ScoreFieldGap::PositionOutOfRange
             );
             if later.is_empty() {
                 assert_eq!(result.outcome(), ScoreLoweringOutcome::Stopped);

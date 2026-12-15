@@ -1521,7 +1521,7 @@ const WRITING_JA: &str = r#"あなたは inku の描き手である。作者の�
 13. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
 14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高。
 15. 位置・範囲・二点・寸法・回転の数は、小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。個数（「1個」「3本」「18本」）は、小数点の無い整数で書く。
-16. 数の位置に置いた形は、回転した後の形全体が画面の内側に収まるようにする。回転していない形なら、横は X × canvas.width − 幅 ÷ 2 ≥ 0.0 と X × canvas.width + 幅 ÷ 2 ≤ canvas.width、縦は Y × canvas.height − 高さ ÷ 2 ≥ 0.0 と Y × canvas.height + 高さ ÷ 2 ≤ canvas.height を満たす（円は幅と高さを直径とする）。はみ出した形は描かれない。
+16. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
 
 # 描き方
@@ -1555,7 +1555,7 @@ const WRITING_UNREAD_JA: &str = r#"あなたは inku の描き手である。作
 13. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。
 14. 寸法（半径・直径・幅・高さ・長さ・弦長・矢高）は、画面の短辺を 1.0 とする単位で書く。本文の canvas の width と height が、画面の横と縦をこの単位で表した長さである。寸法の語は形で決まる。円・点は直径か半径、楕円・四角・三角・雲形は幅と高さ、線・自由線は長さか二点、弧は弦長と矢高。
 15. 位置・範囲・二点・寸法・回転の数は、小数点の付いた小数で書く（0.0、0.5、1.0）。小数は 6 桁まで。個数（「1個」「3本」「18本」）は、小数点の無い整数で書く。
-16. 数の位置に置いた形は、回転した後の形全体が画面の内側に収まるようにする。回転していない形なら、横は X × canvas.width − 幅 ÷ 2 ≥ 0.0 と X × canvas.width + 幅 ÷ 2 ≤ canvas.width、縦は Y × canvas.height − 高さ ÷ 2 ≥ 0.0 と Y × canvas.height + 高さ ÷ 2 ≤ canvas.height を満たす（円は幅と高さを直径とする）。はみ出した形は描かれない。
+16. 数の位置は横も縦も0以上1以下で書く。形が画面からはみ出すと、画面の外の部分は切れる。
 17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。
 
 # 描き方
@@ -1589,7 +1589,7 @@ const WRITING_EN: &str = r#"You are inku's drawer. You receive the author's desc
 13. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
 14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles and points take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta.
 15. Write positions, ranges, two points, sizes, and rotations as decimals with a point (0.0, 0.5, 1.0), at most six decimal places. Write counts ("one", "three", "18") as words or whole numbers without a point.
-16. A shape placed at a numeric position must lie wholly inside the canvas after its rotation. For an unrotated shape, horizontally X × canvas.width − width ÷ 2 ≥ 0.0 and X × canvas.width + width ÷ 2 ≤ canvas.width, and vertically Y × canvas.height − height ÷ 2 ≥ 0.0 and Y × canvas.height + height ÷ 2 ≤ canvas.height (a circle's width and height are its diameter). A shape that extends outside is not drawn.
+16. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 17. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
 
 # How to draw
@@ -1623,7 +1623,7 @@ const WRITING_UNREAD_EN: &str = r#"You are inku's drawer. You receive the author
 13. Write a position as "at horizontal X, vertical Y". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is "in the range horizontal a to b, vertical c to d", and two points are "from horizontal X1, vertical Y1 to horizontal X2, vertical Y2". Two points are only the ends of one line or free line, or of a line-up.
 14. Write sizes (radius, diameter, width, height, length, chord, sagitta) in units of the canvas's short side, which is 1.0. The message's canvas width and height give the canvas's two sides in that unit. The size words depend on the shape: circles and points take a diameter or radius; ellipses, squares, triangles, and cloudforms take a width and a height; lines and free lines take a length or two points; arcs take a chord and a sagitta.
 15. Write positions, ranges, two points, sizes, and rotations as decimals with a point (0.0, 0.5, 1.0), at most six decimal places. Write counts ("one", "three", "18") as words or whole numbers without a point.
-16. A shape placed at a numeric position must lie wholly inside the canvas after its rotation. For an unrotated shape, horizontally X × canvas.width − width ÷ 2 ≥ 0.0 and X × canvas.width + width ÷ 2 ≤ canvas.width, and vertically Y × canvas.height − height ÷ 2 ≥ 0.0 and Y × canvas.height + height ÷ 2 ≤ canvas.height (a circle's width and height are its diameter). A shape that extends outside is not drawn.
+16. Keep each coordinate between 0 and 1 inclusive. The canvas clips any part of a shape that extends beyond its edges.
 17. Write a rotation as "rotated N degrees" after the size: clockwise on the screen, at least 0 and below 360.
 
 # How to draw
@@ -2127,99 +2127,99 @@ mod tests {
     const MAIN_DIGESTS: [(&str, &str); 24] = [
         (
             "plain/Ja/read=true/write",
-            "9e0c14f9780d370800affee6af0971866eed3c0d3eda955a6adcfd027bd51de1",
+            "2c04c4f897045c648e96f7bf6740aa49559a6d3960736519be1078551545c66d",
         ),
         (
             "plain/Ja/read=true/review",
-            "78a9e4c8f1c4c71ee9b20c0065c7097dcc7172bb2325c6441c209d5085c23352",
+            "28dcd4a672b2e3725061751bb2725aa53b55a2c9120a31d5d76854c91b8a0cd3",
         ),
         (
             "plain/Ja/read=true/again",
-            "46e10a984e5bef1e591e5ed5df9b6789b3286997ac96d28dcfee43f9ff20cedd",
+            "d1e938c6893e04f79d800198aaf877ec75ed61257f3bf74f19b7489669606757",
         ),
         (
             "composed/Ja/read=true/write",
-            "04f48816b79f1fc790acc54143b52ce789691abaa4414fcaa0d401c65f74e6c9",
+            "d7f534bc2f3d3eb60c5bb48b1fb7936afc82bc9e3e12bd76b186b7e87c716111",
         ),
         (
             "composed/Ja/read=true/review",
-            "a668f5af95f979ace727e93e69213de87dd6ead4c528dbf09cdd06187f2bb985",
+            "582763e0e9d9af95c9d7185051d7b1edd7176c71808b68ac80c0f0bf305b198d",
         ),
         (
             "composed/Ja/read=true/again",
-            "703f8c3b4c48472d017d94648b7f0862dfc1820b4d6b0523b2b1a60be01c4a9b",
+            "54aec48446b82f4f1be28e1042acedc9feed10353108bd2195c39838e7dc5149",
         ),
         (
             "plain/Ja/read=false/write",
-            "79de8899f4125367b14083547cd02a85f50d56990606546af7c85dacad69ea51",
+            "b5739802491a309145afce6c26457bb5349ebbe639b44419f3d69770bc399932",
         ),
         (
             "plain/Ja/read=false/review",
-            "933e0e4244de0834876aaa48dc6d00b3941f5e7e4e9568c2bef1d7dd0687fba9",
+            "b77e3aa552c321842c5c9705b0f8cdf1e563d4f69361161bc3bd77e97ce09c06",
         ),
         (
             "plain/Ja/read=false/again",
-            "50c969d265a8c180d7f041ed455a795f1363dd0ca9561a0928790f510f5fbe8a",
+            "d27a84995400796f40d49ad60d7ae846df9ea7a2b18980c5f893b491bfeed25a",
         ),
         (
             "composed/Ja/read=false/write",
-            "77e4fc81e3fa3edd51d4beae379e1b07ba246a52be9f9024e53426991fe9c806",
+            "af7087de30542d258c5d3f2d0b1a9c03d51c6059633207b0871c169f28fd0458",
         ),
         (
             "composed/Ja/read=false/review",
-            "7d71e8e14cf5c49e226dacf78b4563e9c83c7fe11b1f4638b52647d0acc5f7c6",
+            "5d2dadc26cc62931708e8a8ff7b696c17c577c2a24c0ad95588fa929443ecf41",
         ),
         (
             "composed/Ja/read=false/again",
-            "8e041655c0e24eedca230f4722f7e7aff450175ac787ea56fd586fa5d7f2e281",
+            "4d6d245f7fa7b88124f1d57b19f7ad8220d58dccabf2907bfaac8881c6747e83",
         ),
         (
             "plain/En/read=true/write",
-            "4f9aafb0226179fa13dc86bf5906e7aa4d04689d35960a7881afb49af2fb9c53",
+            "6a5f770ecc5c6e251736987e090903dccd7af41aa59917bdcaccc9aaacbd7b04",
         ),
         (
             "plain/En/read=true/review",
-            "e895a18c3ce97d746d31f4a31725df5d316a9e163fd6414925b8fe405bcf79b9",
+            "9c72979ec56a8fc10135c0419e1935c24a21bb07f992681815c2aad5cbc89cc6",
         ),
         (
             "plain/En/read=true/again",
-            "917e38dfb77ce182328f8277ce962a298a94bc40e8325d5ab1798d06f0311a76",
+            "91f84b39785c95ffe6c00354e2f2bec7986120642679cf98777cc52a5fb3fab8",
         ),
         (
             "composed/En/read=true/write",
-            "76567656a7c6a17a853b739b29d3cb182318ae28e8cdfa9cd2c4517e41102b7a",
+            "4d4f1ff6e58696632b399b83cdce56e23230ef5bbb6a78804523e11c29ee294f",
         ),
         (
             "composed/En/read=true/review",
-            "481c947f7a886ad8660a563bd9ff0ed503c75b4db56a0244232275e7b800884b",
+            "ba5d40bbc991f08498946c841cae6a78bab1fb4654f7a0641845012a8db6315c",
         ),
         (
             "composed/En/read=true/again",
-            "ef42ac4909ca8bf914090454208885909a9ce025ec7b7df69f25ffb1cc08e65c",
+            "f94885a70718c077a41079872770c958fb1418d673752955ea451179f13ec33f",
         ),
         (
             "plain/En/read=false/write",
-            "50de1edfbcb411333f67aa96a50d7fa5aea54c6f528c9c1cec2053487d510c83",
+            "978a1fda07d77b3ffd2c3b8fecebda94491e768db87da534cb2c8044a274a87f",
         ),
         (
             "plain/En/read=false/review",
-            "25437ae3e2259920e78708226da348e38a8c673b5d376d78f2fdfe3b7d77b586",
+            "d894237fca0ee541b62361e31d6f2fae4fef853a3c834e3a263579bd2499cb83",
         ),
         (
             "plain/En/read=false/again",
-            "0eb6f9e9448e14c65443cff381d5131c091d250055ae4c9a9946fdfec5d4e829",
+            "7759d09d02bde448d3bfcfc621d7494441e4eafd80a2ae1e0bc72c053d404a4a",
         ),
         (
             "composed/En/read=false/write",
-            "186a8f693c6a2a3b1905c097a8c9454b55a4c74233143bccbc19f858dadf0bee",
+            "526b17dfba6308c7eb694d17e46f49fdd2fbe1d90282371233e510a9819ae426",
         ),
         (
             "composed/En/read=false/review",
-            "feda6f33859da543a12acc3d34332b042217e669b8fb68f514f4554d4ac11790",
+            "afa04301015e7ada7fa4f1e8b7fe964c503ff67e4ef117bc098548b6c3512a0b",
         ),
         (
             "composed/En/read=false/again",
-            "99d7cad4f8bf1aad131997618c5f47634ed4a1b7632e11ba68264ce3932ef148",
+            "82ace2e7dd849e1a473073ee6fa2b158b37f3aa25a7ec2b077747293a2fd6e9d",
         ),
     ];
 
@@ -2503,7 +2503,7 @@ mod tests {
             },
             ImageDdlProblem {
                 line: "女を描く。".into(),
-                kind: "GeometryExtentOutOfBounds".into(),
+                kind: "GeometryDimensionMismatch".into(),
             },
         ];
         let unread = [vec!["中くらいの".to_owned()], Vec::new()];
@@ -2600,7 +2600,7 @@ mod tests {
         let problems = [
             ImageDdlProblem {
                 line: "女を描く。".into(),
-                kind: "GeometryExtentOutOfBounds".into(),
+                kind: "GeometryDimensionMismatch".into(),
             },
             ImageDdlProblem {
                 line: String::new(),

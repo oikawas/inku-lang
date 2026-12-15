@@ -330,7 +330,7 @@ X runs left 0 to right 1; Y runs top 0 to bottom 1. Write both axes. Japanese us
 
 For a placed shape, performance chooses inside the named range shrunk to two thirds about its center. Named center is not fixed at `(0.5,0.5)`. Omitted place/draw position likewise uses the shrunken center cell, `7/18–11/18` on both axes. Omitted position for line-up or scatter with at least two marks, and for tile, uses the whole canvas. A one-mark line-up or scatter is treated as place and uses the same shrunken center cell when position is omitted.
 
-An exact numeric anchor must be in 0–1, and the rotated declared geometry must fit the canvas. It is not silently shrunk or moved. Named and range placement preserve size and may allow contours to cross the canvas edge.
+An exact numeric anchor must lie in 0–1. As with named positions and ranges, the canvas clips overflow after rotation or relation handling. The shape keeps its size and is never shifted to fit.
 
 For a numeric range, each start must be below its end, and all bounds must lie in 0–1. Decimals allow at most six digits after the decimal point; fraction denominators must be 1–1,000,000. Two-point coordinates have the same precision limits.
 
@@ -405,7 +405,7 @@ Place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, verti
 
 Numeric rotation is clockwise on the canvas, `0 <= angle < 360`, with up to six decimal places. Japanese also accepts full-width digits. English uses `1 degree` and otherwise `degrees`. Fractions such as `rotated 1/2 degrees` are valid. Negative angles and values of 360 or more are invalid. Bare `rotated` still selects a seeded angle. A numeric angle plus another angle word conflicts. A point does not accept an angle.
 
-To keep the words for a turn, write `Place one red square side length 0.1 with orientation "tilted to the right" (rotated 30 degrees).` To choose the angle later, write `with orientation "tilted to the right" ()`. Use `at`, `in` or `on` for position. Omit orientation on dots and use endpoints for lines and free lines.
+Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
 
 Omitted row direction is normally horizontal left to right, becoming vertical for a named or numeric region that is taller than it is wide. A multi-mark row over a range follows the segment cut across the canvas by a line through the range center in the row's direction; marks occupy equal cell centers. A narrow range therefore does not fix the first and last marks at its edges. Use §3.9 for explicit row endpoints.
 

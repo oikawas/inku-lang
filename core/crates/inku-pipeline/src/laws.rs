@@ -9,10 +9,8 @@
 //! changed again in numbers: a numeric point, the two ends of a row or a line,
 //! a numeric range, a numeric size. Every other layer keeps the bytes the
 //! composition printed. A layer progression or beat groups open into marks is
-//! printed one sentence per mark. The prototype let the canvas cut a mark; a
-//! mark at a numeric point lies wholly on it, so a line is printed by the ends
-//! the canvas shows, a pair as a row of two (whose marks the canvas may cut),
-//! and another mark that leaves the canvas is refused ([`off_canvas`]).
+//! printed one sentence per mark. The canvas clips the contour of a mark.
+//! Explicit endpoints must still stay in the unit interval.
 //!
 //! This stage holds the placement, size, arrangement and hand laws (B1 to B10,
 //! B12, B15, B21) and the cards (C1 to C6, stage B-4b). The computation is the
@@ -5916,6 +5914,7 @@ fn edit_rebuilt(
             layer.proportion = None;
         }
         if turned || (numbers && turn_of(mark.rotation).is_some()) {
+            layer.turn = None;
             layer.attributes.remove(&WorkPlanSlot::Angle);
             numeric.turn = turn_of(mark.rotation);
         }
@@ -5999,6 +5998,7 @@ fn edit_pair_mark(
 /// The composed plan printed with what the laws changed, or `None` when a
 /// changed layer is one the printer cannot write in numbers.
 fn print_changes(
+    answer: &Answer,
     composed: &ComposedPlan,
     context: &LawsContext,
     applied: &Applied,
@@ -6089,7 +6089,28 @@ fn print_changes(
             }
             vec![edit_layer(layer, before, &is, hand, context.units)?]
         };
-        for edit in edits {
+        for mut edit in edits {
+            if applied.rebuilt.contains(&index) {
+                edit.layer.card = REBUILD
+                    .iter()
+                    .find(|law| {
+                        answer
+                            .laws
+                            .get(**law)
+                            .is_some_and(|v| law_targets(law, v).contains(&index))
+                    })
+                    .map(|s| (*s).to_owned());
+            }
+            if matches!(edit.numeric.place, Some(NumericPlace::Segment { .. }))
+                && edit.layer.count == 1
+                && matches!(edit.layer.shape.as_str(), "line" | "free_line")
+            {
+                edit.layer.size = None;
+                edit.layer.turn = None;
+            }
+            if edit.numeric.turn.is_some() {
+                edit.layer.turn = None;
+            }
             print.ranges.push(if edit.numeric.place.is_some() {
                 None
             } else {
@@ -6117,32 +6138,11 @@ fn apply(
     composed: &ComposedPlan,
     numbers: bool,
 ) -> Result<Chosen, Refusal> {
-    let mut allowed = answer.laws.clone();
-    let mut skipped = Vec::new();
-    allowed.retain(|law, value| {
-        if REBUILD.contains(law)
-            && let Some(i) = law_targets(law, value).into_iter().find(|i| {
-                i.checked_sub(context.first_plan_layer)
-                    .and_then(|k| composed.plan.layers.get(k))
-                    .is_some_and(|l| {
-                        l.place.as_ref().is_some_and(|p| !p.core_name) || l.orientation.is_some()
-                    })
-            })
-        {
-            skipped.push(Note {
-                code: "card_kept_words",
-                layer: Some(i),
-                value: None,
-            });
-            return false;
-        }
-        true
-    });
     let compiler = Compiler {
         context,
         score: context.score.clone(),
         positions: layers(&context.score),
-        laws: &allowed,
+        laws: &answer.laws,
         notes: Vec::new(),
         arranged: Vec::new(),
         arranged_by: BTreeMap::new(),
@@ -6153,8 +6153,7 @@ fn apply(
         fixed: &answer.fixed,
         rebuilt: BTreeSet::new(),
     };
-    let mut applied = compiler.run()?;
-    applied.notes.extend(skipped);
+    let applied = compiler.run()?;
     let mut hands = BTreeMap::new();
     if let Some(value) = answer.laws.get("B21") {
         for target in value["targets"].as_array().into_iter().flatten() {
@@ -6167,17 +6166,19 @@ fn apply(
         .laws
         .get("C2")
         .map(|value| layer_number(&value["layer"]));
-    let print =
-        print_changes(composed, context, &applied, &hands, pattern, numbers).ok_or_else(|| {
-            refusal(
-                "unprintable",
-                "法則が変えた層を数の形で書けない".to_owned(),
-                "a layer the laws changed cannot be written in numbers".to_owned(),
-            )
-        })?;
+    let print = print_changes(
+        answer, composed, context, &applied, &hands, pattern, numbers,
+    )
+    .ok_or_else(|| {
+        refusal(
+            "unprintable",
+            "法則が変えた層を数の形で書けない".to_owned(),
+            "a layer the laws changed cannot be written in numbers".to_owned(),
+        )
+    })?;
     let laws: Vec<&'static str> = LAWS
         .into_iter()
-        .filter(|law| allowed.contains_key(law))
+        .filter(|law| answer.laws.contains_key(law))
         .collect();
     let mut named: BTreeMap<usize, Vec<&'static str>> = BTreeMap::new();
     for &law in &laws {
@@ -6191,47 +6192,9 @@ fn apply(
         notes: applied.notes,
         print,
         named,
-        values: allowed,
+        values: answer.laws.clone(),
         reason: answer.reason.clone(),
     })
-}
-
-/// The reason to ask again when the printed document cannot hold a layer the
-/// laws changed on the canvas: a mark the laws place at a point is drawn whole,
-/// where the prototype let the canvas cut it. `instruction` is the source
-/// instruction of the printed document, where a layer opened into marks takes
-/// one per mark; the reason names the layer as the request numbered it. `None`
-/// when it is not a changed layer.
-#[must_use]
-pub fn off_canvas(chosen: &Chosen, context: &LawsContext, instruction: usize) -> Option<Refusal> {
-    let printed = instruction.checked_sub(context.first_plan_layer)?;
-    let k = *chosen.print.composed.get(printed)?;
-    if !chosen.print.changed.contains(&k) {
-        return None;
-    }
-    let layer = context.first_plan_layer + k;
-    // A hand neither places nor sizes a mark.
-    let laws: Vec<&str> = chosen
-        .named
-        .get(&layer)?
-        .iter()
-        .copied()
-        .filter(|law| *law != "B21")
-        .collect();
-    if laws.is_empty() {
-        return None;
-    }
-    Some(refusal(
-        "off_canvas",
-        format!(
-            "layer {layer} は、当てた法則（{}）の置き場と大きさでは画面に収まらない。その層の法則を変えるか外す",
-            laws.join("・")
-        ),
-        format!(
-            "layer {layer} does not fit on the canvas where the laws on it ({}) place and size it; change or drop those laws",
-            laws.join(", ")
-        ),
-    ))
 }
 
 /// Read a reply to the laws request, check it and apply it. The words of its

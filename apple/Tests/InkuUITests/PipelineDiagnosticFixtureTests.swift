@@ -3,6 +3,17 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class PipelineDiagnosticFixtureTests: XCTestCase {
+    func testSavedPaperEdgeOmission() {
+        let display = AppModel().display
+        let saved = #"{"downstream_diagnostics":[{"reason":{"type":"geometry_extent_out_of_bounds"},"disposition":{"kind":"omitted","unit":{"kind":"source_instruction","instruction_index":0}}}]}"#
+        for (language, text) in [("ja", "紙からはみ出した"), ("en", "extended beyond the paper")] {
+            display.preferences.language = language
+            let message = PipelineDiagnosticText.formatDocument(saved, display: display)
+            XCTAssertTrue(message.contains(text), message)
+            XCTAssertFalse(message.contains("geometry_extent_out_of_bounds"))
+        }
+    }
+
     func testSharedDiagnosticVocabulary() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }

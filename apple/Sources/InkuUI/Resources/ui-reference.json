@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.605",
-  "build": "1691",
-  "buildDate": "2026-12-15T00:29:09.783Z",
+  "version": "v2.15.607",
+  "build": "1694",
+  "buildDate": "2026-12-15T05:53:27.560Z",
   "versions": {
-    "ddlSpec": "36",
-    "ddlEngine": "84",
-    "renderEngine": "109"
+    "ddlSpec": "37",
+    "ddlEngine": "85",
+    "renderEngine": "110"
   },
   "canvasMetadata": {
     "square": {
@@ -214,6 +214,7 @@
         "placementAll": "すべての句",
         "placementRejected": "置き手が使える位置を一つも返さなかったため、子の作品を作りませんでした。",
         "placementFailed": "置きを更新できませんでした。",
+        "placementLlm": "LLM を呼びます",
         "ddlCompletionTag": "補完",
         "ddlCompletionNumbersTag": "言葉から離れた",
         "ddlCompletionWordsTag": "言葉を直した",
@@ -624,7 +625,7 @@
         "tooltipCanvasZoomIn": "ズームイン",
         "tooltipCanvasZoomOut": "ズームアウト",
         "tooltipCanvasZoomReset": "ズームをリセットしてフィットさせる",
-        "tooltipCanvasVaryComposition": "保存した指示書の数で書いた範囲を、原理に沿うか偶然に委ねるかで選び直します。明示したかたむきと「隅」も候補のseedで選び直します。動かせないときは理由を示し、元の指示書を配置の seed だけ変えて描き直します",
+        "tooltipCanvasVaryComposition": "「原理に沿う」か「偶然に委ねる」を選び、構図が決めた配置を選び直します。指定した位置や向き、下絵が選んだ隅は保ちます。必要な置きの控えがないときや、選び直せる置きがないときは、理由を示して描画を止めます。別の配置が見つからないときや、旧形式の作品で配置を変えられないときは、元の指示書の配置の seed だけを変えて描き直します。",
         "ddlRangeInvalid": "横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です",
         "tooltipCanvasVaryColor": "DDL、JSON Score、配置、タッチを保ったまま、色カタログだけを変更します",
         "tooltipCanvasNavNewer": "新しい作品へ",
@@ -1649,7 +1650,7 @@
         "imageFolderHistoryEntry": "%@/%@ 枚・%@",
         "chatgptModelsLoaded": "%@件のモデルを取得しました。公開するモデルを選んで保存してください。",
         "chatgptStatus": "ChatGPT でサインインの接続を確認してください。",
-        "placementHint": "言葉を直した句と、まだ置いていない句が %@ つあります。描くと、その句だけを置きます。",
+        "placementHint": "描くと、言葉を直した句とまだ置いていない句（計 %@ 件）を LLM が置きます。",
         "ddlCompletionWordsHint": "言葉を直した範囲が %@ つあります。描くと補完がその範囲の数を書き直し、承認を求めます。",
         "pipelineCompletionReason": "検査で断られた（%@）",
         "pipelineAttentionReason": "理由: %@",
@@ -2168,6 +2169,7 @@
         "placementAll": "All phrases",
         "placementRejected": "The model returned no usable positions. No child work was saved.",
         "placementFailed": "Could not update the placement.",
+        "placementLlm": "Uses an LLM",
         "ddlCompletionTag": "completion",
         "ddlCompletionNumbersTag": "moved from the words",
         "ddlCompletionWordsTag": "words edited",
@@ -2578,7 +2580,7 @@
         "tooltipCanvasZoomIn": "Zoom in",
         "tooltipCanvasZoomOut": "Zoom out",
         "tooltipCanvasZoomReset": "Reset zoom to fit",
-        "tooltipCanvasVaryComposition": "Chooses the saved instructions' numeric ranges By principle or By chance. The option's seed also reselects explicit tilts and corners. When the ranges cannot move, it explains why and redraws the original instructions with only the composition seed changed",
+        "tooltipCanvasVaryComposition": "Choose By principle or By chance to change placements chosen by composition. Specified positions and orientations stay fixed, as does the corner chosen in the plan. If the required placement record is missing or no placement is eligible, you’ll see the reason and no option is drawn. If there’s no alternative layout or an older work’s ranges can’t be changed, the same instructions are redrawn with a new composition seed.",
         "ddlRangeInvalid": "Use horizontal 1/3 to 2/3, vertical 2/3 to 1, with numbers from 0 to 1 and each start below its end. You may also join numbers with - or –. The frame shows the last valid range",
         "tooltipCanvasVaryColor": "Same performance — colors re-translated through a different catalog. The DDL, JSON Score, composition, and touch stay fixed",
         "tooltipCanvasNavNewer": "To the newer work",
@@ -3603,7 +3605,7 @@
         "imageFolderHistoryEntry": "%@/%@ · %@",
         "chatgptModelsLoaded": "Loaded %@ models. Select models to publish and save.",
         "chatgptStatus": "Check the Sign in with ChatGPT connection.",
-        "placementHint": "%@ phrases have edited words or no position yet. Drawing places only those phrases.",
+        "placementHint": "When you draw, the LLM places these %@ edited or unplaced phrases.",
         "ddlCompletionWordsHint": "%@ ranges have edited words. Drawing asks the completion to rewrite their numbers and asks for your approval.",
         "pipelineCompletionReason": "Refused by the check (%@).",
         "pipelineAttentionReason": "Reason: %@",
@@ -4808,7 +4810,7 @@
     }
   },
   "source": {
-    "commit": "92b8bf0f61678fe0efdfaf26ba1f0b8d1301d4fa",
+    "commit": "367952658b4e79d65afeea69b0c1ed48daf00e66",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "2ddc88d2ff281a6e166c23581e468d61e300a9e73afe9130be685ae4ff417559",
@@ -4816,12 +4818,12 @@
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "58ee0493f947944183d3965fb5a4d2128617e6b56315cd4238552fe4c3368bac",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "4b4fdf6edf66c8396217068bf79696a81887900538cb6d56835fbd1345bf86a9",
-      "web/BUILD_NUMBER": "1b940118bfb02f9294bf25e1ded650c21e5f3275d1bbb65f0247d8daa50c480e",
-      "server/src/inku_server/layer_versions.py": "0146bfdf3c749fa13693bd4c1ec013dba16577fc9b1675bda48e90f4ec2e5f9b",
-      "core/crates/inku-render/src/lib.rs": "e76cfbe227768437de98f6fc4b07ca52bd3d0ca29006ecee7205acd2d24108d0",
-      "web/src/lib/i18n/ja.ts": "1959814ebbd244cc13522359acab4c9bd73e99dc515471e1f4c601f32034c6f1",
-      "web/src/lib/i18n/en.ts": "837f0dee0edebcce713d9848c30319fa8e7292e9881c04bc5106740d4bb92ad4"
+      "web/APP_VERSION": "f086a467e22eafd670c2c49c311401b22c5ba9262f0c52b138952904de20545f",
+      "web/BUILD_NUMBER": "20cace6d85957965450e4b68f033a23abd2e924adf39f854993d54cd50015d06",
+      "server/src/inku_server/layer_versions.py": "5f18ff053df3465d8276a97c1403b920852e414643b55d610e6e46e0354e8a90",
+      "core/crates/inku-render/src/lib.rs": "827931f162d43f9461d5a647def48bc41e8bc6199ac470028ea5db1684c2e296",
+      "web/src/lib/i18n/ja.ts": "7c5597bba684ab8cf504b42a25b0078533fe2e45a64328e698e8bd690862e0d0",
+      "web/src/lib/i18n/en.ts": "349a04b74b3e16969f5d13834a06fb93a28b41f898dd5f0e4abd6cbb1951f3e3"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

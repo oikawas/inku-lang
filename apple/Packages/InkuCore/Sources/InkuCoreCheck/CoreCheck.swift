@@ -53,11 +53,11 @@ enum CoreCheck {
               provenance["material_digest"] as? String == oldDigest else {
             throw CheckFailure(reason: "\(name) unexpected frozen Onpu or material")
         }
-        material["render_engine_version"] = "109"
+        material["render_engine_version"] = "110"
         let newDigest = try materialDigest(material)
         // Preserve field order and every musical byte of the v9 oracle.
         var expected = String(decoding: frozen, as: UTF8.self)
-        for (key, old, new) in [("engine_version", "9", "10"), ("render_engine_version", "\"108\"", "\"109\""),
+        for (key, old, new) in [("engine_version", "9", "10"), ("render_engine_version", "\"108\"", "\"110\""),
                                 ("material_digest", "\"\(oldDigest)\"", "\"\(newDigest)\"")] {
             guard let range = expected.range(of: "\"\(key)\":\(old)") else {
                 throw CheckFailure(reason: "\(name) missing frozen \(key)")
@@ -237,7 +237,7 @@ enum CoreCheck {
         let reference = crates.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("apple/Sources/InkuUI/Resources/ui-reference.json")
         let layers = try object(Data(contentsOf: reference))["versions"] as? [String: String]
-        try require(layers?["ddlSpec"] == "36" && layers?["ddlEngine"] == "84" && layers?["renderEngine"] == "109",
+        try require(layers?["ddlSpec"] == "37" && layers?["ddlEngine"] == "85" && layers?["renderEngine"] == "110",
                     "unexpected Apple DDL, DDL engine or render reference")
         try require(InkuCore.scoreVersion == "0.26.0", "unexpected Score version")
         try checkOnpu(crates: crates)

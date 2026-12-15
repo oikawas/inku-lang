@@ -35,6 +35,24 @@ final class CompositionScanCacheTests: XCTestCase {
 }
 
 extension CompositionScanCacheTests {
+    func testLegacyOrientationDoesNotHideOrAddRanges() throws {
+        for (range, angles) in [
+            ("「岸」（横0〜1/3、縦0〜1）に", ["「右」（回転45/2度）の", "「右」（）の", "回転30度の"]),
+            (#"in "shore" (horizontal 0 to 1/3, vertical 0 to 1)"#,
+             [#"with orientation "right" (rotated 22.5 degrees)"#, #"with orientation "right" ()"#, "rotated 30 degrees"])
+        ] {
+            let expected = try XCTUnwrap(CompositionRanges.scan(range).first)
+            XCTAssertNotNil(expected.bounds)
+            for angle in angles {
+                let source = range + " " + angle
+                let state = RangeEditorState.derive(text: source, selection: NSRange(location: 0, length: 0),
+                                                    focused: false, hover: nil, previous: nil, table: CompositionRanges.table)
+                XCTAssertEqual(state.ranges, [expected], source)
+                XCTAssertTrue(state.hidden.isEmpty, source)
+            }
+        }
+    }
+
     func testQuotedPositionsKeepTheAuthorsWords() throws {
         for text in ["「岸」（横1/2、縦０．５）に", "「線」（横0、縦0から横1、縦1まで）に",
                      "「右」（回転45/2度）の", "「右」（）の", "with orientation “right” (rotated 22.5 degrees)", "with orientation “right” ()",

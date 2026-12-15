@@ -237,6 +237,39 @@ fn project_source_instruction<'a>(
     instruction_index: usize,
     instruction: &'a SemanticInstruction,
 ) -> Option<ScoreLoweringInput<'a>> {
+    project_fields(
+        instruction,
+        project_fill_target(view, instruction.fill_target.as_ref()),
+        Some(ScoreAngleContext {
+            composition_seed: view.composition_seed(),
+            original_pre_expansion_digest: view.original_pre_expansion_digest(),
+            original_expanded_meaning_digest: view.original_expanded_meaning_digest(),
+            occurrence: ScoreAngleOccurrence::Direct {
+                logical_ordinal: instruction_index as u64,
+            },
+        }),
+    )
+}
+
+/// Use the same competition between written dimensions, scale and paper width
+/// for the retired source as for a performance. No placement is sampled here.
+pub(crate) fn migration_dimensions(
+    instruction: &SemanticInstruction,
+    context: ScoreLoweringContext,
+    ratio: Option<CanvasRatio>,
+) -> Option<ResolvedGeometryDimensions> {
+    let input = project_fields(instruction, None, None)?;
+    let primitive = score_primitive_from_identity(input.primitive).ok()?;
+    let (dimensions, _) =
+        resolve_size_candidates(input, context.with_declared_ratio(ratio), primitive).ok()?;
+    Some(dimensions)
+}
+
+fn project_fields<'a>(
+    instruction: &'a SemanticInstruction,
+    fill_target: Option<FillTargetInput<'a>>,
+    angle_context: Option<ScoreAngleContext<'a>>,
+) -> Option<ScoreLoweringInput<'a>> {
     let (primitive, object_aspect) = match &instruction.entity.head {
         SemanticHead::Primitive(term) => ((&term.identity).into(), None),
         SemanticHead::MacroInvocation(head) if head.object_aspect.is_some() => (
@@ -249,7 +282,7 @@ fn project_source_instruction<'a>(
         SemanticHead::MacroInvocation(_) => return None,
     };
     Some(ScoreLoweringInput {
-        fill_target: project_fill_target(view, instruction.fill_target.as_ref()),
+        fill_target,
         group_region: None,
         proportion_width_extent: instruction
             .entity
@@ -376,14 +409,7 @@ fn project_source_instruction<'a>(
             matches!(sequence.kind, crate::SemanticSequenceKind::Color)
                 && sequence.progression == crate::SemanticSequenceProgression::Shift
         }),
-        angle_context: Some(ScoreAngleContext {
-            composition_seed: view.composition_seed(),
-            original_pre_expansion_digest: view.original_pre_expansion_digest(),
-            original_expanded_meaning_digest: view.original_expanded_meaning_digest(),
-            occurrence: ScoreAngleOccurrence::Direct {
-                logical_ordinal: instruction_index as u64,
-            },
-        }),
+        angle_context,
         layout_direction: instruction
             .layout_direction
             .as_ref()

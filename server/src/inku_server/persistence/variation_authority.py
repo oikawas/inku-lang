@@ -772,6 +772,20 @@ class VariationAuthorityStore:
     engine: Engine
     now_ms: Callable[[], int] = lambda: int(time.time() * 1000)
 
+    def migration_placement(self, owner: str, history_id: str):
+        with self.engine.connect() as connection:
+            if not connection.exec_driver_sql(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='saijiki_v5_placement'"
+            ).first():
+                return None
+            row = connection.exec_driver_sql(
+                "SELECT detail,consumed FROM saijiki_v5_placement WHERE owner_id=? AND history_id=? AND kind='U'",
+                (owner, history_id),
+            ).first()
+            if row:
+                return {"words": json.loads(row.detail)["words"], "consumed": bool(row.consumed)}
+        return None
+
     def discard_unlinked_draft(self, owner_id: str, variation_id: str, *, revision: str | None = None,
                                before_ms: int | None = None, backup_path: str | None = None) -> dict:
         """Remove one unreachable authority and its records under the SQLite write lock."""
@@ -1428,6 +1442,15 @@ class VariationAuthorityStore:
             wrapper = json.loads(row["state_bytes"])
             if wrapper["context"].get("send_mark"):
                 raise ExecutionSnapshotConflict(expected_sequence)
+            # Claim the migrated work in the same transaction as the send.
+            original = wrapper["context"].get("migration_parent")
+            if original and (wrapper["snapshot"].get("placing") or {}).get("migration"):
+                changed = connection.exec_driver_sql(
+                    "UPDATE saijiki_v5_placement SET consumed=1 WHERE owner_id=? AND history_id=? AND consumed=0",
+                    (owner_id, original),
+                )
+                if changed.rowcount != 1:
+                    raise ExecutionSnapshotConflict(expected_sequence)
             wrapper["context"]["send_mark"] = True
             state_bytes, digest = _validated_state_bytes(json.dumps(
                 wrapper, ensure_ascii=False, allow_nan=False, separators=(",", ":"),

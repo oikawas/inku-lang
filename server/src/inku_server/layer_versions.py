@@ -456,7 +456,8 @@
 # 83: Compile absolute polyline rows without centroid translation.
 # 84: Lower ranges on scene calls and exact nonterminating coordinates and dimensions.
 # 85: Keep geometry beyond the canvas when the declared point is valid.
-DDL_ENGINE_VERSION = "85"
+# 86: Saijiki v5. Preserve the vocabulary of locked Macro definitions.
+DDL_ENGINE_VERSION = "86"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -553,4 +554,5 @@ DDL_ENGINE_VERSION = "85"
 # 35: Quoted path phrases for standalone rows.
 # 36: Shared bare measurements and language-specific aspect ratios.
 # 37: Numeric positions clip at the paper edge. Angles are written in degrees.
-DDL_VERSION = "37"
+# 38: Numeric dimensions and rotation, quoted positions and mirrored relations.
+DDL_VERSION = "38"

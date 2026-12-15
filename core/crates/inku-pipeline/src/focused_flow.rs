@@ -253,6 +253,7 @@ fn direct_ddl_run_does_not_inherit_the_parent_offer() {
             config: Box::new(config),
             authority: VariationAuthorityState::new_description(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: "Place a circle.".into(),
                 declare_canvas: false,
@@ -296,6 +297,7 @@ fn canonical_macro_crosses_owned_start_and_commit() {
             config: Box::new(selected),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: "{circle}.".into(),
                 completion_ranges: None,
@@ -327,6 +329,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: "place one red circle at center.".into(),
                 completion_ranges: None,
@@ -398,6 +401,7 @@ fn a_saved_unit_of_the_retired_saijiki_waits_for_its_host_to_migrate_it() {
                 config: Box::new(saved),
                 authority: VariationAuthorityState::new_direct_ddl(),
                 authoring: AuthoringInput::DirectDdl {
+                    migration_placement: None,
                     allow_placement: false,
                     source: "Saved.Sway.".into(),
                     completion_ranges: None,
@@ -428,6 +432,7 @@ fn unresolved_qualified_macro_blocks_without_stage2_completion() {
             config: Box::new(pipeline_config),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: "Nature.若葉 を置く".into(),
                 completion_ranges: None,
@@ -971,6 +976,7 @@ fn only_a_new_direct_ddl_declares_the_paper_and_an_own_declaration_stays() {
                     config: Box::new(config()),
                     authority: VariationAuthorityState::new_direct_ddl(),
                     authoring: AuthoringInput::DirectDdl {
+                        migration_placement: None,
                         allow_placement: false,
                         source: source.into(),
                         completion_ranges: None,
@@ -1007,6 +1013,7 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: source.into(),
                 completion_ranges: None,
@@ -1398,6 +1405,7 @@ fn committed_hole_with_local_diagnostics_still_requests_bounded_completion() {
             config: Box::new(pipeline_config),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: "出力: 黒い背景に、粗筆の黒い四角を中心に置く。面: 粗く塗りつぶす。".into(),
                 completion_ranges: None,
@@ -1453,6 +1461,7 @@ fn independent_hole_results_keep_valid_subset_without_retry_after_ack() {
                 config: Box::new(config()),
                 authority: VariationAuthorityState::new_direct_ddl(),
                 authoring: AuthoringInput::DirectDdl {
+                    migration_placement: None,
                     allow_placement: false,
                     source: source.into(),
                     completion_ranges: None,
@@ -1892,6 +1901,7 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
             }),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: completed.replace("the bottom right", "the top left"),
                 completion_ranges: Some(record.clone()),
@@ -1993,6 +2003,7 @@ fn a_renamed_range_that_keeps_its_numbers_settles_without_approval() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: edited.clone(),
                 completion_ranges: Some(record),
@@ -2118,6 +2129,7 @@ fn started_direct_ddl_in(
             config: Box::new(pipeline_config),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: source.into(),
                 completion_ranges: None,
@@ -4854,6 +4866,7 @@ fn a_direct_ddl_run_gives_back_the_laws_basis_it_was_given() {
             config: Box::new(config()),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: committed_source(&described.snapshot),
                 completion_ranges: None,
@@ -4970,6 +4983,7 @@ fn placement_commit_reads_legacy_quotes_once_without_completion() {
                     config: Box::new(settings),
                     authority: VariationAuthorityState::new_direct_ddl(),
                     authoring: AuthoringInput::DirectDdl {
+                        migration_placement: None,
                         allow_placement: false,
                         source: src.into(),
                         completion_ranges: old.clone(),

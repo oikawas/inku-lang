@@ -206,13 +206,13 @@ pub use saijiki::{
     CanonicalPreviousReference, CanonicalRelationForm, CanonicalRelationIdentity,
     CanonicalRelationKind, DisplayCategoryProjection, MarkerClassProjection, MarkerOrder,
     ReferenceCategoryProjection, RelationAsset, RelationLiteralProjection, SAIJIKI_ASSET_BYTES,
-    SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID, SaijikiAsset,
-    SaijikiBundleAsset, SaijikiCategoryAsset, SaijikiDerivedProjection,
-    SaijikiPhysicalDescriptionAsset, SaijikiProjectionError, SaijikiScoreWireMaps,
-    SaijikiSurfaceScoreProjection, SaijikiWordAsset, saijiki_asset, saijiki_asset_sha256_hex,
-    saijiki_derived_projection, saijiki_derived_projection_from_asset, saijiki_marker_class_table,
-    saijiki_relation_literal_table, saijiki_score_wire_maps, saijiki_tool_guidance,
-    saijiki_v2_asset, saijiki_word_meanings,
+    SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID,
+    SAIJIKI_V4_ASSET_ID, SaijikiAsset, SaijikiBundleAsset, SaijikiCategoryAsset,
+    SaijikiDerivedProjection, SaijikiPhysicalDescriptionAsset, SaijikiProjectionError,
+    SaijikiScoreWireMaps, SaijikiSurfaceScoreProjection, SaijikiWordAsset, saijiki_asset,
+    saijiki_asset_sha256_hex, saijiki_derived_projection, saijiki_derived_projection_from_asset,
+    saijiki_marker_class_table, saijiki_relation_literal_table, saijiki_score_wire_maps,
+    saijiki_tool_guidance, saijiki_v2_asset, saijiki_word_meanings,
 };
 pub use score_diagnostics::{
     ScoreAppearanceField, ScoreAppearanceResolution, ScoreDiagnosticDisposition,
@@ -281,3 +281,5 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     lowercase_hex(&Sha256::digest(bytes))
 }
+pub mod saijiki_v5;
+pub use saijiki_v5::migrate_document_from_saijiki_v4;

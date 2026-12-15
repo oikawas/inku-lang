@@ -49,7 +49,9 @@ pub use plugin_calls::plugin_calls;
 pub use plugin_diagnostics::explain_plugin_diagnostics;
 pub use plugin_name_migration::migrate_plugin_names;
 pub use plugin_package::plugin_package;
-pub use saijiki_migration::{migrate_saijiki_v1, migrate_saijiki_v2, migrate_saijiki_v3};
+pub use saijiki_migration::{
+    migrate_saijiki_v1, migrate_saijiki_v2, migrate_saijiki_v3, migrate_saijiki_v4,
+};
 pub use standalone::{
     compile_and_render_svg_limited, compile_document, line_animation, line_animation_bytes,
 };

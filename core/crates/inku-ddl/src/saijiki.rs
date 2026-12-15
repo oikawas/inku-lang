@@ -13,10 +13,11 @@ use sha2::{Digest, Sha256};
 use crate::ResolvedInstructionLanguage;
 
 /// Stable identity for the Saijiki asset semantics.
-pub const SAIJIKI_ASSET_ID: &str = "inku.saijiki.v4";
+pub const SAIJIKI_ASSET_ID: &str = "inku.saijiki.v5";
+pub const SAIJIKI_V4_ASSET_ID: &str = "inku.saijiki.v4";
 
 /// The exact embedded UTF-8 source bytes for this asset edition.
-pub const SAIJIKI_ASSET_BYTES: &[u8] = include_bytes!("../assets/saijiki-v4.json");
+pub const SAIJIKI_ASSET_BYTES: &[u8] = include_bytes!("../assets/saijiki-v5.json");
 
 /// Identity of the retired first edition. Its asset is embedded only so that saved documents
 /// and Macro definitions written with it can be migrated once to the current edition (SPEC
@@ -48,11 +49,33 @@ pub(crate) enum SaijikiEdition {
     /// The retired third edition, read only by the migration.
     V3,
     V4,
+    V5,
+}
+
+// The synchronous migration is the only caller allowed to compile retired source.
+// Restore the previous reader even on unwind; caches remain edition-specific.
+thread_local! { static V4_READER: std::cell::Cell<bool> = const {std::cell::Cell::new(false)}; }
+pub(crate) fn read_v4<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            V4_READER.set(self.0);
+        }
+    }
+    let _restore = Restore(V4_READER.replace(true));
+    f()
+}
+pub(crate) fn reader() -> SaijikiEdition {
+    if V4_READER.get() {
+        SaijikiEdition::V4
+    } else {
+        SaijikiEdition::CURRENT
+    }
 }
 
 impl SaijikiEdition {
     /// The edition every compilation reads.
-    pub(crate) const CURRENT: Self = Self::V4;
+    pub(crate) const CURRENT: Self = Self::V5;
 
     pub(crate) fn asset(self) -> &'static SaijikiAsset {
         match self {
@@ -65,7 +88,14 @@ impl SaijikiEdition {
                 serde_json::from_slice(SAIJIKI_V3_ASSET_BYTES)
                     .expect("embedded inku.saijiki.v3 asset must remain valid JSON")
             }),
-            Self::V4 => saijiki_asset(),
+            Self::V4 => {
+                static OLD: OnceLock<SaijikiAsset> = OnceLock::new();
+                OLD.get_or_init(|| {
+                    serde_json::from_slice(include_bytes!("../assets/saijiki-v4.json"))
+                        .expect("Saijiki v4")
+                })
+            }
+            Self::V5 => saijiki_asset(),
         }
     }
 
@@ -74,7 +104,8 @@ impl SaijikiEdition {
             Self::V1 => SAIJIKI_V1_ASSET_ID,
             Self::V2 => SAIJIKI_V2_ASSET_ID,
             Self::V3 => SAIJIKI_V3_ASSET_ID,
-            Self::V4 => SAIJIKI_ASSET_ID,
+            Self::V4 => SAIJIKI_V4_ASSET_ID,
+            Self::V5 => SAIJIKI_ASSET_ID,
         }
     }
 }
@@ -418,7 +449,8 @@ pub(crate) fn canonical_relation_identity_is_valid(
     let Some(mut expected) = canonical_relation_identity(relation_type, identity.form) else {
         return false;
     };
-    expected.target = saijiki_asset()
+    expected.target = reader()
+        .asset()
         .relations
         .iter()
         .find(|row| row.relation_type == relation_type)
@@ -548,7 +580,7 @@ static SAIJIKI_V3_ASSET: OnceLock<SaijikiAsset> = OnceLock::new();
 pub fn saijiki_asset() -> &'static SaijikiAsset {
     SAIJIKI_ASSET.get_or_init(|| {
         serde_json::from_slice(SAIJIKI_ASSET_BYTES)
-            .expect("embedded inku.saijiki.v4 asset must remain valid JSON")
+            .expect("embedded inku.saijiki.v5 asset must remain valid JSON")
     })
 }
 
@@ -607,7 +639,8 @@ pub(crate) fn parser_candidate_surfaces(
 
 /// Classify an attested English row form without inferring a role from a suffix.
 pub(crate) fn is_angle_adverb(surface: &str, canonical_surface_ja: &str) -> bool {
-    saijiki_asset()
+    reader()
+        .asset()
         .categories
         .iter()
         .filter(|category| category.key == "katamuki")
@@ -675,11 +708,13 @@ pub(crate) fn canonical_semantic_id_in(
     static V2: OnceLock<Ids> = OnceLock::new();
     static V3: OnceLock<Ids> = OnceLock::new();
     static V4: OnceLock<Ids> = OnceLock::new();
+    static V5: OnceLock<Ids> = OnceLock::new();
     let cache = match edition {
         SaijikiEdition::V1 => &V1,
         SaijikiEdition::V2 => &V2,
         SaijikiEdition::V3 => &V3,
         SaijikiEdition::V4 => &V4,
+        SaijikiEdition::V5 => &V5,
     };
     let asset = edition.asset();
     let categories = cache.get_or_init(|| {
@@ -1007,7 +1042,8 @@ fn register_parser_surface(
 /// The slot of its category a current-edition word fills (`arc_form`, `spread`, `scale`,
 /// `density`, `underlayer`, ...), or `None` for a word of a one-slot category.
 pub(crate) fn word_facet(category_key: &str, canonical_surface_ja: &str) -> Option<&'static str> {
-    saijiki_asset()
+    reader()
+        .asset()
         .categories
         .iter()
         .find(|category| category.key == category_key)?

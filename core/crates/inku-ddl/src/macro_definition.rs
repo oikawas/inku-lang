@@ -60,10 +60,18 @@ pub fn project_macro_semantic_ref(
 ) -> Option<MacroSemanticRefProjection> {
     type Projections = BTreeMap<String, BTreeMap<String, Option<MacroSemanticRefProjection>>>;
     static PROJECTIONS: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
-    let projections = PROJECTIONS.get_or_init(|| {
+    static OLD: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
+    let edition = crate::saijiki::reader();
+    let projections = if edition == crate::saijiki::SaijikiEdition::V4 {
+        &OLD
+    } else {
+        &PROJECTIONS
+    }
+    .get_or_init(|| {
         let mut categories = BTreeMap::new();
         for (category, asset_key) in SEMANTIC_CATEGORIES {
-            let Some(asset) = saijiki_asset()
+            let Some(asset) = edition
+                .asset()
                 .categories
                 .iter()
                 .find(|candidate| candidate.key == asset_key)
@@ -75,7 +83,7 @@ pub fn project_macro_semantic_ref(
                 let lexical = crate::saijiki::word_id(word);
                 let projection = lexical
                     .and_then(|id| {
-                        canonical_semantic_id(asset_key, &id)
+                        crate::saijiki::canonical_semantic_id_in(edition, asset_key, &id)
                             .expect("embedded Saijiki semantic aliases must validate")
                     })
                     .map(|canonical_id| {
@@ -1183,6 +1191,7 @@ impl MacroDefinition {
         let edition = match edition {
             crate::saijiki::SAIJIKI_V1_ASSET_ID => crate::saijiki::SaijikiEdition::V1,
             crate::saijiki::SAIJIKI_V2_ASSET_ID => crate::saijiki::SaijikiEdition::V2,
+            crate::saijiki::SAIJIKI_V4_ASSET_ID => crate::saijiki::SaijikiEdition::V4,
             crate::saijiki::SAIJIKI_V3_ASSET_ID => crate::saijiki::SaijikiEdition::V3,
             _ => return None,
         };
@@ -2257,11 +2266,58 @@ fn semantic_category_authority(category: &str) -> Option<SemanticCategoryAuthori
     })
 }
 
+// Closed identifiers inside definitions only. They never contribute parser surfaces.
+fn definition_ids(category: &str) -> Option<&'static [&'static str]> {
+    match category {
+        "angle" => Some(&[
+            "horizontal",
+            "vertical",
+            "diagonal",
+            "rising",
+            "falling",
+            "left_rising",
+            "left_falling",
+            "rotated",
+        ]),
+        "place" => Some(&[
+            "top",
+            "bottom",
+            "center",
+            "left_edge",
+            "right_edge",
+            "top_edge",
+            "bottom_edge",
+            "start",
+            "end",
+            "partway",
+            "corner",
+        ]),
+        "ratio" => Some(&[
+            "tall",
+            "wide",
+            "full_width",
+            "half_width",
+            "semicircle",
+            "crescent",
+        ]),
+        "relation" => Some(&[
+            "along",
+            "not_touching",
+            "touching",
+            "cutting",
+            "between",
+            "connected",
+            "resting_on",
+            "inside",
+            "overlapping",
+            "crossing",
+            "mirrored",
+        ]),
+        _ => None,
+    }
+}
 fn known_relation(value: &str) -> bool {
-    saijiki_asset()
-        .relations
-        .iter()
-        .any(|relation| relation.relation_type == value)
+    definition_ids("relation").is_some_and(|ids| ids.contains(&value))
 }
 
 fn known_semantic_id(category: &str, id: &str) -> bool {
@@ -2295,6 +2351,9 @@ fn retired_semantic_ref_id(
 }
 
 pub(crate) fn canonical_semantic_ref_id(category: &str, id: &str) -> Option<String> {
+    if let Some(ids) = definition_ids(category) {
+        return ids.contains(&id).then(|| id.to_owned());
+    }
     match semantic_category_authority(category)? {
         SemanticCategoryAuthority::Relation => known_relation(id).then(|| id.to_owned()),
         SemanticCategoryAuthority::CoreModifier => {

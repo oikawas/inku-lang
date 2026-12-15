@@ -858,6 +858,12 @@ class ProductPipelineEffects:
                                pipeline_diagnostics=pipeline_diagnostics,
                                render={"canvas": performance["canvas"], "clip": self.manifest["render"]["clip"]},
                                built_context=built, connection=session.connection())
+            if context.get("migration_parent") and not item.get("_idempotent_replay"):
+                session.connection().exec_driver_sql(
+                    "INSERT INTO saijiki_v5_placement SELECT owner_id,?,?,kind,detail,consumed "
+                    "FROM saijiki_v5_placement WHERE owner_id=? AND history_id=?",
+                    (item["id"], snapshot["delivery"]["source_digest"], owner, context["migration_parent"]),
+                )
             if not item.get("_idempotent_replay") and settings.get("count_generation") is not False:
                 result["user_generation_count"] = db.increment_user_generation_count(owner, session=session)
         # A new work's catalog is marked as the listing marks it (I-730): the

@@ -65,6 +65,8 @@ def import_work(session, work, history, refinement, render_defaults):
             value = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
         setattr(work, name, value)
     context = answer.get("context")
+    if "migration_placement" in answer:
+        save_migration(session, work, answer["migration_placement"])
     if context is None:
         import logging
         logging.getLogger(__name__).info("saved work import context skipped: %s %s",
@@ -83,3 +85,15 @@ def import_work(session, work, history, refinement, render_defaults):
         variation["authority_digest"], work.at)))
     session.flush()
     write_bodies(session, work.user_id, work.id, stored["bodies"])
+
+def save_migration(session, work, record):
+    connection = session.connection()
+    connection.exec_driver_sql(
+        "CREATE TABLE IF NOT EXISTS saijiki_v5_placement(owner_id TEXT, history_id TEXT,"
+        "ddl_digest TEXT,kind TEXT,detail BLOB,consumed INTEGER,PRIMARY KEY(owner_id,history_id))"
+    )
+    connection.exec_driver_sql(
+        "INSERT INTO saijiki_v5_placement VALUES (?,?,?,?,?,?)",
+        (work.user_id, work.id, hashlib.sha256((work.ddl or "").encode()).hexdigest(), "U",
+         json.dumps({"words": record["words"]}, ensure_ascii=False).encode(), int(record["consumed"])),
+    )

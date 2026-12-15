@@ -122,7 +122,7 @@ fn unresolved_clause_patch_keeps_typed_facts_and_resolves_the_clause() {
 
 #[test]
 fn patch_preserves_unchanged_local_diagnostics_outside_the_hole() {
-    let source = "出力: 黒い背景に、粗筆の黒い四角を中心に置く。面: 粗く塗りつぶす。";
+    let source = "出力: 黒い背景に、粗筆の黒い四角を置く。面: 粗く塗りつぶす。";
     let base = compile_typed_ddl(
         NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, Vec::new()).unwrap(),
         &[],
@@ -148,7 +148,7 @@ fn patch_preserves_unchanged_local_diagnostics_outside_the_hole() {
             &base,
             vec![edit(
                 &base.holes[0],
-                "背景を黒で埋める。太いガッシュの黒い四角を中心に置く。",
+                "背景を黒で埋める。太いガッシュの黒い四角を置く。",
             )],
         ),
         &[],
@@ -326,9 +326,9 @@ fn stale_order_range_overlap_and_target_boundaries_fail_closed() {
         ),
         VisiblePatchDiagnostic::ExplicitTarget,
     );
-    let explicit_scale_base = compile_typed_ddl(
+    let explicit_thinness_base = compile_typed_ddl(
         NormalizedDdlDocument::new(
-            "small circle. many square",
+            "thin circle. many square",
             ResolvedInstructionLanguage::En,
             Vec::new(),
         )
@@ -337,20 +337,20 @@ fn stale_order_range_overlap_and_target_boundaries_fail_closed() {
         None,
         LIMITS,
     );
-    let explicit_scale = explicit_scale_base
+    let explicit_thinness = explicit_thinness_base
         .deliveries
         .iter()
-        .find(|item| item.identity.owner == SemanticDeliveryOwner::RelativeScale)
+        .find(|item| item.identity.owner == SemanticDeliveryOwner::Thinness)
         .unwrap();
     assert_error(
-        &explicit_scale_base,
+        &explicit_thinness_base,
         patch(
-            &explicit_scale_base,
+            &explicit_thinness_base,
             vec![VisibleDdlPatchEdit {
-                hole_id: explicit_scale.id.clone(),
-                allowed_span: explicit_scale.span.unwrap(),
+                hole_id: explicit_thinness.id.clone(),
+                allowed_span: explicit_thinness.span.unwrap(),
                 expected_range_digest: String::new(),
-                replacement: "small".to_owned(),
+                replacement: "thin".to_owned(),
             }],
         ),
         VisiblePatchDiagnostic::ExplicitTarget,
@@ -639,7 +639,6 @@ fn schema_fixture_and_patch_diagnostic_matrix_are_closed() {
         VisiblePatchDiagnostic::TargetUnresolved,
         VisiblePatchDiagnostic::NewDiagnostic,
         VisiblePatchDiagnostic::CandidateIntegrityFailure,
-        VisiblePatchDiagnostic::NumericRangeOutsideWords,
         VisiblePatchDiagnostic::RangeWordsNotKept,
     ];
     assert_eq!(
@@ -652,29 +651,28 @@ fn schema_fixture_and_patch_diagnostic_matrix_are_closed() {
 }
 
 /// A1 (2026-10-06): a completion may keep the author's words and write the
-/// place in numbers after them. A position word read in those words keeps the
-/// established fact only when the numbers lie inside its range.
+/// place in numbers after them. A former name imposes no numeric boundary.
 #[test]
 fn completion_range_keeps_the_words_it_matches() {
     let mut mismatches = Vec::new();
     for (language, source, from, to, outside) in [
         (
             ResolvedInstructionLanguage::Ja,
-            "右下に橙色の小さな円を十個ランダムに散らす。",
+            "右下に橙色の円を十個ランダムに散らす。",
             "右下に",
             "右下（横2/3〜1、縦2/3〜1）に",
             "右下（横2/3〜1、縦0〜1/3）に",
         ),
         (
             ResolvedInstructionLanguage::En,
-            "scatter ten small orange circles randomly at the bottom right.",
+            "scatter ten orange circles randomly at the bottom right.",
             "at the bottom right",
             "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)",
             "at the bottom right (horizontal 2/3 to 1, vertical 0 to 1/3)",
         ),
         (
             ResolvedInstructionLanguage::Ja,
-            "右の隅に橙色の小さな円を十個ランダムに散らす。",
+            "右の隅に橙色の円を十個ランダムに散らす。",
             "右の隅に",
             "右の隅（横4/5〜1、縦4/5〜1）に",
             "右の隅（横2/3〜1、縦2/3〜1）に",
@@ -699,18 +697,18 @@ fn completion_range_keeps_the_words_it_matches() {
         if let Err(reason) = &accepted {
             mismatches.push(format!("{source} -> {}: {reason:?}", replaced(to)));
         }
-        let rejected = validate_visible_ddl_patch(
+        let outside_result = validate_visible_ddl_patch(
             &base,
             &patch(&base, vec![edit(holes[0], &replaced(outside))]),
             &[],
             None,
             LIMITS,
         );
-        if rejected.as_ref().err() != Some(&VisiblePatchDiagnostic::NumericRangeOutsideWords) {
+        if outside_result.is_err() {
             mismatches.push(format!(
                 "{source} -> {}: {:?}",
                 replaced(outside),
-                rejected.err()
+                outside_result.err()
             ));
         }
     }
@@ -720,7 +718,7 @@ fn completion_range_keeps_the_words_it_matches() {
 /// Words without a position word are not matched: the numbers stand.
 #[test]
 fn completion_range_without_a_position_word_is_not_matched() {
-    let source = "右寄りに橙色の小さな円を十個ランダムに散らす。";
+    let source = "右寄りに橙色の円を十個ランダムに散らす。";
     let base = compiled(source, ResolvedInstructionLanguage::Ja);
     let holes = source_ordered_holes(&base);
     assert_eq!(holes.len(), 1, "{:?}", base.holes);
@@ -746,7 +744,7 @@ fn completion_range_without_a_position_word_is_not_matched() {
 /// move its bounds.
 #[test]
 fn completion_keeps_a_numeric_range_in_the_hole_clause() {
-    let source = "右下（横2/3〜1、縦2/3〜1）に橙色の小さな円を十個ランダムに散らす。";
+    let source = "右下（横2/3〜1、縦2/3〜1）に橙色の円を十個ランダムに散らす。";
     let base = compiled(source, ResolvedInstructionLanguage::Ja);
     let holes = source_ordered_holes(&base);
     assert_eq!(holes.len(), 1, "{:?}", base.holes);
@@ -781,15 +779,12 @@ fn completion_keeps_a_numeric_range_in_the_hole_clause() {
 }
 
 /// A3 (2026-10-11): a range whose words the author changed takes new numbers
-/// only. Its words stay to the letter, and a position word they hold must
-/// contain the numbers, even the old ones; the same numbers pass for words that
-/// mean the same place (T3).
+/// only. Its words stay to the letter, with no name-to-number check.
 #[test]
 fn a_range_whose_words_changed_takes_new_numbers_only() {
-    use VisiblePatchDiagnostic::{NumericRangeOutsideWords, RangeWordsNotKept};
+    use VisiblePatchDiagnostic::RangeWordsNotKept;
     let ja = ResolvedInstructionLanguage::Ja;
-    let completed =
-        "白い四角を中心に置く。右下（横2/3〜1、縦2/3〜1）に橙色の小さな円を十個散らす。";
+    let completed = "白い四角を置く。右下（横2/3〜1、縦2/3〜1）に橙色の円を十個散らす。";
     let record = record_of(completed, ja);
     let mut mismatches = Vec::new();
     for (words, replacement, expected) in [
@@ -805,11 +800,7 @@ fn a_range_whose_words_changed_takes_new_numbers_only() {
             "左上（横0〜1/3、縦0〜1/3）に",
             Some(RangeWordsNotKept),
         ),
-        (
-            "上",
-            "上（横2/3〜1、縦2/3〜1）",
-            Some(NumericRangeOutsideWords),
-        ),
+        ("上", "上（横2/3〜1、縦2/3〜1）", None),
         ("上", "上（横0〜1、縦0〜1/3）", None),
         ("右下のあたり", "右下のあたり（横2/3〜1、縦2/3〜1）", None),
     ] {
@@ -846,7 +837,7 @@ fn a_range_whose_words_changed_takes_new_numbers_only() {
 #[test]
 fn one_of_two_ranges_whose_words_changed_can_take_its_numbers_alone() {
     let ja = ResolvedInstructionLanguage::Ja;
-    let completed = "右寄り（横2/3〜1、縦0〜1）に赤い円を置く。右下（横2/3〜1、縦2/3〜1）に橙色の小さな円を十個散らす。";
+    let completed = "右寄り（横2/3〜1、縦0〜1）に赤い円を置く。右下（横2/3〜1、縦2/3〜1）に橙色の円を十個散らす。";
     let record = record_of(completed, ja);
     let edited = completed
         .replace("右寄り", "左寄り")
@@ -874,8 +865,7 @@ fn one_of_two_ranges_whose_words_changed_can_take_its_numbers_alone() {
 /// word, so a range whose words now say it takes numbers inside that edge. The
 /// A3 measurement en-3 kept the old numbers for `the left edge`.
 #[test]
-fn a_range_renamed_to_a_spaced_edge_takes_numbers_inside_the_edge() {
-    use VisiblePatchDiagnostic::NumericRangeOutsideWords;
+fn a_spaced_edge_has_no_fixed_bounds() {
     let en = ResolvedInstructionLanguage::En;
     let completed =
         "arrange three red circles at the right side (horizontal 2/3 to 1, vertical 0 to 1).";
@@ -887,10 +877,7 @@ fn a_range_renamed_to_a_spaced_edge_takes_numbers_inside_the_edge() {
         let holes = words_changed_holes(&base);
         assert_eq!(holes.len(), 1, "{edited}: {:?}", base.holes);
         for (numbers, expected) in [
-            (
-                "(horizontal 2/3 to 1, vertical 0 to 1)",
-                Some(NumericRangeOutsideWords),
-            ),
+            ("(horizontal 2/3 to 1, vertical 0 to 1)", None),
             ("(horizontal 0 to 1/10, vertical 0 to 1)", None),
         ] {
             let replacement = format!("{words} {numbers}");

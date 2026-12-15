@@ -155,6 +155,7 @@ impl VisibleDocument {
             SAIJIKI_V1_ASSET_ID,
             SAIJIKI_V2_ASSET_ID,
             SAIJIKI_V3_ASSET_ID,
+            inku_ddl::SAIJIKI_V4_ASSET_ID,
         ]
         .contains(&self.saijiki.as_str())
         {
@@ -773,6 +774,8 @@ pub enum AuthoringInput {
         source: String,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         allow_placement: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        migration_placement: Option<MigrationPlacement>,
         /// The record of the ranges completions wrote, kept with the work this
         /// DDL comes from (A3). A text alone, or a work without completions,
         /// has none.
@@ -1011,6 +1014,8 @@ pub struct PipelineSnapshot {
     pub placement_record: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub allow_placement: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub migration_placement: Option<MigrationPlacement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) placing: Option<placer::Pending>,
     /// The record of the layers the laws stage placed in this work's DDL
@@ -1735,7 +1740,13 @@ impl PipelineSnapshot {
                     .config
                     .placement_retry
                     .unwrap_or(self.config.stage1_retry);
-                policy.max_attempts = policy.max_attempts.min(2);
+                policy.max_attempts = policy.max_attempts.min(
+                    if self.placing.as_ref().is_some_and(|p| p.migration) {
+                        1
+                    } else {
+                        2
+                    },
+                );
                 policy
             }
             LlmStage::GenerateNormalizedDdl => self.config.stage1_retry,
@@ -5048,6 +5059,7 @@ fn advance_impl(
             colors: None,
             completion_ranges: None,
             placement_record: None,
+            migration_placement: None,
             allow_placement: false,
             placing: None,
             laws_layers: None,
@@ -5069,6 +5081,7 @@ fn advance_impl(
         match authoring {
             AuthoringInput::DirectDdl {
                 source,
+                migration_placement,
                 allow_placement,
                 completion_ranges,
                 placement_record,
@@ -5077,6 +5090,7 @@ fn advance_impl(
                 declare_canvas,
             } => {
                 state.allow_placement = allow_placement;
+                state.migration_placement = migration_placement;
                 state.placement_record =
                     placement_record.filter(inku_ddl::placement_record::readable);
                 if state.placement_record.is_none() {
@@ -5505,4 +5519,12 @@ impl PipelineSnapshot {
             }
         }
     }
+}
+
+/// Empty phrases introduced by the one-time v5 conversion. User-authored
+/// empty phrases are not subject to this limit.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct MigrationPlacement {
+    pub words: Vec<String>,
+    pub consumed: bool,
 }

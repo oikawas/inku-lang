@@ -22,9 +22,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _GENERATED_TS = _REPO_ROOT / "web" / "src" / "lib" / "saijiki.generated.ts"
 
 
-def test_all_saijiki_categories_match_the_core_v4_asset():
-    asset = json.loads((_REPO_ROOT / "core/crates/inku-ddl/assets/saijiki-v4.json").read_text())
-    assert asset["asset_id"] == "inku.saijiki.v4"
+def test_all_saijiki_categories_match_the_core_v5_asset():
+    asset = json.loads((_REPO_ROOT / "core/crates/inku-ddl/assets/saijiki-v5.json").read_text())
+    assert asset["asset_id"] == "inku.saijiki.v5"
     from inku_server.saijiki_generated import BUNDLES
     assert BUNDLES == asset["bundles"]
     assert next(c for c in saijiki.display_categories("ja") if c["key"] == "aida")["bundle"] == asset["relations_bundle"]
@@ -123,14 +123,6 @@ _EXPECTED_PAIRING: dict[str, tuple[tuple[str, str], ...]] = {'katachi': (('円',
              ('多角形', 'polygon'),
              ('半円', 'semicircle'),
              ('三日月', 'crescent')),
- 'katamuki': (('水平', 'horizontal'),
-              ('垂直', 'vertical'),
-              ('斜め', 'diagonal'),
-              ('右上がり', 'rising'),
-              ('右下がり', 'falling'),
-              ('左上がり', 'left-rising'),
-              ('左下がり', 'left-falling'),
-              ('回転', 'rotated')),
  'tezawari': (('銀筆', 'silverpoint'),
               ('鉛筆', 'pencil'),
               ('ペン', 'pen'),
@@ -181,14 +173,6 @@ _EXPECTED_PAIRING: dict[str, tuple[tuple[str, str], ...]] = {'katachi': (('円',
             ('小刻みに', 'tightly'),
             ('揺れる', 'swaying'),
             ('波打つ', 'undulating')),
- 'basho': (('上', 'top'),
-           ('下', 'bottom'),
-           ('中心', 'center'),
-           ('左端', 'left-edge'),
-           ('右端', 'right-edge'),
-           ('上端', 'top-edge'),
-           ('下端', 'bottom-edge'),
-           ('隅', 'corner')),
  'ugoki': (('置く', 'place'),
            ('並べる', 'line-up'),
            ('引く', 'draw'),
@@ -196,25 +180,9 @@ _EXPECTED_PAIRING: dict[str, tuple[tuple[str, str], ...]] = {'katachi': (('円',
            ('埋める', 'fill'),
            ('敷き詰める', 'tile')),
  'jun': (('交互に', 'alternating'), ('順に', 'in order')),
- 'wariai': (('縦長', 'tall'), ('横長', 'wide'), ('全幅', 'full-width'), ('半幅', 'half-width')),
  'futosa': (('ごく細い', 'very thin'), ('細い', 'thin'), ('太い', 'thick'), ('ごく太い', 'very thick')),
- 'ookisa': (('ごく小さな', 'very small'),
-            ('小さな', 'small'),
-            ('普通の大きさ', 'normal-sized'),
-            ('大きな', 'large'),
-            ('ごく大きな', 'very large')),
  'kotei': (('削り跡', 'scraped'), ('塗り残し', 'reserved'), ('重ね描き', 'restated')),
- 'aida': (('沿う', 'along'),
-          ('触れない', 'not touching'),
-          ('切る', 'cutting'),
-          ('間に', 'between'),
-          ('触れる', 'touching'),
-          ('つながる', 'connected'),
-          ('載る', 'resting on'),
-          ('中に', 'inside'),
-          ('重なる', 'overlaps'),
-          ('横切る', 'crossing'),
-          ('鏡写し', 'mirrored'))}
+ 'aida': (('鏡写し', 'mirrored'),)}
 
 
 def test_display_lists_pair_ja_and_en_by_position():

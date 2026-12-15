@@ -572,7 +572,7 @@ fn span_before_rebuild(
 pub fn migrate_document_from_saijiki_v1(
     document: &NormalizedDdlDocument,
 ) -> Result<SaijikiDocumentMigration, SaijikiMigrationError> {
-    migrate_document_to_current(document, SaijikiEdition::V1)
+    crate::saijiki::read_v4(|| migrate_document_to_current(document, SaijikiEdition::V1))
 }
 
 /// Rewrite one saved v2 document to the current edition, word by word at its positions.
@@ -587,7 +587,7 @@ pub fn migrate_document_from_saijiki_v1(
 pub fn migrate_document_from_saijiki_v2(
     document: &NormalizedDdlDocument,
 ) -> Result<SaijikiDocumentMigration, SaijikiMigrationError> {
-    migrate_document_to_current(document, SaijikiEdition::V2)
+    crate::saijiki::read_v4(|| migrate_document_to_current(document, SaijikiEdition::V2))
 }
 
 /// Rewrite one saved v3 document to the current edition, word by word at its positions.
@@ -596,7 +596,7 @@ pub fn migrate_document_from_saijiki_v2(
 pub fn migrate_document_from_saijiki_v3(
     document: &NormalizedDdlDocument,
 ) -> Result<SaijikiDocumentMigration, SaijikiMigrationError> {
-    migrate_document_to_current(document, SaijikiEdition::V3)
+    crate::saijiki::read_v4(|| migrate_document_to_current(document, SaijikiEdition::V3))
 }
 
 fn migrate_document_to_current(

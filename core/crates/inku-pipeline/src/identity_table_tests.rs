@@ -99,6 +99,7 @@ fn start(definitions: Vec<inku_ddl::MacroDefinition>) -> crate::protocol::Envelo
             config: Box::new(pipeline_config),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement: None,
                 allow_placement: false,
                 source: "ink wash ground. place one red circle at center.".into(),
                 completion_ranges: None,

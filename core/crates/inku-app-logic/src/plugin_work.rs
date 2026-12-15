@@ -218,6 +218,7 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
         let migrate: fn(Vec<u8>) -> Vec<u8> = match edition {
             SAIJIKI_V2_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v2,
             SAIJIKI_V3_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v3,
+            inku_ddl::SAIJIKI_V4_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v4,
             _ => return Err("edition_unknown".into()),
         };
         let definitions: Vec<Value> = plugins
@@ -723,6 +724,7 @@ fn migrate_ddl_v2_export(request: &Map<String, Value>) -> ResultValue {
     let migrate = match edition {
         "inku.saijiki.v2" => crate::saijiki_migration::migrate_saijiki_v2,
         "inku.saijiki.v3" => crate::saijiki_migration::migrate_saijiki_v3,
+        "inku.saijiki.v4" => crate::saijiki_migration::migrate_saijiki_v4,
         _ => return Err("invalid_saijiki_edition".into()),
     };
     let plugins = array(&json!(request), "plugins")?;

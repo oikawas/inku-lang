@@ -118,12 +118,12 @@ def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness)
     record = next(row for row in map(json.loads, data.splitlines())
                   if row.get("kind") == "refinement" and row["history_id"] == "work-1")
     linked = store.read_linked_history("owner", "work-1")
-    assert linked.history.source == "place one small blue circle at center."
+    assert linked.history.source == 'place one diameter 0.12 blue circle at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).'
     assert linked.saved_config == record["config"]
     assert linked.history.metadata["image_ddl"] == record["image_ddl"]
     for key in ("completion_ranges", "laws_layers", "laws_basis", "description_ddl"):
         assert getattr(linked, key) == record[key]
-    assert store.read("owner", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
+    assert store.read("owner", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v5"
     for path in ("history/work-1/fork", "legacy/work-0/fork", "legacy/work-2/fork"):
         response = client.post(f"/api/pipeline/{path}", headers={"x-owner": "owner"},
                                json={"kind": "direct_ddl", "text": "中心に黒い円。"})
@@ -161,7 +161,7 @@ def test_exchange_between_owners_and_reject_a_broken_line(harness):
     rows = [json.loads(line) for line in exported.splitlines()]
     refinements = [row for row in rows if row.get("kind") == "refinement"]
     assert rows[0]["counts"]["refinement"] == len(refinements) == 1
-    assert refinements[0]["saijiki"] == "inku.saijiki.v4"
+    assert refinements[0]["saijiki"] == "inku.saijiki.v5"
     assert all(set(item["authority"]) == {"authority", "origin"} for item in refinements)
     assert all(set(item["options"]) <= {"catalog_mode", "route", "ui_lang"} for item in refinements)
     copies = upload(client, exported, "copy").json()["ids"]
@@ -170,7 +170,7 @@ def test_exchange_between_owners_and_reject_a_broken_line(harness):
     original = store.read_linked_history("owner", ids[1])
     copied = store.read_linked_history("copy", copies[1])
     assert original.variation_id != copied.variation_id
-    assert store.read("copy", copied.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
+    assert store.read("copy", copied.variation_id)["document"]["saijiki"] == "inku.saijiki.v5"
     for key in ("ddl_digest", "saved_config", "host_options", "macro_catalog", "completion_ranges",
                 "laws_layers", "laws_basis", "description_ddl"):
         assert getattr(original, key) == getattr(copied, key)
@@ -269,7 +269,7 @@ def test_v4_round_trip_can_fork_with_the_native_core(harness):
     assert response.status_code == 200, response.text
     copied_id = response.json()["ids"][0]
     linked = store.read_linked_history("copy", copied_id)
-    assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
+    assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v5"
 
     native = PipelineService(
         binding, store, config_for=lambda _owner, work: work["saved_config"],
@@ -292,8 +292,8 @@ def test_v4_round_trip_can_fork_with_the_native_core(harness):
         view = native.execution("copy", execution_id).view()
         assert view["phase"]["tag"] != "failed", view
         execution = store.read_execution("copy", execution_id)
-        assert json.loads(execution.state_bytes)["snapshot"]["document"]["saijiki"] == "inku.saijiki.v4"
-        assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
+        assert json.loads(execution.state_bytes)["snapshot"]["document"]["saijiki"] == "inku.saijiki.v5"
+        assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v5"
     finally:
         native.close()
 
@@ -425,3 +425,21 @@ def test_a_kept_colophon_is_overwritten_only_on_its_own_node(harness):
             row["body"] = "rewritten"
     assert upload(client, _pack_with_edge_metadata(rewritten)).json()["count"] == 3
     assert _lineage(factory)[2] == [("colophon-1", "node-2", "rewritten")]
+
+def test_migration_placement_survives_pack_after_consumption(harness):
+    factory, store, client, _, _ = harness
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-refinement.inkupack").read_bytes().splitlines()]
+    record = next(r for r in rows if r.get("kind") == "refinement" and r["history_id"] == "work-1")
+    record["saijiki"] = "inku.saijiki.v4"
+    history = next(r for r in rows if r.get("kind") == "history" and r["id"] == "work-1")
+    history["ddl"] = "Place one blue circle at the corner."
+    data = b"\n".join(json.dumps(r, ensure_ascii=False).encode() for r in rows) + b"\n"
+    assert upload(client, data).status_code == 200
+    marker = store.migration_placement("owner", "work-1")
+    assert marker == {"words": ["corner"], "consumed": False}
+    with factory.begin() as session:
+        session.connection().exec_driver_sql("UPDATE saijiki_v5_placement SET consumed=1")
+    exported = export_workpack(factory, actor("owner"), ["work-1"], app_version="test", build=1)
+    answer = upload(client, exported, "copy")
+    assert answer.status_code == 200
+    assert store.migration_placement("copy", answer.json()["ids"][0]) == {**marker, "consumed": True}

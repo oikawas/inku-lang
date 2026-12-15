@@ -80,6 +80,9 @@ pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> 
     let end = begin + offset + last.len_utf8();
     let angle =
         quote != start || (ja && source[skip_japanese_space(source, end)..].starts_with('の'));
+    if angle && crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5 {
+        return None;
+    }
     if ja
         && !angle
         && (!japanese_words_left_boundary(source, start) || !followed_by_ni(source, end))

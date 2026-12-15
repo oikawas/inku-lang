@@ -197,12 +197,31 @@ fn begin(
     begin_with_host(c, source, selection, record, true, true)
 }
 fn begin_with_host(
+    c: PipelineConfig,
+    source: &str,
+    selection: Option<Vec<usize>>,
+    record: Option<Value>,
+    supports: bool,
+    allow_placement: bool,
+) -> StepOutput {
+    begin_migration(
+        c,
+        source,
+        selection,
+        record,
+        supports,
+        allow_placement,
+        None,
+    )
+}
+fn begin_migration(
     mut c: PipelineConfig,
     source: &str,
     selection: Option<Vec<usize>>,
     record: Option<Value>,
     supports: bool,
     allow_placement: bool,
+    migration_placement: Option<inku_pipeline::machine::MigrationPlacement>,
 ) -> StepOutput {
     c.reposition = selection;
     c.placement_reader = Some("script/model".into());
@@ -214,6 +233,7 @@ fn begin_with_host(
             config: Box::new(c),
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
+                migration_placement,
                 allow_placement,
                 source: source.into(),
                 completion_ranges: None,
@@ -480,7 +500,7 @@ fn holes_are_settled_before_placement() {
 #[test]
 fn other_shapes_are_in_paper_units() {
     let source = format!(
-        "{SOURCE}\nplace one red circle with radius 0.05 at horizontal 0.2, vertical 0.4.\nplace one red horizontal line with length 0.4 at horizontal 0.5, vertical 0.5."
+        "{SOURCE}\nplace one red circle with radius 0.05 at horizontal 0.2, vertical 0.4.\nplace one red line with length 0.4 at horizontal 0.5, vertical 0.5."
     );
     let s = start(&source, None, None);
     let m = message(&s);
@@ -523,7 +543,7 @@ fn numbering_and_geometry_match_the_instructions() {
     host["canvas_format_id"] = json!("golden");
     c.compiler.host = serde_json::from_value(host).unwrap();
     let src = format!(
-        "Aspect ratio 809:500.\n\n\"Moon\"\nplace one red horizontal line with length 0.4 at horizontal 0.5, vertical 0.5.\n{SOURCE}\nplace one red circle.\nscatter ten small orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
+        "Aspect ratio 809:500.\n\n\"Moon\"\nplace one red line with length 0.4 at horizontal 0.5, vertical 0.5.\n{SOURCE}\nplace one red circle.\nscatter ten orange circles diameter 0.12 at \"bottom right\" (horizontal 2/3 to 1, vertical 2/3 to 1)."
     );
     let s = begin(c, &src, None, None).snapshot;
     let m = message(&s);
@@ -648,9 +668,9 @@ fn quoted_range_uses_placement_without_completion_approval() {
 }
 
 #[test]
-fn old_orientation_is_read_without_calling_the_placer() {
+fn migrated_orientation_uses_only_degrees_without_calling_the_placer() {
     let state = draw_locally(
-        r#"Place one red square with orientation "right" (rotated 22.5 degrees) at horizontal 0.5, vertical 0.5."#,
+        "Place one red square rotated 22.5 degrees at horizontal 0.5, vertical 0.5.",
         None,
     );
     assert!(state.placement_record.is_none());
@@ -820,4 +840,35 @@ fn absent_placement_support_draws_paths_in_both_languages() {
         let drawn = draw_locally(source, None);
         assert_eq!(drawn.delivery.unwrap().score.unwrap().version, "0.26.0");
     }
+}
+
+#[test]
+fn migration_only_sends_once_and_does_not_disable_explicit_placement() {
+    let draw = |consumed, selection| {
+        begin_migration(
+            config(),
+            SOURCE,
+            selection,
+            None,
+            true,
+            true,
+            Some(inku_pipeline::machine::MigrationPlacement {
+                words: vec!["above".into()],
+                consumed,
+            }),
+        )
+        .snapshot
+    };
+    let first = draw(false, None);
+    assert_eq!(first.action.as_ref().unwrap().tag, "place_words");
+    assert!(first.migration_placement.as_ref().unwrap().consumed);
+    let failure = answers(&first, json!([]));
+    assert!(
+        failure
+            .action
+            .as_ref()
+            .is_none_or(|a| a.tag != "place_words")
+    );
+    assert!(draw(true, None).action.is_none());
+    assert_eq!(draw(true, Some(vec![0])).action.unwrap().tag, "place_words");
 }

@@ -274,6 +274,7 @@ bytes_exports!(
     migrate_saijiki_v1,
     migrate_saijiki_v2,
     migrate_saijiki_v3,
+    migrate_saijiki_v4,
     line_animation,
     onpu_from_work,
     compile_document

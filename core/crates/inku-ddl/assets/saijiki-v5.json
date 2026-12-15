@@ -1,0 +1,1678 @@
+{
+  "schema_version": 1,
+  "asset_id": "inku.saijiki.v5",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "categories": [
+    {
+      "key": "katachi",
+      "name_ja": "かたち",
+      "name_en": "forms",
+      "bundle": "what",
+      "marker_class": "shape",
+      "words": [
+        {
+          "id": "circle",
+          "surface_ja": "円",
+          "surface_en": "circle",
+          "description": {
+            "ja": "正円を描く。中心と半径で配置される。",
+            "en": "Draws a true circle, placed by its center and radius."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "ellipse",
+          "surface_ja": "楕円",
+          "surface_en": "ellipse",
+          "description": {
+            "ja": "幅と高さが 5:3 の楕円を描く。幅と高さを数字で指定できる。",
+            "en": "Draws an ellipse with a 5:3 aspect ratio. Width and height can be specified numerically."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "triangle",
+          "surface_ja": "三角",
+          "surface_en": "triangle",
+          "description": {
+            "ja": "頂点を上にした三角を描く。",
+            "en": "Draws a triangle with its apex at the top."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "parser_surfaces_ja": [
+            "三角形"
+          ]
+        },
+        {
+          "id": "square",
+          "surface_ja": "四角",
+          "surface_en": "square",
+          "description": {
+            "ja": "正方形を描く。幅と高さを変えると長方形になる。",
+            "en": "Draws a square. Different widths and heights give a rectangle."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "parser_surfaces_ja": [
+            "四角形",
+            "長方形"
+          ],
+          "parser_surfaces_en": [
+            "rectangle"
+          ]
+        },
+        {
+          "id": "line",
+          "surface_ja": "線",
+          "surface_en": "line",
+          "description": {
+            "ja": "始点から終点へ、まっすぐな線を引く。",
+            "en": "Draws a straight line from its start to its end."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "parser_surfaces_en": [
+            "lines"
+          ]
+        },
+        {
+          "id": "arc",
+          "surface_ja": "弧",
+          "surface_en": "arc",
+          "description": {
+            "ja": "円周の一部を描く。半円・三日月を添えると、その形の弧になる。",
+            "en": "Draws part of a circle's rim. Semicircle or crescent gives the arc that form."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "free_line",
+          "surface_ja": "自由線",
+          "surface_en": "free line",
+          "description": {
+            "ja": "始点と終点のあいだを、直線・円弧・自由な曲がりをつないだ道筋で引く。道筋は描くたびに組み直す。",
+            "en": "Draws the path between its two ends from straight runs, arcs and free bends, built anew at each drawing."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "point",
+          "surface_ja": "点",
+          "surface_en": "point",
+          "description": {
+            "ja": "塗った小さな丸を置く（直径は画面の短い辺の約 1.2%）。向きと揺れの語は効かない。",
+            "en": "Places a small filled dot, about 1.2% of the frame's short side across. Angle and sway words do not apply."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "cloudform",
+          "surface_ja": "雲形",
+          "surface_en": "cloudform",
+          "description": {
+            "ja": "輪郭がゆるく膨らみ、ところどころくびれる閉じた形を描く。輪郭は描くたびに決まる。",
+            "en": "Draws a closed form whose outline swells and pinches here and there, decided anew at each drawing."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "polygon",
+          "surface_ja": "多角形",
+          "surface_en": "polygon",
+          "description": {
+            "ja": "頂点を上にした正多角形を描く。五角形が既定で、六角形〜八角形とも書ける。",
+            "en": "Draws a regular polygon with a vertex at the top: five sides by default, or six to eight when written."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": true,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "semicircle",
+          "surface_ja": "半円",
+          "surface_en": "semicircle",
+          "description": {
+            "ja": "円の半分の弧を描く。",
+            "en": "Draws an arc of half a circle."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "arc_form",
+          "semantic_category": "ratio"
+        },
+        {
+          "id": "crescent",
+          "surface_ja": "三日月",
+          "surface_en": "crescent",
+          "description": {
+            "ja": "細い三日月の形を描く。",
+            "en": "Draws a thin crescent moon."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "arc_form",
+          "semantic_category": "ratio"
+        }
+      ],
+      "marker_order_ja": [
+        "線",
+        "円",
+        "楕円",
+        "三角",
+        "四角",
+        "多角形",
+        "弧",
+        "自由線",
+        "点",
+        "雲形",
+        "半円",
+        "三日月"
+      ],
+      "marker_order_en": [
+        "line",
+        "circle",
+        "ellipse",
+        "triangle",
+        "square",
+        "polygon",
+        "arc",
+        "free line",
+        "point",
+        "cloudform",
+        "semicircle",
+        "crescent"
+      ]
+    },
+    {
+      "key": "tezawari",
+      "name_ja": "てざわり",
+      "name_en": "touches",
+      "bundle": "with",
+      "marker_class": "material",
+      "words": [
+        {
+          "id": "silverpoint",
+          "surface_ja": "銀筆",
+          "surface_en": "silverpoint",
+          "physical_description": {
+            "ja": "揺らぎがほとんどない、細かな線の痕。",
+            "en": "A fine line trace with almost no sway."
+          },
+          "description": {
+            "ja": "非常に細く、筆致の変化をほぼ抑えた線。",
+            "en": "A very thin line with almost no variation in touch."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "silverpoint",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "pencil",
+          "surface_ja": "鉛筆",
+          "surface_en": "pencil",
+          "physical_description": {
+            "ja": "連続的に揺らぐ線に、薄い副線と微細な粒が残る。",
+            "en": "A continuously swaying line with faint secondary traces and fine grain."
+          },
+          "description": {
+            "ja": "幅と横揺れが連動し、細かな副線と紙目の粒を伴う。",
+            "en": "Width and lateral sway move together, with fine secondary strokes and paper grain."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "pencil",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "pen",
+          "surface_ja": "ペン",
+          "surface_en": "pen",
+          "physical_description": {
+            "ja": "インクの線の痕。わずかなむらがあり、均一で硬い製図線にもなる。",
+            "en": "An ink line trace with slight variation; it can also be a uniform, hard drafting line."
+          },
+          "description": {
+            "ja": "明瞭さを保ちながら、わずかな幅と軌道の変化を持つ。",
+            "en": "Stays clear while varying slightly in width and path."
+          },
+          "default": true,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "pen",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "chalk",
+          "surface_ja": "チョーク",
+          "surface_en": "chalk",
+          "physical_description": {
+            "ja": "色の粉や蝋の擦れに、かすれと細かな隙間、粒状の欠けが残る。",
+            "en": "Colored powdery or waxy rubbing with scratchiness, fine gaps, and granular breaks."
+          },
+          "description": {
+            "ja": "幅の崩れ、途切れ、粉状の粒を含む淡い線。",
+            "en": "A pale line with broken width, gaps, and powdery grain."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "chalk",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "oil_pastel",
+          "surface_ja": "オイルパステル",
+          "surface_en": "oil pastel",
+          "physical_description": {
+            "ja": "蝋と油の不透明な色を厚く擦り重ね、短い運びの跡と紙の目が残る。",
+            "en": "Opaque waxy, oily color rubbed on thickly, leaving short stroke marks and the paper's tooth."
+          },
+          "parser_surfaces_ja": null,
+          "parser_surfaces_en": [
+            "oil-pastel"
+          ],
+          "description": {
+            "ja": "紙の目が抜ける縁と、詰まった芯の二層で引く、蝋の不透明な線。",
+            "en": "An opaque waxy line in two layers: an edge where the paper's tooth shows through and a dense core."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "oil_pastel",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "gouache",
+          "surface_ja": "ガッシュ",
+          "surface_en": "gouache",
+          "physical_description": {
+            "ja": "水で溶いた不透明な色が、つやの無い平らな塗りに乾き、筆の濃淡と擦れた副線が残る。",
+            "en": "Opaque water-based color that dries to a flat, matte coat, with brush tonal variation and rubbed secondary lines."
+          },
+          "description": {
+            "ja": "不透明でつやの無い平らな色。入りと抜きが細く、筆圧で幅が変わる。",
+            "en": "Flat, matte, opaque color, thin at entry and release, with width changing under pressure."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "gouache",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "watercolor",
+          "surface_ja": "水彩",
+          "surface_en": "watercolor",
+          "physical_description": {
+            "ja": "水で溶いた透ける色が紙にしみ、重なると濃くなり、縁に色が溜まる。",
+            "en": "Transparent water-thinned color soaks into the paper, deepens where it overlaps, and pools at the edges."
+          },
+          "parser_surfaces_ja": null,
+          "parser_surfaces_en": [
+            "watercolour"
+          ],
+          "description": {
+            "ja": "透ける色を重ね、重なると濃くなる。縁の内側に色が溜まり、作品のほかの色が少し混ざる。",
+            "en": "Layers transparent color that deepens where it overlaps and pools inside the edge, taking in a little of the work's other colors."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "watercolor",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "oil_paint",
+          "surface_ja": "油彩",
+          "surface_en": "oil paint",
+          "physical_description": {
+            "ja": "油で練った絵具を厚く塗り重ね、刷毛筋と盛り上がり、つやのある重なりが残る。",
+            "en": "Oil-bound paint laid on thickly, with bristle ridges, raised impasto, and glossy overlapping strokes."
+          },
+          "description": {
+            "ja": "厚みのある色層と筆筋を重ね、一部の運びに作品のほかの色の筋が混ざる。",
+            "en": "Layers a dense paint body with visible brush streaks; some strokes carry thin streaks of the work's other colors."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "oil_paint",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "painting_knife",
+          "surface_ja": "ペインティングナイフ",
+          "surface_en": "painting knife",
+          "physical_description": {
+            "ja": "ナイフで盛って伸ばした絵具の平らな面に、稜と縁、かすれが残る。",
+            "en": "Paint heaped and spread with a knife into flat planes, leaving ridges, edges, and dry streaks."
+          },
+          "parser_surfaces_ja": null,
+          "parser_surfaces_en": [
+            "painting-knife"
+          ],
+          "description": {
+            "ja": "ナイフの一引きで絵具を平らに盛って伸ばし、稜と影、かすれて割れる終わりを残す。ほかの色が面に混ざることもある。",
+            "en": "Each pull of the knife heaps paint and spreads it flat, leaving a ridge with its shadow and an end that breaks into dry streaks; other colors may mix into a plane."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "painting_knife",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "etching",
+          "surface_ja": "エッチング",
+          "surface_en": "etching",
+          "physical_description": {
+            "ja": "酸で腐食させた太さのそろった線に、わずかな荒れと丸い端が残り、線の重ねで陰を作る。",
+            "en": "Acid-bitten lines of even width with slightly rough edges and round ends; shading is built by layering lines."
+          },
+          "description": {
+            "ja": "太さのそろった線に、腐食の細かな荒れと丸い端。面は向きを変えた細い平行線で陰を作る。",
+            "en": "Lines of even width with finely bitten edges and round ends; surfaces build shade from fine parallel lines at varied angles."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "etching",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "computer",
+          "surface_ja": "デジタル",
+          "surface_en": "digital",
+          "physical_description": {
+            "ja": "方眼の升を並べた線と、升の点描に明るい走査線を重ねた塗り。",
+            "en": "Lines built from grid cells, and fills of dithered cells under light scan lines."
+          },
+          "description": {
+            "ja": "方眼の升を並べて線を描く。塗りは升の点描に明るい走査線を重ねる。線と輪郭は太さを変えても升の大きさが同じで、濃い・薄いは効かない。",
+            "en": "Draws lines as rows of grid squares; a fill is a dither of squares under bright scan lines. Lines and outlines keep the same square size at any width, and dense and faint do not apply to them."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "computer",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "tsuranari",
+      "name_ja": "つらなり",
+      "name_en": "continuity",
+      "bundle": "with",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "solid",
+          "surface_ja": "実線",
+          "surface_en": "solid",
+          "description": {
+            "ja": "切れ目のない線で描く。書かない時と同じ。",
+            "en": "Draws an unbroken line, the same as writing no continuity."
+          },
+          "default": true,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "dashed",
+          "surface_ja": "破線",
+          "surface_en": "dashed",
+          "description": {
+            "ja": "短い線分を、間を空けて並べて引く。線と自由線に効き、弧と閉じた形には効かない。",
+            "en": "Draws short segments with gaps between them. On lines and free lines; not on arcs or closed shapes."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "dotted",
+          "surface_ja": "点線",
+          "surface_en": "dotted",
+          "description": {
+            "ja": "点を連ねて引く。線と自由線に効き、弧と閉じた形には効かない。",
+            "en": "Draws a run of dots. On lines and free lines; not on arcs or closed shapes."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "omote",
+      "name_ja": "おもて",
+      "name_en": "surfaces",
+      "bundle": "face",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "none",
+          "surface_ja": "空",
+          "surface_en": "empty",
+          "description": {
+            "ja": "面には何も置かず、輪郭を残す。",
+            "en": "Leaves the face untouched, keeping the contour."
+          },
+          "default": true,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "none",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "solid",
+          "surface_ja": "塗り",
+          "surface_en": "flat",
+          "description": {
+            "ja": "閉じた形の面を一様に塗る。線・弧・自由線には効かない。",
+            "en": "Fills the face of a closed shape evenly. Not on lines, arcs or free lines."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "solid",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "sweep",
+          "surface_ja": "刷き",
+          "surface_en": "sweep",
+          "description": {
+            "ja": "少し向きを変えて、面を二度掃く。一度の掃きは、帯が溶け合った一枚の淡い膜になる。薄いを添えるとさらに淡くなる。線や弧では幅広い帯になる。",
+            "en": "Sweeps the face twice at slightly different angles; each sweep is one pale film of merged bands. Faint makes it paler. On a line or arc it makes a broad band."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "sweep",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "brushmarks",
+          "surface_ja": "刷毛目",
+          "surface_en": "brushmarks",
+          "description": {
+            "ja": "刷きと同じ帯を、溶け合わせずに一本ずつ重ねる。帯の重なった所が段をなして濃くなる。閉じた形の面に効く。",
+            "en": "Lays the bands of a sweep one by one without merging them, so overlaps darken in steps. On the face of a closed shape."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "brushmarks",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "grain",
+          "surface_ja": "粒",
+          "surface_en": "grain",
+          "description": {
+            "ja": "一方に流れる細かな粒が、紙の歯で途切れた面を作る。線や弧では、線のかすれが増える。",
+            "en": "Makes a face of fine grain streaming one way, broken by the paper's tooth. On a line or arc it adds skips to the stroke."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "grain",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "stipple",
+          "surface_ja": "点描",
+          "surface_en": "stipple",
+          "description": {
+            "ja": "同じ大きさの丸い点を置き、点の数で、左上の明るい側から右下の暗い側へ調子を傾ける。閉じた形の面に効く。",
+            "en": "Lays round dots of one size, more of them toward the lower right, so the tone runs from a light upper left to a dark lower right. On the face of a closed shape."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "stipple",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "hatch",
+          "surface_ja": "平行線",
+          "surface_en": "hatch",
+          "description": {
+            "ja": "平行な細い線で面を埋める。閉じた形の面に効く。",
+            "en": "Fills the face with fine parallel lines. On the face of a closed shape."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "hatch",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "crosshatch",
+          "surface_ja": "交差線",
+          "surface_en": "crosshatch",
+          "description": {
+            "ja": "平行線に、向きを変えたもう一組を重ねる。閉じた形の面に効く。",
+            "en": "Lays a second set of parallel lines across the first at another angle. On the face of a closed shape."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "crosshatch",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "aquatint",
+          "surface_ja": "メゾチント",
+          "surface_en": "mezzotint",
+          "description": {
+            "ja": "深い調子の面に、紙の白が細かな点でのぞき、左上が磨き出したように明るむ。閉じた形の面に効く。「メゾチント。」だけの文は、じの語になる。",
+            "en": "A deep-toned face where the paper shows through in fine specks, lightening toward the upper left as if burnished. On the face of a closed shape. A sentence of mezzotint alone is the ground word."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "aquatint",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "shared_surface_with": "ji"
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "sabaki",
+      "name_ja": "さばき",
+      "name_en": "handling",
+      "bundle": "face",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "dense",
+          "surface_ja": "濃い",
+          "surface_en": "dense",
+          "description": {
+            "ja": "道具の本来の濃さより濃く置く。線・弧・質感の面・塗りに効き、デジタルの線と輪郭には効かない。図は左が程よい鉛筆の点描、右が濃い点描。",
+            "en": "Lays ink or paint more densely relative to the tool, on lines, arcs, textured faces or flat fills; not on digital lines and outlines. Left: moderate pencil stipple; right: dense stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "intensity"
+        },
+        {
+          "id": "temperate",
+          "surface_ja": "程よい",
+          "surface_en": "moderate",
+          "description": {
+            "ja": "道具の本来の濃さで置く。さばきを省略した痕と同じ。図は左右とも程よい鉛筆の点描。",
+            "en": "Lays ink or paint at the tool's own opacity, as when handling is omitted. Both halves show moderate pencil stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "intensity"
+        },
+        {
+          "id": "faint",
+          "surface_ja": "薄い",
+          "surface_en": "faint",
+          "description": {
+            "ja": "道具の本来の濃さより淡く置く。線・弧・質感の面・塗りに効き、デジタルの線と輪郭には効かない。図は左が程よい鉛筆の点描、右が薄い点描。",
+            "en": "Lays ink or paint more faintly relative to the tool, on lines, arcs, textured faces or flat fills; not on digital lines and outlines. Left: moderate pencil stipple; right: faint stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "intensity"
+        },
+        {
+          "id": "bleeding",
+          "surface_ja": "にじみ",
+          "surface_en": "bleeding",
+          "description": {
+            "ja": "痕の縁の外へ、同じ色の淡いにじみを不ぞろいに広げる。痕の形は変えない。",
+            "en": "Spreads a pale, uneven halo of the same color beyond the mark's edge, without changing the mark's shape."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "spread",
+          "semantic_category": "variation"
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "kime",
+      "name_ja": "きめ",
+      "name_en": "fineness",
+      "bundle": "face",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "fine_grained",
+          "surface_ja": "細かい",
+          "surface_en": "fine-grained",
+          "description": {
+            "ja": "質感の点や線を小さくし、その分だけ数を増やす（覆う広さは変えない）。閉じた形の質感の面に添えられる。図は左が既定の点描、右が細かい点描。",
+            "en": "Makes a texture's dots or lines smaller and lays more of them, covering the same area. On the textured face of a closed shape. Left: default stipple; right: fine-grained stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "scale"
+        },
+        {
+          "id": "coarse_grained",
+          "surface_ja": "粗い",
+          "surface_en": "coarse-grained",
+          "description": {
+            "ja": "質感の点や線を大きくし、その分だけ数を減らす（覆う広さは変えない）。閉じた形の質感の面に添えられる。図は左が既定の点描、右が粗い点描。",
+            "en": "Makes a texture's dots or lines larger and lays fewer of them, covering the same area. On the textured face of a closed shape. Left: default stipple; right: coarse-grained stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "scale"
+        },
+        {
+          "id": "packed",
+          "surface_ja": "密な",
+          "surface_en": "packed",
+          "description": {
+            "ja": "質感の点や線を詰めて、数を増やして置く。閉じた形の質感の面に添えられる。図は左が既定の点描、右が密な点描。",
+            "en": "Lays a texture's dots or lines closer together, more of them. On the textured face of a closed shape. Left: default stipple; right: packed stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "density"
+        },
+        {
+          "id": "sparse",
+          "surface_ja": "疎な",
+          "surface_en": "sparse",
+          "description": {
+            "ja": "質感の点や線の間を空けて、数を減らして置く。閉じた形の質感の面に添えられる。図は左が既定の点描、右が疎な点描。",
+            "en": "Lays a texture's dots or lines farther apart, fewer of them. On the textured face of a closed shape. Left: default stipple; right: sparse stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "density"
+        },
+        {
+          "id": "underpainted",
+          "surface_ja": "下塗り",
+          "surface_en": "underpainted",
+          "description": {
+            "ja": "質感の下に画材の色を塗り、質感を塗りと逆の明るさで重ねる。閉じた形の質感の面に添えられる。図は左が既定の点描、右が下塗りの点描。",
+            "en": "Paints the tool's colour under a texture and lays the texture over it in the opposite lightness. On the textured face of a closed shape. Left: default stipple; right: underpainted stipple."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "underlayer",
+          "semantic_category": "underlayer"
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "ji",
+      "name_ja": "じ",
+      "name_en": "grounds",
+      "bundle": "ground",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "paper",
+          "surface_ja": "紙",
+          "surface_en": "paper",
+          "description": {
+            "ja": "地を無地の紙にする。細かな繊維の点がうっすら見える。",
+            "en": "Makes the ground plain paper, with faint specks of fiber."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "paper",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "washi",
+          "surface_ja": "和紙",
+          "surface_en": "washi",
+          "description": {
+            "ja": "地を和紙にする。簀の目の細い筋と長い繊維が見える。描いた痕はにじみやすく、かすれにくい。",
+            "en": "Makes the ground washi, with fine laid lines and long fibers. Marks on it spread more and skip less."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "washi",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "ink_wash",
+          "surface_ja": "薄墨地",
+          "surface_en": "ink wash ground",
+          "description": {
+            "ja": "地を薄墨で淡く染め、一方に流れる墨のむらを置く。背景の色は透けて残る。描いた痕は少しにじみやすい。",
+            "en": "Tints the ground with a pale ink wash, with pooled streaks running one way; the background color shows through. Marks on it spread a little more."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "ink_wash",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "charcoal_ground",
+          "surface_ja": "木炭地",
+          "surface_en": "charcoal ground",
+          "description": {
+            "ja": "地を木炭で擦った濃い灰にし、一方に流れる擦れを残す。背景の色は隠れる。描いた線はかすれやすく、にじみにくい。",
+            "en": "Makes the ground a dark gray rubbed with charcoal, with smudges running one way; it hides the background color. Lines on it skip more and spread less."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "charcoal_ground",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "canvas",
+          "surface_ja": "カンバス",
+          "surface_en": "canvas",
+          "description": {
+            "ja": "地を平織りの布目にする。描いた痕は、じの中でいちばんかすれやすく、にじみにくい。",
+            "en": "Makes the ground a plain-woven canvas. Marks on it skip the most of any ground and spread less."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "canvas",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "drawing_paper",
+          "surface_ja": "画用紙",
+          "surface_en": "drawing paper",
+          "description": {
+            "ja": "地を画用紙にする。細かな粒が見え、描いた線は少しかすれやすい。",
+            "en": "Makes the ground drawing paper, with fine grain. Lines on it skip a little more."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "drawing_paper",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "mezzotint",
+          "surface_ja": "メゾチント",
+          "surface_en": "mezzotint",
+          "description": {
+            "ja": "地を黒に近い版にし、磨いて明るんだ所と、目立ての跡を置く。背景の色は隠れ、色を書かない痕は白で描かれる。「メゾチント。」だけの文で、じの語になる。",
+            "en": "Makes the ground a near-black plate with burnished light patches and rocker marks; it hides the background color, and marks with no color written are drawn in white. Mezzotint alone in a sentence is this ground word."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "mezzotint",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "iro",
+      "name_ja": "いろ",
+      "name_en": "colors",
+      "bundle": "color",
+      "marker_class": "color",
+      "words": [
+        {
+          "id": "white",
+          "surface_ja": "白",
+          "surface_en": "white",
+          "description": {
+            "ja": "白系の色で描く。",
+            "en": "Draws in a white tone."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "white",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "black",
+          "surface_ja": "黒",
+          "surface_en": "black",
+          "description": {
+            "ja": "黒で描く。",
+            "en": "Draws in black."
+          },
+          "default": true,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "black",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "blue",
+          "surface_ja": "青",
+          "surface_en": "blue",
+          "description": {
+            "ja": "青系の色で描く。",
+            "en": "Draws in a blue tone."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "blue",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "red",
+          "surface_ja": "赤",
+          "surface_en": "red",
+          "description": {
+            "ja": "赤系の色で描く。",
+            "en": "Draws in a red tone."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "red",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "green",
+          "surface_ja": "緑",
+          "surface_en": "green",
+          "description": {
+            "ja": "緑系の色で描く。",
+            "en": "Draws in a green tone."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "green",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "gray",
+          "surface_ja": "灰",
+          "surface_en": "gray",
+          "description": {
+            "ja": "灰色で描く。",
+            "en": "Draws in gray."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "gray",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "yellow",
+          "surface_ja": "黄",
+          "surface_en": "yellow",
+          "description": {
+            "ja": "黄色系の色で描く。",
+            "en": "Draws in a yellow tone."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "yellow",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "orange",
+          "surface_ja": "橙",
+          "surface_en": "orange",
+          "description": {
+            "ja": "橙色系の色で描く。",
+            "en": "Draws in an orange tone."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "orange",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "purple",
+          "surface_ja": "紫",
+          "surface_en": "purple",
+          "description": {
+            "ja": "紫系の色で描く。",
+            "en": "Draws in a purple tone."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "purple",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "yuragi",
+      "name_ja": "ゆらぎ",
+      "name_en": "movements",
+      "bundle": "sway",
+      "marker_class": "variation",
+      "words": [
+        {
+          "id": "narrowly",
+          "surface_ja": "小さく",
+          "surface_en": "narrowly",
+          "description": {
+            "ja": "揺れの振れ幅を小さくする。揺れる・波打つと一緒に書く。",
+            "en": "Makes the sway narrow. Written with swaying or undulating."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "amplitude"
+        },
+        {
+          "id": "broadly",
+          "surface_ja": "大きく",
+          "surface_en": "broadly",
+          "description": {
+            "ja": "揺れの振れ幅を大きくする。揺れる・波打つと一緒に書く。",
+            "en": "Makes the sway broad. Written with swaying or undulating."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "amplitude"
+        },
+        {
+          "id": "loosely",
+          "surface_ja": "ゆるやかに",
+          "surface_en": "loosely",
+          "description": {
+            "ja": "揺れの間隔を長くする（痕の端から端までに二度ほどうねる）。振れ幅も少し大きくなる。",
+            "en": "Lengthens the sway's interval, to about two swells along the whole mark, and widens it a little."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "frequency"
+        },
+        {
+          "id": "tightly",
+          "surface_ja": "小刻みに",
+          "surface_en": "tightly",
+          "description": {
+            "ja": "揺れの間隔を短くする（痕の端から端までに十数回振れる）。振れ幅は少し小さくなる。",
+            "en": "Shortens the sway's interval, to a dozen or more swings along the whole mark, and narrows it a little."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "frequency"
+        },
+        {
+          "id": "swaying",
+          "surface_ja": "揺れる",
+          "surface_en": "swaying",
+          "english_grammar": {
+            "lemma": "sway",
+            "lexical_class": "verb",
+            "canonical_form": "present_participle",
+            "permitted_forms": [
+              "third_person_singular"
+            ]
+          },
+          "description": {
+            "ja": "線や輪郭を、不規則に揺らす。線と弧の端は動かさない。点には効かない。",
+            "en": "Sways lines and outlines irregularly, keeping the ends of lines and arcs in place. Not on points."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "quality"
+        },
+        {
+          "id": "undulating",
+          "surface_ja": "波打つ",
+          "surface_en": "undulating",
+          "english_grammar": {
+            "lemma": "undulate",
+            "lexical_class": "verb",
+            "canonical_form": "present_participle",
+            "permitted_forms": [
+              "third_person_singular"
+            ]
+          },
+          "description": {
+            "ja": "線や輪郭を、規則的な波でうねらせる。線と弧の端は動かさない。点には効かない。",
+            "en": "Makes lines and outlines undulate in a regular wave, keeping the ends of lines and arcs in place. Not on points."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "facet": "quality"
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "ugoki",
+      "name_ja": "うごき",
+      "name_en": "motions",
+      "bundle": "where",
+      "marker_class": "operation",
+      "words": [
+        {
+          "id": "place",
+          "surface_ja": "置く",
+          "surface_en": "place",
+          "description": {
+            "ja": "書いた場所に一つ置く。場所を書かなければ画面の中央に置く。",
+            "en": "Places one at the given place, or at the middle of the frame when no place is written."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "line_up",
+          "surface_ja": "並べる",
+          "surface_en": "line-up",
+          "description": {
+            "ja": "図形や組を列として並べる。",
+            "en": "Lines shapes or groups up as a row."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": [
+            "arrange"
+          ],
+          "parser_surfaces_en": [
+            "arrange",
+            "line up"
+          ]
+        },
+        {
+          "id": "draw",
+          "surface_ja": "引く",
+          "surface_en": "draw",
+          "description": {
+            "ja": "線や弧を描く動作。",
+            "en": "The act of drawing a line or an arc."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "scatter",
+          "surface_ja": "散らす",
+          "surface_en": "scatter",
+          "description": {
+            "ja": "範囲の中に、ばらばらに散らす。数を書かなければ 8 個。",
+            "en": "Scatters them irregularly within the range; eight when no count is written."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "fill",
+          "surface_ja": "埋める",
+          "surface_en": "fill",
+          "description": {
+            "ja": "範囲を形で埋める。数は、範囲の広さと形の大きさから決まる。",
+            "en": "Fills the range with the form; the count follows from the range's area and the form's size."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "tile",
+          "surface_ja": "敷き詰める",
+          "surface_en": "tile",
+          "description": {
+            "ja": "範囲の左上から、縦横の格子に並べる。書いた数と大きさを保つ。数を書かなければ 8 個。",
+            "en": "Places them on a grid from the range's top left, keeping the written count and size; eight when no count is written."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        }
+      ],
+      "marker_order_ja": [
+        "置く",
+        "引く",
+        "並べる",
+        "散らす",
+        "敷き詰める",
+        "埋める"
+      ],
+      "marker_order_en": [
+        "place",
+        "draw",
+        "arrange",
+        "scatter",
+        "tile",
+        "fill"
+      ]
+    },
+    {
+      "key": "jun",
+      "name_ja": "じゅん",
+      "name_en": "order",
+      "bundle": "where",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "alternating",
+          "surface_ja": "交互に",
+          "surface_en": "alternating",
+          "description": {
+            "ja": "二つの色や図形、組などを交互に繰り返す。組は一つとして数える。",
+            "en": "Alternates two colors, shapes, or groups. Each group counts as one."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "in_order",
+          "surface_ja": "順に",
+          "surface_en": "in order",
+          "description": {
+            "ja": "記述した色や図形、組などの順を保って繰り返す。",
+            "en": "Repeats colors, shapes, or groups in the written order."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "futosa",
+      "name_ja": "ふとさ",
+      "name_en": "widths",
+      "bundle": "with",
+      "core_modifier": "thinness",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "extra_fine",
+          "surface_ja": "ごく細い",
+          "surface_en": "very thin",
+          "description": {
+            "ja": "線と輪郭の幅を、道具の普通の幅の約 3 分の 1 にする。",
+            "en": "Makes lines and outlines about a third of the tool's normal width."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "core_modifier_value": "extra_fine"
+        },
+        {
+          "id": "fine",
+          "surface_ja": "細い",
+          "surface_en": "thin",
+          "description": {
+            "ja": "線と輪郭の幅を、道具の普通の幅の 6 割にする。",
+            "en": "Makes lines and outlines 0.6 of the tool's normal width."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "core_modifier_value": "fine"
+        },
+        {
+          "id": "thick",
+          "surface_ja": "太い",
+          "surface_en": "thick",
+          "description": {
+            "ja": "線と輪郭を、道具ごとに決めた太い幅にする（ペンでは普通の約 1.8 倍）。",
+            "en": "Makes lines and outlines the thick width set for each tool (about 1.8 times normal for the pen)."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "core_modifier_value": "thick"
+        },
+        {
+          "id": "extra_thick",
+          "surface_ja": "ごく太い",
+          "surface_en": "very thick",
+          "description": {
+            "ja": "線と輪郭を、道具ごとに決めたいちばん太い幅にする（ペンでは普通の 3 倍）。",
+            "en": "Makes lines and outlines the widest width set for each tool (three times normal for the pen)."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": null,
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "core_modifier_value": "extra_thick"
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    },
+    {
+      "key": "kotei",
+      "name_ja": "こうてい",
+      "name_en": "processes",
+      "bundle": "with",
+      "marker_class": null,
+      "words": [
+        {
+          "id": "scraped",
+          "surface_ja": "削り跡",
+          "surface_en": "scraped",
+          "description": {
+            "ja": "その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。",
+            "en": "Draws the thing, then scrapes its paint off with a knife; streaks and flakes of it are left inside its shape."
+          },
+          "default": false,
+          "prompt": false,
+          "display": true,
+          "marker": null,
+          "score_value": "scraped",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "reserved",
+          "surface_ja": "塗り残し",
+          "surface_en": "reserved",
+          "description": {
+            "ja": "その物は描かない。物の形の中では、ほかの文の痕が欠けて地が見える。",
+            "en": "Does not draw the thing; inside its shape, the marks of other statements are left out and the ground shows."
+          },
+          "default": false,
+          "prompt": false,
+          "display": true,
+          "marker": null,
+          "score_value": "reserved",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        },
+        {
+          "id": "restated",
+          "surface_ja": "重ね描き",
+          "surface_en": "restated",
+          "description": {
+            "ja": "同じ物を三度、少しずつずらして薄く描き重ねる。",
+            "en": "Draws the same thing three times, thinly, each shifted a little."
+          },
+          "default": false,
+          "prompt": false,
+          "display": true,
+          "marker": null,
+          "score_value": "restated",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null
+        }
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
+    }
+  ],
+  "relations": [
+    {
+      "relation_type": "mirrored",
+      "surface_ja": "鏡写し",
+      "surface_en": "mirrored",
+      "literals_ja": [
+        "前の形と鏡写し"
+      ],
+      "literals_en": [
+        "mirrored with the previous shape"
+      ],
+      "description": {
+        "ja": "二つの形の間の軸を挟んで、前の形の向きを鏡に映したように写す。同じ種類の形どうしにだけ効く。",
+        "en": "Mirrors the previous form's orientation across the axis between the two. Only between forms of the same kind."
+      }
+    }
+  ],
+  "relation_marker_order": {
+    "ja": [
+      "鏡写し"
+    ],
+    "en": [
+      "mirrored"
+    ]
+  },
+  "relation_display_order": [
+    "mirrored"
+  ],
+  "marker_class_order": [
+    "material",
+    "color",
+    "variation"
+  ],
+  "bundles": [
+    {
+      "key": "what",
+      "name_ja": "何を",
+      "name_en": "What"
+    },
+    {
+      "key": "with",
+      "name_ja": "何で",
+      "name_en": "With what"
+    },
+    {
+      "key": "face",
+      "name_ja": "どんな面で",
+      "name_en": "What face"
+    },
+    {
+      "key": "sway",
+      "name_ja": "どう揺れて",
+      "name_en": "How it sways"
+    },
+    {
+      "key": "color",
+      "name_ja": "何色で",
+      "name_en": "What color"
+    },
+    {
+      "key": "where",
+      "name_ja": "どう置くか",
+      "name_en": "How it's placed"
+    },
+    {
+      "key": "ground",
+      "name_ja": "何の上に",
+      "name_en": "On what ground"
+    }
+  ],
+  "relations_bundle": "where"
+}

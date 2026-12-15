@@ -724,6 +724,12 @@ class PipelineService:
                         "derivation_kind", "ddl_edit"
                     ) in {"new", "ddl_edit", "placement_change"},
                 }
+                if source_work and source_work.get("history_id") and hasattr(self.store, "migration_placement"):
+                    history_id = source_work["history_id"]
+                    migration = self.store.migration_placement(owner, history_id)
+                    if migration:
+                        run.context["migration_parent"] = history_id
+                        authoring["migration_placement"] = migration
                 if parent is None and source_work is None:
                     # A new work's DDL declares the paper it is drawn on; a
                     # DDL from a saved work is drawn as written (DDL 26).

@@ -401,7 +401,7 @@ An `emit` accepts exactly these **32 fields** and no others (`surface_fineness`,
 
 ### 3.8 Complete `semantic_ref` Reference (Saijiki v4)
 
-The active compiler vocabulary is **`core/crates/inku-ddl/assets/saijiki-v4.json`**. The table below lists every valid `category` and `id` so both human authors and AI agents can author definitions without a local repository checkout.
+The document vocabulary is in `saijiki-v5.json`. Macro definitions use the closed list of `semantic_ref` identifiers below. Position, angle, size and relation IDs retired from documents remain valid inside definitions.
 
 > **Watch for ID vs display-name differences**: The tool "digital" (`デジタル`) uses ID **`computer`**, and the surface "mezzotint" (`メゾチント`) uses ID **`aquatint`** (`mezzotint` is the `ground` ID). Retired `saijiki-v2` IDs (`rotring`, `crayon`, `brush_thin`, `brush_thick`, `burin`, `drypoint`, `dash_dot`, `waxing`, `waning`) are rejected with `unknown_semantic_id`.
 

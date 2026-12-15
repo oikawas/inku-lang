@@ -145,6 +145,10 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
                 pack.add(line)
                 counts[kind] += 1
 
+        connection = session.connection()
+        has_migrations = connection.exec_driver_sql(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='saijiki_v5_placement'"
+        ).first()
         annotations: list[dict] = []
         refinements: list[dict] = []
         for start in range(0, len(ids), _WORK_CHUNK):
@@ -152,8 +156,17 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
             loaded = {row.id: row for row in session.query(HistoryRow).filter(readable, HistoryRow.id.in_(chunk))}
             for item_id in chunk:
                 work = loaded[item_id]
-                write("history", {name: getattr(work, name) for name in _HISTORY_FIELDS
-                                  if name not in _OMITTED_WHEN_NULL or getattr(work, name) is not None})
+                history = {name: getattr(work, name) for name in _HISTORY_FIELDS
+                           if name not in _OMITTED_WHEN_NULL or getattr(work, name) is not None}
+                if has_migrations:
+                    info = connection.exec_driver_sql(
+                        "SELECT detail,consumed FROM saijiki_v5_placement WHERE owner_id=? AND history_id=? AND kind='U'",
+                        (work.user_id, work.id),
+                    ).first()
+                    if info:
+                        history["migration_placement"] = {"words": json.loads(info.detail)["words"],
+                                                          "consumed": bool(info.consumed)}
+                write("history", history)
                 annotations.append({"history_id": work.id, "note": work.note, "for_revision": work.for_revision})
                 if (record := export_refinement(work, linked.get(work.id), bodies_by_link[(work.user_id, work.id)])) is not None:
                     refinements.append(record)

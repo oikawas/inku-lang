@@ -5,7 +5,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow
 from .workpack_export import MAX_PACK, _EDGE_FIELDS, _HISTORY_FIELDS, _NODE_FIELDS
-from .workpack_saved_work import configured_render_defaults, import_work
+from .workpack_saved_work import configured_render_defaults, import_work, save_migration
 from .persistence.work_title import stored_title
 
 _MAX_LINE = 64 * 1024 * 1024
@@ -170,6 +170,8 @@ def import_workpack(session_factory, owner, pack):
             if key in refinements:
                 record = rows["refinement", key]
                 import_work(session, work, item, record, render_defaults)
+            if "migration_placement" in item:
+                save_migration(session, work, item["migration_placement"])
             thumbs.append({"id": work.id, "svg": work.svg, "render_hash": work.render_hash})
         for key, root in plan["node_roots"].items():
             node = rows["lineage_node", key]

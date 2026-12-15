@@ -17,14 +17,14 @@ const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), '
 
 test('every saijiki category has one icon, and every icon is in the shape table', () => {
 	const keys = GENERATED_SAIJIKI.map((category) => category.key);
-	assert.equal(keys.length, 18);
+	assert.equal(keys.length, 14);
 	assert.deepEqual(GENERATED_SAIJIKI_EN.map((category) => category.key), keys);
 	assert.deepEqual(Object.keys(SAIJIKI_CATEGORY_ICON), keys);
 	for (const key of keys) {
 		const icon = saijikiCategoryIcon(key);
 		assert.ok(icon && icon in INKU_ICON_SHAPES, `${key} -> ${icon} is in the table`);
 	}
-	// tezawari and ji reuse the refine menu's tool and ground; the other sixteen are the saijiki's own
+	// tezawari and ji reuse the refine menu's tool and ground; the other twelve are the saijiki's own
 	assert.equal(SAIJIKI_CATEGORY_ICON.tezawari, 'menu-tool');
 	assert.equal(SAIJIKI_CATEGORY_ICON.ji, 'menu-ground');
 	for (const key of keys.filter((key) => key !== 'tezawari' && key !== 'ji')) assert.equal(SAIJIKI_CATEGORY_ICON[key], `saijiki-${key}`);

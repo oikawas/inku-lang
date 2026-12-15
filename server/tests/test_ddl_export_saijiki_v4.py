@@ -12,7 +12,7 @@ from inku_server.ddl_export import build_ddl_export, migrate_v2_export
 
 
 def test_export_records_its_saijiki_and_old_export_moves_its_text():
-    assert build_ddl_export("黒い円。", "ja")["saijiki"] == "inku.saijiki.v4"
+    assert build_ddl_export("黒い円。", "ja")["saijiki"] == "inku.saijiki.v5"
     result = migrate_v2_export("黒い太筆の線を引く。", "ja", [])
     assert result == {"ddl": "黒い太いガッシュの線を引く。", "plugins": [], "edits": 1, "approximated_words": []}
 

@@ -12,6 +12,8 @@ use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Pending {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) migration: bool,
     indices: Vec<usize>,
     accepted: Vec<Value>,
     feedback: Vec<Value>,
@@ -327,6 +329,8 @@ impl PipelineSnapshot {
         let mut indices = vec![];
         let mut targets = vec![];
         let mut excluded = BTreeSet::new();
+        let mut migration = false;
+        let mut remaining = self.migration_placement.clone();
         for (i, (p, m)) in set.phrases.iter().zip(&set.matches).enumerate() {
             if p.quotes.is_none()
                 || !explicit.map_or(matches!(m.state, "words_changed" | "unplaced"), |v| {
@@ -334,6 +338,18 @@ impl PipelineSnapshot {
                 })
             {
                 continue;
+            }
+            let mut migrated = false;
+            if explicit.is_none()
+                && p.kind == "unplaced"
+                && let Some(m) = remaining.as_mut()
+                && let Some(k) = m.words.iter().position(|word| word == &p.words)
+            {
+                m.words.remove(k);
+                if m.consumed {
+                    continue;
+                }
+                migrated = true;
             }
             let mut problems = BTreeSet::new();
             let allowed = allowed_placement_kinds(
@@ -350,6 +366,7 @@ impl PipelineSnapshot {
                 )?;
                 continue;
             }
+            migration |= migrated;
             indices.push(i);
             excluded.insert(p.sentence_number);
             targets.push(json!({"id":indices.len(),"words":p.words,"allowed":allowed}));
@@ -384,7 +401,11 @@ impl PipelineSnapshot {
             .filter_map(|(i, s)| placed(s, i + 1, &self.config, units))
             .collect::<Vec<_>>();
         let msg = json!({"language":doc.language(),"canvas":{"ratio":format!("{}:{}",ratio.width_units,ratio.height_units)},"instructions":instructions,"targets":targets,"placed":shapes});
+        if migration && let Some(m) = self.migration_placement.as_mut() {
+            m.consumed = true;
+        }
         self.placing = Some(Pending {
+            migration,
             indices,
             accepted: vec![],
             feedback: vec![],
@@ -511,7 +532,7 @@ impl PipelineSnapshot {
         let next = self
             .retry_policy(LlmStage::PlaceWords)
             .next_budgeted_attempt(action.identity.attempt, total);
-        let retry = !rejected.is_empty() && pending.feedback.is_empty();
+        let retry = !pending.migration && !rejected.is_empty() && pending.feedback.is_empty();
         pending.feedback = feedback;
         if retry && let Some(attempt) = next {
             msg["targets"] = json!(rejected);

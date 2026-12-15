@@ -299,7 +299,7 @@ pub struct CoreModifierSurfaceForms {
 pub fn core_modifier_surface_forms(
     language: ResolvedInstructionLanguage,
 ) -> CoreModifierSurfaceForms {
-    core_modifier_surface_forms_in(SaijikiEdition::CURRENT, language)
+    core_modifier_surface_forms_in(crate::saijiki::reader(), language)
 }
 
 /// The modifier forms one edition reads. Saijiki v4 owns its thinness and relative-scale
@@ -314,6 +314,7 @@ pub(crate) fn core_modifier_surface_forms_in(
         ResolvedInstructionLanguage::En => ("regular", "sides "),
     };
     let (thinness, relative_scale) = match (edition, language) {
+        (SaijikiEdition::V5, _) => (asset_core_modifier_forms(language, "thinness"), &[][..]),
         (SaijikiEdition::V4, _) => (
             asset_core_modifier_forms(language, "thinness"),
             asset_core_modifier_forms(language, "relative_scale"),
@@ -340,7 +341,8 @@ fn asset_core_modifier_forms(
     static FORMS: OnceLock<[Vec<(&'static str, CoreModifierValue)>; 4]> = OnceLock::new();
     let forms = FORMS.get_or_init(|| {
         let build = |language: ResolvedInstructionLanguage, dimension: &str| {
-            let mut forms = crate::saijiki::saijiki_asset()
+            let mut forms = SaijikiEdition::V4
+                .asset()
                 .categories
                 .iter()
                 .filter(|category| category.core_modifier.as_deref() == Some(dimension))
@@ -403,7 +405,7 @@ pub(crate) fn is_reserved_english_non_asset_surface(surface: &str) -> bool {
 
 /// Recognize source lexemes without rewriting source or completing their meaning.
 pub fn parse_neutral_lexemes(document: &NormalizedDdlDocument) -> NeutralParseResult {
-    parse_neutral_lexemes_in(SaijikiEdition::CURRENT, document)
+    parse_neutral_lexemes_in(crate::saijiki::reader(), document)
 }
 
 /// Recognize source lexemes with the words of one Saijiki edition. Only the current edition
@@ -809,7 +811,9 @@ fn asset_relation_candidates(
     static V3_JA: OnceLock<Vec<AssetRelationCandidate>> = OnceLock::new();
     static V3_EN: OnceLock<Vec<AssetRelationCandidate>> = OnceLock::new();
     static V4_JA: OnceLock<Vec<AssetRelationCandidate>> = OnceLock::new();
+    static V5_JA: OnceLock<Vec<AssetRelationCandidate>> = OnceLock::new();
     static V4_EN: OnceLock<Vec<AssetRelationCandidate>> = OnceLock::new();
+    static V5_EN: OnceLock<Vec<AssetRelationCandidate>> = OnceLock::new();
     let cache = match (edition, language) {
         (SaijikiEdition::V1, ResolvedInstructionLanguage::Ja) => &V1_JA,
         (SaijikiEdition::V1, ResolvedInstructionLanguage::En) => &V1_EN,
@@ -818,7 +822,9 @@ fn asset_relation_candidates(
         (SaijikiEdition::V3, ResolvedInstructionLanguage::Ja) => &V3_JA,
         (SaijikiEdition::V3, ResolvedInstructionLanguage::En) => &V3_EN,
         (SaijikiEdition::V4, ResolvedInstructionLanguage::Ja) => &V4_JA,
+        (SaijikiEdition::V5, ResolvedInstructionLanguage::Ja) => &V5_JA,
         (SaijikiEdition::V4, ResolvedInstructionLanguage::En) => &V4_EN,
+        (SaijikiEdition::V5, ResolvedInstructionLanguage::En) => &V5_EN,
     };
     cache.get_or_init(|| {
         let mut entries = Vec::new();
@@ -955,7 +961,9 @@ fn asset_word_candidates(
     static V3_JA: OnceLock<Vec<AssetWordCandidate>> = OnceLock::new();
     static V3_EN: OnceLock<Vec<AssetWordCandidate>> = OnceLock::new();
     static V4_JA: OnceLock<Vec<AssetWordCandidate>> = OnceLock::new();
+    static V5_JA: OnceLock<Vec<AssetWordCandidate>> = OnceLock::new();
     static V4_EN: OnceLock<Vec<AssetWordCandidate>> = OnceLock::new();
+    static V5_EN: OnceLock<Vec<AssetWordCandidate>> = OnceLock::new();
     let cache = match (edition, language) {
         (SaijikiEdition::V1, ResolvedInstructionLanguage::Ja) => &V1_JA,
         (SaijikiEdition::V1, ResolvedInstructionLanguage::En) => &V1_EN,
@@ -964,7 +972,9 @@ fn asset_word_candidates(
         (SaijikiEdition::V3, ResolvedInstructionLanguage::Ja) => &V3_JA,
         (SaijikiEdition::V3, ResolvedInstructionLanguage::En) => &V3_EN,
         (SaijikiEdition::V4, ResolvedInstructionLanguage::Ja) => &V4_JA,
+        (SaijikiEdition::V5, ResolvedInstructionLanguage::Ja) => &V5_JA,
         (SaijikiEdition::V4, ResolvedInstructionLanguage::En) => &V4_EN,
+        (SaijikiEdition::V5, ResolvedInstructionLanguage::En) => &V5_EN,
     };
     cache.get_or_init(|| {
         let mut entries = Vec::new();
@@ -1455,9 +1465,10 @@ fn candidates_at_uncached(
         }
     }
 
-    if let Some((length, canonical_identity)) =
-        crate::saijiki::connected_endpoint_phrase(&source[start_byte..])
-            .or_else(|| crate::saijiki::connected_path_phrase(&source[start_byte..]))
+    if edition != SaijikiEdition::V5
+        && let Some((length, canonical_identity)) =
+            crate::saijiki::connected_endpoint_phrase(&source[start_byte..])
+                .or_else(|| crate::saijiki::connected_path_phrase(&source[start_byte..]))
     {
         push_surface_candidate(
             edition,

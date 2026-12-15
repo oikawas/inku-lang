@@ -1,6 +1,6 @@
 """inku 歳時記 (Saijiki) — Server 表示・保存互換 projection.
 
-生成語彙の正は共有 core の ``assets/saijiki-v4.json`` にある。このテーブルは
+生成語彙の正は共有 core の ``assets/saijiki-v5.json`` にある。このテーブルは
 その内容と同期し、Server 側の次の読み取り用途へ投影する:
 
 - reference の旧マーカー表（保存された説明との照合用）
@@ -155,42 +155,6 @@ SAIJIKI: tuple[SaijikiCategory, ...] = tuple(_category_from_asset(item) for item
 # あいだ (関係)。プロンプトの語彙ブロックには出さず、関係節 (散文) が扱う。
 # 表示順は SPEC §14.2、格納順は共有 asset の relation テーブル順とする。
 RELATIONS: tuple[RelationWord, ...] = (
-    RelationWord("along", "沿う", "along", ("前の線に沿って",), ("along the previous line",)),
-    RelationWord(
-        "not_touching",
-        "触れない",
-        "not touching",
-        ("前の形に触れない",),
-        ("not touching the previous shape",),
-    ),
-    RelationWord(
-        "touching",
-        "触れる",
-        "touching",
-        ("前の線に触れる", "前の弧に両端で触れる"),
-        ("touching the previous line", "touching the previous arc at both ends"),
-        (("前の線に触れる", "line"), ("前の弧に両端で触れる", "arc"),
-         ("touching the previous line", "line"), ("touching the previous arc at both ends", "arc")),
-    ),
-    RelationWord("cutting", "切る", "cutting", ("前の線を切る",), ("cutting the previous line",)),
-    RelationWord("between", "間に", "between", ("前の二つの間に",), ("between the previous two",)),
-    RelationWord(
-        "connected",
-        "つながる",
-        "connected",
-        ("前の形につながる",),
-        ("connected to the previous shape",),
-    ),
-    RelationWord("resting_on", "載る", "resting on", ("前の形に載る",), ("resting on the previous shape",)),
-    RelationWord("inside", "中に", "inside", ("前の形の中に",), ("inside the previous shape",)),
-    RelationWord(
-        "overlapping",
-        "重なる",
-        "overlaps",
-        ("前の形に重なる",),
-        ("overlapping the previous shape",),
-    ),
-    RelationWord("crossing", "横切る", "crossing", ("前の形を横切る",), ("crossing the previous shape",)),
     RelationWord(
         "mirrored",
         "鏡写し",
@@ -200,36 +164,8 @@ RELATIONS: tuple[RelationWord, ...] = (
     ),
 )
 
-_RELATION_MARKER_ORDER = {
-    "ja": ("触れる", "つながる", "沿う", "横切る", "切る", "触れない", "間に", "載る", "中に", "重なる", "鏡写し"),
-    "en": (
-        "touching",
-        "connected",
-        "along",
-        "crossing",
-        "cutting",
-        "not touching",
-        "between",
-        "resting on",
-        "inside",
-        "overlaps",
-        "mirrored",
-    ),
-}
-
-_RELATION_DISPLAY_ORDER = (
-    "along",
-    "not_touching",
-    "cutting",
-    "between",
-    "touching",
-    "connected",
-    "resting_on",
-    "inside",
-    "overlapping",
-    "crossing",
-    "mirrored",
-)
+_RELATION_MARKER_ORDER = {"ja": ("鏡写し",), "en": ("mirrored",)}
+_RELATION_DISPLAY_ORDER = ("mirrored",)
 
 
 def _surface(word: SaijikiWord, lang: str) -> str:
@@ -312,7 +248,7 @@ def core_grammar_markers(lang: str) -> tuple[str, ...]:
 
 
 # reference §3 と閉包マーカー表のクラス並び (Build 591 互換の歴史的順序)。
-_MARKER_CLASS_ORDER = ("material", "color", "variation", "angle", "ratio", "place")
+_MARKER_CLASS_ORDER = ("material", "color", "variation")
 
 
 def saijiki_marker_table() -> dict[str, dict[str, tuple[str, ...]]]:

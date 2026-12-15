@@ -416,6 +416,21 @@ fn pipeline_migrate_saijiki_v3<'py>(
     })
 }
 
+/// Move a saved Saijiki v4 unit to v5.
+#[pyfunction]
+fn pipeline_migrate_saijiki_v4<'py>(
+    py: Python<'py>,
+    input_bytes: &Bound<'py, PyBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    catch_python_panic(|| {
+        Ok({
+            let input = input_bytes.as_bytes().to_vec();
+            let output = py.detach(|| inku_app_logic::migrate_saijiki_v4(input));
+            PyBytes::new(py, &output)
+        })
+    })
+}
+
 /// Another composition read from a work's visible instructions (draw-system05).
 #[pyfunction]
 fn pipeline_recompose<'py>(
@@ -1061,6 +1076,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v1, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v2, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v3, module)?)?;
+    module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v4, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_recompose, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_retouch, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_composition_ranges, module)?)?;

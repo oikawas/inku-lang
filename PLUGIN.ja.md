@@ -401,7 +401,7 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 
 ### 3.8 意味の語（`semantic_ref`）完全リファレンス（歳時記 v4）
 
-現行コンパイラの正本は **`core/crates/inku-ddl/assets/saijiki-v4.json`** です。AI エージェントやリポジトリを持たない環境でもそのまま参照できるよう、現行 `inku-ddl` で定義された全カテゴリ・全 ID を以下に示します。
+本文の語彙は `saijiki-v5.json` にある。定義の `semantic_ref` は次の閉じた一覧を使う。本文で退役した位置・向き・寸法・関係の識別子も、定義の中では有効である。
 
 > **ID と表示名のズレに注意**: 画材の「デジタル / digital」の ID は **`computer`**、おもての「メゾチント / mezzotint」の ID は **`aquatint`** です（`mezzotint` は `ground` の ID）。また `saijiki-v2` の旧語（`rotring`, `crayon`, `brush_thin`, `brush_thick`, `burin`, `drypoint`, `dash_dot`, `waxing`, `waning` 等）は v4 で廃止されており `unknown_semantic_id` になります。
 

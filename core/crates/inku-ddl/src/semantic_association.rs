@@ -14,8 +14,7 @@ use crate::{
     MacroLockResolutionIdentity, MacroParameterBinding, MacroParameterBindingDiagnosticKind,
     MacroParameterBindingResult, MarkerId, NeutralDiagnostic, NeutralDiagnosticKind,
     NormalizedDdlDocument, ParameterSchema, RemainingRoleKind, ResolvedInstructionLanguage,
-    SAIJIKI_ASSET_ID, SemanticExplicitGeometry, SemanticNumericPosition, SourceSpan,
-    collect_attachment_evidence,
+    SemanticExplicitGeometry, SemanticNumericPosition, SourceSpan, collect_attachment_evidence,
     geometry::{GeometrySyntaxIssueKind, analyze_clause_geometry},
     project_macro_semantic_ref,
     saijiki::canonical_relation_identity_is_valid,
@@ -3461,7 +3460,7 @@ fn explicit_previous_reference_occurrence(
     clause_index: usize,
     atom_index: usize,
 ) -> Result<Option<ExplicitPreviousReferenceOccurrence>, ()> {
-    if asset_id != SAIJIKI_ASSET_ID
+    if asset_id != crate::saijiki::reader().asset_id()
         || !canonical_relation_identity_is_valid(
             relation_type,
             canonical_identity,

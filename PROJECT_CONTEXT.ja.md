@@ -72,7 +72,7 @@ Webの画像タブはVisionのモデルで画像から直接DDLを書く。`POST
 
 ## 守るべき設計契約
 
-- DDL 37 / DDL engine 85 / Render 110 — 数字の点も関係を解いた後の形も、はみ出した分は画面の外で切る。向きは時計回りの度で書く（例は `回転30度の`）。線・自由線の向きは二点で示す。
+- DDL 38 / DDL engine 86 / Render 110 — 数字の点も関係を解いた後の形も、はみ出した分は画面の外で切る。向きは時計回りの度で書く（例は `回転30度の`）。線・自由線の向きは二点で示す。
 
 - DDLテキストは母語で書ける。
 JSON Scoreのキーは英語で統一する。
@@ -98,7 +98,7 @@ JSON Scoreのキーは英語で統一する。
 - 品質指標、類似度、Vision所見は監査の鏡であり、生成ゲートや「最良枝」の自動選択に接続しない。
 - 言語上のmacroはdomain別codeや個別文法を足さず、一つの汎用`MacroDefinition`形式で
   記述する。保存済みMacro定義と旧作品のScore／SVGは互換性を保ち、新作の意味は共有compilerが決定する。
-- 語彙の正本は共有Rustの`core/crates/inku-ddl/assets/saijiki-v4.json`である。共有Stage 1 promptはそのprojectionを使い、Serverの表示表・Web／Android歳時記・referenceも同じ語彙へ揃える。
+- 語彙の正本は共有Rustの`core/crates/inku-ddl/assets/saijiki-v5.json`である。共有Stage 1 promptはそのprojectionを使い、Serverの表示表・Web／Android歳時記・referenceも同じ語彙へ揃える。
 - 日本語と英語の挙動を揃え、英語だけの要件を追加しない。
 - **エンジンは後戻りしない**（SPEC.ja §15.8）。
 過去の描画エンジンをシステムとして保持せず、版を選び直す機構も作らない。
@@ -127,7 +127,7 @@ Render Engine・DDL・Score・アプリ・配布物の現在の値と上げる�
 
 ### 語彙
 
-正本は共有Rustの `core/crates/inku-ddl/assets/saijiki-v4.json` で、Serverの `schema.py` の Literal と saijiki テーブル（`saijiki.py`）はその投影である。
+正本は共有Rustの `core/crates/inku-ddl/assets/saijiki-v5.json` で、Serverの `schema.py` の Literal と saijiki テーブル（`saijiki.py`）はその投影である。
 
 - かたち 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free_line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`
 - つらなり 3 — `solid` / `dashed` / `dotted`（`dash_dot` は保存済み Score の互換用）

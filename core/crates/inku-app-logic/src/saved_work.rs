@@ -1684,11 +1684,17 @@ fn export_refinement(request: &Map<String, Value>) -> Check<Value> {
 
 /// Migrate a retired-edition document and its definitions to the current edition with
 /// the core's Saijiki migrations, checked as the Swift host checked them.
-fn migrate_edition(document: &Value, definitions: &Value, edition: &str) -> Check<(Value, Value)> {
+fn migrate_edition(
+    document: &Value,
+    definitions: &Value,
+    edition: &str,
+    history: &Map<String, Value>,
+) -> Check<(Value, Value, Value)> {
     let migrate: fn(Vec<u8>) -> Vec<u8> = match edition {
         SAIJIKI_V1_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v1,
         SAIJIKI_V2_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v2,
         SAIJIKI_V3_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v3,
+        inku_ddl::SAIJIKI_V4_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v4,
         _ => return Err(refuse("edition_unknown", edition.to_owned())),
     };
     // The migration reads the whole DDL twice and more, about 5 s for 4 MiB; no work is
@@ -1704,7 +1710,10 @@ fn migrate_edition(document: &Value, definitions: &Value, edition: &str) -> Chec
             format!("ddl: {characters} characters, at most {INPUT_MAX_CHARACTERS}"),
         ));
     }
-    let input = json!({"document": document, "definitions": definitions});
+    let seed = history
+        .get("composition_seed")
+        .and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()));
+    let input = json!({"document": document, "definitions": definitions,"composition_seed":seed,"canvas_aspect_id":text(history,"render_canvas_aspect_id")});
     let output: Value = serde_json::from_slice(&migrate(
         serde_json::to_vec(&input).expect("migration input serializes"),
     ))
@@ -1739,7 +1748,11 @@ fn migrate_edition(document: &Value, definitions: &Value, edition: &str) -> Chec
     {
         return Err(refused());
     }
-    Ok((migrated, Value::Array(bodies)))
+    Ok((
+        migrated,
+        Value::Array(bodies),
+        output["document"]["migration"].clone(),
+    ))
 }
 
 fn import_context(
@@ -1764,12 +1777,15 @@ fn import_context(
         .unwrap_or_else(|| json!([]));
     let mut document = document_value(source, &language, locks, edition);
     let mut migrated_definitions = None;
+    let mut migration = Value::Null;
     if edition != SAIJIKI_ASSET_ID {
         let definitions = config
             .get("definitions")
             .cloned()
             .unwrap_or_else(|| json!([]));
-        let (migrated, bodies) = migrate_edition(&document, &definitions, edition)?;
+        let (migrated, bodies, detail) =
+            migrate_edition(&document, &definitions, edition, history)?;
+        migration = detail;
         document = migrated;
         config["definitions"] = bodies.clone();
         migrated_definitions = Some(bodies);
@@ -1815,6 +1831,22 @@ fn import_context(
         "authority_digest": value_digest(AUTHORITY_PROTOCOL, &state).map_err(|_| invalid("authority"))?,
     });
     answer["ddl"] = json!(new_source);
+    if migration["class"] == "U" {
+        let mut words = vec![];
+        for span in migration["targets"]
+            .as_array()
+            .ok_or_else(|| invalid("targets"))?
+        {
+            let start = span["start_byte"]
+                .as_u64()
+                .ok_or_else(|| invalid("target"))? as usize;
+            let lang = typed(&language, "language")?;
+            let p = inku_ddl::numeric_range::placement_phrase::at(&new_source, start, lang)
+                .ok_or_else(|| invalid("target"))?;
+            words.push(&new_source[p.words.start_byte..p.words.end_byte]);
+        }
+        answer["migration_placement"] = json!({"words":words,"consumed":false});
+    }
     if let Some(definitions) = migrated_definitions {
         answer["definitions"] = definitions;
     }
@@ -1909,6 +1941,12 @@ fn import_work(request: &Map<String, Value>) -> Check<Value> {
                         && ddl.as_str() != text(history, "ddl")
                     {
                         columns.insert("ddl".into(), ddl);
+                    }
+                    if let Some(m) = built
+                        .as_object_mut()
+                        .and_then(|v| v.remove("migration_placement"))
+                    {
+                        answer["migration_placement"] = m;
                     }
                     answer["variation"] = built["variation"].take();
                     if let Some(definitions) = built.get_mut("definitions") {

@@ -108,15 +108,12 @@ pub(super) fn route(
     if !set.phrases.iter().any(|p| p.quotes.is_some()) {
         return None;
     }
-    let names = composition::named_ranges();
-    if set.phrases.iter().any(|p| {
-        p.quotes.is_none()
-            && p.kind == "range"
-            && names.iter().any(|n| {
-                p.words == n.words_ja
-                    || p.words.strip_prefix("the ").unwrap_or(&p.words) == n.words_en
-            })
-    }) {
+    // The old composer wrote unquoted names. Quoted description words stay fixed.
+    if set
+        .phrases
+        .iter()
+        .any(|p| p.quotes.is_none() && p.kind == "range" && !p.words.trim().is_empty())
+    {
         return None;
     }
     Some((

@@ -273,7 +273,11 @@ fn validate_refinement(row: &RawObject<'_>, writing: bool) -> Check<()> {
         if writing
             && !matches!(
                 edition.as_str(),
-                SAIJIKI_V1_ASSET_ID | SAIJIKI_V2_ASSET_ID | SAIJIKI_V3_ASSET_ID | SAIJIKI_ASSET_ID
+                SAIJIKI_V1_ASSET_ID
+                    | SAIJIKI_V2_ASSET_ID
+                    | SAIJIKI_V3_ASSET_ID
+                    | inku_ddl::SAIJIKI_V4_ASSET_ID
+                    | SAIJIKI_ASSET_ID
             )
         {
             return Err(invalid("refinement saijiki"));
@@ -354,6 +358,17 @@ fn validate_refinement(row: &RawObject<'_>, writing: bool) -> Check<()> {
 fn validate_record(kind: &str, row: &RawObject<'_>, writing: bool) -> Check<()> {
     if kind == "refinement" {
         return validate_refinement(row, writing);
+    }
+    if kind == "history" && row.contains_key("migration_placement") {
+        let m = read::<crate::machine::MigrationPlacement>(row, "migration_placement")
+            .ok_or_else(|| invalid("migration_placement"))?;
+        if m.words.is_empty()
+            || m.words
+                .iter()
+                .any(|s| s.is_empty() || s.chars().count() > 200)
+        {
+            return Err(invalid("migration words"));
+        }
     }
     if let Some(fields) = fields(kind) {
         for field in fields {
@@ -782,7 +797,10 @@ fn encode_inner(request: &[u8]) -> Check<Option<Vec<u8>>> {
     let common = fields(&kind).map(|fields| fields.collect::<Vec<_>>());
     for name in row.keys() {
         let allowed = match &common {
-            Some(fields) => fields.iter().any(|field| field.name == *name),
+            Some(fields) => {
+                fields.iter().any(|field| field.name == *name)
+                    || (kind == "history" && name == "migration_placement")
+            }
             None if kind == "annotation" => ANNOTATION_FIELDS.contains(&name.as_str()),
             None if kind == "refinement" => {
                 REFINEMENT_FIELDS.contains(&name.as_str())

@@ -99,7 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
-- DDL 37 / DDL engine 85 / Render 110 — The canvas clips overflow at numeric points and after resolving relations. Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
+- DDL 38 / DDL engine 86 / Render 110 — The canvas clips overflow at numeric points and after resolving relations. Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
 
 - DDL text may be written in the author's language.
 JSON Score keys remain English.
@@ -125,7 +125,7 @@ Never infer parentage from similarity, time, or matching hashes.
 - Metrics, similarity, and vision reviews are diagnostic mirrors, not generation gates or automatic best-branch selectors.
 - Language-level macros use one generic `MacroDefinition` format rather than domain-specific code
   or grammars. Saved Macro definitions and old Score/SVG artifacts retain compatibility; the shared compiler determines new-work meaning.
-- The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v4.json` is the vocabulary authority. Shared Stage 1 prompts use its projection; the Server display table, Web/Android Saijiki, and reference follow the same vocabulary.
+- The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v5.json` is the vocabulary authority. Shared Stage 1 prompts use its projection; the Server display table, Web/Android Saijiki, and reference follow the same vocabulary.
 - Japanese and English behavior must stay aligned.
 Do not introduce English-only requirements.
 - **The engine does not go backwards** (SPEC "Design Principles", principle 9).
@@ -156,7 +156,7 @@ The current values of Render Engine, DDL, Score, the application, and the distri
 
 ### Vocabulary
 
-The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v4.json` is canonical; the Literals in
+The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v5.json` is canonical; the Literals in
 the Server's `schema.py` and the saijiki table (`saijiki.py`) are projections of it.
 
 - forms 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free_line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`

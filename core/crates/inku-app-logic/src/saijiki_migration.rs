@@ -41,6 +41,10 @@ const MAXIMUM_INPUT_BYTES: usize = 4 * 1024 * 1024;
 #[serde(deny_unknown_fields)]
 struct MigrationInput {
     #[serde(default)]
+    composition_seed: Option<u64>,
+    #[serde(default)]
+    canvas_aspect_id: Option<String>,
+    #[serde(default)]
     document: Option<SavedDocument>,
     #[serde(default)]
     definitions: Vec<Value>,
@@ -64,6 +68,7 @@ enum Retired {
     V1,
     V2,
     V3,
+    V4,
 }
 
 impl Retired {
@@ -72,6 +77,7 @@ impl Retired {
             Self::V1 => SAIJIKI_V1_MIGRATION_SCHEMA_ID,
             Self::V2 => SAIJIKI_V2_MIGRATION_SCHEMA_ID,
             Self::V3 => SAIJIKI_V3_MIGRATION_SCHEMA_ID,
+            Self::V4 => "inku.saijiki-v4-migration.v1",
         }
     }
 
@@ -80,6 +86,7 @@ impl Retired {
             Self::V1 => inku_ddl::SAIJIKI_V1_ASSET_ID,
             Self::V2 => SAIJIKI_V2_ASSET_ID,
             Self::V3 => SAIJIKI_V3_ASSET_ID,
+            Self::V4 => inku_ddl::SAIJIKI_V4_ASSET_ID,
         }
     }
 
@@ -89,6 +96,7 @@ impl Retired {
             Self::V1 => saijiki.is_none_or(|edition| edition == inku_ddl::SAIJIKI_V1_ASSET_ID),
             Self::V2 => saijiki == Some(SAIJIKI_V2_ASSET_ID),
             Self::V3 => saijiki == Some(SAIJIKI_V3_ASSET_ID),
+            Self::V4 => saijiki == Some(inku_ddl::SAIJIKI_V4_ASSET_ID),
         }
     }
 
@@ -100,6 +108,13 @@ impl Retired {
             Self::V1 => migrate_document_from_saijiki_v1(document),
             Self::V2 => migrate_document_from_saijiki_v2(document),
             Self::V3 => migrate_document_from_saijiki_v3(document),
+            Self::V4 => Ok(SaijikiDocumentMigration {
+                source: document.source().into(),
+                edits: vec![],
+                unassociated_sweeps: vec![],
+                unassociated_tools: vec![],
+                approximated_words: vec![],
+            }),
         }
     }
 
@@ -111,6 +126,20 @@ impl Retired {
             Self::V1 => migrate_macro_definition_from_saijiki_v1(definition),
             Self::V2 => migrate_macro_definition_from_saijiki_v2(definition),
             Self::V3 => migrate_macro_definition_from_saijiki_v3(definition),
+            Self::V4 => {
+                let typed = MacroDefinition::from_json(&definition.to_string())
+                    .map_err(|_| SaijikiMigrationError::UnreadableDefinition)?;
+                let identity = typed
+                    .identity()
+                    .map_err(|_| SaijikiMigrationError::UnreadableDefinition)?;
+                Ok(SaijikiDefinitionMigration {
+                    definition: definition.clone(),
+                    identity,
+                    changed: false,
+                    unadjusted_thinness: vec![],
+                    approximated_refs: vec![],
+                })
+            }
         }
     }
 }
@@ -132,7 +161,13 @@ impl Supplied {
     fn new(retired: Retired, definition: &Value) -> Self {
         let old_digest = MacroDefinition::from_json(&definition.to_string())
             .ok()
-            .and_then(|saved| saved.identity_in_retired_saijiki(retired.asset_id()))
+            .and_then(|saved| {
+                if matches!(retired, Retired::V4) {
+                    saved.identity().ok()
+                } else {
+                    saved.identity_in_retired_saijiki(retired.asset_id())
+                }
+            })
             .map(|identity| format!("sha256:{}", identity.full_digest_hex()));
         Self {
             old_digest,
@@ -154,6 +189,7 @@ fn historical(retired: Retired) -> &'static [Supplied] {
         Retired::V1 => &V1,
         Retired::V2 => &V2,
         Retired::V3 => &V3,
+        Retired::V4 => return &[],
     };
     cell.get_or_init(|| {
         let table: Value = serde_json::from_str(HISTORICAL_DEFINITIONS).unwrap_or(Value::Null);
@@ -197,7 +233,13 @@ fn definition_value(old_digest: Option<&str>, migration: &SaijikiDefinitionMigra
     })
 }
 
-fn migrate_document(retired: Retired, document: SavedDocument, definitions: &[Supplied]) -> Value {
+fn migrate_document(
+    retired: Retired,
+    document: SavedDocument,
+    definitions: &[Supplied],
+    seed: Option<u64>,
+    canvas: &str,
+) -> Value {
     if !retired.writes(document.saijiki.as_deref()) {
         return json!({"error": {"code": "other_edition", "saijiki": document.saijiki}});
     }
@@ -234,6 +276,7 @@ fn migrate_document(retired: Retired, document: SavedDocument, definitions: &[Su
     // The earlier built-ins a lock moved to: the host saves them with the work, as it saves
     // the supplied ones from `definitions`.
     let mut recovered = Vec::new();
+    let mut defs = vec![];
     for lock in &document.macro_locks {
         let Some(migrated) = saved_with(definitions, lock).or_else(|| {
             let built_in = saved_with(historical(retired), lock)?;
@@ -261,6 +304,9 @@ fn migrate_document(retired: Retired, document: SavedDocument, definitions: &[Su
                 "qualified_name": lock.qualified_name, "version": lock.version,
                 "lock_digest": lock.digest, "old_digests": named}});
         };
+        if let Ok(def) = MacroDefinition::from_json(&migrated.definition.to_string()) {
+            defs.push(def);
+        }
         locks.push(LockedDefinition {
             qualified_name: lock.qualified_name.clone(),
             version: lock.version.clone(),
@@ -269,19 +315,52 @@ fn migrate_document(retired: Retired, document: SavedDocument, definitions: &[Su
         });
     }
     match retired.migrate_document(&v1) {
-        Ok(migration) => json!({
-            "document": VisibleDocument {
-                source: migration.source,
-                language: document.language,
-                macro_locks: locks,
-                saijiki: SAIJIKI_ASSET_ID.to_owned(),
-            },
-            "edits": migration.edits,
-            "unassociated_sweeps": migration.unassociated_sweeps,
-            "unassociated_tools": migration.unassociated_tools,
-            "approximated_words": migration.approximated_words,
-            "recovered_definitions": recovered,
-        }),
+        Ok(migration) => {
+            let Ok(palette) = inku_render::palette::work_palette_context(
+                &Default::default(),
+                seed.map(i128::from),
+                Some("default"),
+                inku_score::Color::White,
+            ) else {
+                return json!({"error":{"code":"invalid_palette"}});
+            };
+            let Ok(ctx) = inku_ddl::ScoreLoweringContext::resolve_with_palette(
+                canvas,
+                inku_score::Color::White,
+                palette,
+            ) else {
+                return json!({"error":{"code":"unknown_canvas"}});
+            };
+            let Ok(v4) = NormalizedDdlDocument::new(
+                migration.source,
+                document.language,
+                locks
+                    .iter()
+                    .map(|l| {
+                        MacroLock::new(&l.qualified_name, &l.version, &l.digest)
+                            .and_then(|m| m.with_aliases(l.aliases.clone()))
+                            .expect("validated migrated lock")
+                    })
+                    .collect(),
+            ) else {
+                return json!({"error":{"code":"invalid_document"}});
+            };
+            let result = inku_ddl::migrate_document_from_saijiki_v4(&v4, &defs, seed, ctx);
+            json!({
+                "migration":{"class":result.class,"reason":result.reason,"targets":result.targets},
+                "document": VisibleDocument {
+                    source: result.source,
+                    language: document.language,
+                    macro_locks: locks,
+                    saijiki: SAIJIKI_ASSET_ID.to_owned(),
+                },
+                "edits": migration.edits,
+                "unassociated_sweeps": migration.unassociated_sweeps,
+                "unassociated_tools": migration.unassociated_tools,
+                "approximated_words": migration.approximated_words,
+                "recovered_definitions": recovered,
+            })
+        }
         Err(error) => json!({"error": error_value(&error)}),
     }
 }
@@ -296,9 +375,15 @@ fn migrate(retired: Retired, input_bytes: &[u8]) -> Option<Value> {
         .iter()
         .map(|definition| Supplied::new(retired, definition))
         .collect::<Vec<_>>();
-    let document = input
-        .document
-        .map(|document| migrate_document(retired, document, &definitions));
+    let document = input.document.map(|document| {
+        migrate_document(
+            retired,
+            document,
+            &definitions,
+            input.composition_seed,
+            input.canvas_aspect_id.as_deref().unwrap_or("square"),
+        )
+    });
     Some(json!({
         "schema": retired.schema(),
         "saijiki": SAIJIKI_ASSET_ID,
@@ -348,6 +433,11 @@ pub fn migrate_saijiki_v2(input_bytes: Vec<u8>) -> Vec<u8> {
 pub fn migrate_saijiki_v3(input_bytes: Vec<u8>) -> Vec<u8> {
     migrate_bytes(Retired::V3, &input_bytes)
 }
+/// Migrate one saved v4 unit. The host carries migration.targets and the
+/// one-shot placement state with the work independently of placement records.
+pub fn migrate_saijiki_v4(input_bytes: Vec<u8>) -> Vec<u8> {
+    migrate_bytes(Retired::V4, &input_bytes)
+}
 
 #[cfg(test)]
 mod tests {
@@ -391,7 +481,7 @@ mod tests {
         assert_eq!(document.saijiki, SAIJIKI_ASSET_ID);
         assert_eq!(
             document.source,
-            format!("{name}。薄い刷きの円を中心に置く。")
+            format!("{name}。薄い刷きの円を「中心」（横1/3〜2/3、縦1/3〜2/3）に置く。")
         );
         assert_eq!(
             document.macro_locks[0].digest,

@@ -29,6 +29,8 @@ test('T-1001/T-1002: refinement shell composes capability-local views', () => {
 	assert.match(adjust, /<RefinementCandidateGrid/);
 	assert.match(color, /<RefinementCandidateGrid/);
 	assert.match(grid, /class="variation-grid"/);
+	assert.match(adjust, /placeholder=\{refinementSession\.status \? null : undefined\}/);
+	assert.match(grid, /\{:else if placeholder !== null\}\s*<div class="variation-grid-placeholder"/);
 	assert.doesNotMatch(adjust, /ModelCardPicker|WildToggle/);
 	// Each picked model draws both stages; there is no mode that fixes one.
 	// Its drawings are options kept with "+", as in the color change.

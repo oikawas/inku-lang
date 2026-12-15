@@ -29,8 +29,8 @@
 		onDiscardAndClose: () => void | Promise<void>;
 		/** The widest the grid goes; the color change shows a dozen options. */
 		maxColumns?: number;
-		/** What the empty grid says before the first options arrive. */
-		placeholder?: string;
+		/** Empty grid text. Pass null when the status already explains the empty grid. */
+		placeholder?: string | null;
 		target?: RefinementTarget | null;
 	};
 
@@ -139,7 +139,7 @@
 						{/each}
 					</div>
 				{/if}
-			{:else}
+			{:else if placeholder !== null}
 				<div class="variation-grid-placeholder">
 					<span>{placeholder ?? t().refineCandidatePlaceholder}</span>
 				</div>

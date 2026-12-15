@@ -103,6 +103,11 @@ for (const { kind, count } of [{ kind: 'layout', count: 1 }, { kind: 'layout', c
 					assert.deepEqual(saved, ['instructions-0', 'instructions-2', 'instructions-2']);
 				}
 				assert.equal(session.candidates.length, count);
+				if (kind === 'layout') {
+					assert.equal(session.gridTotal, count);
+					assert.equal(session.gridDone, count);
+					assert.deepEqual(session.gridSlots, Array(count).fill('done'));
+				}
 				assert.ok(session.candidates.every((candidate) => !candidate.id.startsWith('old-') && !candidate.selected && !candidate.saved));
 				assert.equal(session.gridBusy, false);
 				assert.equal(events.filter((event) => event.startsWith('/api/')).length, kind === 'layout' ? count : 5);
@@ -181,6 +186,8 @@ test('manual layout draws a saved DDL without a description and saves its chosen
 		const session = new RefinementSessionState({ ms: 0, start() {}, stop() {} });
 		session.setRecomposeMode('chance');
 		let requests = 0;
+		let blocked: string | null = null;
+		const { t } = await import('../../i18n/index.svelte.ts');
 		let saves = 0;
 		const coordinator = createRefinementCoordinator({
 			session,
@@ -195,11 +202,14 @@ test('manual layout draws a saved DDL without a description and saves its chosen
 			models: { stage1: () => 'reader', stage2: () => 'performer' },
 			seeds: { composition: (excluded: Set<number>) => { assert.ok(excluded.has(7)); return 42; } },
 			// Both refinement paths use the work's recorded switch, here off.
-			render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 1 },
+			render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 4 },
 			catalog: { defaultId: () => 'catalog', effectiveId: () => 'catalog', available: () => [], name: (id: string) => id },
 			lineageParentId: () => 'parent-node', ensureVisibleLineageParentId: async () => 'parent-node',
 			apiFetch: async (path: string, init?: RequestInit) => {
 				requests += 1;
+				if (blocked) return new Response(JSON.stringify({
+					recomposition: { outcome: 'unchanged', reason: blocked, moves: [], mode: 'chance' }
+				}));
 				assert.equal(path, '/api/compose');
 				const payload = JSON.parse(String(init?.body));
 				assert.equal(payload.description, '');
@@ -224,6 +234,23 @@ test('manual layout draws a saved DDL without a description and saves its chosen
 				return { ...item, id: 'saved-child' };
 			}
 		} as unknown as RefinementCoordinatorDeps);
+		for (const reason of ['missing_placement_record', 'no_eligible_placement']) {
+			blocked = reason;
+			for (const count of [1, 4]) {
+				requests = 0;
+				await coordinator.generateVariationCandidates('layout', count);
+				assert.equal(requests, 1);
+				assert.equal(session.status, t().recomposeReason(reason));
+				assert.equal(session.candidates.length, 0);
+				assert.equal(session.gridTotal, 1);
+				assert.equal(session.gridDone, 1);
+				assert.equal(session.gridSlots.length, 1);
+				assert.equal(session.gridBusy, false);
+				assert.equal(saves, 0);
+			}
+		}
+		blocked = null;
+		requests = 0;
 		await coordinator.generateVariationCandidates('layout', 1);
 		assert.equal(requests, 1);
 		assert.equal(session.status, null);

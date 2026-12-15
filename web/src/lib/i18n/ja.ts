@@ -853,7 +853,7 @@ export const ja: LangPack = {
 	tooltipCanvasZoomIn: 'ズームイン',
 	tooltipCanvasZoomOut: 'ズームアウト',
 	tooltipCanvasZoomReset: 'ズームをリセットしてフィットさせる',
-	tooltipCanvasVaryComposition: '保存した指示書の数で書いた範囲を、原理に沿うか偶然に委ねるかで選び直します。明示したかたむきと「隅」も候補のseedで選び直します。動かせないときは理由を示し、元の指示書を配置の seed だけ変えて描き直します',
+	tooltipCanvasVaryComposition: '「原理に沿う」か「偶然に委ねる」を選び、構図が決めた配置を選び直します。指定した位置や向き、下絵が選んだ隅は保ちます。必要な置きの控えがないときや、選び直せる置きがないときは、理由を示して描画を止めます。別の配置が見つからないときや、旧形式の作品で配置を変えられないときは、元の指示書の配置の seed だけを変えて描き直します。',
 	ddlRangeInvalid: '横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です',
 	tooltipCanvasVaryColor: 'DDL、JSON Score、配置、タッチを保ったまま、色カタログだけを変更します',
 	tooltipCanvasNavNewer: '新しい作品へ',

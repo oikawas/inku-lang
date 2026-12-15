@@ -175,7 +175,8 @@ fn verified_stage15_input_rejects_a_self_consistent_foreign_geometry_policy() {
 
 #[test]
 fn step9i_input_boundary_checks_language_evidence_but_allows_empty_source() {
-    let source = "place one thin pencil line at the center";
+    let source =
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3";
     let mut language_mismatch = compile(
         source,
         ResolvedInstructionLanguage::En,
@@ -384,8 +385,8 @@ fn effective_meaning_keeps_the_original_semantic_document() {
     // other meaning: the effective view keeps the original semantic document.
     for source in [
         "thin circle",
-        "place eight circle at left-edge.",
-        "place one thin pencil line at the center",
+        "place eight circle in the range horizontal 0 to 0.1, vertical 0 to 1.",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
     ] {
         let compilation = compile(
             source,
@@ -469,7 +470,8 @@ fn attested_seed_passthrough_is_lossless_and_identity_bound() {
 
 #[test]
 fn omitted_and_explicit_zero_composition_seeds_keep_distinct_seed_provenance() {
-    let source = "place one thin pencil line at the center";
+    let source =
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3";
     let omitted = compile(source, ResolvedInstructionLanguage::En, &[], None, LIMITS);
     let explicit_zero = compile(
         source,
@@ -548,11 +550,11 @@ fn omitted_and_explicit_zero_composition_seeds_keep_distinct_seed_provenance() {
 fn ja_and_en_keep_the_same_effective_identity_and_expanded_schema_owner() {
     let results = [
         (
-            "中心に、鉛筆の細い線をひとつ置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、鉛筆の細い線をひとつ置く。",
             ResolvedInstructionLanguage::Ja,
         ),
         (
-            "place one thin pencil line at the center",
+            "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
             ResolvedInstructionLanguage::En,
         ),
     ]
@@ -677,7 +679,11 @@ fn noun_introduction_reaches_stage15_with_distinct_entity_and_macro_provenance()
 
 #[test]
 fn primitive_inline_and_continuation_share_effective_identity() {
-    let compilations = ["赤い円を中心に置く。", "円を中心に置く。円は赤い。"].map(|source| {
+    let compilations = [
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い円を置く。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、円を置く。円は赤い。",
+    ]
+    .map(|source| {
         compile(
             source,
             ResolvedInstructionLanguage::Ja,
@@ -726,7 +732,7 @@ fn macro_source_gap_keeps_one_effective_identity() {
 #[test]
 fn continuation_target_and_execution_mapping_tampering_fail_closed_before_transform() {
     let mut target_tamper = compile(
-        "円を中心に置く。円は赤い。",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、円を置く。円は赤い。",
         ResolvedInstructionLanguage::Ja,
         &[],
         Some(41),

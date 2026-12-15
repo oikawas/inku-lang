@@ -20,8 +20,8 @@ const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
 
 #[test]
 fn ordinary_mirror_is_bilingual_and_delivers_fixed_binary_refs() {
-    let ja = "左端に斜めの赤い弧を置く。右端に前の形と鏡写しの青い弧を置く。";
-    let en = "Place a diagonal red arc at left-edge. Place a blue arc at right-edge, mirrored with the previous shape.";
+    let ja = "画面の横0〜0.1、縦0〜1の範囲に、回転45度の赤い弧を置く。画面の横0.9〜1、縦0〜1の範囲に、前の形と鏡写しの青い弧を置く。";
+    let en = "Place a red arc rotated 45 degrees in the range horizontal 0 to 0.1, vertical 0 to 1. Place a blue arc in the range horizontal 0.9 to 1, vertical 0 to 1, mirrored with the previous shape.";
     assert_eq!(
         canonical(ja, ResolvedInstructionLanguage::Ja),
         canonical(en, ResolvedInstructionLanguage::En)
@@ -97,8 +97,8 @@ fn mirror_preserves_whole_macro_and_ordinary_group_boundaries() {
         );
     }
     let group_source = concat!(
-        "赤い弧と青い縦の線の組を上に並べる。",
-        "灰の弧と黒い縦の線の組を下に並べる、前の形と鏡写し。"
+        "赤い弧と青い線の組を並べる。",
+        "灰の弧と黒い線の組を並べる、前の形と鏡写し。"
     );
     let semantic = associate_semantic_document(
         &NormalizedDdlDocument::new(group_source, ResolvedInstructionLanguage::Ja, Vec::new())

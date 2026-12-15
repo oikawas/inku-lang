@@ -1013,22 +1013,28 @@ fn object_word_draws_instead_of_being_rejected() {
     let definitions = [leaf, boat];
     let locks = definitions.iter().map(lock).collect::<Vec<_>>();
     for (source, language) in [
-        ("上に｛葉｝を8枚散らす。", ResolvedInstructionLanguage::Ja),
         (
-            "Scatter 8 {leaf} at the top.",
+            "画面の横0〜1、縦0〜1/3の範囲に、｛葉｝を8枚散らす。",
+            ResolvedInstructionLanguage::Ja,
+        ),
+        (
+            "Scatter 8 {leaf} in the range horizontal 0 to 1, vertical 0 to 1/3.",
             ResolvedInstructionLanguage::En,
         ),
         (
-            "中心に大きい｛舟｝を置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、幅0.36、高さ0.18の｛舟｝を置く。",
             ResolvedInstructionLanguage::Ja,
         ),
         (
             "画面の横0.3、縦0.7の位置に、幅0.2、高さ0.1の｛舟｝を置く。",
             ResolvedInstructionLanguage::Ja,
         ),
-        ("上に｛葉｝を60枚散らす。", ResolvedInstructionLanguage::Ja),
+        (
+            "画面の横0〜1、縦0〜1/3の範囲に、｛葉｝を60枚散らす。",
+            ResolvedInstructionLanguage::Ja,
+        ),
         ("｛葉｝を5枚並べる。", ResolvedInstructionLanguage::Ja),
-        ("右上がりの｛舟｝を置く。", ResolvedInstructionLanguage::Ja),
+        ("回転315度の｛舟｝を置く。", ResolvedInstructionLanguage::Ja),
         ("赤い｛葉｝を置く。", ResolvedInstructionLanguage::Ja),
     ] {
         let budget = ResourceBudget {
@@ -1098,7 +1104,7 @@ fn object_word_draws_instead_of_being_rejected() {
             );
         }
         let score = result.score().unwrap();
-        if source == "上に｛葉｝を8枚散らす。" {
+        if source == "画面の横0〜1、縦0〜1/3の範囲に、｛葉｝を8枚散らす。" {
             let request = inku_render::types::RenderRequest {
                 score: score.clone(),
                 options: inku_render::types::RenderOptions {
@@ -1241,7 +1247,7 @@ fn object_word_draws_instead_of_being_rejected() {
             } else {
                 (0.36, 0.18)
             };
-            let expected = if source.contains("右上がり") {
+            let expected = if source.contains("回転315度") {
                 (0.24, 0.12)
             } else {
                 expected
@@ -1250,7 +1256,7 @@ fn object_word_draws_instead_of_being_rejected() {
                 (size.x - expected.0).abs() < 1e-9 && (size.y - expected.1).abs() < 1e-9,
                 "{size:?}"
             );
-            if source.contains("右上がり") {
+            if source.contains("回転315度") {
                 assert!(box_instruction.rotation.is_some());
             }
         } else {

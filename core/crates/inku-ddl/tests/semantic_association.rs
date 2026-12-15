@@ -783,25 +783,25 @@ fn spec_core_thinness_has_language_independent_entity_meaning_and_source_provena
     let mut canonical = Vec::new();
     for (source, language, expected_surface, expected_value) in [
         (
-            "中心に鉛筆の細い線をひとつ置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、鉛筆の細い線をひとつ置く。",
             ResolvedInstructionLanguage::Ja,
             "細い",
             "fine",
         ),
         (
-            "Place one thin pencil line at the center.",
+            "Place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             ResolvedInstructionLanguage::En,
             "thin",
             "fine",
         ),
         (
-            "中心に鉛筆のごく細い線をひとつ置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、鉛筆のごく細い線をひとつ置く。",
             ResolvedInstructionLanguage::Ja,
             "ごく細い",
             "extra_fine",
         ),
         (
-            "Place one very thin pencil line at the center.",
+            "Place one very thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
             ResolvedInstructionLanguage::En,
             "very thin",
             "extra_fine",
@@ -832,8 +832,8 @@ fn spec_core_thinness_has_language_independent_entity_meaning_and_source_provena
                 [thinness.provenance.span.start_byte..thinness.provenance.span.end_byte],
             expected_surface
         );
-        assert_eq!(result.owned_occurrence_count, 4, "{source}");
-        assert_eq!(result.delivered_occurrence_count, 4, "{source}");
+        assert_eq!(result.owned_occurrence_count, 5, "{source}");
+        assert_eq!(result.delivered_occurrence_count, 5, "{source}");
         canonical.push(result.canonical_bytes.unwrap());
     }
 

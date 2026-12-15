@@ -1507,7 +1507,7 @@ mod tests {
 
     #[test]
     fn detailed_validation_attributes_owner_reassignment_to_the_exact_hole() {
-        let base = compile("出力: 赤い円と青い円を中心に置く。面: 粗く塗りつぶす。");
+        let base = compile("出力: 赤い円と青い円を置く。面: 粗く塗りつぶす。");
         let hole = base.holes.first().expect("whole unresolved clause");
         assert_eq!(hole.kind, "unresolved_clause");
         let patch = VisibleDdlPatch::new(
@@ -1517,7 +1517,7 @@ mod tests {
                 hole_id: hole.id.clone(),
                 allowed_span: hole.allowed_span,
                 expected_range_digest: hole.expected_range_digest.clone(),
-                replacement: "青い円と赤い円を中心に置く。".to_owned(),
+                replacement: "青い円と赤い円を置く。".to_owned(),
             }],
         );
 

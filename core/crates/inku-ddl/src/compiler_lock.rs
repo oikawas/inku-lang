@@ -4497,15 +4497,15 @@ mod execution_owner_join_tests {
 
         let mut compilations = [
             (
-                "place one thin pencil line at the center",
+                "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
                 ResolvedInstructionLanguage::En,
             ),
             (
-                "place a circle and a line at the center.",
+                "place a circle and a line.",
                 ResolvedInstructionLanguage::En,
             ),
             (
-                "円を中心に置く。円は赤い。",
+                "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、円を置く。円は赤い。",
                 ResolvedInstructionLanguage::Ja,
             ),
         ]

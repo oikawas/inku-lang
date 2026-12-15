@@ -265,7 +265,9 @@ fn moon_forms_preserve_semicircle_direction_and_filled_reference_crescent() {
         (" rotated 90 degrees", 90.0),
         (" rotated 270 degrees", 270.0),
     ] {
-        let source = format!("place one red half-width semicircle arc{turn} at center.");
+        let source = format!(
+            "place one red semicircle arc with chord 0.5, sagitta 0.25{turn} in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3."
+        );
         let transformed = stage15(&source, ResolvedInstructionLanguage::En);
         let lowered = lower_verified_stage15_score(
             transformed.verified_effective_view(),
@@ -285,8 +287,8 @@ fn moon_forms_preserve_semicircle_direction_and_filled_reference_crescent() {
         assert!(instruction.arc_form.is_none());
     }
     for source in [
-        "place one red crescent arc at center.",
-        "赤い三日月の弧を中心に置く。",
+        "place one red crescent arc in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い三日月の弧を置く。",
     ] {
         let language = if source.starts_with("place") {
             ResolvedInstructionLanguage::En
@@ -1854,9 +1856,12 @@ fn named_center_reuses_dimensions_for_all_four_supported_closed_shapes() {
 
 #[test]
 fn japanese_and_english_center_meaning_lower_to_the_same_effective_score() {
-    let ja = stage15("赤い円を中心に置く。", ResolvedInstructionLanguage::Ja);
+    let ja = stage15(
+        "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い円を置く。",
+        ResolvedInstructionLanguage::Ja,
+    );
     let en = stage15(
-        "place a red circle at the center.",
+        "place a red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
@@ -2167,7 +2172,7 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
         ResolvedInstructionLanguage::En,
     );
     let vertical = stage15(
-        "place one red vertical ellipse with width 0.2 height 0.8 at horizontal 0.5, vertical 0.2.",
+        "place one red ellipse rotated 90 degrees with width 0.2 height 0.8 at horizontal 0.5, vertical 0.2.",
         ResolvedInstructionLanguage::En,
     );
     assert!(
@@ -2183,7 +2188,7 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
     );
 
     let circle = stage15(
-        "place one red diagonal circle with radius 0.2 at horizontal 0.2, vertical 0.5.",
+        "place one red circle rotated 45 degrees with radius 0.2 at horizontal 0.2, vertical 0.5.",
         ResolvedInstructionLanguage::En,
     );
     let circle = lower_verified_stage15_score(circle.verified_effective_view(), context);
@@ -2191,7 +2196,7 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
     assert_eq!(circle.score().unwrap().instructions[0].radius, Some(0.2));
 
     let ideal_ellipse = stage15(
-        "place one red diagonal ellipse with width 0.8 height 0.2 at horizontal 0.5, vertical 0.3.",
+        "place one red ellipse rotated 45 degrees with width 0.8 height 0.2 at horizontal 0.5, vertical 0.3.",
         ResolvedInstructionLanguage::En,
     );
     assert_eq!(
@@ -2211,7 +2216,7 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
 
     let cloud = stage15(
         concat!(
-            "place one red diagonal cloudform with width 0.8 height 0.2 at horizontal 0.5, vertical 0.2. ",
+            "place one red cloudform rotated 45 degrees with width 0.8 height 0.2 at horizontal 0.5, vertical 0.2. ",
             "place one blue circle at horizontal 0.7, vertical 0.7."
         ),
         ResolvedInstructionLanguage::En,
@@ -2235,7 +2240,7 @@ fn rotated_numeric_bounds_use_the_physical_declared_envelope() {
     );
 
     let named = stage15(
-        "place one red diagonal ellipse at center.",
+        "place one red ellipse rotated 45 degrees in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let named = lower_verified_stage15_score(named.verified_effective_view(), context);
@@ -2250,7 +2255,7 @@ fn square_angle_is_delivered_in_both_modes_and_numeric_rotation_can_cross_the_ed
     let context = ScoreLoweringContext::resolve("wide", Color::White).unwrap();
     let result = stage15(
         concat!(
-            "place one red horizontal square at center. ",
+            "place one red square rotated 0 degrees in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. ",
             "place one blue circle at horizontal 0.7, vertical 0.7."
         ),
         ResolvedInstructionLanguage::En,
@@ -2269,7 +2274,7 @@ fn square_angle_is_delivered_in_both_modes_and_numeric_rotation_can_cross_the_ed
 
     let out_of_bounds = stage15(
         concat!(
-            "place one red diagonal square with side length 0.4 at horizontal 0.5, vertical 0.25. ",
+            "place one red square rotated 45 degrees with side length 0.4 at horizontal 0.5, vertical 0.25. ",
             "place one blue circle at horizontal 0.7, vertical 0.7."
         ),
         ResolvedInstructionLanguage::En,
@@ -2291,7 +2296,7 @@ fn square_angle_is_delivered_in_both_modes_and_numeric_rotation_can_cross_the_ed
     );
 
     let plain = stage15(
-        "place one red square at center.",
+        "place one red square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     assert_eq!(
@@ -2622,7 +2627,7 @@ fn supported_input_is_identical_under_both_error_modes() {
 #[test]
 fn english_broadly_is_fluctuation_amplitude_not_a_second_size() {
     let result = stage15(
-        "draw one broadly swaying small red line at center.",
+        "draw one broadly swaying red line length 0.12 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ResolvedInstructionLanguage::En,
     );
     let lowered = lower_verified_stage15_score(
@@ -2864,7 +2869,7 @@ fn delivered_surface_ids_use_shared_defaults_and_flat_macro_parity() {
 
     let definition = surface_emit_definition("grain");
     let paired = stage15_locked(
-        "place one red grain circle at center; ｛Surface｝",
+        "place one red grain circle; ｛Surface｝",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
     );
@@ -3284,7 +3289,7 @@ fn absent_count_and_size_remain_unspecified() {
 fn mixed_owner_view_keeps_expansion_with_exact_identity_and_order() {
     let definition = center_emit_definition();
     let result = stage15_locked(
-        "place one thin pencil line at the center. place circle and ｛Center｝ at center.",
+        "place one thin pencil line. place circle and ｛Center｝.",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
     );
@@ -3604,9 +3609,9 @@ fn direct_macro_direct_order_and_same_effective_input_share_the_lowerer() {
     let definition = complete_flat_emit_definition();
     let result = stage15_locked(
         concat!(
-            "place one red circle at center; ",
+            "place one red circle; ",
             "｛Pair｝; ",
-            "place one blue square at center"
+            "place one blue square"
         ),
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
@@ -3706,7 +3711,7 @@ fn flat_macro_angle_uses_the_shared_resolver_for_square() {
         std::slice::from_ref(&horizontal),
     );
     let direct_horizontal = stage15(
-        "place one red horizontal circle at center.",
+        "place one red circle rotated 0 degrees.",
         ResolvedInstructionLanguage::En,
     );
     for lowered in [
@@ -3756,7 +3761,7 @@ fn flat_macro_angle_uses_the_shared_resolver_for_square() {
 
     let square = angle_emit_definition("square", "horizontal");
     let result = stage15_locked(
-        "place one green circle at center. ｛Mark｝",
+        "place one green circle. ｛Mark｝",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&square),
     );
@@ -4278,7 +4283,7 @@ fn macro_group_delivery_keeps_nested_order_scope_ids_and_relation_targets() {
     ]));
     assert!(definition.validate().is_valid());
     let transformed = stage15_locked(
-        "place one yellow circle at center; ｛Pair｝; place one blue circle at center.",
+        "place one yellow circle; ｛Pair｝; place one blue circle.",
         ResolvedInstructionLanguage::En,
         std::slice::from_ref(&definition),
     );
@@ -4727,7 +4732,7 @@ fn ground_only_is_a_complete_canvas_score() {
     assert!(matches!(plan.ground(), Some(ground) if ground.material == GroundMaterial::Paper));
 
     let omitted = stage15(
-        "paper. scatter four red wide equilateral triangle at center.",
+        "paper. scatter four red equilateral triangle width 0.24 height 0.12.",
         ResolvedInstructionLanguage::En,
     );
     let plan = plan_verified_stage15_with_policy(

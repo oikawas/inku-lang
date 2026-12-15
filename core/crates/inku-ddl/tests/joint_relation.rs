@@ -106,7 +106,7 @@ fn a_connection_from_a_closed_shape_reaches_score_0_20_and_a_line_keeps_its_edit
 #[test]
 fn the_group_layout_word_overlapping_keeps_its_meaning() {
     let (outcome, score) = compile(
-        "place a red circle and a blue square overlapping at the center.",
+        "place a red circle and a blue square overlapping.",
         ResolvedInstructionLanguage::En,
     );
     assert_eq!(outcome, ScoreLoweringOutcome::Complete);

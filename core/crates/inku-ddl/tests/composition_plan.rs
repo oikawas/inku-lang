@@ -86,9 +86,9 @@ fn exact_decimal_generated_repetition_plan_keeps_declared_anchor_and_dimensions(
 #[test]
 fn repeated_shape_constraints_keep_exact_dimensions_without_materialization() {
     for source in [
-        "scatter 4294967295 red equilateral triangle at center.",
-        "line-up 4294967295 red wide rectangle at center.",
-        "tile 4294967295 red hexagon at center.",
+        "scatter 4294967295 red equilateral triangle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+        "line-up 4294967295 red rectangle with width 0.24 height 0.12 in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+        "tile 4294967295 red hexagon in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
     ] {
         let transformed = stage(source, ResolvedInstructionLanguage::En, &[]);
         let plan = plan_verified_stage15(transformed.verified_effective_view(), context("wide"));
@@ -1022,7 +1022,7 @@ fn integer_parameter_and_local_counts_keep_existing_type_and_binding_checks() {
 #[test]
 fn gaps_keep_owners_and_stop_continue_never_ready_all_omitted() {
     let transformed = stage(
-        "scatter four red wide equilateral triangle at center. scatter eight red circle at center. scatter four red sides 9 polygon at center.",
+        "scatter four red equilateral triangle width 0.24 height 0.12. scatter eight red circle. scatter four red sides 9 polygon.",
         ResolvedInstructionLanguage::En,
         &[],
     );
@@ -1053,7 +1053,7 @@ fn gaps_keep_owners_and_stop_continue_never_ready_all_omitted() {
     );
     assert_eq!(continued.diagnostics().len(), 2);
     let all_gap = stage(
-        "scatter four red wide equilateral triangle at center.",
+        "scatter four red equilateral triangle width 0.24 height 0.12.",
         ResolvedInstructionLanguage::En,
         &[],
     );

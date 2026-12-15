@@ -117,7 +117,7 @@ fn ordinary_sequences_deliver_field_shape_group_and_bilingual_identity() {
 fn alternation_and_a_mirror_compile_in_one_description() {
     // A mirror and cyclic members remain valid when the new tool raises the Score edition.
     let result = execute(
-        "鉛筆とガッシュを交互にして、線を五本並べる。左端に斜めの赤い弧を置く。右端に前の形と鏡写しの青い弧を置く。",
+        "鉛筆とガッシュを交互にして、線を五本並べる。画面の横0〜0.1、縦0〜1の範囲に、回転45度の赤い弧を置く。画面の横0.9〜1、縦0〜1の範囲に、前の形と鏡写しの青い弧を置く。",
         ResolvedInstructionLanguage::Ja,
         &[],
         Vec::new(),

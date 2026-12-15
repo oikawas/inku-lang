@@ -271,7 +271,7 @@ fn anchor_only_transform_body() -> MacroDefinition {
 #[test]
 fn checked_relation_delivery_anchor_member_uses_source_body_cursor() {
     let body = anchor_only_transform_body();
-    let transformed = stage("arrange one green circle and ｛Pair｝ at center.", &body);
+    let transformed = stage("arrange one green circle and ｛Pair｝.", &body);
     let lowered = lower_verified_stage15_score(transformed.verified_effective_view(), context());
     let plan = plan_verified_stage15(transformed.verified_effective_view(), context());
     assert!(lowered.diagnostics().is_empty());
@@ -354,7 +354,7 @@ fn checked_relation_numeric_recovery_and_anchor_member_reach_native_performer() 
     );
 
     let body = anchor_only_transform_body();
-    let transformed = stage("arrange one green circle and ｛Pair｝ at center.", &body);
+    let transformed = stage("arrange one green circle and ｛Pair｝.", &body);
     let lowered = lower_verified_stage15_score(transformed.verified_effective_view(), context());
     let score = lowered.score().unwrap();
     assert!(score.validate_transform_groups().is_ok());
@@ -367,11 +367,8 @@ fn checked_relation_numeric_recovery_and_anchor_member_reach_native_performer() 
 #[test]
 fn macro_members_preserve_complete_bodies_and_source_quantity_authority() {
     let single = definition(json!([emit("circle", "red", "0.5", 1)]));
-    let mixed = stage("arrange ｛Pair｝ and one blue square at center.", &single);
-    let direct = stage(
-        "arrange one red circle and one blue square at center.",
-        &single,
-    );
+    let mixed = stage("arrange ｛Pair｝ and one blue square.", &single);
+    let direct = stage("arrange one red circle and one blue square.", &single);
     let mixed_plan = plan_verified_stage15(mixed.verified_effective_view(), context());
     let direct_plan = plan_verified_stage15(direct.verified_effective_view(), context());
     assert!(
@@ -396,7 +393,7 @@ fn macro_members_preserve_complete_bodies_and_source_quantity_authority() {
         emit("square", "blue", "0.6", 1)
     ]));
     let standalone = stage("｛Pair｝", &body);
-    let grouped = stage("scatter three ｛Pair｝ and green triangle at top.", &body);
+    let grouped = stage("scatter three ｛Pair｝ and green triangle.", &body);
     let baseline = plan_verified_stage15(standalone.verified_effective_view(), context());
     let plan = plan_verified_stage15(grouped.verified_effective_view(), context());
     assert!(plan.diagnostics().is_empty(), "{:?}", plan.diagnostics());
@@ -473,7 +470,7 @@ fn macro_members_keep_generated_recovery_and_anchor_only_source_heads() {
         {"op":"emit","binding":null,"fields":{"color":{"expr":"semantic_ref","category":"color","id":"blue"}}},
     ]));
     let transformed = stage(
-        "place ｛Pair｝ and one green triangle at center. place one blue square at top.",
+        "place ｛Pair｝ and one green triangle. place one blue square.",
         &body,
     );
     let lowered = lower_verified_stage15_score(transformed.verified_effective_view(), context());
@@ -499,7 +496,7 @@ fn macro_members_keep_generated_recovery_and_anchor_only_source_heads() {
         "position_x":{"expr":"exact_decimal","value":"0.2"},
         "position_y":{"expr":"exact_decimal","value":"0.5"},
     }}]));
-    let transformed = stage("arrange ｛Pair｝ and one green circle at center.", &anchors);
+    let transformed = stage("arrange ｛Pair｝ and one green circle.", &anchors);
     let lowered = lower_verified_stage15_score(transformed.verified_effective_view(), context());
     assert!(
         lowered.diagnostics().is_empty(),
@@ -557,7 +554,7 @@ fn macro_member_geometry_finishes_internal_scopes_before_outer_placement() {
     };
     let body = transformed_body();
     let standalone = stage("｛Pair｝", &body);
-    let mixed = stage("arrange ｛Pair｝ and one green circle at center.", &body);
+    let mixed = stage("arrange ｛Pair｝ and one green circle.", &body);
     let base_lower = lower_verified_stage15_score(standalone.verified_effective_view(), context());
     let mixed_lower = lower_verified_stage15_score(mixed.verified_effective_view(), context());
     assert!(
@@ -606,7 +603,7 @@ fn macro_member_geometry_finishes_internal_scopes_before_outer_placement() {
     // Omission can make an internal transform equal the remaining placement range.
     // Its explicit source ownership still puts it before placement; an unowned
     // transform over that same range remains an outer operation.
-    let recovered = stage("arrange ｛Pair｝ and 0 green circle at center.", &body);
+    let recovered = stage("arrange ｛Pair｝ and 0 green circle.", &body);
     let recovered = lower_verified_stage15_score(recovered.verified_effective_view(), context());
     let mut recovered_score = recovered.score().unwrap().clone();
     recovered_score.placement_groups[0].at.region = [0.5; 4];
@@ -630,7 +627,7 @@ fn macro_member_geometry_finishes_internal_scopes_before_outer_placement() {
         "position_x":{"expr":"exact_decimal","value":"0.2"},
         "position_y":{"expr":"exact_decimal","value":"0.5"},
     }}]));
-    let anchored = stage("arrange ｛Pair｝ and one green circle at center.", &anchors);
+    let anchored = stage("arrange ｛Pair｝ and one green circle.", &anchors);
     let anchored = lower_verified_stage15_score(anchored.verified_effective_view(), context());
     let mut anchored_score = anchored.score().unwrap().clone();
     anchored_score.instructions.push(serde_json::from_value(json!({

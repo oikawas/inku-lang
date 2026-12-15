@@ -534,7 +534,7 @@ fn macro_motifs_keep_complete_body_and_share_density_resolution() {
     diagonal_square["fields"]["angle"] =
         json!({"expr":"semantic_ref","category":"angle","id":"diagonal"});
     let direct = stage(
-        "fill red diagonal square.",
+        "fill red square rotated 45 degrees.",
         ResolvedInstructionLanguage::En,
         &[],
     );

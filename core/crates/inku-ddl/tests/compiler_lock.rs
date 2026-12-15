@@ -1901,14 +1901,14 @@ fn historical_fixture_is_preserved_and_current_known_answers_bind_exactly() {
 #[test]
 fn compiler_lock_preserves_omitted_and_explicit_zero_seed_presence() {
     let omitted = compile(
-        "place one thin pencil line at the center",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
         ResolvedInstructionLanguage::En,
         &[],
         None,
         LIMITS,
     );
     let explicit_zero = compile(
-        "place one thin pencil line at the center",
+        "place one thin pencil line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
         ResolvedInstructionLanguage::En,
         &[],
         Some(0),

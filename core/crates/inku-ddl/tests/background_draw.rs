@@ -380,13 +380,13 @@ fn execute(
 #[test]
 fn stage1_background_and_draw_keep_bilingual_meaning_and_source_ownership() {
     let ja = execute(
-        "背景を黒で埋める。白い横線を中心に引く。",
+        "背景を黒で埋める。画面の横1/3〜2/3、縦1/3〜2/3の範囲に、白い線を引く。",
         Language::Ja,
         &[],
         context(),
     );
     let en = execute(
-        "fill the background with black. draw a white horizontal line at center.",
+        "fill the background with black. draw a white line in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         Language::En,
         &[],
         context(),
@@ -449,7 +449,7 @@ fn stage1_background_and_draw_keep_bilingual_meaning_and_source_ownership() {
 
 #[test]
 fn stage1_background_with_surface_in_color_slot_keeps_local_diagnostics_and_drawable_residual() {
-    let source = "背景を刷きで埋める。下端に薄い灰の太いガッシュの波打つ線を3本引く。中心に小さな黒いペンの点を3個散らす。";
+    let source = "背景を刷きで埋める。画面の横0〜1、縦0.9〜1の範囲に、薄い灰の太いガッシュの波打つ線を3本引く。画面の横1/3〜2/3、縦1/3〜2/3の範囲に、直径0.006の黒いペンの点を3個散らす。";
     let budget = ResourceBudget {
         maximum: ResourceDemand {
             logical_objects: 400,

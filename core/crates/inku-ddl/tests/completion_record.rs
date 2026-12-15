@@ -20,7 +20,7 @@ const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
 /// Instructions as an approved completion left them: the first sentence is the
 /// author's, the second a range the completion wrote.
 const COMPLETED: &str =
-    "白い四角を中心に置く。右下（横2/3〜1、縦2/3〜1）に橙色の小さな円を十個散らす。";
+    "白い四角を置く。右下（横2/3〜1、縦2/3〜1）に橙色の直径0.12の円を十個散らす。";
 
 fn compiled(source: &str, language: ResolvedInstructionLanguage) -> inku_ddl::TypedDdlCompilation {
     compile_typed_ddl(
@@ -98,7 +98,7 @@ fn each_edited_range_stands_against_the_record() {
     assert!(
         record.ranges[0]
             .sentence
-            .contains("橙色の小さな円を十個散らす")
+            .contains("橙色の直径0.12の円を十個散らす")
     );
     let mut mismatches = Vec::new();
     for (edited, expected) in [

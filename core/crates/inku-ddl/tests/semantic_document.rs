@@ -18,14 +18,14 @@ const FIXTURE: &str = include_str!("fixtures/semantic-document-v14.json");
 fn shape_constraints_keep_base_head_continuation_and_canonical_meaning() {
     for (inline, continuation, primitive, sides) in [
         (
-            "赤い正三角形を中心に置く。",
-            "正三角形を中心に置く。三角は赤い。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い正三角形を置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、正三角形を置く。三角は赤い。",
             "triangle",
             None,
         ),
         (
-            "赤い六角形を中心に置く。",
-            "六角形を中心に置く。多角形は赤い。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い六角形を置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、六角形を置く。多角形は赤い。",
             "polygon",
             Some(6),
         ),

@@ -83,10 +83,14 @@ fn tool_and_color_phrases_match_noun_modifiers() {
         ),
         (
             Ja,
-            "黒いペンで小さな四角を二百個散らす。",
-            "黒いペンの小さな四角を二百個散らす。",
+            "黒いペンで一辺0.12の四角を二百個散らす。",
+            "黒いペンの一辺0.12の四角を二百個散らす。",
         ),
-        (Ja, "中心に赤で円を置く。", "中心に赤い円を置く。"),
+        (
+            Ja,
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤で円を置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い円を置く。",
+        ),
         (
             Ja,
             "灰色のガッシュで弧を五本並べる。",
@@ -97,7 +101,11 @@ fn tool_and_color_phrases_match_noun_modifiers() {
             "緑の線を100本チョークで引く。",
             "チョークの緑の線を100本引く。",
         ),
-        (Ja, "円を赤で中心に置く。", "赤い円を中心に置く。"),
+        (
+            Ja,
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、円を赤で置く。",
+            "画面の横1/3〜2/3、縦1/3〜2/3の範囲に、赤い円を置く。",
+        ),
         (
             En,
             "draw 100 green lines with chalk.",
@@ -108,8 +116,8 @@ fn tool_and_color_phrases_match_noun_modifiers() {
         (En, "draw a line in red chalk.", "draw a red chalk line."),
         (
             En,
-            "place a circle in red at the center.",
-            "place a red circle at the center.",
+            "place a circle in red in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
+            "place a red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3.",
         ),
         (
             En,
@@ -148,8 +156,8 @@ fn instrument_phrases_match_noun_modifiers_across_newline_clauses() {
         ),
         (
             Language::En,
-            "draw a line in red\nplace a circle with chalk at the center",
-            "draw a red line\nplace a chalk circle at the center",
+            "draw a line in red\nplace a circle with chalk",
+            "draw a red line\nplace a chalk circle",
         ),
     ] {
         let actual = compile(source, language);
@@ -202,20 +210,20 @@ fn existing_non_phrase_outcomes_are_preserved() {
         (Ja, "ペンで、赤で。", Stopped),
         (En, "In chalk, in gray.", Stopped),
         (Ja, "線を引く。チョークで。", CompleteWithOmissions),
-        (Ja, "大きな四角を小さな円で埋める。", Complete),
+        (Ja, "一辺0.36の四角を直径0.12の円で埋める。", Complete),
         (Ja, "四角を円で埋める。", Complete),
         (Ja, "背景を青で埋める。", Complete),
         (En, "fill the background with blue.", Complete),
         (Ja, "赤と青で線を引く。", Stopped),
         (
             En,
-            "Line up nine small squares in red, blue, green.",
+            "Line up nine squares with side length 0.12 in red, blue, green.",
             CompleteWithOmissions,
         ),
         (Ja, "中央で緑の線を引く。", CompleteWithOmissions),
         (
             Ja,
-            "その点線の上に、ペンで書いた小さな四角を一つ置く。",
+            "その点線の上に、ペンで書いた一辺0.12の四角を一つ置く。",
             CompleteWithOmissions,
         ),
     ] {
@@ -284,14 +292,14 @@ fn preserved_diagnostic_reasons_and_background() {
         ),
         (
             Language::En,
-            "Line up nine small squares in red, blue, green.",
+            "Line up nine squares with side length 0.12 in red, blue, green.",
             "ambiguous_entity_ownership",
             3,
         ),
         (Language::Ja, "中央で緑の線を引く。", "unresolved_clause", 1),
         (
             Language::Ja,
-            "その点線の上に、ペンで書いた小さな四角を一つ置く。",
+            "その点線の上に、ペンで書いた一辺0.12の四角を一つ置く。",
             "unresolved_clause",
             1,
         ),

@@ -1378,7 +1378,7 @@ mod tests {
             ("｛Pair｝", 1, 4, 0, 0, 3),
             ("three ｛Pair｝", 3, 12, 1, 0, 4),
             (
-                "scatter three ｛Pair｝ and five blue circles at center.",
+                "scatter three ｛Pair｝ and five blue circles.",
                 8,
                 17,
                 1,
@@ -1722,7 +1722,7 @@ mod tests {
                 true,
             ),
             (
-                "scatter three ｛Pair｝ and five blue circles at center. place one green square.",
+                "scatter three ｛Pair｝ and five blue circles. place one green square.",
                 3,
                 false,
             ),

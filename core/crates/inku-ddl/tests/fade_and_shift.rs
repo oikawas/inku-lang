@@ -134,7 +134,7 @@ fn without_fade(mut instruction: Instruction) -> Instruction {
 
 const HORIZONTAL: &str = "画面の横0.1〜0.9、縦0.45〜0.55の範囲に、";
 const VERTICAL: &str = "画面の横0.45〜0.55、縦0.1〜0.9の範囲に、";
-const MARKS: &str = "赤い小さな円を5個並べる。";
+const MARKS: &str = "赤い直径0.12の円を5個並べる。";
 
 fn row(place: &str, fade: &str) -> String {
     format!("{place}{fade}{MARKS}")
@@ -236,7 +236,7 @@ fn a_fade_outward_takes_a_row_or_a_scatter() {
         recipe(&instruction(&row(HORIZONTAL, "")))
     );
     let scatter = instruction(
-        "画面全体（横0〜1、縦0〜1）に、中心から外へ薄れさせて、赤いごく小さな点を30個散らす。",
+        "画面全体（横0〜1、縦0〜1）に、中心から外へ薄れさせて、赤い直径0.0045の点を30個散らす。",
     );
     assert_eq!(fade(&scatter), Fade::Outward);
     assert_eq!(
@@ -255,7 +255,9 @@ fn an_english_fade_reads_as_the_japanese_one() {
         ("fading from right to left", "右から左へ薄れさせて、"),
         ("fading outward from the center", "中心から外へ薄れさせて、"),
     ] {
-        let en = instruction(&format!("Line up 5 small red circles {place}, {english}."));
+        let en = instruction(&format!(
+            "Line up 5 red circles diameter 0.12 {place}, {english}."
+        ));
         let ja = instruction(&row(HORIZONTAL, japanese));
         assert_eq!(fade(&en), fade(&ja), "{english}");
         assert_eq!(recipe(&en), recipe(&ja), "{english}");
@@ -269,7 +271,7 @@ fn an_english_fade_reads_as_the_japanese_one() {
 fn marks_that_cannot_fade_so_are_left_out_with_a_reason() {
     for (source, gap) in [
         (
-            "下の3分の2（横0〜1、縦1/3〜1）に、左から右へ薄れさせて、赤い小さな四角を16個敷き詰める。",
+            "下の3分の2（横0〜1、縦1/3〜1）に、左から右へ薄れさせて、赤い一辺0.12の四角を16個敷き詰める。",
             ScoreFieldGap::UnsupportedFade,
         ),
         (
@@ -277,7 +279,7 @@ fn marks_that_cannot_fade_so_are_left_out_with_a_reason() {
             ScoreFieldGap::UnsupportedFade,
         ),
         (
-            "画面全体（横0〜1、縦0〜1）に、左から右へ薄れさせて、赤いごく小さな点を30個散らす。",
+            "画面全体（横0〜1、縦0〜1）に、左から右へ薄れさせて、赤い直径0.0045の点を30個散らす。",
             ScoreFieldGap::UnsupportedFade,
         ),
         (
@@ -315,7 +317,7 @@ fn marks_that_cannot_fade_so_are_left_out_with_a_reason() {
 /// The handling word 薄い is still read as it was, next to a fade.
 #[test]
 fn a_fade_leaves_the_handling_word_faint_as_it_is() {
-    let marks = "赤のガッシュの薄い小さな円を5個並べる。";
+    let marks = "赤のガッシュの薄い直径0.12の円を5個並べる。";
     let faint = instruction(&format!("{HORIZONTAL}{marks}"));
     let faded = instruction(&format!("{HORIZONTAL}左から右へ薄れさせて、{marks}"));
     assert_eq!(without_fade(faded), without_fade(faint));
@@ -328,7 +330,7 @@ fn colors_in_order_shift_once_through_a_row() {
     use Color::{Orange, Red, Yellow};
     let shift = |count: u32| {
         instruction(&format!(
-            "{HORIZONTAL}黄・橙・赤の順に段々に移して、小さな円を{count}個並べる。"
+            "{HORIZONTAL}黄・橙・赤の順に段々に移して、直径0.12の円を{count}個並べる。"
         ))
     };
     let nine = shift(9);
@@ -347,22 +349,22 @@ fn colors_in_order_shift_once_through_a_row() {
     );
     assert_eq!(colors(&shift(3)), vec![Yellow, Orange, Red]);
     let english = instruction(
-        "Line up 9 small circles in the range horizontal 0.1 to 0.9, vertical 0.45 to 0.55, shifting through yellow, orange, and red in order.",
+        "Line up 9 circles diameter 0.12 in the range horizontal 0.1 to 0.9, vertical 0.45 to 0.55, shifting through yellow, orange, and red in order.",
     );
     assert_eq!(colors(&english), colors(&nine));
     let two = instruction(
-        "Line up 4 small circles in the range horizontal 0.1 to 0.9, vertical 0.45 to 0.55, shifting through yellow and red in order.",
+        "Line up 4 circles diameter 0.12 in the range horizontal 0.1 to 0.9, vertical 0.45 to 0.55, shifting through yellow and red in order.",
     );
     assert_eq!(colors(&two), vec![Yellow, Yellow, Red, Red]);
     let tile = instruction(
-        "下の3分の2（横0〜1、縦1/3〜1）に、黄・橙・赤の順に段々に移して、小さな四角を6個敷き詰める。",
+        "下の3分の2（横0〜1、縦1/3〜1）に、黄・橙・赤の順に段々に移して、一辺0.12の四角を6個敷き詰める。",
     );
     assert_eq!(
         colors(&tile),
         vec![Yellow, Yellow, Orange, Orange, Red, Red]
     );
     let repeating = instruction(&format!(
-        "{HORIZONTAL}黄・橙・赤の順に繰り返して、小さな円を9個並べる。"
+        "{HORIZONTAL}黄・橙・赤の順に繰り返して、直径0.12の円を9個並べる。"
     ));
     assert_eq!(colors(&repeating), vec![Yellow, Orange, Red]);
 }
@@ -372,11 +374,11 @@ fn colors_in_order_shift_once_through_a_row() {
 #[test]
 fn colors_that_shift_need_a_row_or_a_tile_and_enough_marks() {
     let scatter = compile(
-        "画面全体（横0〜1、縦0〜1）に、黄・橙・赤の順に段々に移して、ごく小さな点を30個散らす。",
+        "画面全体（横0〜1、縦0〜1）に、黄・橙・赤の順に段々に移して、直径0.0045の点を30個散らす。",
     );
     assert_eq!(scatter.gaps, vec![ScoreFieldGap::UnsupportedColorShift]);
     let short = compile(&format!(
-        "{HORIZONTAL}黄・橙・赤の順に段々に移して、小さな円を2個並べる。"
+        "{HORIZONTAL}黄・橙・赤の順に段々に移して、直径0.12の円を2個並べる。"
     ));
     assert_eq!(short.gaps, vec![ScoreFieldGap::ColorShiftLongerThanCount]);
     for source in [
@@ -401,15 +403,15 @@ fn colors_that_shift_need_a_row_or_a_tile_and_enough_marks() {
 fn a_reversed_row_keeps_its_colors_where_its_own_order_puts_them() {
     use Color::{Gray, Orange, Red, Yellow};
     let alternating = instruction(&format!(
-        "{HORIZONTAL}赤と灰を交互にして、右から左へ薄れさせて、小さな円を4個並べる。"
+        "{HORIZONTAL}赤と灰を交互にして、右から左へ薄れさせて、直径0.12の円を4個並べる。"
     ));
     assert_eq!(colors(&alternating), vec![Gray, Red, Gray, Red]);
     let unreversed = instruction(&format!(
-        "{HORIZONTAL}赤と灰を交互にして、左から右へ薄れさせて、小さな円を4個並べる。"
+        "{HORIZONTAL}赤と灰を交互にして、左から右へ薄れさせて、直径0.12の円を4個並べる。"
     ));
     assert_eq!(colors(&unreversed), vec![Red, Gray]);
     let shifting = instruction(&format!(
-        "{HORIZONTAL}黄・橙・赤の順に段々に移して、右から左へ薄れさせて、小さな円を6個並べる。"
+        "{HORIZONTAL}黄・橙・赤の順に段々に移して、右から左へ薄れさせて、直径0.12の円を6個並べる。"
     ));
     assert_eq!(
         colors(&shifting),

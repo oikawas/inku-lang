@@ -1487,7 +1487,7 @@ fn undelivered_occurrences_preserve_accepted_drawables_in_the_same_clause() {
 
 #[test]
 fn ja_unresolved_predicate_fragment_preserves_typed_drawing_in_both_resource_modes() {
-    let source = "黒い細いペンの小さな四角を左から右へ横に二十四個並べる。";
+    let source = "黒い細いペンの一辺0.12の四角を左から右へ横に二十四個並べる。";
     let budget = inku_score::ResourceBudget {
         maximum: inku_score::ResourceDemand {
             logical_objects: 64,
@@ -1529,7 +1529,7 @@ fn ja_unresolved_predicate_fragment_preserves_typed_drawing_in_both_resource_mod
         let span = diagnostic.span.unwrap();
         assert_eq!(
             &source[span.start_byte..span.end_byte],
-            "黒い細いペンの小さな四角を左から右へ横に二十四個並べる"
+            "黒い細いペンの一辺0.12の四角を左から右へ横に二十四個並べる"
         );
         let score = result.score().expect("the typed drawing survives");
         assert_eq!(score.instructions.len(), 1);
@@ -1730,7 +1730,7 @@ fn incomplete_macro_parameters_omit_the_owning_clause_and_failed_continuation_is
         r#"{"schema":"inku.macro-definition.v1","namespace":"Param","heading":"Mark","version":"1.0.0","parameters":{"tone":{"type":"semantic_ref","category":"color"}},"components":{},"body":[{"op":"emit","binding":null,"fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"circle"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"parameter","name":"tone"}}}]}"#,
     );
     let parameter_result = execute_locked(
-        "｛Mark｝; place one square at center",
+        "｛Mark｝; place one square in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3",
         std::slice::from_ref(&parameterized),
         LIMITS,
         ScoreErrorPolicy::OmitAndContinue,
@@ -1751,7 +1751,7 @@ fn incomplete_macro_parameters_omit_the_owning_clause_and_failed_continuation_is
     );
 
     let continuation_result = execute(
-        "place one red circle at center. place the circle.",
+        "place one red circle in the range horizontal 1/3 to 2/3, vertical 1/3 to 2/3. place the circle.",
         &[],
         LIMITS,
         ScoreErrorPolicy::OmitAndContinue,

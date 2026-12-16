@@ -108,7 +108,53 @@ import InkuUI
         if composed && vision { try await checkCompositionForm(app: app, work: work, provider: provider, database: database) }
     }
     try await checkProcessWords(folder: folder)
+    try await checkLegacyBatchNotation(folder: folder.appendingPathComponent("legacy-batch"))
     print("Read and draw: 3/5 fake calls with Vision, 2 without Vision, review PNG, saved reading and route, reopening; no provider calls.")
+}
+
+/// Reopen a pre-A20 journal with one pending request and a current preference of words.
+@MainActor private func checkLegacyBatchNotation(folder: URL) async throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appendingPathComponent("works.sqlite")
+    let app = AppModel(databaseURL: url, transport: ReadAndDrawCheckProvider(composed: false))
+    await app.initialize()
+    let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!,
+        requiresAPIKey: false, models: [.init(id: "writer", purposes: ["llm"])])
+    try await app.updateHostSettings(HostSettings(providers: [service],
+        models: .init(stage1Model: "fixture:writer", stage2Model: "fixture:writer")))
+    app.activeDrawTab = "batch_text"
+    try await app.selectSharedDrawingModel("fixture:writer")
+    app.drawRoute = "read_and_draw"
+    app.catalogMode = "fixed"
+    app.descriptionComposition = false
+    app.sketchMode = "on"
+    let batch = AutomationModel()
+    await batch.connect(app: app)
+    batch.batchText = "紫の にほへる妹"
+    await batch.startBatch(app: app)
+    let header = folder.appendingPathComponent("batch-journal.json")
+    var journal = try ExactJSON(data: Data(contentsOf: header))
+    guard let id = journal["id"].string, let request = batch.rows.first?.request,
+          batch.observedWork?.positionNotation == "words",
+          var writer = try ExactJSON(data: request.configuration)["description_ddl"].object else {
+        throw CheckFailure.message("Missing initial batch notation")
+    }
+    writer.removeValue(forKey: "placement")
+    var config = try ExactJSON(data: request.configuration)
+    config["description_ddl"] = .object(writer)
+    journal["baseRequest"]["configuration"] = .string(config.data.base64EncodedString())
+    try journal.data.write(to: header, options: .atomic)
+    let row = folder.appendingPathComponent("batch-journal-v2-\(id)/row-0.json")
+    try Data(#"{"state":"waiting","attempts":0}"#.utf8).write(to: row, options: .atomic)
+    let reopened = AutomationModel()
+    await reopened.connect(app: app)
+    await reopened.resumeBatch(app: app)
+    let database = try InkuDatabase(url: url)
+    guard let saved = reopened.observedWork, saved.id != batch.observedWork?.id,
+          try await database.work(id: saved.id)?.positionNotation == "numbers" else {
+        throw CheckFailure.message("Resumed batch did not record coordinates only")
+    }
+    print("Legacy batch resumed and saved with explicit numbers.")
 }
 
 /// P9 (2026-12-06): the process words go to the writer of a new work from the tab's default and are recorded as they
@@ -210,10 +256,19 @@ import InkuUI
                                              database: InkuDatabase) async throws {
     var defaults = app.drawDefaults
     defaults["describe"]?.placement = "numbers"
+    defaults["batch_text"]?.placement = "words"
     try app.saveDrawDefaults(defaults)
+    app.activeDrawTab = "batch_text"
+    app.drawRoute = "read_and_draw"
+    try await app.selectSharedDrawingModel("fixture:fixture")
+    let edit = try await app.makeSavedWorkEditRequest(work: work, mode: .description, description: "紫の にほへる妹")
+    let sketch = try await app.makeSavedWorkEditRequest(work: work, mode: .sketch, description: "", sketchMode: "off")
     let comparison = try await app.makeRefinementRequest(work: work, kind: "model_comparison", modelReference: "fixture:fixture")
-    guard try comparison.savedPositionNotation() == "numbers" else {
-        throw CheckFailure.message("Model comparison took its parent's position notation")
+    guard app.drawSelections["batch_text"]?.placement == "words",
+          try [edit, sketch, comparison].allSatisfy({
+              try ExactJSON(data: $0.configuration)["description_ddl"]["placement"].string == "numbers"
+          }) else {
+        throw CheckFailure.message("Single-work actions used the batch or parent notation")
     }
     let form = CompositionFormModel(work: work)
     await form.initialize(app: app)

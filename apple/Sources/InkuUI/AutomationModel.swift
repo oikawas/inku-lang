@@ -15,6 +15,19 @@ public struct BatchRow: Codable, Sendable, Identifiable {
     /// Written before the row's pipeline starts sending or saving; absent in older journals.
     public var executionID: String?
     public var error: String?
+
+    /// Old journals omitted coordinates-only notation. Make it explicit for the next run,
+    /// without changing a completed work or applying today's drawing defaults.
+    mutating func restorePositionNotation() throws {
+        guard case .description = request.authoring, request.drawRoute == "read_and_draw" else { return }
+        var config = try ExactJSON(data: request.configuration)
+        var writer = config["description_ddl"]
+        guard writer["placement"] == .null else { return }
+        if writer == .null { writer = .object([:]) }
+        writer["placement"] = .string("numbers")
+        config["description_ddl"] = writer
+        request.configuration = config.data
+    }
 }
 
 public struct BatchDrawingConditions: Codable, Sendable {
@@ -144,6 +157,7 @@ private actor BatchJournalStore {
             let decoded = try JSONDecoder().decode(GenerationRequest.self, from: JSONSerialization.data(withJSONObject: request, options: [.sortedKeys]))
             var row = BatchRow(id: item.id, line: item.line, input: item.input, request: decoded)
             try JSONDecoder().decode(BatchRowProgress.self, from: Data(contentsOf: rowURL(directory, index))).apply(to: &row)
+            if row.state != .succeeded { try row.restorePositionNotation() }
             rows.append(row)
         }
         let journal = BatchJournal(id: header.id, created: header.created, rows: rows, retries: header.retries,

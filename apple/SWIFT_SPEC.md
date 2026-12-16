@@ -2,7 +2,7 @@
 
 Drawing defaults offers a separate Position notation choice for Describe and description batches. Missing choices default to Words and coordinates (`words`) for existing users as well. The other choice is Coordinates only (`numbers`). Saving updates only this choice in the active selections. The drawing screen has no selector.
 
-Only runs that write instructions using In words pass the current preference to the manifest, including children. Batches freeze this choice at the start and resume with their saved configuration. Older batches without a choice resume with Coordinates only. Work information, displayed conditions and lineage show only a valid `config.description_ddl.placement` from the saved context of a work drawn using In words. Work packs use the same context without new database columns.
+Only runs that write instructions using In words pass the current preference to the manifest, including children. Batches freeze this choice at the start and resume with their saved configuration. When older batches without a choice resume, new works drawn using In words record Coordinates only. Single-work refinements, description edits and sketch changes use the Describe setting even from the batch screen. Work information, displayed conditions and lineage show only a valid `config.description_ddl.placement` from the saved context of a work drawn using In words. Work packs use the same context without new database columns.
 
 ## 2026-12-16 Placement of unquoted ranges
 

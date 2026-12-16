@@ -1467,7 +1467,7 @@ struct CreationView: View {
                 return recordedState != nil || !["route", "sketch", "composition", "models"].contains($0)
             }, id: \.self) { key in
                 if key == "placement", let text = display.positionNotationLabel(options[key] as? String) {
-                    metaField(.icon(.drawRoute, label(key)), text)
+                    metaField(.icon(Self.statusLineIcon(key), label(key)), text)
                 } else if key == "models", let models = options[key] as? [String: Any],
                    let first = models["stage1"] as? String, let second = models["stage2"] as? String, first != second {
                     modelMetaField(label(key), first: naming.displayName(first), second: naming.displayName(second))
@@ -1501,6 +1501,7 @@ struct CreationView: View {
         case "models": .drawingModel
         case "catalog": .colorCatalog
         case "route": .drawRoute
+        case "placement": .btnChangeLayout
         case "sketch": .sketch
         case "composition": .composition
         case "wild": .liftStrokeLimit

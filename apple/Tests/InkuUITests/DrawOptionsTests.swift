@@ -208,9 +208,19 @@ import XCTest
         XCTAssertEqual(app.drawSelections["batch_text"]?.placement, "numbers")
         let restored = try JSONDecoder().decode([BatchRow].self, from: JSONEncoder().encode(rows))
         XCTAssertEqual(try restored.map { try $0.request.savedPositionNotation() }, ["words", "words"])
-        var old = try XCTUnwrap(restored.first?.request)
-        old.configuration = Data(#"{"description_ddl":{}}"#.utf8)
-        XCTAssertEqual(try old.savedPositionNotation(), "numbers")
+        var explicit = try XCTUnwrap(restored.first)
+        try explicit.restorePositionNotation()
+        XCTAssertEqual(explicit.request.configuration, restored.first?.request.configuration)
+        var old = explicit
+        old.request.configuration = Data(#"{"description_ddl":{"review":true}}"#.utf8)
+        var stages = old
+        stages.request.drawRoute = "stages"
+        try stages.restorePositionNotation()
+        XCTAssertEqual(stages.request.configuration, old.request.configuration)
+        try old.restorePositionNotation()
+        let writer = try ExactJSON(data: old.request.configuration)["description_ddl"]
+        XCTAssertEqual(writer["placement"].string, "numbers")
+        XCTAssertEqual(writer["review"].bool, true)
     }
 
     func testRecordedWildKeepsDefault() throws {

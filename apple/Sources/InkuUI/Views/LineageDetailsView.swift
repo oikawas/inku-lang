@@ -42,6 +42,9 @@ struct LineageDetailsView: View {
                         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                             hashRow("dh", item.node.descriptionHash ?? work.descriptionHash)
                             hashRow("rh", item.node.renderHash ?? work.renderHash)
+                            if let notation = model.display.positionNotationLabel(work.positionNotation) {
+                                row(model.display.webCopy("drawDefaultsPlacement", "位置の書き方"), notation)
+                            }
                             row("Render engine version", work.renderEngineVersion)
                             row(model.display.webCopy("provenanceLabelTransformLayer", "DDL engine version"), information?.presentation?.provenance?.ddlEngineVersion)
                             row("Build", Optional(RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber)).flatMap { $0.isEmpty ? nil : $0 })

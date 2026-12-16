@@ -1799,7 +1799,7 @@ public final class AppModel {
             route: route, readsImages: review, parentCompositionSeed: work.compositionSeed,
             parentCatalogID: work.renderColorCatalogID ?? work.catalogID, parentColorMap: work.renderColorMap.map { Data($0.utf8) },
             parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
-            kotei: reading && Self.koteiRecorded(work), placement: positionNotation)
+            kotei: reading && Self.koteiRecorded(work), placement: drawSelections["describe"]?.placement ?? "words")
         if kind == "model_comparison" {
             request.recordsDrawOptions = true
             request.drawRoute = work.drawRoute ?? saved.drawRoute ?? "stages"
@@ -1904,7 +1904,7 @@ public final class AppModel {
             sketch: sketch, savedConfiguration: saved.configuration, route: chosen.route, readsImages: review,
             parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
             parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
-            kotei: Self.koteiRecorded(work), placement: positionNotation)
+            kotei: Self.koteiRecorded(work), placement: drawSelections["describe"]?.placement ?? "words")
         request.derivationMetadata = ExactJSON.object(mode == .description
             ? metadata.merging(["edited_from_history_id": .string(work.id)]) { _, edited in edited }
             : ["edited_from_history_id": .string(work.id), "from_sketch_state": work.sketchState.map(ExactJSON.string) ?? .null,

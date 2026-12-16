@@ -17,11 +17,11 @@ data class RecompositionInfo(
     val unchangedReason: String? = null,
 )
 
-internal data class RecomposedDdl(val source: String, val info: RecompositionInfo)
+internal data class RecomposedDdl(val source: String, val info: RecompositionInfo, val placementRecordJson: String? = null)
 
 internal class LayoutUnavailable(val reason: String) : Exception(reason)
 
-/** Only these two outcomes forbid starting a candidate with a new seed. */
+/** A normal unchanged result can still refuse a drawing. */
 internal fun RecomposedDdl.sourceForDrawing(): String {
     when (val reason = info.unchangedReason) {
         "missing_placement_record", "no_eligible_placement" -> throw LayoutUnavailable(reason)
@@ -40,8 +40,29 @@ internal fun recomposeDdl(
     /** The layers the work's laws placed, which keep their place (server `pipeline_compat.py`). */
     lawsLayersJson: String? = null,
     migrationPlacement: JSONObject? = null,
+    placementRecord: JSONObject? = null,
 ): RecomposedDdl {
-    fun unchanged(reason: String) = RecomposedDdl(source, RecompositionInfo(unchangedReason = reason))
+    fun composition(record: JSONObject?): Boolean {
+        val rows = record?.optJSONArray("placements") ?: return false
+        return (0 until rows.length()).any { rows.optJSONObject(it)?.optString("by") == "composition" }
+    }
+    fun validRecord(record: JSONObject?): Boolean {
+        if (record?.optString("schema") != "inku.placement-record.v1" || !composition(record)) return false
+        val rows = record.getJSONArray("placements")
+        return (0 until rows.length()).all { i ->
+            val row = rows.optJSONObject(i) ?: return@all false
+            row.opt("kind") is String && row.opt("by") is String && row.opt("sentence") is String &&
+                row.opt("words") is String && row.optJSONArray("numbers")?.let { numbers ->
+                    numbers.length() > 0 && (0 until numbers.length()).all { numbers.opt(it) is String }
+                } == true
+        }
+    }
+    val needsRecord = composition(placementRecord)
+    fun unchanged(reason: String) = RecomposedDdl(source, RecompositionInfo(unchangedReason = reason), placementRecord?.toString())
+    fun failure(reason: String): RecomposedDdl {
+        if (needsRecord) throw LayoutUnavailable(reason)
+        return unchanged(reason)
+    }
     try {
         val input = JSONObject()
             .put("config", JSONObject(config.configJson))
@@ -50,11 +71,12 @@ internal fun recomposeDdl(
             .put("seed", java.lang.Long.toUnsignedString(seed))
             .put("work_id", workId)
             .put("migration_placement", migrationPlacement)
+            .put("placement_record", placementRecord)
             .also { request -> lawsLayersJson?.let { request.put("laws_layers", JSONObject(it)) } }
         val output = JSONObject(binding.recompose(input.toString().encodeToByteArray()).toString(Charsets.UTF_8))
-        if (output.has("error")) return unchanged(output.optString("error", "recompose_failed"))
+        if (output.has("error")) return failure(output.optString("error", "recompose_failed"))
         if (output.optString("schema") != "inku.composition-recompose.v1") {
-            return unchanged("invalid_response")
+            return failure("invalid_response")
         }
         return when (output.getString("outcome")) {
             "recomposed" -> {
@@ -67,15 +89,22 @@ internal fun recomposeDdl(
                     require(layer >= 0)
                     RecompositionMove(layer, move.getString("from"), move.getString("to"))
                 })
-                RecomposedDdl(selected, info)
+                val record = output.optJSONObject("placement_record")
+                if (needsRecord && (!validRecord(record) ||
+                        moves.length() == 0)) return failure("invalid_response")
+                RecomposedDdl(selected, info, record?.toString())
             }
-            "unchanged" -> unchanged(output.getString("reason"))
-            else -> unchanged("invalid_response")
+            "unchanged" -> {
+                val reason = output.getString("reason")
+                if (reason in setOf("binding_unavailable", "invalid_request", "internal_invariant", "internal",
+                        "invalid_response", "recompose_failed")) failure(reason) else unchanged(reason)
+            }
+            else -> failure("invalid_response")
         }
     } catch (error: Exception) {
-        if (error is CancellationException) throw error
-        return unchanged("recompose_failed")
+        if (error is LayoutUnavailable || error is CancellationException) throw error
+        return failure("recompose_failed")
     } catch (_: LinkageError) {
-        return unchanged("binding_unavailable")
+        return failure("binding_unavailable")
     }
 }

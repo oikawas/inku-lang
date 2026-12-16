@@ -73,24 +73,43 @@ internal data class DdlSourceChange(val start: Int, val end: Int, val replacemen
 
 internal data class DdlEditorLabel(val range: DdlNamedRange, val start: Int, val end: Int, val dotted: Boolean)
 
-internal data class DdlEditorCompletionTag(val offset: Int, val text: String)
+internal data class DdlEditorPlacementTag(val offset: Int, val text: String, val markIndex: Int? = null, val start: Int = offset, val label: String = "")
 
-internal fun completionRangeEditorTags(
-    ranges: List<app.inku.mobile.pipeline.CompletionRangeState>,
-    strings: app.inku.mobile.ui.i18n.InkuStrings,
-): List<DdlEditorCompletionTag> = ranges.map { DdlEditorCompletionTag(it.end, " ［${strings.completionRangeState(it.state)}］") }
+/** Display only. Cached offsets never authorize a move, a draw or a provider call. */
+internal data class DdlPresentation(
+    val source: String,
+    val ranges: List<DdlNamedRange>,
+    val placements: List<DdlEditorPlacementTag>,
+) {
+    fun mapped(text: String): DdlPresentation {
+        val edit = DdlSourceChange.between(source, text) ?: return this
+        // Insertions at the left edge precede a phrase, those at the right follow it.
+        fun untouched(start: Int, end: Int) = edit.end <= start || edit.start >= end
+        fun tags(rows: List<DdlEditorPlacementTag>) = rows.mapNotNull { row ->
+            if (!untouched(row.start, row.offset)) null else row.copy(
+                start = edit.map(row.start, after = true), offset = edit.map(row.offset), markIndex = null)
+        }
+        val kept = ranges.mapNotNull { range ->
+            if (!untouched(range.start, range.end)) return@mapNotNull null
+            val shift = edit.map(range.start, after = true) - range.start
+            range.copy(start = range.start + shift, end = range.end + shift,
+                wordsStart = range.wordsStart?.plus(shift), wordsEnd = range.wordsEnd?.plus(shift), index = null)
+        }
+        return DdlPresentation(text, kept, tags(placements))
+    }
 
-internal fun completionRangeEditorNote(
-    ranges: List<app.inku.mobile.pipeline.CompletionRangeState>,
-    strings: app.inku.mobile.ui.i18n.InkuStrings,
-): String? = ranges.count { it.state == "words_changed" }.takeIf { it > 0 }?.let(strings::completionRangeWordsEdited)
+    fun project(snapshot: DdlEditorSnapshot, table: CompositionRangeTable): DdlEditorProjection {
+        val view = mapped(snapshot.source)
+        return ddlEditorProjection(snapshot, table, view.placements, ranges = view.ranges)
+    }
+}
 
 /** Presentation changes only. BasicTextField owns their bidirectional offset mapping. */
 internal class DdlEditorProjection(
     val source: String,
     val deletions: List<DdlSourceChange>,
     val labels: List<DdlEditorLabel>,
-    val tags: List<DdlEditorCompletionTag> = emptyList(),
+    val tags: List<DdlEditorPlacementTag> = emptyList(),
 ) {
     fun applyTo(buffer: TextFieldBuffer) {
         (deletions + tags.map { DdlSourceChange(it.offset, it.offset, it.text) })
@@ -105,9 +124,9 @@ internal class DdlEditorProjection(
 internal fun ddlEditorProjection(
     snapshot: DdlEditorSnapshot,
     table: CompositionRangeTable,
-    completionTags: List<DdlEditorCompletionTag> = emptyList(),
+    placementTags: List<DdlEditorPlacementTag> = emptyList(),
+    ranges: List<DdlNamedRange> = ddlNamedRanges(snapshot.source, table, allQuotes = true),
 ): DdlEditorProjection {
-    val ranges = ddlNamedRanges(snapshot.source, table)
     val deletions = mutableListOf<DdlSourceChange>()
     // Copy/cut use the presented text in Foundation. Keep every selected range raw,
     // including while a context menu has focus, so its ordinary clipboard actions are lossless.
@@ -124,12 +143,19 @@ internal fun ddlEditorProjection(
         deletions += DdlSourceChange(nameStart + range.name.length, range.end, "")
     }
     // Clipboard selections and in-progress IME text remain the author's raw text.
-    val tags = if (!snapshot.selection.collapsed || snapshot.composition != null) emptyList() else
-        completionTags.filter { it.offset in 0..snapshot.source.length }.sortedBy { it.offset }
+    val tags = if (!snapshot.selection.collapsed && snapshot.composition == null) emptyList() else
+        placementTags.filter { tag ->
+            tag.offset in 0..snapshot.source.length && snapshot.composition?.let {
+                it.min < tag.offset && it.max > tag.start
+            } != true
+        }.groupBy { it.offset }.map { (end, group) ->
+            DdlEditorPlacementTag(end, group.joinToString("") { it.text }, group.firstNotNullOfOrNull { it.markIndex })
+        }.sortedBy { it.offset }
     val projection = DdlEditorProjection(snapshot.source, deletions.sortedBy { it.start }, emptyList(), tags)
-    return DdlEditorProjection(snapshot.source, projection.deletions, ranges.map { range ->
+    return DdlEditorProjection(snapshot.source, projection.deletions, ranges.filter { it.name.isNotEmpty() }.map { range ->
         val nameStart = range.nameStart(snapshot.source)
-        DdlEditorLabel(range, projection.displayOffset(nameStart), projection.displayOffset(nameStart + range.name.length),
+        DdlEditorLabel(range, projection.displayOffset(if (range.quoted) requireNotNull(range.wordsStart) else nameStart),
+            projection.displayOffset(if (range.quoted) requireNotNull(range.wordsEnd) else nameStart + range.name.length),
             range.foldable || open(range))
     }, tags)
 }
@@ -152,50 +178,59 @@ internal data class DdlEditorUpdate(
 
 /** Track incomplete edits and defer name changes until both the caret and IME leave them. */
 internal class DdlRangeEditorSession(private val table: CompositionRangeTable) {
+    private var previousRanges = emptyList<DdlNamedRange>()
     private var previous: DdlEditorSnapshot? = null
     private var status = DdlEditorRangeStatus()
-    private var pendingNames = emptySet<Int>()
-
-    fun reset() {
-        previous = null
-        status = DdlEditorRangeStatus()
-        pendingNames = emptySet()
+    private var pendingNames = emptyMap<Int, String>()
+    var onMove: (String, Int, String) -> String? = { source, index, opened ->
+        runCatching { locations(source)?.rewrite("move", index, opened = opened)?.optString("source") }.getOrNull()
     }
 
-    fun update(snapshot: DdlEditorSnapshot): DdlEditorUpdate {
+    fun reset() {
+        previousRanges = emptyList()
+        previous = null
+        status = DdlEditorRangeStatus()
+        pendingNames = emptyMap()
+    }
+
+    fun update(snapshot: DdlEditorSnapshot, analysis: app.inku.mobile.pipeline.PlacementEditor? = locations(snapshot.source)): DdlEditorUpdate {
         val change = previous?.let { DdlSourceChange.between(it.source, snapshot.source) }
         fun mapped(range: DdlNamedRange?) = range?.let {
             it.copy(start = change?.map(it.start) ?: it.start, end = change?.map(it.end, after = true) ?: it.end)
         }
         val oldActive = mapped(status.active)
-        val ranges = ddlNamedRanges(snapshot.source, table)
-        pendingNames = pendingNames.map { change?.map(it) ?: it }.toSet()
+        val ranges = ddlNamedRanges(snapshot.source, table, analysis = analysis)
+        pendingNames = pendingNames.mapKeys { change?.map(it.key) ?: it.key }
         if (change != null) {
-            val oldRanges = previous?.let { ddlNamedRanges(it.source, table) }.orEmpty()
-            oldRanges.forEach { old ->
+            previousRanges.forEach { old ->
                 val start = change.map(old.start)
                 val next = ranges.firstOrNull { it.start == start }
-                if (next != null && old.name != next.name) pendingNames = pendingNames - start
+                if (next != null && next.name.isNotEmpty() && old.name != next.name) pendingNames = pendingNames - start
                 else if ((next != null && old.numbers != next.numbers) ||
                     (status.active?.start == old.start && change.start >= old.end - old.numbers.length && change.start < old.end)) {
-                    pendingNames = pendingNames + start
+                    if (start !in pendingNames) pendingNames = pendingNames + (start to requireNotNull(previous).source)
                 }
             }
         }
 
         val names = mutableListOf<DdlSourceChange>()
         if (snapshot.composition == null && snapshot.editable) {
-            pendingNames.toList().forEach { start ->
+            pendingNames.toList().forEach { (start, opened) ->
                 val range = ranges.firstOrNull { it.start == start }
                 val editing = range?.contains(snapshot.selection) ?: oldActive?.takeIf { it.start == start }?.let {
                     it.contains(snapshot.selection) || (snapshot.selection.collapsed && snapshot.selection.start == it.end)
                 } ?: false
                 if (snapshot.focused && editing) return@forEach
-                if (range != null) {
-                    val name = followedRangeName(range.bounds, range.name, range.name, range.language, table)
-                    if (name != range.name) {
-                        val from = range.nameStart(snapshot.source)
-                        names += DdlSourceChange(from, from + range.name.length, name)
+                if (range?.bounds != null && range.index != null) {
+                    val moved = onMove(snapshot.source, range.index, opened)
+                    // The rewrite may only replace this name. Keep the article, numbers and
+                    // surrounding text verbatim without querying the entire returned DDL again.
+                    val from = range.nameStart(snapshot.source)
+                    val to = from + range.name.length
+                    if (moved != null && moved != snapshot.source && moved.startsWith(snapshot.source.substring(0, from)) &&
+                        moved.endsWith(snapshot.source.substring(to))) {
+                        val end = to + moved.length - snapshot.source.length
+                        if (end > from) names += DdlSourceChange(from, to, moved.substring(from, end))
                     }
                 }
                 pendingNames = pendingNames - start
@@ -209,17 +244,23 @@ internal class DdlRangeEditorSession(private val table: CompositionRangeTable) {
             source = source.replaceRange(edit.start, edit.end, edit.replacement)
             selection = TextRange(edit.map(selection.start, after = true), edit.map(selection.end, after = true))
             fallback = fallback?.let { it.copy(start = edit.map(it.start), end = edit.map(it.end, after = true)) }
-            pendingNames = pendingNames.map { edit.map(it) }.toSet()
+            pendingNames = pendingNames.mapKeys { edit.map(it.key) }
         }
         val updated = snapshot.copy(source = source, selection = selection)
-        val finalRanges = if (names.isEmpty()) ranges else ddlNamedRanges(source, table)
-        val active = if (!snapshot.focused) null else finalRanges.firstOrNull { it.contains(selection) }
+        val finalRanges = names.asReversed().fold(ranges) { current, edit ->
+            current.map { range ->
+                range.copy(start = edit.map(range.start), end = edit.map(range.end, after = true),
+                    name = if (edit.start in range.start until range.end) edit.replacement else range.name)
+            }
+        }
+        val active = if (!snapshot.focused) null else finalRanges.firstOrNull { it.name.isNotEmpty() && it.contains(selection) }
             ?: fallback?.takeIf { candidate ->
-                finalRanges.none { it.start == candidate.start } && candidate.end > candidate.start &&
+                finalRanges.none { it.name.isNotEmpty() && it.start == candidate.start } && candidate.end > candidate.start &&
                     (candidate.contains(selection) || (selection.collapsed && selection.start == candidate.end))
             }?.copy(bounds = null, foldable = false)
         val bounds = active?.bounds ?: status.bounds.takeIf { active != null && active.start == fallback?.start }
         status = DdlEditorRangeStatus(active, bounds, finalRanges.any { it.bounds == null } || (active != null && active.bounds == null))
+        previousRanges = finalRanges
         previous = updated
         return DdlEditorUpdate(updated, names, status)
     }

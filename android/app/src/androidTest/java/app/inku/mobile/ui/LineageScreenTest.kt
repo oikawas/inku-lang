@@ -421,7 +421,7 @@ class LineageScreenTest {
         }
         // What the editor's draw button does: close without asking to discard.
         vm().closeDdlEditor(askToDiscard = false)
-        vm().drawFromDdl()
+        vm().run { drawFromDdl(app.inku.mobile.pipeline.PlacementSubmission(state.value.ddl, state.value.placementDraft)) }
         val saved = awaitNewestAfter(3)
         saved.renderHash?.let { generatedThumbnailHashes += it }
 

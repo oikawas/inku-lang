@@ -85,7 +85,7 @@ class CameraLocalDescriptionWiringTest {
     fun cameraOriginOwnsOnlyTheExplicitDrawSnapshot() {
         val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
         val draw = section(viewModel, "fun draw()", "fun cancelDdlOverwrite()")
-        val submit = section(viewModel, "private fun runSubmit", "fun drawFromDdl()")
+        val submit = section(viewModel, "private fun runSubmit", "fun drawFromDdl(placement:")
 
         assertTrue(draw.contains("CameraDrawRouting.provenanceFor(current.cameraCaptureState)"))
         assertTrue(draw.contains("validateModelsForRun(current)"))
@@ -107,7 +107,7 @@ class CameraLocalDescriptionWiringTest {
         val setPrompt = section(viewModel, "fun setPrompt", "fun startDescriptionVariation()")
         val clearPrompt = section(viewModel, "fun clearPrompt()", "fun setDdl")
         val history = section(viewModel, "private fun applyHistorySelection", "fun selectHistory(item: HistoryListItem)")
-        val submit = section(viewModel, "private fun runSubmit", "fun drawFromDdl()")
+        val submit = section(viewModel, "private fun runSubmit", "fun drawFromDdl(placement:")
         val success = section(submit, ".onSuccess", ".onFailure")
         val failure = submit.substring(submit.indexOf(".onFailure"))
 

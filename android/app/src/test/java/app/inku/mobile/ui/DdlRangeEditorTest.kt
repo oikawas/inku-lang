@@ -29,36 +29,67 @@ class DdlRangeEditorTest {
         assertEquals("Scene word", pluginKindLabel("scene", en))
     }
     @Test
-    fun completionTagsKeepUtf16OffsetsRawClipboardAndImeAndOnlyEditedWordsHaveANote() {
-        val ja = app.inku.mobile.ui.i18n.InkuStringsJa
-        val en = app.inku.mobile.ui.i18n.InkuStringsEn
-        val source = "🖼\n右下（横2/3〜1、縦2/3〜1）に、円。\n左上（横0〜1/3、縦0〜1/3）に、点。\n下中央（横1/3〜2/3、縦2/3〜1）に、線。"
-        val names = listOf("右下", "左上", "下中央")
-        val ranges = names.mapIndexed { index, name ->
-            val start = source.indexOf(name)
-            app.inku.mobile.pipeline.CompletionRangeState(start, source.indexOf('）', start) + 1,
-                listOf("completed", "numbers_changed", "words_changed")[index])
+    fun unquotedRangesUseOnlyPlacementTagsAndKeepRawClipboardAndIme() {
+        val original = "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。"
+        val record = org.json.JSONObject("""{"schema":"inku.completion-ranges.v1","ranges":[
+            {"words":"右下","horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":"\uFFFCに、赤い円を1個置く"}]}""")
+        val config = app.inku.mobile.pipeline.SharedPipelineConfigBuilder(app.inku.mobile.pipeline.NativePipelineBridge)
+            .build(app.inku.mobile.pipeline.SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L))
+        fun editor(text: String) = app.inku.mobile.pipeline.PlacementEditor(
+            org.json.JSONObject().put("source", text).put("config", org.json.JSONObject(config.configJson))
+                .put("completion_ranges", record))
+        assertTrue(editor(original).tags(true).isEmpty())
+        val edited = original.replace("右下", "星のそば")
+        val source = "🖼。\n$edited"
+        val current = editor(source)
+        assertEquals(current.answer.toString(), 1, current.pending)
+        val tags = current.tags(true)
+        assertEquals(" ［言葉を直した］", tags.single().text)
+        assertEquals(source.indexOf('）') + 1, tags.single().offset)
+        for (text in listOf(original, edited)) {
+            val moved = editor(text.replace("2/3", "0.6"))
+            assertEquals(0, moved.pending)
+            assertEquals(" ［言葉から離れた］", moved.tags(true).single().text)
+            assertEquals(" ［moved from the words］", moved.tags(false).single().text)
         }
-        val state = TextFieldState(source, initialSelection = TextRange(source.length))
-        val projection = ddlEditorProjection(DdlEditorSnapshot(source, state.selection, focused = false), table,
-            completionRangeEditorTags(ranges, ja))
-        val output = state.toTextFieldBuffer()
-        projection.applyTo(output)
-        assertEquals("🖼\n右下 ［補完］に、円。\n左上 ［数を直した］に、点。\n下中央 ［言葉を直した］に、線。", output.toString())
-        assertEquals(source, state.text.toString())
-        assertEquals("言葉を直した範囲が 1 つあります。描くと補完がその範囲の数を書き直し、承認を求めます。", completionRangeEditorNote(ranges, ja))
-        assertEquals("One range has edited words. Drawing asks the completion to rewrite its numbers and asks for your approval.", completionRangeEditorNote(ranges, en))
-        assertEquals("2 ranges have edited words. Drawing asks the completion to rewrite their numbers and asks for your approval.", completionRangeEditorNote(listOf(ranges.last(), ranges.last()), en))
-        assertNull(completionRangeEditorNote(ranges.take(2), ja))
-        assertEquals(listOf(" ［completion］", " ［numbers edited］", " ［words edited］"), completionRangeEditorTags(ranges, en).map { it.text })
         val selected = TextFieldState(source, initialSelection = TextRange(0, source.length))
-        val selectedOutput = selected.toTextFieldBuffer()
-        ddlEditorProjection(DdlEditorSnapshot(source, selected.selection), table, completionRangeEditorTags(ranges, ja)).applyTo(selectedOutput)
-        assertEquals(source, selectedOutput.toString())
-        val composing = ddlEditorProjection(DdlEditorSnapshot(source, TextRange(source.length), TextRange(3, 5)), table,
-            completionRangeEditorTags(ranges, ja))
-        assertTrue(composing.tags.isEmpty())
-        assertEquals(source, state.text.toString())
+        val output = selected.toTextFieldBuffer()
+        ddlEditorProjection(DdlEditorSnapshot(source, selected.selection), table, tags).applyTo(output)
+        assertEquals(source, output.toString())
+        assertTrue(ddlEditorProjection(DdlEditorSnapshot(source, TextRange(source.length), TextRange(3, 5)),
+            table, tags).tags.isEmpty())
+    }
+
+    @Test fun pendingAnalysisMapsOnlyUntouchedPhrasesThroughoutJapaneseComposition() {
+        val first = "「円の左」（横0.3、縦0.5）に、点を置く。"
+        val second = "「青い円」（横0.8、縦0.5）に、円を置く。"
+        val initial = "$first\n$second"
+        val rows = ddlNamedRanges(initial, table, allQuotes = true)
+        assertEquals(2, rows.size)
+        val tags = rows.map { DdlEditorPlacementTag(it.end, " ［まだ置いていない］", it.index, it.start) }
+        val before = DdlPresentation(initial, rows, tags)
+        val input = "😀かんじ\n$initial"
+        val during = before.mapped(input)
+        val edited = input.replace("かんじ", "漢字").replace("0.3", "0.42")
+        val composing = DdlEditorSnapshot(input, TextRange(5), TextRange(2, 5))
+        val view = before.project(composing, table)
+        assertEquals(2, view.labels.count { it.dotted && it.range.quoted })
+        assertEquals(2, view.tags.size)
+        val out = TextFieldState(input).toTextFieldBuffer()
+        view.applyTo(out)
+        assertTrue(out.toString().contains("「青い円」 ［まだ置いていない］"))
+        assertFalse(out.toString().contains("横"))
+        assertEquals("青い円", out.toString().substring(view.labels.last().start, view.labels.last().end))
+        val committed = during.mapped(input.replace("かんじ", "漢字"))
+        val changed = committed.mapped(edited)
+        assertEquals(edited.indexOf("「青い円」"), changed.ranges.single().start)
+        assertNull(changed.placements.single().markIndex)
+        assertEquals(changed.ranges.single().end, changed.placements.single().offset)
+        val main = displayDdlRanges(edited, table, ranges = changed.ranges)
+        assertTrue(main.text.contains("0.42"))
+        assertFalse(main.text.contains("0.8"))
+        assertEquals(1, main.spans.count { it.folded })
+        assertTrue(changed.mapped("別の作品").ranges.isEmpty())
     }
 
     private val table = CompositionRangeTable.load {

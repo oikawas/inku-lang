@@ -268,6 +268,8 @@ object InkuStringsJa : InkuStrings {
     override val pipelineInterruptedSend = "中断された送信があります。この描画を取り消してから、もう一度始めてください。"
     override val pipelineNeedsAttention = "処理の結果を確認してください。"
     override fun pipelineAttentionReason(reason: String) = "理由: " + when (reason) {
+        "no_placement_targets" -> "置き直せる句がありません。"
+        "placement_failed" -> "置き手が使える位置を一つも返さなかったため、子の作品を作りませんでした。"
         "stage1_failed" -> "記述の解釈を完了できませんでした"
         "hole_completion_failed" -> "DDLの補完候補を作れませんでした"
         "hole_completion_context_limit" -> "文脈が長すぎて補えなかった"
@@ -300,6 +302,7 @@ object InkuStringsJa : InkuStrings {
     override val pipelineDiagnostics = "描画の診断"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
         "geometry_extent_out_of_bounds" -> "この作品を描いたとき、形が紙からはみ出したため描かれませんでした。"
+        "placement_unplaced" -> "位置の句の括弧が空です。"
         "invalid_exact_decimal" -> "寸法は符号を付けず、正の数で書いてください。小数点以下は6桁まで、分数の分子と分母はそれぞれ1〜1,000,000です。"
         "saijiki_migration_required" -> "この作品を描き直すには、歳時記 v5 への移行が必要です。"
         "edition_not_migrated" -> "この作品を歳時記 v5 に移せませんでした。"
@@ -460,6 +463,7 @@ object InkuStringsJa : InkuStrings {
             "ground_change" -> "支持体"
             "hacho_change" -> "破調"
             "language_comparison" -> "言語"
+            "placement_change" -> "置き直し"
             "layout_change" -> "配置"
             "laws_change" -> "法則"
             "model_comparison" -> "モデル"
@@ -813,14 +817,6 @@ object InkuStringsJa : InkuStrings {
     override val tooltipDdlLang = "指示書はこの言語の文法で読みます。数値の範囲の書き方も日本語と英語で違います。平仮名・片仮名・漢字が1字でもあれば日本語DDLになるので、英語の指示書に日本語の名前が1つ入るだけで日本語として読みます。"
     override val rangeNumbers = "範囲の数"
     override val rangeEditNote = "枠で範囲を確認できます。絵は「DDLから描画」で描き直します。"
-    override fun completionRangeState(state: String) = when (state) {
-        "completed" -> "補完"
-        "numbers_changed" -> "数を直した"
-        "words_changed" -> "言葉を直した"
-        else -> ""
-    }
-    override fun completionRangeWordsEdited(count: Int) =
-        "言葉を直した範囲が $count つあります。描くと補完がその範囲の数を書き直し、承認を求めます。"
     override val rangeInvalid = "例：日本語は（横1/3-2/3、縦2/3〜1）、英語は (horizontal 1/3 to 2/3, vertical 2/3 to 1)。日本語のつなぎは 〜・～・~・-・－、英語は to・-・– です。数は0から1で、始まりを終わりより小さくしてください。枠は最後の有効な範囲を示しています。"
     override val rangeClose = "範囲の編集を閉じる"
     override val awaitingInterpretation = "指示書を待機中…"

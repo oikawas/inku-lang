@@ -67,6 +67,9 @@ sealed interface PipelineAuthoring {
         val completionRangesJson: String? = null,
         val lawsRecordsJson: String? = null,
         val declareCanvas: Boolean = false,
+        val placementRecordJson: String? = null,
+        val allowPlacement: Boolean = false,
+        val migrationPlacementJson: String? = null,
     ) : PipelineAuthoring
     /** A work written from an image (SPEC §12.6.6): the core's `ImageInput` and the catalog choice. */
     data class Image(
@@ -200,7 +203,7 @@ data class PipelineView(
     val providerFailure: PipelineProviderFailure? = null,
     val holeCompletionResults: List<HoleCompletionResult> = emptyList(),
     /** Opaque core record; a host never invents records for an older work. */
-    val completionRangesJson: String? = null,
+    val placementRecordJson: String? = null,
     /** The run's laws records ([lawsRecordsOf]), kept with the work it saves. */
     val lawsRecordsJson: String? = null,
     val coreCanResume: Boolean? = null,

@@ -16,6 +16,7 @@
     "language_comparison",
     "laws_change",
     "layout_change",
+    "placement_change",
     "model_comparison",
     "reinterpretation",
     "render_engine_change",

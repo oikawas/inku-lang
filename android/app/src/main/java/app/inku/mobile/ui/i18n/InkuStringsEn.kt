@@ -273,6 +273,8 @@ object InkuStringsEn : InkuStrings {
     override val pipelineInterruptedSend = "A send was interrupted. Cancel this drawing before starting again."
     override val pipelineNeedsAttention = "Review the result of this operation."
     override fun pipelineAttentionReason(reason: String) = "Reason: " + when (reason) {
+        "no_placement_targets" -> "No phrases can be repositioned."
+        "placement_failed" -> "The model returned no usable positions. No child work was saved."
         "stage1_failed" -> "the description could not be interpreted"
         "hole_completion_failed" -> "a DDL completion proposal could not be prepared"
         "hole_completion_context_limit" -> "The context was too long to complete."
@@ -305,6 +307,7 @@ object InkuStringsEn : InkuStrings {
     override val pipelineDiagnostics = "Drawing diagnostics"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
         "geometry_extent_out_of_bounds" -> "The shape extended beyond the paper and was omitted when this work was drawn."
+        "placement_unplaced" -> "A placement phrase has empty parentheses."
         "invalid_exact_decimal" -> "Use a positive number without a sign for each dimension. Use at most six decimal places. For fractions, use a numerator and denominator from 1 to 1,000,000."
         "saijiki_migration_required" -> "Migrate this work to Saijiki v5 before redrawing it."
         "edition_not_migrated" -> "This work could not be migrated to Saijiki v5."
@@ -475,6 +478,7 @@ object InkuStringsEn : InkuStrings {
             "ground_change" -> "Ground"
             "hacho_change" -> "Hacho"
             "language_comparison" -> "Language"
+            "placement_change" -> "Reposition"
             "layout_change" -> "Layout"
             "laws_change" -> "Laws"
             "model_comparison" -> "Model"
@@ -840,15 +844,6 @@ object InkuStringsEn : InkuStrings {
     override val tooltipDdlLang = "The instructions are read with this language's grammar, and numeric ranges are written differently in Japanese and English. A single hiragana, katakana, or kanji character makes it Japanese DDL, so one Japanese name in English instructions has them read as Japanese."
     override val rangeNumbers = "Range numbers"
     override val rangeEditNote = "The frame previews the range. Use Draw from instructions to redraw the work."
-    override fun completionRangeState(state: String) = when (state) {
-        "completed" -> "completion"
-        "numbers_changed" -> "numbers edited"
-        "words_changed" -> "words edited"
-        else -> ""
-    }
-    override fun completionRangeWordsEdited(count: Int) = if (count == 1)
-        "One range has edited words. Drawing asks the completion to rewrite its numbers and asks for your approval."
-    else "$count ranges have edited words. Drawing asks the completion to rewrite their numbers and asks for your approval."
     override val rangeInvalid = "Example: (horizontal 1/3 to 2/3, vertical 2/3 to 1). Join numbers with to, - or –. Use numbers from 0 to 1, with each start below its end. The frame shows the last valid range."
     override val rangeClose = "Close range editing"
     override val awaitingInterpretation = "Waiting for instructions…"

@@ -4,6 +4,8 @@ import org.json.JSONObject
 
 /** Thin byte transport implemented by the Android JNI bridge. */
 interface SharedPipelineBinding {
+    fun placementStates(inputBytes: ByteArray): ByteArray = throw PipelineHostException("placement_unavailable")
+    fun placementRewrite(inputBytes: ByteArray): ByteArray = throw PipelineHostException("placement_unavailable")
     fun versionReport(): String
     fun step(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray): ByteArray
     fun onpuFromWork(inputBytes: ByteArray): ByteArray =

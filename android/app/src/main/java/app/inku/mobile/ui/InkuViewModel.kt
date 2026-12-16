@@ -1,6 +1,7 @@
 package app.inku.mobile.ui
 
 import android.app.Application
+import app.inku.mobile.pipeline.PlacementSubmission
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -243,6 +244,7 @@ data class InkuUiState(
     val onpuPreparing: Boolean = false,
     val prompt: String = "",
     val ddl: String = "",
+    val placementDraft: String? = null,
     val ddlRangePreview: DdlRangePreview? = null,
     val ddlEditedAfterGeneration: Boolean = false,
     val confirmDdlOverwrite: Boolean = false,
@@ -1587,6 +1589,7 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = localState.value.copy(
             prompt = "",
             ddl = "",
+            placementDraft = null,
             pipelineView = null,
             historyAuthority = null,
             historyDescriptionLocked = null,
@@ -1618,18 +1621,56 @@ class InkuViewModel @JvmOverloads constructor(
         discardStoppedDraft()
     }
 
+    internal fun setPlacementDraft(record: String?) {
+        localState.value = localState.value.copy(placementDraft = record, ddlEditedAfterGeneration = record != null || localState.value.ddlEditedAfterGeneration)
+    }
+
+    internal fun applyPlacementAnswer(source: String, answer: JSONObject) {
+        val current = localState.value
+        if (source != current.ddl) return
+        localState.value = current.copy(
+            placementDraft = answer.optJSONObject("placement_record")?.toString() ?: current.placementDraft,
+            ddl = answer.opt("source") as? String ?: current.ddl,
+            ddlEditedAfterGeneration = true,
+            message = null,
+        )
+    }
+
+    internal fun editPlacement(item: HistoryItemEntity, source: String, answer: JSONObject?, submission: PlacementSubmission?) {
+        if (localState.value.workActionsTarget?.id != item.id || state.value.isRunning) return
+        val current = localState.value
+        if (current.usesPlacementDraft(item)) {
+            if (current.ddl != source) return
+            closeWorkActions()
+        } else {
+            if (item.normalizedDdl != source) return
+            enterWorkContext(item)
+        }
+        if (submission != null) {
+            requestDdlDraw(localState.value, false, submission)
+        } else {
+            answer?.let { applyPlacementAnswer(source, it) }
+            openDdlEditor()
+        }
+    }
+
     fun setDdl(value: String) {
         localState.value = localState.value.copy(ddl = value, ddlEditedAfterGeneration = true, message = null)
     }
 
-    /** The new-instructions window reads with no run and no work: what it draws is a work of its own. */
-    internal suspend fun completionRangeStates(source: String, newDraft: Boolean = false): List<app.inku.mobile.pipeline.CompletionRangeState> {
-        val current = localState.value
-        return withContext(Dispatchers.IO) {
-            if (newDraft) repository.completionRangeStates(source, null, null)
-            else repository.completionRangeStates(source, matchingPipelineExecutionId(current),
-                current.selectedHistory?.id?.takeUnless { current.lineageDetached })
-        }
+    internal suspend fun placementEditor(source: String, newDraft: Boolean, record: String?, target: HistoryItemEntity? = null): app.inku.mobile.pipeline.PlacementEditor {
+        val current = state.value
+        val parent = target ?: (if (newDraft || current.lineageDetached) null else current.selectedHistory)
+        val request = app.inku.mobile.pipeline.PaintRequest(
+            description = target?.originalInput ?: if (newDraft) "" else current.prompt,
+            stage1Model = current.selectedModelId, stage2Model = current.selectedStage2ModelId,
+            colorCatalogId = target?.renderingCatalogId ?: current.selectedCatalogId, canvasAspect = target?.renderingCanvasAspect ?: current.selectedCanvasAspect,
+            autoRepair = true, instructionLang = InstructionLanguages.AUTO, uiLang = current.uiLanguage.code,
+            executionId = if (newDraft || target != null) null else matchingPipelineExecutionId(current), parentHistoryId = parent?.id,
+            importedPlugins = if (newDraft) current.ddlNew?.importedPlugins.orEmpty() else current.importedPlugins,
+            renderWild = parent?.drawnWild ?: current.renderWild, placementRecordJson = record,
+        )
+        return withContext(Dispatchers.IO) { repository.placementEditor(source, request) }
     }
 
     /** The new-instructions window reads as a new work, with the definitions read into that window. */
@@ -2315,6 +2356,7 @@ class InkuViewModel @JvmOverloads constructor(
     /** Restore only the workspace; provider settings and download progress remain current. */
     private fun InkuUiState.restoreAuthoring(source: InkuUiState): InkuUiState = copy(
         prompt = source.prompt, ddl = source.ddl, ddlEditedAfterGeneration = source.ddlEditedAfterGeneration,
+        placementDraft = source.placementDraft,
         pipelineView = source.pipelineView, historyAuthority = source.historyAuthority,
         historyDescriptionLocked = source.historyDescriptionLocked,
         historyAuthorityLoading = source.historyAuthorityLoading, descriptionForkRequested = source.descriptionForkRequested,
@@ -2938,10 +2980,10 @@ class InkuViewModel @JvmOverloads constructor(
         // edit is seen: the lineage it returns to shows the saved work, and the
         // next opening reads the saved DDL again.
         if (askToDiscard && current.tab == AppTab.Lineage && work != null && current.ddlEditedAfterGeneration &&
-            current.ddl != work.normalizedDdl.orEmpty()) {
+            (current.placementDraft != null || current.ddl != work.normalizedDdl.orEmpty())) {
             afterDiscardConfirmed = {
                 localState.value = localState.value.copy(
-                    ddl = work.normalizedDdl.orEmpty(), ddlEditedAfterGeneration = false, ddlEditorOpen = false,
+                    ddl = work.normalizedDdl.orEmpty(), placementDraft = null, ddlEditedAfterGeneration = false, ddlEditorOpen = false,
                 )
             }
             localState.value = current.copy(discardConfirm = DiscardConfirm.Instructions)
@@ -3042,6 +3084,7 @@ class InkuViewModel @JvmOverloads constructor(
         val abandoned = localState.value.pipelineView
         val oldJob = drawingJob
         localState.value = update(localState.value).copy(
+            placementDraft = null,
             selectedHistory = item,
             pendingDescriptionParent = null,
             cameraSourcePhotoPath = originalPhotos.savedPhoto(item.id)?.absolutePath,
@@ -3334,9 +3377,10 @@ class InkuViewModel @JvmOverloads constructor(
         runSubmit(current)
     }
 
-    fun confirmDdlOverwriteRenderEdited() {
+    internal fun confirmDdlOverwriteRenderEdited(placement: PlacementSubmission) {
+        if (placement.source != localState.value.ddl || placement.record != localState.value.placementDraft) return
         localState.value = localState.value.copy(confirmDdlOverwrite = false)
-        drawFromDdl()
+        drawFromDdl(placement)
     }
 
     private fun beginDrawingRun(keepDescriptionParent: Boolean = false): Long {
@@ -3633,7 +3677,7 @@ class InkuViewModel @JvmOverloads constructor(
      * asked from. The new-instructions window's is the copy it handed over, so
      * that the answer never draws the studio's own instructions instead.
      */
-    private data class PendingCanvasFitDraw(val snapshot: InkuUiState, val newDraft: Boolean)
+    private data class PendingCanvasFitDraw(val snapshot: InkuUiState, val newDraft: Boolean, val placement: PlacementSubmission?)
 
     private var pendingCanvasFitDraw: PendingCanvasFitDraw? = null
 
@@ -3653,7 +3697,7 @@ class InkuViewModel @JvmOverloads constructor(
         val pending = pendingCanvasFitDraw ?: return
         pendingCanvasFitDraw = null
         localState.value = localState.value.copy(canvasFitQuestion = null)
-        drawFromDdl(pending.snapshot, if (contain) "contain" else "none", pending.newDraft)
+        drawFromDdl(pending.snapshot, if (contain) "contain" else "none", pending.newDraft, pending.placement)
     }
 
     /**
@@ -3662,14 +3706,15 @@ class InkuViewModel @JvmOverloads constructor(
      * of the state with no description, no parent, no run and the window's
      * definitions ([ddlNewDrawSnapshot]). The window stays open while it draws.
      */
-    fun drawNewDdl() {
+    internal fun drawNewDdl(placement: PlacementSubmission? = null) {
         val draft = localState.value.ddlNew ?: return
-        requestDdlDraw(state.value.ddlNewDrawSnapshot(draft), newDraft = true)
+        requestDdlDraw(state.value.ddlNewDrawSnapshot(draft), newDraft = true, placement)
     }
 
-    fun drawFromDdl() = requestDdlDraw(state.value, newDraft = false)
+    internal fun drawFromDdl(placement: PlacementSubmission) = requestDdlDraw(state.value.copy(ddl = localState.value.ddl, placementDraft = localState.value.placementDraft), newDraft = false, placement)
 
-    private fun requestDdlDraw(current: InkuUiState, newDraft: Boolean) {
+    private fun requestDdlDraw(current: InkuUiState, newDraft: Boolean, placement: PlacementSubmission?) {
+        if (placement != null && placement.source != current.ddl) return
         if (current.refinementBusy) {
             localState.value = localState.value.copy(message = REFINEMENT_IN_PROGRESS(strings()))
             return
@@ -3685,20 +3730,20 @@ class InkuViewModel @JvmOverloads constructor(
             ddl, parent?.normalizedDdl, parent?.let { app.inku.mobile.data.refinement.recordedCanvasAspect(it) }, current.selectedCanvasAspect, language,
         )
         if (question != null) {
-            pendingCanvasFitDraw = PendingCanvasFitDraw(current, newDraft)
+            pendingCanvasFitDraw = PendingCanvasFitDraw(current, newDraft, placement)
             localState.value = localState.value.copy(canvasFitQuestion = question)
             return
         }
-        drawFromDdl(current, canvasFit = null, newDraft = newDraft)
+        drawFromDdl(current, canvasFit = null, newDraft = newDraft, placement)
     }
 
-    private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean) {
+    private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean, placement: PlacementSubmission?) {
         val ddl = current.ddl
         val returnToLineage = current.tab == AppTab.Lineage
         // An unsaved refinement preview must first materialize through the
         // ordinary parent path; it is not the selected saved work's Score.
         val fittedParent = lineageParent(current)?.takeIf {
-            canvasFit == "contain" && ddl == it.normalizedDdl && !(current.refinementOpen && current.refinementPreviewId != null)
+            placement?.indices == null && placement?.record == null && (placement?.pending ?: 0) == 0 && canvasFit == "contain" && ddl == it.normalizedDdl && !(current.refinementOpen && current.refinementPreviewId != null)
         }
         val declared = ddlLineage(current)
         // A description's retained parent is not this window's to drop: only a save ends it.
@@ -3726,6 +3771,9 @@ class InkuViewModel @JvmOverloads constructor(
                     else repository.composeFromDdl(
                         current.prompt, ddl, current.selectedCatalogId, current.selectedCanvasAspect,
                         current.selectedModelId, current.selectedStage2ModelId, lineage = lineage,
+                        placementRecord = placement?.record,
+                        allowPlacement = placement != null && (placement.indices != null || placement.pending > 0),
+                        reposition = placement?.indices,
                         instructionLang = InstructionLanguages.AUTO, uiLang = current.uiLanguage.code,
                         parentHistoryId = parentHistoryId, executionId = matchingPipelineExecutionId(current),
                         inputProvenance = current.selectedHistory?.takeUnless { current.lineageDetached }

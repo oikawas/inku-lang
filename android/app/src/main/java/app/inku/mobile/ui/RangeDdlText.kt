@@ -42,6 +42,10 @@ internal fun RangeDdlText(
     source: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
+    placement: app.inku.mobile.pipeline.PlacementEditor? = null,
+    workKey: String? = null,
+    failed: Boolean = false,
+    onRecord: (String?) -> Unit = {},
     onEditSource: ((String) -> Unit)? = null,
     onOpenEditor: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -54,19 +58,43 @@ internal fun RangeDdlText(
     val placeColor = app.inku.mobile.ui.theme.SaijikiGroupMoss
     val placeInk = if (isLightColor(placeColor)) PillInkOnLight else PillInkOnDark
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    var edit by remember { mutableStateOf<DdlRangeEdit?>(null) }
+    var edit by remember(workKey) { mutableStateOf<DdlRangeEdit?>(null) }
     var hoveredBounds by remember { mutableStateOf<DdlRangeBounds?>(null) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     LaunchedEffect(source) {
         if (edit?.source != source) edit = null
         hoveredBounds = null
     }
-    val display = remember(source, table, edit?.range?.start) { displayDdlRanges(source, table, edit?.range?.start) }
-    val text = remember(display, tokens, placeInk, muted) {
-        val highlighted = DdlKeywordHighlightTransformation(tokens).filter(AnnotatedString(display.text)).text
+    var standalone by remember(source) { mutableStateOf<app.inku.mobile.pipeline.PlacementEditor?>(null) }
+    var readFinished by remember(source) { mutableStateOf(false) }
+    LaunchedEffect(source, onEditSource == null) {
+        if (onEditSource == null && placement == null) {
+            standalone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { locations(source) }
+            readFinished = true
+        }
+    }
+    val presentation = rememberDdlPresentation(source, placement ?: standalone,
+        if (onEditSource == null) source else workKey, strings.code == "ja")
+    if (presentation == null && !readFinished && !failed && source.isNotBlank() &&
+        (onEditSource == null || app.inku.mobile.data.DdlSource.hasBody(source))) {
+        Column(modifier) { androidx.compose.material3.LinearProgressIndicator() }
+        return
+    }
+    val display = remember(source, table, edit?.range?.start, presentation) {
+        displayDdlRanges(source, table, edit?.range?.start, presentation?.ranges.orEmpty())
+    }
+    val highlights = remember(display, tokens) {
+        ddlKeywordSpans(display.text, tokens.map { it.word }, projected = true).filterNot { word ->
+            display.spans.any { it.range.quoted && it.start < word.end && word.start < it.nameEnd }
+        }
+    }
+    val normal = MaterialTheme.colorScheme.onSurface
+    val text = remember(display, tokens, placeInk, muted, normal) {
+        val highlighted = DdlKeywordHighlightTransformation(tokens, highlights).filter(AnnotatedString(display.text)).text
         AnnotatedString.Builder(highlighted).apply {
             display.spans.forEach { span ->
-                addStyle(SpanStyle(color = placeInk), span.start, span.nameEnd)
+                if (span.range.quoted) addStyle(SpanStyle(color = normal), span.start, span.nameEnd)
+                else addStyle(SpanStyle(background = placeColor, color = placeInk), span.start, span.nameEnd)
                 if (!span.folded) addStyle(SpanStyle(color = muted), span.nameEnd, span.end)
             }
         }.toAnnotatedString()
@@ -80,6 +108,21 @@ internal fun RangeDdlText(
     }
     fun show(bounds: DdlRangeBounds?, draft: String = source) {
         showPreview(bounds?.let { DdlRangePreview(draft, it) })
+    }
+    var pending by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(placement, pending) {
+        val current = edit ?: return@LaunchedEffect
+        if (pending != source || placement?.source != source || onEditSource == null) return@LaunchedEffect
+        var record: String? = null
+        val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            current.update(current.numbers, table, placement) { record = it }
+        }
+        if (edit != current) return@LaunchedEffect
+        pending = null
+        edit = next
+        record?.let(onRecord)
+        if (next.source != source) onEditSource(next.source)
+        show(next.lastValidBounds, next.source)
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         Text(
@@ -114,7 +157,7 @@ internal fun RangeDdlText(
                 }
                 .drawBehind {
                     val result = layout ?: return@drawBehind
-                    drawDdlKeywordHighlights(result, display.text, tokens)
+                    drawDdlKeywordHighlights(result, display.text, tokens, display.spans.filter { it.range.quoted }, highlights)
                     display.spans.forEach { span ->
                         var start = span.start
                         while (start < span.nameEnd) {
@@ -123,9 +166,9 @@ internal fun RangeDdlText(
                             if (end <= start) break
                             val first = result.getBoundingBox(start)
                             val last = result.getBoundingBox(end - 1)
-                            drawRect(placeColor, Offset(first.left, first.top), Size(last.right - first.left, first.bottom - first.top))
+                            if (!span.range.quoted) drawRect(placeColor, Offset(first.left, first.top), Size(last.right - first.left, first.bottom - first.top))
                             if (span.folded || edit?.range?.start == span.range.start) drawLine(
-                                placeInk, Offset(first.left, first.bottom), Offset(last.right, last.bottom),
+                                if (span.range.quoted) normal else placeInk, Offset(first.left, first.bottom), Offset(last.right, last.bottom),
                                 strokeWidth = Dimens.hairline.toPx(), cap = StrokeCap.Round,
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f, 5f)),
                             )
@@ -135,16 +178,22 @@ internal fun RangeDdlText(
                 },
             onTextLayout = { layout = it },
         )
+        presentation?.placements?.forEach { tag ->
+            TextButton(onClick = { onOpenEditor?.invoke() }, enabled = enabled) {
+                Text(tag.label + tag.text)
+            }
+        }
         if (edit != null || hoveredBounds != null) preview?.invoke(hoveredBounds ?: edit?.lastValidBounds)
         edit?.let { current ->
-            if (onEditSource != null) {
+            if (onEditSource != null && current.range.kind == "range") {
                 OutlinedTextField(
                     value = current.numbers,
                     onValueChange = { value ->
-                        val next = current.update(value, table)
-                        edit = next
-                        onEditSource(next.source)
-                        show(next.lastValidBounds, next.source)
+                        val typed = current.typedSource(value)
+                        if (typed == source) return@OutlinedTextField
+                        pending = typed
+                        edit = current.copy(numbers = value, source = typed, valid = true)
+                        onEditSource(typed)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(strings.rangeNumbers) },
@@ -156,6 +205,7 @@ internal fun RangeDdlText(
                 )
             }
             TextButton(onClick = {
+                pending = null
                 edit = null
                 show(null)
             }) { Text(strings.rangeClose) }

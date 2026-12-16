@@ -363,8 +363,7 @@ class InkuRepository(
         }
     }
 
-    suspend fun completionRangeStates(source: String, executionId: String?, historyId: String?) =
-        pipeline.completionRangeStates(source, executionId, historyId)
+    internal suspend fun placementEditor(source: String, request: PaintRequest) = pipeline.placementEditor(source, request)
 
     /**
      * The drawing to put back on screen at start, if one was left behind: an
@@ -1266,7 +1265,8 @@ class InkuRepository(
     suspend fun interpretImage(image: PreparedImageDdlInput, request: PaintRequest): InterpretResult =
         pipeline.interpretImage(request, image)
 
-    suspend fun composeFromDdl(description: String, ddl: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), inputProvenance: CameraInputProvenance? = null, onProgress: suspend (ComposeFromDdlProgress) -> Unit = {}, beforeSave: suspend () -> Unit = {}, parentHistoryId: String? = null, executionId: String? = null, originalPhoto: File? = null, importedPlugins: List<ImportedPluginDefinition> = emptyList(), renderWild: Boolean? = null, canvasFit: String? = null): HistoryItemEntity {
+    suspend fun composeFromDdl(description: String, ddl: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), inputProvenance: CameraInputProvenance? = null, onProgress: suspend (ComposeFromDdlProgress) -> Unit = {}, beforeSave: suspend () -> Unit = {}, parentHistoryId: String? = null, executionId: String? = null, originalPhoto: File? = null, importedPlugins: List<ImportedPluginDefinition> = emptyList(), renderWild: Boolean? = null, canvasFit: String? = null,
+        placementRecord: String? = null, allowPlacement: Boolean = false, reposition: List<Int>? = null): HistoryItemEntity {
         val started = System.currentTimeMillis()
         val result = pipeline.composeFromDdl(
             ddl,
@@ -1288,6 +1288,9 @@ class InkuRepository(
                 executionId = executionId,
                 inputProvenance = inputProvenance,
                 importedPlugins = importedPlugins,
+                placementRecordJson = placementRecord,
+                allowPlacement = allowPlacement,
+                reposition = reposition,
                 renderWild = renderWild,
                 canvasFit = canvasFit,
             ),
@@ -1699,9 +1702,17 @@ class InkuRepository(
             JSONObject(result.renderMetadataJson),
             inputProvenance ?: result.inputProvenance,
         )
-        // No placer runs on this host yet. Inherit the one-time state verbatim.
+        // Use the parent's durable migration marker even after a failed send.
         val parentNode = lineage.parentNodeId?.takeIf { it.isNotEmpty() }?.let { database.lineageDao().getNodeById(it) }
         inheritMigration(parentNode?.historyId ?: (renderMetadata.opt("parent_history_id") as? String), renderMetadata)
+        val declaration = renderMetadata.optJSONArray("placement_indices")?.let { indices ->
+            val parent = requireNotNull(database.historyDao().getById(renderMetadata.getString("parent_history_id")))
+            val before = JSONObject(parent.renderMetadataJson).opt("stage1_model") as? String
+            LineageDeclaration(requireNotNull(parent.lineageNodeId), "placement_change", mapOf(
+                "indices" to List(indices.length()) { indices.getInt(it) },
+                "model_before" to before, "model_after" to (renderMetadata.opt("stage1_model") as? String),
+            ))
+        } ?: lineage
         val renderMetadataJson = withRenderDevice(renderMetadata)
             .put("render_hash", result.renderHash)
             .put("render_hash_short", result.renderHashShort)
@@ -1743,7 +1754,7 @@ class InkuRepository(
             descriptionHash = rowFacts?.optString("description_hash") ?: pipeline.descriptionHash(descriptionSource),
             renderHash = result.renderHash,
             historyVisibility = historyVisibility,
-            declaration = lineage,
+            declaration = declaration,
             parentNode = parentNode,
         )
         val item = HistoryItemEntity(

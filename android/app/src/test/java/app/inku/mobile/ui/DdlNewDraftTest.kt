@@ -79,18 +79,40 @@ class DdlNewDraftTest {
         // The ordinary DDL drawing reads the parent, the run and the definitions
         // from the state it is handed, so the copy is what reaches the save.
         val source = viewModelSource()
-        val drawNew = section(source, "fun drawNewDdl()", "fun drawFromDdl()")
-        assertTrue(drawNew.contains("requestDdlDraw(state.value.ddlNewDrawSnapshot(draft), newDraft = true)"))
-        val draw = section(source, "private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean)", "fun runBatch()")
+        val drawNew = section(source, "fun drawNewDdl(placement:", "fun drawFromDdl(placement:")
+        assertTrue(drawNew.contains("requestDdlDraw(state.value.ddlNewDrawSnapshot(draft), newDraft = true, placement)"))
+        val draw = section(source, "private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean, placement: PlacementSubmission?)", "fun runBatch()")
         assertTrue(draw.contains("val parentHistoryId = current.selectedHistory?.id?.takeUnless { current.lineageDetached }"))
         assertTrue(draw.contains("current.prompt, ddl, current.selectedCatalogId"))
         assertTrue(draw.contains("executionId = matchingPipelineExecutionId(current)"))
         assertTrue(draw.contains("importedPlugins = if (parentHistoryId == null) current.importedPlugins else emptyList()"))
         // The aspect question keeps the copy: its answer never draws the studio's instructions.
         val request = section(source, "private fun requestDdlDraw", "private fun drawFromDdl(")
-        assertTrue(request.contains("pendingCanvasFitDraw = PendingCanvasFitDraw(current, newDraft)"))
-        val answer = section(source, "fun answerCanvasFit(", "fun drawNewDdl()")
-        assertTrue(answer.contains("drawFromDdl(pending.snapshot, if (contain) \"contain\" else \"none\", pending.newDraft)"))
+        assertTrue(request.contains("pendingCanvasFitDraw = PendingCanvasFitDraw(current, newDraft, placement)"))
+        val answer = section(source, "fun answerCanvasFit(", "fun drawNewDdl(placement:")
+        assertTrue(answer.contains("drawFromDdl(pending.snapshot, if (contain) \"contain\" else \"none\", pending.newDraft, pending.placement)"))
+    }
+
+    @Test fun placementMenuKeepsTheWaitingRunAndEntersOtherWorksThroughTheReturnPath() {
+        assertTrue(studio.usesPlacementDraft(work))
+        assertTrue(studio.copy(pipelineView = null).usesPlacementDraft(work))
+        assertFalse(studio.usesPlacementDraft(work.copy(id = "other")))
+        val body = section(viewModelSource(), "internal fun editPlacement(", "fun setDdl(")
+        assertTrue(body.contains("enterWorkContext(item)"))
+        assertFalse(body.contains("applyHistorySelection("))
+        val apply = section(viewModelSource(), "internal fun applyPlacementAnswer(", "internal fun editPlacement(")
+        assertTrue(apply.contains("if (source != current.ddl) return"))
+    }
+
+    @Test fun editedInstructionsKeepPlacementConsentAndLocalizedFailure() {
+        val source = viewModelSource()
+        val overwrite = section(source, "fun confirmDdlOverwriteRenderEdited(", "private fun beginDrawingRun")
+        assertTrue(overwrite.contains("drawFromDdl(placement)"))
+        assertTrue(overwrite.contains("placement.record != localState.value.placementDraft"))
+        val error = app.inku.mobile.ui.i18n.InkuFailure { it.inputTooLong("ddl", 5001, 5000) }
+        for (strings in listOf(app.inku.mobile.ui.i18n.InkuStringsJa, app.inku.mobile.ui.i18n.InkuStringsEn)) {
+            assertEquals(strings.inputTooLong("ddl", 5001, 5000), placementFailureText(error, strings))
+        }
     }
 
     @Test
@@ -148,7 +170,7 @@ class DdlNewDraftTest {
 
         // Each ending reaches its branch in the drawing.
         val source = viewModelSource()
-        val draw = section(source, "private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean)", "fun runBatch()")
+        val draw = section(source, "private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean, placement: PlacementSubmission?)", "fun runBatch()")
         assertTrue(draw.contains("if (newDraft) it.afterDdlNewDraw(DdlNewDrawOutcome.Saved) else it"))
         assertTrue(draw.contains("if (newDraft) localState.value = localState.value.afterDdlNewDraw(DdlNewDrawOutcome.HandedToStudio)"))
         assertTrue(draw.contains("stopped -> it.afterDdlNewDraw(DdlNewDrawOutcome.Stopped)"))

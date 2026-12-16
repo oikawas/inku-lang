@@ -1,5 +1,23 @@
 # inku Android Implementation Notes
 
+## 2026-12-16 Placement in instructions
+
+Show placements also displays marks on the main artwork. In the refinement menu, select a phrase to bind it again or reposition it. Refit and reposition are also available for all applicable phrases. Reposition shows the target and model and asks for confirmation before sending. Work information shows the recorded system prompt and input sent to the placer.
+
+Tap a quoted position to reveal its numbers. After typing numbers or dragging a mark on the paper, use Bind again to associate the words with the current numbers. Refit to the law runs locally. Marks and previous positions are display overlays. Copy and export preserve the original text including the numbers.
+
+Direct drawing calls the placer for the phrases counted under Uses an LLM. Reposition selects phrases explicitly in a saved work. The drawing model receives instructions and existing shapes without the description or photo. The first send for an empty phrase introduced by migration marks it used in the same transaction. Editing only the words of an unquoted range also shows the count and model below the editor. Drawing uses the current text even during IME composition. No additional confirmation appears for the placer.
+
+Successful repositioning creates a child work. Change layout uses the composition record without a model call and keeps the selected instructions and record together. If selection fails for a work with a composition record, the app stops without drawing with another seed.
+
+## 2026-12-16 Placement of unquoted ranges (A3)
+
+The editor reads badges and counts from JNI `placement_states`. Editing just the words shows “words edited” and “Uses an LLM”. With ordinary holes, placement is evaluated again after approval of their completion. Editing numbers, even together with words, shows “moved from the words” and does not send automatically. Bind again runs locally. Named ranges without records still have draggable marks and support explicit repositioning in saved works. Ranges without words are excluded.
+
+Only matching names and numbers fold and receive dotted underlines. The core supplies marker spans, fold positions and name changes following numeric edits. Keep tags out of the source, clipboard, selection and IME input.
+
+Prefer a readable `placement_record`. Keep `completion_ranges` for legacy input. Avoid dual writes in new snapshots, saved contexts, derivatives and work packs. Preserve Room tables and original packs. Keep JNI `completion_range_states` for compatibility and display `range_words_not_kept` only in historical records.
+
 ## 2026-12-12 Onpu S8 and publication
 
 Tap Build seven times in settings to reveal the Developer mode switch. It stays visible while settings remains open and, when enabled, when settings is opened again. Developer mode is off by default and persisted on the device. The creation screen and full-screen viewer offer Listen / Stop for saved works, including in public release builds. The reason is shown when the work is unsaved, drawing, or in the trash. Playback stops when the work changes, the work screen is left, or the user signs out.
@@ -406,7 +424,7 @@ Following the generated Saijiki's 16 groups and 108 words, the four fineness wor
 Autonomous refinement in the work menu uses the same `inku.autonomous-refine.v1` as Server and Web, through JNI `autonomousRefine`. Android sends, draws and saves locally, without calling the Server API. Only the shared core chooses the next move, when to stop, the visible-difference gate and the child's edge record. This replaces the Vision method described under October 18 and 17 below.
 
 - Choose 1–10 moves (default 5), at least one of laws and juxtaposition, and a direction of at most 1,000 characters after trimming. Choose one model with Juxtapose's Vision-purpose model picker; sentence selection, the sends that write the instructions, completion and the laws stage all use it. The interface language is the run's language. Wild follows each parent unless overridden. A parent without a drawing cannot start a run.
-- A laws move sends the saved parent's DDL and description, configuration, seeds, colors, aspect and limits, and its `completion_ranges`, `laws_layers` and `laws_basis`, to the shared pipeline's `saved_laws` start. Neither the sends that write the instructions nor the composition reading are repeated. If the parent's saved configuration has `colors`, the color stage follows the laws stage; otherwise it does not (author decision, 2026-10-21). Direction is passed unchanged from the core. The child is description-locked, with kind `laws_change` (label "Laws"). The post-send reasons `laws_refused`, `laws_compile` and `laws_unavailable` are failed attempts; other refusals are unavailable attempts reported to the core.
+- A laws move sends the saved parent's DDL and description, configuration, seeds, colors, aspect and limits, and its `placement_record`, `laws_layers` and `laws_basis`, to the shared pipeline's `saved_laws` start. Neither the sends that write the instructions nor the composition reading are repeated. If the parent's saved configuration has `colors`, the color stage follows the laws stage; otherwise it does not (author decision, 2026-10-21). Direction is passed unchanged from the core. The child is description-locked, with kind `laws_change` (label "Laws"). The post-send reasons `laws_refused`, `laws_compile` and `laws_unavailable` are failed attempts; other refusals are unavailable attempts reported to the core.
 - A juxtaposition move uses the existing juxtaposition to choose four sentences. It excludes the core's exclude list and sentences already added in the lineage, reuses the turn's answer when reuse is true, and draws from the joined description at rank. Kind is `description_edit`; the edge keeps `edited_from_history_id` and `juxtaposition`.
 - The core measures the child's SVG against its parent and writes `ai_move` (and `juxtaposition` for that move). Only a kept child becomes the next parent. Every child is saved in the lineage only. On completion, stop, failure or interruption, only the last kept child is shown in ordinary history. A stop overlapping a save finishes the saved child's record before stopping.
 - Only one run can run at once. Auxiliary progress is written atomically to the app-private `autonomous-refinement-runs.json`. The work database and lineage edges remain the work's authority; its schema is unchanged. Closing the dialog leaves the run going. On startup a remaining running run becomes interrupted and its last kept child is shown in history.
@@ -422,7 +440,7 @@ Following the author's "support the current drawing engine", drawing from a desc
 - Sending: both stages go to the drawing model; their answers are tagged `laws_chosen` and `colors_chosen`. The ChatGPT plan sends them too. Their time and failures are recorded under the `laws` and `colors` stages, apart from the sends that write the instructions (`stage1`).
 - Sent prompts: a run records the stages `sketch, stage1, composition, laws, colors, stage2`, and the laws and color stages keep the message they sent. The work information's sent-prompt view shows "Laws stage" and "Color stage" after Composition and before Effects, in the same form (system prompt and sent message).
 - Running label: "Choosing the laws…" during the laws stage and "Choosing the colors…" during the color stage (Web's `stageChoosingLaws` and `stageChoosingColors`).
-- Laws records: a run that applied laws saves its `laws_layers` and `laws_basis` in the work information, as `completion_ranges` is saved. A child drawn without a run (color arrangement, support, touches, redraw) keeps its parent's records. A child drawn from DDL (a DDL edit, Change the layout) hands its parent's records to the run it starts, as on Server, and Change the layout passes `laws_layers` to the core's `recompose`. No screen reads the records yet.
+- Laws records: a run that applied laws saves its `laws_layers` and `laws_basis` in the work information, as `placement_record` is saved. A child drawn without a run (color arrangement, support, touches, redraw) keeps its parent's records. A child drawn from DDL (a DDL edit, Change the layout) hands its parent's records to the run it starts, as on Server, and Change the layout passes `laws_layers` to the core's `recompose`. No screen reads the records yet.
 - Removing the main layer and choosing the ground, 2026-10-21: new laws records have a null `main_layer`; Android saves it and passes it to autonomous refinement's `ai_move.laws` as null. Existing records keep their stored layer numbers. Target layers and an optional `ground` when the description names no ground color follow the core's response schema. Android chooses neither a main layer nor a ground itself, and saves the instructions the core returns, including the background sentence.
 - Autonomous refinement and its laws move (`saved_laws`) follow the section above dated the same day.
 
@@ -749,8 +767,8 @@ proposal, incomplete-hole reasons, and approval and decline actions too. A run a
 also keeps this section visible when the work-only fullscreen presentation was selected.
 Read stop reasons from the run. Show the existing resume action for score_ready and an unsaved
 completed revision; keep the core's transitions for stops requiring source edits unchanged.
-Approval uses the existing execution, revision, and proposal digest, with A3's existing saving,
-record, and completion tags. Displaying the section does not approve or decline anything.
+Approval uses the existing execution, revision, and proposal digest. Save finalized ranges in
+`placement_record` and display badges from `placement_states`. Displaying the section does not approve or decline anything.
 Installation and acceptance of proposals waiting on the device remain separate checks.
 
 ## 2026-10-12 Display linear gradients
@@ -762,24 +780,6 @@ Exports and thumbnails still use resvg. This does not introduce Graphite on Andr
 The focused Pixel 9 check draws the shared core's two synthetic fixtures through the production
 AndroidDisplayRenderer and observes Skia use and comparison with Chrome references.
 Saved author works are not fixtures.
-
-## 2026-10-11 Completion range records (A3)
-
-Keep the shared SPEC §12.7.1 record as opaque snapshot JSON in each drawn work's
-`render_metadata_json.completion_ranges`, including a safe performance saved before completion.
-When a saved work is performed again and saved, preserve its source work's record too.
-Do not change the Room schema or fork-context protocol. Older works and imported instructions alone get no record.
-A direct-DDL fork from a saved work passes that work's record in Start's `authoring.completion_ranges`;
-a new variation caused by changed run settings passes the current snapshot's record.
-Continuing the same execution passes no new record.
-
-JNI `completionRangeStates` transports the shared core's `completion_range_states` bytes unchanged.
-Pass the editor source, the work's own configuration, and its record. Project only the returned UTF-16 positions
-and states; Kotlin does not reproduce the matching rules. Without a record or with an older binding, show no tags.
-The DDL editor places display-only tags after recorded ranges: "completion", "numbers edited", and "words edited".
-Only edited words add the one line below the editor explaining the count, completion, and approval.
-Keep raw instructions, clipboard selections, IME, folding, and name following unchanged; tags are never saved as DDL.
-Use the shared SPEC's Japanese and English reason for `range_words_not_kept`.
 
 ## 2026-10-06 Completion reasons on screen (A1)
 

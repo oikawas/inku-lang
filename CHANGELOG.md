@@ -15,6 +15,7 @@ This file records changes chronologically. If a historical note conflicts with t
 - Older devices may omit badges and lose placement records when a work is redrawn, saved and transferred back. Its instructions retain the numbers.
 
 - On iPhone, phrase badges wrap below the editor and placement marks and labels stay inside the small preview. On Mac and iOS, placing the caret at the end of folded coordinates reveals the numbers. When drawing a child from the instructions before image review requires placement, the button now shows a notice above it with “Uses an LLM”, the model name and the phrase count.
+- Android keeps untouched phrases folded and tagged while typing. Drawing during IME composition uses the current text. Use the refinement menu to bind a phrase again or refit it to a law.
 
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.
 

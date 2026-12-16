@@ -312,7 +312,7 @@ class LineageDeclarationWiringTest {
         settle("the edited DDL to reach the shared state") {
             vm().state.value.ddlEditedAfterGeneration && vm().state.value.ddl.isNotBlank()
         }
-        vm().drawFromDdl()
+        vm().run { drawFromDdl(app.inku.mobile.pipeline.PlacementSubmission(state.value.ddl, state.value.placementDraft)) }
 
         val child = awaitNewestAfter(1)
 

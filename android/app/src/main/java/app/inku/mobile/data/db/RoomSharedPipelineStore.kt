@@ -230,6 +230,13 @@ class RoomSharedPipelineStore(
         ) == 1
     }
 
+    override suspend fun claimMigrationSend(ownerId: String, executionId: String, sequence: String,
+        expectedState: ByteArray, nextState: ByteArray, parentId: String): Boolean = database.withTransaction {
+        recordMigrationSend(database.openHelper.writableDatabase, parentId) {
+            compareAndSetHostState(ownerId, executionId, sequence, expectedState, nextState)
+        }
+    }
+
     override suspend fun compareAndSetHostState(ownerId: String, executionId: String, sequence: String,
         expectedState: ByteArray, nextState: ByteArray): Boolean = dao.updateExecutionHostState(
         ownerId = ownerId, executionId = executionId, sequence = sequence, expectedDigest = sha256(expectedState),
@@ -736,6 +743,32 @@ class RoomSharedPipelineStore(
     }
 
     companion object {
+        /** The caller owns the transaction. A lost marker must roll back the execution CAS. */
+        internal suspend fun recordMigrationSend(db: androidx.sqlite.db.SupportSQLiteDatabase,
+            parentId: String, claim: suspend () -> Boolean): Boolean {
+            if (!claim()) return false
+            consumeMigration(db, parentId)
+            return true
+        }
+
+        internal fun consumeMigration(db: androidx.sqlite.db.SupportSQLiteDatabase, parentId: String) {
+            val old = db.query("SELECT render_metadata_json FROM history_payloads WHERE id=?", arrayOf(parentId)).use {
+                if (!it.moveToFirst()) throw app.inku.mobile.pipeline.PipelineHostException("migration_claim_failed")
+                it.getString(0)
+            }
+            val metadata = JSONObject(old)
+            val marker = metadata.optJSONObject("migration_placement")
+            if (marker == null || marker.opt("consumed") != false) {
+                throw app.inku.mobile.pipeline.PipelineHostException("migration_claim_failed")
+            }
+            marker.put("consumed", true)
+            db.execSQL("UPDATE history_payloads SET render_metadata_json=? WHERE id=? AND render_metadata_json=?",
+                arrayOf(metadata.toString(), parentId, old))
+            db.query("SELECT changes()").use {
+                if (!it.moveToFirst() || it.getInt(0) != 1) throw app.inku.mobile.pipeline.PipelineHostException("migration_claim_failed")
+            }
+        }
+
         internal fun buildSavedHistoryLink(
             history: HistoryItemEntity,
             input: ManagedHistoryLinkInput,

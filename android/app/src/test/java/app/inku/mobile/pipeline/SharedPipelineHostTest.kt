@@ -492,8 +492,8 @@ class SharedPipelineHostTest {
         val source = "右下（横2/3〜1、縦2/3〜1）に、赤い円。"
         val initial = androidPipeline(binding).composeFromDdl(source, describe(""))
         assertFalse(JSONObject(initial.renderMetadataJson).has("completion_ranges"))
-        assertEquals(record.toString(), initial.pipelineView!!.completionRangesJson)
         val link = initial.managedHistoryLink!!
+        assertEquals(record.toString(), JSONObject(link.snapshotJson).getJSONObject("completion_ranges").toString())
         val hostContext = JSONObject(link.contextJson)
         val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
         val savedContext = JSONObject(fixture.getString("parent")).put("host", hostContext)
@@ -600,6 +600,30 @@ class SharedPipelineHostTest {
         val restored = host(binding, provider, RecordingCommitStore(), executions).restore(OWNER, pending.executionId)
         assertEquals(expected, restored.holeCompletionResults)
         assertEquals("reload must not call the model", calls, provider.tags)
+    }
+
+    @Test
+    fun compositionRecordsTravelWithTheirCandidateAndRefuseBrokenReplies() = runBlocking {
+        val record = JSONObject("""{"schema":"inku.placement-record.v1","placements":[{"kind":"range","by":"composition","words":"上","layer":1,"numbers":["0","1","0","1/3"],"sentence":"￼に、円。","reader":"script/model","extra":7}]}""")
+        val binding = ScriptedBinding(uniqueExecutions = true)
+        val pipeline = androidPipeline(binding)
+        val request = layoutRequest(RecomposeMode.Chance, 42L).copy(placementRecordJson = record.toString())
+        val source = "「上」（横0〜1、縦0〜1/3）に、円。"
+        val answer = JSONObject().put("schema", "inku.composition-recompose.v1").put("outcome", "recomposed")
+            .put("source", source.replace("上", "下"))
+            .put("moves", JSONArray().put(JSONObject().put("layer", 0).put("from", "上").put("to", "下")))
+        for (broken in listOf(JSONObject().put("error", "internal"), JSONObject(), answer)) {
+            binding.recompositionResponse = broken
+            assertTrue(runCatching { pipeline.composeFromDdl(source, request) }.exceptionOrNull() is LayoutUnavailable)
+        }
+        assertTrue(binding.inputs.isEmpty())
+        val newRecord = record.toString().replace("上", "下")
+        binding.recompositionResponse = answer.put("placement_record", JSONObject(newRecord))
+        pipeline.composeFromDdl(source, request)
+        assertEquals(record.toString(), binding.recompositionRequests.last().getJSONObject("placement_record").toString())
+        val author = binding.inputs.first().getJSONObject("authoring")
+        assertEquals(newRecord, author.getJSONObject("placement_record").toString())
+        assertFalse(author.getBoolean("allow_placement"))
     }
 
     @Test

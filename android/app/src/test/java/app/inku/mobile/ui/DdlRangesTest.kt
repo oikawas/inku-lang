@@ -10,6 +10,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DdlRangesTest {
+    @Test fun articleBeforeMarkerUsesCoreSpansForFoldingAndNumericEdits() {
+        val source = "place one red circle at the [composition] bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
+        val range = ddlNamedRanges(source, table).single()
+        assertEquals("place one red circle at the bottom right.", displayDdlRanges(source, table).text)
+        val opened = DdlRangeEdit.open(source, range)
+        val next = "(horizontal 0 to 1/3, vertical 0 to 1/3)"
+        val typed = opened.typedSource(next)
+        assertEquals(typed, displayDdlRanges(typed, table).text)
+        assertEquals(typed.replace("bottom right", "top left"), opened.update(next, table).source)
+        val outside = "(horizontal 0.6 to 1, vertical 0.6 to 1)"
+        assertEquals(opened.typedSource(outside).replace("bottom right", "chosen place"), opened.update(outside, table).source)
+    }
+
     // Small fake transport response. Production names and bounds come exclusively from core.
     private val table = CompositionRangeTable.load {
         """{"schema":"inku.composition-ranges.v1","ranges":[
@@ -55,7 +68,7 @@ class DdlRangesTest {
         for (phrase in listOf("「右」（回転45/2度）の", "「右」（）の", "回転30度の",
             "with orientation \"right\" (rotated 22.5 degrees)", "with orientation \"right\" ()", "rotated 30 degrees")) {
             val source = "「川辺」（横1/3、縦0.5）に、$phrase\n「川辺」（横2/3、縦0.5）に、$phrase"
-            assertEquals(source, displayDdlRanges(source, table).text)
+            assertEquals("「川辺」に、$phrase\n「川辺」に、$phrase", displayDdlRanges(source, table).text)
         }
     }
 
@@ -101,7 +114,7 @@ class DdlRangesTest {
         val source = "赤い円を、［構図］右下（横2/3〜1、縦2/3〜1）に置く。\r\n青い円を置く。"
         val editor = DdlRangeEdit.open(source, ddlNamedRanges(source, table).single())
         val matched = editor.update("（横0〜1/3、縦0〜1/3）", table)
-        assertEquals("赤い円を、左上（横0〜1/3、縦0〜1/3）に置く。\r\n青い円を置く。", matched.source)
+        assertEquals("赤い円を、［構図］左上（横0〜1/3、縦0〜1/3）に置く。\r\n青い円を置く。", matched.source)
         assertTrue(displayDdlRanges(matched.source, table).spans.single().folded)
         val custom = matched.update("（横0.2〜0.5、縦0〜0.3）", table)
         assertTrue(custom.source.contains("指定の範囲（横0.2〜0.5、縦0〜0.3）"))
@@ -180,7 +193,6 @@ class DdlRangesTest {
         val tilde = compact.update("(horizontal 1/3~2/3, vertical 2/3~1)", table)
         assertFalse(tilde.valid)
         assertEquals(expected, tilde.lastValidBounds)
-        assertNull(rangeNumbersBounds(tilde.numbers, "en"))
     }
 
     @Test

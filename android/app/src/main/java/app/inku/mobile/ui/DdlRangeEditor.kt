@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -49,6 +50,29 @@ import kotlinx.coroutines.yield
 
 internal data class PluginEditorCall(val start: Int, val end: Int, val text: String, val status: String, val suggestion: String?, val candidates: List<String>)
 
+/** Retain only the last committed display for this work. Read-only surfaces and
+ * the editor share this path. No synchronous JNI is needed before a frame. */
+@Composable
+internal fun rememberDdlPresentation(
+    source: String, analysis: app.inku.mobile.pipeline.PlacementEditor?, context: Any?,
+    ja: Boolean, composing: Boolean = false,
+): DdlPresentation? {
+    val table = LocalCompositionRangeTable.current
+    var previous by remember(context, table, ja) { mutableStateOf<DdlPresentation?>(null) }
+    val next = remember(source, analysis, previous, composing) {
+        val retained = previous?.mapped(source)
+        val current = analysis?.takeIf { it.source == source }
+        when {
+            composing && retained != null -> retained
+            current != null -> DdlPresentation(source,
+                ddlNamedRanges(source, table, allQuotes = true, analysis = current), current.tags(ja))
+            else -> retained
+        }
+    }
+    androidx.compose.runtime.SideEffect { previous = next }
+    return next
+}
+
 /** One native text field: raw text, IME and selections remain in TextFieldState. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -60,7 +84,9 @@ internal fun DdlRangeEditor(
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
     onWordTap: () -> Unit = {},
-    completionTags: List<DdlEditorCompletionTag> = emptyList(),
+    presentation: DdlPresentation,
+    onBadge: (Int) -> Unit = {},
+    selectedPlacement: app.inku.mobile.pipeline.PlacementMark? = null,
     pluginCalls: List<PluginEditorCall> = emptyList(),
 ) {
     val table = LocalCompositionRangeTable.current
@@ -71,28 +97,31 @@ internal fun DdlRangeEditor(
     val scroll = rememberScrollState()
     var getLayout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     val snapshot = DdlEditorSnapshot(state.text.toString(), state.selection, state.composition, focused, !readOnly)
-    val projection = remember(snapshot, table, completionTags) { ddlEditorProjection(snapshot, table, completionTags) }
+    val projection = remember(snapshot, table, presentation) { presentation.project(snapshot, table) }
+    val badgeTap by rememberUpdatedState(onBadge)
     val currentProjection by rememberUpdatedState(projection)
-    val currentCompletionTags by rememberUpdatedState(completionTags)
+    val currentPresentation by rememberUpdatedState(presentation)
     val currentPluginCalls by rememberUpdatedState(pluginCalls)
     val currentFocused by rememberUpdatedState(focused)
     val wordTap by rememberUpdatedState(onWordTap)
     val placeColor = app.inku.mobile.ui.theme.SaijikiGroupMoss
     val placeInk = if (isLightColor(placeColor)) PillInkOnLight else PillInkOnDark
+    val normal = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val tagColor = MaterialTheme.colorScheme.primaryContainer
     val tagInk = MaterialTheme.colorScheme.onPrimaryContainer
-    val output = remember(state, table, tokens, placeColor, placeInk, muted, tagColor, tagInk) {
+    val output = remember(state, table, selectedPlacement, tokens, placeColor, placeInk, muted, tagColor, tagInk) {
         OutputTransformation {
-            val displayed = ddlEditorProjection(DdlEditorSnapshot(
+            val displayed = currentPresentation.project(DdlEditorSnapshot(
                 state.text.toString(), state.selection, state.composition, currentFocused,
-            ), table, currentCompletionTags)
+            ), table)
             displayed.applyTo(this)
             val text = asCharSequence().toString()
             ddlTitleLineSpans(text).forEach { span ->
                 addStyle(SpanStyle(fontWeight = FontWeight.Bold), span.first, span.last + 1)
             }
-            ddlKeywordSpans(text, tokens.map { it.word }).forEach { (index, start, end) ->
+            ddlKeywordSpans(text, tokens.map { it.word }, projected = true).forEach { (index, start, end) ->
+                if (displayed.labels.any { it.range.quoted && it.start < end && start < it.end }) return@forEach
                 val color = tokens[index].color
                 addStyle(SpanStyle(
                     background = color,
@@ -107,12 +136,18 @@ internal fun DdlRangeEditor(
                     else SpanStyle(color = muted, textDecoration = TextDecoration.Underline), start, end)
             }
             displayed.labels.forEach { label ->
-                addStyle(SpanStyle(background = placeColor, color = placeInk), label.start, label.end)
+                if (!label.range.quoted) addStyle(SpanStyle(background = placeColor, color = placeInk), label.start, label.end)
                 val start = displayed.displayOffset(label.range.end - label.range.numbers.length)
                 val end = displayed.displayOffset(label.range.end)
                 if (end > start) {
                     addStyle(SpanStyle(color = muted), start, end)
                 }
+            }
+            selectedPlacement?.let { mark ->
+                val start = displayed.displayOffset(mark.start)
+                val end = displayed.displayOffset(mark.end)
+                if (start in 0 until end && end <= text.length)
+                    addStyle(SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Bold), start, end)
             }
             displayed.tags.forEach { tag ->
                 val start = displayed.displayOffset(tag.offset)
@@ -123,15 +158,21 @@ internal fun DdlRangeEditor(
 
     // Observe the field's own press interactions; do not intercept selection drags or IME gestures.
     LaunchedEffect(state, interaction) {
+        var pressedTag: Int? = null
         var pressed: Pair<String, DdlNamedRange?>? = null
         interaction.interactions.collect { event ->
             when (event) {
                 is PressInteraction.Press -> {
+                    pressedTag = null
                     val layout = getLayout?.invoke()
                     val point = event.pressPosition + Offset(0f, scroll.value.toFloat())
                     val label = layout?.let { result ->
                         if (point.y < 0 || point.y >= result.size.height) null else {
                             val offset = result.getOffsetForPosition(point)
+                            pressedTag = currentProjection.tags.firstOrNull { tag ->
+                                val start = currentProjection.displayOffset(tag.offset)
+                                offset in start until start + tag.text.length
+                            }?.markIndex
                             currentProjection.labels.firstOrNull { candidate ->
                                 candidate.end <= result.layoutInput.text.length &&
                                     offset in candidate.start until candidate.end &&
@@ -147,7 +188,9 @@ internal fun DdlRangeEditor(
                     yield()
                     if (tap != null && state.composition == null && state.text.toString() == tap.first) {
                         val range = tap.second
-                        if (range != null) {
+                        val badge = pressedTag
+                        if (badge != null) badgeTap(badge)
+                        else if (range != null) {
                             focusRequester.requestFocus()
                             state.edit { selection = TextRange(range.end - range.numbers.length + 1) }
                         } else if (currentProjection.labels.none { it.range.contains(state.selection) }) wordTap()
@@ -165,7 +208,7 @@ internal fun DdlRangeEditor(
         BasicTextField(
             state = state,
             readOnly = readOnly,
-            modifier = Modifier.fillMaxSize().focusRequester(focusRequester)
+            modifier = Modifier.fillMaxSize().testTag("ddl-range-input").focusRequester(focusRequester)
                 .onFocusChanged {
                     onFocusChanged(it.isFocused)
                     if (it.isFocused) scope.launchImeBringIntoViewGuard(bringIntoView)
@@ -183,7 +226,7 @@ internal fun DdlRangeEditor(
                             val first = layout.getBoundingBox(start)
                             val last = layout.getBoundingBox(end - 1)
                             val y = first.bottom - scroll.value
-                            drawLine(placeInk, Offset(first.left, y), Offset(last.right, y),
+                            drawLine(if (label.range.quoted) normal else placeInk, Offset(first.left, y), Offset(last.right, y),
                                 strokeWidth = Dimens.hairline.toPx(), cap = StrokeCap.Round,
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f, 5f)))
                             start = end

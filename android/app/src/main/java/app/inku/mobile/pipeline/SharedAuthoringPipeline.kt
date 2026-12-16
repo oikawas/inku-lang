@@ -30,6 +30,9 @@ data class SharedPipelineRunRequest(
     /** The parent's laws records a direct-DDL run carries on ([lawsRecordsOf]). */
     val lawsRecordsJson: String? = null,
     val declareCanvas: Boolean = false,
+    val placementRecordJson: String? = null,
+    val allowPlacement: Boolean = false,
+    val migrationPlacementJson: String? = null,
     val historyInput: String? = null,
     val historySourceText: String? = null,
 )
@@ -78,7 +81,8 @@ class SharedAuthoringPipeline(
             PipelineStartRequest(
                 ownerId = request.ownerId,
                 configJson = request.config.configJson,
-                authoring = PipelineAuthoring.DirectDdl(request.text, request.completionRangesJson, request.lawsRecordsJson, request.declareCanvas),
+                authoring = PipelineAuthoring.DirectDdl(request.text, request.completionRangesJson, request.lawsRecordsJson, request.declareCanvas,
+                    request.placementRecordJson, request.allowPlacement, request.migrationPlacementJson),
                 models = request.models,
                 context = request.context,
                 hostContextJson = durableHostContext(request),
@@ -240,6 +244,9 @@ class SharedAuthoringPipeline(
                         }
                     }
                     .put("parent_history_id", request.parentHistoryId)
+                    .put("allow_placement", request.allowPlacement)
+                    .put("placement_indices", if (request.allowPlacement)
+                        org.json.JSONObject(request.config.configJson).optJSONArray("reposition") else null)
                     .put("inherited_image_ddl", request.inheritedImageDdlJson?.let { org.json.JSONObject(it) })
                     .put("input_provenance", request.inputProvenanceJson?.let { org.json.JSONObject(it) }),
             )

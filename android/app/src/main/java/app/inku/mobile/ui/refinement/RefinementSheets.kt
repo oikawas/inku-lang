@@ -127,6 +127,8 @@ internal fun WorkActionsBottomSheet(
                 TextButton(onClick = viewModel::closeWorkActions) { Text(strings.close) }
             }
 
+            app.inku.mobile.ui.WorkPlacementActions(item, state, viewModel)
+
             // Group 1: Direct / non-LLM refinements
             ActionGroupHeader(if (isEn) "Refine artwork" else "絵を練り直す")
             ActionSheetRow(

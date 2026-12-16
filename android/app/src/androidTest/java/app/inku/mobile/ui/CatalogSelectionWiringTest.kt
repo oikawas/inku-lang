@@ -186,7 +186,7 @@ class CatalogSelectionWiringTest {
         // rejects prose there; a sentence it reads is written in first.
         viewModel.setDdl("中心に赤の円を1個置く。")
         settle("the DDL to reach the shared state") { viewModel.state.value.ddl == "中心に赤の円を1個置く。" }
-        viewModel.drawFromDdl()
+        viewModel.run { drawFromDdl(app.inku.mobile.pipeline.PlacementSubmission(state.value.ddl, state.value.placementDraft)) }
 
         val saved = awaitSavedRuns(1)
 

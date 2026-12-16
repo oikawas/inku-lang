@@ -41,7 +41,8 @@ import InkuUI
                                          (numbers.replacingOccurrences(of: "the bottom right", with: "the top left"), "numbers_changed", 0)] {
             let input = try await model.placementQuery(source: source, workID: saved.id, draft: nil)
             let answer = try input.states()
-            guard answer.pending == pending, answer.rows.map(\.state) == [state],
+            guard answer.pending == pending, (model.placementNotice(pending: answer.pending) != nil) == (pending > 0),
+                  answer.rows.map(\.state) == [state],
                   answer.rows.first?.hasPlacementWords == true, answer.rows.first?.quoted == false else {
                 throw CheckFailure.message("Wrong placement state or pending count for \(state)")
             }
@@ -59,7 +60,11 @@ import InkuUI
     }
     await reopened.selectWork(again)
     try await check(reopened)
-    let accepted = await reopened.drawEditedDDL(work: again, source: words, presentation: .editor)
+    guard await transport.effects == ["complete_visible_ddl_holes"] else {
+        throw CheckFailure.message("Showing the placement notice triggered a request")
+    }
+    let editor = DdlEditingSession(work: again, draft: words)
+    let accepted = await editor.commit(to: reopened)
     guard accepted, let child = reopened.displayedWork, child.id != saved.id,
           let rewritten = child.ddl, rewritten.contains("the top left"), rewritten != words,
           reopened.patchProposalJSON.isEmpty, await transport.effects == ["complete_visible_ddl_holes", "place_words"] else {
@@ -93,7 +98,7 @@ import InkuUI
     if let path = ProcessInfo.processInfo.environment["INKU_RANGE_FIXTURE"] {
         try FileManager.default.copyItem(at: pack, to: URL(fileURLWithPath: path))
     }
-    print("Named ranges passed: approved completion, live and saved states, edited words placed once without approval, child and round-tripped pack with placement only.")
+    print("Named ranges passed: approved completion, live and saved states, notice without sending, one editor commit placed edited words once without approval, child and round-tripped pack with placement only.")
 }
 
 private actor CompletionRangeProvider: ObservedProviderTransport {

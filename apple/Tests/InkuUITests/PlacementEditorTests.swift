@@ -23,7 +23,7 @@ import InkuPersistence
         return draft
     }
 
-    func testNamedRangeMenuAndConfirmation() async throws {
+    func testNamedRangeNoticeAndDirectDraw() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let script = PlacementScript()
@@ -63,21 +63,21 @@ import InkuPersistence
         draft.editable = true
         let captions = PlacementCaption.captions(draft, source: renamed, owner: work.id, display: app.display)
         XCTAssertEqual(captions.first?.end, NSMaxRange(try XCTUnwrap(states.rows.first).span))
-        func offer() throws -> RepositionOffer {
-            try XCTUnwrap(RepositionOffer.draw(model: app, draft: draft, work: work, source: renamed) {
-                let ok = await app.drawEditedDDL(work: work, source: renamed, placementDraft: draft.record)
-                XCTAssertTrue(ok, app.errorText ?? app.status)
-            })
-        }
-        let cancelled = try offer()
-        cancelled.cancel()
-        await cancelled.confirm()
-        let accepted = try offer()
+        XCTAssertNil(app.placementNotice(pending: initial.pending))
+        let name = app.modelDisplayName(app.nextDrawingModelReference, empty: "")
+        XCTAssertFalse(name.isEmpty)
+        app.display.preferences.language = "ja"
+        let notice = try XCTUnwrap(app.placementNotice(pending: states.pending))
+        XCTAssertTrue(notice.hasPrefix("LLM を呼びます · " + name))
+        XCTAssertTrue(notice.contains("計 1 件"))
+        app.display.preferences.language = "en"
+        let plural = try XCTUnwrap(app.placementNotice(pending: 2))
+        XCTAssertTrue(plural.hasPrefix("Uses an LLM · " + name))
+        XCTAssertTrue(plural.contains("2 edited or unplaced phrases"))
         let before = await script.actions
         XCTAssertTrue(before.isEmpty)
-        XCTAssertTrue(accepted.title.contains("LLM"))
-        await accepted.confirm()
-        await accepted.confirm()
+        let ok = await app.drawEditedDDL(work: work, source: renamed, placementDraft: draft.record)
+        XCTAssertTrue(ok, app.errorText ?? app.status)
         let calls = await script.actions
         XCTAssertEqual(calls, ["the top left"])
         XCTAssertTrue(app.patchProposalJSON.isEmpty)

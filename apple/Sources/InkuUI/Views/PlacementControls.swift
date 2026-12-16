@@ -2,6 +2,23 @@ import SwiftUI
 import InkuHost
 import InkuPersistence
 
+extension AppModel {
+    private var placementModelLabel: String {
+        modelDisplayName(nextDrawingModelReference, empty: display.localized("選択してください"))
+    }
+
+    fileprivate var placementCallLabel: String {
+        display.webCopy("placementLlm", "LLM を呼びます") + " · " + placementModelLabel
+    }
+
+    package func placementNotice(pending count: Int) -> String? {
+        guard count > 0 else { return nil }
+        let english = count == 1 ? "When you draw, the LLM places this edited or unplaced phrase."
+            : "When you draw, the LLM places these \(count) edited or unplaced phrases."
+        return placementCallLabel + "  " + display.label("描くと、言葉を直した句とまだ置いていない句（計 \(count) 件）を LLM が置きます。", english)
+    }
+}
+
 /// Both the work menu and the phrase controls stage the same one-shot request.
 @MainActor final class RepositionOffer: Identifiable {
     let id = UUID()
@@ -10,34 +27,12 @@ import InkuPersistence
     let cancelLabel: String
     private var send: (@MainActor () async -> Void)?
 
-    convenience init(model: AppModel, draft: PlacementDraft, work: SavedWork, source: String, indices: [Int],
-                     finished: (() -> Void)? = nil) {
-        self.init(model: model, draft: draft, work: work, source: source,
-                  action: model.display.webCopy("placementAgain", "置き直す")) {
-            if await model.drawEditedDDL(work: work, source: source, presentation: finished == nil ? .workspace : .editor,
-                                         placementDraft: draft.record, reposition: indices) { finished?() }
-        }
-    }
-
-    /// Drawing edited range words uses the ordinary draw route, never a forced reposition.
-    static func draw(model: AppModel, draft: PlacementDraft, work: SavedWork?, source: String,
-                     submit: @escaping @MainActor () async -> Void) -> RepositionOffer? {
-        guard let work, !work.trashed else { Task { await submit() }; return nil }
-        guard draft.ready(source, workID: work.id), let states = draft.states else { return nil }
-        guard states.pending > 0, states.rows.contains(where: {
-            !$0.quoted && $0.hasPlacementWords && $0.state == "words_changed"
-        }) else { Task { await submit() }; return nil }
-        return RepositionOffer(model: model, draft: draft, work: work, source: source,
-                               action: model.display.webCopy("submitBtn", "描画する"), submit: submit)
-    }
-
-    private init(model: AppModel, draft: PlacementDraft, work: SavedWork, source: String, action: String,
-                 submit: @escaping @MainActor () async -> Void) {
+    init(model: AppModel, draft: PlacementDraft, work: SavedWork, source: String, indices: [Int],
+         finished: (() -> Void)? = nil) {
         let display = model.display
         let reference = model.nextDrawingModelReference
-        let name = model.modelDisplayName(reference, empty: display.localized("選択してください"))
-        title = display.webCopy("placementLlm", "LLM を呼びます") + " · " + name
-        self.action = action
+        title = model.placementCallLabel
+        action = display.webCopy("placementAgain", "置き直す")
         cancelLabel = display.localized("キャンセル")
         let record = draft.record
         let query = draft.query
@@ -48,7 +43,8 @@ import InkuPersistence
                 guard model.selectedWorkID == work.id, !model.ddlBoxRangeBlocked,
                       model.ddlBoxText(for: work).utf8.elementsEqual(source.utf8) else { return }
             }
-            await submit()
+            if await model.drawEditedDDL(work: work, source: source, presentation: finished == nil ? .workspace : .editor,
+                                         placementDraft: record, reposition: indices) { finished?() }
         }
     }
 
@@ -76,7 +72,6 @@ import InkuPersistence
     var imported: DDLPackageImport?
     var finished: (() -> Void)?
     private var display: DisplaySettings { model.display }
-    private var llm: String { display.webCopy("placementLlm", "LLM を呼びます") }
     private var revision: [String] {
         [work?.id ?? "", model.placementRecordKey, model.language, model.canvasID, model.catalogID,
          model.nextDrawingModelReference, String(model.wild), String(blocked), String(draft.record?.hashValue ?? 0),
@@ -122,11 +117,8 @@ import InkuPersistence
                         }
                     }.buttonStyle(.borderless)
                 }.fixedSize(horizontal: false, vertical: true).disabled(blocked || model.isBusy || !draft.editable)
-                if states.pending > 0 {
-                    let n = states.pending
-                    let english = n == 1 ? "When you draw, the LLM places this edited or unplaced phrase."
-                        : "When you draw, the LLM places these \(n) edited or unplaced phrases."
-                    Text(llm + "  " + display.label("描くと、言葉を直した句とまだ置いていない句（計 \(n) 件）を LLM が置きます。", english))
+                if let notice = model.placementNotice(pending: states.pending) {
+                    Text(notice)
                         .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -161,8 +153,7 @@ import InkuPersistence
 
     @ViewBuilder private func reposition(_ indices: [Int]) -> some View {
         if let work {
-            let name = model.modelDisplayName(model.nextDrawingModelReference, empty: display.localized("選択してください"))
-            Button(display.webCopy("placementAgain", "置き直す") + " · " + llm + " · " + name) {
+            Button(display.webCopy("placementAgain", "置き直す") + " · " + model.placementCallLabel) {
                 repositionOffer = RepositionOffer(model: model, draft: draft, work: work, source: text,
                                                   indices: indices, finished: finished)
             }

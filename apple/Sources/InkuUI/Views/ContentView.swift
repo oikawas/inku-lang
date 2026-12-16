@@ -839,7 +839,10 @@ public struct ContentView: View {
             // Web DdlViewer: the box's draft is what is drawn, once.
             let source = model.ddlBoxText(for: work)
             guard DDLSource.hasBody(source) else { return }
-            repositionOffer = RepositionOffer.draw(model: model, draft: model.placementBox, work: work, source: source) {
+            Task {
+                guard !model.ddlBoxRangeBlocked, model.selectedWorkID == work.id,
+                      model.placementBox.ready(source, workID: work.id),
+                      model.ddlBoxText(for: work).utf8.elementsEqual(source.utf8) else { return }
                 let previous = model.patchReview, previousIssues = model.completionIssues
                 let previousExecution = model.completionNoticeExecutionID
                 let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID,

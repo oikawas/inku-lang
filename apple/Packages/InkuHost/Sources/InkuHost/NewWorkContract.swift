@@ -6,7 +6,7 @@ extension GenerationRequest {
     func normalizedForNewWork() throws -> Self {
         if derivationKind != "new" { try CoreDerivations.requireWritable(derivationKind) }
         var result = self
-        if retainedDocument == nil, !authoring.isDirect || parentWorkID == nil {
+        if retainedDocument == nil, !authoring.isDirect || (parentWorkID == nil && allowPlacement != true) {
             result.models = models.normalizedForNewWork(stage2Only: authoring.isDirect)
         }
         var config = try ExactJSON(data: configuration)

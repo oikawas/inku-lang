@@ -132,6 +132,7 @@ struct DescriptionLibraryGroup: View {
         case "color_arrangement_change": name = model.display.label("配色", "Colors")
         case "canvas_fit": name = model.display.label("紙にはめ込む", "Fit canvas")
         case "replay": name = model.display.label("再描画", "Replay")
+        case "placement_change": name = model.display.label("置き直し", "Reposition")
         case "layout_change": name = model.display.label("配置", "Layout")
         default: name = kind ?? ""
         }

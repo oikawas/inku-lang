@@ -1,0 +1,119 @@
+import SwiftUI
+import InkuHost
+import InkuPersistence
+
+@MainActor struct PlacementControls: View {
+    let model: AppModel
+    let work: SavedWork?
+    let draft: PlacementDraft
+    @Binding var text: String
+    let blocked: Bool
+    var imported: DDLPackageImport?
+    var finished: (() -> Void)?
+    private var display: DisplaySettings { model.display }
+    private var llm: String { display.webCopy("placementLlm", "LLM を呼びます") }
+    private var revision: [String] {
+        [work?.id ?? "", model.completionRecordKey, model.language, model.canvasID, model.catalogID,
+         model.nextDrawingModelReference, String(model.wild), String(blocked), String(draft.record?.hashValue ?? 0),
+         String(text.utf8.count), text]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if draft.failure {
+                Text(display.webCopy("placementFailed", "置きを更新できませんでした。")).foregroundStyle(.red)
+            }
+            if let states = draft.states, draft.query?.source.utf8.elementsEqual(text.utf8) == true,
+               draft.owner == work?.id, !states.rows.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        if states.rows.contains(where: { $0.raw["overlay"].object != nil }) {
+                            Button { draft.visible.toggle() } label: {
+                                Label(display.webCopy("placementShow", "置きを見せる"), systemImage: draft.visible ? "eye.fill" : "eye")
+                            }.foregroundStyle(draft.visible ? Color.accentColor : .secondary)
+                        }
+                        ForEach(states.rows.filter(\.quoted)) { row in
+                            HStack(spacing: 5) {
+                                Button(row.label) { draft.select(row) }
+                                    .foregroundStyle(row.id == draft.selected ? Color.accentColor : .primary)
+                                ForEach(row.tags, id: \.self) { tag in badge(tag, row: row) }
+                                if (work != nil && row.state == "placed") || row.state == "unrecorded" || row.flags.contains("reference_moved") {
+                                    Menu {
+                                        if row.state == "placed" || row.state == "unrecorded" { reposition([row.id]) }
+                                        if row.state == "unrecorded" || row.flags.contains("reference_moved") {
+                                            Button(display.webCopy("placementBind", "結び直す")) { rewrite("bind", row.id) }
+                                        }
+                                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(row.label) }
+                                }
+                            }.padding(4).background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                        }
+                        if work != nil, states.rows.contains(where: \.quoted) {
+                            Menu(display.webCopy("placementAll", "すべての句")) {
+                                reposition([])
+                                if states.rows.contains(where: { $0.flags.contains("off_law") }) {
+                                    Button(display.webCopy("placementFit", "法則に合わせ直す")) { rewrite("refit", nil) }
+                                }
+                            }
+                        }
+                    }.buttonStyle(.borderless)
+                }.fixedSize(horizontal: false, vertical: true).disabled(blocked || model.isBusy)
+                if states.pending > 0 {
+                    let n = states.pending
+                    let english = n == 1 ? "When you draw, the LLM places this edited or unplaced phrase."
+                        : "When you draw, the LLM places these \(n) edited or unplaced phrases."
+                    Text(llm + "  " + display.label("描くと、言葉を直した句とまだ置いていない句（計 \(n) 件）を LLM が置きます。", english))
+                        .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }.inkuFont(12)
+        .task(id: revision) {
+            draft.editable = !blocked
+            guard !blocked else { return }
+            let source = text
+            do {
+                let saved: SavedAuthoringContext?
+                if let work, work.id != model.selectedWorkID {
+                    saved = try await model.savedConfiguration(workID: work.id)
+                } else { saved = nil }
+                guard !Task.isCancelled, source.utf8.elementsEqual(text.utf8) else { return }
+                let input = try model.placementQuery(source: source, workID: work?.id, draft: draft.record, saved: saved, imported: imported)
+                try draft.read(input, workID: work?.id)
+            } catch { if !Task.isCancelled { draft.failure = !source.isEmpty } }
+        }
+    }
+
+    private func rewrite(_ operation: String, _ index: Int?) {
+        draft.perform(operation, index: index, source: text) { text = $0 }
+    }
+
+    @ViewBuilder private func reposition(_ indices: [Int]) -> some View {
+        if let work {
+            let name = model.nextDrawingModelReference
+            Button(display.webCopy("placementAgain", "置き直す") + " · " + llm + " · " + name) {
+                Task {
+                    if await model.drawEditedDDL(work: work, source: text, presentation: finished == nil ? .workspace : .editor,
+                                                 placementDraft: draft.record, reposition: indices) { finished?() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func badge(_ tag: String, row: PlacementQuery.Row) -> some View {
+        switch tag {
+        case "numbers_changed":
+            Menu(display.webCopy("placementMoved", "言葉から離れた")) {
+                Button(display.webCopy("placementBind", "結び直す")) { rewrite("bind", row.id) }
+            }
+        case "off_law":
+            Menu(display.webCopy("placementOff", "法則から外れた")) {
+                Button(display.webCopy("placementFit", "法則に合わせ直す")) { rewrite("refit", row.id) }
+            }
+        case "reference_moved":
+            Menu(display.webCopy("placementReference", "参照先が動いた")) { reposition([row.id]) }
+        case "law_fitted": Text(display.webCopy("placementFitted", "法則が合わせた"))
+        case "words_changed": Text(display.webCopy("ddlCompletionWordsTag", "言葉を直した")).foregroundStyle(.orange)
+        case "unplaced": Text(display.webCopy("placementEmpty", "まだ置いていない")).foregroundStyle(.orange)
+        default: EmptyView()
+        }
+    }
+}

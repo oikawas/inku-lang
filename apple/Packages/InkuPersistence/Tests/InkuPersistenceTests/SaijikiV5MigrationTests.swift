@@ -98,8 +98,19 @@ final class SaijikiV5MigrationTests: XCTestCase {
         XCTAssertEqual(marker?["legacy_redraw"] as? Bool, true)
         try await raw.write { db in
             XCTAssertEqual(try String.fetchOne(db, sql: "SELECT json_extract(detail,'$.class') FROM saijiki_migration WHERE work_id='k'"), "K")
-            try db.execute(sql: "UPDATE saijiki_migration SET placement=json_set(placement,'$.consumed',json('true')) WHERE work_id='u'")
         }
+        let snapshot = Data("{}".utf8)
+        do {
+            _ = try await migrated.compareAndSwapExecution(id: "missing", expectedRevision: 8, snapshot: snapshot, consumingMigrationOf: "u")
+            XCTFail("A failed revision check must roll back the claim")
+        } catch {}
+        let unchanged = try await migrated.migrationPlacement(workID: "u")
+        XCTAssertEqual(unchanged, first)
+        _ = try await migrated.compareAndSwapExecution(id: "first", expectedRevision: nil, snapshot: snapshot, consumingMigrationOf: "u")
+        do {
+            _ = try await migrated.compareAndSwapExecution(id: "second", expectedRevision: nil, snapshot: snapshot, consumingMigrationOf: "u")
+            XCTFail("Two requests spent the same migration")
+        } catch {}
         let reopened = try InkuDatabase(url: url)
         try await save("child", source: ddl, db: reopened, parent: "u")
         let child = try await reopened.migrationPlacement(workID: "child")

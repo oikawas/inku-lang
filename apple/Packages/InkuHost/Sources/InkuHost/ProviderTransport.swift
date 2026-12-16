@@ -127,7 +127,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                 recorder.prepare(body: boundedRequest.httpBody ?? Data(), providerID: provider.id, model: model, secrets: key.map { [$0] } ?? [],
                                  format: wire.format, thinkingSent: wire.thinkingSent)
                 // This gate precedes inference and Gemini's optional token-count HTTP call.
-                try await recorder.saveRequest(willSend)
+                if tag != "place_words" { try await recorder.saveRequest(willSend) }
             }
             let remaining = deadline.timeIntervalSince(budget.now())
             guard remaining > 0 else { throw HostError("transport_timeout") }
@@ -142,12 +142,15 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                     var estimate = try ProviderAdmission.estimate(kind: provider.kind, tpm: limits.tokensPerMinute,
                                                                   bodyBytes: boundedRequest.httpBody?.count ?? 0)
                     // Gemini token accounting asks the provider for the same exact request.
-                    if estimate["decision"].string == "need_count" {
+                    let countFirst = estimate["decision"].string == "need_count"
+                    if countFirst {
                         recorder?.setOperation(.admission)
                         try await self.budget.prepare(provider: provider)
                         recorder?.setOperation(.tokenCount)
                         do {
                             guard let boundedTokenRequest else { throw HostError("pipeline_schema_violation") }
+                            try Task.checkCancellation()
+                            if tag == "place_words" { try await recorder?.saveRequest(willSend) }
                             estimate = try await self.countGeminiTokens(boundedTokenRequest, tpm: limits.tokensPerMinute, session: attemptSession)
                         }
                         catch {
@@ -172,6 +175,8 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                     do {
                         try Task.checkCancellation()
                         guard self.budget.now() < deadline else { throw HostError("rate_limited") }
+                        // A stopped admission wait must not spend the parent's one-time placement.
+                        if tag == "place_words", !countFirst { try await recorder?.saveRequest(willSend) }
                         bytes = try await self.readObserved(boundedRequest, session: attemptSession,
                             maximum: self.maximumResponseBytes, onBytes: onBytes,
                             onResponse: { recorder?.receive($0) })

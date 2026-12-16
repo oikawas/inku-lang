@@ -24,7 +24,8 @@ import InkuUI
     try expect(R.parseBody("横0〜1/1000001、縦0〜1", lang: "ja") == nil, "denominator limit")
     for digit in ["⓪", "⁰"] { try expect(R.parseBody("横\(digit)〜1/3、縦0〜1/3", lang: "ja") == nil, "digit \(digit)") }
     try expect(R.parseBody("横0〜1 / 3、縦0〜1/3", lang: "ja") == nil, "spaced fraction")
-    try expect(R.scan("画面の横0.2〜0.5、縦0〜0.3の範囲に、円。").isEmpty, "unnamed range")
+    let bare = R.scan("画面の横0.2〜0.5、縦0〜0.3の範囲に、円。").first
+    try expect(bare?.bounds != nil && bare?.name == "", "unnamed frame without placement")
     // editing only the range follows matching names and preserves surrounding source bytes
     let source = "  紙。\n［構図］右下（横2/3〜1、縦2/3〜1）に、赤い円。\n青い線。  "
     let range = try XCTUnwrapRange(R.scan(source).first)

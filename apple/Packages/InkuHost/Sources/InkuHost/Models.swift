@@ -157,9 +157,13 @@ public struct GenerationRequest: Codable, Sendable {
     public var inheritedImageDDL: Data?
     /// The parent work's completion range record (`inku.completion-ranges.v1`), carried into a child drawn from it.
     public var completionRanges: Data?
+    public var placementRecord: Data? = nil
+    public var migrationPlacement: Data? = nil
     /// The parent work's laws records (`laws_layers`, `laws_basis`), carried into a child drawn from it.
     public var lawsRecords: Data?
     /// Only a parentless direct DDL asks core to record the paper it is authored for.
+    public var reposition: [Int]?
+    public var allowPlacement: Bool?
     public var declareCanvas: Bool?
     /// The author's "title new works automatically" setting. Only a new description that is saved asks the core to
     /// name it first (Web `current-work.ts`); a refinement takes its parent's title instead.
@@ -245,6 +249,8 @@ public struct PipelineView: Sendable {
     public let candidateWork: SavedWork?
     public let providerMetrics: [ProviderAttemptMetric]
     /// The execution's completion range record, when a completion it approved wrote ranges.
+    public var placementRecordJSON: Data? = nil
+    public var placementContextJSON: Data? = nil
     public var completionRangesJSON: Data?
     /// Holes the completion left uncompleted, shown when the author must decide or edit (Web holeCompletionIssues).
     public var completionIssues: [HoleCompletionIssue] = []
@@ -360,6 +366,8 @@ public struct SavedAuthoringContext: Sendable {
     public let authorityJSON: Data
     /// The completion range record saved with the work (absent for works without one or saved earlier).
     public var completionRanges: Data?
+    public var placementRecord: Data? = nil
+    public var migrationPlacement: Data? = nil
     /// The laws records saved with the work, as one object (absent for a work without laws).
     public var lawsRecords: Data?
     public var imageDDL: Data?

@@ -48,7 +48,8 @@ extension CompositionScanCacheTests {
                 let state = RangeEditorState.derive(text: source, selection: NSRange(location: 0, length: 0),
                                                     focused: false, hover: nil, previous: nil, table: CompositionRanges.table)
                 XCTAssertEqual(state.ranges, [expected], source)
-                XCTAssertTrue(state.hidden.isEmpty, source)
+                XCTAssertEqual(state.hidden.count, 1, source)
+                XCTAssertEqual(state.names.count, 1, source)
             }
         }
     }

@@ -16,6 +16,7 @@ final class SavedPromptStagesTests: XCTestCase {
             Self.entry("select_description_catalog", "catalog system"),
             Self.entry("generate_normalized_ddl", "stage1 first"),
             Self.entry("generate_normalized_ddl", "stage1 retry"),
+            Self.entry("place_words", "placement system"),
             Self.entry("read_composition", "composition system", message: "composition message"),
             Self.entry("choose_laws", "laws first", message: "laws message"),
             Self.entry("choose_laws", "laws again", message: "laws message again"),
@@ -27,13 +28,13 @@ final class SavedPromptStagesTests: XCTestCase {
         let saved = try SavedWorkPresentation(context: .object(["host": .object(["presentation": record])]))
         let prompts = try XCTUnwrap(saved.promptJSON.map { try ExactJSON(data: $0).array })
         XCTAssertEqual(prompts?.map { $0["action"].string ?? "" },
-                       ["select_description_catalog", "generate_sketch", "generate_normalized_ddl", "read_composition", "choose_laws", "choose_colors",
+                       ["select_description_catalog", "generate_sketch", "generate_normalized_ddl", "place_words", "read_composition", "choose_laws", "choose_colors",
                         "complete_visible_ddl_holes"])
         XCTAssertEqual(prompts?.map { $0["prompt"]["system"].string ?? "" },
-                       ["catalog system", "sketch system", "stage1 retry", "composition system", "laws again", "colors system", "stage2 system"])
+                       ["catalog system", "sketch system", "stage1 retry", "placement system", "composition system", "laws again", "colors system", "stage2 system"])
         XCTAssertEqual(prompts?[1]["prompt"]["message"].string, "sketch message")
-        XCTAssertEqual(prompts?[4]["prompt"]["message"].string, "laws message again")
-        XCTAssertEqual(saved.promptStages, ["catalog", "sketch", "stage1", "composition", "laws", "colors", "stage2"])
+        XCTAssertEqual(prompts?[5]["prompt"]["message"].string, "laws message again")
+        XCTAssertEqual(saved.promptStages, ["catalog", "sketch", "stage1", "placement", "composition", "laws", "colors", "stage2"])
     }
 
     // Failure: a work saved before the record named its stages read its sketch and reading as "not sent".
@@ -70,7 +71,7 @@ final class SavedPromptStagesTests: XCTestCase {
         let prompts = try XCTUnwrap(modern.promptJSON).withUnsafeBytes { try ExactJSON(data: Data($0)).array }
         XCTAssertEqual(prompts?.map { $0["prompt"]["message"].string ?? "" }, ["retry", "choice"])
         let legacy = try capture([entry("old-prompt", "legacy")])
-        XCTAssertEqual(legacy.promptStages, ["catalog", "sketch", "stage1", "composition", "laws", "colors", "stage2"])
+        XCTAssertEqual(legacy.promptStages, ["catalog", "sketch", "stage1", "placement", "composition", "laws", "colors", "stage2"])
     }
 
 }

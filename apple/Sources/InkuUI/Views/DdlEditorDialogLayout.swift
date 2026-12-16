@@ -10,6 +10,8 @@ struct DdlEditorDialogLayout<Footer: View>: View {
     let subtitle: String
     let work: SavedWork?
     var pluginWorkID: String? = nil
+    let placement: PlacementDraft
+    var imported: DDLPackageImport?
     @Binding var text: String
     @Binding var insertion: InkuEditorInsertion?
     let disabled: Bool
@@ -18,6 +20,7 @@ struct DdlEditorDialogLayout<Footer: View>: View {
     @ViewBuilder let footer: () -> Footer
     @Environment(\.inkuPhoneLayout) private var phone
     @State private var preview: CompositionRanges.Preview?
+    @Environment(\.dismiss) private var dismiss
     @State private var keyboardEditing = false
     private var keyboardLayout: DdlEditorKeyboardLayout { DdlEditorKeyboardLayout(phone: phone, keyboardEditing: keyboardEditing) }
 
@@ -62,7 +65,7 @@ struct DdlEditorDialogLayout<Footer: View>: View {
     }
 
     private var editor: some View {
-        DdlEditorPane(model: model, pluginWorkID: pluginWorkID, text: $text, disabled: disabled, insertion: $insertion,
+        DdlEditorPane(model: model, placement: placement, work: work, imported: imported, finished: { dismiss() }, pluginWorkID: pluginWorkID, text: $text, disabled: disabled, insertion: $insertion,
             onRangeBlocked: onRangeBlocked, onRangePreview: { preview = $0 }, keyboardEditing: $keyboardEditing)
     }
 
@@ -102,7 +105,9 @@ struct DdlEditorDialogLayout<Footer: View>: View {
             ArtworkThumbnail(work: work, thumbnails: model.thumbnails)
                 .frame(width: imageWidth, height: imageHeight)
                 .overlay {
-                    if let preview, preview.bounds.count == 4 {
+                    if placement.visible {
+                        PlacementOverlay(draft: placement, paper: CGRect(x: 0, y: 0, width: imageWidth, height: imageHeight), text: $text)
+                    } else if let preview, preview.bounds.count == 4 {
                         let bounds = preview.bounds
                         Rectangle().stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: preview.invalid ? [2, 3] : [6, 4]))
                             .frame(width: imageWidth * (bounds[2] - bounds[0]), height: imageHeight * (bounds[3] - bounds[1]))
@@ -111,6 +116,14 @@ struct DdlEditorDialogLayout<Footer: View>: View {
                     }
                 }
                 .accessibilityLabel(model.display.webCopy("ddlEditorArtwork", "編集する作品"))
+        } else if placement.visible {
+            let canvas = model.canvases.first { $0.id == model.canvasID }
+            let ratio = CGFloat(canvas?.widthRatio ?? 1) / max(1, CGFloat(canvas?.heightRatio ?? 1))
+            let size = min(width, height * ratio)
+            Color.white.frame(width: size, height: size / ratio)
+                .overlay {
+                    PlacementOverlay(draft: placement, paper: CGRect(x: 0, y: 0, width: size, height: size / ratio), text: $text)
+                }
         } else {
             Text(model.display.webCopy("ddlEditorNoArtwork", "描画後に作品が表示されます"))
         }

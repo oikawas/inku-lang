@@ -34,7 +34,9 @@ enum SaijikiV5Migration {
               let result = response["result"] as? Object, let rows = result["kinds"] as? [Object] else {
             throw PersistenceError.invalidRecord("saijiki_migration_derivations")
         }
-        return rows.first { $0["kind"] as? String == kind }?["reads_description"] as? Bool == false
+        let reads = rows.first { $0["kind"] as? String == kind }?["reads_description"]
+        // Editing the instructions locks the description. Its one-time budget follows the child.
+        return reads as? Bool == false || reads as? String == "locks"
     }
 
     static func run(_ db: Database) throws -> [String: Int] {

@@ -179,7 +179,10 @@ public final class AppModel {
     public var sketchText = ""
     public private(set) var works: [SavedWork] = []
     public private(set) var restorationRevision: UInt64 = 0
-    public private(set) var selectedWorkID: String?
+    let placementBox = PlacementDraft()
+    public private(set) var selectedWorkID: String? {
+        didSet { if oldValue != selectedWorkID { placementBox.reset() } }
+    }
     public private(set) var selectedWork: SavedWork?
     public private(set) var previewWork: SavedWork?
     public private(set) var currentSVG = ""
@@ -343,7 +346,9 @@ public final class AppModel {
     /// Changes whenever the record `completionRangeStates` reads may have changed, so views ask again.
     public private(set) var completionRecordKey = ""
     private func refreshCompletionRecordKey() {
-        let key = [currentView?.executionID ?? "", String(currentView?.completionRangesJSON?.hashValue ?? 0),
+        let placement = currentView?.placementRecordJSON ?? selectedContext?.placementRecord
+        let key = [String(placement?.hashValue ?? 0), String(selectedContext?.migrationPlacement?.hashValue ?? 0),
+                   String(currentView?.placementContextJSON?.hashValue ?? 0), currentView?.executionID ?? "", String(currentView?.completionRangesJSON?.hashValue ?? 0),
                    selectedWorkID ?? "", String(selectedContext?.completionRanges?.hashValue ?? 0)].joined(separator: "|")
         if key != completionRecordKey { completionRecordKey = key }
     }
@@ -1292,6 +1297,35 @@ public final class AppModel {
         }
     }
 
+    func placementQuery(source: String, workID: String?, draft: Data?, saved: SavedAuthoringContext? = nil,
+                        imported: DDLPackageImport? = nil) throws -> PlacementQuery {
+        _ = completionRecordKey
+        func json(_ data: Data?) throws -> ExactJSON? { try data.map { try ExactJSON(data: $0) } }
+        if let workID {
+            if let view = currentView, view.savedWorkID == workID {
+                var context = try json(view.placementContextJSON) ?? .object([:])
+                if let marker = try json(saved?.migrationPlacement ?? (selectedWorkID == workID ? selectedContext?.migrationPlacement : nil)) {
+                    context["migration_placement"] = marker
+                }
+                return try PlacementQuery(source: source, config: json(view.configurationJSON),
+                    record: json(draft ?? view.placementRecordJSON), completion: json(view.completionRangesJSON), context: context)
+            }
+            guard let saved = saved ?? (selectedWorkID == workID ? selectedContext : nil) else {
+                throw HostError("saved_authoring_context_unavailable")
+            }
+            var context = try json(saved.lawsRecords) ?? .object([:])
+            context["description_ddl"] = try json(saved.descriptionDDL) ?? .null
+            context["migration_placement"] = try json(saved.migrationPlacement) ?? .null
+            return try PlacementQuery(source: source, config: json(saved.configuration),
+                record: json(draft ?? saved.placementRecord), completion: json(saved.completionRanges), context: context)
+        }
+        guard let bootstrap else { throw HostError("installation_unavailable") }
+        let request = try bootstrap.request(inputMode: "ddl", source: source, description: "",
+            language: imported?.language ?? instructionLanguage(for: source), catalogID: catalogID, canvasID: canvasID,
+            seed: seedText, wild: wild, settings: nextGenerationHostSettings, importedPlugins: imported?.plugins ?? [])
+        return try PlacementQuery(source: source, config: json(request.configuration), record: json(draft))
+    }
+
     /// Web `CompletionRangeStatesQuery`: the displayed work's own execution when it is current, else its saved record.
     public func completionRangeStates(source: String) -> [CompletionRangeState] {
         guard let work = displayedWork else { return [] }
@@ -1499,7 +1533,7 @@ public final class AppModel {
         return request
     }
 
-    public func drawNewDDL(_ source: String, imported: DDLPackageImport? = nil,
+    public func drawNewDDL(_ source: String, imported: DDLPackageImport? = nil, placementDraft: Data? = nil,
                            presentation: CanvasFitPresentation = .editor) async -> Bool {
         guard !isBusy, canvasFitQuestion == nil, let bootstrap,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
@@ -1511,6 +1545,8 @@ public final class AppModel {
                 language: imported?.language ?? instructionLanguage(for: source), catalogID: catalogID, canvasID: paperID,
                 seed: seedText, wild: wild, settings: nextGenerationHostSettings, parentWorkID: nil, derivationKind: "new",
                 importedPlugins: imported?.plugins ?? [], canvasFit: fit.manifestValue)
+            request.placementRecord = placementDraft
+            request.allowPlacement = true
             request = try await pinPersonalPlanRequests([request])[0]
             return await runAutomation(request: request, singleInputMode: "ddl") != nil
         } catch { report(error); return false }
@@ -1518,7 +1554,7 @@ public final class AppModel {
 
     public func drawEditedDDL(work: SavedWork, source: String,
                               paperID: String? = nil, presentation: CanvasFitPresentation = .workspace,
-                              forceEdit: Bool = false) async -> Bool {
+                              forceEdit: Bool = false, placementDraft: Data? = nil, reposition: [Int]? = nil) async -> Bool {
         guard !isBusy, canvasFitQuestion == nil, !work.trashed,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         do {
@@ -1526,7 +1562,7 @@ public final class AppModel {
             let saved = try await savedConfiguration(workID: work.id)
             let options = try ExactJSON(data: saved.renderOptions)
             let target = paperID ?? options["canvas_aspect_id"].string ?? work.renderCanvasAspectID ?? canvasID
-            let unchanged = !forceEdit && source == work.ddl
+            let unchanged = !forceEdit && placementDraft == nil && reposition == nil && source == work.ddl
                 && work.stage1Model == nextDrawingModelReference && work.stage2Model == nextDrawingModelReference
             let fit = await chooseCanvasFit(source: source, language: work.instructionLangResolved, recordedWork: unchanged ? work : nil,
                                              paperID: target, presentation: presentation)
@@ -1539,11 +1575,21 @@ public final class AppModel {
             var request = try bootstrap.request(inputMode: "ddl", source: source, description: work.effectiveSourceText,
                 language: work.instructionLangResolved ?? instructionLanguage(for: source), catalogID: catalog, canvasID: target,
                 seed: seed, wild: work.renderWild ?? false, settings: nextGenerationHostSettings, parentWorkID: work.id,
-                derivationKind: "ddl_edit", savedConfiguration: saved.configuration, canvasFit: fit.manifestValue,
+                derivationKind: reposition == nil ? "ddl_edit" : "placement_change", savedConfiguration: saved.configuration, canvasFit: fit.manifestValue,
                 parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
                 parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
             request.completionRanges = saved.completionRanges
             request.lawsRecords = saved.lawsRecords
+            request.placementRecord = placementDraft ?? saved.placementRecord
+            request.allowPlacement = true
+            if let reposition {
+                request.reposition = reposition
+                request.derivationMetadata = ExactJSON.object([
+                    "indices": .array(reposition.map { .number(String($0)) }),
+                    "model_before": work.stage1Model.map(ExactJSON.string) ?? .null,
+                    "model_after": request.models.stage1Model.isEmpty ? .null : .string(request.models.stage1Model)
+                ]).data
+            }
             request.inheritedImageDDL = saved.imageDDL
             request.imageProvenance = saved.imageProvenance
             request = try await pinPersonalPlanRequests([request])[0]
@@ -1630,7 +1676,8 @@ public final class AppModel {
             let configuration = try ExactJSON(data: request.configuration)
             // Server compose: the numeric ranges are chosen again with this option's exact configuration.
             let recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode,
-                                                     seed: String(seed), lawsRecords: saved.lawsRecords, migrationPlacement: migrationPlacement)
+                                                     seed: String(seed), lawsRecords: saved.lawsRecords, migrationPlacement: migrationPlacement,
+                                                     placementRecord: saved.placementRecord)
             let chosen = try recomposition.sourceForDrawing(display: display)
             let metadata = try SavedVariants.refinementMetadata(["kind": .string("layout_change"),
                 "composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
@@ -1639,6 +1686,8 @@ public final class AppModel {
             request.authoring = .directDDL(chosen ?? ddl); request.models = models; request.saveHistory = false
             request.retainedDocument = retains ? document : nil; request.retainedAuthority = retains ? saved.authorityJSON : nil
             request.derivationMetadata = metadata
+            request.placementRecord = recomposition.placementRecord ?? saved.placementRecord
+            request.allowPlacement = false
             requests.append(request)
             recompositions.append(recomposition)
             // A redraw of the saved DDL keeps the parent's completion range and laws records (Server fork).
@@ -1778,7 +1827,9 @@ public final class AppModel {
             } else if let ddl = work.ddl {
                 let result = Recomposition.choose(configuration: nextConfig, source: ddl, mode: .principled, seed: fresh,
                                                   lawsRecords: saved.lawsRecords,
-                                                  migrationPlacement: try await database?.migrationPlacement(workID: work.id))
+                                                  migrationPlacement: try await database?.migrationPlacement(workID: work.id),
+                                                  placementRecord: saved.placementRecord)
+                request.placementRecord = result.placementRecord
                 recomposed = try result.sourceForDrawing(display: display)
             }
             if let chosen = recomposed { request.authoring = .directDDL(chosen) }
@@ -1812,6 +1863,8 @@ public final class AppModel {
         }
         if !reading {
             guard let document = saved.document else { throw HostError("saved_document_unavailable") }
+            request.allowPlacement = false
+            request.placementRecord = request.placementRecord ?? saved.placementRecord
             if recomposed == nil { request.retainedDocument = document; request.retainedAuthority = saved.authorityJSON }
             request.completionRanges = saved.completionRanges
             request.lawsRecords = saved.lawsRecords
@@ -3179,6 +3232,8 @@ public final class AppModel {
         if let failure = error as? HostError {
             let reason: String?
             switch failure.code {
+            case "invalid_placement_request", "invalid_placement_response", "invalid_placement_index", "migration_placement_unavailable":
+                reason = display.webCopy("placementFailed", "置きを更新できませんでした。")
             case "model_not_offered", "drawing_model_not_available":
                 reason = display.webCopy("drawingModelUnavailable", "選択した描画モデルは利用できません。使えるモデルを選んでください。")
             case "api_key_missing":

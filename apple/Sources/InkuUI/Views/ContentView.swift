@@ -822,14 +822,16 @@ public struct ContentView: View {
             Task {
                 let previous = model.patchReview, previousIssues = model.completionIssues
                 let previousExecution = model.completionNoticeExecutionID
-                let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID)
+                let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID,
+                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil)
                 if !saved && model.shouldReturnToCreation(afterSaving: false, previousReview: previous,
                                                          previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
                     showCompletionInCreation()
                 }
             }
         // The editor opens on the box's draft; its discard returns to the work's saved instructions.
-        case "ddl": dialog = .ddl(DdlEditingSession(work: work, draft: model.ddlBoxText(for: work)))
+        case "ddl": dialog = .ddl(DdlEditingSession(work: work, draft: model.ddlBoxText(for: work),
+            placementRecord: model.placementBox.owner == work.id ? model.placementBox.record : nil))
         case "color": dialog = .comparison(ComparisonSession(work: work, kind: .catalog))
         case "color-arrangement": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .colorArrangement))
         case "ground": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .ground))

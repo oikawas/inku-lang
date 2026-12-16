@@ -101,6 +101,7 @@ func inkuEditorPaintRange(oldMarks: [InkuEditorMark], newMarks: [InkuEditorMark]
 
 enum InkuEditorMarksKey: Equatable {
     case description, none
+    case placement(Int, Int, Bool, [CompletionRangeState], String, String?, NSRange?)
     case ddl(DdlHighlighter, [CompletionRangeState], String)
     case ddlRevision(Int, Int, Bool, [CompletionRangeState], String)
     case ddlComposition(Int, Int, Bool, [CompletionRangeState], String, String?)
@@ -123,6 +124,7 @@ struct RangeEditorStatus: Equatable {
     var preview: CompositionRanges.Preview?
     var invalid = false
     var composing = false
+    var placementIndex: Int?
 }
 
 /// A word to put at the caret (Web DdlEditor `insertWord`), replacing the selection.
@@ -192,6 +194,7 @@ struct InkuTextEditor: View {
     var reveal: Binding<InkuEditorReveal?>? = nil
     /// Web `numericRangeEditing`: the core's range table folds matching numeric places; nil leaves the text open.
     var rangeTable: [CompositionRanges.Entry]? = nil
+    var placementDraft: PlacementDraft? = nil
     var onRangeStatus: ((RangeEditorStatus) -> Void)? = nil
     /// Web `ddlCompletions`: saijiki words and macro names offered while typing; nil offers nothing.
     var completions: DdlCompletions? = nil
@@ -208,7 +211,7 @@ struct InkuTextEditor: View {
                                accessibilityLabel: accessibilityLabel,
                                textScale: display.preferences.textScale, colorScheme: colorScheme,
                                style: style, marks: marks, marksKey: marksKey, covered: covered, insertion: insertion, reveal: reveal,
-                               rangeTable: rangeTable, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
+                               rangeTable: rangeTable, placementDraft: placementDraft, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
                                growsToFit: growsToFit, onComposingChanged: onComposingChanged)
             .clipped()
     }

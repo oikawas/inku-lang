@@ -158,6 +158,7 @@ public struct ProviderObservationView: View {
 
     private func title(_ stage: ProviderObservationStage) -> String {
         switch stage {
+        case .placement: "置き手"
         case .stage1: "解釈"; case .sketch: "写生"; case .catalog: "色カタログ"; case .title: "題名"; case .composition: "構図の読み"; case .laws: "法則の段"; case .colors: "配色の段"; case .stage2: "指示書の補完"; case .image: "画像"; case .read_and_draw: "言葉で描く"
         }
     }

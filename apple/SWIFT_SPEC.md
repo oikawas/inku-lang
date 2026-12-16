@@ -1,10 +1,18 @@
+## Placement in the instructions and Another composition
+
+The editor folds quoted phrases using the source spans returned by the shared core. It underlines the words with dots and omits Saijiki highlighting within them. Moving a mark in Show placements, rebinding a phrase or refitting it to the law updates the draft instructions and placement record together. Marks stay out of the saved work. Editing the words of an unquoted range retains the existing completion and approval flow.
+
+New and edited instructions show “Uses an LLM” and a count when edited or unplaced phrases need placement. Editing only numbers, redrawing with different settings and preparing composition options never call the placer. Reposition asks the drawing model to place one phrase or all phrases in a saved work. Only a usable result creates a Reposition child recording the selection and both model references.
+
+Another composition passes the parent’s record and saves each chosen option with its own instructions and returned record. If choosing again fails for a work with positions set by composition, the app shows the reason and stops drawing.
+
 ## Saijiki v5 and database v20
 
 macOS, iOS and iPadOS use Saijiki v5 (82 words). Previews, highlighting, category labels and icons follow the current vocabulary. Mirroring is the only relation under “How it's placed”.
 
 After verifying a backup, database v20 migrates saved instructions, definitions, locks and refinement contexts through the shared core. Text without a context in an old database is treated as v4. The database records the class, reason and target UTF-8 byte offsets. Retained and skipped text also counts as processed. Failure rolls back the entire migration including its completion marker. Drafts, saved SVG, Score, seeds and execution logs stay unchanged. Older apps cannot open a v20 database.
 
-Work packs carry the words, consumption state and seed-only redraw flag in the history record's `migration_placement`. Children that do not reread the description inherit it. When migration introduces placement phrases, `legacy_redraw` lets Another composition redraw the work with a new seed. The device does not call the placer or consume the record.
+Work packs carry the words, consumption state and seed-only redraw flag in the history record's `migration_placement`. Children that do not reread the description inherit it. When migration introduces placement phrases, `legacy_redraw` lets Another composition redraw the work with a new seed. The app automatically sends empty phrases introduced by migration only once. The transaction that records the start of the request marks the parent’s allowance as used. Children inherit that state.
 
 ## Developer mode
 

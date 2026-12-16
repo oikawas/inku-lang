@@ -5,7 +5,7 @@ import InkuHost
 public struct ProviderProgressSnapshot: Sendable, Equatable {
     public enum Outcome: Sendable, Equatable { case running, succeeded, failed, cancelled, awaitingReview }
     public enum Stage: Sendable, Equatable {
-        case sketch, catalog, interpretation, composition, laws, colors, completion, imageCatalog, imageWriting, imageReview, descriptionReading, descriptionComposition, descriptionWriting, descriptionReview
+        case sketch, catalog, interpretation, composition, laws, colors, placement, completion, imageCatalog, imageWriting, imageReview, descriptionReading, descriptionComposition, descriptionWriting, descriptionReview
         init?(action: String) {
             switch action {
             case "read_description": self = .descriptionReading
@@ -17,6 +17,7 @@ public struct ProviderProgressSnapshot: Sendable, Equatable {
             case "generate_normalized_ddl": self = .interpretation
             case "read_composition": self = .composition
             case "choose_laws": self = .laws
+            case "place_words": self = .placement
             case "choose_colors": self = .colors
             case "complete_visible_ddl_holes": self = .completion
             case "select_image_catalog": self = .imageCatalog
@@ -36,6 +37,7 @@ public struct ProviderProgressSnapshot: Sendable, Equatable {
             case .interpretation: "解釈"
             case .composition: "構図の読み"
             case .laws: "法則の選択"
+            case .placement: "置き手"
             case .colors: "配色の選択"
             case .completion: "指示書の補完"
             case .imageCatalog: "画像から色カタログを選んでいます…"
@@ -96,7 +98,7 @@ public struct ProviderProgressSnapshot: Sendable, Equatable {
         let reference: String?
         switch stage {
         case .some(.completion): reference = models?.stage2Model
-        case .some(.sketch), .some(.catalog), .some(.interpretation), .some(.composition), .some(.laws), .some(.colors), .some(.imageCatalog), .some(.imageWriting), .some(.imageReview), .some(.descriptionReading), .some(.descriptionComposition), .some(.descriptionWriting), .some(.descriptionReview):
+        case .some(.placement), .some(.sketch), .some(.catalog), .some(.interpretation), .some(.composition), .some(.laws), .some(.colors), .some(.imageCatalog), .some(.imageWriting), .some(.imageReview), .some(.descriptionReading), .some(.descriptionComposition), .some(.descriptionWriting), .some(.descriptionReview):
             reference = models?.stage1Model
         case .none: reference = nil
         }

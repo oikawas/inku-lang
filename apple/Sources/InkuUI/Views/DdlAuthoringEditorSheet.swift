@@ -16,7 +16,8 @@ struct DdlAuthoringEditorSheet: View {
     var body: some View {
         DdlEditorDialogLayout(model: model, title: model.display.localized("指示書エディタ"),
             subtitle: model.display.webCopy("ddlEditDialogSubtitle", "描画すると、選択した作品の子として系譜へ保存します。"),
-            work: session.work ?? model.displayedWork, pluginWorkID: session.work?.id, text: $session.draft, insertion: $insertion,
+            work: session.work ?? model.displayedWork, pluginWorkID: session.work?.id ?? model.displayedWork?.id,
+            placement: session.placement, text: $session.draft, insertion: $insertion,
             disabled: model.isBusy, onClose: { session.cancel(); dismiss() }, onRangeBlocked: { rangeBlocked = $0 }) {
             DdlDialogFooter {
                 EmptyView()
@@ -35,11 +36,12 @@ struct DdlAuthoringEditorSheet: View {
                             if let target = session.discardTarget {
                                 // DdlEditorDialog: back to saved instructions as one undoable step; the box keeps its draft.
                                 Button(model.display.localized("編集を破棄")) { confirmingDiscard = true }
-                                    .disabled(session.draft == target)
+                                    .disabled(session.draft == target && session.placement.record == nil)
                                     .confirmationDialog(model.display.localized("この作品を描いたときの指示書に戻します。編集した内容は失われます。"),
                                                         isPresented: $confirmingDiscard, titleVisibility: .visible) {
                                         Button(model.display.localized("破棄する"), role: .destructive) {
-                                            guard !model.isBusy, session.draft != target else { return }
+                                            guard !model.isBusy else { return }
+                                            session.placement.reset()
                                             insertion = InkuEditorInsertion(text: target, replacesAll: true)
                                         }
                                         Button(model.display.localized("キャンセル"), role: .cancel) {}
@@ -86,6 +88,7 @@ struct NewDdlAuthoringSheet: View {
     var onPendingReview: () -> Void
     @Environment(DDLImportController.self) private var importer
     @Environment(\.dismiss) private var dismiss
+    @State private var placement = PlacementDraft()
     @State private var draft = ""
     @State private var importedDocument: DDLPackageImport?
     @State private var showImport = false
@@ -105,7 +108,7 @@ struct NewDdlAuthoringSheet: View {
     var body: some View {
         DdlEditorDialogLayout(model: model, title: model.display.webCopy("ddlNewDialogTitle", "指示書から新規作成"),
             subtitle: model.display.webCopy("ddlNewDialogSubtitle", "指示書を直接書いて、独立した作品として描画します。"),
-            work: nil, text: $draft, insertion: $insertion, disabled: model.isBusy || importing,
+            work: nil, placement: placement, imported: importedDocument, text: $draft, insertion: $insertion, disabled: model.isBusy || importing,
             onClose: { dismiss() }, onRangeBlocked: { rangeBlocked = $0 }) {
             DdlDialogFooter {
                 HStack(spacing: 18) {
@@ -139,7 +142,7 @@ struct NewDdlAuthoringSheet: View {
                                     let previous = model.patchReview
                                     let previousIssues = model.completionIssues
                                     let previousExecution = model.completionNoticeExecutionID
-                                    let saved = await model.drawNewDDL(draft, imported: importedDocument)
+                                    let saved = await model.drawNewDDL(draft, imported: importedDocument, placementDraft: placement.record)
                                     if model.shouldReturnToCreation(afterSaving: saved, previousReview: previous, previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
                                         if !saved { onPendingReview() }
                                         dismiss()
@@ -177,6 +180,7 @@ struct NewDdlAuthoringSheet: View {
                 let worker = Task.detached(priority: .userInitiated) { try InkuSecurityScope.download(url); return try DDLPackageImport.read(url: url) }
                 let document = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
                 try Task.checkCancellation()
+                placement.reset()
                 importedDocument = document
                 draft = document.source
             } catch is CancellationError { }

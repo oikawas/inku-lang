@@ -404,6 +404,14 @@ public enum InkuCore {
 
     /// `inku.completion-range-states.v1` for `{config, source, completion_ranges}`: each range a completion wrote,
     /// as completed, numbers changed or words changed, with UTF-16 positions in the source.
+    public static func placementStates(_ input: Data) -> Data {
+        InkuCoreBindings.placementStates(inputBytes: input)
+    }
+
+    public static func placementRewrite(_ input: Data) -> Data {
+        InkuCoreBindings.placementRewrite(inputBytes: input)
+    }
+
     public static func completionRangeStates(_ input: Data) -> Data {
         InkuCoreBindings.completionRangeStates(inputBytes: input)
     }

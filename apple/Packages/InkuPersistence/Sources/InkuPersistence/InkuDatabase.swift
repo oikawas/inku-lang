@@ -1170,10 +1170,18 @@ public actor InkuDatabase {
 
     /// nil expects absence and creates revision 0. Existing revisions advance by one.
     public func compareAndSwapExecution(
-        id: String, expectedRevision: Int64?, snapshot: Data
+        id: String, expectedRevision: Int64?, snapshot: Data, consumingMigrationOf parent: String? = nil
     ) throws -> ExecutionSnapshot {
         try queue.write { db in
-            try Self.compareAndSwap(id: id, expectedRevision: expectedRevision, snapshot: snapshot, in: db)
+            // The request-saved observation and the one-shot right to send must commit together.
+            if let parent {
+                try db.execute(sql: """
+                    UPDATE saijiki_migration SET placement=json_set(placement,'$.consumed',json('true'))
+                    WHERE work_id=? AND json_type(placement,'$.consumed')='false'
+                    """, arguments: [parent])
+                guard db.changesCount == 1 else { throw PersistenceError.invalidRecord("migration_placement_unavailable") }
+            }
+            return try Self.compareAndSwap(id: id, expectedRevision: expectedRevision, snapshot: snapshot, in: db)
         }
     }
 

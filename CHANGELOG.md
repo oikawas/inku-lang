@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Mac and iOS, you can inspect and move quoted phrases on the canvas. “Uses an LLM” shows how many phrases need placement when you draw. Another composition uses the saved placement record, so you can choose again from an adopted option.
+
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.
 
 - On macOS, iOS and iPadOS, saved instructions and their records migrate to Saijiki v5. Saved images, Scores, seeds and drafts stay unchanged. Work packs carry the placement words introduced during migration and their one-time placement state.

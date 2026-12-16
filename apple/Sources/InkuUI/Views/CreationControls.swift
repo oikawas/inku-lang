@@ -625,11 +625,12 @@ struct CreationDisplayedProcess: View {
                         // DdlViewer `requestDiscardEdits`: back to the work's saved instructions, as one undoable step.
                         Button { confirmingDiscard = true } label: { InkuIconLabel(icon: .btnDiscard, title: model.display.localized("編集を破棄")) }
                             .buttonStyle(InkuGhostButtonStyle())
-                            .disabled(!boxEditable || boxText == ddl)
+                            .disabled(!boxEditable || (boxText == ddl && model.placementBox.record == nil))
                             .confirmationDialog(model.display.localized("この作品を描いたときの指示書に戻します。編集した内容は失われます。"),
                                                 isPresented: $confirmingDiscard, titleVisibility: .visible) {
                                 Button(model.display.localized("破棄する"), role: .destructive) {
-                                    guard boxEditable, boxText != ddl else { return }
+                                    guard boxEditable else { return }
+                                    model.placementBox.reset()
                                     model.ddlBoxInsertion = InkuEditorInsertion(text: ddl, replacesAll: true)
                                 }
                                 Button(model.display.localized("キャンセル"), role: .cancel) {}

@@ -16,9 +16,10 @@ import InkuUI
     let app = AppModel(databaseURL: databaseURL, transport: transport)
     await app.initialize()
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
+    try await app.selectSharedDrawingModel("check:m")
 
     // core focused_flow A3 (T5): the completion writes a range after the place words; the author approves it.
-    _ = await app.drawNewDDL("scatter ten small orange circles randomly at the bottom right.")
+    _ = await app.drawNewDDL("scatter 10 orange circles diameter 0.12 randomly at the bottom right.")
     guard !app.patchProposalJSON.isEmpty else {
         throw CheckFailure.message("The completion proposal did not wait for approval: \(app.authoringPhase) \(app.errorText ?? app.status)")
     }
@@ -28,7 +29,7 @@ import InkuUI
     }
     // Failure: the saved work lost the record, so a later draw from it forgets which ranges the completion wrote.
     let context = try await app.savedConfiguration(workID: saved.id)
-    guard let record = context.completionRanges.flatMap({ try? ExactJSON(data: $0) }),
+    guard context.placementRecord != nil, let record = context.completionRanges.flatMap({ try? ExactJSON(data: $0) }),
           record["schema"].string == "inku.completion-ranges.v1", record["ranges"].array?.count == 1 else {
         throw CheckFailure.message("The saved work kept no completion range record")
     }
@@ -45,6 +46,7 @@ import InkuUI
     let reopened = AppModel(databaseURL: databaseURL, transport: transport)
     await reopened.initialize()
     try await reopened.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
+    try await reopened.selectSharedDrawingModel("check:m")
     // `works` holds the lightweight recent-metadata projection; opening an editor needs the complete saved work.
     guard reopened.works.contains(where: { $0.id == saved.id }),
           let again = try await InkuDatabase(url: databaseURL).work(id: saved.id) else {

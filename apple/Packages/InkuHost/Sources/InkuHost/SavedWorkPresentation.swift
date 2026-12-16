@@ -51,6 +51,7 @@ enum SavedPresentation {
         let actions = ["select_description_catalog", "select_description_catalog", "read_description", "compose_description",
                        "write_description_ddl", "review_description_ddl", "select_image_catalog", "write_image_ddl",
                        "review_image_ddl", "generate_sketch", "generate_title", "generate_normalized_ddl",
+                       "place_words",
                        "read_composition", "choose_laws", "choose_colors", "complete_visible_ddl_holes"]
         return actions.enumerated().compactMap { index, action in
             let promptID = index == 0 ? "inku.description-color-reading-prompt.v1" : nil

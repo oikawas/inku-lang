@@ -64,7 +64,7 @@ struct DdlBoxEditor: View {
             InkuTextEditor(text: Binding(get: { model.ddlBoxText(for: work) }, set: { model.setDdlBoxText($0, for: work) }),
                            isEditable: editable, accessibilityLabel: model.display.webCopy("ddlEditorInstructions", "指示書"),
                            style: .ddlCompact,
-                           marks: { [highlighter, completionStates, completionSource, activeLines] source in
+                           marks: { [highlighter, completionStates, completionSource, activeLines, highlight = model.placementBox.highlight] source in
                                let lineIndex = BatchEditorLineIndex(source)
                                let length = (source as NSString).length
                                let marks = activeLines.compactMap { line -> InkuEditorMark? in
@@ -73,18 +73,23 @@ struct DdlBoxEditor: View {
                                    let end = line + 1 < lineIndex.starts.count ? lineIndex.starts[line + 1] : length
                                    return InkuEditorMark(range: NSRange(location: start, length: max(0, end - start)), style: .compositionThing)
                                }
-                               return highlighter.marks(source) + (source == completionSource ? CompletionRangeStyle.marks(completionStates) : []) + marks
+                               let active = highlight.flatMap { NSMaxRange($0) <= source.utf16.count ? InkuEditorMark(range: $0, style: .compositionThing) : nil }
+                               return (active.map { [$0] } ?? []) + highlighter.marks(source) + (source == completionSource ? CompletionRangeStyle.marks(completionStates) : []) + marks
                            },
-                           marksKey: .ddlComposition(model.saijikiRevision, pluginCallsRevision, pluginSource == text, completionStates, completionSource, model.activeCompositionThing),
+                           marksKey: .placement(model.saijikiRevision, pluginCallsRevision, pluginSource == text, completionStates, completionSource, model.activeCompositionThing, model.placementBox.highlight),
                            insertion: Binding(get: { model.ddlBoxInsertion }, set: { model.ddlBoxInsertion = $0 }),
-                           reveal: Binding(get: { model.revealCompositionLine }, set: { model.revealCompositionLine = $0 }),
-                           rangeTable: CompositionRanges.table,
+                           reveal: Binding(get: { model.placementBox.visible ? model.placementBox.reveal : model.revealCompositionLine }, set: { model.revealCompositionLine = $0 }),
+                           rangeTable: CompositionRanges.table, placementDraft: model.placementBox,
                            onRangeStatus: { status in
                                rangeStatus = status
+                               if let index = status.placementIndex { model.placementBox.selected = index }
                                model.rangePreview = status.preview
                            },
                            completions: model.ddlCompletions, onCharacterHover: { index, line in
                                hover.index = index
+                               if let index, let row = model.placementBox.states?.rows.first(where: { NSLocationInRange(index, $0.span) }) {
+                                   model.placementBox.selected = row.id
+                               }
                                guard model.compositionBoxWorkID == work.id, text == model.compositionBoxSource, let line else {
                                    if model.activeCompositionThing != nil { model.activeCompositionThing = nil }
                                    return
@@ -98,6 +103,11 @@ struct DdlBoxEditor: View {
                     DdlHoverPreview(hover: hover, enabled: !tooltipsCovered && model.display.preferences.showTooltips && pluginSource == text,
                                     calls: pluginCalls, model: model, text: text)
                 }
+            if work.id == model.selectedWorkID {
+                PlacementControls(model: model, work: work, draft: model.placementBox,
+                    text: Binding(get: { text }, set: { model.setDdlBoxText($0, for: work) }),
+                    blocked: !editable || invalidSource || rangeStatus.composing)
+            }
             if completionSource == text { CompletionRangeSummary(display: model.display, states: completionStates) }
             if invalidSource {
                 Text(model.display.localized("横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です"))

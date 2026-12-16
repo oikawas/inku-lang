@@ -1,5 +1,6 @@
 import SwiftUI
 import InkuHost
+import InkuPersistence
 
 /// Web `DdlEditor.svelte`: the language the DDL is read in, the quick-guide switch and 「N 行・N 文字」 above a
 /// numbered, highlighted editor, then the names this installation does not hold and the guide.
@@ -7,6 +8,10 @@ import InkuHost
 @MainActor
 struct DdlEditorPane: View {
     @Bindable var model: AppModel
+    let placement: PlacementDraft
+    let work: SavedWork?
+    let imported: DDLPackageImport?
+    let finished: () -> Void
     let pluginWorkID: String?
     @Binding var text: String
     var disabled = false
@@ -34,9 +39,14 @@ struct DdlEditorPane: View {
     private var invalidSource: Bool { rangeStatus.invalid || CompositionRanges.scan(text).contains { $0.bounds == nil } }
     private var highlighter: DdlHighlighter { model.ddlHighlighter.withCalls(pluginSource == text ? pluginCalls : []) }
 
-    init(model: AppModel, pluginWorkID: String? = nil, text: Binding<String>, disabled: Bool = false, insertion: Binding<InkuEditorInsertion?>,
+    init(model: AppModel, placement: PlacementDraft, work: SavedWork?, imported: DDLPackageImport?,
+         finished: @escaping () -> Void, pluginWorkID: String? = nil, text: Binding<String>, disabled: Bool = false, insertion: Binding<InkuEditorInsertion?>,
          onRangeBlocked: ((Bool) -> Void)? = nil, onRangePreview: ((CompositionRanges.Preview?) -> Void)? = nil,
          keyboardEditing: Binding<Bool> = .constant(false)) {
+        self.placement = placement
+        self.work = work
+        self.imported = imported
+        self.finished = finished
         self.onRangeBlocked = onRangeBlocked
         _keyboardEditing = keyboardEditing
         self.onRangePreview = onRangePreview
@@ -88,6 +98,8 @@ struct DdlEditorPane: View {
                                viewportHeight: CGFloat = 0) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             editor.frame(minHeight: minimumEditorHeight, maxHeight: fillsHeight ? .infinity : nil)
+            PlacementControls(model: model, work: work, draft: placement, text: $text,
+                blocked: disabled || invalidSource || rangeStatus.composing, imported: imported, finished: finished)
             if completionSource == text { CompletionRangeSummary(display: display, states: completionStates) }
             if invalidSource {
                 Text(display.localized("横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です"))
@@ -141,16 +153,22 @@ struct DdlEditorPane: View {
     private var editor: some View {
         ZStack(alignment: .topLeading) {
             InkuTextEditor(text: $text, isEditable: !disabled, accessibilityLabel: display.webCopy("ddlEditorInstructions", "指示書"),
-                           style: .ddl, marks: { [highlighter, completionStates, completionSource] source in
+                           style: .ddl, marks: { [highlighter, completionStates, completionSource, highlight = placement.highlight] source in
                                // Tags describe the text they were read for and vanish once it changes (Web).
-                               highlighter.marks(source) + (source == completionSource ? CompletionRangeStyle.marks(completionStates) : [])
-                           }, marksKey: .ddlRevision(model.saijikiRevision, pluginCallsRevision, pluginSource == text, completionStates, completionSource), insertion: $insertion,
-                           rangeTable: CompositionRanges.table,
+                               let active = highlight.flatMap { NSMaxRange($0) <= source.utf16.count ? InkuEditorMark(range: $0, style: .compositionThing) : nil }
+                               return (active.map { [$0] } ?? []) + highlighter.marks(source) + (source == completionSource ? CompletionRangeStyle.marks(completionStates) : [])
+                           }, marksKey: .placement(model.saijikiRevision, pluginCallsRevision, pluginSource == text, completionStates, completionSource, nil, placement.highlight), insertion: $insertion,
+                           reveal: Binding(get: { placement.reveal }, set: { placement.reveal = $0 }),
+                           rangeTable: CompositionRanges.table, placementDraft: placement,
                            onRangeStatus: { status in
                                rangeStatus = status
+                               if let index = status.placementIndex { placement.selected = index }
                                onRangePreview?(status.preview)
                            },
-                           completions: model.ddlCompletions, onCharacterHover: { index, _ in hover.index = index })
+                           completions: model.ddlCompletions, onCharacterHover: { index, _ in hover.index = index
+                               if let index, let row = placement.states?.rows.first(where: { NSLocationInRange(index, $0.span) }) {
+                                   placement.selected = row.id
+                               } })
                 .environment(\.inkuEditorKeyboardEditing, { editing in
                     if keyboardEditing != editing { keyboardEditing = editing }
                 })
@@ -177,7 +195,7 @@ struct DdlEditorPane: View {
             let calls = await model.pluginCalls(source: source, workID: pluginWorkID)
             guard !Task.isCancelled, text == source else { return }
             pluginCalls = calls; pluginCallsRevision &+= 1; pluginSource = source
-            completionStates = model.completionRangeStates(source: source)
+            completionStates = pluginWorkID == nil ? [] : model.completionRangeStates(source: source)
             completionSource = source
         }
     }

@@ -44,6 +44,8 @@ struct ArtworkCanvas: View {
     var handoffPicture: CanvasPicture? = nil
     /// Web DdlRangePreview: the numeric range the instructions' caret or pointer is on, over the work.
     var rangePreview: CompositionRanges.Preview? = nil
+    var placement: PlacementDraft?
+    var placementText: Binding<String>?
     var compositionUnits: [ExactJSON] = []
     var activeCompositionThing: Binding<String?>? = nil
     var compositionQuotes: [String: String] = [:]
@@ -284,6 +286,11 @@ struct ArtworkCanvas: View {
                     detailLayer(size: size, box: box)
                     rangeFrame(size: size, box: box)
                     compositionFrame(size: size, box: box)
+                    if let pictureRect, let placement, let placementText, placement.visible {
+                        PlacementOverlay(draft: placement,
+                            paper: CanvasInteraction.zoomedPicture(pictureRect, area: size, scale: scale, offset: offset), text: placementText)
+                            .frame(width: size.width, height: size.height)
+                    }
                 } else if picture.loading || (picture.error == nil && style == .viewer && !svg.isEmpty) {
                     ProgressView(display.localized("作品を表示中"))
                 } else if let error = picture.error {

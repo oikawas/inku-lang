@@ -1657,6 +1657,10 @@ struct CreationView: View {
                           zoomControlsAtTop: rightPanelWidth < 740 * display.preferences.textScale,
                           aspectRatio: workspaceWork?.renderCanvasAspectRatio, viewport: $ui.canvasViewport,
                           rangePreview: usesBatchWork ? nil : model.rangePreview,
+                          placement: usesBatchWork || workspaceIsPreview ? nil : model.placementBox,
+                          placementText: workspaceWork.map { work in
+                              Binding(get: { model.ddlBoxText(for: work) }, set: { model.setDdlBoxText($0, for: work) })
+                          },
                           compositionUnits: model.compositionBoxWorkID == workspaceWork?.id && model.compositionBoxSource == (workspaceWork?.ddl ?? "") ? model.compositionUnits : [],
                           activeCompositionThing: $model.activeCompositionThing, compositionQuotes: model.compositionQuotes,
                           replacement: threeDimensionalReplacement)),

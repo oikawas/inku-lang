@@ -10,6 +10,7 @@ public protocol ChatGPTPlanEffectTransport: ProviderTransport {
 
 public final class PersonalPlanRoutingTransport: ObservedProviderTransport, ObservedChatGPTPlanEffectTransport, AuxiliaryTransport, Sendable {
     private let ordinary: any ProviderTransport
+    var observesOrdinary: Bool { ordinary is any ObservedProviderTransport || ordinary is any ParsedProviderTransport }
     public let runtime: ChatGPTPlanRuntime
     public init(ordinary: any ProviderTransport, runtime: ChatGPTPlanRuntime) { self.ordinary = ordinary; self.runtime = runtime }
 

@@ -28,6 +28,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     let insertion: Binding<InkuEditorInsertion?>?
     var reveal: Binding<InkuEditorReveal?>? = nil
     var rangeTable: [CompositionRanges.Entry]? = nil
+    var placementDraft: PlacementDraft? = nil
     var onRangeStatus: ((RangeEditorStatus) -> Void)? = nil
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?, Int?) -> Void)? = nil
@@ -302,7 +303,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             guard let settings, let table = settings.rangeTable, editor.markedTextRange == nil else { return }
             if editor.isEditable, !programmaticEdit,
                let follow = rangeState.followedName(text: editor.text, selection: editor.selectedRange,
-                                                    focused: editor.isFirstResponder, table: table) {
+                                                    focused: editor.isFirstResponder, table: table, move: settings.placementDraft?.followNumbers) {
                 // Web followNameOnLeaving: the name follows the numbers the author edited, once the caret leaves.
                 let selection = editor.selectedRange
                 replace(follow.range, with: follow.name, followsName: true)
@@ -507,7 +508,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 editor.refreshGutter()
             }
             applyMarks()
-            report(RangeEditorStatus(preview: next.preview, invalid: next.invalid, composing: false))
+            report(RangeEditorStatus(preview: next.preview, invalid: next.invalid, composing: false, placementIndex: next.selectedPlacement))
         }
 
         private func report(_ status: RangeEditorStatus) {

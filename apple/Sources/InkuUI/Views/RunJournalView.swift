@@ -71,6 +71,7 @@ struct RunJournalView: View {
         case "write_description_ddl": return display.webCopy(askedAgain ? "readDrawRevising" : "readDrawWriting", askedAgain ? "指示書を直しています…" : "指示書を書いています…")
         case "review_description_ddl": return display.webCopy(askedAgain ? "readDrawRevising" : "readDrawReviewing", askedAgain ? "指示書を直しています…" : "描いた画を見て直しています…")
         case "read_composition": return display.webCopy("stageReadingComposition", "構図の読み中…")
+        case "place_words": return display.webCopy("runStagePlacement", "置き手")
         case "choose_colors": return display.webCopy("stageChoosingColors", "配色の選択中…")
         case "choose_laws": return display.webCopy("stageChoosingLaws", "法則の選択中…")
         default: return stage(action, display: display) + "…"
@@ -89,7 +90,7 @@ struct RunJournalView: View {
         stageName(action, display: display) ?? action
     }
     static func stageName(_ action: String, display: DisplaySettings) -> String? {
-        let keys = ["select_description_catalog": "runStageCatalog", "read_description": "runStageReading", "compose_description": "runStageComposition", "write_description_ddl": "runStageWriting", "review_description_ddl": "runStageReview", "choose_colors": "runStageColors", "choose_laws": "runStageLaws", "generate_normalized_ddl": "runStageInterpret", "generate_sketch": "runStageSketch", "read_composition": "runStageCompositionReading", "complete_visible_ddl_holes": "runStageCompletion", "select_image_catalog": "runStageImageCatalog", "write_image_ddl": "runStageImageWriting", "review_image_ddl": "runStageImageReview"]
+        let keys = ["place_words": "runStagePlacement", "select_description_catalog": "runStageCatalog", "read_description": "runStageReading", "compose_description": "runStageComposition", "write_description_ddl": "runStageWriting", "review_description_ddl": "runStageReview", "choose_colors": "runStageColors", "choose_laws": "runStageLaws", "generate_normalized_ddl": "runStageInterpret", "generate_sketch": "runStageSketch", "read_composition": "runStageCompositionReading", "complete_visible_ddl_holes": "runStageCompletion", "select_image_catalog": "runStageImageCatalog", "write_image_ddl": "runStageImageWriting", "review_image_ddl": "runStageImageReview"]
         return keys[action].map { display.webCopy($0, action) }
     }
     private func finished(_ item: ExactJSON) -> String {

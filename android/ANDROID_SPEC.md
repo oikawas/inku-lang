@@ -2,7 +2,7 @@
 
 ## 2026-12-16 Placement in instructions
 
-Show placements also displays marks on the main artwork. In the refinement menu, select a phrase to bind it again or reposition it. Refit and reposition are also available for all applicable phrases. Reposition shows the target and model and asks for confirmation before sending. Work information shows the recorded system prompt and input sent to the placer.
+Show placements also displays marks on the main work. In the refinement menu, select a phrase to bind it again or reposition it. Refit and reposition are also available for all applicable phrases. Reposition shows the target and model and asks for confirmation before sending. Work information shows the recorded system prompt and input sent to the placer.
 
 Tap a quoted position to reveal its numbers. After typing numbers or dragging a mark on the paper, use Bind again to associate the words with the current numbers. Refit to the law runs locally. Marks and previous positions are display overlays. Copy and export preserve the original text including the numbers.
 

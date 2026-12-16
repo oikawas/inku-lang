@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Editing just the words of a recorded range, even without quotes in a saved work, now lets the drawing model update the bounds without a completion model proposal or approval. If other passages need completion, you approve them first. This increases the initial requests from one to two.
-- Web, Apple and Android drop the completion badge and range approval notice. On devices, “numbers edited” becomes “moved from the words”.
-- Apple and Android previously drew empty parentheses at the default position and kept the numbers of edited quoted phrases without a notice or a model call. Drawing now places these phrases after displaying an LLM notice and a count. Empty phrases created by the Saijiki v5 migration are sent automatically at most once per work.
-- Change layout now works on devices for works drawn from a form with a composition record. Web and Android keep dotted underlines, folding and frame previews. Older named ranges gain placement marks for dragging and repositioning.
-- Older devices may omit badges and lose placement records when a work is redrawn, saved and transferred back. Its instructions retain the numbers.
-
 - On iPhone, phrase badges wrap below the editor and placement marks and labels stay inside the small preview. On Mac and iOS, placing the caret at the end of folded coordinates reveals the numbers. When drawing a child from the instructions before image review requires placement, the button now shows a notice above it with “Uses an LLM”, the model name and the phrase count.
 - Android keeps untouched phrases folded and tagged while typing. Drawing during IME composition uses the current text. Use the refinement menu to bind a phrase again or refit it to a law.
 
@@ -1114,6 +1108,14 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.610 (2026-12-16 / Build 1702)
+
+- Editing just the words of a recorded range, even without quotes in a saved work, now lets the drawing model update the bounds without a completion model proposal or approval. If other passages need completion, you approve them first. This increases the initial requests from one to two.
+- Web, Apple and Android drop the completion badge and range approval notice. On devices, “numbers edited” becomes “moved from the words”.
+- Apple and Android previously drew empty parentheses at the default position and kept the numbers of edited quoted phrases without a notice or a model call. Drawing now places these phrases after displaying an LLM notice and a count. Empty phrases created by the Saijiki v5 migration are sent automatically at most once per work.
+- Change layout now works on devices for works drawn from a form with a composition record. Web and Android keep dotted underlines, folding and frame previews. Older named ranges gain placement marks for dragging and repositioning.
+- Older devices may omit badges and lose placement records when a work is redrawn, saved and transferred back. Its instructions retain the numbers.
 
 ## v2.15.609 (2026-12-15 / Build 1696)
 

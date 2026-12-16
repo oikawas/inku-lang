@@ -30,6 +30,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     var rangeTable: [CompositionRanges.Entry]? = nil
     var placementDraft: PlacementDraft? = nil
     var placementWorkID: String? = nil
+    var badges: [PlacementCaption] = []
     var onRangeStatus: ((RangeEditorStatus) -> Void)? = nil
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?, Int?) -> Void)? = nil
@@ -39,7 +40,8 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
     func makeUIView(context: Context) -> BatchIOSTextView {
         let storage = NSTextStorage()
-        let layout = NSLayoutManager()
+        let layout = PlacementTextLayout()
+        layout.delegate = layout
         layout.usesFontLeading = false
         let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
@@ -84,7 +86,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     static func dismantleUIView(_ view: BatchIOSTextView, coordinator: Coordinator) { coordinator.detach() }
 
     @MainActor
-    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate, InkuEditorCompositionParticipant {
+    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSTextStorageDelegate, InkuEditorCompositionParticipant {
         private var text: Binding<String>
         private(set) weak var editor: BatchIOSTextView?
         private var settings: BatchNativeInputEditor?
@@ -113,7 +115,6 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private var compositionNeedsFullPaint = false
         private var rangeState = RangeEditorState()
         private var textRevision = 0
-        private var hiddenRangeIndex = InkuHiddenRangeIndex([])
         private var rangeEdit: (range: NSRange, length: Int)?
         private var lastRangeStatus: RangeEditorStatus?
 
@@ -124,7 +125,6 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             InkuEditorComposition.attach(self)
             if editor.textStorage.delegate == nil { editor.textStorage.delegate = self }
             editor.delegate = self
-            editor.layoutManager.delegate = self
             editor.onCompositionEnded = { [weak self] in
                 DispatchQueue.main.async { [weak self] in self?.compositionEnded() }
             }
@@ -183,6 +183,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 fontSize = nil
             }
             if editor.markedTextRange != nil {
+                refreshBadges()
                 pendingExternalText = source == syncedText ? nil : source
                 return
             }
@@ -195,6 +196,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             }
             hasLoadedText = true
             applySettings()
+            refreshBadges()
             applyMarks()
             if let request = settings.reveal?.wrappedValue, request.id != lastRevealID {
                 lastRevealID = request.id
@@ -354,6 +356,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 syncedText = text.wrappedValue
             }
             applySettings()
+            refreshRanges()
             applyMarks()
         }
 
@@ -470,28 +473,24 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         // MARK: Numeric ranges (Web codemirror-ranges.ts)
 
-        /// Folded characters generate no glyphs: the text itself never changes.
-        func layoutManager(_ layoutManager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>,
-                           properties props: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes charIndexes: UnsafePointer<Int>,
-                           font aFont: UIFont, forGlyphRange glyphRange: NSRange) -> Int {
-            let hidden = rangeState.hidden
-            guard !hidden.isEmpty else { return 0 }
-            var changed = false
-            var properties = (0..<glyphRange.length).map { index -> NSLayoutManager.GlyphProperty in
-                if hiddenRangeIndex.contains(charIndexes[index]) { changed = true; return .null }
-                return props[index]
+        private func refreshBadges() {
+            guard let settings, settings.rangeTable != nil, let editor,
+                  let layout = editor.layoutManager as? PlacementTextLayout else { return }
+            let hide = editor.markedTextRange != nil || editor.selectedRange.length > 0
+            let current = !hide && !settings.badges.isEmpty &&
+                settings.placementDraft?.ready(editor.text ?? "", workID: settings.placementWorkID) == true
+            if layout.update(folds: editor.markedTextRange != nil ? [] : rangeState.hidden, badges: current ? settings.badges : [],
+                             size: settings.style.fontSize * CGFloat(settings.textScale)) {
+                editor.refreshGutter()
+                editor.setNeedsLayout()
             }
-            guard changed else { return 0 }
-            properties.withUnsafeMutableBufferPointer { buffer in
-                layoutManager.setGlyphs(glyphs, properties: buffer.baseAddress!, characterIndexes: charIndexes, font: aFont, forGlyphRange: glyphRange)
-            }
-            return glyphRange.length
         }
 
         /// Re-reads the ranges for the current text, caret and focus; refolds only when the folded set changes.
         func refreshRanges(reset: Bool = false) {
             guard let editor, let settings, let table = settings.rangeTable else { return }
             if editor.markedTextRange != nil {
+                refreshBadges()
                 report(RangeEditorStatus(preview: lastRangeStatus?.preview, invalid: lastRangeStatus?.invalid ?? false, composing: true))
                 return
             }
@@ -500,16 +499,8 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             rangeEdit = nil
             let next = RangeEditorState.derive(text: editor.text, selection: editor.selectedRange, focused: editor.isFirstResponder,
                                                hover: nil, previous: previous, table: table)
-            let refold = next.hidden != rangeState.hidden
             rangeState = next
-            if refold { hiddenRangeIndex = InkuHiddenRangeIndex(next.hidden) }
-            if refold {
-                let layout = editor.layoutManager
-                let full = NSRange(location: 0, length: (editor.text as NSString).length)
-                layout.invalidateGlyphs(forCharacterRange: full, changeInLength: 0, actualCharacterRange: nil)
-                layout.invalidateLayout(forCharacterRange: full, actualCharacterRange: nil)
-                editor.refreshGutter()
-            }
+            refreshBadges()
             applyMarks()
             report(RangeEditorStatus(preview: next.preview, invalid: next.invalid, composing: false, placementSpan: next.selectedPlacement))
         }
@@ -609,6 +600,11 @@ final class BatchIOSTextView: UITextView {
         refreshGutter()
     }
     required init?(coder: NSCoder) { return nil }
+
+    override func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
+        super.setMarkedText(markedText, selectedRange: selectedRange)
+        if markedTextRange != nil { (layoutManager as? PlacementTextLayout)?.hideForComposition() }
+    }
 
     override func unmarkText() {
         super.unmarkText()

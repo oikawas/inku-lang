@@ -212,7 +212,9 @@ struct InkuTextEditor: View {
                                accessibilityLabel: accessibilityLabel,
                                textScale: display.preferences.textScale, colorScheme: colorScheme,
                                style: style, marks: marks, marksKey: marksKey, covered: covered, insertion: insertion, reveal: reveal,
-                               rangeTable: rangeTable, placementDraft: placementDraft, placementWorkID: placementWorkID, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
+                               rangeTable: rangeTable, placementDraft: placementDraft, placementWorkID: placementWorkID,
+                               badges: PlacementCaption.captions(placementDraft, source: text, owner: placementWorkID, display: display),
+                               onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
                                growsToFit: growsToFit, onComposingChanged: onComposingChanged)
             .clipped()
     }

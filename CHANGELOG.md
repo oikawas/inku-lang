@@ -8,9 +8,13 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- On Android, when only the words of a saved unquoted range change, the drawing model updates the numbers after the Uses an LLM confirmation. Ordinary holes still need approval first, so a mixed edit takes two initial requests instead of one. The completion badge and range approval hint are gone. “Numbers edited” becomes “moved from the words”. Older named ranges retain dotted underlines, folding and frame previews and now support dragging and repositioning. Empty phrases from migration are sent automatically at most once per work. Older apps may omit badges and lose the record on resave. The numbers stay in the instructions.
+- Editing just the words of a recorded range, even without quotes in a saved work, now lets the drawing model update the bounds without a completion model proposal or approval. If other passages need completion, you approve them first. This increases the initial requests from one to two.
+- Web, Apple and Android drop the completion badge and range approval notice. On devices, “numbers edited” becomes “moved from the words”.
+- Apple and Android previously drew empty parentheses at the default position and kept the numbers of edited quoted phrases without a notice or a model call. Drawing now places these phrases after displaying an LLM notice and a count. Empty phrases created by the Saijiki v5 migration are sent automatically at most once per work.
+- Change layout now works on devices for works drawn from a form with a composition record. Web and Android keep dotted underlines, folding and frame previews. Older named ranges gain placement marks for dragging and repositioning.
+- Older devices may omit badges and lose placement records when a work is redrawn, saved and transferred back. Its instructions retain the numbers.
 
-- Android shows when quoted positions and numbers have diverged. Drag marks on the main artwork or use the refinement menu to bind the words again or refit them to a law. Untouched phrases keep their folds and badges while typing. The editor shows how many phrases need the placer before drawing. Reposition confirms the target and model before sending and creates a child work. Change layout carries forward the selected composition record.
+- Android keeps untouched phrases folded and tagged while typing. Drawing during IME composition uses the current text. Use the refinement menu to bind a phrase again or refit it to a law.
 
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.
 

@@ -948,7 +948,6 @@ class SharedPipelineHost(
             interruptedSend = (coreNext.getString("kind") == "cancel_interrupted_send" ||
                 (coreNext.getString("kind") == "host_facts_required" && session.sendMark == null)) && session.providerActionInFlight == null,
             placementRecordJson = snapshot.optJSONObject("placement_record")?.toString(),
-            completionRangesJson = snapshot.optJSONObject("completion_ranges")?.toString(),
             lawsRecordsJson = lawsRecordsOf(snapshot),
         )
     }

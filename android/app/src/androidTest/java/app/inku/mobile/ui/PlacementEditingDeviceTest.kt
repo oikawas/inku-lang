@@ -116,8 +116,8 @@ class PlacementEditingDeviceTest {
         Assert.assertEquals(record, vm.state.value.placementDraft)
     }
 
-    @Test fun renamedUnquotedRangeAsksBeforeSending() {
-        val original = "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。"
+    @Test fun drawWhileComposingUsesPlacementNoticeAndReachesCanvasFit() {
+        val original = "画面比16:9。\n右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。"
         val edited = original.replace("右下", "星のそば")
         val record = """{"schema":"inku.placement-record.v1","placements":[{"by":"completion","kind":"range",
             "numbers":["2/3","1","2/3","1"],"sentence":"\uFFFCに、赤い円を1個置く","words":"右下"}]}"""
@@ -135,20 +135,41 @@ class PlacementEditingDeviceTest {
             field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
             results.singleOrNull()?.layoutInput?.text?.text == edited.replace("）", "） ［$badge］")
         }
-        fun capture(name: String, tag: String) {
-            val root = ui.onNode(isDialog() and hasAnyDescendant(hasTestTag(tag)))
+        fun capture(name: String, target: SemanticsMatcher) {
+            val root = ui.onNode(isDialog() and hasAnyDescendant(target))
             val bitmap = root.captureToImage().asAndroidBitmap()
             java.io.File(ui.activity.cacheDir, name).outputStream().use {
                 Assert.assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        capture("m11b3-edited.png", "ddl-range-input")
+        val strings = if (ja) app.inku.mobile.ui.i18n.InkuStringsJa else app.inku.mobile.ui.i18n.InkuStringsEn
+        val notice = hasText(placementText("llm", ja), substring = true) and
+            hasText(if (ja) "計 1 件" else "this edited or unplaced phrase", substring = true)
+        ui.onNode(notice).assertIsDisplayed()
+        capture("m11b3-notice.png", hasTestTag("ddl-range-input"))
+
+        field.performSemanticsAction(SemanticsActions.RequestFocus)
+        val addition = "\n青い円を1個置く。"
+        val composing = edited + addition
+        ui.runOnIdle {
+            val connection = WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }.findFocus()!!
+                .onCreateInputConnection(EditorInfo())!!
+            Assert.assertTrue(connection.setComposingText(addition, 1))
+        }
+        ui.waitUntil(15000) { vm.state.value.ddl != edited }
+        Assert.assertEquals(composing, vm.state.value.ddl)
+        ui.waitUntil(15000) { ui.onAllNodes(notice).fetchSemanticsNodes().size == 1 }
+        // A different paper must stop the real draw path before rendering or calling any provider.
+        Assert.assertNotNull(app.inku.mobile.data.model.canvasFitQuestion(composing, null, null,
+            vm.state.value.selectedCanvasAspect, "ja"))
+        capture("m11b3-composing.png", hasTestTag("ddl-range-input"))
         ui.onNodeWithTag("placement-draw").assertIsEnabled().performClick()
-        waitForTag("placement-consent")
-        capture("m11b3-consent.png", "placement-cancel")
-        ui.onNodeWithTag("placement-cancel").performClick()
-        ui.onNodeWithTag("placement-consent").assertDoesNotExist()
-        Assert.assertEquals(edited, vm.state.value.ddl)
+        ui.waitUntil(10000) { vm.state.value.canvasFitQuestion != null }
+        capture("m11b3-fit.png", hasText(strings.canvasFitRun))
+        ui.onNode(hasText(strings.cancel) and hasAnyAncestor(isDialog() and
+            hasAnyDescendant(hasText(strings.canvasFitRun)))).performClick()
+        ui.waitUntil(10000) { vm.state.value.canvasFitQuestion == null }
+        Assert.assertEquals(composing, vm.state.value.ddl)
         Assert.assertFalse(vm.state.value.isDrawing)
     }
 

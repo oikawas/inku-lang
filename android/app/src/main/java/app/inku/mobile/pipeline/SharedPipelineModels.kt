@@ -203,7 +203,6 @@ data class PipelineView(
     val providerFailure: PipelineProviderFailure? = null,
     val holeCompletionResults: List<HoleCompletionResult> = emptyList(),
     /** Opaque core record; a host never invents records for an older work. */
-    val completionRangesJson: String? = null,
     val placementRecordJson: String? = null,
     /** The run's laws records ([lawsRecordsOf]), kept with the work it saves. */
     val lawsRecordsJson: String? = null,

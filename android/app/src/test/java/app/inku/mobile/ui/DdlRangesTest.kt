@@ -193,7 +193,6 @@ class DdlRangesTest {
         val tilde = compact.update("(horizontal 1/3~2/3, vertical 2/3~1)", table)
         assertFalse(tilde.valid)
         assertEquals(expected, tilde.lastValidBounds)
-        assertNull(rangeNumbersBounds(tilde.numbers, "en"))
     }
 
     @Test

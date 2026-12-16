@@ -492,8 +492,8 @@ class SharedPipelineHostTest {
         val source = "右下（横2/3〜1、縦2/3〜1）に、赤い円。"
         val initial = androidPipeline(binding).composeFromDdl(source, describe(""))
         assertFalse(JSONObject(initial.renderMetadataJson).has("completion_ranges"))
-        assertEquals(record.toString(), initial.pipelineView!!.completionRangesJson)
         val link = initial.managedHistoryLink!!
+        assertEquals(record.toString(), JSONObject(link.snapshotJson).getJSONObject("completion_ranges").toString())
         val hostContext = JSONObject(link.contextJson)
         val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
         val savedContext = JSONObject(fixture.getString("parent")).put("host", hostContext)

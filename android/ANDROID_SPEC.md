@@ -6,9 +6,17 @@ Show placements also displays marks on the main artwork. In the refinement menu,
 
 Tap a quoted position to reveal its numbers. After typing numbers or dragging a mark on the paper, use Bind again to associate the words with the current numbers. Refit to the law runs locally. Marks and previous positions are display overlays. Copy and export preserve the original text including the numbers.
 
-Direct drawing calls the placer for the phrases counted under Uses an LLM. Reposition selects phrases explicitly in a saved work. The drawing model receives instructions and existing shapes without the description or photo. The first send for an empty phrase introduced by migration marks it used in the same transaction. For an unquoted range with only its words edited, confirm the count and model before sending it to the placer.
+Direct drawing calls the placer for the phrases counted under Uses an LLM. Reposition selects phrases explicitly in a saved work. The drawing model receives instructions and existing shapes without the description or photo. The first send for an empty phrase introduced by migration marks it used in the same transaction. Editing only the words of an unquoted range also shows the count and model below the editor. Drawing uses the current text even during IME composition. No additional confirmation appears for the placer.
 
 Successful repositioning creates a child work. Change layout uses the composition record without a model call and keeps the selected instructions and record together. If selection fails for a work with a composition record, the app stops without drawing with another seed.
+
+## 2026-12-16 Placement of unquoted ranges (A3)
+
+The editor reads badges and counts from JNI `placement_states`. Editing just the words shows “words edited” and “Uses an LLM”. With ordinary holes, placement is evaluated again after approval of their completion. Editing numbers, even together with words, shows “moved from the words” and does not send automatically. Bind again runs locally. Named ranges without records still have draggable marks and support explicit repositioning in saved works. Ranges without words are excluded.
+
+Only matching names and numbers fold and receive dotted underlines. The core supplies marker spans, fold positions and name changes following numeric edits. Keep tags out of the source, clipboard, selection and IME input.
+
+Prefer a readable `placement_record`. Keep `completion_ranges` for legacy input. Avoid dual writes in new snapshots, saved contexts, derivatives and work packs. Preserve Room tables and original packs. Keep JNI `completion_range_states` for compatibility and display `range_words_not_kept` only in historical records.
 
 ## 2026-12-12 Onpu S8 and publication
 
@@ -759,8 +767,8 @@ proposal, incomplete-hole reasons, and approval and decline actions too. A run a
 also keeps this section visible when the work-only fullscreen presentation was selected.
 Read stop reasons from the run. Show the existing resume action for score_ready and an unsaved
 completed revision; keep the core's transitions for stops requiring source edits unchanged.
-Approval uses the existing execution, revision, and proposal digest, with A3's existing saving,
-record, and completion tags. Displaying the section does not approve or decline anything.
+Approval uses the existing execution, revision, and proposal digest. Save finalized ranges in
+`placement_record` and display badges from `placement_states`. Displaying the section does not approve or decline anything.
 Installation and acceptance of proposals waiting on the device remain separate checks.
 
 ## 2026-10-12 Display linear gradients
@@ -772,14 +780,6 @@ Exports and thumbnails still use resvg. This does not introduce Graphite on Andr
 The focused Pixel 9 check draws the shared core's two synthetic fixtures through the production
 AndroidDisplayRenderer and observes Skia use and comparison with Chrome references.
 Saved author works are not fixtures.
-
-## 2026-12-16 Placement of unquoted ranges (A3)
-
-The editor reads badges and counts from JNI `placement_states`. Editing just the words shows “words edited” and “Uses an LLM”. With ordinary holes, placement is evaluated again after approval of their completion. Editing numbers, even together with words, shows “moved from the words” and does not send automatically. Bind again runs locally. Named ranges without records still have draggable marks and support explicit repositioning in saved works. Ranges without words are excluded.
-
-Only matching names and numbers fold and receive dotted underlines. The core supplies marker spans, fold positions and name changes following numeric edits. Keep tags out of the source, clipboard, selection and IME input.
-
-Prefer a readable `placement_record`. Keep `completion_ranges` for legacy input. Avoid dual writes in new snapshots, saved contexts, derivatives and work packs. Preserve Room tables and original packs. Keep JNI `completion_range_states` for compatibility and display `range_words_not_kept` only in historical records.
 
 ## 2026-10-06 Completion reasons on screen (A1)
 

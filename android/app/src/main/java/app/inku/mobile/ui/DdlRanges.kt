@@ -29,14 +29,10 @@ data class DdlRangeBounds(
         left.below(right) && top.below(bottom)
 }
 
-internal data class CompositionRangeName(val key: String, val ja: String, val en: String, val bounds: DdlRangeBounds) {
-    fun words(language: String): String = if (language == "en") en else ja
-}
+internal data class CompositionRangeName(val key: String, val ja: String, val en: String, val bounds: DdlRangeBounds)
 
 /** The table is always supplied by core, never copied into the Android source. */
 internal class CompositionRangeTable(val ranges: List<CompositionRangeName>) {
-    fun at(bounds: DdlRangeBounds): CompositionRangeName? = ranges.firstOrNull { it.bounds == bounds }
-
     companion object {
         val Empty = CompositionRangeTable(emptyList())
         fun load(fetch: () -> String): CompositionRangeTable = try {
@@ -68,11 +64,6 @@ internal data class DdlNamedRange(
     val index: Int? = null, val quoted: Boolean = false, val kind: String = "range",
 ) {
     val label: String get() = article + name
-}
-
-internal fun rangeNumbersBounds(numbers: String, language: String): DdlRangeBounds? {
-    val source = if (language == "en") "Place one circle at the top $numbers." else "上${numbers}に、円を置く。"
-    return locations(source)?.answer?.getJSONArray("ranges")?.optJSONObject(0)?.bounds()
 }
 
 // Retain only a few adjacent edits. Configured work records never enter this cache.

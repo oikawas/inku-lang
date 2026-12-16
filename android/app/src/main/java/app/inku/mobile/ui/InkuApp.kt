@@ -878,8 +878,6 @@ private fun CanvasFitDialog(question: app.inku.mobile.data.model.CanvasFitQuesti
 private fun DdlOverwriteDialog(state: InkuUiState, viewModel: InkuViewModel) {
     val preview = LocalPlacement.current
     val submission = preview.submission(state)
-    val draw = rememberPlacementDraw(preview.editor, selectedModelLabel(state), S.code == "ja",
-        !state.isDrawing, viewModel::confirmDdlOverwriteRenderEdited)
     AlertDialog(
         onDismissRequest = viewModel::cancelDdlOverwrite,
         title = { Text(S.ddlOverwriteTitle) },
@@ -900,7 +898,7 @@ private fun DdlOverwriteDialog(state: InkuUiState, viewModel: InkuViewModel) {
                     Text(S.cancel)
                 }
                 TextButton(enabled = submission != null, onClick = {
-                    submission?.let(draw)
+                    submission?.let(viewModel::confirmDdlOverwriteRenderEdited)
                 }) {
                     Text(S.drawFromDdl)
                 }
@@ -1113,18 +1111,12 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
         synchronization.publish(source, !viewModel.state.value.isDrawing)
             ?.let(if (newMode) viewModel::setDdlNewText else viewModel::setDdl)
     }
-    val requestDraw = rememberPlacementDraw(placement, selectedModelLabel(state), lang.code == "ja",
-        !state.isDrawing && !rangeStatus.invalid && editorState.composition == null) { submission ->
-        if (submission.source == editorState.text.toString()) {
-            if (newMode) viewModel.drawNewDdl(submission) else viewModel.drawFromDdl(submission)
-        }
-    }
     fun submitPlacement(indices: List<Int>? = null) {
         val checked = placement ?: return
         syncEditor(leaving = true)
         if (checked.source != editorState.text.toString() || rangeStatus.invalid) return
         val submission = PlacementSubmission(checked.source, movedRecord ?: placementRecord, indices, checked.pending)
-        requestDraw(submission)
+        if (newMode) viewModel.drawNewDdl(submission) else viewModel.drawFromDdl(submission)
     }
     LaunchedEffect(editorState, session, focused, state.isDrawing, placement) {
         androidx.compose.runtime.snapshotFlow {
@@ -3837,8 +3829,6 @@ private fun DrawPanel(
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    val requestDraw = rememberPlacementDraw(preview.editor, selectedModelLabel(state), S.code == "ja",
-                        !state.isDrawing, viewModel::drawFromDdl)
                     preview.Notice(state)
                     if (preview.editor?.marks?.any { !it.row.isNull("overlay") } == true) {
                         var show by preview.paper.visible
@@ -3849,7 +3839,7 @@ private fun DrawPanel(
                         icon = "btn-replay-ddl",
                         state = state,
                         onClick = {
-                            preview.submission(state)?.let(requestDraw)
+                            preview.submission(state)?.let(viewModel::drawFromDdl)
                         },
                         tonal = true,
                         enabled = DdlSource.hasBody(state.ddl) && preview.editor != null,

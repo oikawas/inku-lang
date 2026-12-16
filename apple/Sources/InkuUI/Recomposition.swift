@@ -27,7 +27,7 @@ public struct Recomposition: Sendable, Equatable {
 
     /// A composition record forbids the legacy seed-only fallback on a core error.
     /// The layers a work's laws placed stay where they are; the others move (`lawsRecords`, 2026-10-20).
-    static func choose(configuration: ExactJSON, source: String, mode: Mode, seed: String, lawsRecords: Data? = nil, migrationPlacement: Data? = nil,
+    package static func choose(configuration: ExactJSON, source: String, mode: Mode, seed: String, lawsRecords: Data? = nil, migrationPlacement: Data? = nil,
                        placementRecord: Data? = nil,
                        call: (Data) -> Data = InkuCore.recompose) -> Self {
         let digest = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()

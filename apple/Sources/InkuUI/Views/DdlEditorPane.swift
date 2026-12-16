@@ -18,8 +18,6 @@ struct DdlEditorPane: View {
     @Binding var insertion: InkuEditorInsertion?
     @State private var showVocabulary = true
     @State private var showGuide = false
-    @State private var completionStates: [CompletionRangeState] = []
-    @State private var completionSource = ""
     @State private var pluginCalls: [PluginCall] = []
     @State private var pluginCallsRevision = 0
     @State private var pluginSource = ""
@@ -100,7 +98,6 @@ struct DdlEditorPane: View {
             editor.frame(minHeight: minimumEditorHeight, maxHeight: fillsHeight ? .infinity : nil)
             PlacementControls(model: model, work: work, draft: placement, text: $text,
                 blocked: disabled || invalidSource || rangeStatus.composing, imported: imported, finished: finished)
-            if completionSource == text { CompletionRangeSummary(display: display, states: completionStates) }
             if invalidSource {
                 Text(display.localized("横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です"))
                     .inkuFont(12).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
@@ -153,11 +150,11 @@ struct DdlEditorPane: View {
     private var editor: some View {
         ZStack(alignment: .topLeading) {
             InkuTextEditor(text: $text, isEditable: !disabled, accessibilityLabel: display.webCopy("ddlEditorInstructions", "指示書"),
-                           style: .ddl, marks: { [highlighter, completionStates, completionSource, highlight = placement.highlight] source in
+                           style: .ddl, marks: { [highlighter, highlight = placement.highlight] source in
                                // Tags describe the text they were read for and vanish once it changes (Web).
                                let active = highlight.flatMap { NSMaxRange($0) <= source.utf16.count ? InkuEditorMark(range: $0, style: .compositionThing) : nil }
-                               return (active.map { [$0] } ?? []) + highlighter.marks(source) + (source == completionSource ? CompletionRangeStyle.marks(completionStates) : [])
-                           }, marksKey: .placement(model.saijikiRevision, pluginCallsRevision, pluginSource == text, completionStates, completionSource, nil, placement.highlight), insertion: $insertion,
+                               return (active.map { [$0] } ?? []) + highlighter.marks(source)
+                           }, marksKey: .placement(model.saijikiRevision, pluginCallsRevision, pluginSource == text, nil, placement.highlight), insertion: $insertion,
                            reveal: Binding(get: { placement.reveal }, set: { placement.reveal = $0 }),
                            rangeTable: CompositionRanges.table, placementDraft: placement, placementWorkID: work?.id,
                            onRangeStatus: { status in
@@ -187,8 +184,7 @@ struct DdlEditorPane: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.accentColor.opacity(0.7)))
-        // Web DdlEditor: the states are asked 180 ms after the text settles.
-        .task(id: [text, model.completionRecordKey, pluginWorkID ?? ""]) {
+        .task(id: [text, model.placementRecordKey, pluginWorkID ?? ""]) {
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
             let source = text
@@ -196,8 +192,6 @@ struct DdlEditorPane: View {
             let calls = await model.pluginCalls(source: source, workID: pluginWorkID)
             guard !Task.isCancelled, text == source else { return }
             pluginCalls = calls; pluginCallsRevision &+= 1; pluginSource = source
-            completionStates = pluginWorkID == nil ? [] : model.completionRangeStates(source: source)
-            completionSource = source
         }
     }
 

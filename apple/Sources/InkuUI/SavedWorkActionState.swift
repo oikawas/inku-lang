@@ -46,12 +46,12 @@ struct PlacementMenu {
         let draft = model.placementBox
         guard model.selectedWorkID == work.id, !work.trashed, !model.ddlBoxRangeBlocked, draft.editable,
               draft.ready(model.ddlBoxText(for: work), workID: work.id),
-              let rows = draft.states?.rows, rows.contains(where: \.quoted) else { return nil }
+              let rows = draft.states?.rows, rows.contains(where: \.hasPlacementWords) else { return nil }
         let display = model.display
         let again = display.webCopy("placementAgain", "置き直す") + " · "
             + model.modelDisplayName(model.nextDrawingModelReference, empty: display.localized("選択してください"))
         var groups: [Group] = []
-        if let row = rows.first(where: { $0.id == draft.selected && $0.quoted }),
+        if let row = rows.first(where: { $0.id == draft.selected && $0.hasPlacementWords }),
            row.state == "placed" || row.state == "unrecorded" {
             var items: [Item] = []
             if row.state == "unrecorded" || row.flags.contains("reference_moved") {

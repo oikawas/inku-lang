@@ -52,7 +52,7 @@ struct InkuEditorStyle: Equatable {
 /// A range an editor paints without changing its text: the grey band of a number or comment (Web LabelHighlight),
 /// or a DDL token colour (Web `highlight.ts`). Painted as layout-manager temporary attributes, never while the IME composes.
 struct InkuEditorMark: Equatable {
-    enum Style: Equatable { case muted, token(DdlTokenClass), unknownName, completion(CompletionRangeState.State), title, compositionThing }
+    enum Style: Equatable { case muted, token(DdlTokenClass), unknownName, title, compositionThing }
     let range: NSRange
     let style: Style
 
@@ -101,10 +101,9 @@ func inkuEditorPaintRange(oldMarks: [InkuEditorMark], newMarks: [InkuEditorMark]
 
 enum InkuEditorMarksKey: Equatable {
     case description, none
-    case placement(Int, Int, Bool, [CompletionRangeState], String, String?, NSRange?)
-    case ddl(DdlHighlighter, [CompletionRangeState], String)
-    case ddlRevision(Int, Int, Bool, [CompletionRangeState], String)
-    case ddlComposition(Int, Int, Bool, [CompletionRangeState], String, String?)
+    case placement(Int, Int, Bool, String?, NSRange?)
+    case ddl(DdlHighlighter)
+    case ddlRevision(Int, Int, Bool)
 }
 
 struct InkuEditorMarksCache {

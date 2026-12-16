@@ -10,13 +10,34 @@ import InkuPersistence
     let cancelLabel: String
     private var send: (@MainActor () async -> Void)?
 
-    init(model: AppModel, draft: PlacementDraft, work: SavedWork, source: String, indices: [Int],
-         finished: (() -> Void)? = nil) {
+    convenience init(model: AppModel, draft: PlacementDraft, work: SavedWork, source: String, indices: [Int],
+                     finished: (() -> Void)? = nil) {
+        self.init(model: model, draft: draft, work: work, source: source,
+                  action: model.display.webCopy("placementAgain", "置き直す")) {
+            if await model.drawEditedDDL(work: work, source: source, presentation: finished == nil ? .workspace : .editor,
+                                         placementDraft: draft.record, reposition: indices) { finished?() }
+        }
+    }
+
+    /// Drawing edited range words uses the ordinary draw route, never a forced reposition.
+    static func draw(model: AppModel, draft: PlacementDraft, work: SavedWork?, source: String,
+                     submit: @escaping @MainActor () async -> Void) -> RepositionOffer? {
+        guard let work, !work.trashed else { Task { await submit() }; return nil }
+        guard draft.ready(source, workID: work.id), let states = draft.states else { return nil }
+        guard states.pending > 0, states.rows.contains(where: {
+            !$0.quoted && $0.hasPlacementWords && $0.state == "words_changed"
+        }) else { Task { await submit() }; return nil }
+        return RepositionOffer(model: model, draft: draft, work: work, source: source,
+                               action: model.display.webCopy("submitBtn", "描画する"), submit: submit)
+    }
+
+    private init(model: AppModel, draft: PlacementDraft, work: SavedWork, source: String, action: String,
+                 submit: @escaping @MainActor () async -> Void) {
         let display = model.display
         let reference = model.nextDrawingModelReference
         let name = model.modelDisplayName(reference, empty: display.localized("選択してください"))
         title = display.webCopy("placementLlm", "LLM を呼びます") + " · " + name
-        action = display.webCopy("placementAgain", "置き直す")
+        self.action = action
         cancelLabel = display.localized("キャンセル")
         let record = draft.record
         let query = draft.query
@@ -27,8 +48,7 @@ import InkuPersistence
                 guard model.selectedWorkID == work.id, !model.ddlBoxRangeBlocked,
                       model.ddlBoxText(for: work).utf8.elementsEqual(source.utf8) else { return }
             }
-            if await model.drawEditedDDL(work: work, source: source, presentation: finished == nil ? .workspace : .editor,
-                                         placementDraft: record, reposition: indices) { finished?() }
+            await submit()
         }
     }
 
@@ -58,7 +78,7 @@ import InkuPersistence
     private var display: DisplaySettings { model.display }
     private var llm: String { display.webCopy("placementLlm", "LLM を呼びます") }
     private var revision: [String] {
-        [work?.id ?? "", model.completionRecordKey, model.language, model.canvasID, model.catalogID,
+        [work?.id ?? "", model.placementRecordKey, model.language, model.canvasID, model.catalogID,
          model.nextDrawingModelReference, String(model.wild), String(blocked), String(draft.record?.hashValue ?? 0),
          String(Data(text.utf8).hashValue), text]
     }
@@ -72,12 +92,12 @@ import InkuPersistence
                draft.owner == work?.id, !states.rows.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        if states.rows.contains(where: { $0.raw["overlay"].object != nil }) {
+                        if states.rows.contains(where: { $0.hasMark }) {
                             Button { draft.visible.toggle() } label: {
                                 Label(display.webCopy("placementShow", "置きを見せる"), systemImage: draft.visible ? "eye.fill" : "eye")
                             }.foregroundStyle(draft.visible ? Color.accentColor : .secondary)
                         }
-                        ForEach(states.rows.filter(\.quoted)) { row in
+                        ForEach(states.rows.filter(\.hasPlacementWords)) { row in
                             HStack(spacing: 5) {
                                 Button(row.label) { draft.select(row) }
                                     .foregroundStyle(row.id == draft.selected ? Color.accentColor : .primary)
@@ -92,7 +112,7 @@ import InkuPersistence
                                 }
                             }.padding(4).background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                         }
-                        if work != nil, states.rows.contains(where: \.quoted) {
+                        if work != nil, states.rows.contains(where: \.hasPlacementWords) {
                             Menu(display.webCopy("placementAll", "すべての句")) {
                                 reposition([])
                                 if states.rows.contains(where: { $0.flags.contains("off_law") }) {
@@ -162,7 +182,7 @@ import InkuPersistence
         case "reference_moved":
             Menu(display.webCopy("placementReference", "参照先が動いた")) { reposition([row.id]) }
         case "law_fitted": Text(display.webCopy("placementFitted", "法則が合わせた"))
-        case "words_changed": Text(display.webCopy("ddlCompletionWordsTag", "言葉を直した")).foregroundStyle(.orange)
+        case "words_changed": Text(display.webCopy("placementWordsTag", "言葉を直した")).foregroundStyle(.orange)
         case "unplaced": Text(display.webCopy("placementEmpty", "まだ置いていない")).foregroundStyle(.orange)
         default: EmptyView()
         }

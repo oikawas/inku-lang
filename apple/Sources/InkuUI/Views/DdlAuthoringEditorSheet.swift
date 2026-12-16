@@ -12,6 +12,7 @@ struct DdlAuthoringEditorSheet: View {
     @State private var insertion: InkuEditorInsertion?
     @State private var rangeBlocked = false
     @State private var confirmingDiscard = false
+    @State private var repositionOffer: RepositionOffer?
 
     var body: some View {
         DdlEditorDialogLayout(model: model, title: model.display.localized("指示書エディタ"),
@@ -51,7 +52,10 @@ struct DdlAuthoringEditorSheet: View {
                                 .keyboardShortcut(.cancelAction)
                                 .inkuTooltip(tip("編集中の変更を破棄して閉じます。"))
                             Button {
-                                Task {
+                                let source = session.draft
+                                repositionOffer = RepositionOffer.draw(model: model, draft: session.placement,
+                                    work: session.work ?? model.displayedWork, source: source) {
+                                    guard !rangeBlocked, session.draft.utf8.elementsEqual(source.utf8) else { return }
                                     let previous = model.patchReview
                                     let previousIssues = model.completionIssues
                                     let previousExecution = model.completionNoticeExecutionID
@@ -73,6 +77,7 @@ struct DdlAuthoringEditorSheet: View {
                 }
             }
         }
+        .alert(item: $repositionOffer) { $0.alert }
         .interactiveDismissDisabled(model.isBusy)
     }
 

@@ -29,8 +29,10 @@ public struct PlacementQuery: Sendable, Equatable {
         public let flags: [String]
         public let raw: ExactJSON
         public var recordedBy: String? { raw["recorded"]["by"].string }
+        public var hasPlacementWords: Bool { quoted || (kind == "range" && !(raw["words"].string ?? "").isEmpty) }
+        public var hasMark: Bool { (kind != "range" || hasPlacementWords) && raw["overlay"].object != nil }
         public var tags: [String] {
-            guard quoted else { return [] }
+            guard hasPlacementWords else { return [] }
             return (["placed", "unrecorded"].contains(state) ? [] : [state]) + flags.filter { $0 != "clamped" }
         }
     }
@@ -70,7 +72,7 @@ public struct PlacementQuery: Sendable, Equatable {
             return Row(id: index, span: span, words: words, numbers: numbers, fold: fold, state: state,
                        kind: kind, label: label, quoted: quoted, flags: flags.compactMap(\.string), raw: row)
         }
-        guard pending <= rows.count, pending == 0 || rows.contains(where: \.quoted) else { throw failure }
+        guard pending <= rows.count, pending == 0 || rows.contains(where: \.hasPlacementWords) else { throw failure }
         return States(rows: rows, pending: pending, ranges: ranges)
     }
 

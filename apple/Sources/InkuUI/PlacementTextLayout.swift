@@ -25,7 +25,7 @@ struct PlacementCaption: Equatable {
             let titles = row.tags.compactMap { tag -> String? in
                 switch tag {
                 case "numbers_changed": display.webCopy("placementMoved", "言葉から離れた")
-                case "words_changed": display.webCopy("ddlCompletionWordsTag", "言葉を直した")
+                case "words_changed": display.webCopy("placementWordsTag", "言葉を直した")
                 case "unplaced": display.webCopy("placementEmpty", "まだ置いていない")
                 case "off_law": display.webCopy("placementOff", "法則から外れた")
                 case "law_fitted": display.webCopy("placementFitted", "法則が合わせた")

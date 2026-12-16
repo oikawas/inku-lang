@@ -24,7 +24,11 @@ actor PlacementScript: ObservedProviderTransport {
         try await recorder.saveRequest(willSend)
         actions.append(words)
         if stop == .after { throw CancellationError() }
-        let response = stop == .rejected ? #"{"placements":[]}"# : #"{"placements":[{"id":1,"kind":"point","numbers":[0.25,0.3],"refs":[]}]}"#
+        let response: String
+        if stop == .rejected { response = #"{"placements":[]}"# }
+        else if ["the top left", "the bottom right"].contains(words) {
+            response = #"{"placements":[{"id":1,"kind":"range","numbers":[0,0.3,0,0.3],"refs":[]}]}"#
+        } else { response = #"{"placements":[{"id":1,"kind":"point","numbers":[0.25,0.3],"refs":[]}]}"# }
         try await recorder.finish(failure: nil, callback: didFinish)
         return ExactJSON.object(["identity": a["identity"], "tag": .string("words_placed"),
                                  "elapsed_ms": .string("1"), "response": .string(response)]).data

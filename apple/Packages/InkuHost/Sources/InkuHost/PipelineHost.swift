@@ -811,8 +811,6 @@ public actor PipelineHost {
         let parentContext = try await savedPerformanceContext(workID: parentID)
         var records: ExactJSON = .object([:])
         if let record = request.placementRecord { records["placement_record"] = try ExactJSON(data: record) }
-        if let record = request.completionRanges { records["completion_ranges"] = try ExactJSON(data: record) }
-        else { records["completion_ranges"] = .null }
         var laws: ExactJSON = .object([:])
         try LawsRecords.write(request.lawsRecords, into: &laws)
         for key in ["laws_layers", "laws_basis"] { records[key] = laws[key] }
@@ -1146,6 +1144,7 @@ private actor ExecutionDriver {
         if request.authoring.isDirect, request.parentWorkID == nil, request.declareCanvas == true {
             authoring["declare_canvas"] = .bool(true)
         }
+        // Legacy input only. Core chooses a readable record and commits placement_record alone.
         if request.authoring.isDirect, let record = request.completionRanges { authoring["completion_ranges"] = try ExactJSON(data: record) }
         if request.authoring.isDirect {
             try LawsRecords.write(request.lawsRecords, into: &authoring)
@@ -1183,7 +1182,7 @@ private actor ExecutionDriver {
             let states = try PlacementQuery(source: source, config: config, record: context.object?["placement_record"],
                 completion: context.object?["completion_ranges"], context: context).states()
             if let selected = request.reposition {
-                let eligible = states.rows.filter(\.quoted).map(\.id)
+                let eligible = states.rows.filter(\.hasPlacementWords).map(\.id)
                 guard !eligible.isEmpty, selected.allSatisfy(eligible.contains) else { throw HostError("invalid_placement_index") }
             }
         }

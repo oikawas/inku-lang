@@ -341,16 +341,16 @@ public final class AppModel {
     @ObservationIgnored private var activeOperation: Task<Void, Never>?
     @ObservationIgnored private var stopping = false
     @ObservationIgnored private var initialized = false
-    @ObservationIgnored private var selectedContext: SavedAuthoringContext? { didSet { refreshCompletionRecordKey() } }
-    @ObservationIgnored private var currentView: PipelineView? { didSet { refreshCompletionRecordKey() } }
-    /// Changes whenever the record `completionRangeStates` reads may have changed, so views ask again.
-    public private(set) var completionRecordKey = ""
-    private func refreshCompletionRecordKey() {
+    @ObservationIgnored private var selectedContext: SavedAuthoringContext? { didSet { refreshPlacementRecordKey() } }
+    @ObservationIgnored private var currentView: PipelineView? { didSet { refreshPlacementRecordKey() } }
+    /// Invalidate placement queries when the active execution or saved records change.
+    public private(set) var placementRecordKey = ""
+    private func refreshPlacementRecordKey() {
         let placement = currentView?.placementRecordJSON ?? selectedContext?.placementRecord
         let key = [String(selectedContext?.configuration.hashValue ?? 0), String(placement?.hashValue ?? 0), String(selectedContext?.migrationPlacement?.hashValue ?? 0),
                    String(currentView?.placementContextJSON?.hashValue ?? 0), currentView?.executionID ?? "", String(currentView?.completionRangesJSON?.hashValue ?? 0),
                    selectedWorkID ?? "", String(selectedContext?.completionRanges?.hashValue ?? 0)].joined(separator: "|")
-        if key != completionRecordKey { completionRecordKey = key }
+        if key != placementRecordKey { placementRecordKey = key }
     }
     @ObservationIgnored private var importedDDL: DDLPackageImport?
     @ObservationIgnored private var providerModelsByExecution: [String: ModelSelection] = [:]
@@ -1297,7 +1297,7 @@ public final class AppModel {
         }
     }
 
-    func placementQuery(source: String, workID: String?, draft: Data?, saved: SavedAuthoringContext? = nil,
+    public func placementQuery(source: String, workID: String?, draft: Data?, saved: SavedAuthoringContext? = nil,
                         imported: DDLPackageImport? = nil) async throws -> PlacementQuery {
         let live = workID != nil && currentView?.savedWorkID == workID ? currentView : nil
         let saved = saved ?? (workID != nil && selectedWorkID == workID ? selectedContext : nil)
@@ -1310,7 +1310,7 @@ public final class AppModel {
                 if let marker = try json(saved?.migrationPlacement) { context["migration_placement"] = marker }
                 return try PlacementQuery(source: source, config: json(view.configurationJSON),
                     record: json(draft ?? view.placementRecordJSON ?? saved?.placementRecord),
-                    completion: json(view.completionRangesJSON), context: context)
+                    completion: json(view.completionRangesJSON ?? saved?.completionRanges), context: context)
             }
             if workID != nil {
                 guard let saved else { throw HostError("saved_authoring_context_unavailable") }
@@ -1326,16 +1326,6 @@ public final class AppModel {
                 settings: settings, importedPlugins: imported?.plugins ?? [])
             return try PlacementQuery(source: source, config: json(request.configuration), record: json(draft))
         }.value
-    }
-
-    /// Web `CompletionRangeStatesQuery`: the displayed work's own execution when it is current, else its saved record.
-    public func completionRangeStates(source: String) -> [CompletionRangeState] {
-        guard let work = displayedWork else { return [] }
-        if let view = currentView, view.savedWorkID == work.id {
-            return CompletionRangeState.states(configuration: view.configurationJSON, source: source, record: view.completionRangesJSON)
-        }
-        guard let context = selectedContext, selectedWorkID == work.id else { return [] }
-        return CompletionRangeState.states(configuration: context.configuration, source: source, record: context.completionRanges)
     }
 
     public func requestForCurrentInput(inputMode: String? = nil, source: String? = nil, description: String? = nil,

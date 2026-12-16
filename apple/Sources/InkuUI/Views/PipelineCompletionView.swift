@@ -63,7 +63,7 @@ struct PipelineCompletionView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(8)
                                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
                         }
-                        Text(HoleCompletionReasons.text(issue.reason, display: model.display)).inkuFont(12).foregroundStyle(.secondary)
+                        Text(HoleCompletionReasons.recordedText(issue.reason, display: model.display)).inkuFont(12).foregroundStyle(.secondary)
                     }
                 }
             }.padding(12).background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))

@@ -23,6 +23,94 @@ import InkuPersistence
         return draft
     }
 
+    func testNamedRangeMenuAndConfirmation() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let script = PlacementScript()
+        let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: script)
+        await app.initialize()
+        let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!,
+            requiresAPIKey: false, models: [ProviderModelSettings(id: "a")])
+        try await app.updateHostSettings(HostSettings(providers: [provider],
+            models: ModelSelection(stage1Model: "check:a", stage2Model: "check:a")))
+        try await app.selectSharedDrawingModel("check:a")
+        let source = "place one red circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
+        let saved = await app.drawNewDDL(source)
+        XCTAssertTrue(saved)
+        let work = try XCTUnwrap(app.displayedWork)
+        let original = try XCTUnwrap(work.ddl)
+        let draft = app.placementBox
+        let query = try await app.placementQuery(source: original, workID: work.id, draft: nil)
+        let initial = try query.states()
+        let row = try XCTUnwrap(initial.rows.first)
+        XCTAssertFalse(row.quoted)
+        XCTAssertTrue(row.hasMark)
+        XCTAssertTrue(row.tags.isEmpty)
+        XCTAssertEqual(initial.pending, 0)
+        draft.read(query, workID: work.id, states: initial)
+        draft.editable = true
+        draft.selected = row.id
+        let menu = try XCTUnwrap(PlacementMenu(model: app, work: work))
+        XCTAssertEqual(menu.groups.flatMap(\.items).map(\.id), ["placement-bind", "placement-again", "placement-all"])
+        draft.perform("bind", index: row.id, source: original) { _ in XCTFail("Bind changed the source") }
+        let renamed = original.replacingOccurrences(of: "the bottom right", with: "the top left")
+        app.setDdlBoxText(renamed, for: work)
+        let edited = try await app.placementQuery(source: renamed, workID: work.id, draft: draft.record)
+        let states = try edited.states()
+        XCTAssertEqual(states.pending, 1)
+        XCTAssertEqual(states.rows.first?.tags, ["words_changed"])
+        draft.read(edited, workID: work.id, states: states)
+        draft.editable = true
+        let captions = PlacementCaption.captions(draft, source: renamed, owner: work.id, display: app.display)
+        XCTAssertEqual(captions.first?.end, NSMaxRange(try XCTUnwrap(states.rows.first).span))
+        func offer() throws -> RepositionOffer {
+            try XCTUnwrap(RepositionOffer.draw(model: app, draft: draft, work: work, source: renamed) {
+                let ok = await app.drawEditedDDL(work: work, source: renamed, placementDraft: draft.record)
+                XCTAssertTrue(ok, app.errorText ?? app.status)
+            })
+        }
+        let cancelled = try offer()
+        cancelled.cancel()
+        await cancelled.confirm()
+        let accepted = try offer()
+        let before = await script.actions
+        XCTAssertTrue(before.isEmpty)
+        XCTAssertTrue(accepted.title.contains("LLM"))
+        await accepted.confirm()
+        await accepted.confirm()
+        let calls = await script.actions
+        XCTAssertEqual(calls, ["the top left"])
+        XCTAssertTrue(app.patchProposalJSON.isEmpty)
+        let child = try XCTUnwrap(app.displayedWork)
+        XCTAssertNotEqual(child.id, work.id)
+        let context = try await app.savedConfiguration(workID: child.id)
+        XCTAssertNil(context.completionRanges)
+        XCTAssertNotNil(context.placementRecord)
+    }
+
+    func testLegacyRangeStatesAndRecordedReason() throws {
+        let record = try ExactJSON(data: Data(#"{"schema":"inku.completion-ranges.v1","ranges":[{"words":"the bottom right","horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":"place one red circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."}]}"#.utf8))
+        let text = "place one red circle at the top left (horizontal 2/3 to 1, vertical 2/3 to 1)."
+        let config = try Bootstrap().request(inputMode: "ddl", source: text, description: "", language: "en",
+            catalogID: "default", canvasID: "square", seed: "42", wild: false, settings: HostSettings())
+        let settings = try ExactJSON(data: config.configuration)
+        let states = try PlacementQuery(source: text, config: settings, completion: record).states()
+        XCTAssertEqual(states.pending, 1)
+        XCTAssertEqual(states.rows.first?.tags, ["words_changed"])
+        let numeric = text.replacingOccurrences(of: "the top left ", with: "")
+        let bare = try PlacementQuery(source: numeric, config: settings).states()
+        XCTAssertFalse(bare.ranges.isEmpty)
+        XCTAssertFalse(bare.rows.contains { $0.hasPlacementWords || $0.hasMark })
+        XCTAssertEqual(bare.pending, 0)
+        let display = DisplaySettings()
+        let code = "range_words_not_kept"
+        XCTAssertNil(HoleCompletionReasons.japanese[code])
+        for language in ["ja", "en"] {
+            display.preferences.language = language
+            XCTAssertFalse(HoleCompletionReasons.recordedText(code, display: display).contains(code))
+        }
+    }
+
     func testUnloadedResetAndForeignDraftDoNotMove() throws {
         let draft = PlacementDraft()
         let text = top.replacingOccurrences(of: "横0〜1", with: "横0〜1/2")

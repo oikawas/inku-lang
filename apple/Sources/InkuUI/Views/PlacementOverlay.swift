@@ -43,7 +43,7 @@ struct PlacementOverlay: View {
         if draft.visible, let rows = draft.states?.rows, draft.query?.source.utf8.elementsEqual(text.utf8) == true {
             ZStack {
                 ForEach(rows) { row in
-                    if row.raw["overlay"].object != nil { mark(row) }
+                    if row.hasMark { mark(row) }
                 }
             }.coordinateSpace(name: space)
         }

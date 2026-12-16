@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Mac and iOS, you can edit just the words of an unquoted range in a saved work with a placement record. Confirm “Uses an LLM” and the model name to have the drawing model rewrite the numbers. The completion badge and approval step for that range are gone. “numbers edited” becomes “moved from the words”. If other gaps need completion, placement follows approval of that proposal, so the initial draw sends two requests instead of one. You can move marks or choose Reposition for older named ranges too. Redrawing and saving on an older device may lose the placement record. The instructions retain their numbers.
+
 - On Mac and iOS, you can inspect and move quoted phrases on the canvas. “Uses an LLM” shows how many phrases need placement when you draw. Another composition uses the saved placement record, so you can choose again from an adopted option.
 
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.

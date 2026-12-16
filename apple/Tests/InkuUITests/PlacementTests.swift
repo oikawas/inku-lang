@@ -142,6 +142,33 @@ import XCTest
         }
     }
 
+    func testLegacyOnlyRangeMovesIntoPlacementSnapshot() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let db = try InkuDatabase(url: root.appendingPathComponent("works.sqlite"))
+        let script = PlacementScript()
+        let host = PipelineHost(database: db, transport: script)
+        let source = "place one red circle at the top left (horizontal 2/3 to 1, vertical 2/3 to 1)."
+        var request = try Bootstrap().request(inputMode: "ddl", source: source, description: "", language: "en",
+            catalogID: "default", canvasID: "square", seed: "42", wild: false, settings: HostSettings())
+        request.models = ModelSelection(stage1Model: "check:first", stage2Model: "check:second")
+        request.completionRanges = Data(#"{"schema":"inku.completion-ranges.v1","ranges":[{"words":"the bottom right","horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":"place one red circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."}]}"#.utf8)
+        request.allowPlacement = true
+        let view = try await host.generate(request)
+        let id = try XCTUnwrap(view.savedWorkID, view.phase)
+        let actions = await script.actions
+        XCTAssertEqual(actions, ["the top left"])
+        XCTAssertNil(view.completionRangesJSON)
+        XCTAssertNotNil(view.placementRecordJSON)
+        let saved = try await host.savedAuthoringContext(workID: id)
+        XCTAssertNil(saved.completionRanges)
+        XCTAssertNotNil(saved.placementRecord)
+        let context = try await db.performanceContext(workID: id)
+        let body = try ExactJSON(data: XCTUnwrap(context))
+        XCTAssertNil(body.object?["completion_ranges"])
+        XCTAssertEqual(body["placement_record"]["placements"].array?.first?["words"].string, "the top left")
+    }
+
     func testScriptedPlacement() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -282,7 +282,7 @@ struct PhoneWorkInstructions: View {
                                style: InkuEditorStyle(fontSize: 13, monospaced: true, lineHeightMultiple: 1.5, wraps: true, lineNumbers: false,
                                                       inset: CGSize(width: 12, height: 12), drawsBackground: false),
                                marks: { [highlighter = model.ddlHighlighter] in highlighter.marks($0) },
-                               marksKey: .ddl(model.ddlHighlighter, [], text))
+                               marksKey: .ddl(model.ddlHighlighter))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .navigationTitle(title)

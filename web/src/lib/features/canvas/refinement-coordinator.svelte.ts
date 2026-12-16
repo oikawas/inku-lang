@@ -24,7 +24,7 @@ import type { PlaceTarget } from './place';
 
 type Iteration = HistoryItem;
 type RefinementWork = Pick<WorkState,
-	'confirmFallbackRefine' | 'currentRefineParent' | 'ddl' | 'displayedHistoryItem' |
+	'confirmFallbackRefine' | 'currentRefineParent' | 'ddl' | 'displayedHistoryItem' | 'drawDefaults' |
 	'input' | 'instructionLang' | 'loading' | 'paintOne' | 'paintTokensIn' | 'paintTokensOut' |
 	'result' | 'pipelineCompatibilityError' | 'sketchTextFor' | 'thinking'
 >;
@@ -297,9 +297,9 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 	// form's options are: a fork of the work's pipeline, in the way the work
 	// itself was drawn (its route, its composition and its sketch, not the
 	// input panel's), kept unsaved until chosen and then saved as that run, so
-	// the child keeps its own composition record. The render settings are the
-	// work's own, as for the other options, so only the model differs.
-	async function renderModelCandidate(model: string, label: string, signal: AbortSignal,
+	// the child keeps its own composition record. A20 uses the Describe
+	// preference for all models in this round, which can differ from the parent.
+	async function renderModelCandidate(model: string, label: string, placement: import('../draw-options').PositionNotation, signal: AbortSignal,
 		onProgress: (progress: import('../../paintStream.ts').PaintProgressEvent | null) => void,
 		workId: string, parentNode: string): Promise<VariationCandidate> {
 		const target = refinementTarget();
@@ -320,6 +320,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 			await pipeline.selectHistory(workId, null, signal);
 			const view = await pipeline.fromDescription(target.source, {
 				route, ...compositionOption(route, composition),
+				...(route === 'read_and_draw' ? { placement } : {}),
 				sketch, ...(target.sketchText ? { sketch_text: target.sketchText } : {}),
 				stage1_model: model, stage2_model: model,
 				catalog_id: refinementCatalogId(), catalog_mode: 'fixed', canvas_aspect: refinementCanvasAspectId(),
@@ -602,6 +603,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		const workId = refinementWorkId();
 		const parentNode = await deps.ensureVisibleLineageParentId();
 		if (contextVersion !== targetIdentityVersion || !workId || !parentNode) return {};
+		const placement = work.drawDefaults.describe.placement;
 		const labels = pending.map((model) => deps.models.label(model));
 		const abortController = refinementSession.beginGrid({
 			includesReading: true,
@@ -616,7 +618,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 			refinementSession.setPlans(abortController, pending.map((model) => deps.models.shortLabel(model)));
 			const results = await runRefinementFanout(pending.map((model, index) => async () => {
 				try {
-					return await renderModelCandidate(model, labels[index], abortController.signal,
+					return await renderModelCandidate(model, labels[index], placement, abortController.signal,
 						(progress) => refinementSession.setSlotProgress(abortController, index, progress), workId, parentNode);
 				} catch (e) {
 					if (abortController.signal.aborted) throw e;
@@ -670,6 +672,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		const answer = work.displayedHistoryItem?.description_ddl?.composition?.answer;
 		const parentComposition = { form: answer?.form ?? null, mainLaw: answer?.main_law ?? null, thesis: answer?.thesis ?? null };
 		const stage1 = model;
+		const placement = work.drawDefaults.describe.placement;
 		const controller = refinementSession.beginGrid({ includesReading: true, taskLabel: t().workActionComposition, count });
 		const timer = window.setTimeout(() => refinementSession.enableAbort(controller), 3000);
 		try {
@@ -697,7 +700,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				try {
 					await pipeline.selectHistory(workId, null, controller.signal);
 					const view = await pipeline.fromDescription(target.source, {
-						route: 'read_and_draw', composition: 'on', ...changed,
+						route: 'read_and_draw', composition: 'on', placement, ...changed,
 						sketch: 'on', ...(target.sketchText ? { sketch_text: target.sketchText } : {}),
 						stage1_model: stage1, stage2_model: model,
 						catalog_id: refinementCatalogId(), catalog_mode: 'fixed', canvas_aspect: refinementCanvasAspectId(),

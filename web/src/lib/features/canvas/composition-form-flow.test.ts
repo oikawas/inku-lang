@@ -19,7 +19,7 @@ host.window = globalThis;
 const { RefinementSessionState } = await import('./refinement-session.svelte.ts');
 const { createRefinementCoordinator } = await import('./refinement-coordinator.svelte.ts');
 
-test('four composition-form forks retain the parent settings and only selected execution is saved', async () => {
+function refinementFixture() {
 	const calls: Array<{ path: string; body: Record<string, unknown> }> = [];
 	let sequence = 0;
 	const view = (id: number, done = false) => ({ execution_id: `e${id}`, variation_id: `v${id}`, authority: { revision: '1' },
@@ -41,21 +41,49 @@ test('four composition-form forks retain the parent settings and only selected e
 	};
 	const session = new RefinementSessionState();
 	const work = {
+		drawDefaults: { describe: { placement: 'numbers' }, batch_text: { placement: 'words' } },
 		result: { history_id: 'parent', ddl: 'parent ddl', svg: '<svg/>', score: { instructions: [] },
 			stage1_model: 'm', stage2_model: 'm', render_seed: 123, render_color_catalog_id: 'default' },
-		displayedHistoryItem: { id: 'parent', input: 'poem', ddl: 'parent ddl', sketch_text: 'reading',
+		displayedHistoryItem: { id: 'parent', draw_options: { route: 'read_and_draw', placement: 'words' }, input: 'poem', ddl: 'parent ddl', sketch_text: 'reading',
 			description_ddl: { composition: { answer: { form: 'one_corner' } } } },
 		input: 'poem', ddl: 'parent ddl', thinking: null, instructionLang: 'ja', loading: false,
 		paintTokensIn: () => 0, paintTokensOut: () => 0,
 	};
 	const coordinator = createRefinementCoordinator({
 		apiFetch, apiError: async () => new Error('request failed'), work, session,
-		history: { syncToItem: async () => {} }, models: { stage1: () => 'm', stage2: () => 'm' },
+		history: { syncToItem: async () => {} }, models: { stage1: () => 'm', stage2: () => 'm', label: identity, shortLabel: identity },
 		catalog: { defaultId: () => 'default', effectiveId: () => 'default', available: () => [], name: () => 'default' },
 		render: { canvasAspectId: () => 'square', wild: () => false, layoutWild: () => false, fanoutLimit: () => 4 },
 		seeds: { composition: () => 1 }, lineageParentId: () => 'node', ensureVisibleLineageParentId: async () => 'node',
 		pushHistory: async () => { throw new Error('must save execution'); }, resetTargetScopedState: () => {},
 	} as unknown as Parameters<typeof createRefinementCoordinator>[0]);
+	return { coordinator, session, calls, work };
+}
+
+test('model comparisons send the Describe preference only for In words', async () => {
+	const { coordinator, calls, work } = refinementFixture();
+	await coordinator.generateModelCandidates(['model-a', 'model-b']);
+	work.drawDefaults.describe.placement = 'words';
+	await coordinator.generateModelCandidates(['model-c']);
+	work.displayedHistoryItem.draw_options.route = 'stages';
+	await coordinator.generateModelCandidates(['model-d']);
+	const forks = calls.filter(({ path }) => path.endsWith('/fork')).map(({ body }) => body.options as Record<string, unknown>);
+	assert.deepEqual(forks.map((options) => options.placement), ['numbers', 'numbers', 'words', undefined]);
+	assert.equal('placement' in forks[3], false);
+});
+
+test('composition changes use the Describe preference across all candidates and proposals', async () => {
+	const { coordinator, calls, work } = refinementFixture();
+	await coordinator.generateCompositionCandidates({ kind: 'form', form: 'bands' }, 4, 'selected:model');
+	work.drawDefaults.describe.placement = 'words';
+	await coordinator.generateCompositionCandidates({ kind: 'proposed_theses' }, 4, 'selected:theses');
+	const forks = calls.filter(({ path }) => path.endsWith('/fork'));
+	assert.deepEqual(forks.map(({ body }) => (body.options as Record<string, unknown>).placement),
+		['numbers', 'numbers', 'numbers', 'numbers', 'words', 'words', 'words', 'words']);
+});
+
+test('four composition-form forks retain the parent settings and only selected execution is saved', async () => {
+	const { coordinator, calls, session } = refinementFixture();
 	await coordinator.generateCompositionCandidates({ kind: 'form', form: 'bands' }, 4, 'selected:model');
 	assert.equal(session.candidates.length, 4);
 	const forks = calls.filter((call) => call.path.endsWith('/fork'));

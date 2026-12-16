@@ -1,5 +1,11 @@
 # inku Android Implementation Notes
 
+## 2026-12-16 Position notation
+
+Drawing defaults has independent switches for Describe and description batches. On means Words and coordinates (`words`). Off means Coordinates only (`numbers`). The switch starts on, including for saved preferences without `placement`. It appears only in settings.
+
+In words uses the current tab’s choice even for a child drawn from a work opened in the input field. Batch retries keep the choice made at batch start. Work information and lineage show only the recorded choice and omit the field when absent.
+
 ## 2026-12-16 Placement in instructions
 
 Show placements also displays marks on the main work. In the refinement menu, select a phrase to bind it again or reposition it. Refit and reposition are also available for all applicable phrases. Reposition shows the target and model and asks for confirmation before sending. Work information shows the recorded system prompt and input sent to the placer.

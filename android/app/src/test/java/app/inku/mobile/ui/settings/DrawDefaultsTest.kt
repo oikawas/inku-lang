@@ -2,6 +2,7 @@ package app.inku.mobile.ui.settings
 
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.CatalogSelection
+import app.inku.mobile.pipeline.PositionNotation
 import app.inku.mobile.pipeline.SketchMode
 import app.inku.mobile.ui.DrawRoute
 import org.junit.Assert.assertEquals
@@ -10,6 +11,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DrawDefaultsTest {
+    @Test fun placementDefaultsAreIndependentAndNeverReplaceEarlierChoices() {
+        val old = DrawDefaultsState.fromJson("""{"describe":{"draw_route":"Stages","render_wild":true,"placement":"numbers"},
+            "batch_text":{"kotei":true},"image":{"placement":"unknown"}}""")
+        assertEquals(PositionNotation.Words, DrawDefaultsState.fromJson(null).describe.placement)
+        assertEquals(PositionNotation.Numbers, old.describe.placement)
+        assertEquals(PositionNotation.Words, old.batchText.placement)
+        assertEquals(PositionNotation.Words, old.image.placement)
+        val changed = old.withPurpose(DrawDefaultPurpose.BatchText, old.batchText.copy(placement = PositionNotation.Numbers))
+        val restored = DrawDefaultsState.fromJson(changed.toJson())
+        assertEquals(changed, restored)
+        assertTrue(restored.batchText.kotei)
+        assertTrue(restored.describe.renderWild)
+        assertEquals(DrawRoute.Stages, restored.describe.drawRoute)
+        assertEquals(PositionNotation.Words, DrawDefaultsState.defaultFor(DrawDefaultPurpose.BatchText).placement)
+    }
+
 
     @Test
     fun defaultsUseMatchImageForImagePurposes() {

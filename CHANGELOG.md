@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
+
 - In Drawing defaults, choose Position notation separately for Describe and description batches using In words. The default is Words and coordinates. As an exception to the new-user rule, this also applies to existing users who have not saved this choice. It changes the writing and review prompts. Choose Coordinates only for the previous behavior. Existing works stay unchanged.
 - Editing position words can show an LLM notice on the drawing button. Drawing from the instructions then asks the model to place the edited phrases. Moving a handle can flag a departure from the words.
 - New API and CLI runs using In words default to `words` when `placement` is omitted, independently of account settings. This also applies to the Web demo and `draw-trial-driver.py`. Use `placement: numbers` or `--placement numbers` for coordinates alone.

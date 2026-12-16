@@ -45,7 +45,9 @@ import app.inku.mobile.ui.resolvedDrawDefaultModel
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.CatalogSelection
 import app.inku.mobile.data.model.ColorCatalogs
+import app.inku.mobile.pipeline.PositionNotation
 import app.inku.mobile.pipeline.SketchMode
+import app.inku.mobile.ui.positionLabel
 import app.inku.mobile.ui.DrawRoute
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.InkuViewModel
@@ -212,6 +214,18 @@ internal fun DrawDefaultsSettingsPanel(
                             viewModel.updateDrawDefault(purpose, entry.copy(kotei = on))
                         },
                     )
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                        DefaultSwitchRow(
+                            title = "${strings.positionNotation} · ${entry.placement.positionLabel(strings)}",
+                            checked = entry.placement == PositionNotation.Words,
+                            onCheckedChange = { on ->
+                                val notation = if (on) PositionNotation.Words else PositionNotation.Numbers
+                                viewModel.updateDrawDefault(purpose, entry.copy(placement = notation))
+                            },
+                        )
+                        Text(strings.positionHelp, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
 
                 DefaultSwitchRow(

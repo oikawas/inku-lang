@@ -88,7 +88,8 @@ class InkuIconWiringTest {
         assertEquals(
             mapOf(
                 "canvas_aspect" to "canvas", "models" to "drawing-model", "catalog" to "color-catalog", "route" to "draw-route",
-                "sketch" to "sketch", "composition" to "composition", "wild" to "lift-stroke-limit", "svg_size" to "svg-size", "created" to "created",
+                "sketch" to "sketch", "composition" to "composition", "placement" to "btn-change-layout",
+                "wild" to "lift-stroke-limit", "svg_size" to "svg-size", "created" to "created",
             ),
             WORK_CONDITION_ICON,
         )

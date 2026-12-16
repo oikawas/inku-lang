@@ -3,6 +3,7 @@ package app.inku.mobile.ui.settings
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.CatalogSelection
+import app.inku.mobile.pipeline.PositionNotation
 import app.inku.mobile.pipeline.SketchMode
 import app.inku.mobile.ui.DrawRoute
 import org.json.JSONArray
@@ -36,6 +37,7 @@ data class DrawDefaultEntry(
     val catalogId: String = "default",
     val canvasAspect: String = CanvasAspects.DEFAULT_ID,
     val modelId: String = "",
+    val placement: PositionNotation = PositionNotation.Words,
 )
 
 data class DrawDefaultsState(
@@ -94,6 +96,7 @@ data class DrawDefaultsState(
             .put("sketch_mode", entry.sketchMode.wire)
             .put("description_composition", entry.descriptionComposition)
             .put("kotei", entry.kotei)
+            .put("placement", entry.placement.wire)
             .put("render_wild", entry.renderWild)
             .put("catalog_id", entry.catalogId)
             .put("canvas_aspect", entry.canvasAspect)
@@ -127,6 +130,7 @@ data class DrawDefaultsState(
                 descriptionComposition = obj.optBoolean("description_composition", fallback.descriptionComposition),
                 // A default saved before the key reads as the fallback's off.
                 kotei = obj.optBoolean("kotei", fallback.kotei),
+                placement = PositionNotation.recorded(obj.optString("placement")) ?: fallback.placement,
                 renderWild = obj.optBoolean("render_wild", fallback.renderWild),
                 catalogId = catalog,
                 canvasAspect = canvas,

@@ -70,6 +70,15 @@ interface HistoryDao {
     @Query("$WHOLE_WORK WHERE history_items.id = :id LIMIT 1")
     suspend fun getById(id: String): HistoryItemEntity?
 
+    @Query("$WHOLE_WORK WHERE history_items.id IN (:ids)")
+    suspend fun lineageWorks(ids: List<String>): List<HistoryItemEntity>
+
+    /** Only the links for this owner's requested works. The caller checks the frozen bytes before projection. */
+    @Query("SELECT * FROM pipeline_history_links WHERE owner_id = :ownerId AND history_id IN (:ids) " +
+        "AND CASE WHEN json_valid(CAST(fork_context_bytes AS TEXT)) THEN " +
+        "json_type(CAST(fork_context_bytes AS TEXT), '\$.config.description_ddl.placement') = 'text' ELSE 0 END")
+    suspend fun positionLinks(ownerId: String, ids: List<String>): List<PipelineHistoryLinkEntity>
+
     /** Includes lineage-only children; their thumbnail can arrive after their save. */
     @Query("$WHOLE_WORK WHERE history_items.id = :id LIMIT 1")
     fun observeById(id: String): Flow<HistoryItemEntity?>

@@ -67,6 +67,10 @@ interface InkuStrings {
     val drawCompositionSwitch: String
     /** The process words (P9, 2026-12-06), as Web `drawDefaultsKotei`. */
     val drawKoteiSwitch: String
+    val positionNotation: String
+    val positionWords: String
+    val positionNumbers: String
+    val positionHelp: String
     val drawFlowLabel: String
     val drawOptions: String
     val descriptionHint: String

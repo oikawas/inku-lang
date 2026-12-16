@@ -14,6 +14,8 @@ internal data class BatchConditions(
     val review: Boolean = false,
     /** The process words of the batch tab (P9). */
     val kotei: Boolean = false,
+    // Only legacy snapshots omit this. New batches always freeze the batch tab's choice.
+    val placement: app.inku.mobile.pipeline.PositionNotation = app.inku.mobile.pipeline.PositionNotation.Numbers,
 )
 
 internal data class NumberedBatchLine(val number: Int, val input: String)

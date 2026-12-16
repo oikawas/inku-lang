@@ -30,6 +30,17 @@ class BatchRetryStateTest {
         assertEquals(listOf(2, 4, 7), snapshot.lines.map(NumberedBatchLine::number))
     }
 
+    @Test fun placementIsFrozenForRetriesAndOlderBatchesKeepCoordinatesOnly() {
+        val words = app.inku.mobile.pipeline.PositionNotation.Words
+        val numbers = app.inku.mobile.pipeline.PositionNotation.Numbers
+        assertEquals(numbers, snapshot.conditions.placement)
+        val started = snapshot.copy(conditions = conditions.copy(placement = words))
+        val next = started.copy(conditions = started.conditions.copy(placement = numbers))
+        assertEquals(1, failedBatchLines(started, listOf(BatchFailure(7, "third", "failed"))).size)
+        assertEquals(words, started.conditions.placement)
+        assertEquals(numbers, next.conditions.placement)
+    }
+
     @Test fun automaticRetryStopsAtTheConfiguredBoundOrOnInterruption() {
         val failures = listOf(BatchFailure(7, "third", "failed"))
         assertFalse(batchRetryAllowed(failures, completedRounds = 0, limit = 0, interrupted = false))

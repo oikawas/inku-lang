@@ -77,6 +77,7 @@ data class PaintRequest(
      * [readAndDraw] only.
      */
     val kotei: Boolean? = null,
+    val placement: PositionNotation = PositionNotation.Words,
     val compositionForm: String? = null,
     val compositionMainLaw: String? = null,
     val descriptionReview: Boolean = false,

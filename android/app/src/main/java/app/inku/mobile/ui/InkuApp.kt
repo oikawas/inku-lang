@@ -5408,6 +5408,10 @@ private fun LineageNodeCard(
                     IconBeside(derivationKindIcon(derivationKind)) {
                         Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    history?.placement?.let { notation ->
+                        Text("${S.positionNotation} · ${notation.positionLabel(S)}",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     item?.stage1Model?.takeIf { it.isNotBlank() }?.let { model ->
                         Text(model.substringAfter(':'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -7960,6 +7964,7 @@ internal enum class GenerationInfoField {
     RenderSeed,
     SeedText,
     RenderWild,
+    PositionNotation,
     ColorCatalog,
     CatalogReadingMethod,
     CatalogReadingText,
@@ -8130,6 +8135,9 @@ internal fun generationInfoSections(
                 GenerationInfoRow(GenerationInfoField.RenderSeed, columnOrMetadata(item.renderSeed, "render_seed")),
                 GenerationInfoRow(GenerationInfoField.SeedText, value(item.seedText)),
                 GenerationInfoRow(GenerationInfoField.RenderWild, renderWild),
+                app.inku.mobile.pipeline.PositionNotation.forWork(item.drawRoute, savedContext)?.let {
+                    GenerationInfoRow(GenerationInfoField.PositionNotation, it.wire)
+                },
                 GenerationInfoRow(
                     GenerationInfoField.ColorCatalog,
                     catalogFallbackNote?.let { note ->
@@ -8182,6 +8190,10 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
     val sentPrompts by produceState<SentPrompts?>(null, item.id) {
         value = null
         value = runCatching { viewModel.sentPrompts(item.id) }.getOrNull()
+    }
+    val sections = remember(item, savedContext, strings) {
+        val fallback = catalogFallbackNote(workConditionOptions(item, savedContext), savedWorkIsImage(savedContext), strings)
+        generationInfoSections(item, savedContext, fallback)
     }
     val extraMetrics = remember(item.id, item.renderMetadataJson, item.scoreJson) {
         extractWorkExtraMetrics(item)
@@ -8298,13 +8310,6 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
                                 }
                             }
                         }
-                    }
-                    // Four parses of the metadata; built once per work, not per recomposition.
-                    val catalogFallback = remember(item.id, savedContext, strings) {
-                        catalogFallbackNote(workConditionOptions(item, savedContext), savedWorkIsImage(savedContext), strings)
-                    }
-                    val sections = remember(item.id, item.renderMetadataJson, savedContext, catalogFallback) {
-                        generationInfoSections(item, savedContext, catalogFallback)
                     }
                     sections.forEach { section ->
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
@@ -8423,6 +8428,7 @@ private fun generationInfoFieldLabel(field: GenerationInfoField): String = when 
     GenerationInfoField.CompositionSeed -> S.generationInfoCompositionSeed
     GenerationInfoField.RenderSeed -> S.generationInfoRenderSeed
     GenerationInfoField.SeedText -> S.generationInfoSeedText
+    GenerationInfoField.PositionNotation -> S.positionNotation
     GenerationInfoField.RenderWild -> S.generationInfoRenderWild
     GenerationInfoField.ColorCatalog -> S.generationInfoColorCatalog
     GenerationInfoField.CatalogReadingMethod -> S.catalogReadingSelection
@@ -8462,6 +8468,8 @@ internal fun generationInfoDisplayValue(row: GenerationInfoRow, strings: InkuStr
     row.field == GenerationInfoField.InputRoute && row.value == "image_ddl_to_pipeline" -> strings.generationInfoInputRouteImageDdlToPipeline
     row.field == GenerationInfoField.VisionOutputMode && row.value == "description" -> strings.generationInfoVisionOutputModeDescription
     row.field == GenerationInfoField.VisionOutputMode && row.value == "ddl" -> strings.generationInfoVisionOutputModeDdl
+    row.field == GenerationInfoField.PositionNotation ->
+        app.inku.mobile.pipeline.PositionNotation.recorded(row.value)?.positionLabel(strings).orEmpty()
     row.field == GenerationInfoField.RenderWild && row.value == "true" -> strings.generationInfoWildLifted
     row.field == GenerationInfoField.RenderWild && row.value == "false" -> strings.generationInfoWildNotLifted
     row.field == GenerationInfoField.VariationAmplitude && row.value != "—" -> strings.variationAmplitudeLabel(row.value)

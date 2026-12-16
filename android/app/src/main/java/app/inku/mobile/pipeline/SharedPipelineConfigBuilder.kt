@@ -45,6 +45,7 @@ data class SharedPipelineConfigRequest(
     val parent: PreparedPipelineConfig? = null,
     val parentCompositionSeed: Long? = null,
     val parentColorRecord: ParentColorRecord? = null,
+    val placement: PositionNotation = PositionNotation.Words,
 )
 
 data class PreparedPipelineConfig(
@@ -112,6 +113,11 @@ class SharedPipelineConfigBuilder(
             .put("macro_summaries", JSONArray())
             .put("route", request.route)
             .put("reads_images", request.descriptionReview == true)
+            .also { manifest ->
+                if (request.kind == "description" && request.route == "read_and_draw") {
+                    manifest.put("placement", request.placement.wire)
+                }
+            }
             // Off sends nothing, so an off configuration is the one before the key existed.
             .also { manifest -> if (request.kotei) manifest.put("kotei", true) }
             .put("parent", if (parent != null || request.parentCompositionSeed != null || request.parentColorRecord != null) {

@@ -440,7 +440,7 @@ impl PlacementRecord {
             .collect::<Vec<_>>();
         for pass in 0..4 {
             for (p, m) in phrases.iter().zip(&mut matches) {
-                if m.state != "unrecorded" {
+                if m.index.is_some() || m.state != "unrecorded" {
                     continue;
                 }
                 let mut best = None;
@@ -487,6 +487,10 @@ impl PlacementRecord {
                             j,
                             if !numbers {
                                 "numbers_changed"
+                            } else if r["by"] == "drag_origin" {
+                                // The preview keeps the previous mark only while displaced.
+                                // Commit discards it before automatic placement.
+                                "unrecorded"
                             } else if !words {
                                 "words_changed"
                             } else {

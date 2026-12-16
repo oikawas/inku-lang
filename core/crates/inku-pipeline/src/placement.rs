@@ -775,7 +775,10 @@ fn rewrite(input: Input) -> Option<Value> {
             if let Some(center) = pivot {
                 out["overlay"] = center.mark(&numbers)?;
             }
-            if p.kind != "angle" && set.matches[index].state == "unrecorded" {
+            if p.kind != "angle"
+                && set.matches[index].index.is_none()
+                && set.matches[index].state == "unrecorded"
+            {
                 let mut preview = opened.unwrap_or(set).bind(index)?;
                 preview["placements"].as_array_mut()?.last_mut()?["by"] = json!("drag_origin");
                 out["placement_record"] = preview;
@@ -1229,6 +1232,41 @@ mod tests {
             json!([[0.4, 0.3], [0.8, 0.3], [0.8, 0.7], [0.4, 0.3]])
         );
     }
+    #[test]
+    fn restored_preview_does_not_offer_placement_for_a_name_change() {
+        for (source, word) in [
+            (
+                "「右下」（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。",
+                "右下",
+            ),
+            ("右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。", "右下"),
+        ] {
+            let moved = run(
+                json!({"source":source,"opened_source":source,"index":0,"operation":"move","drag":[200,200,0,0,300,300]}),
+                true,
+            );
+            let record = &moved["placement_record"];
+            assert_eq!(
+                run(moved.clone(), false)["placements"][0]["state"],
+                "numbers_changed"
+            );
+            for name in [word, "川辺"] {
+                let mut input = json!({"source":source.replace(word,name),"placement_record":record,"config":crate::focused_flow::config()});
+                input["config"]["language"] = json!("ja");
+                let view = run(input.clone(), false);
+                assert_eq!(view["placements"][0]["state"], "unrecorded");
+                assert!(view["placements"][0]["previous"].is_null());
+                assert_eq!(view["pending"], 0);
+                input["operation"] = json!("move");
+                input["index"] = json!(0);
+                input["drag"] = json!([200, 200, 0, 0, 300, 300]);
+                let next = run(input, true);
+                assert!(next["source"].is_string());
+                assert!(next.get("placement_record").is_none());
+            }
+        }
+    }
+
     #[test]
     fn drag_in_screen_units_preserves_old_mark() {
         let mut req = json!({"source":"「月」（横1/2、縦0.2）に、円。","operation":"move","index":0,"drag":[0,0,100,25,400,250]});

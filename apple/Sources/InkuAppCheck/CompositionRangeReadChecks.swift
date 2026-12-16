@@ -11,19 +11,22 @@ import InkuUI
     }
     let table = R.read(Data(#"{"schema":"inku.composition-ranges.v1","ranges":[{"key":"left","words":{"ja":"左上","en":"top left"},"bounds":[[0,1],[0,1],[1,3],[1,3]],"corner":false},{"key":"right","words":{"ja":"右下","en":"bottom right"},"bounds":[[2,3],[2,3],[1,1],[1,1]],"corner":false}]}"#.utf8))
     try expect(table.count == 2, "table")
-    func key(_ text: String) -> String? { R.scan(text).first.flatMap { R.matching($0, table)?.key } }
+    func matchedName(_ text: String) -> String? {
+        guard let range = R.scan(text).first, range.matchesName else { return nil }
+        return range.name
+    }
     // only equal words and exact rationals fold; language-specific syntax stays bounded
-    try expect(key("［構図］右下（横４／６～１，縦２／３~１）に、円。") == "right", "fullwidth")
-    try expect(key("左上（横2/3〜1、縦2/3〜1）に、円。") == nil, "other bounds")
-    try expect(key("左上（横0〜0.333333、縦0〜1/3）に、円。") == nil, "decimal is not 1/3")
-    try expect(key("A circle at [composition] the top left (horizontal 0 to 2/6, vertical 0 to 1/3).") == "left", "english mark")
-    try expect(key("A circle ON the top left (HORIZONTAL 0 TO 1/3, VERTICAL 0 TO 1/3).") == "left", "english case")
-    try expect(key("A circle ON the Top Left (HORIZONTAL 0 TO 1/3, VERTICAL 0 TO 1/3).") == nil, "name case")
-    try expect(R.parseBody("horizontal ０ to 1/3, vertical 0 to 1/3", lang: "en") == nil, "en fullwidth")
-    try expect(R.parseBody("horizontal 0 ~ 1/3, vertical 0 to 1/3", lang: "en") == nil, "en tilde")
-    try expect(R.parseBody("横0〜1/1000001、縦0〜1", lang: "ja") == nil, "denominator limit")
-    for digit in ["⓪", "⁰"] { try expect(R.parseBody("横\(digit)〜1/3、縦0〜1/3", lang: "ja") == nil, "digit \(digit)") }
-    try expect(R.parseBody("横0〜1 / 3、縦0〜1/3", lang: "ja") == nil, "spaced fraction")
+    try expect(matchedName("［構図］右下（横４／６～１，縦２／３~１）に、円。") == "右下", "fullwidth")
+    try expect(matchedName("左上（横2/3〜1、縦2/3〜1）に、円。") == nil, "other bounds")
+    try expect(matchedName("左上（横0〜0.333333、縦0〜1/3）に、円。") == nil, "decimal is not 1/3")
+    try expect(matchedName("A circle at [composition] the top left (horizontal 0 to 2/6, vertical 0 to 1/3).") == "top left", "english mark")
+    try expect(matchedName("A circle ON the top left (HORIZONTAL 0 TO 1/3, VERTICAL 0 TO 1/3).") == "top left", "english case")
+    try expect(matchedName("A circle ON the Top Left (HORIZONTAL 0 TO 1/3, VERTICAL 0 TO 1/3).") == nil, "name case")
+    try expect(R.scan("A circle at the bottom right (horizontal ０ to 1/3, vertical 0 to 1/3).").first?.bounds == nil, "en fullwidth")
+    try expect(R.scan("A circle at the bottom right (horizontal 0 ~ 1/3, vertical 0 to 1/3).").first?.bounds == nil, "en tilde")
+    try expect(R.scan("右下（横0〜1/1000001、縦0〜1）に、円。").first?.bounds == nil, "denominator limit")
+    for digit in ["⓪", "⁰"] { try expect(R.scan("右下（横\(digit)〜1/3、縦0〜1/3）に、円。").first?.bounds == nil, "digit \(digit)") }
+    try expect(R.scan("右下（横0〜1 / 3、縦0〜1/3）に、円。").first?.bounds == nil, "spaced fraction")
     let bare = R.scan("画面の横0.2〜0.5、縦0〜0.3の範囲に、円。").first
     try expect(bare?.bounds != nil && bare?.name == "", "unnamed frame without placement")
     // editing only the range follows matching names and preserves surrounding source bytes
@@ -32,7 +35,7 @@ import InkuUI
     let left = R.edit(source, range: range, body: "横０〜１／３、縦０〜１／３", table: table)
     try expect(left.source == "  紙。\n［構図］左上（横０〜１／３、縦０〜１／３）に、赤い円。\n青い線。  ", "follow left")
     let custom = R.edit(left.source, range: left.range, body: "横0.1〜0.4、縦0.2〜0.5", table: table)
-    try expect(custom.range.name == "指定の範囲" && R.matching(custom.range, table) == nil, "chosen place")
+    try expect(custom.range.name == "指定の範囲" && !custom.range.matchesName, "chosen place")
     for body in ["横1〜0、縦0〜1", "横0〜1.1、縦0〜1", "横0〜0、縦0〜1", "typing"] {
         let invalid = R.edit(source, range: range, body: body, table: table)
         try expect(invalid.range.bounds == nil && invalid.source.contains("（\(body)）"), "invalid \(body)")
@@ -40,18 +43,18 @@ import InkuUI
     try expect(R.read(Data(#"{"schema":"wrong","ranges":[]}"#.utf8)).isEmpty, "wrong schema")
     try expect(R.read(Data(#"{"schema":"inku.composition-ranges.v1","ranges":[{"bounds":"invalid"}]}"#.utf8)).isEmpty, "invalid row")
     // Japanese hyphens accept the reported edit and follow the matching range name
-    try expect(R.parseBody("横1/3-2/3、縦2/3〜1", lang: "ja") == [.init(1, 3), .init(2, 3), .init(2, 3), .init(1, 1)], "ja hyphen bounds")
+    try expect(R.scan("右下（横1/3-2/3、縦2/3〜1）に、円。").first?.bounds == [.init(1, 3), .init(2, 3), .init(2, 3), .init(1, 1)], "ja hyphen bounds")
     let ja = "右下（横2/3〜1、縦2/3〜1）に、赤い円。"
     for body in ["横0-1/3、縦0－1/3", "横０ － １／３、縦０ - １／３"] {
         let edited = R.edit(ja, range: try XCTUnwrapRange(R.scan(ja).first), body: body, table: table)
-        try expect(edited.source == "左上（\(body)）に、赤い円。" && key(edited.source) == "left", "ja hyphen \(body)")
+        try expect(edited.source == "左上（\(body)）に、赤い円。" && matchedName(edited.source) == "左上", "ja hyphen \(body)")
     }
     // English hyphens and en dashes follow matching range names with optional spaces
     let en = "A circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
     for body in ["horizontal 0-1/3, vertical 0–1/3", "horizontal 0 – 1/3, vertical 0 - 1/3"] {
-        try expect(R.parseBody(body, lang: "en") == table[0].bounds, "en parse \(body)")
+        try expect(R.scan("A circle at the top left (\(body)).").first?.bounds == table[0].bounds, "en parse \(body)")
         let edited = R.edit(en, range: try XCTUnwrapRange(R.scan(en).first), body: body, table: table)
-        try expect(edited.source == "A circle at the top left (\(body))." && key(edited.source) == "left", "en hyphen \(body)")
+        try expect(edited.source == "A circle at the top left (\(body))." && matchedName(edited.source) == "top left", "en hyphen \(body)")
     }
     try expect(!R.table.isEmpty, "core table")
     // Web codemirror-ranges.ts: fold, open, frame, follow.

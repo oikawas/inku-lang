@@ -11,6 +11,12 @@ extension AppModel {
         display.webCopy("placementLlm", "LLM を呼びます") + " · " + placementModelLabel
     }
 
+    func beforeReviewPlacementCount(source: String, workID: String) async throws -> Int {
+        let saved = try await savedConfiguration(workID: workID)
+        let query = try await placementQuery(source: source, workID: workID, draft: nil, saved: saved)
+        return try await Task.detached(priority: .userInitiated) { try query.states().pending }.value
+    }
+
     package func placementNotice(pending count: Int) -> String? {
         guard count > 0 else { return nil }
         let english = count == 1 ? "When you draw, the LLM places this edited or unplaced phrase."
@@ -63,6 +69,7 @@ extension AppModel {
 }
 
 @MainActor struct PlacementControls: View {
+    @Environment(\.inkuPhoneLayout) private var phone
     @State private var repositionOffer: RepositionOffer?
     let model: AppModel
     let work: SavedWork?
@@ -85,38 +92,9 @@ extension AppModel {
             }
             if let states = draft.states, draft.query?.source.utf8.elementsEqual(text.utf8) == true,
                draft.owner == work?.id, !states.rows.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        if states.rows.contains(where: { $0.hasMark }) {
-                            Button { draft.visible.toggle() } label: {
-                                Label(display.webCopy("placementShow", "置きを見せる"), systemImage: draft.visible ? "eye.fill" : "eye")
-                            }.foregroundStyle(draft.visible ? Color.accentColor : .secondary)
-                        }
-                        ForEach(states.rows.filter(\.hasPlacementWords)) { row in
-                            HStack(spacing: 5) {
-                                Button(row.label) { draft.select(row) }
-                                    .foregroundStyle(row.id == draft.selected ? Color.accentColor : .primary)
-                                ForEach(row.tags, id: \.self) { tag in badge(tag, row: row) }
-                                if (work != nil && row.state == "placed") || row.state == "unrecorded" || row.flags.contains("reference_moved") {
-                                    Menu {
-                                        if row.state == "placed" || row.state == "unrecorded" { reposition([row.id]) }
-                                        if row.state == "unrecorded" || row.flags.contains("reference_moved") {
-                                            Button(display.webCopy("placementBind", "結び直す")) { rewrite("bind", row.id) }
-                                        }
-                                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(row.label) }
-                                }
-                            }.padding(4).background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
-                        }
-                        if work != nil, states.rows.contains(where: \.hasPlacementWords) {
-                            Menu(display.webCopy("placementAll", "すべての句")) {
-                                reposition([])
-                                if states.rows.contains(where: { $0.flags.contains("off_law") }) {
-                                    Button(display.webCopy("placementFit", "法則に合わせ直す")) { rewrite("refit", nil) }
-                                }
-                            }
-                        }
-                    }.buttonStyle(.borderless)
-                }.fixedSize(horizontal: false, vertical: true).disabled(blocked || model.isBusy || !draft.editable)
+                commands(states).buttonStyle(.borderless)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .disabled(blocked || model.isBusy || !draft.editable)
                 if let notice = model.placementNotice(pending: states.pending) {
                     Text(notice)
                         .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
@@ -147,6 +125,80 @@ extension AppModel {
         }
     }
 
+    @ViewBuilder private func commands(_ states: PlacementQuery.States) -> some View {
+        if phone {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    visibility(states)
+                    Spacer(minLength: 4)
+                    allPhrases(states)
+                }
+                // Keep the editor reachable when many phrases share a short keyboard viewport.
+                ViewThatFits(in: .vertical) {
+                    VStack(alignment: .leading, spacing: 2) { phrases(states) }
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 2) { phrases(states) }
+                    }.frame(height: 110)
+                }.frame(maxHeight: 110)
+            }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    visibility(states)
+                    phrases(states)
+                    allPhrases(states)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func visibility(_ states: PlacementQuery.States) -> some View {
+        if states.rows.contains(where: { $0.hasMark }) {
+            Button { draft.visible.toggle() } label: {
+                Label(display.webCopy("placementShow", "置きを見せる"), systemImage: draft.visible ? "eye.fill" : "eye")
+                    .frame(minHeight: phone ? 44 : nil).contentShape(Rectangle())
+            }.foregroundStyle(draft.visible ? Color.accentColor : .secondary)
+        }
+    }
+
+    private func phrases(_ states: PlacementQuery.States) -> some View {
+        let layout = phone ? AnyLayout(WrappingHStack(spacing: 5)) : AnyLayout(HStackLayout(spacing: 5))
+        return ForEach(states.rows.filter(\.hasPlacementWords)) { row in
+            layout {
+                Button { draft.select(row) } label: {
+                    Text(row.label).lineLimit(1).frame(maxWidth: phone ? 160 : nil, minHeight: phone ? 44 : nil)
+                        .contentShape(Rectangle())
+                }.foregroundStyle(row.id == draft.selected ? Color.accentColor : .primary)
+                ForEach(row.tags, id: \.self) { tag in badge(tag, row: row) }
+                if (work != nil && row.state == "placed") || row.state == "unrecorded" || row.flags.contains("reference_moved") {
+                    Menu {
+                        if row.state == "placed" || row.state == "unrecorded" { reposition([row.id]) }
+                        if row.state == "unrecorded" || row.flags.contains("reference_moved") {
+                            Button(display.webCopy("placementBind", "結び直す")) { rewrite("bind", row.id) }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .frame(minWidth: phone ? 44 : nil, minHeight: phone ? 44 : nil)
+                            .contentShape(Rectangle()).accessibilityLabel(row.label)
+                    }
+                }
+            }.padding(4).background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+        }
+    }
+
+    @ViewBuilder private func allPhrases(_ states: PlacementQuery.States) -> some View {
+        if work != nil, states.rows.contains(where: \.hasPlacementWords) {
+            Menu {
+                reposition([])
+                if states.rows.contains(where: { $0.flags.contains("off_law") }) {
+                    Button(display.webCopy("placementFit", "法則に合わせ直す")) { rewrite("refit", nil) }
+                }
+            } label: {
+                Text(display.webCopy("placementAll", "すべての句")).frame(minHeight: phone ? 44 : nil).contentShape(Rectangle())
+            }
+        }
+    }
+
     private func rewrite(_ operation: String, _ index: Int?) {
         draft.perform(operation, index: index, source: text) { text = $0 }
     }
@@ -163,8 +215,13 @@ extension AppModel {
     @ViewBuilder private func badge(_ tag: String, row: PlacementQuery.Row) -> some View {
         switch tag {
         case "numbers_changed":
-            Menu(display.webCopy("placementMoved", "言葉から離れた")) {
+            Menu {
                 Button(display.webCopy("placementBind", "結び直す")) { rewrite("bind", row.id) }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(display.webCopy("placementMoved", "言葉から離れた"))
+                    if phone { Image(systemName: "ellipsis.circle") }
+                }.frame(minHeight: phone ? 44 : nil).contentShape(Rectangle())
             }
         case "off_law":
             Menu(display.webCopy("placementOff", "法則から外れた")) {

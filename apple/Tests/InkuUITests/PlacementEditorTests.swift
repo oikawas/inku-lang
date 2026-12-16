@@ -227,6 +227,11 @@ import InkuPersistence
             let edited = try await app.placementQuery(source: renamed, workID: work.id, draft: nil)
             XCTAssertEqual(try edited.states().pending, 1)
             XCTAssertEqual(try edited.states().rows.first?.tags, ["words_changed"])
+            let unchanged = try await app.beforeReviewPlacementCount(source: source, workID: work.id)
+            let changed = try await app.beforeReviewPlacementCount(source: renamed, workID: work.id)
+            XCTAssertNil(app.placementNotice(pending: unchanged))
+            XCTAssertEqual(changed, 1)
+            XCTAssertNotNil(app.placementNotice(pending: changed))
         }
         let calls = await script.actions
         XCTAssertEqual(calls, ["above"])

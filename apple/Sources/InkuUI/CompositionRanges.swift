@@ -27,7 +27,6 @@ public enum CompositionRanges {
         public init(_ numerator: Int64, _ denominator: Int64) { self.numerator = numerator; self.denominator = denominator }
         var value: Double { Double(numerator) / Double(denominator) }
         static func < (a: Self, b: Self) -> Bool { a.numerator * b.denominator < b.numerator * a.denominator }
-        static func same(_ a: Self, _ b: Self) -> Bool { a.numerator * b.denominator == b.numerator * a.denominator }
     }
     /// left, top, right, bottom.
     public typealias Bounds = [Rational]
@@ -45,11 +44,10 @@ public enum CompositionRanges {
         public var start: Int, end: Int, nameStart: Int, nameEnd: Int, bodyStart: Int, bodyEnd: Int
         public var name: String
         public var body: String
-        public let lang: String
         public var bounds: Bounds?
         var index: Int?
         var marker: NSRange?
-        var matchesName = false
+        package var matchesName = false
     }
 
     /// The core's table, read once.
@@ -66,12 +64,6 @@ public enum CompositionRanges {
         }
         return pairs.count == 4 ? [pairs[0], pairs[2], pairs[1], pairs[3]] : nil
     }
-
-    public static func parseBody(_ body: String, lang: String) -> Bounds? {
-        scan(lang == "ja" ? "右下（\(body)）に、円。" : "A circle at the bottom right (\(body)).").first?.bounds
-    }
-
-    public static func sameBounds(_ a: Bounds, _ b: Bounds) -> Bool { a.count == 4 && b.count == 4 && zip(a, b).allSatisfy { Rational.same($0, $1) } }
 
     public static func preview(_ bounds: Bounds, invalid: Bool = false) -> Preview { Preview(bounds: bounds.map(\.value), invalid: invalid) }
 
@@ -163,7 +155,7 @@ public enum CompositionRanges {
             let raw = ns.substring(with: body)
             return NumericRange(start: full.location, end: NSMaxRange(full), nameStart: name.location, nameEnd: NSMaxRange(name),
                 bodyStart: body.location, bodyEnd: NSMaxRange(body), name: ns.substring(with: name),
-                body: raw, lang: raw.contains("横") ? "ja" : "en", bounds: bounds(item), index: item.index,
+                body: raw, bounds: bounds(item), index: item.index,
                 marker: item.marker_span?.checked(text), matchesName: item.matches_name == true)
         }
         // The name span excludes quoted phrases. Matching the table controls folding only.
@@ -176,11 +168,6 @@ public enum CompositionRanges {
     }
 
     public static func scan(_ text: String) -> [NumericRange] { syntax(text)?.ranges ?? [] }
-
-    public static func matching(_ range: NumericRange, _ table: [Entry]) -> Entry? {
-        guard range.matchesName, let bounds = range.bounds else { return nil }
-        return table.first { $0.words[range.lang] == range.name && sameBounds($0.bounds, bounds) }
-    }
 
     public static func edit(_ source: String, range: NumericRange, body: String, table: [Entry], opened: String? = nil, move: ((String, Int, String) -> ExactJSON?)? = nil) -> (source: String, range: NumericRange) {
         let typed = (source as NSString).replacingCharacters(in: NSRange(location: range.bodyStart, length: range.bodyEnd - range.bodyStart), with: body)
@@ -221,8 +208,9 @@ public struct RangeEditorState: Equatable, Sendable {
     public init() {}
 
     static func contains(_ range: CompositionRanges.NumericRange, _ selection: NSRange) -> Bool {
+        // At the closing edge, Backspace would delete a folded character.
         selection.length == 0
-            ? selection.location > range.start && selection.location < range.end
+            ? selection.location > range.start && selection.location <= range.end
             : selection.location < range.end && NSMaxRange(selection) > range.start
     }
 
@@ -250,7 +238,7 @@ public struct RangeEditorState: Equatable, Sendable {
         if let syntax = CompositionRanges.syntax(text) {
             for row in syntax.rows {
                 let inside = focused && (selection.length == 0
-                    ? selection.location > row.span.location && selection.location < NSMaxRange(row.span)
+                    ? selection.location > row.span.location && selection.location <= NSMaxRange(row.span)
                     : NSIntersectionRange(selection, row.span).length > 0)
                 if inside { state.selectedPlacement = row.span }
                 if row.quoted, row.words.length > 0 {

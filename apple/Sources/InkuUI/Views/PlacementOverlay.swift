@@ -6,6 +6,7 @@ struct PlacementOverlay: View {
     let draft: PlacementDraft
     let paper: CGRect
     @Binding var text: String
+    var thumbnail = false
     @State private var preview: (index: Int, mark: ExactJSON)?
     @State private var translation: (index: Int, delta: CGSize)?
     @State private var lastTurn: ContinuousClock.Instant?
@@ -22,7 +23,10 @@ struct PlacementOverlay: View {
         var path = Path()
         func end(_ p: CGPoint) { path.addEllipse(in: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)) }
         switch mark["shape"].string {
-        case "frame": path.addRect(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
+        case "frame":
+            let frame = CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
+            let inset = frame.intersection(paper.insetBy(dx: 2, dy: 2))
+            path.addRect(thumbnail && !inset.isEmpty ? inset : frame)
         case "cross":
             path.move(to: CGPoint(x: a.x - 8, y: a.y)); path.addLine(to: CGPoint(x: a.x + 8, y: a.y))
             path.move(to: CGPoint(x: a.x, y: a.y - 8)); path.addLine(to: CGPoint(x: a.x, y: a.y + 8))
@@ -60,8 +64,17 @@ struct PlacementOverlay: View {
             Path { $0.move(to: center(previous)); $0.addLine(to: mid) }.stroke(color, lineWidth: 1).allowsHitTesting(false)
         }
         if !row.label.isEmpty {
-            Text(row.label).font(.caption2).lineLimit(1).padding(2).background(.regularMaterial)
-                .position(x: mid.x, y: mid.y - 16).allowsHitTesting(false)
+            let label = Text(row.label).font(.caption2).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(2).background(.regularMaterial).allowsHitTesting(false)
+            if thumbnail {
+                let width = min(128, max(0, paper.width - 4))
+                let height = min(18, paper.height)
+                let x = min(paper.maxX - width / 2, max(paper.minX + width / 2, mid.x))
+                let y = min(paper.maxY - height / 2, max(paper.minY + height / 2, mid.y - 24))
+                label.frame(width: width, height: height).position(x: x, y: y)
+            } else {
+                label.position(x: mid.x, y: mid.y - 16)
+            }
         }
         let stroke = path(current).applying(CGAffineTransform(translationX: delta.width, y: delta.height))
         let hit = row.kind == "angle" ? Path(ellipseIn: CGRect(x: mid.x - 11, y: mid.y - 11, width: 22, height: 22))

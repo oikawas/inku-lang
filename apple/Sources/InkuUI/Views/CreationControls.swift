@@ -492,6 +492,8 @@ struct CreationDisplayedProcess: View {
     private var boxText: String { model.ddlBoxText(for: work) }
     private var boxEditable: Bool { saved && !disabled && !work.trashed && !model.isBusy }
     @State private var confirmingDiscard = false
+    @State private var beforeReviewPending: Int?
+    @State private var beforeReviewFailed = false
     @State private var displayedContext: SavedAuthoringContext?
     @State private var composition: CompositionRecordSnapshot?
     private var readRecord: Data? { displayedContext?.descriptionDDL ?? (model.selectedWorkID == work.id ? model.savedDescriptionDDL : nil) }
@@ -611,9 +613,25 @@ struct CreationDisplayedProcess: View {
         if let beforeReview, !beforeReview.isEmpty {
             DisclosureGroup(model.display.localized("見比べる前の指示書")) {
                 Text(beforeReview).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                if beforeReviewFailed {
+                    Text(model.display.webCopy("placementFailed", "置きを更新できませんでした。")).foregroundStyle(.red)
+                } else if let beforeReviewPending, let notice = model.placementNotice(pending: beforeReviewPending) {
+                    Text(notice).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
                 Button(model.display.localized("この指示書で子を描く")) {
                     Task { _ = await model.drawEditedDDL(work: work, source: beforeReview, forceEdit: true) }
-                }.disabled(disabled)
+                }.disabled(disabled || beforeReviewPending == nil)
+            }
+            .task(id: [work.id, beforeReview, model.placementRecordKey]) {
+                beforeReviewPending = nil
+                beforeReviewFailed = false
+                do {
+                    let count = try await model.beforeReviewPlacementCount(source: beforeReview, workID: work.id)
+                    guard !Task.isCancelled else { return }
+                    beforeReviewPending = count
+                } catch {
+                    if !Task.isCancelled { beforeReviewFailed = true }
+                }
             }
         }
     }

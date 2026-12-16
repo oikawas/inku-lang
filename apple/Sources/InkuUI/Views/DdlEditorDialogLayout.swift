@@ -70,7 +70,7 @@ struct DdlEditorDialogLayout<Footer: View>: View {
     }
 
     /// The iPhone's row under the editor: a small preview beside the hint.
-    private func phonePreview(width: CGFloat) -> some View {
+    func phonePreview(width: CGFloat) -> some View {
         HStack(alignment: .top, spacing: 10) {
             previewImage(width: min(100, width * 0.25), height: 72)
             previewHint
@@ -102,11 +102,13 @@ struct DdlEditorDialogLayout<Footer: View>: View {
             let ratio = work.renderCanvasAspectRatio ?? 1
             let imageWidth = min(width, height * ratio)
             let imageHeight = imageWidth / ratio
-            ArtworkThumbnail(work: work, thumbnails: model.thumbnails)
-                .frame(width: imageWidth, height: imageHeight)
+            // The preview already has the paper aspect ratio. Avoid the library tile's inset
+            // so the visible paper and the drag coordinate space have the same edges.
+            ArtworkThumbnail(work: work, thumbnails: model.thumbnails, fills: true)
+                .frame(width: imageWidth, height: imageHeight).clipped()
                 .overlay {
                     if placement.visible {
-                        PlacementOverlay(draft: placement, paper: CGRect(x: 0, y: 0, width: imageWidth, height: imageHeight), text: $text)
+                        PlacementOverlay(draft: placement, paper: CGRect(x: 0, y: 0, width: imageWidth, height: imageHeight), text: $text, thumbnail: true).clipped()
                     } else if let preview, preview.bounds.count == 4 {
                         let bounds = preview.bounds
                         Rectangle().stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: preview.invalid ? [2, 3] : [6, 4]))
@@ -122,7 +124,7 @@ struct DdlEditorDialogLayout<Footer: View>: View {
             let size = min(width, height * ratio)
             Color.white.frame(width: size, height: size / ratio)
                 .overlay {
-                    PlacementOverlay(draft: placement, paper: CGRect(x: 0, y: 0, width: size, height: size / ratio), text: $text)
+                    PlacementOverlay(draft: placement, paper: CGRect(x: 0, y: 0, width: size, height: size / ratio), text: $text, thumbnail: true).clipped()
                 }
         } else {
             Text(model.display.webCopy("ddlEditorNoArtwork", "描画後に作品が表示されます"))

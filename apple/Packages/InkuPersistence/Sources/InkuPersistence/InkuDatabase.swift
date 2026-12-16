@@ -271,14 +271,21 @@ public actor InkuDatabase {
     }
 
     public func work(id: String) throws -> SavedWork? {
-        try queue.read { try SavedWork.fetchOne($0, key: id) }
+        try queue.read { db in
+            guard var work = try SavedWork.fetchOne(db, key: id) else { return nil }
+            work.positionNotation = try Self.positionNotations([work], in: db)[id]
+            return work
+        }
     }
 
     /// Recent entries including trash, without SVG or score payloads.
     public func recentMetadata(limit: Int = 100) throws -> [SavedWork] {
         guard (1...1000).contains(limit) else { throw PersistenceError.invalidRecord("invalid page") }
         return try queue.read { db in
-            try SavedWork.fetchAll(db, sql: "SELECT \(Self.metadataColumns) FROM history h ORDER BY h.at DESC, h.id ASC LIMIT ?", arguments: [limit])
+            var works = try SavedWork.fetchAll(db, sql: "SELECT \(Self.metadataColumns) FROM history h ORDER BY h.at DESC, h.id ASC LIMIT ?", arguments: [limit])
+            let notation = try Self.positionNotations(works, in: db)
+            for i in works.indices { works[i].positionNotation = notation[works[i].id] }
+            return works
         }
     }
 
@@ -460,7 +467,7 @@ public actor InkuDatabase {
                 \(Self.libraryJoin) WHERE \(filter.sql)
                 ORDER BY h.at \(query.order == .newest ? "DESC" : "ASC"), h.id ASC LIMIT ? OFFSET ?
                 """, arguments: filter.arguments + [limit, offset])
-            return LibraryPage(items: try rows.map(Self.libraryItem), total: total)
+            return LibraryPage(items: try Self.libraryItems(rows, in: db), total: total)
         }
     }
 
@@ -479,7 +486,7 @@ public actor InkuDatabase {
                 \(Self.libraryJoin) WHERE \(filter.sql)
                 ORDER BY h.at \(query.order == .newest ? "DESC" : "ASC"), h.id ASC
                 """, arguments: filter.arguments)
-            let items = try rows.map(Self.libraryItem)
+            let items = try Self.libraryItems(rows, in: db)
             let locations = Set(items.map(\.id)).map { id in
                 let found = location(id)
                 return (workID: id, executionID: found.executionID, effectID: found.effectID)
@@ -585,7 +592,7 @@ public actor InkuDatabase {
                 \(grouped) ORDER BY latest_at \(query.order == .newest ? "DESC" : "ASC"), root_id ASC
                 LIMIT ? OFFSET ?
                 """, arguments: arguments + [limit, start])
-            let groups = try rows.map { row -> LibraryGroup in
+            var groups = try rows.map { row -> LibraryGroup in
                 let root: String = row["root_id"]
                 guard let representative = try Row.fetchOne(db, sql: """
                     SELECT \(Self.libraryProjection(includeSVG: includeSVG)), a.note AS library_note, coalesce(a.for_revision, 0) AS library_revision
@@ -597,6 +604,10 @@ public actor InkuDatabase {
                 return LibraryGroup(rootNodeID: root, representative: try Self.libraryItem(representative),
                                     itemCount: row["item_count"], starredCount: row["starred_count"],
                                     revisionCount: row["revision_count"], latestAt: row["latest_at"])
+            }
+            let notation = try Self.positionNotations(groups.map(\.representative.work), in: db)
+            for i in groups.indices {
+                groups[i].representative.work.positionNotation = notation[groups[i].representative.id]
             }
             return LibraryGroupPage(groups: groups, total: total, offset: start, anchorRootNodeID: anchor?.rootNodeID)
         }
@@ -955,7 +966,7 @@ public actor InkuDatabase {
                 return edge
             }
             let generations = try Self.projectLineageGenerations(nodeIDs: [focusNodeID] + orderedIDs, in: db).generations
-            let items = try orderedIDs.map { id -> LineageItem in
+            var items = try orderedIDs.map { id -> LineageItem in
                 guard let node = try LineageNode.fetchOne(db, key: id), let generation = generations[id] else {
                     throw PersistenceError.corruptDatabase
                 }
@@ -965,6 +976,10 @@ public actor InkuDatabase {
                                                  arguments: [id]) ?? 0
                 return LineageItem(node: node, work: work, annotation: annotation,
                                    generation: generation, childCount: childCount)
+            }
+            let notation = try Self.positionNotations(items.compactMap(\.work), in: db)
+            for i in items.indices {
+                if let id = items[i].work?.id { items[i].work?.positionNotation = notation[id] }
             }
             return LineageGraph(focusNodeID: focusNodeID,
                                 nodes: pathOnly ? items : items.sorted { ($0.node.at, $0.id) < ($1.node.at, $1.id) },
@@ -1060,6 +1075,24 @@ public actor InkuDatabase {
             $0 == .svg ? "'' AS svg" : "h.\($0.rawValue)"
         }.joined(separator: ", ")
         return columns + ", length(CAST(h.svg AS BLOB)) AS library_svg_bytes"
+    }
+
+    private static func positionNotations(_ works: [SavedWork], in db: Database) throws -> [String: String] {
+        let ids = works.filter { $0.drawRoute == "read_and_draw" }.map(\.id)
+        let rows = try savedContextFields(workIDs: ids, fields: """
+            json_extract(context, '$.config.description_ddl.placement') AS notation
+            """, condition: """
+            json_extract(context, '$.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
+            AND json_extract(context, '$.config.description_ddl.placement') IN ('words', 'numbers')
+            """, in: db)
+        return Dictionary(uniqueKeysWithValues: rows.map { ($0["work_id"], $0["notation"]) })
+    }
+
+    private static func libraryItems(_ rows: [Row], in db: Database) throws -> [LibraryItem] {
+        var items = try rows.map(libraryItem)
+        let notation = try positionNotations(items.map(\.work), in: db)
+        for i in items.indices { items[i].work.positionNotation = notation[items[i].id] }
+        return items
     }
 
     private static func libraryItem(_ row: Row) throws -> LibraryItem {

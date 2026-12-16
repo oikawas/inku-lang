@@ -17,6 +17,7 @@ import InkuUI
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
         try? await app.selectSharedDrawingModel("fixture:fixture")
         app.inputMode = "description"; app.descriptionText = "🌙 紫の にほへる妹 [大海人皇子] 人妻ゆゑに"; app.language = "ja"; app.seedText = "42"
+        app.catalogMode = "fixed"
         app.descriptionComposition = composed
         guard app.drawRoute == "read_and_draw", app.sketchMode == "on" else { throw CheckFailure.message("read and draw defaults") }
         let request = try app.requestForCurrentInput()
@@ -121,6 +122,9 @@ import InkuUI
     try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
     try? await app.selectSharedDrawingModel("fixture:fixture")
     var defaults = app.drawDefaults
+    // Keep catalog selection out of this writer-only fixture.
+    defaults["describe"]?.catalog.mode = "fixed"
+    defaults["describe"]?.placement = "words"
     // The fixture answers the uncomposed writer, so composition is off here.
     defaults["describe"]?.kotei = "on"; defaults["describe"]?.composition = "off"; defaults["describe"]?.route = "read_and_draw"
     try app.saveDrawDefaults(defaults)
@@ -135,6 +139,8 @@ import InkuUI
     guard app.errorText == nil, let parent = app.selectedWork, parent.koteiRequested == "1" else {
         throw CheckFailure.message("process words: the new work did not record on: \(app.errorText ?? app.status)")
     }
+    guard parent.positionNotation == "words" else { throw CheckFailure.message("Parent notation: \(parent.positionNotation ?? "-"), request \(try request.savedPositionNotation())") }
+    defaults["describe"]?.placement = "numbers"
     defaults["describe"]?.kotei = "off"
     try app.saveDrawDefaults(defaults)
     await app.selectWork(parent)
@@ -156,6 +162,35 @@ import InkuUI
     guard app.errorText == nil, let typed = app.selectedWork, typed.id != parent.id, typed.id != child.id else {
         throw CheckFailure.message("process words: the input box did not draw a child: \(app.errorText ?? app.status)")
     }
+    let database = try InkuDatabase(url: folder.appendingPathComponent("kotei.sqlite"))
+    let pack = folder.appendingPathComponent("notation.inkupack")
+    let ids = [parent.id, child.id, typed.id]
+    for id in ids { try await database.setAnnotation(id: id, note: "test data") }
+    try await database.exportWorkPack(ids: ids, to: pack, host: "macos", appVersion: "test", build: 0)
+    let imported = try InkuDatabase(url: folder.appendingPathComponent("notation.sqlite"))
+    let context = try await app.savedConfiguration(workID: parent.id)
+    let options = try ExactJSON(data: context.renderOptions)
+    let render = ExactJSON.object(["canvas_height": options["canvas"]["height"], "clip": try ExactJSON(data: context.clipPolicy)])
+    let plan = try await imported.importWorkPack(WorkPackReader(url: pack), renderDefaults: render.data)
+    guard Set(plan.workIDs) == Set(ids), let node = parent.lineageNodeID else {
+        throw CheckFailure.message("Position notation pack missing parent or child")
+    }
+    for store in [database, imported] {
+        let graph = try await store.lineage(focusNodeID: node)
+        let page = try await store.libraryPage()
+        for id in ids {
+            let expected = id == parent.id ? "words" : "numbers"
+            guard try await store.work(id: id)?.positionNotation == expected,
+                  graph?.nodes.first(where: { $0.work?.id == id })?.work?.positionNotation == expected,
+                  page.items.first(where: { $0.id == id })?.work.positionNotation == expected else {
+                throw CheckFailure.message("Position notation missing on work, lineage or page: \(expected)")
+            }
+        }
+    }
+    if let path = ProcessInfo.processInfo.environment["INKU_NOTATION_FIXTURE"] {
+        try FileManager.default.copyItem(at: pack, to: URL(fileURLWithPath: path))
+    }
+    print("Position notation: words parent, numbers children, lineage and work pack round trip.")
     guard typed.drawRoute == "read_and_draw", typed.koteiRequested == "1", typed.compositionRequested == "0",
           typed.sketchRequested == parent.sketchRequested else {
         throw CheckFailure.message("process words: the input box's child recorded route \(typed.drawRoute ?? "nil"), "
@@ -173,6 +208,13 @@ import InkuUI
 /// with the work's sketch, models, catalog and seed, and saving it keeps that execution as the child (no new drawing).
 @MainActor private func checkCompositionForm(app: AppModel, work: SavedWork, provider: ReadAndDrawCheckProvider,
                                              database: InkuDatabase) async throws {
+    var defaults = app.drawDefaults
+    defaults["describe"]?.placement = "numbers"
+    try app.saveDrawDefaults(defaults)
+    let comparison = try await app.makeRefinementRequest(work: work, kind: "model_comparison", modelReference: "fixture:fixture")
+    guard try comparison.savedPositionNotation() == "numbers" else {
+        throw CheckFailure.message("Model comparison took its parent's position notation")
+    }
     let form = CompositionFormModel(work: work)
     await form.initialize(app: app)
     guard form.contextAvailable, !form.sourceIsLocked, form.currentForm == "one_corner", !form.switchesComposition,
@@ -191,7 +233,7 @@ import InkuUI
         throw CheckFailure.message("composition form candidate: \(form.failures) \(form.errorText ?? "") \(calls.compactMap { $0["tag"].string })")
     }
     let candidate = form.candidates[0]
-    guard candidate.work.renderSeed == work.renderSeed, candidate.work.stage1Model == work.stage1Model,
+    guard candidate.work.positionNotation == "numbers", candidate.work.renderSeed == work.renderSeed, candidate.work.stage1Model == work.stage1Model,
           candidate.work.sketchText == work.sketchText,
           (candidate.work.renderColorCatalogID ?? candidate.work.catalogID) == (work.renderColorCatalogID ?? work.catalogID) else {
         throw CheckFailure.message("composition form candidate lost the work's seed, model, sketch or catalog")
@@ -207,9 +249,9 @@ import InkuUI
     let metadata = try ExactJSON(data: Data(edge.metadataJSON.utf8))
     let context = try await app.savedConfiguration(workID: child.id)
     let record = try context.descriptionDDL.map(ExactJSON.init(data:))
-    guard metadata["form_from"].string == "one_corner", metadata["form_to"].string == "grid",
+    guard child.positionNotation == "numbers", metadata["form_from"].string == "one_corner", metadata["form_to"].string == "grid",
           record?["composition"]["requested_form"].string == "grid", context.drawRoute == "read_and_draw" else {
-        throw CheckFailure.message("composition form child record: \(edge.metadataJSON)")
+        throw CheckFailure.message("composition form child record: \(edge.metadataJSON), projection \(child.positionNotation ?? "-"), config \(try ExactJSON(data: context.configuration)["description_ddl"]["placement"].string ?? "-"), route \(context.drawRoute ?? "-"), form \(record?["composition"]["requested_form"].string ?? "-")")
     }
 }
 

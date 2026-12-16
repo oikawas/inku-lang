@@ -116,6 +116,11 @@ public struct GenerationRequest: Codable, Sendable {
     /// The process words (P9, 2026-12-06): the tab's default for a new work, the parent's record for a child.
     /// Read only with `read_and_draw`; nil is off. Bootstrap puts it in the manifest; the host records it.
     public var kotei: Bool?
+
+    /// A batch freezes its manifest in configuration. Before A20 omission meant coordinates only.
+    public func savedPositionNotation() throws -> String {
+        try ExactJSON(data: configuration)["description_ddl"]["placement"].string ?? "numbers"
+    }
     /// Server `composition_form`: one of `CompositionForm.all`, only with `read_and_draw` and composition on (the
     /// composition-form refinement). Sent as `authoring.composition.form`; a saved child does not inherit it.
     public var descriptionCompositionForm: String?

@@ -759,6 +759,10 @@ private struct LineageNodeCard: View, Equatable {
                         operationRow
                         ArtworkThumbnail(work: work, thumbnails: model.thumbnails).frame(height: 118)
                         LineageNodeDisplayLabel(model: model, workID: work.id)
+                        if let notation = display.positionNotationLabel(work.positionNotation) {
+                            Text(notation).inkuFont(12).foregroundStyle(.secondary)
+                                .accessibilityLabel(display.webCopy("drawDefaultsPlacement", "位置の書き方") + " " + notation)
+                        }
                         if work.trashed { Text(display.localized("ゴミ箱（復元可能）")).inkuFont(12).foregroundStyle(.secondary) }
                         LibraryWorkTitle(work: work, untitled: display.localized("無題"), lineLimit: 2, size: 14)
                             .inkuTooltip(display.tooltipValue(work.effectiveSourceText.isEmpty ? (work.descriptionHash ?? "") : work.effectiveSourceText), focus: .none)

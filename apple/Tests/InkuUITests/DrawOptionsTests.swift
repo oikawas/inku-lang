@@ -39,6 +39,7 @@ import XCTest
 
         var defaults = DrawOptionsCore.release
         defaults["describe"]?.sketch = "off"
+        defaults["describe"]?.placement = "numbers"
         display.saveDrawDefaults(defaults)
         for _ in 0..<200 where !display.drawDefaultsSaveFailed {
             try await Task.sleep(for: .milliseconds(5))
@@ -100,6 +101,7 @@ import XCTest
         let saved = Data(#"{"route":"stages","sketch":"on","composition":"on","wild":"on","catalog":{"id":"ink","mode":"fixed"},"canvas_aspect":"a4","models":{"stage1":"openai:a","stage2":"openai:a"}}"#.utf8)
         let options = try JSONDecoder().decode(DrawOptions.self, from: saved)
         XCTAssertEqual(options.kotei, "off")
+        XCTAssertEqual(options.placement, "words")
         XCTAssertEqual(options.route, "stages")
         XCTAssertEqual(options.wild, "on")
         XCTAssertEqual(options.catalog.id, "ink")
@@ -149,6 +151,68 @@ import XCTest
         XCTAssertFalse(AppModel.koteiRecorded(work.with(kotei: "0")))
         XCTAssertFalse(AppModel.koteiRecorded(nil))
     }
+    func testPositionNotationIsOnlyARecordedFactForInWords() throws {
+        var work = SavedWork(id: "test", at: 1, input: "test data", score: "{}", svg: "<svg/>")
+        work.drawRoute = "read_and_draw"
+        for value in ["words", "numbers"] {
+            work.positionNotation = value
+            let record = try DrawOptionsCore.recorded(work, isImage: false)
+            XCTAssertEqual(record["placement"] as? String, value)
+            var defaults = DrawOptionsCore.release
+            defaults["describe"]?.placement = value == "words" ? "numbers" : "words"
+            XCTAssertEqual(try DrawOptionsCore.forRecorded(record, tab: "describe", defaults: defaults).placement,
+                           defaults["describe"]?.placement)
+            XCTAssertTrue(try DrawOptionsCore.recorded(work, isImage: true)["placement"] is NSNull)
+        }
+        work.positionNotation = "unknown"
+        XCTAssertTrue(try DrawOptionsCore.recorded(work, isImage: false)["placement"] is NSNull)
+        work.drawRoute = "stages"
+        work.positionNotation = "words"
+        XCTAssertTrue(try DrawOptionsCore.recorded(work, isImage: false)["placement"] is NSNull)
+        for tab in ["image", "batch_image"] {
+            XCTAssertFalse(DrawDefaultsSettingsView.optionKeys(tab: tab).contains("placement"))
+        }
+    }
+
+    func testPositionNotationChangesImmediatelyAndBatchKeepsStartValue() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = AppModel(databaseURL: folder.appendingPathComponent("test.sqlite"))
+        await app.initialize()
+        let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!,
+                                       requiresAPIKey: false, models: [.init(id: "writer", purposes: ["llm"])])
+        try await app.updateHostSettings(HostSettings(providers: [service],
+            models: .init(stage1Model: "fixture:writer", stage2Model: "fixture:writer")))
+        var defaults = app.drawDefaults
+        XCTAssertEqual(defaults["describe"]?.placement, "words")
+        defaults["describe"]?.placement = "numbers"
+        defaults["batch_text"]?.placement = "words"
+        try app.saveDrawDefaults(defaults)
+        app.activeDrawTab = "describe"
+        try await app.selectSharedDrawingModel("fixture:writer")
+        app.drawRoute = "read_and_draw"
+        let child = try app.requestForCurrentInput(inputMode: "description", description: "test data",
+            parentWorkID: "other", derivationKind: "description_edit")
+        XCTAssertEqual(try ExactJSON(data: child.configuration)["description_ddl"]["placement"].string, "numbers")
+        app.drawRoute = "stages"
+        let plan = try app.requestForCurrentInput(inputMode: "description", description: "test data")
+        XCTAssertNil(try ExactJSON(data: plan.configuration)["description_ddl"]["placement"].string)
+        let direct = try app.requestForCurrentInput(inputMode: "ddl", source: "test data")
+        XCTAssertNil(try ExactJSON(data: direct.configuration)["description_ddl"]["placement"].string)
+        app.activeDrawTab = "batch_text"
+        try await app.selectSharedDrawingModel("fixture:writer")
+        app.drawRoute = "read_and_draw"
+        let rows = try await app.makeBatchRows([(1, "test data"), (2, "test data")], sketchMode: "off", batchRunID: "test")
+        defaults["batch_text"]?.placement = "numbers"
+        try app.saveDrawDefaults(defaults)
+        XCTAssertEqual(app.drawSelections["batch_text"]?.placement, "numbers")
+        let restored = try JSONDecoder().decode([BatchRow].self, from: JSONEncoder().encode(rows))
+        XCTAssertEqual(try restored.map { try $0.request.savedPositionNotation() }, ["words", "words"])
+        var old = try XCTUnwrap(restored.first?.request)
+        old.configuration = Data(#"{"description_ddl":{}}"#.utf8)
+        XCTAssertEqual(try old.savedPositionNotation(), "numbers")
+    }
+
     func testRecordedWildKeepsDefault() throws {
         var defaults = DrawOptionsCore.release
         defaults["describe"]?.wild = "off"
@@ -248,13 +312,14 @@ import XCTest
         for key in keys {
             XCTAssertNotNil(recorded[key], "work record: \(key)")
             XCTAssertNotNil(selectedObject[key], "opening work: \(key)")
-            XCTAssertFalse(recorded[key] is NSNull, "work record: \(key)")
+            XCTAssertEqual(recorded[key] is NSNull, key == "placement", "work record: \(key)")
         }
         let legacy = SavedWork(id: "legacy", at: 0, input: "test", score: "{}", svg: "<svg/>", renderWild: true)
         let legacyOptions = try DrawOptionsCore.recorded(legacy, isImage: false)
         XCTAssertTrue(legacyOptions["route"] is NSNull)
         XCTAssertTrue(legacyOptions["sketch"] is NSNull)
         XCTAssertTrue(legacyOptions["composition"] is NSNull)
+        XCTAssertTrue(legacyOptions["placement"] is NSNull)
         XCTAssertTrue(legacyOptions["kotei"] is NSNull)
         XCTAssertEqual(legacyOptions["wild"] as? String, "on")
         let legacySelection = try DrawOptionsCore.forRecorded(legacyOptions, tab: "describe", defaults: DrawOptionsCore.release)

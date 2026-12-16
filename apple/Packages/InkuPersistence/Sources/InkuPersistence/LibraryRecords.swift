@@ -82,7 +82,7 @@ public struct LibraryQuery: Sendable, Equatable {
 }
 
 public struct LibraryItem: Sendable, Equatable, Identifiable {
-    public let work: SavedWork
+    public internal(set) var work: SavedWork
     public let annotation: LibraryAnnotation
     /// UTF-8 SVG size even when the listing leaves the drawing out.
     public let svgBytes: Int64
@@ -109,7 +109,7 @@ public struct LibraryDescriptionSnapshot: Sendable {
 
 public struct LibraryGroup: Sendable, Equatable, Identifiable {
     public let rootNodeID: String
-    public let representative: LibraryItem
+    public internal(set) var representative: LibraryItem
     public let itemCount: Int
     public let starredCount: Int
     public let revisionCount: Int
@@ -140,7 +140,7 @@ public struct LibraryGroupPosition: Sendable, Equatable {
 
 public struct LineageItem: Sendable, Equatable, Identifiable {
     public let node: LineageNode
-    public let work: SavedWork?
+    public internal(set) var work: SavedWork?
     public let annotation: LibraryAnnotation
     public let generation: Int
     public let childCount: Int

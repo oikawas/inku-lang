@@ -152,6 +152,10 @@ public final class AppModel {
         get { currentDrawOptions.sketch }
         set { currentDrawOptions.sketch = newValue }
     }
+    private var positionNotation: String {
+        drawSelections[activeDrawTab == "batch_text" ? "batch_text" : "describe"]?.placement ?? "words"
+    }
+
     public var drawRoute: String {
         get { currentDrawOptions.route }
         set { currentDrawOptions.route = newValue }
@@ -1364,7 +1368,8 @@ public final class AppModel {
             parentCatalogID: parent?.renderColorCatalogID ?? parent?.catalogID,
             parentColorMap: parent?.renderColorMap.map { Data($0.utf8) },
             parentRenderOptions: parent == nil ? nil : selectedContext?.renderOptions,
-            parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy, kotei: kotei)
+            parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy, kotei: kotei,
+            placement: positionNotation)
         if mode == "description" { applyDescriptionRoute(&request, settings: nextGenerationHostSettings) }
         // A description records the route, sketch, composition and process words it is drawn with, a child of an
         // opened work too (the Server records every run's `host_options`); without it core records "stages".
@@ -1459,6 +1464,7 @@ public final class AppModel {
         let useWild = wild, route = drawRoute, composition = descriptionComposition
         // The batch tab's process words, fixed for the whole batch (Web `drawChoices.batch_text.kotei`).
         let kotei = currentDrawOptions.kotei == "on"
+        let placement = drawSelections["batch_text"]?.placement ?? "words"
         let review = SettingsModel.isRegisteredModelAvailable(capturedSettings.models.stage1Model, purpose: "vision", settings: capturedSettings, facts: routingFacts)
         let captureIO = developerModeEnabled && display.preferences.captureProviderIO == true
         let autoTitleSetting = display.preferences.autoTitle
@@ -1489,7 +1495,7 @@ public final class AppModel {
                         wild: useWild, settings: capturedSettings, catalogMode: mode,
                         sketch: sketchMode == "on" ? .on : .off, batchInvariant: invariant,
                         batchSelectedCatalog: mode == "random" ? selected : nil, route: route, readsImages: route == "read_and_draw" && review,
-                        kotei: kotei)
+                        kotei: kotei, placement: placement)
                     if route == "read_and_draw" {
                         request.drawRoute = route; request.descriptionComposition = composition; request.descriptionReview = review
                     }
@@ -1793,7 +1799,7 @@ public final class AppModel {
             route: route, readsImages: review, parentCompositionSeed: work.compositionSeed,
             parentCatalogID: work.renderColorCatalogID ?? work.catalogID, parentColorMap: work.renderColorMap.map { Data($0.utf8) },
             parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
-            kotei: reading && Self.koteiRecorded(work))
+            kotei: reading && Self.koteiRecorded(work), placement: positionNotation)
         if kind == "model_comparison" {
             request.recordsDrawOptions = true
             request.drawRoute = work.drawRoute ?? saved.drawRoute ?? "stages"
@@ -1898,7 +1904,7 @@ public final class AppModel {
             sketch: sketch, savedConfiguration: saved.configuration, route: chosen.route, readsImages: review,
             parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
             parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
-            kotei: Self.koteiRecorded(work))
+            kotei: Self.koteiRecorded(work), placement: positionNotation)
         request.derivationMetadata = ExactJSON.object(mode == .description
             ? metadata.merging(["edited_from_history_id": .string(work.id)]) { _, edited in edited }
             : ["edited_from_history_id": .string(work.id), "from_sketch_state": work.sketchState.map(ExactJSON.string) ?? .null,
@@ -3104,7 +3110,7 @@ public final class AppModel {
             seed: "", wild: options.wild == "on", settings: requestSettings, parentWorkID: nil,
             derivationKind: "new", catalogMode: options.catalog.mode, sketch: options.sketch == "on" ? .on : .off,
             route: options.route, readsImages: options.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts),
-            kotei: options.kotei == "on")
+            kotei: options.kotei == "on", placement: options.placement)
         if options.route == "read_and_draw" {
             request.drawRoute = "read_and_draw"
             request.descriptionComposition = options.composition == "on"
@@ -3199,6 +3205,9 @@ public final class AppModel {
                                                  colorIDs: catalogs.map(\.id))
         drawDefaults = updated
         display.saveDrawDefaults(updated)
+        for (tab, options) in updated {
+            drawSelections[tab]?.placement = options.placement
+        }
     }
 
     public func resetDrawOptions(tab: String) {

@@ -14,7 +14,7 @@ import InkuHost
     private let tabs = ["describe", "image", "batch_text", "batch_image"]
     static func optionKeys(tab: String) -> [String] {
         let image = tab == "image" || tab == "batch_image"
-        return DrawOptionsCore.keys.filter { !image || !["route", "sketch", "composition", "kotei", "wild"].contains($0) }
+        return DrawOptionsCore.keys.filter { !image || !["route", "sketch", "composition", "kotei", "placement", "wild"].contains($0) }
     }
     private func imageTab(_ tab: String) -> Bool { tab == "image" || tab == "batch_image" }
     private func copy(_ key: String, _ fallback: String) -> String { model.display.webCopy(key, fallback) }
@@ -112,6 +112,7 @@ import InkuHost
                     Toggle(copy("drawDefaultsComposition", "構図・法則・配色"), isOn: switchBinding(tab, \.composition))
                     // The process words (P9, 2026-12-06): set only here, for the two tabs that draw from words.
                     Toggle(copy("drawDefaultsKotei", "工程の語"), isOn: switchBinding(tab, \.kotei))
+                    notationPicker(tab)
                     Toggle(copy("wildButton", "筆致制限を外す"), isOn: switchBinding(tab, \.wild))
                 }
                 catalogPicker(tab).inkuListPickerStyle()
@@ -175,6 +176,18 @@ import InkuHost
         return Binding(get: { value.wrappedValue == "on" }, set: { value.wrappedValue = $0 ? "on" : "off" })
     }
 
+    private func notationPicker(_ tab: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(copy("drawDefaultsPlacement", "位置の書き方"))
+            Picker(copy("drawDefaultsPlacement", "位置の書き方"), selection: binding(tab, \.placement)) {
+                Text(copy("placementWords", "言葉と数")).tag("words")
+                Text(copy("placementNumbers", "数だけ")).tag("numbers")
+            }.pickerStyle(.menu).labelsHidden()
+            Text(copy("drawDefaultsPlacementHint", "「言葉で描く」で使う位置の書き方です。"))
+                .inkuFont(12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func catalogPicker(_ tab: String) -> some View {
         Picker(copy("colorCatalogButton", "色カタログ"), selection: Binding(get: {
             let catalog = options(tab).catalog
@@ -212,6 +225,7 @@ import InkuHost
                         togglePicker(copy("sketchLabel", "写生"), tab: tab, path: \.sketch)
                         togglePicker(copy("drawDefaultsComposition", "構図・法則・配色"), tab: tab, path: \.composition)
                         togglePicker(copy("drawDefaultsKotei", "工程の語"), tab: tab, path: \.kotei)
+                        notationPicker(tab)
                         togglePicker(copy("wildButton", "筆致制限を外す"), tab: tab, path: \.wild)
                     }
                     catalogPicker(tab)

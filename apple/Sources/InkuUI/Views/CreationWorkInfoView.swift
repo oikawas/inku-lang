@@ -202,6 +202,9 @@ struct CreationWorkInfoView: View {
                     // Web CanvasGenerationInfo (P9, 2026-12-06): the process words are set only in Settings, so the
                     // work's record is the one place they are seen. A picture has none.
                     if information?.context?.imageDDL == nil {
+                        if let notation = model.display.positionNotationLabel(work.positionNotation) {
+                            row(copy("drawDefaultsPlacement", "位置の書き方"), notation, hint: "provenanceHintPlacement")
+                        }
                         row(copy("drawDefaultsKotei", "工程の語"), kotei(work), hint: "provenanceHintKotei")
                     }
                 }

@@ -347,7 +347,7 @@ public final class AppModel {
     public private(set) var completionRecordKey = ""
     private func refreshCompletionRecordKey() {
         let placement = currentView?.placementRecordJSON ?? selectedContext?.placementRecord
-        let key = [String(placement?.hashValue ?? 0), String(selectedContext?.migrationPlacement?.hashValue ?? 0),
+        let key = [String(selectedContext?.configuration.hashValue ?? 0), String(placement?.hashValue ?? 0), String(selectedContext?.migrationPlacement?.hashValue ?? 0),
                    String(currentView?.placementContextJSON?.hashValue ?? 0), currentView?.executionID ?? "", String(currentView?.completionRangesJSON?.hashValue ?? 0),
                    selectedWorkID ?? "", String(selectedContext?.completionRanges?.hashValue ?? 0)].joined(separator: "|")
         if key != completionRecordKey { completionRecordKey = key }
@@ -1298,32 +1298,34 @@ public final class AppModel {
     }
 
     func placementQuery(source: String, workID: String?, draft: Data?, saved: SavedAuthoringContext? = nil,
-                        imported: DDLPackageImport? = nil) throws -> PlacementQuery {
-        _ = completionRecordKey
-        func json(_ data: Data?) throws -> ExactJSON? { try data.map { try ExactJSON(data: $0) } }
-        if let workID {
-            if let view = currentView, view.savedWorkID == workID {
+                        imported: DDLPackageImport? = nil) async throws -> PlacementQuery {
+        let live = workID != nil && currentView?.savedWorkID == workID ? currentView : nil
+        let saved = saved ?? (workID != nil && selectedWorkID == workID ? selectedContext : nil)
+        let resolved = imported?.language ?? instructionLanguage(for: source)
+        let settings = nextGenerationHostSettings
+        return try await Task.detached(priority: .userInitiated) { [bootstrap, catalogID, canvasID, seedText, wild] in
+            func json(_ data: Data?) throws -> ExactJSON? { try data.map { try ExactJSON(data: $0) } }
+            if let view = live {
                 var context = try json(view.placementContextJSON) ?? .object([:])
-                if let marker = try json(saved?.migrationPlacement ?? (selectedWorkID == workID ? selectedContext?.migrationPlacement : nil)) {
-                    context["migration_placement"] = marker
-                }
+                if let marker = try json(saved?.migrationPlacement) { context["migration_placement"] = marker }
                 return try PlacementQuery(source: source, config: json(view.configurationJSON),
-                    record: json(draft ?? view.placementRecordJSON), completion: json(view.completionRangesJSON), context: context)
+                    record: json(draft ?? view.placementRecordJSON ?? saved?.placementRecord),
+                    completion: json(view.completionRangesJSON), context: context)
             }
-            guard let saved = saved ?? (selectedWorkID == workID ? selectedContext : nil) else {
-                throw HostError("saved_authoring_context_unavailable")
+            if workID != nil {
+                guard let saved else { throw HostError("saved_authoring_context_unavailable") }
+                var context = try json(saved.lawsRecords) ?? .object([:])
+                context["description_ddl"] = try json(saved.descriptionDDL) ?? .null
+                context["migration_placement"] = try json(saved.migrationPlacement) ?? .null
+                return try PlacementQuery(source: source, config: json(saved.configuration),
+                    record: json(draft ?? saved.placementRecord), completion: json(saved.completionRanges), context: context)
             }
-            var context = try json(saved.lawsRecords) ?? .object([:])
-            context["description_ddl"] = try json(saved.descriptionDDL) ?? .null
-            context["migration_placement"] = try json(saved.migrationPlacement) ?? .null
-            return try PlacementQuery(source: source, config: json(saved.configuration),
-                record: json(draft ?? saved.placementRecord), completion: json(saved.completionRanges), context: context)
-        }
-        guard let bootstrap else { throw HostError("installation_unavailable") }
-        let request = try bootstrap.request(inputMode: "ddl", source: source, description: "",
-            language: imported?.language ?? instructionLanguage(for: source), catalogID: catalogID, canvasID: canvasID,
-            seed: seedText, wild: wild, settings: nextGenerationHostSettings, importedPlugins: imported?.plugins ?? [])
-        return try PlacementQuery(source: source, config: json(request.configuration), record: json(draft))
+            guard let bootstrap else { throw HostError("installation_unavailable") }
+            let request = try bootstrap.request(inputMode: "ddl", source: source, description: "",
+                language: resolved, catalogID: catalogID, canvasID: canvasID, seed: seedText, wild: wild,
+                settings: settings, importedPlugins: imported?.plugins ?? [])
+            return try PlacementQuery(source: source, config: json(request.configuration), record: json(draft))
+        }.value
     }
 
     /// Web `CompletionRangeStatesQuery`: the displayed work's own execution when it is current, else its saved record.

@@ -79,15 +79,16 @@ struct DdlBoxEditor: View {
                            marksKey: .placement(model.saijikiRevision, pluginCallsRevision, pluginSource == text, completionStates, completionSource, model.activeCompositionThing, model.placementBox.highlight),
                            insertion: Binding(get: { model.ddlBoxInsertion }, set: { model.ddlBoxInsertion = $0 }),
                            reveal: Binding(get: { model.placementBox.visible ? model.placementBox.reveal : model.revealCompositionLine }, set: { model.revealCompositionLine = $0 }),
-                           rangeTable: CompositionRanges.table, placementDraft: model.placementBox,
+                           rangeTable: CompositionRanges.table, placementDraft: model.placementBox, placementWorkID: work.id,
                            onRangeStatus: { status in
                                rangeStatus = status
-                               if let index = status.placementIndex { model.placementBox.selected = index }
+                               if let span = status.placementSpan { model.placementBox.select(span: span, source: text) }
                                model.rangePreview = status.preview
                            },
                            completions: model.ddlCompletions, onCharacterHover: { index, line in
                                hover.index = index
-                               if let index, let row = model.placementBox.states?.rows.first(where: { NSLocationInRange(index, $0.span) }) {
+                               if let index, model.placementBox.query?.source.utf8.elementsEqual(text.utf8) == true,
+                                  let row = model.placementBox.states?.rows.first(where: { NSLocationInRange(index, $0.span) }) {
                                    model.placementBox.selected = row.id
                                }
                                guard model.compositionBoxWorkID == work.id, text == model.compositionBoxSource, let line else {
@@ -115,7 +116,7 @@ struct DdlBoxEditor: View {
             }
         }
         // Web DdlViewer `paintBlocked`: an invalid range or an IME composition holds drawing back.
-        .onChange(of: invalidSource || rangeStatus.composing, initial: true) { _, blocked in model.ddlBoxRangeBlocked = blocked }
+        .onChange(of: invalidSource || rangeStatus.composing || !model.placementBox.ready(text, workID: work.id), initial: true) { _, blocked in model.ddlBoxRangeBlocked = blocked }
         .onDisappear { model.rangePreview = nil; model.ddlBoxRangeBlocked = false }
         // Web DdlEditor: completion states are asked 180 ms after the text settles.
         .task(id: [work.id, text, model.completionRecordKey]) {

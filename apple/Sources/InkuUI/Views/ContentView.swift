@@ -815,6 +815,28 @@ public struct ContentView: View {
             else { Task { await preparePresentation(work: work) } }
         case "copy-hash": model.library.copyHash(work.id)
         case "export-card": dialog = .export(ExportSession(works: [work], preserveOrder: false, directCard: true))
+        case "placement-bind", "placement-refit", "placement-again", "placement-all":
+            guard let menu = PlacementMenu(model: model, work: work),
+                  menu.groups.contains(where: { $0.items.contains(where: { $0.id == action }) }) else { return }
+            let draft = model.placementBox
+            let source = model.ddlBoxText(for: work)
+            let selected = draft.selected
+            if action == "placement-bind" || action == "placement-refit" {
+                let bind = action == "placement-bind"
+                draft.perform(bind ? "bind" : "refit", index: bind ? selected : nil, source: source) {
+                    model.setDdlBoxText($0, for: work)
+                }
+            } else {
+                let record = draft.record
+                let indices: [Int]
+                if action == "placement-all" { indices = [] }
+                else if let selected { indices = [selected] }
+                else { return }
+                Task {
+                    _ = await model.drawEditedDDL(work: work, source: source, presentation: .workspace,
+                                                   placementDraft: record, reposition: indices)
+                }
+            }
         case "draw-ddl":
             // Web DdlViewer: the box's draft is what is drawn, once.
             let source = model.ddlBoxText(for: work)

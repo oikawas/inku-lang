@@ -547,6 +547,7 @@ struct CreationWorkInfoView: View {
         return raw == "none" ? model.display.localized("なし") : raw
     }
     private func derivation(_ kind: String?) -> String {
+        if kind == "placement_change" { return model.display.label("置き直し", "Reposition") }
         if kind == "composition_form_change" { return model.display.label("構図と法則", "Composition and laws") }
         if kind == "laws_change" { return model.display.preferences.language == "en" ? "Laws" : "法則" }
         if kind == "chunk_move" { return model.display.webCopy("aiRefineKindChunks", "まとまりの手") }

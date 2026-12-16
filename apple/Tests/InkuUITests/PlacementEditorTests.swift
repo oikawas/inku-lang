@@ -1,0 +1,258 @@
+import Foundation
+import SQLite3
+import XCTest
+import InkuHost
+import InkuPersistence
+@testable import InkuUI
+
+@MainActor final class PlacementEditorTests: XCTestCase {
+    private let corner = "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。"
+    private let top = "「上」（横0〜1、縦0〜1/3）に、赤い円を1個置く。"
+
+    private func open(_ text: String) -> RangeEditorState {
+        let body = CompositionRanges.scan(text).first!.bodyStart
+        return RangeEditorState.derive(text: text, selection: NSRange(location: body + 1, length: 0),
+            focused: true, hover: nil, previous: nil, table: CompositionRanges.table)
+    }
+
+    private func draft(_ text: String, record: ExactJSON? = nil) throws -> PlacementDraft {
+        let input = PlacementQuery(source: text, record: record)
+        let draft = PlacementDraft()
+        draft.read(input, workID: "one", states: try input.states())
+        draft.editable = true
+        return draft
+    }
+
+    func testUnloadedResetAndForeignDraftDoNotMove() throws {
+        let draft = PlacementDraft()
+        let text = top.replacingOccurrences(of: "横0〜1", with: "横0〜1/2")
+        let start = try XCTUnwrap(CompositionRanges.scan(text).first?.bodyStart)
+        func check() {
+            XCTAssertNil(draft.followNumbers(text, bodyStart: start, opened: top, workID: "one"))
+            XCTAssertNil(draft.record)
+            XCTAssertFalse(draft.failure)
+        }
+        check()
+        let query = PlacementQuery(source: top)
+        draft.read(query, workID: "other", states: try query.states())
+        check()
+        draft.reset()
+        check()
+    }
+
+    func testMoveKeepsSavedCompositionAndUsesConfiguredIndex() throws {
+        let config = try Bootstrap().request(inputMode: "ddl", source: top, description: "", language: "ja",
+            catalogID: "default", canvasID: "square", seed: "42", wild: false, settings: HostSettings())
+        let old = try ExactJSON(data: Data(#"{"placements":[{"by":"composition","kind":"range","numbers":["0","1","0","1/3"],"sentence":"\ufffcに、青い円を1個置く","words":"空","words_by":"core","layer":1}],"schema":"inku.placement-record.v1"}"#.utf8))
+        let prefix = "「空」（横0〜1、縦0〜1/3）に、青い円を1個置く。\n"
+        let query = try PlacementQuery(source: prefix + top, config: ExactJSON(data: config.configuration), record: old)
+        let draft = PlacementDraft()
+        draft.read(query, workID: "one", states: try query.states())
+        let text = prefix + top.replacingOccurrences(of: "横0〜1", with: "横0〜1/2")
+        let start = try XCTUnwrap(CompositionRanges.scan(text).last?.bodyStart)
+        _ = try XCTUnwrap(draft.followNumbers(text, bodyStart: start, opened: query.source, workID: "one"))
+        let rows = try ExactJSON(data: XCTUnwrap(draft.record))["placements"].array
+        XCTAssertEqual(rows?.first, old["placements"].array?.first)
+        XCTAssertEqual(rows?.last?["words"].string, "上")
+        XCTAssertEqual(rows?.count, 2)
+    }
+
+    func testNameOnlyDoesNotMove() throws {
+        var editing = open(corner)
+        editing.pendingName = editing.pendingName(afterEditing: NSRange(location: 0, length: 2))
+        let text = corner.replacingOccurrences(of: "右下", with: "川辺")
+        let result = editing.followedName(text: text, selection: NSRange(), focused: false, table: CompositionRanges.table,
+            move: { _, _, _ in XCTFail("Name-only edit called move"); return nil })
+        XCTAssertNil(result)
+        XCTAssertEqual(try PlacementQuery(source: text).states().pending, 0)
+    }
+
+    func testRetypingUsesFullOpenedSource() throws {
+        let initial = "紙。\n" + corner
+        let draft = try draft(initial)
+        var editing = open(initial)
+        let active = try XCTUnwrap(editing.active)
+        editing.pendingName = editing.pendingName(afterEditing: NSRange(location: active.bodyStart, length: 1))
+        let text = initial.replacingOccurrences(of: "2/3〜1", with: "0〜1/3")
+        let result = editing.followedName(text: text, selection: NSRange(), focused: false, table: CompositionRanges.table,
+            move: { source, start, opened in
+                XCTAssertEqual(opened, initial)
+                return draft.followNumbers(source, bodyStart: start, opened: opened, workID: "one")
+            })
+        XCTAssertEqual(result?.name, "左上")
+        XCTAssertNotNil(draft.record)
+    }
+
+    func testDraggingThroughTableRestoresAuthorName() throws {
+        let initial = corner.replacingOccurrences(of: "右下", with: "川辺")
+        let draft = try draft(initial)
+        var source = initial
+        for (drag, name) in [([200.0,200,0,0,300,300],"左上"), ([0,0,30,30,300,300],"川辺")] {
+            let row = try XCTUnwrap(draft.states?.rows.first)
+            let moved = try draft.move(row, drag: drag)
+            try draft.apply(moved, index: row.id, source: source) { source = $0 }
+            XCTAssertTrue(source.hasPrefix(name))
+        }
+    }
+
+    func testQuotedTypedAndRestored() throws {
+        let draft = try draft(top)
+        var editing = open(top)
+        editing.pendingName = true
+        let typed = top.replacingOccurrences(of: "横0〜1", with: "横0〜1/2")
+        XCTAssertNil(editing.followedName(text: typed, selection: NSRange(), focused: false, table: CompositionRanges.table,
+            move: { source, start, opened in draft.followNumbers(source, bodyStart: start, opened: opened, workID: "one") }))
+        let record = try ExactJSON(data: XCTUnwrap(draft.record))
+        let changed = try PlacementQuery(source: typed, record: record).states()
+        XCTAssertEqual(changed.rows.first?.state, "numbers_changed")
+        XCTAssertEqual(changed.pending, 0)
+        let restored = try PlacementQuery(source: top.replacingOccurrences(of: "上", with: "空"), record: record).states()
+        XCTAssertEqual(restored.rows.first?.state, "unrecorded")
+        XCTAssertEqual(restored.rows.first?.raw["previous"], .null)
+        XCTAssertEqual(restored.pending, 0)
+    }
+
+    private let phrase = #"place one red circle at "above" ()."#
+
+    func testPendingOnNewLiveAndReopenedWork() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let script = PlacementScript()
+        let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: script)
+        await app.initialize()
+        let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!,
+            requiresAPIKey: false, models: [ProviderModelSettings(id: "a")])
+        try await app.updateHostSettings(HostSettings(providers: [provider],
+            models: ModelSelection(stage1Model: "check:a", stage2Model: "check:a")))
+        try await app.selectSharedDrawingModel("check:a")
+        let fresh = try await app.placementQuery(source: phrase, workID: nil, draft: nil)
+        XCTAssertEqual(try fresh.states().pending, 1)
+        let drawn = await app.drawNewDDL(phrase)
+        XCTAssertTrue(drawn)
+        let work = try XCTUnwrap(app.displayedWork)
+        let source = try XCTUnwrap(work.ddl)
+        let renamed = source.replacingOccurrences(of: "above", with: "below")
+        for reopened in [false, true] {
+            if reopened { await app.selectWork(work) }
+            let initial = try await app.placementQuery(source: source, workID: work.id, draft: nil)
+            XCTAssertEqual(try initial.states().pending, 0)
+            let edited = try await app.placementQuery(source: renamed, workID: work.id, draft: nil)
+            XCTAssertEqual(try edited.states().pending, 1)
+            XCTAssertEqual(try edited.states().rows.first?.tags, ["words_changed"])
+        }
+        let calls = await script.actions
+        XCTAssertEqual(calls, ["above"])
+    }
+
+    func testPendingWithMigrationAllowance() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("works.sqlite")
+        let script = OfflineTransport()
+        let app = AppModel(databaseURL: url, transport: script)
+        await app.initialize()
+        let drawn = await app.drawNewDDL(top)
+        XCTAssertTrue(drawn)
+        let work = try XCTUnwrap(app.displayedWork)
+        let reopened = AppModel(databaseURL: url, transport: script)
+        await reopened.initialize()
+        var saved = try await reopened.savedConfiguration(workID: work.id)
+        for consumed in [false, true] {
+            saved.migrationPlacement = ExactJSON.object(["words": .array([.string("上")]),
+                "consumed": .bool(consumed), "legacy_redraw": .bool(true)]).data
+            let empty = top.replacingOccurrences(of: "横0〜1、縦0〜1/3", with: "")
+            let query = try await reopened.placementQuery(source: empty, workID: work.id, draft: nil, saved: saved)
+            XCTAssertEqual(try query.states().pending, consumed ? 0 : 1)
+            let handwritten = try await reopened.placementQuery(source: empty + "\n「下」（）に、青い円を1個置く。",
+                workID: work.id, draft: nil, saved: saved)
+            XCTAssertEqual(try handwritten.states().pending, consumed ? 1 : 2)
+        }
+        let calls = await script.actions
+        XCTAssertEqual(calls, 0)
+    }
+
+    func testMenuAndDraftSurviveEditorHandoff() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let script = OfflineTransport()
+        let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: script)
+        await app.initialize()
+        let drawn = await app.drawNewDDL(top)
+        XCTAssertTrue(drawn)
+        let work = try XCTUnwrap(app.displayedWork)
+        let source = try XCTUnwrap(work.ddl)
+        let draft = app.placementBox
+        let query = try await app.placementQuery(source: source, workID: work.id, draft: nil)
+        let states = try query.states()
+        draft.read(query, workID: work.id, states: states)
+        draft.editable = true
+        let first = try XCTUnwrap(states.rows.first)
+        draft.select(span: first.span, source: source)
+        let menu = try XCTUnwrap(PlacementMenu(model: app, work: work))
+        XCTAssertEqual(menu.groups.flatMap(\.items).map(\.id), ["placement-bind", "placement-again", "placement-all"])
+        draft.perform("bind", index: first.id, source: source) { app.setDdlBoxText($0, for: work) }
+        let bound = try XCTUnwrap(draft.record)
+        let session = DdlEditingSession(work: work, draft: app.ddlBoxText(for: work), placementRecord: bound)
+        let committed = await session.commit(to: app)
+        XCTAssertTrue(committed)
+        let child = try XCTUnwrap(app.displayedWork)
+        XCTAssertNotEqual(child.id, work.id)
+        let context = try await app.savedConfiguration(workID: child.id)
+        XCTAssertEqual(try ExactJSON(data: XCTUnwrap(context.placementRecord))["placements"].array?.first?["by"].string, "author")
+        let calls = await script.actions
+        XCTAssertEqual(calls, 0)
+    }
+
+    func testRepositionLabel() {
+        let display = DisplaySettings()
+        XCTAssertEqual(LineageView.operation("placement_change", display: display), "置き直し")
+        display.preferences.language = "en"
+        XCTAssertEqual(LineageView.operation("placement_change", display: display), "Reposition")
+    }
+
+    /// Optional local timing fixture. Only durations and lengths leave this process.
+    func testTypingCost() async throws {
+        let text: String
+        if let path = ProcessInfo.processInfo.environment["INKU_PLACEMENT_TIMING_DB"] {
+            var db: OpaquePointer?, stmt: OpaquePointer?
+            guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return XCTFail("Timing database") }
+            defer { sqlite3_close(db) }
+            let sql = "SELECT ddl FROM history WHERE trashed=0 ORDER BY length(ddl) DESC LIMIT 1"
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return XCTFail("Timing query") }
+            defer { sqlite3_finalize(stmt) }
+            guard sqlite3_step(stmt) == SQLITE_ROW, let data = sqlite3_column_text(stmt, 0) else { return XCTFail("Timing source") }
+            text = String(cString: data)
+        } else {
+            text = String(repeating: "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。\n", count: 100)
+        }
+        let bootstrap = try Bootstrap()
+        let highlighter = DdlHighlighter(saijiki: bootstrap.saijiki)
+        let table = CompositionRanges.table
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = AppModel(databaseURL: root.appendingPathComponent("timing.sqlite"), transport: OfflineTransport())
+        await app.initialize()
+        var edits = [Double](), queries = [Double]()
+        func elapsed(_ start: ContinuousClock.Instant) -> Double {
+            let d = start.duration(to: .now).components
+            return Double(d.seconds) * 1000 + Double(d.attoseconds) / 1e15
+        }
+        for n in 0...20 {
+            let source = text + String(UnicodeScalar(65 + n)!)
+            let start = ContinuousClock.now
+            let state = RangeEditorState.derive(text: source, selection: NSRange(location: source.utf16.count, length: 0),
+                focused: true, hover: nil, previous: nil, table: table)
+            _ = highlighter.marks(source)
+            XCTAssertEqual(CompositionRanges.scan(source).count, state.ranges.count)
+            if n > 0 { edits.append(elapsed(start)) }
+            let begin = ContinuousClock.now
+            let input = try await app.placementQuery(source: source, workID: nil, draft: nil)
+            _ = try await Task.detached(priority: .userInitiated) { try input.states() }.value
+            if n > 0 { queries.append(elapsed(begin)) }
+        }
+        for (key, values) in [("edit", edits), ("query", queries)] {
+            let sorted = values.sorted()
+            print("Placement typing \(key) utf16=\(text.utf16.count) bytes=\(text.utf8.count) n=20 median_ms=\((sorted[9]+sorted[10])/2) p95_ms=\(sorted[18])")
+        }
+    }
+}

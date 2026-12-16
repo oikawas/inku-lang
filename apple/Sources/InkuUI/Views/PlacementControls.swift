@@ -15,7 +15,7 @@ import InkuPersistence
     private var revision: [String] {
         [work?.id ?? "", model.completionRecordKey, model.language, model.canvasID, model.catalogID,
          model.nextDrawingModelReference, String(model.wild), String(blocked), String(draft.record?.hashValue ?? 0),
-         String(text.utf8.count), text]
+         String(Data(text.utf8).hashValue), text]
     }
 
     var body: some View {
@@ -56,7 +56,7 @@ import InkuPersistence
                             }
                         }
                     }.buttonStyle(.borderless)
-                }.fixedSize(horizontal: false, vertical: true).disabled(blocked || model.isBusy)
+                }.fixedSize(horizontal: false, vertical: true).disabled(blocked || model.isBusy || !draft.editable)
                 if states.pending > 0 {
                     let n = states.pending
                     let english = n == 1 ? "When you draw, the LLM places this edited or unplaced phrase."
@@ -67,17 +67,24 @@ import InkuPersistence
             }
         }.inkuFont(12)
         .task(id: revision) {
-            draft.editable = !blocked
+            if let owner = draft.owner, owner != work?.id { draft.reset() }
+            draft.editable = false
             guard !blocked else { return }
             let source = text
             do {
+                try await Task.sleep(for: .milliseconds(140))
                 let saved: SavedAuthoringContext?
                 if let work, work.id != model.selectedWorkID {
                     saved = try await model.savedConfiguration(workID: work.id)
                 } else { saved = nil }
                 guard !Task.isCancelled, source.utf8.elementsEqual(text.utf8) else { return }
-                let input = try model.placementQuery(source: source, workID: work?.id, draft: draft.record, saved: saved, imported: imported)
-                try draft.read(input, workID: work?.id)
+                let record = draft.record
+                let input = try await model.placementQuery(source: source, workID: work?.id, draft: record, saved: saved, imported: imported)
+                try Task.checkCancellation()
+                let states = try await Task.detached(priority: .userInitiated) { try input.states() }.value
+                guard !Task.isCancelled, record == draft.record, source.utf8.elementsEqual(text.utf8) else { return }
+                draft.read(input, workID: work?.id, states: states)
+                draft.editable = true
             } catch { if !Task.isCancelled { draft.failure = !source.isEmpty } }
         }
     }
@@ -88,7 +95,7 @@ import InkuPersistence
 
     @ViewBuilder private func reposition(_ indices: [Int]) -> some View {
         if let work {
-            let name = model.nextDrawingModelReference
+            let name = model.modelDisplayName(model.nextDrawingModelReference, empty: display.localized("選択してください"))
             Button(display.webCopy("placementAgain", "置き直す") + " · " + llm + " · " + name) {
                 Task {
                     if await model.drawEditedDDL(work: work, source: text, presentation: finished == nil ? .workspace : .editor,

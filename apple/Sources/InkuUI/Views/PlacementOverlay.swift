@@ -7,6 +7,8 @@ struct PlacementOverlay: View {
     let paper: CGRect
     @Binding var text: String
     @State private var preview: (index: Int, mark: ExactJSON)?
+    @State private var translation: (index: Int, delta: CGSize)?
+    @State private var lastTurn: ContinuousClock.Instant?
     @Namespace private var space
 
     private func point(_ x: ExactJSON, _ y: ExactJSON) -> CGPoint {
@@ -51,7 +53,8 @@ struct PlacementOverlay: View {
         let current = preview?.index == row.id ? preview!.mark : row.raw["overlay"]
         let previous = row.raw["previous"]
         let color: Color = draft.selected == row.id ? .orange : .blue
-        let mid = center(current)
+        let delta = translation?.index == row.id ? translation?.delta ?? .zero : .zero
+        let mid = CGPoint(x: center(current).x + delta.width, y: center(current).y + delta.height)
         if previous.object != nil {
             path(previous).stroke(color, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])).allowsHitTesting(false)
             Path { $0.move(to: center(previous)); $0.addLine(to: mid) }.stroke(color, lineWidth: 1).allowsHitTesting(false)
@@ -60,7 +63,7 @@ struct PlacementOverlay: View {
             Text(row.label).font(.caption2).lineLimit(1).padding(2).background(.regularMaterial)
                 .position(x: mid.x, y: mid.y - 16).allowsHitTesting(false)
         }
-        let stroke = path(current)
+        let stroke = path(current).applying(CGAffineTransform(translationX: delta.width, y: delta.height))
         let hit = row.kind == "angle" ? Path(ellipseIn: CGRect(x: mid.x - 11, y: mid.y - 11, width: 22, height: 22))
             : stroke.strokedPath(StrokeStyle(lineWidth: 15, lineCap: .round, lineJoin: .round))
         stroke.stroke(.white.opacity(0.85), lineWidth: 4).allowsHitTesting(false)
@@ -69,14 +72,21 @@ struct PlacementOverlay: View {
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
                 .onChanged { value in
                     draft.select(row)
-                    guard draft.editable, value.translation != .zero else { return }
+                    guard draft.editable else { return }
+                    // Translation is in displayed paper points. Only rotation needs a core preview.
+                    guard row.raw["overlay"]["shape"].string == "turn" else {
+                        translation = (row.id, value.translation)
+                        return
+                    }
+                    if let lastTurn, lastTurn.duration(to: .now) < .milliseconds(32) { return }
+                    lastTurn = .now
                     let drag = CanvasInteraction.placementDrag(from: value.startLocation, to: value.location, in: paper)
                     if let result = try? draft.move(row, drag: drag), result["overlay"].object != nil {
                         preview = (row.id, result["overlay"])
                     }
                 }
                 .onEnded { value in
-                    defer { preview = nil }
+                    defer { preview = nil; translation = nil; lastTurn = nil }
                     guard draft.editable, value.translation != .zero else { return }
                     let drag = CanvasInteraction.placementDrag(from: value.startLocation, to: value.location, in: paper)
                     do { try draft.apply(draft.move(row, drag: drag), index: row.id, source: text) { text = $0 } }

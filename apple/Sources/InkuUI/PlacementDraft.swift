@@ -16,6 +16,7 @@ import Observation
     private var opened: [Int: String] = [:]
 
     func reset() {
+        editable = false
         record = nil
         visible = false
         selected = nil
@@ -26,14 +27,20 @@ import Observation
         opened = [:]
     }
 
-    func read(_ input: PlacementQuery, workID: String?) throws {
-        let next = try input.states()
+    func read(_ input: PlacementQuery, workID: String?, states next: PlacementQuery.States) {
+        if owner != nil && owner != workID { reset() }
         if query?.source.utf8.elementsEqual(input.source.utf8) != true { opened = [:] }
-        if let selected, !next.rows.indices.contains(selected) { self.selected = nil }
+        if let selected, let old = states?.rows.first(where: { $0.id == selected }) {
+            self.selected = next.rows.first { $0.span.location == old.span.location && $0.kind == old.kind }?.id
+        }
         owner = workID
         query = input
         states = next
         failure = false
+    }
+
+    func ready(_ source: String, workID: String?) -> Bool {
+        owner == workID && !failure && query?.source.utf8.elementsEqual(source.utf8) == true
     }
 
     func select(_ row: PlacementQuery.Row) {
@@ -49,12 +56,21 @@ import Observation
         return rows[selected].span
     }
 
-    func followNumbers(_ text: String, index: Int, opened: String) -> ExactJSON? {
+    func select(span: NSRange, source: String) {
+        guard query?.source.utf8.elementsEqual(source.utf8) == true else { return }
+        selected = states?.rows.first { $0.span == span }?.id
+    }
+
+    func followNumbers(_ text: String, bodyStart: Int, opened: String, workID: String?) -> ExactJSON? {
+        guard let query, owner == workID, !failure else { return nil }
         do {
-            let context = query?.input
-            let input = PlacementQuery(source: text, config: context?.object?["config"],
-                record: try record.map { try ExactJSON(data: $0) } ?? context?.object?["placement_record"],
-                completion: context?.object?["completion_ranges"], context: context ?? .null)
+            let context = query.input
+            let input = PlacementQuery(source: text, config: context.object?["config"],
+                record: try record.map { try ExactJSON(data: $0) } ?? context.object?["placement_record"],
+                completion: context.object?["completion_ranges"], context: context)
+            let ranges = try input.states().ranges
+            guard let range = ranges.first(where: { PlacementQuery.span($0["body_span"], in: text)?.location == bodyStart }),
+                  range["valid"].bool == true, let index = range["index"].number.flatMap(Int.init) else { return nil }
             let value = try input.rewrite("move", index: index, opened: opened)
             if let updated = value.object?["placement_record"] { record = updated.data }
             return value
@@ -62,7 +78,7 @@ import Observation
     }
 
     func move(_ row: PlacementQuery.Row, drag: [Double]) throws -> ExactJSON {
-        guard let query, editable else { throw HostError("invalid_placement_request") }
+        guard let query, editable, states?.rows.first(where: { $0.id == row.id })?.span == row.span else { throw HostError("invalid_placement_request") }
         return try query.rewrite("move", index: row.id, opened: row.kind == "range" ? opened[row.id] ?? query.source : nil, drag: drag)
     }
 

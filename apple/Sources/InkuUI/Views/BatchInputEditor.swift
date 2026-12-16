@@ -124,7 +124,7 @@ struct RangeEditorStatus: Equatable {
     var preview: CompositionRanges.Preview?
     var invalid = false
     var composing = false
-    var placementIndex: Int?
+    var placementSpan: NSRange?
 }
 
 /// A word to put at the caret (Web DdlEditor `insertWord`), replacing the selection.
@@ -195,6 +195,7 @@ struct InkuTextEditor: View {
     /// Web `numericRangeEditing`: the core's range table folds matching numeric places; nil leaves the text open.
     var rangeTable: [CompositionRanges.Entry]? = nil
     var placementDraft: PlacementDraft? = nil
+    var placementWorkID: String? = nil
     var onRangeStatus: ((RangeEditorStatus) -> Void)? = nil
     /// Web `ddlCompletions`: saijiki words and macro names offered while typing; nil offers nothing.
     var completions: DdlCompletions? = nil
@@ -211,7 +212,7 @@ struct InkuTextEditor: View {
                                accessibilityLabel: accessibilityLabel,
                                textScale: display.preferences.textScale, colorScheme: colorScheme,
                                style: style, marks: marks, marksKey: marksKey, covered: covered, insertion: insertion, reveal: reveal,
-                               rangeTable: rangeTable, placementDraft: placementDraft, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
+                               rangeTable: rangeTable, placementDraft: placementDraft, placementWorkID: placementWorkID, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
                                growsToFit: growsToFit, onComposingChanged: onComposingChanged)
             .clipped()
     }

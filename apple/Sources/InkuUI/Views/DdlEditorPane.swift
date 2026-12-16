@@ -87,7 +87,7 @@ struct DdlEditorPane: View {
                 }
             }
         }
-        .onChange(of: invalidSource || rangeStatus.composing, initial: true) { _, blocked in onRangeBlocked?(blocked) }
+        .onChange(of: invalidSource || rangeStatus.composing || (work?.trashed != true && !placement.ready(text, workID: work?.id)), initial: true) { _, blocked in onRangeBlocked?(blocked) }
         .onDisappear { onRangePreview?(nil) }
         .onAppear { instructionLanguage = model.instructionLanguage(for: text) }
         .onChange(of: model.language) { _, _ in instructionLanguage = model.instructionLanguage(for: text) }
@@ -159,14 +159,15 @@ struct DdlEditorPane: View {
                                return (active.map { [$0] } ?? []) + highlighter.marks(source) + (source == completionSource ? CompletionRangeStyle.marks(completionStates) : [])
                            }, marksKey: .placement(model.saijikiRevision, pluginCallsRevision, pluginSource == text, completionStates, completionSource, nil, placement.highlight), insertion: $insertion,
                            reveal: Binding(get: { placement.reveal }, set: { placement.reveal = $0 }),
-                           rangeTable: CompositionRanges.table, placementDraft: placement,
+                           rangeTable: CompositionRanges.table, placementDraft: placement, placementWorkID: work?.id,
                            onRangeStatus: { status in
                                rangeStatus = status
-                               if let index = status.placementIndex { placement.selected = index }
+                               if let span = status.placementSpan { placement.select(span: span, source: text) }
                                onRangePreview?(status.preview)
                            },
                            completions: model.ddlCompletions, onCharacterHover: { index, _ in hover.index = index
-                               if let index, let row = placement.states?.rows.first(where: { NSLocationInRange(index, $0.span) }) {
+                               if let index, placement.query?.source.utf8.elementsEqual(text.utf8) == true,
+                                  let row = placement.states?.rows.first(where: { NSLocationInRange(index, $0.span) }) {
                                    placement.selected = row.id
                                } })
                 .environment(\.inkuEditorKeyboardEditing, { editing in

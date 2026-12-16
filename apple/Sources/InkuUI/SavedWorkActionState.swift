@@ -28,7 +28,48 @@ public enum SavedWorkActionState: Sendable, Equatable {
     }
 }
 
-/// Header popover using the same actions and availability as the native menus.
+/// Both the compact phone menu and the desktop popover act on the visible instruction draft.
+struct PlacementMenu {
+    struct Item: Identifiable {
+        let id: String
+        let title: String
+        let sends: Bool
+    }
+    struct Group: Identifiable {
+        let id: String
+        let title: String
+        let items: [Item]
+    }
+    let groups: [Group]
+
+    @MainActor init?(model: AppModel, work: SavedWork) {
+        let draft = model.placementBox
+        guard model.selectedWorkID == work.id, !work.trashed, !model.ddlBoxRangeBlocked, draft.editable,
+              draft.ready(model.ddlBoxText(for: work), workID: work.id),
+              let rows = draft.states?.rows, rows.contains(where: \.quoted) else { return nil }
+        let display = model.display
+        let again = display.webCopy("placementAgain", "置き直す") + " · "
+            + model.modelDisplayName(model.nextDrawingModelReference, empty: display.localized("選択してください"))
+        var groups: [Group] = []
+        if let row = rows.first(where: { $0.id == draft.selected && $0.quoted }),
+           row.state == "placed" || row.state == "unrecorded" {
+            var items: [Item] = []
+            if row.state == "unrecorded" || row.flags.contains("reference_moved") {
+                items.append(Item(id: "placement-bind", title: display.webCopy("placementBind", "結び直す"), sends: false))
+            }
+            items.append(Item(id: "placement-again", title: again, sends: true))
+            groups.append(Group(id: "selected", title: row.label, items: items))
+        }
+        var all: [Item] = []
+        if rows.contains(where: { $0.flags.contains("off_law") }) {
+            all.append(Item(id: "placement-refit", title: display.webCopy("placementFit", "法則に合わせ直す"), sends: false))
+        }
+        all.append(Item(id: "placement-all", title: again, sends: true))
+        groups.append(Group(id: "all", title: display.webCopy("placementAll", "すべての句"), items: all))
+        self.groups = groups
+    }
+}
+
 @MainActor
 struct SavedWorkRefinementPopover: View {
     @Bindable var model: AppModel
@@ -48,6 +89,23 @@ struct SavedWorkRefinementPopover: View {
             Text(title).inkuFont(12, weight: .bold).frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 13).padding(.vertical, 8).background(Color.accentColor.opacity(0.14))
                 .overlay(alignment: .bottom) { Rectangle().fill(Color.accentColor).frame(height: 1) }
+            if let menu = PlacementMenu(model: model, work: work) {
+                ForEach(menu.groups) { section in
+                    Text(section.title).inkuFont(10, weight: .semibold).foregroundStyle(.secondary)
+                        .padding(.horizontal, 13).padding(.top, 6)
+                    ForEach(section.items) { entry in
+                        Button { onAction(work, entry.id) } label: {
+                            HStack {
+                                InkuIcon(name: .btnChangeLayout)
+                                Text(entry.title).inkuFont(12)
+                                Spacer(minLength: 0)
+                                if entry.sends { Text("LLM").inkuFont(10, weight: .semibold) }
+                            }.padding(.horizontal, 13).padding(.vertical, 6).contentShape(Rectangle())
+                        }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled)
+                    }
+                }
+                Divider()
+            }
             group("workActionGroupLook", "色と質感") {
                 item("canvasVaryColor", "色カタログを変える", "color", .colorCatalog)
                 item("workActionColorArrangement", "配色を変える", "color-arrangement", .labelColorScheme)
@@ -141,6 +199,19 @@ struct SavedWorkRefinementActions: View {
     var body: some View {
         Group {
             Group {
+                if let menu = PlacementMenu(model: model, work: work) {
+                    ForEach(menu.groups) { section in
+                        Section(section.title) {
+                            ForEach(section.items) { entry in
+                                if entry.sends {
+                                    llm(entry.title, icon: .btnChangeLayout) { onAction(work, entry.id) }
+                                } else {
+                                    Button(entry.title, inkuIcon: .btnChangeLayout) { onAction(work, entry.id) }
+                                }
+                            }
+                        }
+                    }
+                }
                 Section(model.display.webCopy("workActionGroupLook", "色と質感")) {
                     Button(model.display.webCopy("canvasVaryColor", "色カタログを変える"), inkuIcon: .colorCatalog) { onAction(work, "color") }
                     Button(model.display.webCopy("workActionColorArrangement", "配色を変える"), inkuIcon: .labelColorScheme) { onAction(work, "color-arrangement") }

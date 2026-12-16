@@ -242,7 +242,7 @@ import XCTest
             let text = try XCTUnwrap(try ExactJSON(data: XCTUnwrap(saved.document))["source"].string)
             let config = try ExactJSON(data: saved.configuration)
             let choice = Recomposition.choose(configuration: config, source: text, mode: .principled,
-                seed: seed, placementRecord: prior, workID: id)
+                seed: seed, placementRecord: prior)
             let chosen = try XCTUnwrap(choice.source, choice.reason ?? "")
             var child = try make(chosen)
             child.parentWorkID = id

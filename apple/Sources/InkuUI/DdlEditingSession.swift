@@ -53,7 +53,7 @@ public final class DdlEditingSession: Identifiable {
 
     public func commit(to model: AppModel) async -> Bool {
         guard canSubmit(to: model) else { return false }
-        if let work = sourceWork ?? model.displayedWork {
+        if let work = sourceWork ?? model.displayedWork, !work.trashed {
             return await model.drawEditedDDL(work: work, source: draft, presentation: .editor, placementDraft: placement.record)
         }
         let previousInput = model.ddlText

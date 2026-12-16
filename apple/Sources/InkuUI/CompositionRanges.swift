@@ -4,12 +4,12 @@ import InkuHost
 
 private final class CompositionScanCache: @unchecked Sendable {
     private let lock = NSLock()
-    private var entries: [(Data, PlacementQuery.States)] = []
-    func get(_ key: Data) -> PlacementQuery.States? {
+    private var entries: [(Data, CompositionRanges.Syntax)] = []
+    func get(_ key: Data) -> CompositionRanges.Syntax? {
         lock.lock(); defer { lock.unlock() }
         return entries.first { $0.0 == key }?.1
     }
-    func put(_ key: Data, ranges: PlacementQuery.States) {
+    func put(_ key: Data, ranges: CompositionRanges.Syntax) {
         lock.lock(); defer { lock.unlock() }
         entries.removeAll { $0.0 == key }
         entries.insert((key, ranges), at: 0)
@@ -48,6 +48,7 @@ public enum CompositionRanges {
         public let lang: String
         public var bounds: Bounds?
         var index: Int?
+        var marker: NSRange?
         var matchesName = false
     }
 
@@ -55,10 +56,11 @@ public enum CompositionRanges {
     public static let table: [Entry] = read(InkuCore.compositionRanges())
 
     // Core has already parsed and reduced these numbers. Do not interpret digits in the author's text.
-    private static func bounds(_ row: ExactJSON) -> Bounds? {
-        guard row["valid"].bool == true, let values = row["numbers"].array, values.count == 4 else { return nil }
+    private static func bounds(_ row: RangeFields) -> Bounds? {
+        guard row.valid, let values = row.numbers, values.count == 4 else { return nil }
         let pairs = values.compactMap { value -> Rational? in
-            guard let parts = value.string?.split(separator: "/"), let first = parts.first, let n = Int64(first),
+            let parts = value.split(separator: "/")
+            guard let first = parts.first, let n = Int64(first),
                   let d = Int64(parts.count == 2 ? parts[1] : "1"), 0 <= n, n <= d, d > 0 else { return nil }
             return Rational(n, d)
         }
@@ -95,36 +97,80 @@ public enum CompositionRanges {
 
     private static let scanCache = CompositionScanCache()
 
-    static func syntax(_ text: String) -> PlacementQuery.States? {
-        guard !text.isEmpty else { return nil }
-        let key = text.utf8.count <= 64 * 1024 ? Data(text.utf8) : nil
-        if let key, let cached = scanCache.get(key) { return cached }
-        guard let result = try? PlacementQuery(source: text).states() else { return nil }
-        if let key { scanCache.put(key, ranges: result) }
-        return result
+    // The synchronous TextKit path needs spans and exact range fractions only. Keep the
+    // configured record (including untouched numeric tokens) in PlacementQuery.
+    struct Syntax: Sendable {
+        struct Row: Sendable {
+            let span, words: NSRange
+            let fold: NSRange?
+            let quoted: Bool
+        }
+        let rows: [Row]
+        let ranges: [NumericRange]
+    }
+    private struct Span: Decodable {
+        let utf16_start, utf16_end: Int
+        func checked(_ text: String) -> NSRange? {
+            guard utf16_start >= 0, utf16_end >= utf16_start, utf16_end <= text.utf16.count else { return nil }
+            let span = NSRange(location: utf16_start, length: utf16_end - utf16_start)
+            return Range(span, in: text) == nil ? nil : span
+        }
+    }
+    private struct RangeFields: Decodable {
+        let valid: Bool
+        let index: Int?
+        let numbers: [String]?
+        let span, body_span, words_span, name_span, marker_span: Span?
+        let quoted, matches_name: Bool?
+    }
+    private struct SyntaxFields: Decodable {
+        struct Phrase: Decodable {
+            let span, words_span: Span
+            let quoted: Bool
+            let fold_from: Int?
+        }
+        let schema: String
+        let placements: [Phrase]
+        let ranges: [RangeFields]
     }
 
-    public static func scan(_ text: String) -> [NumericRange] {
+    static func syntax(_ text: String) -> Syntax? {
+        guard !text.isEmpty else { return nil }
+        let key = text.utf8.count <= 256 * 1024 ? Data(text.utf8) : nil
+        if let key, let cached = scanCache.get(key) { return cached }
+        guard let data = try? JSONEncoder().encode(["source": text]),
+              let reply = try? JSONDecoder().decode(SyntaxFields.self, from: InkuCore.placementStates(data)),
+              reply.schema == "inku.placement-states.v1" else { return nil }
+        let rows = reply.placements.compactMap { item -> Syntax.Row? in
+            guard let span = item.span.checked(text), let words = item.words_span.checked(text) else { return nil }
+            var fold: NSRange?
+            if let start = item.fold_from, start >= span.location, start <= NSMaxRange(span) {
+                fold = NSRange(location: start, length: NSMaxRange(span) - start)
+            }
+            return Syntax.Row(span: span, words: words, fold: fold, quoted: item.quoted)
+        }
         let ns = text as NSString
-        return (syntax(text)?.ranges ?? []).compactMap { item in
-            guard let body = PlacementQuery.span(item["body_span"], in: text) else { return nil }
-            let full = PlacementQuery.span(item["span"], in: text) ?? body
-            let index = item["index"].number.flatMap(Int.init)
-            let quoted = item["quoted"].bool == true
-            let words = PlacementQuery.span(item["words_span"], in: text)
+        let ranges = reply.ranges.compactMap { item -> NumericRange? in
+            guard let body = item.body_span?.checked(text) else { return nil }
+            let full = item.span?.checked(text) ?? body
             let name: NSRange
-            if quoted, let words, words.location > 0, NSMaxRange(words) < ns.length {
+            if item.quoted == true, let words = item.words_span?.checked(text), words.location > 0, NSMaxRange(words) < ns.length {
                 name = NSRange(location: words.location - 1, length: words.length + 2)
             } else {
-                name = PlacementQuery.span(item["name_span"], in: text) ?? NSRange(location: full.location, length: 0)
+                name = item.name_span?.checked(text) ?? NSRange(location: full.location, length: 0)
             }
             let raw = ns.substring(with: body)
             return NumericRange(start: full.location, end: NSMaxRange(full), nameStart: name.location, nameEnd: NSMaxRange(name),
                 bodyStart: body.location, bodyEnd: NSMaxRange(body), name: ns.substring(with: name),
-                body: raw, lang: raw.contains("横") ? "ja" : "en", bounds: bounds(item), index: index,
-                matchesName: item["matches_name"].bool == true)
+                body: raw, lang: raw.contains("横") ? "ja" : "en", bounds: bounds(item), index: item.index,
+                marker: item.marker_span?.checked(text), matchesName: item.matches_name == true)
         }
+        let result = Syntax(rows: rows, ranges: ranges)
+        if let key { scanCache.put(key, ranges: result) }
+        return result
     }
+
+    public static func scan(_ text: String) -> [NumericRange] { syntax(text)?.ranges ?? [] }
 
     public static func matching(_ range: NumericRange, _ table: [Entry]) -> Entry? {
         guard range.matchesName, let bounds = range.bounds else { return nil }
@@ -134,9 +180,14 @@ public enum CompositionRanges {
     public static func edit(_ source: String, range: NumericRange, body: String, table: [Entry], opened: String? = nil, move: ((String, Int, String) -> ExactJSON?)? = nil) -> (source: String, range: NumericRange) {
         let typed = (source as NSString).replacingCharacters(in: NSRange(location: range.bodyStart, length: range.bodyEnd - range.bodyStart), with: body)
         var next = typed
-        let rewrite = move ?? { try? PlacementQuery(source: $0).rewrite("move", index: $1, opened: $2) }
-        if let index = range.index, let value = rewrite(typed, index, opened ?? source),
-           let moved = value["source"].string, let result = scan(moved).first(where: { $0.index == index }) {
+        let value: ExactJSON?
+        if let move {
+            // The configured reader resolves this body position to its own index.
+            value = move(typed, range.bodyStart, opened ?? source)
+        } else if let index = range.index {
+            value = try? PlacementQuery(source: typed).rewrite("move", index: index, opened: opened ?? source)
+        } else { value = nil }
+        if let moved = value?["source"].string, let result = scan(moved).first(where: { $0.start == range.start }) {
             next = (typed as NSString).replacingCharacters(in: NSRange(location: range.nameStart, length: range.nameEnd - range.nameStart), with: result.name)
         }
         var invalid = range
@@ -152,7 +203,7 @@ public struct RangeEditorState: Equatable, Sendable {
     public var active: CompositionRanges.NumericRange?
     public var pendingName = false
     var openedSource: String?
-    var selectedPlacement: Int?
+    var selectedPlacement: NSRange?
     public var hover: Int?
     public var focused = false
     public var preview: CompositionRanges.Preview?
@@ -196,16 +247,15 @@ public struct RangeEditorState: Equatable, Sendable {
                 let inside = focused && (selection.length == 0
                     ? selection.location > row.span.location && selection.location < NSMaxRange(row.span)
                     : NSIntersectionRange(selection, row.span).length > 0)
-                if inside { state.selectedPlacement = row.id }
+                if inside { state.selectedPlacement = row.span }
                 if row.quoted, row.words.length > 0 {
                     state.names.append(row.words)
                 }
                 if let fold = row.fold, !inside { state.hidden.append(fold) }
             }
-            for range in syntax.ranges where range["matches_name"].bool == true {
-                if let name = PlacementQuery.span(range["name_span"], in: text) { state.names.append(name) }
-                if let marker = PlacementQuery.span(range["marker_span"], in: text),
-                   state.active?.start != marker.location { state.hidden.append(marker) }
+            for range in syntax.ranges where range.matchesName {
+                state.names.append(NSRange(location: range.nameStart, length: range.nameEnd - range.nameStart))
+                if let marker = range.marker, state.active?.start != marker.location { state.hidden.append(marker) }
             }
         }
         // A temporarily broken axis or parenthesis stays an invalid edit until the caret leaves it:

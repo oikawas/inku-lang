@@ -62,10 +62,23 @@
 	const count = $derived(placements.source === value ? placements.pending : 0);
 	let rangeAnswer = $state.raw<RangeAnswer>();
 	let following: Promise<void> | undefined;
-	let composing = false;
-	let checkNow: (() => Promise<boolean>) | undefined;
+	let composing: Promise<void> | undefined;
+	let finishComposition: (() => void) | undefined;
+	let compositionVersion = 0;
+	function setComposing(active: boolean) {
+		if (active && !composing) {
+			compositionVersion++;
+			composing = new Promise<void>(resolve => { finishComposition = resolve; });
+		} else if (!active && composing) {
+			finishComposition?.();
+			finishComposition = undefined;
+			composing = undefined;
+		}
+	}
+	let checkNow: ((refresh?: boolean) => Promise<boolean>) | undefined;
 	export async function readyToDraw(): Promise<boolean> {
 		await tick();
+		if (composing) return false;
 		await following;
 		if (composing || following) return false;
 		const original = value, editor = placements, draft = placements.draft;
@@ -101,6 +114,7 @@
 		const attached = placements;
 		return () => {
 			alive = false;
+			setComposing(false);
 			attached.move = undefined;
 			attached.previewTurn = undefined;
 			attached.offer=undefined;
@@ -144,10 +158,11 @@
 			}
 			return false;
 		};
-		const ensure = placementCheck(check);
+		let ensure = placementCheck(check);
 		const timer = setTimeout(ensure, 140);
-		checkNow = () => {
+		checkNow = (refresh = false) => {
 			clearTimeout(timer);
+			if (refresh) ensure = placementCheck(check);
 			return ensure();
 		};
 		return () => {
@@ -230,15 +245,27 @@
 	// different revision, record, or work, or replace an IME preedit.
 	function followRange(edit: RangeEdit) {
 		const work = placementWork, draft = placements.draft, editor = placements;
-		const current = () => alive && !disabled && !composing && editor === placements &&
+		const current = () => alive && !disabled && editor === placements &&
 			work === placementWork && draft === editor.draft && following === task;
 		const follow = async (): Promise<void> => {
-			await tick();
-			while (apiFetch && current() && value.startsWith(edit.source.slice(0, edit.end))) {
+			let lastVersion = composing ? undefined : compositionVersion;
+			while (true) {
+				await tick();
+				if (!apiFetch || !current()) return;
+				// Preedit text can temporarily change even the prefix. Recheck the
+				// committed source after composition ends, never the preedit.
+				if (composing) {
+					await composing;
+					continue;
+				}
+				if (!value.startsWith(edit.source.slice(0, edit.end))) return;
 				const source = value;
-				const checked = await checkNow?.();
+				const version = compositionVersion;
+				const stale = () => source !== value || version !== compositionVersion;
+				const checked = await checkNow?.(version !== lastVersion);
+				lastVersion = version;
 				if (!current()) return;
-				if (source !== value) { await tick(); continue; }
+				if (stale()) continue;
 				const input = checked && rangeMoveInput(edit, source, rangeAnswer);
 				if (!input) return;
 				try {
@@ -246,11 +273,17 @@
 						...work, ...input, placement_draft: draft
 					});
 					if (!current()) return;
-					if (source !== value) { await tick(); continue; }
+					if (stale()) continue;
+					if (result.source !== source && control?.followName(edit, source, result.source) === 'composing') {
+						// Native input can precede the editor's composition report.
+						setComposing(true);
+						continue;
+					}
 					if (result.placement_draft) editor.draft = result.placement_draft;
-					if (result.source !== source) control?.followName(edit, source, result.source);
 				} catch {
-					if (current() && source === value) editor.failed = true;
+					if (!current()) return;
+					if (stale()) continue;
+					editor.failed = true;
 				}
 				return;
 			}
@@ -292,7 +325,7 @@
 			placement:tags,onPlacement:(index,select)=>{if(select)placements.selected=index;else placements.hover=index;},
 			lineNumbers: !compact, cursorAtEnd: compact,
 			label: t().ddlEditorInstructions, placeholder: t().ddlEditPlaceholder,
-			onChange: (next) => { value = next; onChange?.(next); }, onPreview: (next) => activeSaijikiPreview = next, onRanges: (status) => { composing = status.composing; onRanges?.(status); },
+			onChange: (next) => { value = next; onChange?.(next); }, onPreview: (next) => activeSaijikiPreview = next, onRanges: (status) => { setComposing(status.composing); onRanges?.(status); },
 			onLineHover: onLineHover ? (line) => onLineHover?.(line) : undefined };
 	}
 

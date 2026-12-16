@@ -36,7 +36,7 @@ test('box and modal settings choose line numbers and commit complete drafts', as
 	const { setup } = await harness(`export function setup(compact, value, onChange, onRanges) {
 		const isJapanese = true, disabled = false, visibleEntries = [], rangeAnswer = {source:value,rows:[]}, followRange = () => {}, callSource = '', calls = [], reason = () => '';
 		const tags = {}, placements = {};
-		let composing = false;
+		const setComposing = () => {};
 		const previewForWord = () => {}, previewForPlugin = () => {};
 		const onLineHover = undefined;
 		let activeSaijikiPreview = null;
@@ -265,7 +265,7 @@ test('discard edits in the dialog uses the saved target, leaves the box alone, a
 test('range follow retries trailing edits and skips a later phrase with the same index', async () => {
 	const { follow } = await harness(`export async function follow(edit, rows, rangeMoveInput, typeDuring) {
 		const placementWork = null, placements = { draft: null, failed: false };
-		const alive = true, disabled = false, composing = false, apiFetch = {};
+		const alive = true, disabled = false, composing = undefined, compositionVersion = 0, apiFetch = {};
 		let following, rangeAnswer, value = edit.source;
 		const calls = [], applied = [];
 		const tick = async () => {};
@@ -327,3 +327,65 @@ test('batch and demo use place spans and exclude only quoted vocabulary', async 
 	assert.match(html,/「円の左」/);
 	assert.match(html,/>円<\/span>/);
 });
+
+for (const phase of ['check', 'move', 'apply']) {
+	test(`IME during range ${phase} waits for commit and rechecks before renaming`, async () => {
+		const path = '../../components/DdlEditor.svelte';
+		const { start } = await harness(`export function start(edit, phase, rangeMoveInput, applyRangeName) {
+			const placementWork = null, placements = { draft: null, failed: false };
+			const alive = true, disabled = false, apiFetch = {}, tick = async () => {};
+			let following, rangeAnswer, composing, finishComposition, compositionVersion = 0;
+			let value = edit.source;
+			const checks = [], calls = [], applied = [];
+			${actualFunction(path, 'setComposing')}
+			function begin(when) {
+				if (phase !== when) return false;
+				phase = null;
+				setComposing(true);
+				value += 'つい';
+				return true;
+			}
+			const checkNow = async refresh => {
+				checks.push({value, refresh});
+				rangeAnswer = {source: value, rows:[{index:0, valid:true,
+					span:{utf16_start:edit.start,utf16_end:edit.end}}]};
+				begin('check');
+				return true;
+			};
+			const placementRequest = async (_, path, body) => {
+				calls.push(body);
+				begin('move');
+				return {source:body.source.replace('右下','左上'), placement_draft:'draft-' + calls.length};
+			};
+			const control = {followName(edit, source, result) {
+				if (phase === 'apply') {
+					phase = null;
+					// Native composition can precede the host status callback.
+					return applyRangeName({composing:true, state:{}}, edit, source, result);
+				}
+				applied.push(result);
+			}};
+			${actualFunction(path, 'followRange')}
+			followRange(edit);
+			return {calls, checks, applied, placements, done: following,
+				commit(text) { value = text; setComposing(false); }};
+		}`);
+		const opened = '右下（横2/3〜1、縦2/3〜1）に赤い円を1個置く。';
+		const source = opened.replaceAll('2/3〜1', '0〜1/3');
+		const edit = {index:0, start:0, end:source.indexOf('）') + 1, source, opened};
+		const run = start(edit, phase, ddlControls.rangeMoveInput, ddlControls.applyRangeName);
+		await new Promise(resolve => setImmediate(resolve));
+		assert.equal(run.checks.length, 1);
+		assert.equal(run.calls.length, phase === 'check' ? 0 : 1);
+		assert.deepEqual(run.applied, []);
+		assert.equal(run.placements.draft, null);
+		run.commit(source + '追加。');
+		await run.done;
+		assert.deepEqual(run.checks.at(-1), {value:source + '追加。', refresh:true});
+		assert.equal(run.calls.length, phase === 'check' ? 1 : 2);
+		assert.equal(run.calls.at(-1).opened_source, opened + '追加。');
+		assert.deepEqual(run.applied, [source.replace('右下','左上') + '追加。']);
+		assert.equal(run.placements.draft, 'draft-' + run.calls.length);
+		assert.equal(run.placements.failed, false);
+	});
+}

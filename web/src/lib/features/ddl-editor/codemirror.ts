@@ -86,8 +86,8 @@ export function rangeMoveInput(edit: RangeEdit, source: string, answer?: RangeAn
 export function applyRangeName(view: Pick<EditorView, 'state' | 'dispatch' | 'composing'>,
 	edit: RangeEdit, source: string, result: string) {
 	const { state } = view;
-	if (state.readOnly || view.composing || state.field(rangeEditorState).composing ||
-		state.doc.toString() !== source || source === result) return;
+	if (view.composing || state.field(rangeEditorState).composing) return 'composing' as const;
+	if (state.readOnly || state.doc.toString() !== source || source === result) return;
 	const suffix = source.slice(edit.end);
 	if (!result.startsWith(source.slice(0, edit.start)) || !result.endsWith(suffix)) return;
 	view.dispatch(state.update({
@@ -190,7 +190,7 @@ export type DdlEditorControl = {
 	configure: (options: DdlEditorOptions) => void;
 	setValue: (value: string) => void;
 	replaceValueWithHistory: (value: string) => void;
-	followName: (edit: RangeEdit, source: string, result: string) => void;
+	followName: (edit: RangeEdit, source: string, result: string) => 'composing' | undefined;
 	insertWord: (word: string) => void;
 	focus: () => void;
 	/** Lights the lines (from 0) of the chunk pointed at; an empty list clears them. */
@@ -265,7 +265,7 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 	const reportRanges = () => {
 		if (!view) return;
 		const { preview, invalid, composing } = view.state.field(rangeEditorState);
-		options.onRanges({ preview, invalid, composing });
+		options.onRanges({ preview, invalid, composing: composing || view.composing });
 	};
 	const beginComposition = () => {
 		if (compositionTimer !== null) clearTimeout(compositionTimer);
@@ -399,7 +399,7 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 			if (tr) view.dispatch(tr);
 		},
 		followName(edit, source, result) {
-			if (view) applyRangeName(view, edit, source, result);
+			if (view) return applyRangeName(view, edit, source, result);
 		},
 		replaceValueWithHistory(next) {
 			if (!view || view.composing) return;

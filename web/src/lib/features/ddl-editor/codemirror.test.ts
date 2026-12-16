@@ -102,6 +102,29 @@ test('a delayed name change keeps focus outside and preserves subsequent typing 
 	assert.equal(state.doc.toString(),text);
 });
 
+test('a delayed rename keeps the caret inside a reopened numeric range', () => {
+	const body = '横0.1〜0.4、縦0.1〜0.4';
+	const typed = changeBody(open(editor()), body);
+	let state = typed.update({effects: rangeFocusChanged.of(false)}).state;
+	const edit = state.field(rangeEditorState).follow!;
+	const text = state.doc.toString();
+	const result = text.replace('右下', '指定の範囲');
+	const caret = (doc: string) => doc.indexOf('横0.1') + '横0.1'.length;
+	state = state.update({
+		effects: [rangesChanged.of({source:text, rows:[{...fixture(text, '［構図］', '右下', body), matches_name:false}]}),
+			rangeFocusChanged.of(true)],
+		selection: {anchor:caret(text)}
+	}).state;
+	assert.equal(state.field(rangeEditorState).active?.index, 0);
+	const view = {get state(){return state;}, composing:false,
+		dispatch(tr: import('@codemirror/state').Transaction){state = tr.state;}};
+	ddlControls.applyRangeName(view as never, edit, text, result);
+	assert.equal(state.selection.main.head, caret(result));
+	assert.equal(state.field(rangeEditorState).active?.index, 0);
+	state = state.update(state.replaceSelection('5')).state;
+	assert.equal(state.doc.toString(), result.replace('横0.1', '横0.15'));
+});
+
 test('a delayed first rename keeps the second range open and rebases its move on the new name', () => {
 	const original = '右下（横2/3〜1、縦2/3〜1）に赤い円を1個置く。\n左上（横0〜1/3、縦0〜1/3）に青い円を1個置く。';
 	const left = '横0〜1/3、縦0〜1/3';

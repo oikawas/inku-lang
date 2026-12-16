@@ -79,8 +79,8 @@ export function rangeMoveInput(edit: RangeEdit, source: string, answer?: RangeAn
 	return { source, opened_source, index: edit.index, operation: 'move' };
 }
 
-// Dispatch only the changed phrase. CodeMirror maps the current selection
-// through the edit and focus stays with whichever control the author chose.
+// Leave shared text, especially the numeric body, outside the replacement.
+// CodeMirror can then map a caret that re-entered the range while we waited.
 export function applyRangeName(view: Pick<EditorView, 'state' | 'dispatch' | 'composing'>,
 	edit: RangeEdit, source: string, result: string) {
 	const { state } = view;
@@ -88,8 +88,14 @@ export function applyRangeName(view: Pick<EditorView, 'state' | 'dispatch' | 'co
 	if (state.readOnly || state.doc.toString() !== source || source === result) return;
 	const suffix = source.slice(edit.end);
 	if (!result.startsWith(source.slice(0, edit.start)) || !result.endsWith(suffix)) return;
+	let from = edit.start, to = edit.end, resultEnd = result.length - suffix.length;
+	while (from < to && from < resultEnd && source[from] === result[from]) from++;
+	while (from < to && from < resultEnd && source[to - 1] === result[resultEnd - 1]) {
+		to--;
+		resultEnd--;
+	}
 	view.dispatch(state.update({
-		changes: { from: edit.start, to: edit.end, insert: result.slice(edit.start, result.length - suffix.length) },
+		changes: { from, to, insert: result.slice(from, resultEnd) },
 		annotations: isolateHistory.of('full'), userEvent: 'input.rangeName'
 	}));
 }

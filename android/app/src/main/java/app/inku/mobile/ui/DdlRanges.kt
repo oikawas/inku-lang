@@ -146,11 +146,11 @@ internal data class RangeDisplaySpan(
 internal data class RangeDisplay(val text: String, val spans: List<RangeDisplaySpan>)
 
 internal fun displayDdlRanges(source: String, table: CompositionRangeTable, expandedStart: Int? = null,
-    analysis: PlacementEditor? = locations(source)): RangeDisplay {
+    ranges: List<DdlNamedRange> = ddlNamedRanges(source, table, allQuotes = true)): RangeDisplay {
     val spans = mutableListOf<RangeDisplaySpan>()
     val display = buildString {
         var cursor = 0
-        ddlNamedRanges(source, table, allQuotes = true, analysis = analysis).forEach { range ->
+        ranges.forEach { range ->
             append(source.substring(cursor, range.start))
             val start = length
             val folded = range.foldable && range.start != expandedStart

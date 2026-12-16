@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -23,6 +24,9 @@ import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.pipeline.PlacementEditor
 import app.inku.mobile.pipeline.PlacementMark
 import org.json.JSONObject
+
+internal fun InkuUiState.usesPlacementDraft(item: HistoryItemEntity) =
+    selectedHistory?.id == item.id && !lineageDetached
 
 internal fun placementText(key: String, ja: Boolean) = when (key) {
     "words_changed" -> if (ja) "言葉を直した" else "words edited"
@@ -43,7 +47,7 @@ internal fun placementText(key: String, ja: Boolean) = when (key) {
 
 internal fun PlacementEditor.tags(ja: Boolean) = marks.mapNotNull { mark ->
     mark.badges.takeIf { it.isNotEmpty() }?.let { badges ->
-        DdlEditorCompletionTag(mark.end, badges.joinToString("") { " ［${placementText(it, ja)}］" }, mark.index)
+        DdlEditorCompletionTag(mark.end, badges.joinToString("") { " ［${placementText(it, ja)}］" }, mark.index, mark.start, mark.label)
     }
 }
 
@@ -66,7 +70,7 @@ internal fun PlacementControls(
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         if (editor.marks.any { !it.row.isNull("overlay") }) {
-            FilterChip(show, { show = !show }, { Text(word("show")) })
+            FilterChip(show, { show = !show }, { Text(word("show")) }, Modifier.testTag("show-placements"))
             if (show) {
                 TextButton({ paper.pan.value = Offset.Zero; zoom = (zoom / 1.5f).coerceAtLeast(1f) }) { Text("−") }
                 TextButton({ paper.pan.value = Offset.Zero; zoom = (zoom * 1.5f).coerceAtMost(6f) }) { Text("+") }
@@ -204,7 +208,7 @@ internal fun PlacementOverlay(
     var shift by remember(editor) { mutableStateOf(Offset.Zero) }
     var turn by remember(editor) { mutableStateOf<JSONObject?>(null) }
     val marks = remember(editor) { editor.marks.mapNotNull { mark -> mark.row.optJSONObject("overlay")?.let { mark to it } } }
-    Canvas(Modifier.fillMaxSize().pointerInput(editor, zoom, enabled) {
+    Canvas(Modifier.fillMaxSize().testTag("placement-overlay").pointerInput(editor, zoom, enabled) {
         if (!enabled) return@pointerInput
         awaitEachGesture {
             val down = awaitFirstDown()
@@ -213,6 +217,7 @@ internal fun PlacementOverlay(
             val hit = marks.map { (m, shape) -> m to shape.distance(down.position, w, h) }
                 .minByOrNull { it.second }?.takeIf { it.second * zoom <= 15.dp.toPx() }?.first
             if (hit == null && zoom == 1f) return@awaitEachGesture
+            if (hit != null) down.consume()
             moving = hit?.index
             val start = down.position
             fun moved(end: Offset) = hit?.let {

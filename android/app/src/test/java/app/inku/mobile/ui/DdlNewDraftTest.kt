@@ -93,6 +93,17 @@ class DdlNewDraftTest {
         assertTrue(answer.contains("drawFromDdl(pending.snapshot, if (contain) \"contain\" else \"none\", pending.newDraft, pending.placement)"))
     }
 
+    @Test fun placementMenuKeepsTheWaitingRunAndEntersOtherWorksThroughTheReturnPath() {
+        assertTrue(studio.usesPlacementDraft(work))
+        assertTrue(studio.copy(pipelineView = null).usesPlacementDraft(work))
+        assertFalse(studio.usesPlacementDraft(work.copy(id = "other")))
+        val body = section(viewModelSource(), "internal fun editPlacement(", "fun setDdl(")
+        assertTrue(body.contains("enterWorkContext(item)"))
+        assertFalse(body.contains("applyHistorySelection("))
+        val apply = section(viewModelSource(), "internal fun applyPlacementAnswer(", "internal fun editPlacement(")
+        assertTrue(apply.contains("if (source != current.ddl) return"))
+    }
+
     @Test fun editedInstructionsKeepPlacementConsentAndLocalizedFailure() {
         val source = viewModelSource()
         val overwrite = section(source, "fun confirmDdlOverwriteRenderEdited(", "private fun beginDrawingRun")

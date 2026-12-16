@@ -909,7 +909,7 @@ private fun DdlOverwriteDialog(state: InkuUiState, viewModel: InkuViewModel) {
 
 @Composable
 internal fun WorkPlacementActions(item: HistoryItemEntity, state: InkuUiState, viewModel: InkuViewModel) {
-    val useDraft = item.id == state.selectedHistory?.id && !state.lineageDetached && state.pipelineView == null
+    val useDraft = state.usesPlacementDraft(item)
     val live = LocalPlacement.current
     val ja = S.code == "ja"
     val strings = S
@@ -936,10 +936,10 @@ internal fun WorkPlacementActions(item: HistoryItemEntity, state: InkuUiState, v
         paper, paper.selected, !state.isRunning, select = { paper.selected = it.index },
         apply = { answer ->
             paper.error = answer == null
-            if (answer != null) viewModel.editPlacement(item, useDraft, answer, null)
+            if (answer != null) viewModel.editPlacement(item, editor.source, answer, null)
         },
         reposition = { indices ->
-            viewModel.editPlacement(item, useDraft, null, PlacementSubmission(editor.source,
+            viewModel.editPlacement(item, editor.source, null, PlacementSubmission(editor.source,
                 state.placementDraft.takeIf { useDraft }, indices, editor.pending))
         }, menu = true)
 }
@@ -972,6 +972,7 @@ private fun WorkSketchDialog(item: HistoryItemEntity, state: InkuUiState, viewMo
  * imports and its readings are the draft's, and nothing of the studio's
  * instructions, work, run or range preview is read or written.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft: DdlNewDraft? = null) {
     val newMode = draft != null
@@ -1035,6 +1036,8 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
     else listOf(state.selectedHistory?.id, state.lineageDetached,
         state.pipelineView?.executionId, state.pipelineView?.sequence)
     val paper = remember(completionContext) { PlacementPaperState() }
+    val typing = WindowInsets.isImeVisible && focused
+    var controlsHeight by remember(completionContext) { mutableIntStateOf(0) }
     val editorFocus = LocalFocusManager.current
     var newRecord by remember(completionContext) { mutableStateOf<String?>(null) }
     val placementRecord = if (newMode) newRecord else state.placementDraft
@@ -1066,6 +1069,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
         answer?.optJSONObject("placement_record")?.let { movedRecord = it.toString(); draftRecord(movedRecord) }
         answer?.optString("source")
     }
+    var completionSource by remember(completionContext) { mutableStateOf<String?>(null) }
     var completionContextShown by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(editorValue.text, completionContext) {
         // The range states read the work's saved config from the database; a
@@ -1079,11 +1083,16 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
             if (error is kotlinx.coroutines.CancellationException) throw error
             emptyList()
         }
+        completionSource = editorValue.text
         completionContextShown = completionContext
     }
     var vocabularyOpen by remember { mutableStateOf(false) }
     var vocabularyQuery by remember { mutableStateOf("") }
     val lang = LocalUiLanguage.current
+    val opening = LocalPlacement.current.editor.takeUnless { newMode }
+    val presentation = rememberDdlPresentation(editorValue.text, placement ?: opening, completionContext,
+        lang.code == "ja", editorValue.composition != null,
+        completionRangeEditorTags(completionStates, S).takeIf { completionSource == editorValue.text })
     val vocabularyTokens = rememberDdlVocabularyTokens(lang)
     val allVocabularyWords = remember(vocabularyTokens) { vocabularyTokens.map { it.word } }
     val detectedWords = remember(editorValue.text, vocabularyTokens) {
@@ -1254,8 +1263,10 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
                         IconBeside("btn-replay-ddl") { Text(S.drawFromDdl) }
                     }
                 }
-                DdlSelectedVocabularyHeader(selectedWord)
-                if (newMode) {
+                if (!typing || selectedWord != null) DdlSelectedVocabularyHeader(selectedWord)
+                if (typing && rangeStatus.active == null && !rangeStatus.invalid) {
+                    // Leave room for the lines around the caret when no frame needs a preview.
+                } else if (newMode) {
                     // Web `DdlRangePreview` without an artwork, Swift DdlEditorDialogLayout.swift:106.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1313,20 +1324,22 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
                         color = if (rangeStatus.invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else Unit
-                DdlRangeEditor(
+                if (presentation == null && placementFailure == null && !state.isDrawing &&
+                    initialSource.isNotBlank() && editorValue.text == initialSource && !focused && DdlSource.hasBody(initialSource)) {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                } else DdlRangeEditor(
                     state = editorState,
                     focused = focused,
                     onFocusChanged = { focused = it },
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     readOnly = state.isDrawing,
                     tokens = vocabularyTokens,
-                    completionTags = completionRangeEditorTags(completionStates, S) + placement?.tags(lang.code == "ja").orEmpty(),
+                    presentation = presentation ?: DdlPresentation(editorValue.text, emptyList(), emptyList()),
                     onBadge = { index ->
                         placement?.marks?.find { it.index == index }?.let { mark ->
                             editorState.edit { selection = TextRange(mark.start + 1) }
                         }
                     },
-                    analysis = placement,
                     selectedPlacement = selectedMark,
                     pluginCalls = pluginCalls,
                     onWordTap = {
@@ -1336,29 +1349,34 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
                     },
                 )
                 placementFailure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (placement == null && typing && placementFailure == null && controlsHeight > 0) {
+                    Spacer(Modifier.height(with(LocalDensity.current) { controlsHeight.toDp() }))
+                }
                 placement?.let { editor ->
-                    PlacementControls(editor, work?.takeUnless { state.lineageDetached },
-                        canvasAspectRatio(work?.canvasAspect ?: state.selectedCanvasAspect), lang.code == "ja",
-                        selectedModelLabel(state), paper, selectedMark?.index, !state.isDrawing && !rangeStatus.invalid && editorState.composition == null,
-                        select = { mark ->
-                            editorFocus.clearFocus()
-                            editorState.edit { selection = TextRange(mark.start + 1) }
-                        },
-                        apply = { answer ->
-                            placementFailure = if (answer == null) placementText("error", lang.code == "ja") else null
-                            answer?.optJSONObject("placement_record")?.let { draftRecord(it.toString()) }
-                            (answer?.opt("source") as? String)?.let { next ->
-                                session.reset()
-                                editorState.edit {
-                                    val cursor = selection.start.coerceAtMost(next.length)
-                                    replace(0, length, next)
-                                    selection = TextRange(cursor)
+                    Column(Modifier.onSizeChanged { controlsHeight = it.height }) {
+                        PlacementControls(editor, work?.takeUnless { state.lineageDetached },
+                            canvasAspectRatio(work?.canvasAspect ?: state.selectedCanvasAspect), lang.code == "ja",
+                            selectedModelLabel(state), paper, selectedMark?.index, !state.isDrawing && !rangeStatus.invalid && editorState.composition == null,
+                            select = { mark ->
+                                editorFocus.clearFocus()
+                                editorState.edit { selection = TextRange(mark.start + 1) }
+                            },
+                            apply = { answer ->
+                                placementFailure = if (answer == null) placementText("error", lang.code == "ja") else null
+                                answer?.optJSONObject("placement_record")?.let { draftRecord(it.toString()) }
+                                (answer?.opt("source") as? String)?.let { next ->
+                                    session.reset()
+                                    editorState.edit {
+                                        val cursor = selection.start.coerceAtMost(next.length)
+                                        replace(0, length, next)
+                                        selection = TextRange(cursor)
+                                    }
+                                    syncEditor()
                                 }
-                                syncEditor()
-                            }
-                        },
-                        reposition = { submitPlacement(it) },
-                    )
+                            },
+                            reposition = { submitPlacement(it) },
+                        )
+                    }
                 }
                 pluginCalls.filter { it.status != "resolved" }.forEach { call ->
                     Text("${call.text}: ${S.pluginEditorReason(call.status, call.suggestion, call.candidates)}",
@@ -3300,7 +3318,15 @@ private fun CanvasHeroCard(
                     } else {
                         Modifier.fillMaxSize()
                     }
-                    Box(modifier = if (show3d) Modifier.fillMaxSize() else canvasModifier) {
+                    // The image and its marks share the same swipe receiver.
+                    Box(modifier = if (show3d) Modifier.fillMaxSize() else canvasModifier.historySwipeNavigation(
+                        enabled = !presentation && item != null,
+                        gestureKey = item?.id,
+                        deviceRotation = DeviceRotation.Portrait,
+                        onSwipeRight = viewModel::selectPreviousHistory,
+                        onSwipeLeft = viewModel::selectNextHistory,
+                        deferToMarks = true,
+                    )) {
                         if (item == null) {
                             CanvasPlaceholderPreview(modifier = Modifier.fillMaxSize())
                         } else if (show3d && ddl3dRegistered != null) {
@@ -3332,13 +3358,6 @@ private fun CanvasHeroCard(
                                 onStatus = { previewStatus = it },
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .historySwipeNavigation(
-                                        enabled = !presentation,
-                                        gestureKey = item.id,
-                                        deviceRotation = DeviceRotation.Portrait,
-                                        onSwipeRight = viewModel::selectPreviousHistory,
-                                        onSwipeLeft = viewModel::selectNextHistory,
-                                    )
                                     // Magnification belongs to the full screen and
                                     // to nothing else (ruling 2026-08-08): the
                                     // small canvas in the middle of a scrolling
@@ -3379,7 +3398,7 @@ private fun CanvasHeroCard(
                                     select = { paper.selected = it.index },
                                     apply = { answer ->
                                         paper.error = answer == null
-                                        answer?.let(viewModel::applyPlacementAnswer)
+                                        answer?.let { viewModel.applyPlacementAnswer(editor.source, it) }
                                     })
                             }
                         }
@@ -9062,9 +9081,9 @@ private fun rememberPlacementPreview(state: InkuUiState, viewModel: InkuViewMode
     val key = listOf(state.ddl, state.selectedHistory?.id, state.pipelineView?.executionId, state.pipelineView?.sequence,
         state.placementDraft, state.lineageDetached, state.selectedCanvasAspect, state.selectedCatalogId,
         state.selectedModelId, state.selectedStage2ModelId, state.importedPlugins, state.pluginPackagesRevision,
-        state.ddlEditorOpen, state.uiLanguage, state.confirmDdlOverwrite)
+        state.uiLanguage)
     var preview by remember(key) { mutableStateOf(PlacementPreview(paper, null, null)) }
-    LaunchedEffect(key) {
+    LaunchedEffect(key, state.ddlEditorOpen, state.confirmDdlOverwrite) {
         if ((state.ddlEditorOpen && !state.confirmDdlOverwrite) || !DdlSource.hasBody(state.ddl)) return@LaunchedEffect
         kotlinx.coroutines.delay(140)
         preview = try {
@@ -9093,6 +9112,8 @@ private fun DdlPreviewBox(state: InkuUiState, viewModel: InkuViewModel, placemen
             RangeDdlText(
                 source = state.ddl,
                 placement = placement,
+                workKey = state.selectedHistory?.id,
+                failed = LocalPlacement.current.failure != null,
                 onRecord = viewModel::setPlacementDraft,
                 onEditSource = viewModel::setDdl,
                 onOpenEditor = viewModel::openDdlEditor,
@@ -9804,11 +9825,12 @@ internal fun Modifier.historySwipeNavigation(
     onSwipeRight: () -> Unit,
     onSwipeLeft: () -> Unit,
     onSwipeDown: (() -> Unit)? = null,
+    deferToMarks: Boolean = false,
 ): Modifier {
     if (!enabled) return this
     // The rotation is a key: in presentation the screen stays portrait and only
     // the device turns, and the gesture must read movement in the new rotation.
-    return pointerInput(gestureKey, deviceRotation) {
+    return pointerInput(gestureKey, deviceRotation, deferToMarks) {
         awaitPointerEventScope {
             while (true) {
                 var pressed = emptyList<PointerInputChange>()
@@ -9824,6 +9846,12 @@ internal fun Modifier.historySwipeNavigation(
                     }
                 }
 
+                // A mark claims its down in the child Main pass. Do not turn its drag
+                // into a history swipe, even when the pointer later leaves the mark.
+                if (deferToMarks && awaitPointerEvent(PointerEventPass.Main).changes.any { it.isConsumed }) {
+                    while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) { }
+                    continue
+                }
                 val pointerId = pressed.first().id
                 var total = Offset.Zero
                 var triggered = false

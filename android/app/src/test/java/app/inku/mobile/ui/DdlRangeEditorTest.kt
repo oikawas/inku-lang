@@ -57,8 +57,40 @@ class DdlRangeEditorTest {
         assertEquals(source, selectedOutput.toString())
         val composing = ddlEditorProjection(DdlEditorSnapshot(source, TextRange(source.length), TextRange(3, 5)), table,
             completionRangeEditorTags(ranges, ja))
-        assertTrue(composing.tags.isEmpty())
+        assertEquals(listOf(" ［数を直した］", " ［言葉を直した］"), composing.tags.map { it.text })
         assertEquals(source, state.text.toString())
+    }
+
+    @Test fun pendingAnalysisMapsOnlyUntouchedPhrasesThroughoutJapaneseComposition() {
+        val first = "「円の左」（横0.3、縦0.5）に、点を置く。"
+        val second = "「青い円」（横0.8、縦0.5）に、円を置く。"
+        val initial = "$first\n$second"
+        val rows = ddlNamedRanges(initial, table, allQuotes = true)
+        assertEquals(2, rows.size)
+        val tags = rows.map { DdlEditorCompletionTag(it.end, " ［まだ置いていない］", it.index, it.start) }
+        val before = DdlPresentation(initial, rows, tags)
+        val input = "😀かんじ\n$initial"
+        val during = before.mapped(input)
+        val edited = input.replace("かんじ", "漢字").replace("0.3", "0.42")
+        val composing = DdlEditorSnapshot(input, TextRange(5), TextRange(2, 5))
+        val view = before.project(composing, table)
+        assertEquals(2, view.labels.count { it.dotted && it.range.quoted })
+        assertEquals(2, view.tags.size)
+        val out = TextFieldState(input).toTextFieldBuffer()
+        view.applyTo(out)
+        assertTrue(out.toString().contains("「青い円」 ［まだ置いていない］"))
+        assertFalse(out.toString().contains("横"))
+        assertEquals("青い円", out.toString().substring(view.labels.last().start, view.labels.last().end))
+        val committed = during.mapped(input.replace("かんじ", "漢字"))
+        val changed = committed.mapped(edited)
+        assertEquals(edited.indexOf("「青い円」"), changed.ranges.single().start)
+        assertNull(changed.placements.single().markIndex)
+        assertEquals(changed.ranges.single().end, changed.placements.single().offset)
+        val main = displayDdlRanges(edited, table, ranges = changed.ranges)
+        assertTrue(main.text.contains("0.42"))
+        assertFalse(main.text.contains("0.8"))
+        assertEquals(1, main.spans.count { it.folded })
+        assertTrue(changed.mapped("別の作品").ranges.isEmpty())
     }
 
     private val table = CompositionRangeTable.load {

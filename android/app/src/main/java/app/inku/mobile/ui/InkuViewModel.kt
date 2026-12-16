@@ -1625,8 +1625,9 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = localState.value.copy(placementDraft = record, ddlEditedAfterGeneration = record != null || localState.value.ddlEditedAfterGeneration)
     }
 
-    internal fun applyPlacementAnswer(answer: JSONObject) {
+    internal fun applyPlacementAnswer(source: String, answer: JSONObject) {
         val current = localState.value
+        if (source != current.ddl) return
         localState.value = current.copy(
             placementDraft = answer.optJSONObject("placement_record")?.toString() ?: current.placementDraft,
             ddl = answer.opt("source") as? String ?: current.ddl,
@@ -1635,14 +1636,20 @@ class InkuViewModel @JvmOverloads constructor(
         )
     }
 
-    internal fun editPlacement(item: HistoryItemEntity, useDraft: Boolean, answer: JSONObject?, submission: PlacementSubmission?) {
+    internal fun editPlacement(item: HistoryItemEntity, source: String, answer: JSONObject?, submission: PlacementSubmission?) {
         if (localState.value.workActionsTarget?.id != item.id || state.value.isRunning) return
-        closeWorkActions()
-        if (!useDraft) applyHistorySelection(item, AppTab.Compose)
+        val current = localState.value
+        if (current.usesPlacementDraft(item)) {
+            if (current.ddl != source) return
+            closeWorkActions()
+        } else {
+            if (item.normalizedDdl != source) return
+            enterWorkContext(item)
+        }
         if (submission != null) {
             requestDdlDraw(localState.value, false, submission)
         } else {
-            answer?.let(::applyPlacementAnswer)
+            answer?.let { applyPlacementAnswer(source, it) }
             openDdlEditor()
         }
     }
@@ -2359,6 +2366,7 @@ class InkuViewModel @JvmOverloads constructor(
     /** Restore only the workspace; provider settings and download progress remain current. */
     private fun InkuUiState.restoreAuthoring(source: InkuUiState): InkuUiState = copy(
         prompt = source.prompt, ddl = source.ddl, ddlEditedAfterGeneration = source.ddlEditedAfterGeneration,
+        placementDraft = source.placementDraft,
         pipelineView = source.pipelineView, historyAuthority = source.historyAuthority,
         historyDescriptionLocked = source.historyDescriptionLocked,
         historyAuthorityLoading = source.historyAuthorityLoading, descriptionForkRequested = source.descriptionForkRequested,

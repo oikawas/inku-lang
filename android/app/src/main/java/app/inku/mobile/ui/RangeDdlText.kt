@@ -43,6 +43,8 @@ internal fun RangeDdlText(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
     placement: app.inku.mobile.pipeline.PlacementEditor? = null,
+    workKey: String? = null,
+    failed: Boolean = false,
     onRecord: (String?) -> Unit = {},
     onEditSource: ((String) -> Unit)? = null,
     onOpenEditor: (() -> Unit)? = null,
@@ -56,7 +58,7 @@ internal fun RangeDdlText(
     val placeColor = app.inku.mobile.ui.theme.SaijikiGroupMoss
     val placeInk = if (isLightColor(placeColor)) PillInkOnLight else PillInkOnDark
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    var edit by remember { mutableStateOf<DdlRangeEdit?>(null) }
+    var edit by remember(workKey) { mutableStateOf<DdlRangeEdit?>(null) }
     var hoveredBounds by remember { mutableStateOf<DdlRangeBounds?>(null) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     LaunchedEffect(source) {
@@ -64,15 +66,22 @@ internal fun RangeDdlText(
         hoveredBounds = null
     }
     var standalone by remember(source) { mutableStateOf<app.inku.mobile.pipeline.PlacementEditor?>(null) }
+    var readFinished by remember(source) { mutableStateOf(false) }
     LaunchedEffect(source, onEditSource == null) {
         if (onEditSource == null && placement == null) {
-            kotlinx.coroutines.delay(140)
             standalone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { locations(source) }
+            readFinished = true
         }
     }
-    val analysis = placement ?: standalone
-    val display = remember(source, table, edit?.range?.start, analysis) {
-        displayDdlRanges(source, table, edit?.range?.start, analysis)
+    val presentation = rememberDdlPresentation(source, placement ?: standalone,
+        if (onEditSource == null) source else workKey, strings.code == "ja")
+    if (presentation == null && !readFinished && !failed && source.isNotBlank() &&
+        (onEditSource == null || app.inku.mobile.data.DdlSource.hasBody(source))) {
+        Column(modifier) { androidx.compose.material3.LinearProgressIndicator() }
+        return
+    }
+    val display = remember(source, table, edit?.range?.start, presentation) {
+        displayDdlRanges(source, table, edit?.range?.start, presentation?.ranges.orEmpty())
     }
     val highlights = remember(display, tokens) {
         ddlKeywordSpans(display.text, tokens.map { it.word }, projected = true).filterNot { word ->
@@ -169,9 +178,9 @@ internal fun RangeDdlText(
                 },
             onTextLayout = { layout = it },
         )
-        placement?.marks?.filter { it.badges.isNotEmpty() }?.forEach { mark ->
+        presentation?.placements?.forEach { tag ->
             TextButton(onClick = { onOpenEditor?.invoke() }, enabled = enabled) {
-                Text(mark.label + " " + mark.badges.joinToString(" · ") { placementText(it, strings.code == "ja") })
+                Text(tag.label + tag.text)
             }
         }
         if (edit != null || hoveredBounds != null) preview?.invoke(hoveredBounds ?: edit?.lastValidBounds)

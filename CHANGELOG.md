@@ -8,9 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Android asks for confirmation of the target and model before sending a reposition request. Placement marks appear on the main artwork and the refinement menu offers placement actions. Drawing edited instructions preserves placement records. Repeated drags retain author wording, and typing triggers fewer placement queries.
-
-- Android shows when quoted positions and numbers have diverged. Drag marks on the paper, bind the words again or refit them to a law. The editor shows how many phrases need the placer before drawing. Reposition creates a child work and Change layout carries forward the selected composition record.
+- Android shows when quoted positions and numbers have diverged. Drag marks on the main artwork or use the refinement menu to bind the words again or refit them to a law. Untouched phrases keep their folds and badges while typing. The editor shows how many phrases need the placer before drawing. Reposition confirms the target and model before sending and creates a child work. Change layout carries forward the selected composition record.
 
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.
 

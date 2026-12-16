@@ -314,7 +314,7 @@ class RefinementScreenTest {
         composeTestRule.runOnUiThread {
             assertTrue("the run is still busy when drawing is asked", vm().state.value.refinementBusy)
             vm().draw()
-            vm().drawFromDdl()
+            vm().run { drawFromDdl(app.inku.mobile.pipeline.PlacementSubmission(state.value.ddl, state.value.placementDraft)) }
         }
         awaitState("the refusal") { it.message == "推敲の候補を生成中です。" }
         assertTrue("the run is still busy after the refusal", vm().state.value.refinementBusy)

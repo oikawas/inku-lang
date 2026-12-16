@@ -10,10 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
-- In Drawing defaults, choose Position notation separately for Describe and description batches using In words. The default is Words and coordinates. As an exception to the new-user rule, this also applies to existing users who have not saved this choice. It changes the writing and review prompts. Choose Coordinates only for the previous behavior. Existing works stay unchanged.
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.
 - Editing position words can show an LLM notice on the drawing button. Drawing from the instructions then asks the model to place the edited phrases. Moving a handle can flag a departure from the words.
-- New API and CLI runs using In words default to `words` when `placement` is omitted, independently of account settings. This also applies to the Web demo. Use `placement: numbers` or `--placement numbers` for coordinates alone.
 - On iPhone, phrase badges wrap below the editor and placement marks and labels stay inside the small preview. On Mac and iOS, placing the caret at the end of folded coordinates reveals the numbers. When drawing a child from the instructions before image review requires placement, the button now shows a notice above it with “Uses an LLM”, the model name and the phrase count.
 - Android keeps untouched phrases folded and tagged while typing. Drawing during IME composition uses the current text. Use the refinement menu to bind a phrase again or refit it to a law.
 
@@ -1114,6 +1112,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.611 (2026-12-16 / Build 1703)
+
+- In Drawing defaults, choose Position notation separately for Describe and description batches using In words. The default is Words and coordinates. As an exception to the new-user rule, this also applies to existing users who have not saved this choice. It changes the writing and review prompts. Choose Coordinates only for the previous behavior. Existing works stay unchanged.
+- New API and CLI runs using In words default to `words` when `placement` is omitted, independently of account settings. This also applies to the Web demo. Use `placement: numbers` or `--placement numbers` for coordinates alone.
 
 ## v2.15.610 (2026-12-16 / Build 1702)
 

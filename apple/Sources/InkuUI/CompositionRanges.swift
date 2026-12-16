@@ -276,6 +276,11 @@ public struct RangeEditorState: Equatable, Sendable {
     /// This state with its open range moved by an edit made before or inside it.
     public func mapped(edit: NSRange, replacementLength: Int) -> RangeEditorState {
         guard var range = active else { return self }
+        // Discard and whole-phrase replacements remove the old edit. Mapping both ends
+        // into the replacement would treat the entire restored document as a broken range.
+        if edit.location <= range.start, NSMaxRange(edit) >= range.end {
+            return RangeEditorState()
+        }
         let delta = replacementLength - edit.length
         func map(_ position: Int, side: Int) -> Int {
             if position < edit.location || (position == edit.location && side < 0) { return position }

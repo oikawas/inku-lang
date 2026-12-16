@@ -82,7 +82,7 @@ extension AppModel {
     private var revision: [String] {
         [work?.id ?? "", model.placementRecordKey, model.language, model.canvasID, model.catalogID,
          model.nextDrawingModelReference, String(model.wild), String(blocked), String(draft.record?.hashValue ?? 0),
-         String(Data(text.utf8).hashValue), text]
+         String(draft.resetRevision), String(Data(text.utf8).hashValue), text]
     }
 
     var body: some View {

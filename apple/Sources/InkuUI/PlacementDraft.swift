@@ -15,7 +15,11 @@ import Observation
     private(set) var owner: String?
     private var opened: [Int: String] = [:]
 
+    private(set) var resetRevision = 0
+
     func reset() {
+        // A discard can restore the same text before SwiftUI observes an intermediate edit.
+        resetRevision &+= 1
         editable = false
         record = nil
         visible = false

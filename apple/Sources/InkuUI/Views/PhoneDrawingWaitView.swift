@@ -158,6 +158,7 @@ struct PhoneDrawingWaitView: View {
             switch action {
             case "select_description_catalog": details = [catalog?.name]
             case "generate_sketch": details = [material["sketch"].string]
+            case "place_words": details = [display.webCopy("runStagePlacement", "置き手")]
             case "generate_normalized_ddl":
                 details = [wait.layerCount.map { display.localizedFormat("層 %d", $0) }, wait.support]
             case "read_description":

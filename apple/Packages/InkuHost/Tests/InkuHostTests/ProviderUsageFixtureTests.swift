@@ -26,7 +26,7 @@ final class ProviderUsageFixtureTests: XCTestCase {
                     "prompt_digest": .string("d"), "instruction_language": .string("ja")])])])
             XCTAssertEqual(PromptRecordPolicy.answer(send)?["stage"].string, stage, action)
         }
-        XCTAssertEqual(SavedPresentation.promptStages.count, 16)
+        XCTAssertEqual(SavedPresentation.promptStages.count, 17)
         for row in usageCases {
             var usage: ExactJSON = .null
             for var step in try XCTUnwrap(row["steps"].array) {

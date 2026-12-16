@@ -312,6 +312,10 @@ struct CreationWorkInfoView: View {
                    information?.prompt("select_description_catalog") != nil || catalogWasAutomatic {
                     sentStage("select_description_catalog", stage: "catalog", input: copy("promptCatalogInput", "色カタログの選択 送った入力"), system: copy("promptCatalogSystem", "色カタログの選択 システムプロンプト"))
                 }
+                if information?.prompt("place_words") != nil || information?.presentation?.promptStages.contains("placement") == true {
+                    sentStage("place_words", stage: "placement", input: model.display.label("置き手 送った入力", "Placement input"),
+                              system: model.display.label("置き手 システムプロンプト", "Placement system prompt"))
+                }
                 // OutputTabsContent.svelte: the stages in the order a work calls them.
                 if information?.context?.imageDDL != nil {
                 sentStage("select_image_catalog", stage: "image_catalog", input: copy("promptImageCatalogInput", "画像の色カタログ選択 送った入力"),
@@ -543,6 +547,7 @@ struct CreationWorkInfoView: View {
         return raw == "none" ? model.display.localized("なし") : raw
     }
     private func derivation(_ kind: String?) -> String {
+        if kind == "placement_change" { return model.display.label("置き直し", "Reposition") }
         if kind == "composition_form_change" { return model.display.label("構図と法則", "Composition and laws") }
         if kind == "laws_change" { return model.display.preferences.language == "en" ? "Laws" : "法則" }
         if kind == "chunk_move" { return model.display.webCopy("aiRefineKindChunks", "まとまりの手") }

@@ -14,7 +14,7 @@ func runDdlEditorCancelChecks() async throws {
     let model = AppModel(databaseURL: url, transport: transport)
     await model.initialize()
     model.inputMode = "ddl"; model.language = "en"; model.seedText = "42"
-    model.ddlText = "place one red circle at center."
+    model.ddlText = "place one red circle diameter 0.12 at horizontal 0.5, vertical 0.5."
     await model.generate()
     guard model.errorText == nil, let work = model.selectedWork else {
         throw CheckFailure.message("DDL editor cancellation fixture did not save: \(model.errorText ?? model.status)")
@@ -25,7 +25,7 @@ func runDdlEditorCancelChecks() async throws {
     let svg = model.currentSVG
     let revision = model.authoringRevision
     let session = DdlEditingSession(model: model)
-    session.draft = "place one blue square at center."
+    session.draft = "place one blue square side length 0.12 at horizontal 0.5, vertical 0.5."
     session.insert("a thin line")
     guard model.ddlText == source, model.visibleDDL == work.ddl, model.currentSVG == svg,
           session.draft.contains("blue square"), session.draft.contains("a thin line") else {

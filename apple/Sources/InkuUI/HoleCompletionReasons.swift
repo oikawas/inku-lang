@@ -8,7 +8,6 @@ public enum HoleCompletionReasons {
         "target_unresolved": "案にも読めない語が残り、描ける文にならなかった",
         "new_diagnostic": "案に新しい読めない語句が入った",
         "numeric_range_outside_words": "数の範囲が、括弧の前の位置の語の範囲から外れた",
-        "range_words_not_kept": "言葉を直した範囲の、括弧の前の言葉か範囲の形が案で変わった",
         "dependency_rejected": "一緒に直す別の文が補えなかった",
         "dependency_unresolved": "一緒に直す別の文が補えなかった",
         "outside_explicit_changed": "案が穴の外の書いた内容を変えた",
@@ -17,6 +16,14 @@ public enum HoleCompletionReasons {
         "ambiguous": "意味を一つに決められないと答えた",
         "context_limit": "文脈が長すぎて補えなかった",
     ]
+
+    /// Compatibility for issues already recorded by the old completion flow.
+    @MainActor public static func recordedText(_ code: String, display: DisplaySettings) -> String {
+        if code == "range_words_not_kept" {
+            return display.localized("言葉を直した範囲の、括弧の前の言葉か範囲の形が案で変わった")
+        }
+        return text(code, display: display)
+    }
 
     @MainActor public static func text(_ code: String, display: DisplaySettings) -> String {
         if let known = japanese[code] { return display.localized(known) }

@@ -11,6 +11,7 @@ func compositionDerivationName(_ kind: String, display: DisplaySettings) -> Stri
     case "catalog_change": return display.label("色", "Color")
     case "color_arrangement_change": return display.label("配色", "Color arrangement")
     case "canvas_fit": return display.label("はめ込み", "Fit")
+    case "placement_change": return display.label("置き直し", "Reposition")
     case "layout_change": return display.label("配置", "Layout")
     case "composition_form_change": return display.label("構図と法則", "Composition and laws")
     default: return kind

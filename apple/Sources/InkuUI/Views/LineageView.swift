@@ -612,6 +612,7 @@ struct LineageView: View {
     private func operation(_ kind: String?) -> String { Self.operation(kind, display: model.display) }
 
     static func operation(_ kind: String?, display: DisplaySettings) -> String {
+        if kind == "placement_change" { return display.label("置き直し", "Reposition") }
         if kind == "laws_change" { return display.preferences.language == "en" ? "Laws" : "法則" }
         if kind == "chunk_move" { return display.webCopy("aiRefineKindChunks", "まとまりの手") }
         if display.preferences.language == "en" {

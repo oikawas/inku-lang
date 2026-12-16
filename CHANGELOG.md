@@ -14,6 +14,8 @@ This file records changes chronologically. If a historical note conflicts with t
 - Change layout now works on devices for works drawn from a form with a composition record. Web and Android keep dotted underlines, folding and frame previews. Older named ranges gain placement marks for dragging and repositioning.
 - Older devices may omit badges and lose placement records when a work is redrawn, saved and transferred back. Its instructions retain the numbers.
 
+- On iPhone, phrase badges wrap below the editor and placement marks and labels stay inside the small preview. On Mac and iOS, placing the caret at the end of folded coordinates reveals the numbers. When drawing a child from the instructions before image review requires placement, the button now shows a notice above it with “Uses an LLM”, the model name and the phrase count.
+
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.
 
 - On macOS, iOS and iPadOS, saved instructions and their records migrate to Saijiki v5. Saved images, Scores, seeds and drafts stay unchanged. Work packs carry the placement words introduced during migration and their one-time placement state.

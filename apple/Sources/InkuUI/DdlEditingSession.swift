@@ -6,6 +6,7 @@ import Observation
 @MainActor @Observable
 public final class DdlEditingSession: Identifiable {
     public nonisolated let id = UUID()
+    let placement = PlacementDraft()
     public var draft: String
     private let initialText: String
     private let sourceWorkID: String?
@@ -21,7 +22,8 @@ public final class DdlEditingSession: Identifiable {
         sourceWork = nil
     }
 
-    public init(work: SavedWork, draft: String? = nil) {
+    public init(work: SavedWork, draft: String? = nil, placementRecord: Data? = nil) {
+        placement.record = placementRecord
         initialText = work.ddl ?? ""
         self.draft = draft ?? initialText
         sourceWorkID = work.id
@@ -51,7 +53,9 @@ public final class DdlEditingSession: Identifiable {
 
     public func commit(to model: AppModel) async -> Bool {
         guard canSubmit(to: model) else { return false }
-        if let sourceWork { return await model.drawEditedDDL(work: sourceWork, source: draft, presentation: .editor) }
+        if let work = sourceWork ?? model.displayedWork, !work.trashed {
+            return await model.drawEditedDDL(work: work, source: draft, presentation: .editor, placementDraft: placement.record)
+        }
         let previousInput = model.ddlText
         model.ddlText = draft
         guard model.canCommitDDL else { model.ddlText = previousInput; return false }

@@ -99,6 +99,7 @@ public struct ContentView: View {
     @State private var workspaceWork: SavedWork?
     @State private var batchWorkspace = BatchWorkspaceSelection()
     @State private var confirmNewBatch = false
+    @State private var repositionOffer: RepositionOffer?
     private var maintenance: LocalMaintenance { model.maintenance }
     @State private var dialog: WorkDialog?
     @State private var presentation = false
@@ -286,6 +287,7 @@ public struct ContentView: View {
         }
         #endif
         .environment(model.display)
+        .alert(item: $repositionOffer) { $0.alert }
         .confirmationDialog(model.display.webCopy("batchClearResumeConfirm", "中断したバッチを再開できなくなります。"),
                             isPresented: $confirmNewBatch, titleVisibility: .visible) {
             Button(model.display.webCopy("clearInputBtn", "新規作成"), role: .destructive) { completeNewWork() }
@@ -815,21 +817,44 @@ public struct ContentView: View {
             else { Task { await preparePresentation(work: work) } }
         case "copy-hash": model.library.copyHash(work.id)
         case "export-card": dialog = .export(ExportSession(works: [work], preserveOrder: false, directCard: true))
+        case "placement-bind", "placement-refit", "placement-again", "placement-all":
+            guard let menu = PlacementMenu(model: model, work: work),
+                  menu.groups.contains(where: { $0.items.contains(where: { $0.id == action }) }) else { return }
+            let draft = model.placementBox
+            let source = model.ddlBoxText(for: work)
+            let selected = draft.selected
+            if action == "placement-bind" || action == "placement-refit" {
+                let bind = action == "placement-bind"
+                draft.perform(bind ? "bind" : "refit", index: bind ? selected : nil, source: source) {
+                    model.setDdlBoxText($0, for: work)
+                }
+            } else {
+                let indices: [Int]
+                if action == "placement-all" { indices = [] }
+                else if let selected { indices = [selected] }
+                else { return }
+                repositionOffer = RepositionOffer(model: model, draft: draft, work: work, source: source, indices: indices)
+            }
         case "draw-ddl":
             // Web DdlViewer: the box's draft is what is drawn, once.
             let source = model.ddlBoxText(for: work)
             guard DDLSource.hasBody(source) else { return }
             Task {
+                guard !model.ddlBoxRangeBlocked, model.selectedWorkID == work.id,
+                      model.placementBox.ready(source, workID: work.id),
+                      model.ddlBoxText(for: work).utf8.elementsEqual(source.utf8) else { return }
                 let previous = model.patchReview, previousIssues = model.completionIssues
                 let previousExecution = model.completionNoticeExecutionID
-                let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID)
+                let saved = await model.drawEditedDDL(work: work, source: source, paperID: model.canvasID,
+                    placementDraft: model.placementBox.owner == work.id ? model.placementBox.record : nil)
                 if !saved && model.shouldReturnToCreation(afterSaving: false, previousReview: previous,
                                                          previousIssues: previousIssues, previousNoticeExecutionID: previousExecution) {
                     showCompletionInCreation()
                 }
             }
         // The editor opens on the box's draft; its discard returns to the work's saved instructions.
-        case "ddl": dialog = .ddl(DdlEditingSession(work: work, draft: model.ddlBoxText(for: work)))
+        case "ddl": dialog = .ddl(DdlEditingSession(work: work, draft: model.ddlBoxText(for: work),
+            placementRecord: model.placementBox.owner == work.id ? model.placementBox.record : nil))
         case "color": dialog = .comparison(ComparisonSession(work: work, kind: .catalog))
         case "color-arrangement": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .colorArrangement))
         case "ground": dialog = .scoreVariant(SavedScoreVariantSession(work: work, kind: .ground))

@@ -39,7 +39,7 @@ public struct ProviderActionIdentity: Codable, Sendable, Hashable {
 
 public enum ProviderObservationStage: String, Codable, Sendable {
     // Server `provider_stage_record`: the reading, the laws and the colors use Stage 1's model and are timed apart from it.
-    case stage1, sketch, catalog, title, composition, laws, colors, stage2, image, read_and_draw
+    case stage1, sketch, catalog, title, composition, laws, colors, placement, stage2, image, read_and_draw
     public init?(action: String) {
         guard let stage = ProviderWire.effectInfo(tag: action)?["stage"].string else { return nil }
         self.init(rawValue: stage)

@@ -23,6 +23,12 @@ enum DrawingFailureMessage {
         let failure = events.last { $0["tag"].string == "failed" }?["payload"]
         let action = failure?["stage"].string
         let projection = view.projectionJSON.flatMap { try? ExactJSON(data: $0) }
+        if view.phaseReason == "placement_failed" || projection?["message_key"].string == "placementRejected" {
+            return english ? "The model returned no usable positions. No child work was saved." : "置き手が使える位置を一つも返さなかったため、子の作品を作りませんでした。"
+        }
+        if view.phaseReason == "no_placement_targets" {
+            return english ? "There are no phrases to reposition." : "置き直せる句がありません。"
+        }
         let eventReason = failure?["reason"].string
         let reason = projection == nil ? eventReason : (projection?["display_provider_failure"]["failure"].string
             ?? (eventReason == "svg_too_large" ? eventReason : nil))
@@ -140,6 +146,7 @@ enum DrawingFailureMessage {
         "generate_normalized_ddl": ("指示書生成処理", "DDL generation processing"),
         "read_composition": ("構図読み取り処理", "Composition reading processing"),
         "choose_laws": ("法則の段の処理", "Laws stage processing"),
+        "place_words": ("置き手", "Placing words"),
         "choose_colors": ("配色の段の処理", "Color stage processing"),
         "complete_visible_ddl_holes": ("指示書補完処理", "DDL hole-completion processing"),
     ]

@@ -30,7 +30,7 @@ enum LineageChange {
         case "color_arrangement_change": .labelColorScheme
         case "ground_change": .menuGround
         case "tool_change": .menuTool
-        case "layout_change": .btnChangeLayout
+        case "layout_change", "placement_change": .btnChangeLayout
         case "ddl_edit": .btnDdlEditor
         case "description_edit": .tabDescribe
         case "composition_form_change": .btnChangeComp
@@ -58,7 +58,7 @@ enum LineageChange {
     static func detail(_ kind: String) -> Detail {
         switch kind {
         case "description_edit": return .description
-        case "model_comparison": return .models
+        case "model_comparison", "placement_change": return .models
         case "layout_change", "composition_form_change": return .composition
         default: return .none
         }

@@ -11,9 +11,6 @@ extension InkuEditorMark.Style {
             return [.backgroundColor: UIColor.systemGray.withAlphaComponent(0.22)]
         case .compositionThing:
             return [.backgroundColor: UIColor.systemBlue.withAlphaComponent(0.22)]
-        case .completion(let state):
-            let color: UIColor = switch state { case .completed: .systemBlue; case .numbersChanged: .systemGreen; case .wordsChanged: .systemOrange }
-            return [.underlineStyle: NSUnderlineStyle.thick.rawValue | NSUnderlineStyle.patternDot.rawValue, .underlineColor: color]
         case .unknownName:
             return [.foregroundColor: Self.dynamic(0x8a5a12, 0xf0c368),
                     .backgroundColor: Self.dynamic(0xbf8820, 0xbf8820, lightAlpha: 0.12, darkAlpha: 0.26),

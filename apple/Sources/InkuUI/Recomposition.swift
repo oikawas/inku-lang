@@ -18,37 +18,71 @@ public struct Recomposition: Sendable, Equatable {
     /// The chosen source when recomposed; nil when the ranges stay.
     public let source: String?
 
+    var placementRecord: Data?
+    private(set) var failedComposition = false
+
     static func unchanged(_ mode: Mode, _ reason: String) -> Self {
         Self(mode: mode, recomposed: false, moves: [], reason: reason, source: nil)
     }
 
-    /// Asks the shared core with the run's exact configuration; a failure keeps the ranges, as Server does.
+    /// A composition record forbids the legacy seed-only fallback on a core error.
     /// The layers a work's laws placed stay where they are; the others move (`lawsRecords`, 2026-10-20).
-    static func choose(configuration: ExactJSON, source: String, mode: Mode, seed: String, lawsRecords: Data? = nil, migrationPlacement: Data? = nil) -> Self {
+    package static func choose(configuration: ExactJSON, source: String, mode: Mode, seed: String, lawsRecords: Data? = nil, migrationPlacement: Data? = nil,
+                       placementRecord: Data? = nil,
+                       call: (Data) -> Data = InkuCore.recompose) -> Self {
         let digest = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
         var request: ExactJSON = .object(["config": configuration, "source": .string(source), "mode": .string(mode.rawValue),
                                           "seed": .string(seed), "work_id": .string("sha256:" + digest)])
+        var needsRecord = false
+        if let placementRecord {
+            guard let record = try? ExactJSON(data: placementRecord), record["schema"].string == "inku.placement-record.v1",
+                  let entries = record["placements"].array else {
+                var failed = unchanged(mode, "invalid_request")
+                failed.failedComposition = true
+                return failed
+            }
+            request["placement_record"] = record
+            needsRecord = entries.contains { $0["by"].string == "composition" }
+        }
+        func stop(_ reason: String) -> Self {
+            var failed = unchanged(mode, reason)
+            failed.failedComposition = needsRecord && ["binding_unavailable", "invalid_request", "internal_invariant",
+                "internal", "invalid_response", "recompose_failed"].contains(reason)
+            return failed
+        }
         if let migrationPlacement, let marker = try? ExactJSON(data: migrationPlacement) {
             request["migration_placement"] = marker
         }
         if let records = lawsRecords.flatMap({ try? ExactJSON(data: $0) }), records["laws_layers"].object != nil {
             request["laws_layers"] = records["laws_layers"]
         }
-        guard let value = try? ExactJSON(data: InkuCore.recompose(request.data)) else { return .unchanged(mode, "recompose_failed") }
+        guard let value = try? ExactJSON(data: call(request.data)) else { return stop("recompose_failed") }
         if let error = value["error"].string {
-            return ["invalid_request", "internal_invariant", "internal"].contains(error) ? .unchanged(mode, error) : .unchanged(mode, "invalid_response")
+            return stop(["binding_unavailable", "invalid_request", "internal_invariant", "internal", "recompose_failed"].contains(error) ? error : "invalid_response")
         }
         guard value["schema"].string == "inku.composition-recompose.v1", let outcome = value["outcome"].string,
-              ["recomposed", "unchanged"].contains(outcome) else { return .unchanged(mode, "invalid_response") }
-        if outcome == "unchanged" { return .unchanged(mode, value["reason"].string ?? "invalid_response") }
+              ["recomposed", "unchanged"].contains(outcome) else { return stop("invalid_response") }
+        if outcome == "unchanged" {
+            guard let reason = value["reason"].string, reasons[reason] != nil else { return stop("invalid_response") }
+            return stop(reason)
+        }
         guard let chosen = value["source"].string, !chosen.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return .unchanged(mode, "invalid_response")
+            return stop("invalid_response")
+        }
+        let record = value["placement_record"]
+        if needsRecord || record != .null {
+            guard record["schema"].string == "inku.placement-record.v1", let entries = record["placements"].array,
+                  entries.contains(where: { $0["by"].string == "composition" }),
+                  let rows = try? PlacementQuery(source: chosen, config: configuration, record: record).states().rows,
+                  rows.contains(where: { $0.recordedBy == "composition" && $0.state == "placed" }) else { return stop("invalid_response") }
         }
         let moves = (value["moves"].array ?? []).compactMap { move -> Move? in
             guard let layer = move["layer"].number.flatMap(Int.init), let from = move["from"].string, let to = move["to"].string else { return nil }
             return Move(layer: layer, from: from, to: to)
         }
-        return Self(mode: mode, recomposed: true, moves: moves, reason: nil, source: chosen)
+        guard !needsRecord || (!moves.isEmpty && moves.count == value["moves"].array?.count) else { return stop("invalid_response") }
+        return Self(mode: mode, recomposed: true, moves: moves, reason: nil, source: chosen,
+                    placementRecord: record == .null ? placementRecord : record.data)
     }
 
     static let reasons: [String: String] = [
@@ -73,7 +107,7 @@ public struct Recomposition: Sendable, Equatable {
     ]
 
     private var stopsDrawing: Bool {
-        !recomposed && (reason == "missing_placement_record" || reason == "no_eligible_placement")
+        failedComposition || !recomposed && (reason == "missing_placement_record" || reason == "no_eligible_placement")
     }
 
     struct DrawingStopped: LocalizedError {

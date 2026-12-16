@@ -240,6 +240,10 @@ struct AppCheck {
         if CommandLine.arguments.contains("--recompose-only") {
             try await runRecomposeChecks(); return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--placement-examples"), i + 2 < CommandLine.arguments.count {
+            try checkPlacementExamples(file: CommandLine.arguments[i + 1], root: CommandLine.arguments[i + 2])
+            return
+        }
         if CommandLine.arguments.contains("--completion-ranges-only") {
             try await runCompletionRangeChecks(); return
         }

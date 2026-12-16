@@ -288,7 +288,7 @@ public actor ChatGPTPlanRuntime {
                 recorder.prepare(body: prepared.body, providerID: providerID, model: model,
                     secrets: [profile.accessToken, profile.refreshToken, profile.idToken].compactMap { $0 },
                     format: "openai_responses", thinkingSent: prepared.thinkingSent)
-                try await recorder.saveRequest(willSend)
+                if tag != "place_words" { try await recorder.saveRequest(willSend) }
                 body = prepared
             } else { body = imageBody }
             try await checkOffered(model, purpose: purpose, session: session, deadline: deadline, operationEpoch: operationEpoch)
@@ -303,6 +303,10 @@ public actor ChatGPTPlanRuntime {
             let result = try await guarded(deadline: deadline, check: { try await self.validate(session, operationEpoch: operationEpoch) }) {
                 if let recorder {
                     recorder.receive(ProviderHTTPRead(status: nil, data: nil, sent: true, complete: false, truncated: false))
+                    if tag == "place_words" {
+                        try Task.checkCancellation()
+                        try await recorder.saveRequest(willSend)
+                    }
                     if let observed = self.http as? any ObservedChatGPTHTTPClient {
                         return try await observed.sendObserved(boundedRequest, maximumBytes: sent.wireLimit,
                             errorBytes: sent.endpoint.errorLimit, onBytes: onBytes, onResponse: { recorder.receive($0) })

@@ -213,6 +213,7 @@ struct DrawingLogView: View {
         switch value {
         case "select_description_catalog": "記述からの色カタログ選択"
         case "generate_sketch": "写生"
+        case "place_words": "置き手"
         case "generate_normalized_ddl": "記述からのDDL生成"
         case "read_composition": "構図の読み"
         case "choose_laws": "法則の段"

@@ -54,6 +54,11 @@ public enum CanvasInteraction {
                       width: picture.width * scale, height: picture.height * scale)
     }
 
+    static func placementDrag(from: CGPoint, to: CGPoint, in paper: CGRect) -> [Double] {
+        [from.x - paper.minX, from.y - paper.minY, to.x - paper.minX, to.y - paper.minY,
+         paper.width, paper.height].map { Double($0) }
+    }
+
     /// The visible window of a zoomed picture, drawn from the SVG at the screen's own density instead of
     /// enlarging the fitted whole. Nil at 100% or below, where the fitted whole already has that density.
     /// The pixels stay inside the core's window and canvas limits; past them the density is lowered, never the window.

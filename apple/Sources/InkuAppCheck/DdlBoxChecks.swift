@@ -14,11 +14,11 @@ import InkuUI
     let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
                                     models: [ProviderModelSettings(id: "m")])
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
-    guard await app.drawNewDDL("place one red circle at center."), let parent = app.displayedWork, let saved = parent.ddl else {
+    guard await app.drawNewDDL("place one red circle diameter 0.12 at horizontal 0.5, vertical 0.5."), let parent = app.displayedWork, let saved = parent.ddl else {
         throw CheckFailure.message("Parent failed: \(app.errorText ?? app.status)")
     }
     // Failure: typing in the box changed the work, or the draft was lost before drawing.
-    let edited = "place one blue square at center."
+    let edited = "place one blue square side length 0.12 at horizontal 0.5, vertical 0.5."
     guard app.ddlBoxText(for: parent) == saved else { throw CheckFailure.message("Box did not start from the saved instructions") }
     app.setDdlBoxText(edited, for: parent)
     guard app.ddlBoxText(for: parent) == edited, app.displayedWork?.ddl == saved, app.works.count == 1 else {

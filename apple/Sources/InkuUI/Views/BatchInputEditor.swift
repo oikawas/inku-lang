@@ -52,7 +52,7 @@ struct InkuEditorStyle: Equatable {
 /// A range an editor paints without changing its text: the grey band of a number or comment (Web LabelHighlight),
 /// or a DDL token colour (Web `highlight.ts`). Painted as layout-manager temporary attributes, never while the IME composes.
 struct InkuEditorMark: Equatable {
-    enum Style: Equatable { case muted, token(DdlTokenClass), unknownName, completion(CompletionRangeState.State), title, compositionThing }
+    enum Style: Equatable { case muted, token(DdlTokenClass), unknownName, title, compositionThing }
     let range: NSRange
     let style: Style
 
@@ -101,9 +101,9 @@ func inkuEditorPaintRange(oldMarks: [InkuEditorMark], newMarks: [InkuEditorMark]
 
 enum InkuEditorMarksKey: Equatable {
     case description, none
-    case ddl(DdlHighlighter, [CompletionRangeState], String)
-    case ddlRevision(Int, Int, Bool, [CompletionRangeState], String)
-    case ddlComposition(Int, Int, Bool, [CompletionRangeState], String, String?)
+    case placement(Int, Int, Bool, String?, NSRange?)
+    case ddl(DdlHighlighter)
+    case ddlRevision(Int, Int, Bool)
 }
 
 struct InkuEditorMarksCache {
@@ -123,6 +123,7 @@ struct RangeEditorStatus: Equatable {
     var preview: CompositionRanges.Preview?
     var invalid = false
     var composing = false
+    var placementSpan: NSRange?
 }
 
 /// A word to put at the caret (Web DdlEditor `insertWord`), replacing the selection.
@@ -192,6 +193,8 @@ struct InkuTextEditor: View {
     var reveal: Binding<InkuEditorReveal?>? = nil
     /// Web `numericRangeEditing`: the core's range table folds matching numeric places; nil leaves the text open.
     var rangeTable: [CompositionRanges.Entry]? = nil
+    var placementDraft: PlacementDraft? = nil
+    var placementWorkID: String? = nil
     var onRangeStatus: ((RangeEditorStatus) -> Void)? = nil
     /// Web `ddlCompletions`: saijiki words and macro names offered while typing; nil offers nothing.
     var completions: DdlCompletions? = nil
@@ -208,7 +211,9 @@ struct InkuTextEditor: View {
                                accessibilityLabel: accessibilityLabel,
                                textScale: display.preferences.textScale, colorScheme: colorScheme,
                                style: style, marks: marks, marksKey: marksKey, covered: covered, insertion: insertion, reveal: reveal,
-                               rangeTable: rangeTable, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
+                               rangeTable: rangeTable, placementDraft: placementDraft, placementWorkID: placementWorkID,
+                               badges: PlacementCaption.captions(placementDraft, source: text, owner: placementWorkID, display: display),
+                               onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
                                growsToFit: growsToFit, onComposingChanged: onComposingChanged)
             .clipped()
     }

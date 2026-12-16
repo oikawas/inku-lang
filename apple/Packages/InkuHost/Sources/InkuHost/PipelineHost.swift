@@ -96,9 +96,15 @@ public actor PipelineHost {
             let answer = try SavedPerformance.core(.object(["action": .string("read"), "bytes": .string(context.text),
                 "derivation_kind": .string(request.derivationKind), "history": history]))
             let inherit = try answer.requiredObject("inherit")
+            if request.placementRecord == nil, inherit["placement_record"].object != nil {
+                request.placementRecord = inherit["placement_record"].data
+            }
             request.completionRanges = inherit["completion_ranges"].object == nil ? nil : inherit["completion_ranges"].data
             request.lawsRecords = LawsRecords.of(inherit)?.data
             (request.inheritedImageDDL, request.imageProvenance) = Self.inheritedImage(inherit, authoring: request.authoring)
+        }
+        if request.authoring.isDirect, let parent = request.parentWorkID {
+            request.migrationPlacement = try await database.migrationPlacement(workID: parent)
         }
         // A locked work allows its unchanged description except for the two rereading forks.
         try CompositionForm.validate(request)
@@ -356,6 +362,8 @@ public actor PipelineHost {
             authority: try context["authority"].requiredString("authority"),
             origin: try authority.requiredString("origin"), revision: revision, authorityJSON: authority.data,
             completionRanges: inherit["completion_ranges"].object == nil ? nil : inherit["completion_ranges"].data,
+            placementRecord: inherit["placement_record"].object == nil ? nil : inherit["placement_record"].data,
+            migrationPlacement: try await database.migrationPlacement(workID: workID),
             lawsRecords: LawsRecords.of(inherit)?.data,
             imageDDL: inherit["image_ddl"].object == nil ? nil : inherit["image_ddl"].data,
             imageProvenance: inherit["image_provenance"].string,
@@ -802,8 +810,7 @@ public actor PipelineHost {
             derivationKind: request.derivationKind, metadataJSON: try metadataText(request.derivationMetadata), at: now)
         let parentContext = try await savedPerformanceContext(workID: parentID)
         var records: ExactJSON = .object([:])
-        if let record = request.completionRanges { records["completion_ranges"] = try ExactJSON(data: record) }
-        else { records["completion_ranges"] = .null }
+        if let record = request.placementRecord { records["placement_record"] = try ExactJSON(data: record) }
         var laws: ExactJSON = .object([:])
         try LawsRecords.write(request.lawsRecords, into: &laws)
         for key in ["laws_layers", "laws_basis"] { records[key] = laws[key] }
@@ -1137,15 +1144,48 @@ private actor ExecutionDriver {
         if request.authoring.isDirect, request.parentWorkID == nil, request.declareCanvas == true {
             authoring["declare_canvas"] = .bool(true)
         }
+        // Legacy input only. Core chooses a readable record and commits placement_record alone.
         if request.authoring.isDirect, let record = request.completionRanges { authoring["completion_ranges"] = try ExactJSON(data: record) }
-        if request.authoring.isDirect { try LawsRecords.write(request.lawsRecords, into: &authoring) }
+        if request.authoring.isDirect {
+            try LawsRecords.write(request.lawsRecords, into: &authoring)
+            if let record = request.placementRecord { authoring["placement_record"] = try ExactJSON(data: record) }
+            if let marker = request.migrationPlacement { authoring["migration_placement"] = try ExactJSON(data: marker) }
+            authoring["allow_placement"] = .bool(request.allowPlacement == true && request.saveHistory
+                && request.noProviderEffects != true && ["new", "ddl_edit", "placement_change"].contains(request.derivationKind))
+        }
         return authoring
     }
 
     func start(progress: PipelineProgressHandler) async throws -> PipelineView {
         try await gate.lockCancellable(); defer { Task { await gate.unlock() } }
         guard let request = initialRequest else { throw HostError("execution_already_started") }
-        let config = try ExactJSON(data: request.configuration)
+        var fields = try ExactJSON(data: request.configuration).object ?? [:]
+        for key in ["placement_reader", "placement_render", "reposition"] { fields.removeValue(forKey: key) }
+        if case .image = request.authoring {} else {
+            fields["placement_reader"] = .string(request.models.stage1Model)
+            if request.authoring.isDirect || (request.drawRoute != "read_and_draw" && fields["composition"]?.object != nil) {
+                var options = try ExactJSON(data: request.renderOptions)
+                if let id = options["catalog_id"].string, let colors = request.renderColorMaps[id] {
+                    options["resolved_color_map"] = try ExactJSON(data: colors)
+                }
+                fields["placement_render"] = options
+            }
+        }
+        if let indices = request.reposition {
+            guard request.derivationKind == "placement_change", request.allowPlacement == true, request.authoring.isDirect,
+                  request.parentWorkID != nil, request.saveHistory, indices.allSatisfy({ $0 >= 0 }) else { throw HostError("invalid_placement_index") }
+            fields["reposition"] = .array(indices.map { .number(String($0)) })
+        }
+        let config = ExactJSON.object(fields)
+        if request.allowPlacement == true, case .directDDL(let source) = request.authoring {
+            let context = try authoring(request)
+            let states = try PlacementQuery(source: source, config: config, record: context.object?["placement_record"],
+                completion: context.object?["completion_ranges"], context: context).states()
+            if let selected = request.reposition {
+                let eligible = states.rows.filter(\.hasPlacementWords).map(\.id)
+                guard !eligible.isEmpty, selected.allSatisfy(eligible.contains) else { throw HostError("invalid_placement_index") }
+            }
+        }
         let payload: ExactJSON = .object(["tag": .string("start"), "variation_id": .string(newID()), "authoring_nonce": .string(newID()),
                                          "config": config,
                                          "authority": .object(["protocol_version": .string("inku.variation-authority.v1"), "revision": .string("0"),
@@ -1340,6 +1380,14 @@ private actor ExecutionDriver {
                     }
                     let task: Task<Data, Error>
                     do {
+                        if tag == "place_words", snapshot["placing"]["migration"].bool == true,
+                           !(transport is any ObservedProviderTransport || transport is any ObservedChatGPTPlanEffectTransport) {
+                            throw ProviderObservationFailure.unsupportedTransport
+                        }
+                        if tag == "place_words", snapshot["placing"]["migration"].bool == true,
+                           let routed = transport as? PersonalPlanRoutingTransport, !routed.observesOrdinary,
+                           try PersonalPlanRoutingTransport.personalModel(state.models.stage1Model, providers: state.providers,
+                               models: state.models, effect: tag) == nil { throw ProviderObservationFailure.unsupportedTransport }
                         var sendAction = action
                         if let references = next["required_image_sha256"].array, !references.isEmpty {
                             var urls: [ExactJSON] = []
@@ -1501,8 +1549,10 @@ private actor ExecutionDriver {
             }
             if state.captureProviderIO == true { _ = try rawBodyBytes(in: records) }
             changed.providerObservations = records
+            let spendsMigration = !final && action["tag"].string == "place_words" && snapshot["placing"]["migration"].bool == true
+            if spendsMigration && state.parentWorkID == nil { throw HostError("migration_placement_unavailable") }
             let saved = try await database.compareAndSwapExecution(id: executionID(), expectedRevision: databaseRevision,
-                                                                  snapshot: encoded(changed))
+                snapshot: encoded(changed), consumingMigrationOf: spendsMigration ? state.parentWorkID : nil)
             state = changed; databaseRevision = saved.revision
             progress(.providerMetric(executionID: try executionID(), metric: stored.metric))
             await gate.unlock()
@@ -1612,6 +1662,7 @@ private actor ExecutionDriver {
         let checked = try ExactJSON(data: InkuCore.savedWork(request.data))
         guard checked["outcome"].string == "ok" else { throw HostError(checked["code"].string ?? "authority_conflict") }
         let acknowledgement: ExactJSON = .object(["tag": .string("visible_normalized_ddl_committed"), "identity": action["identity"],
+                                                  "supports_place_words": .bool(true),
                                                   "ddl_digest": payload["ddl_digest"], "revision": authority["next_state"]["revision"], "authority_digest": payload["authority_digest"]])
         let next = try await coreStep(.object(["tag": .string("effect_result"), "result": acknowledgement]))
         guard let revision = databaseRevision else { throw HostError("execution_not_started") }
@@ -1830,6 +1881,10 @@ private actor ExecutionDriver {
                             promptJSON: state.prompts,
                             holeIDs: snapshot["delivery"]["compiler_lock"]["hole_identities"].array?.compactMap(\.string) ?? [], candidateWork: state.candidate?.work,
                             providerMetrics: state.providerObservations?.map(\.metric) ?? [],
+                            placementRecordJSON: snapshot["placement_record"].object == nil ? nil : snapshot["placement_record"].data,
+                            placementContextJSON: ExactJSON.object((snapshot.object ?? [:]).filter {
+                                ["description_ddl", "laws_basis", "migration_placement"].contains($0.key)
+                            }).data,
                             completionRangesJSON: snapshot["completion_ranges"].object == nil ? nil : snapshot["completion_ranges"].data,
                             completionIssues: HoleCompletionIssue.issues(view: view),
                             actionTag: projection["next"]["action"].string,

@@ -1,14 +1,15 @@
 import Foundation
 import InkuCore
+import InkuHost
 
 private final class CompositionScanCache: @unchecked Sendable {
     private let lock = NSLock()
-    private var entries: [(Data, [CompositionRanges.NumericRange])] = []
-    func get(_ key: Data) -> [CompositionRanges.NumericRange]? {
+    private var entries: [(Data, CompositionRanges.Syntax)] = []
+    func get(_ key: Data) -> CompositionRanges.Syntax? {
         lock.lock(); defer { lock.unlock() }
         return entries.first { $0.0 == key }?.1
     }
-    func put(_ key: Data, ranges: [CompositionRanges.NumericRange]) {
+    func put(_ key: Data, ranges: CompositionRanges.Syntax) {
         lock.lock(); defer { lock.unlock() }
         entries.removeAll { $0.0 == key }
         entries.insert((key, ranges), at: 0)
@@ -26,7 +27,6 @@ public enum CompositionRanges {
         public init(_ numerator: Int64, _ denominator: Int64) { self.numerator = numerator; self.denominator = denominator }
         var value: Double { Double(numerator) / Double(denominator) }
         static func < (a: Self, b: Self) -> Bool { a.numerator * b.denominator < b.numerator * a.denominator }
-        static func same(_ a: Self, _ b: Self) -> Bool { a.numerator * b.denominator == b.numerator * a.denominator }
     }
     /// left, top, right, bottom.
     public typealias Bounds = [Rational]
@@ -44,62 +44,26 @@ public enum CompositionRanges {
         public var start: Int, end: Int, nameStart: Int, nameEnd: Int, bodyStart: Int, bodyEnd: Int
         public var name: String
         public var body: String
-        public let lang: String
         public var bounds: Bounds?
+        var index: Int?
+        var marker: NSRange?
+        package var matchesName = false
     }
 
     /// The core's table, read once.
     public static let table: [Entry] = read(InkuCore.compositionRanges())
 
-    public static func parseNumber(_ source: String, lang: String) -> Rational? {
-        var text = source
-        if lang == "ja" {
-            text = String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
-                (0xFF10...0xFF19).contains(scalar.value) ? Unicode.Scalar(scalar.value - 0xFEE0)! : scalar
-            })).replacingOccurrences(of: "．", with: ".").replacingOccurrences(of: "／", with: "/")
+    // Core has already parsed and reduced these numbers. Do not interpret digits in the author's text.
+    private static func bounds(_ row: RangeFields) -> Bounds? {
+        guard row.valid, let values = row.numbers, values.count == 4 else { return nil }
+        let pairs = values.compactMap { value -> Rational? in
+            let parts = value.split(separator: "/")
+            guard let first = parts.first, let n = Int64(first),
+                  let d = Int64(parts.count == 2 ? parts[1] : "1"), 0 <= n, n <= d, d > 0 else { return nil }
+            return Rational(n, d)
         }
-        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.utf16.count <= 32 else { return nil }
-        let ascii = CharacterSet(charactersIn: "0123456789")
-        func digits(_ part: Substring) -> Bool { !part.isEmpty && part.unicodeScalars.allSatisfy { ascii.contains($0) } }
-        var numerator: Int64, denominator: Int64
-        let fraction = text.split(separator: "/", omittingEmptySubsequences: false)
-        if fraction.count == 2, digits(fraction[0]), digits(fraction[1]) {
-            guard let n = Int64(fraction[0]), let d = Int64(fraction[1]), d >= 1, d <= 1_000_000 else { return nil }
-            numerator = n; denominator = d
-        } else {
-            let decimal = text.split(separator: ".", omittingEmptySubsequences: false)
-            guard (decimal.count == 1 && digits(decimal[0])) || (decimal.count == 2 && digits(decimal[0]) && digits(decimal[1]) && decimal[1].count <= 6),
-                  let whole = Int64(decimal[0]) else { return nil }
-            let places = decimal.count == 2 ? decimal[1] : ""
-            denominator = Int64(pow(10.0, Double(places.count)))
-            let (scaled, overflow) = whole.multipliedReportingOverflow(by: denominator)
-            guard !overflow else { return nil }
-            numerator = scaled + (Int64(places) ?? 0)
-        }
-        guard numerator <= denominator else { return nil }
-        var a = numerator, b = denominator
-        while b != 0 { (a, b) = (b, a % b) }
-        let divisor = max(a, 1)
-        return Rational(numerator / divisor, denominator / divisor)
+        return pairs.count == 4 ? [pairs[0], pairs[2], pairs[1], pairs[3]] : nil
     }
-
-    private static let jaBody = try! NSRegularExpression(pattern: "^\\s*横\\s*(.*?)\\s*[〜～~－-]\\s*(.*?)\\s*[、，,]\\s*縦\\s*(.*?)\\s*[〜～~－-]\\s*(.*?)\\s*$")
-    private static let enBody = try! NSRegularExpression(pattern: "^\\s*horizontal\\s+(.+?)(?:\\s+to\\s+|\\s*[-–]\\s*)(.+?)\\s*,\\s*vertical\\s+(.+?)(?:\\s+to\\s+|\\s*[-–]\\s*)(.+?)\\s*$",
-                                                         options: [.caseInsensitive])
-
-    public static func parseBody(_ body: String, lang: String) -> Bounds? {
-        let pattern = lang == "ja" ? jaBody : enBody
-        let ns = body as NSString
-        guard let match = pattern.firstMatch(in: body, range: NSRange(location: 0, length: ns.length)) else { return nil }
-        let values = (1...4).map { parseNumber(ns.substring(with: match.range(at: $0)), lang: lang) }
-        guard values.allSatisfy({ $0 != nil }) else { return nil }
-        let left = values[0]!, right = values[1]!, top = values[2]!, bottom = values[3]!
-        guard left < right, top < bottom else { return nil }
-        return [left, top, right, bottom]
-    }
-
-    public static func sameBounds(_ a: Bounds, _ b: Bounds) -> Bool { a.count == 4 && b.count == 4 && zip(a, b).allSatisfy { Rational.same($0, $1) } }
 
     public static func preview(_ bounds: Bounds, invalid: Bool = false) -> Preview { Preview(bounds: bounds.map(\.value), invalid: invalid) }
 
@@ -123,80 +87,104 @@ public enum CompositionRanges {
         return result
     }
 
-    private static let quoted = try! NSRegularExpression(pattern: #"(?:「[^」\r\n]{1,200}」|"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)(?=[ \t　]*[（(])"#)
-    private static let jaScan = try! NSRegularExpression(pattern: "(?:^|[\\n。！？、，,を])([\\t 　]*)([^\\n。！？、，,を（）()]+?)([\\t 　]*[（(])(横[^）)\\n]*)([）)])(?=\\s*に)")
-    private static let enScan = try! NSRegularExpression(pattern: "\\b(?:at|in|on)\\s+((?:\\[composition\\]\\s*)?(?:the\\s+)?[^()\\n.,;]+?)(\\s*\\()(horizontal\\s+[^)\\n]*)(\\))",
-                                                         options: [.caseInsensitive])
-    private static let jaMark = try! NSRegularExpression(pattern: "^［構図］\\s*")
-    private static let enMark = try! NSRegularExpression(pattern: "^\\[composition\\]\\s*")
-    private static let enThe = try! NSRegularExpression(pattern: "^the\\s+")
     private static let scanCache = CompositionScanCache()
 
-    public static func scan(_ text: String) -> [NumericRange] {
-        // Swift String equality folds canonically equivalent Unicode; offsets here
-        // are UTF-16, so cache keys must preserve the exact source bytes.
-        let key = text.utf8.count <= 64 * 1024 ? Data(text.utf8) : nil
+    // The synchronous TextKit path needs spans and exact range fractions only. Keep the
+    // configured record (including untouched numeric tokens) in PlacementQuery.
+    struct Syntax: Sendable {
+        struct Row: Sendable {
+            let span, words: NSRange
+            let fold: NSRange?
+            let quoted: Bool
+        }
+        let rows: [Row]
+        let ranges: [NumericRange]
+        let placeNames: [NSRange]
+    }
+    private struct Span: Decodable {
+        let utf16_start, utf16_end: Int
+        func checked(_ text: String) -> NSRange? {
+            guard utf16_start >= 0, utf16_end >= utf16_start, utf16_end <= text.utf16.count else { return nil }
+            let span = NSRange(location: utf16_start, length: utf16_end - utf16_start)
+            return Range(span, in: text) == nil ? nil : span
+        }
+    }
+    private struct RangeFields: Decodable {
+        let valid: Bool
+        let index: Int?
+        let numbers: [String]?
+        let span, body_span, words_span, name_span, marker_span: Span?
+        let quoted, matches_name: Bool?
+    }
+    private struct SyntaxFields: Decodable {
+        struct Phrase: Decodable {
+            let span, words_span: Span
+            let quoted: Bool
+            let fold_from: Int?
+        }
+        let schema: String
+        let placements: [Phrase]
+        let ranges: [RangeFields]
+    }
+
+    static func syntax(_ text: String) -> Syntax? {
+        guard !text.isEmpty else { return nil }
+        let key = text.utf8.count <= 256 * 1024 ? Data(text.utf8) : nil
         if let key, let cached = scanCache.get(key) { return cached }
-        let ns = text as NSString
-        let masked = NSMutableString(string: text)
-        for match in quoted.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            let inside = NSRange(location: match.range.location + 1, length: match.range.length - 2)
-            masked.replaceCharacters(in: inside, with: String(repeating: "x", count: inside.length))
-        }
-        let scanned = masked as String
-        var result: [NumericRange] = []
-        for (lang, pattern) in [("ja", jaScan), ("en", enScan)] {
-            for match in pattern.matches(in: scanned, range: NSRange(location: 0, length: ns.length)) {
-                let rawName = ns.substring(with: match.range(at: lang == "ja" ? 2 : 1))
-                let opening = ns.substring(with: match.range(at: lang == "ja" ? 3 : 2))
-                let body = ns.substring(with: match.range(at: lang == "ja" ? 4 : 3))
-                if let first = rawName.first, "「\"“".contains(first),
-                   body.contains("から") || body.range(of: #"[〜～~－–-]|\bto\b"#, options: [.regularExpression, .caseInsensitive]) == nil { continue }
-                let raw = rawName as NSString, open = opening as NSString, bodyNS = body as NSString
-                let nameStart = NSMaxRange(match.range) - raw.length - open.length - bodyNS.length - 1
-                let nameEnd = nameStart + raw.length
-                let bodyStart = nameEnd + open.length
-                var name = (lang == "ja" ? jaMark : enMark).stringByReplacingMatches(in: rawName, range: NSRange(location: 0, length: raw.length), withTemplate: "")
-                if lang == "en" { name = enThe.stringByReplacingMatches(in: name, range: NSRange(location: 0, length: (name as NSString).length), withTemplate: "") }
-                result.append(NumericRange(start: nameStart, end: bodyStart + bodyNS.length + 1, nameStart: nameStart, nameEnd: nameEnd,
-                    bodyStart: bodyStart, bodyEnd: bodyStart + bodyNS.length, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                    body: body, lang: lang, bounds: parseBody(body, lang: lang)))
+        guard let data = try? JSONEncoder().encode(["source": text]),
+              let reply = try? JSONDecoder().decode(SyntaxFields.self, from: InkuCore.placementStates(data)),
+              reply.schema == "inku.placement-states.v1" else { return nil }
+        let rows = reply.placements.compactMap { item -> Syntax.Row? in
+            guard let span = item.span.checked(text), let words = item.words_span.checked(text) else { return nil }
+            var fold: NSRange?
+            if let start = item.fold_from, start >= span.location, start <= NSMaxRange(span) {
+                fold = NSRange(location: start, length: NSMaxRange(span) - start)
             }
+            return Syntax.Row(span: span, words: words, fold: fold, quoted: item.quoted)
         }
-        // Web: `filter((range, i, all) => !i || range.start >= all[i - 1].end)` on the sorted list.
-        let sorted = result.sorted { $0.start < $1.start }
-        let ranges = sorted.enumerated().filter { index, range in index == 0 || range.start >= sorted[index - 1].end }.map(\.element)
-        if let key { scanCache.put(key, ranges: ranges) }
-        return ranges
+        let ns = text as NSString
+        let ranges = reply.ranges.compactMap { item -> NumericRange? in
+            guard let body = item.body_span?.checked(text) else { return nil }
+            let full = item.span?.checked(text) ?? body
+            let name: NSRange
+            if item.quoted == true, let words = item.words_span?.checked(text), words.location > 0, NSMaxRange(words) < ns.length {
+                name = NSRange(location: words.location - 1, length: words.length + 2)
+            } else {
+                name = item.name_span?.checked(text) ?? NSRange(location: full.location, length: 0)
+            }
+            let raw = ns.substring(with: body)
+            return NumericRange(start: full.location, end: NSMaxRange(full), nameStart: name.location, nameEnd: NSMaxRange(name),
+                bodyStart: body.location, bodyEnd: NSMaxRange(body), name: ns.substring(with: name),
+                body: raw, bounds: bounds(item), index: item.index,
+                marker: item.marker_span?.checked(text), matchesName: item.matches_name == true)
+        }
+        // The name span excludes quoted phrases. Matching the table controls folding only.
+        let placeNames = reply.ranges.compactMap { item in
+            item.quoted == true ? nil : item.name_span?.checked(text)
+        }
+        let result = Syntax(rows: rows, ranges: ranges, placeNames: placeNames)
+        if let key { scanCache.put(key, ranges: result) }
+        return result
     }
 
-    public static func matching(_ range: NumericRange, _ table: [Entry]) -> Entry? {
-        guard let bounds = range.bounds else { return nil }
-        return table.first { $0.words[range.lang] == range.name && sameBounds($0.bounds, bounds) }
-    }
+    public static func scan(_ text: String) -> [NumericRange] { syntax(text)?.ranges ?? [] }
 
-    public static func followedName(_ bounds: Bounds?, current: String, opened: String, lang: String, table: [Entry]) -> String {
-        if let first = current.first, "「\"“".contains(first) { return current }
-        guard let bounds else { return current }
-        if let match = table.first(where: { sameBounds($0.bounds, bounds) }) { return match.words[lang] ?? current }
-        let chosen = lang == "ja" ? "指定の範囲" : "chosen place"
-        return opened == chosen || table.contains(where: { $0.words[lang] == opened }) ? chosen : opened
-    }
-
-    public static func edit(_ source: String, range: NumericRange, body: String, table: [Entry], opened: String? = nil) -> (source: String, range: NumericRange) {
-        let ns = source as NSString
-        let bounds = parseBody(body, lang: range.lang)
-        let rawName = ns.substring(with: NSRange(location: range.nameStart, length: range.nameEnd - range.nameStart))
-        let name = followedName(bounds, current: range.name, opened: opened ?? range.name, lang: range.lang, table: table)
-        let nextName = rawName.range(of: range.name).map { rawName.replacingCharacters(in: $0, with: name) } ?? rawName
-        let next = ns.substring(to: range.nameStart) + nextName
-            + ns.substring(with: NSRange(location: range.nameEnd, length: range.bodyStart - range.nameEnd)) + body + ns.substring(from: range.bodyEnd)
-        let shift = (nextName as NSString).length - (rawName as NSString).length
-        let bodyLength = (body as NSString).length
-        var edited = range
-        edited.name = name; edited.nameEnd = range.nameEnd + shift; edited.bodyStart = range.bodyStart + shift
-        edited.bodyEnd = range.bodyStart + shift + bodyLength; edited.end = edited.bodyEnd + 1; edited.body = body; edited.bounds = bounds
-        return (next, edited)
+    public static func edit(_ source: String, range: NumericRange, body: String, table: [Entry], opened: String? = nil, move: ((String, Int, String) -> ExactJSON?)? = nil) -> (source: String, range: NumericRange) {
+        let typed = (source as NSString).replacingCharacters(in: NSRange(location: range.bodyStart, length: range.bodyEnd - range.bodyStart), with: body)
+        var next = typed
+        let value: ExactJSON?
+        if let move {
+            // The configured reader resolves this body position to its own index.
+            value = move(typed, range.bodyStart, opened ?? source)
+        } else if let index = range.index {
+            value = try? PlacementQuery(source: typed).rewrite("move", index: index, opened: opened ?? source)
+        } else { value = nil }
+        if let moved = value?["source"].string, let result = scan(moved).first(where: { $0.start == range.start }) {
+            next = (typed as NSString).replacingCharacters(in: NSRange(location: range.nameStart, length: range.nameEnd - range.nameStart), with: result.name)
+        }
+        var invalid = range
+        invalid.bounds = nil
+        return (next, scan(next).first(where: { $0.start == range.start }) ?? invalid)
     }
 }
 
@@ -206,6 +194,8 @@ public struct RangeEditorState: Equatable, Sendable {
     public var ranges: [CompositionRanges.NumericRange] = []
     public var active: CompositionRanges.NumericRange?
     public var pendingName = false
+    var openedSource: String?
+    var selectedPlacement: NSRange?
     public var hover: Int?
     public var focused = false
     public var preview: CompositionRanges.Preview?
@@ -218,38 +208,54 @@ public struct RangeEditorState: Equatable, Sendable {
     public init() {}
 
     static func contains(_ range: CompositionRanges.NumericRange, _ selection: NSRange) -> Bool {
+        // At the closing edge, Backspace would delete a folded character.
         selection.length == 0
-            ? selection.location > range.start && selection.location < range.end
+            ? selection.location > range.start && selection.location <= range.end
             : selection.location < range.end && NSMaxRange(selection) > range.start
     }
 
     public static func derive(text: String, selection: NSRange, focused: Bool, hover: Int?, previous: RangeEditorState?,
                               table: [CompositionRanges.Entry]) -> RangeEditorState {
-        let ns = text as NSString
         var state = RangeEditorState()
         state.ranges = CompositionRanges.scan(text)
         state.focused = focused; state.hover = hover
         state.active = focused ? state.ranges.first { contains($0, selection) } : nil
+        if let active = state.active, active.bounds == nil, var previous = previous?.active, previous.bodyStart == active.bodyStart {
+            previous.bounds = nil
+            state.active = previous
+        }
         state.pendingName = state.active != nil && previous?.active?.start == state.active?.start && previous?.pendingName == true
         let shown = state.active ?? state.ranges.first { $0.start == hover }
         if let bounds = shown?.bounds { state.preview = CompositionRanges.preview(bounds) }
-        else if let shown, previous?.active?.start == shown.start, let last = previous?.preview {
+        else if let shown, let old = previous?.active,
+                old.start == shown.start || (shown.bounds == nil && old.bodyStart == shown.bodyStart), let last = previous?.preview {
             state.preview = .init(bounds: last.bounds, invalid: true)
         }
         state.invalid = state.ranges.contains { $0.bounds == nil }
-        for range in state.ranges where CompositionRanges.matching(range, table) != nil {
-            let rawName = ns.substring(with: NSRange(location: range.nameStart, length: range.nameEnd - range.nameStart)) as NSString
-            let label = rawName.range(of: range.name, options: .backwards)
-            if label.location != NSNotFound { state.names.append(NSRange(location: range.nameStart + label.location, length: label.length)) }
-            if focused && contains(range, selection) { continue }
-            state.hidden.append(NSRange(location: range.nameEnd, length: range.end - range.nameEnd))
-            let legacy = rawName.range(of: "^(?:［構図］|\\[composition\\])\\s*", options: .regularExpression)
-            if legacy.location != NSNotFound { state.hidden.append(NSRange(location: range.nameStart, length: legacy.length)) }
+        if let active = state.active {
+            state.openedSource = previous?.active?.start == active.start ? previous?.openedSource ?? text : text
+        }
+        if let syntax = CompositionRanges.syntax(text) {
+            for row in syntax.rows {
+                let inside = focused && (selection.length == 0
+                    ? selection.location > row.span.location && selection.location <= NSMaxRange(row.span)
+                    : NSIntersectionRange(selection, row.span).length > 0)
+                if inside { state.selectedPlacement = row.span }
+                if row.quoted, row.words.length > 0 {
+                    state.names.append(row.words)
+                }
+                if let fold = row.fold, !inside { state.hidden.append(fold) }
+            }
+            for range in syntax.ranges where range.matchesName {
+                state.names.append(NSRange(location: range.nameStart, length: range.nameEnd - range.nameStart))
+                if let marker = range.marker, state.active?.start != marker.location { state.hidden.append(marker) }
+            }
         }
         // A temporarily broken axis or parenthesis stays an invalid edit until the caret leaves it:
         // keep the last valid frame, never invent bounds.
         if state.active == nil, let last = previous?.active, focused, last.end > last.start, contains(last, selection) {
             var broken = last; broken.bounds = nil
+            state.openedSource = previous?.openedSource
             state.active = broken; state.pendingName = previous?.pendingName ?? false; state.invalid = true
             state.preview = previous?.preview.map { .init(bounds: $0.bounds, invalid: true) }
         }
@@ -270,6 +276,11 @@ public struct RangeEditorState: Equatable, Sendable {
     /// This state with its open range moved by an edit made before or inside it.
     public func mapped(edit: NSRange, replacementLength: Int) -> RangeEditorState {
         guard var range = active else { return self }
+        // Discard and whole-phrase replacements remove the old edit. Mapping both ends
+        // into the replacement would treat the entire restored document as a broken range.
+        if edit.location <= range.start, NSMaxRange(edit) >= range.end {
+            return RangeEditorState()
+        }
         let delta = replacementLength - edit.length
         func map(_ position: Int, side: Int) -> Int {
             if position < edit.location || (position == edit.location && side < 0) { return position }
@@ -285,11 +296,11 @@ public struct RangeEditorState: Equatable, Sendable {
 
     /// Web `followNameOnLeaving`: when the caret leaves a range whose numbers were edited, its name follows them.
     /// Returns the name's span and the new name, or nil when nothing should change.
-    public func followedName(text: String, selection: NSRange, focused: Bool, table: [CompositionRanges.Entry]) -> (range: NSRange, name: String)? {
+    public func followedName(text: String, selection: NSRange, focused: Bool, table: [CompositionRanges.Entry], move: ((String, Int, String) -> ExactJSON?)? = nil) -> (range: NSRange, name: String)? {
         guard let previous = active, pendingName else { return nil }
         guard let range = CompositionRanges.scan(text).first(where: { $0.start == previous.start }), range.bounds != nil,
               !(focused && Self.contains(range, selection)) else { return nil }
-        let edited = CompositionRanges.edit(text, range: range, body: range.body, table: table)
+        let edited = CompositionRanges.edit(text, range: range, body: range.body, table: table, opened: openedSource, move: move)
         let ns = text as NSString, nextNS = edited.source as NSString
         let current = ns.substring(with: NSRange(location: range.nameStart, length: range.nameEnd - range.nameStart))
         let name = nextNS.substring(with: NSRange(location: edited.range.nameStart, length: edited.range.nameEnd - edited.range.nameStart))

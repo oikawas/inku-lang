@@ -43,7 +43,7 @@ struct BatchObservationCards: View {
                         style: InkuEditorStyle(fontSize: 12, monospaced: false, lineHeightMultiple: 1.55,
                                                wraps: true, lineNumbers: false, inset: CGSize(width: 10, height: 9), drawsBackground: false),
                         marks: { [highlighter] in highlighter.marks($0) },
-                        marksKey: .ddlRevision(model.saijikiRevision, pluginCallsRevision, pluginSource == work?.ddl, [], ""))
+                        marksKey: .ddlRevision(model.saijikiRevision, pluginCallsRevision, pluginSource == work?.ddl))
                         .frame(height: 132)
                 } else {
                     Text(display.webCopy("batchActiveDdlPending", "指示書を待機中…"))

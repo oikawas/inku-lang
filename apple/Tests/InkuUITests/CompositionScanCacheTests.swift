@@ -48,7 +48,8 @@ extension CompositionScanCacheTests {
                 let state = RangeEditorState.derive(text: source, selection: NSRange(location: 0, length: 0),
                                                     focused: false, hover: nil, previous: nil, table: CompositionRanges.table)
                 XCTAssertEqual(state.ranges, [expected], source)
-                XCTAssertTrue(state.hidden.isEmpty, source)
+                XCTAssertEqual(state.hidden.count, 1, source)
+                XCTAssertEqual(state.names.count, 1, source)
             }
         }
     }
@@ -65,10 +66,9 @@ extension CompositionScanCacheTests {
             let range = try XCTUnwrap(CompositionRanges.scan(text).first)
             XCTAssertEqual(range.name, name)
             XCTAssertNotNil(range.bounds)
-            let bounds = try XCTUnwrap(CompositionRanges.parseBody(body, lang: range.lang))
-            let table = [CompositionRanges.Entry(key: "corner", words: [range.lang: "corner"], bounds: bounds, corner: true)]
-            XCTAssertEqual(CompositionRanges.edit(text, range: range, body: body, table: table).source,
-                           text.replacingOccurrences(of: range.body, with: body))
+            let edited = CompositionRanges.edit(text, range: range, body: body, table: CompositionRanges.table)
+            XCTAssertEqual(edited.source, text.replacingOccurrences(of: range.body, with: body))
+            XCTAssertEqual(edited.range.bounds, [.init(0, 1), .init(0, 1), .init(1, 3), .init(1, 3)])
         }
     }
 }

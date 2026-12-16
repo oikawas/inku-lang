@@ -2293,6 +2293,7 @@ class InkuViewModel @JvmOverloads constructor(
                         parentHistoryId = item.id,
                         renderWild = current.renderWild,
                         readAndDraw = true,
+                        placement = current.drawDefaults.describe.placement,
                         descriptionComposition = true,
                         compositionForm = form,
                         compositionMainLaw = mainLaw,
@@ -3587,6 +3588,7 @@ class InkuViewModel @JvmOverloads constructor(
                         descriptionComposition = current.descriptionComposition,
                         // The process words (P9): a new work sends the describe
                         // default; a child leaves them out and takes its parent's.
+                        placement = current.drawDefaults.describe.placement,
                         kotei = if (descriptionParent == null) current.drawDefaults.describe.kotei else null,
                         descriptionReview = stage1ModelId in visionModelIds(current),
                         onPerformanceSaved = {
@@ -3849,7 +3851,8 @@ class InkuViewModel @JvmOverloads constructor(
                 current.descriptionComposition, current.sketchMode == SketchMode.On,
                 current.selectedModelId in visionModelIds(current),
                 // The batch tab's process words, fixed when the batch starts (Web `drawChoices.batch_text`).
-                kotei = current.drawDefaults.batchText.kotei))
+                kotei = current.drawDefaults.batchText.kotei,
+                placement = current.drawDefaults.batchText.placement))
         lastBatchSnapshot = snapshot
         lastBatchSavedWork = null
         runBatchSnapshot(snapshot, snapshot.lines, retry = false)
@@ -3931,6 +3934,7 @@ class InkuViewModel @JvmOverloads constructor(
                                 readAndDraw = conditions.readAndDraw,
                                 descriptionComposition = conditions.composition,
                                 kotei = conditions.kotei,
+                                placement = conditions.placement,
                                 descriptionReview = conditions.review,
                             )
                         }
@@ -4547,7 +4551,9 @@ class InkuViewModel @JvmOverloads constructor(
             throw InkuFailure(MODEL_SELECT_PROMPT)
         }
         return chosen.map { model ->
-            val plan = ComparisonPlanner.modelPlan(model, parent).copy(renderWildOverride = current.refinementWildOverride)
+            val plan = ComparisonPlanner.modelPlan(
+                model, parent, current.refinementParent?.drawRoute, current.drawDefaults.describe.placement,
+            ).copy(renderWildOverride = current.refinementWildOverride)
             CandidateJob(
                 id = "$MODEL_COMPARISON_MODE:$model:$model",
                 label = model,

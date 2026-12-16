@@ -118,6 +118,24 @@ class PipelineManifestCoreTest {
         assertFalse(stages.has("description_ddl"))
     }
 
+    @Test fun notationReplacesTheParentOnlyForNewDescriptionWriters() {
+        val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
+        for (language in listOf("en", "ja")) {
+            val request = SharedPipelineConfigRequest(language, "square", "default", renderSeed = 42,
+                plugins = PluginInstallation.bundled(false), route = "read_and_draw")
+            val words = builder.build(request)
+            fun notation(config: PreparedPipelineConfig) =
+                JSONObject(config.configJson).optJSONObject("description_ddl")?.optString("placement")
+            assertEquals("words", notation(words))
+            val numbers = builder.build(request.copy(parent = words, placement = PositionNotation.Numbers))
+            assertEquals("numbers", notation(numbers))
+            assertEquals("words", notation(builder.build(request.copy(parent = numbers))))
+            for (kind in listOf("description", "ddl", "image")) {
+                assertEquals(null, notation(builder.build(request.copy(kind = kind, route = "stages"))))
+            }
+        }
+    }
+
     @Test fun explicitNoneClearsParentCanvasFit() {
         val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
         val request = SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42,

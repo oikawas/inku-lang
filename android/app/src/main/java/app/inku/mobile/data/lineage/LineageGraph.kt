@@ -7,6 +7,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONArray
 import app.inku.mobile.pipeline.SavedWorkCore
+import app.inku.mobile.pipeline.PositionNotation
 
 /**
  * One work in the graph.
@@ -58,6 +59,7 @@ sealed interface LineageGraphNode {
 data class LineageGraphHistory(
     val item: HistoryItemEntity,
     val lineageGeneration: Int?,
+    val placement: PositionNotation? = null,
 )
 
 /** One derivation. `db.py:956` (`_lineage_edge_to_dict`). */
@@ -127,6 +129,7 @@ object LineageGraph {
         descendantDepth: Int = DEFAULT_DESCENDANT_DEPTH,
         nodeLimit: Int = DEFAULT_NODE_LIMIT,
         pathOnly: Boolean = false,
+        placements: Map<String, PositionNotation> = emptyMap(),
     ): LineageGraphResult? {
         val nodeById = nodes.associateBy { it.id }
         val focus = nodeById[focusNodeId] ?: return null
@@ -170,7 +173,7 @@ object LineageGraph {
                     descriptionHash = node.descriptionHash,
                     renderHash = node.renderHash,
                     history = histories[node.historyId ?: ""]?.let {
-                        LineageGraphHistory(item = it, lineageGeneration = generations[node.id])
+                        LineageGraphHistory(item = it, lineageGeneration = generations[node.id], placement = placements[it.id])
                     },
                 )
             }

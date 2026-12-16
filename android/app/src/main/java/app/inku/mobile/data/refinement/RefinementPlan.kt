@@ -131,6 +131,8 @@ data class RefinementPlan(
     val workColorSnapshotOverride: WorkColorSnapshot? = null,
     /** Null keeps the saved parent's Wild setting. */
     val renderWildOverride: Boolean? = null,
+    /** Only a comparison using In words takes the current description tab's notation. */
+    val placement: app.inku.mobile.pipeline.PositionNotation? = null,
 )
 
 /**

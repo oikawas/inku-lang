@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import app.inku.mobile.pipeline.PositionNotation
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.ColorCatalogs
@@ -36,10 +37,15 @@ import org.json.JSONObject
  */
 
 /** Web `INPUT_PANEL_ORDER`. */
-internal val WORK_CONDITION_ORDER = listOf("canvas_aspect", "models", "catalog", "route", "sketch", "composition", "wild")
+internal val WORK_CONDITION_ORDER = listOf("canvas_aspect", "models", "catalog", "route", "sketch", "composition", "placement", "wild")
 
 /** Web `TEXT_ONLY_OPTIONS` that the strip shows: a picture has no route, sketch or composition. */
-private val TEXT_ONLY_CONDITIONS = setOf("route", "sketch", "composition")
+private val TEXT_ONLY_CONDITIONS = setOf("route", "sketch", "composition", "placement")
+
+internal fun PositionNotation.positionLabel(strings: InkuStrings): String = when (this) {
+    PositionNotation.Words -> strings.positionWords
+    PositionNotation.Numbers -> strings.positionNumbers
+}
 
 /** The catalog mode the work's run resolved (`config.compiler.host.catalog_mode` in its saved context). */
 internal fun savedResolvedCatalogMode(savedContext: JSONObject?): String? =
@@ -58,6 +64,7 @@ internal fun workConditionRecord(item: HistoryItemEntity, savedContext: JSONObje
     fun flag(value: Boolean?): String? = value?.let { if (it) "1" else "0" }
     val record = JSONObject()
     record.putOpt("draw_route", item.drawRoute)
+    record.putOpt("placement", PositionNotation.forWork(item.drawRoute, savedContext)?.wire)
     record.putOpt("sketch_requested", flag(item.sketchRequested))
     record.putOpt("composition_requested", flag(item.compositionRequested))
     record.putOpt("kotei_requested", flag(item.koteiRequested))
@@ -102,6 +109,7 @@ internal val WORK_CONDITION_ICON: Map<String, String> = mapOf(
     "route" to "draw-route",
     "sketch" to "sketch",
     "composition" to "composition",
+    "placement" to "btn-change-layout",
     "wild" to "lift-stroke-limit",
     "svg_size" to "svg-size",
     "created" to "created",
@@ -128,7 +136,9 @@ internal fun workConditionRows(
     fun text(value: Any?): String? = (value as? String)?.takeIf { it.isNotEmpty() }
     // Web `statusStage1ModelOnly`: the short name, or "-" for a stage the work did not record.
     fun model(ref: Any?): String = text(ref)?.let(modelName) ?: "-"
-    return WORK_CONDITION_ORDER.filter { !image || it !in TEXT_ONLY_CONDITIONS }.map { key ->
+    val placement = PositionNotation.recorded(options?.optString("placement"))
+    return WORK_CONDITION_ORDER.filter { (!image || it !in TEXT_ONLY_CONDITIONS) &&
+        (it != "placement" || placement != null) }.map { key ->
         val label = when (key) {
             "canvas_aspect" -> strings.workConditionCanvas
             "models" -> if (image) strings.workConditionVisionModel else strings.workConditionModel
@@ -136,6 +146,7 @@ internal fun workConditionRows(
             "route" -> strings.workConditionRoute
             "sketch" -> strings.workConditionSketch
             "composition" -> strings.workConditionComposition
+            "placement" -> strings.positionNotation
             else -> strings.workConditionWild
         }
         val raw = options?.opt(key)?.takeIf { it != JSONObject.NULL }
@@ -148,6 +159,7 @@ internal fun workConditionRows(
             else -> text(raw)!!
         }
         val value = when {
+            key == "placement" -> requireNotNull(placement).positionLabel(strings)
             key == "canvas_aspect" -> text(raw)?.let(canvasName) ?: unavailable
             key == "catalog" && raw is JSONObject -> {
                 val name = text(raw.opt("id"))?.let(catalogName) ?: unavailable

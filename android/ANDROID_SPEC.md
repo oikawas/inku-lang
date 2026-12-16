@@ -1,5 +1,11 @@
 # inku Android Implementation Notes
 
+## 2026-12-16 Position notation
+
+In Drawing defaults, choose Position notation independently for Description and Text batch. Like the drawing method selector, the control shows Words and coordinates (`words`) and Coordinates only (`numbers`) side by side and highlights the current choice. Words and coordinates is selected by default, including for saved preferences without `placement`. The selector appears only in settings.
+
+Single works drawn In words use the Description setting regardless of the screen they started from. This includes children drawn from an opened work, model comparisons, composition changes, description edits and sketch changes. Batch retries use the choice made at batch start. Older batches without a choice retry and record Coordinates only. Work information and the lineage detail table show the recorded choice and omit the field when absent. Lineage cards omit it.
+
 ## 2026-12-16 Placement in instructions
 
 Show placements also displays marks on the main work. In the refinement menu, select a phrase to bind it again or reposition it. Refit and reposition are also available for all applicable phrases. Reposition shows the target and model and asks for confirmation before sending. Work information shows the recorded system prompt and input sent to the placer.

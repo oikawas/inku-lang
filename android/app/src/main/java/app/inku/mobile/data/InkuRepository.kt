@@ -684,17 +684,32 @@ class InkuRepository(
         dao.getEdgesByParentIds(nodeIds).forEach { edges.putIfAbsent(it.id, it) }
 
         val nodes = dao.getNodesByIds(nodeIds)
-        val histories = nodes
-            .mapNotNull { it.historyId }
-            .distinct()
-            .mapNotNull { database.historyDao().getById(it) }
-            .associateBy { it.id }
+        val historyDao = database.historyDao()
+        val histories = nodes.mapNotNull { it.historyId }.distinct().chunked(100)
+            .flatMap { historyDao.lineageWorks(it) }.associateBy { it.id }
+        val placements = withContext(Dispatchers.Default) {
+            buildMap {
+                histories.values.filter { it.drawRoute == "read_and_draw" }.map { it.id }.chunked(32).forEach { ids ->
+                    for (link in historyDao.positionLinks(AndroidWorkPipeline.OWNER_ID, ids)) {
+                        val bytes = link.forkContextBytes.decodeToString()
+                        if (sha256(bytes) != link.forkContextDigest) continue
+                        val context = runCatching { JSONObject(bytes) }.getOrNull() ?: continue
+                        val item = histories.getValue(link.historyId)
+                        if (context.optString("ddl_digest") != link.ddlDigest ||
+                            item.normalizedDdl?.let(::sha256) != link.ddlDigest) continue
+                        app.inku.mobile.pipeline.PositionNotation.forWork(item.drawRoute, context)
+                            ?.let { put(item.id, it) }
+                    }
+                }
+            }
+        }
 
         return LineageGraph.build(
             focusNodeId = focusNodeId,
             nodes = nodes,
             edges = edges.values.toList(),
             histories = histories,
+            placements = placements,
             descendantDepth = descendantDepth,
             nodeLimit = nodeLimit,
         )
@@ -1199,7 +1214,7 @@ class InkuRepository(
         companion object Key : CoroutineContext.Key<PerformanceSaveObserver>
     }
 
-    suspend fun paint(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, historyInput: String? = null, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), parentHistoryId: String? = null, inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null, readAndDraw: Boolean = false, descriptionComposition: Boolean = false, compositionForm: String? = null, compositionMainLaw: String? = null, descriptionReview: Boolean = false, kotei: Boolean? = null, onPerformanceSaved: suspend () -> Unit = {}): HistoryItemEntity {
+    suspend fun paint(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, historyInput: String? = null, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), parentHistoryId: String? = null, inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null, readAndDraw: Boolean = false, descriptionComposition: Boolean = false, compositionForm: String? = null, compositionMainLaw: String? = null, descriptionReview: Boolean = false, kotei: Boolean? = null, placement: app.inku.mobile.pipeline.PositionNotation = app.inku.mobile.pipeline.PositionNotation.Words, onPerformanceSaved: suspend () -> Unit = {}): HistoryItemEntity {
         val started = System.currentTimeMillis()
         val stage1Text = trimDescription(description)
         val result = withContext(PerformanceSaveObserver(onPerformanceSaved)) {
@@ -1223,6 +1238,7 @@ class InkuRepository(
                     readAndDraw = readAndDraw,
                     descriptionComposition = descriptionComposition,
                     kotei = kotei,
+                    placement = placement,
                     compositionForm = compositionForm,
                     compositionMainLaw = compositionMainLaw,
                     descriptionReview = descriptionReview,
@@ -1604,6 +1620,8 @@ class InkuRepository(
             sketch = SketchInput(text = parent.sketchText, grain = parent.sketchGrain),
             workColorSnapshot = refinementColorSnapshot(parent, plan),
             renderWild = plan.renderWildOverride ?: parent.renderWild,
+            readAndDraw = plan.route == RefinementRoute.Paint && plan.placement != null,
+            placement = plan.placement ?: app.inku.mobile.pipeline.PositionNotation.Words,
             parentHistoryId = parent.historyId,
             saveHistory = false,
         )

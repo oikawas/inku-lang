@@ -56,7 +56,7 @@ class WorkConditionStripTest {
                "models":{"stage1":"anthropic:claude-sonnet-5-5","stage2":"anthropic:claude-sonnet-5-5"}}""",
         )
         val rows = workConditionRows(options, image = false, strings = InkuStringsJa, catalogName = { "inku Default" })
-        assertEquals(WORK_CONDITION_ORDER, rows.map { it.key })
+        assertEquals(WORK_CONDITION_ORDER - "placement", rows.map { it.key })
         assertEquals("inku Default (自動に失敗し、既定)", rows.first { it.key == "catalog" }.text)
         assertEquals("言葉で描く", rows.first { it.key == "route" }.text)
         assertEquals("anthropic:claude-sonnet-5-5", rows.first { it.key == "models" }.text)
@@ -119,6 +119,28 @@ class WorkConditionStripTest {
         val hero = source.substring(source.indexOf("private fun CanvasHeroCard("), source.indexOf("Surface(", source.indexOf("private fun CanvasHeroCard(")))
         assertFalse(hero.contains("Text(routeLabel"))
         assertTrue(hero.contains("WorkConditionStrip(item, savedWorkContext"))
+    }
+
+    @Test fun onlyTheRecordedNotationAppearsInConditionsAndWorkInformation() {
+        val work = item().copy(drawRoute = "read_and_draw")
+        fun context(value: String) = JSONObject("""{"config":{"description_ddl":{"placement":"$value"}}}""")
+        fun fields(item: HistoryItemEntity, saved: JSONObject?) = generationInfoSections(item, saved)
+            .flatMap { it.rows }.filter { it.field == GenerationInfoField.PositionNotation }
+        for ((wire, ja, en) in listOf(Triple("words", "言葉と数", "Words and coordinates"),
+            Triple("numbers", "数だけ", "Coordinates only"))) {
+            val saved = context(wire)
+            for ((strings, label) in listOf(InkuStringsJa to ja, InkuStringsEn to en)) {
+                val options = workConditionOptions(work, saved)
+                assertEquals(label, workConditionRows(options, false, strings).single { it.key == "placement" }.text)
+                assertEquals(label, generationInfoDisplayValue(fields(work, saved).single(), strings))
+            }
+            assertTrue(fields(work.copy(drawRoute = "stages"), saved).isEmpty())
+            assertTrue(fields(work, saved.put("image_ddl", JSONObject())).isEmpty())
+        }
+        for (saved in listOf(null, JSONObject(), context("unknown"))) {
+            assertTrue(fields(work, saved).isEmpty())
+            assertFalse(workConditionRows(workConditionOptions(work, saved), false, InkuStringsJa).any { it.key == "placement" })
+        }
     }
 
     private fun item(): HistoryItemEntity = HistoryItemEntity(

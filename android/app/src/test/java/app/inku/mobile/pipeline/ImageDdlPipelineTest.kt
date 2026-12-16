@@ -208,7 +208,8 @@ class ImageDdlPipelineTest {
 
     private fun Fixture.adopt(id: String, request: PaintRequest, result: PaintResult): PipelineHistoryLinkEntity {
         val link = requireNotNull(result.managedHistoryLink)
-        val item = HistoryItemEntity(id = id, createdAt = 1, updatedAt = 1, originalInput = "",
+        val item = HistoryItemEntity(id = id, createdAt = 1, updatedAt = 1, originalInput = request.description,
+            drawRoute = result.drawRoute,
             normalizedDdl = result.normalizedDdl, scoreJson = result.scoreJson, displaySvg = result.displaySvg,
             stage1Model = request.stage1Model, stage2Model = request.stage2Model, renderMetadataJson = result.renderMetadataJson,
             renderHash = result.renderHash, renderHashShort = result.renderHashShort, colorCatalogId = "default",
@@ -218,6 +219,30 @@ class ImageDdlPipelineTest {
         parent = ManagedHistoryRead(item, "managed", link.variationId, link.revision, link.ddlDigest,
             stored.forkContextBytes.decodeToString())
         return stored
+    }
+
+    @Test fun currentTabWinsForManagedAndLegacyParentsAndSurvivesWorkPack() = runBlocking {
+        val fixture = Fixture(mapOf("write_description_ddl" to """{"ddl":"画面の横0.5、縦0.5の位置に、直径0.3の赤い円を1個置く。","figures":[]}"""))
+        val request = PaintRequest("赤い円", stage1Model = "anthropic:claude-opus-5-5",
+            stage2Model = "anthropic:claude-opus-5-5", colorCatalogId = "default", canvasAspect = "square",
+            autoRepair = true, renderSeed = 7, uiLang = "ja", sketch = SketchInput(text = "赤い円"), readAndDraw = true)
+        fun mode(bytes: String) = JSONObject(bytes).getJSONObject("config")
+            .getJSONObject("description_ddl").getString("placement")
+        val first = fixture.pipeline.paint(request)
+        val link = fixture.adopt("parent", request, first)
+        assertEquals("words", mode(link.forkContextBytes.decodeToString()))
+        val parent = fixture.parent!!
+        val child = request.copy(parentHistoryId = parent.history.id, placement = PositionNotation.Numbers)
+        val result = fixture.pipeline.paint(child)
+        val stored = fixture.adopt("child", child, result)
+        val restored = packRoundTrip(fixture.parent!!.history, stored)
+        assertEquals("numbers", mode(restored.forkContextJson!!))
+        assertEquals("read_and_draw", restored.history.drawRoute)
+        fixture.parent = ManagedHistoryRead(parent.history, "legacy_unknown")
+        assertEquals("numbers", mode(fixture.pipeline.paint(child).managedHistoryLink!!.snapshotJson))
+        assertEquals(listOf(true, false, false), fixture.requests.map { "位置の句（こちらを優先）" in it.systemInstruction.orEmpty() })
+        assertEquals(listOf("write_description_ddl", "write_description_ddl", "write_description_ddl"),
+            fixture.requests.map { it.pipelineAction })
     }
 
     @Test fun legacyRangeUsesOnePlacementAndExportsOnlyTheNewRecord() = runBlocking {

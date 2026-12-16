@@ -986,6 +986,8 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
     val completionContext = if (newMode) listOf<Any?>(true)
     else listOf(state.selectedHistory?.id, state.lineageDetached,
         state.pipelineView?.executionId, state.pipelineView?.sequence)
+    val paper = remember(completionContext) { PlacementPaperState() }
+    val editorFocus = LocalFocusManager.current
     var newRecord by remember(completionContext) { mutableStateOf<String?>(null) }
     val placementRecord = if (newMode) newRecord else state.placementDraft
     fun draftRecord(value: String?) {
@@ -1286,8 +1288,11 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
                 placement?.let { editor ->
                     PlacementControls(editor, work?.takeUnless { state.lineageDetached },
                         canvasAspectRatio(work?.canvasAspect ?: state.selectedCanvasAspect), lang.code == "ja",
-                        selectedModelLabel(state), selectedMark?.index, !state.isDrawing && !rangeStatus.invalid && editorState.composition == null,
-                        select = { mark -> editorState.edit { selection = TextRange(mark.start + 1) } },
+                        selectedModelLabel(state), paper, selectedMark?.index, !state.isDrawing && !rangeStatus.invalid && editorState.composition == null,
+                        select = { mark ->
+                            editorFocus.clearFocus()
+                            editorState.edit { selection = TextRange(mark.start + 1) }
+                        },
                         apply = { answer ->
                             placementFailure = answer == null
                             answer?.optJSONObject("placement_record")?.let { draftRecord(it.toString()) }
@@ -3759,18 +3764,23 @@ private fun DrawPanel(
                     if (state.saijikiOpen) {
                         SaijikiPanel(state, viewModel)
                     }
+                    val preview = rememberPlacementPreview(state, viewModel)
                     DdlPreviewBox(
+                        placement = preview,
                         state = state,
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    PlacementNotice(preview?.pending ?: 0, S.code == "ja", selectedModelLabel(state))
                     DrawingActionButton(
                         idleText = S.drawFromDdlButton,
                         icon = "btn-replay-ddl",
                         state = state,
-                        onClick = viewModel::drawFromDdl,
+                        onClick = {
+                            preview?.let { viewModel.drawFromDdl(PlacementSubmission(it.source, state.placementDraft, pending = it.pending)) }
+                        },
                         tonal = true,
-                        enabled = DdlSource.hasBody(state.ddl),
+                        enabled = DdlSource.hasBody(state.ddl) && preview != null,
                     )
                     }
                 }
@@ -8964,7 +8974,21 @@ private fun HoleCompletionReasons(results: List<HoleCompletionResult>) {
 }
 
 @Composable
-private fun DdlPreviewBox(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+private fun rememberPlacementPreview(state: InkuUiState, viewModel: InkuViewModel): PlacementEditor? {
+    val key = listOf(state.ddl, state.selectedHistory?.id, state.pipelineView?.executionId, state.pipelineView?.sequence,
+        state.placementDraft, state.lineageDetached, state.selectedCanvasAspect, state.selectedCatalogId,
+        state.selectedModelId, state.selectedStage2ModelId, state.importedPlugins, state.pluginPackagesRevision)
+    var preview by remember(key) { mutableStateOf<PlacementEditor?>(null) }
+    LaunchedEffect(key) {
+        if (!DdlSource.hasBody(state.ddl)) return@LaunchedEffect
+        kotlinx.coroutines.delay(150)
+        preview = runCatching { viewModel.placementEditor(state.ddl, false, state.placementDraft) }.getOrNull()
+    }
+    return preview
+}
+
+@Composable
+private fun DdlPreviewBox(state: InkuUiState, viewModel: InkuViewModel, placement: PlacementEditor?, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .background(LocalInkuColors.current.inputWellSurface, RoundedCornerShape(Dimens.radiusCard))
@@ -8975,16 +8999,9 @@ private fun DdlPreviewBox(state: InkuUiState, viewModel: InkuViewModel, modifier
             Text(S.awaitingInterpretation, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.panelMinHeight).clickable(onClick = viewModel::openDdlEditor))
         } else {
-            val key = listOf(state.ddl, state.selectedHistory?.id, state.pipelineView?.executionId,
-                state.pipelineView?.sequence, state.placementDraft, state.lineageDetached, state.selectedCanvasAspect)
-            var preview by remember(key) { mutableStateOf<PlacementEditor?>(null) }
-            LaunchedEffect(key) {
-                kotlinx.coroutines.delay(150)
-                preview = runCatching { viewModel.placementEditor(state.ddl, false, state.placementDraft) }.getOrNull()
-            }
             RangeDdlText(
                 source = state.ddl,
-                placement = preview,
+                placement = placement,
                 onRecord = viewModel::setPlacementDraft,
                 onEditSource = viewModel::setDdl,
                 onOpenEditor = viewModel::openDdlEditor,

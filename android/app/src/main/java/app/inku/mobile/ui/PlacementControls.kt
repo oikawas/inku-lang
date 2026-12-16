@@ -49,25 +49,20 @@ internal fun PlacementEditor.tags(ja: Boolean) = marks.mapNotNull { mark ->
 @Composable
 internal fun PlacementControls(
     editor: PlacementEditor, work: HistoryItemEntity?, ratio: Float, ja: Boolean, model: String,
-    selected: Int?, enabled: Boolean, select: (PlacementMark) -> Unit,
+    paper: PlacementPaperState, selected: Int?, enabled: Boolean, select: (PlacementMark) -> Unit,
     apply: (JSONObject?) -> Unit, reposition: (List<Int>) -> Unit,
 ) {
-    var show by remember { mutableStateOf(false) }
-    var zoom by remember { mutableFloatStateOf(1f) }
-    val n = editor.pending
+    var show by paper.visible
+    var zoom by paper.zoom
     fun word(key: String) = placementText(key, ja)
-    if (n > 0) {
-        val note = if (ja) "描くと、言葉を直した句とまだ置いていない句（計 ${n} 件）を LLM が置きます。"
-            else "When you draw, the LLM places " + (if (n == 1) "this edited or unplaced phrase." else "these $n edited or unplaced phrases.")
-        Text("${word("llm")} · $model\n$note", style = MaterialTheme.typography.labelMedium)
-    }
+    PlacementNotice(editor.pending, ja, model)
     if (editor.marks.isEmpty()) return
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         if (editor.marks.any { !it.row.isNull("overlay") }) {
             FilterChip(show, { show = !show }, { Text(word("show")) })
             if (show) {
-                TextButton({ zoom = (zoom / 1.5f).coerceAtLeast(1f) }) { Text("−") }
-                TextButton({ zoom = (zoom * 1.5f).coerceAtMost(6f) }) { Text("+") }
+                TextButton({ paper.pan.value = Offset.Zero; zoom = (zoom / 1.5f).coerceAtLeast(1f) }) { Text("−") }
+                TextButton({ paper.pan.value = Offset.Zero; zoom = (zoom * 1.5f).coerceAtMost(6f) }) { Text("+") }
             }
         }
         val mark = editor.marks.find { it.index == selected && it.kind != "angle" }
@@ -97,7 +92,21 @@ internal fun PlacementControls(
             }
         }
     }
-    if (show) PlacementPaper(editor, work, ratio, zoom, selected, enabled, select, apply)
+    if (show) PlacementPaper(editor, work, ratio, zoom, selected, enabled, select, apply, paper)
+}
+
+@Composable
+internal fun PlacementNotice(n: Int, ja: Boolean, model: String) {
+    if (n <= 0) return
+    val note = if (ja) "描くと、言葉を直した句とまだ置いていない句（計 ${n} 件）を LLM が置きます。"
+        else "When you draw, the LLM places " + (if (n == 1) "this edited or unplaced phrase." else "these $n edited or unplaced phrases.")
+    Text("${placementText("llm", ja)} · $model\n$note", style = MaterialTheme.typography.labelMedium)
+}
+
+internal class PlacementPaperState {
+    val visible = mutableStateOf(false)
+    val zoom = mutableFloatStateOf(1f)
+    val pan = mutableStateOf(Offset.Zero)
 }
 
 private fun JSONObject.point(w: Float, h: Float, x: String = "cx", y: String = "cy") =
@@ -149,8 +158,9 @@ private fun DrawScope.drawMark(mark: JSONObject, color: Color, previous: Boolean
 private fun PlacementPaper(
     editor: PlacementEditor, work: HistoryItemEntity?, ratio: Float, zoom: Float, selected: Int?,
     enabled: Boolean, select: (PlacementMark) -> Unit, apply: (JSONObject?) -> Unit,
+    paper: PlacementPaperState,
 ) {
-    var pan by remember(zoom) { mutableStateOf(Offset.Zero) }
+    var pan by paper.pan
     var moving by remember(editor) { mutableStateOf<Int?>(null) }
     var shift by remember(editor) { mutableStateOf(Offset.Zero) }
     var turn by remember(editor) { mutableStateOf<JSONObject?>(null) }
@@ -171,7 +181,6 @@ private fun PlacementPaper(
                     val h = size.height.toFloat()
                     val hit = marks.map { (m, shape) -> m to shape.distance(down.position, w, h) }
                         .minByOrNull { it.second }?.takeIf { it.second * zoom <= 15.dp.toPx() }?.first
-                    hit?.let(select)
                     moving = hit?.index
                     val start = down.position
                     fun moved(end: Offset) = hit?.let {
@@ -189,7 +198,13 @@ private fun PlacementPaper(
                             } else if ((change.position - start).getDistance() * zoom > viewConfiguration.touchSlop || shift != Offset.Zero) {
                                 shift = change.position - start
                                 if (hit.kind == "angle") turn = moved(change.position)?.optJSONObject("overlay")
-                                if (!change.pressed) apply(moved(change.position))
+                            }
+                            // Moving the caret can reopen the IME and resize the paper. Finish
+                            // calculating the drag in the original coordinate space first.
+                            if (!change.pressed && hit != null) {
+                                val result = if (shift != Offset.Zero) moved(change.position) else null
+                                select(hit)
+                                if (shift != Offset.Zero) apply(result)
                             }
                             change.consume()
                             if (!change.pressed) break

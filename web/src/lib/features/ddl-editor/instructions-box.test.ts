@@ -287,7 +287,7 @@ test('range follow retries trailing edits and skips a later phrase with the same
 		return {calls, applied, failed:placements.failed};
 	}`);
 	const opened = '右下（横2/3〜1、縦2/3〜1）に赤い円を1個置く。\n左上（横0〜1/3、縦0〜1/3）に青い円を1個置く。';
-	const edit = (source:string) => ({source, opened, index:0, start:0, end:source.indexOf('）')+1});
+	const edit = (source:string) => ({source, openedPhrase:opened.slice(0,opened.indexOf('）')+1), index:0, start:0, end:source.indexOf('）')+1});
 	const broken = edit(opened.replace('横2/3〜1、縦2/3〜1', '横2/3〜、'));
 	const second = {index:0,valid:true,span:{utf16_start:broken.source.indexOf('左上'),utf16_end:broken.source.lastIndexOf('）')+1}};
 	assert.deepEqual(await follow(broken,[{valid:false,index:null},second],ddlControls.rangeMoveInput),
@@ -372,7 +372,7 @@ for (const phase of ['check', 'move', 'apply']) {
 		}`);
 		const opened = '右下（横2/3〜1、縦2/3〜1）に赤い円を1個置く。';
 		const source = opened.replaceAll('2/3〜1', '0〜1/3');
-		const edit = {index:0, start:0, end:source.indexOf('）') + 1, source, opened};
+		const edit = {index:0, start:0, end:source.indexOf('）') + 1, source, openedPhrase:opened.slice(0,opened.indexOf('）')+1)};
 		const run = start(edit, phase, ddlControls.rangeMoveInput, ddlControls.applyRangeName);
 		await new Promise(resolve => setImmediate(resolve));
 		assert.equal(run.checks.length, 1);

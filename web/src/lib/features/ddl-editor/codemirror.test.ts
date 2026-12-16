@@ -16,11 +16,12 @@ import { rangesChanged, compositionChanged, openRangeAt, rangeEditorState, range
 const source = '  紙。\r\n［構図］右下（横2/3〜1、縦2/3〜1）に、赤い円。\n青い線。  ';
 function fixture(doc: string, marker: string, name: string, body: string): CoreRange {
 	const span = (offset: number, end: number) => ({utf16_start: offset, utf16_end: end});
-	const start = doc.indexOf(marker), end = doc.indexOf(body);
-	return {index: 0, span: span(start, end + body.length + 1), marker_span: span(start, start + marker.length),
+	const start = doc.indexOf(marker || name), end = doc.indexOf(body);
+	return {index: 0, span: span(start, end + body.length + 1), marker_span: marker ? span(start, start + marker.length) : null,
 		name_span: span(doc.indexOf(name), doc.indexOf(name) + name.length), body_span: span(end, end + body.length),
 		valid: true, matches_name: true, overlay: {shape:'frame', x:2/3,y:2/3,x2:1,y2:1,cx:5/6,cy:5/6,width:1/3,height:1/3} };
 }
+const openedPhrase = source.slice(source.indexOf('［'), source.indexOf('）') + 1);
 const row = fixture(source, '［構図］', '右下', '横2/3〜1、縦2/3〜1');
 function editor(doc = source, disabled = false, table = doc === source ? [row] : []) {
 	return EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [ddlEditorModel(table, disabled), history()] });
@@ -64,7 +65,7 @@ test('leaving the marked English name passes the complete source to core', () =>
 	for (const body of ['horizontal 0 to 1/3, vertical 0 to 1/3', 'horizontal 0.2 to 0.4, vertical 0.2 to 0.4']) {
 		const edit = changeBody(state, body).update({ effects: rangeFocusChanged.of(false) }).state;
 		assert.deepEqual(edit.field(rangeEditorState).follow, {
-			index: 0, opened: original, source: original.replace(bounds, body),
+			index: 0, openedPhrase: original.slice(original.indexOf('[composition]'), original.indexOf(')') + 1), source: original.replace(bounds, body),
 			start: original.indexOf('[composition]'), end: original.replace(bounds, body).indexOf(')') + 1
 		});
 	}
@@ -101,11 +102,36 @@ test('a delayed name change keeps focus outside and preserves subsequent typing 
 	assert.equal(state.doc.toString(),text);
 });
 
+test('a delayed first rename keeps the second range open and rebases its move on the new name', () => {
+	const original = '右下（横2/3〜1、縦2/3〜1）に赤い円を1個置く。\n左上（横0〜1/3、縦0〜1/3）に青い円を1個置く。';
+	const left = '横0〜1/3、縦0〜1/3';
+	const right = '横2/3〜1、縦0〜1/3';
+	const custom = '横0.1〜0.4、縦0.1〜0.4';
+	const rows = [fixture(original, '', '右下', '横2/3〜1、縦2/3〜1'), {...fixture(original, '', '左上', left), index:1}];
+	let state = changeBody(open(editor(original, false, rows)), custom);
+	state = openRangeAt(state, state.field(rangeEditorState).ranges[1].start)!.state;
+	const first = state.field(rangeEditorState).follow!;
+	const renamed = first.source.replace('右下', '指定の範囲');
+	const view = {get state(){return state;}, composing:false,
+		dispatch(tr: import('@codemirror/state').Transaction){state = tr.state;}};
+	ddlControls.applyRangeName(view as never, first, first.source, renamed);
+	assert.equal(state.field(rangeEditorState).active?.index, 1);
+	state = changeBody(state, right).update({effects:rangeFocusChanged.of(false)}).state;
+	const second = state.field(rangeEditorState).follow!;
+	const text = renamed.replace(left, right);
+	const answer = {source:text, rows:[fixture(text, '', '指定の範囲', custom),
+		{...fixture(text, '', '左上', right), index:1, matches_name:false}]};
+	const input = ddlControls.rangeMoveInput(second, text, answer);
+	assert.deepEqual(input, {source:text, opened_source:renamed, index:1, operation:'move'});
+	ddlControls.applyRangeName(view as never, second, text, text.replace('左上', '右上'));
+	assert.equal(state.doc.toString(), renamed.replace('左上','右上').replace(left, right));
+});
+
 test('only a numeric edit asks core for a move on leaving the range', () => {
 	const original = open(editor());
 	const leave = (state:EditorState) => state.update({effects:rangeFocusChanged.of(false)}).state.field(rangeEditorState);
 	const changed = changeBody(original, '横0〜1/3、縦0〜1/3');
-	assert.deepEqual(leave(changed).follow,{source:changed.doc.toString(),opened:source,index:0,start:source.indexOf("［"),end:changed.doc.toString().indexOf("）")+1});
+	assert.deepEqual(leave(changed).follow,{source:changed.doc.toString(),openedPhrase,index:0,start:source.indexOf("［"),end:changed.doc.toString().indexOf("）")+1});
 	const words = original.update({changes:{from:source.indexOf('右下'),to:source.indexOf('右下')+2,insert:'川辺'}}).state;
 	assert.equal(leave(words).follow,undefined);
 	assert.equal(leave(original).follow,undefined);
@@ -127,7 +153,7 @@ test('repairing a half-entered number keeps the original source and phrase index
 	assert.equal(reply.field(rangeEditorState).active?.index,0);
 	const repaired = changeBody(reply, '横0〜1/3、縦0〜1/3');
 	const leave = repaired.update({effects:rangeFocusChanged.of(false)}).state;
-	assert.deepEqual(leave.field(rangeEditorState).follow,{source:repaired.doc.toString(),opened:source,index:0,start:source.indexOf("［"),end:repaired.doc.toString().indexOf("）")+1});
+	assert.deepEqual(leave.field(rangeEditorState).follow,{source:repaired.doc.toString(),openedPhrase,index:0,start:source.indexOf("［"),end:repaired.doc.toString().indexOf("）")+1});
 });
 
 test('composition delays the core answer and move until preedit ends', () => {
@@ -136,7 +162,7 @@ test('composition delays the core answer and move until preedit ends', () => {
 	const blurred = changed.update({effects:rangeFocusChanged.of(false)}).state;
 	assert.equal(blurred.field(rangeEditorState).follow,undefined);
 	const done = blurred.update({effects:compositionChanged.of(false)}).state;
-	assert.equal(done.field(rangeEditorState).follow?.opened,source);
+	assert.equal(done.field(rangeEditorState).follow?.openedPhrase,openedPhrase);
 });
 
 test('word insertion, read-only changes and external value synchronization use the actual document', () => {

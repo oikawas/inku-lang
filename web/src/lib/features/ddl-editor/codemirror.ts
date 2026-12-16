@@ -73,11 +73,9 @@ export function rangeMoveInput(edit: RangeEdit, source: string, answer?: RangeAn
 	if (answer?.source !== source || !source.startsWith(edit.source.slice(0, edit.end))) return;
 	if (!answer.rows.some(r => r.valid && r.index === edit.index &&
 		r.span?.utf16_start === edit.start && r.span.utf16_end === edit.end)) return;
-	// Typing after the range while waiting for core is independent of the
-	// numeric edit. Send the same new suffix on both sides of the move.
-	const suffix = edit.source.slice(edit.end);
-	if (!edit.opened.endsWith(suffix)) return;
-	const opened_source = edit.opened.slice(0, edit.opened.length - suffix.length) + source.slice(edit.end);
+	// Another range may have been renamed since focus entered this one.
+	// Restore just the original phrase in the current document.
+	const opened_source = source.slice(0, edit.start) + edit.openedPhrase + source.slice(edit.end);
 	return { source, opened_source, index: edit.index, operation: 'move' };
 }
 

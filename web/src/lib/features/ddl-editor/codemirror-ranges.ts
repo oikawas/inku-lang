@@ -4,7 +4,7 @@ import { editorRange, type CoreRange, type NumericRange, type RangePreview } fro
 
 export type RangeAnswer = { source: string; rows: CoreRange[] };
 export const rangesChanged = StateEffect.define<RangeAnswer>();
-export type RangeEdit = { source: string; opened: string; index: number; start: number; end: number };
+export type RangeEdit = { source: string; openedPhrase: string; index: number; start: number; end: number };
 export const compositionGuard = Facet.define<() => boolean, () => boolean>({ combine: (values) => values[0] ?? (() => false) });
 export const compositionChanged = StateEffect.define<boolean>();
 export const rangeFocusChanged = StateEffect.define<boolean>();
@@ -16,7 +16,7 @@ export type RangeEditorState = RangeEditorStatus & {
 	ranges: NumericRange[];
 	active: NumericRange | null;
 	pendingName: boolean;
-	opened: string;
+	openedPhrase: string;
 	follow?: RangeEdit;
 	deferred?: RangeAnswer;
 	hover: number | null;
@@ -80,8 +80,9 @@ function derive(state: EditorState, ranges: NumericRange[], previous: RangeEdito
 	let preview: RangePreview | null = null;
 	if (shown?.bounds) preview = { bounds: shown.bounds, invalid: false };
 	else if (shown && previous?.active?.start === shown.start && previous.preview) preview = { ...previous.preview, invalid: true };
-	const opened = active && previous?.active?.start === active.start ? previous.opened : state.doc.toString();
-	return { ranges, active, opened, pendingName, hover, focused, preview, invalid: ranges.some((range) => range.bounds === null), composing: false,
+	const openedPhrase = !active ? '' : previous?.active?.start === active.start
+		? previous.openedPhrase : state.sliceDoc(active.start, active.end);
+	return { ranges, active, openedPhrase, pendingName, hover, focused, preview, invalid: ranges.some((range) => range.bounds === null), composing: false,
 		...decorationsFor(ranges, state, focused) };
 }
 
@@ -126,7 +127,7 @@ export const rangeEditorState = StateField.define<RangeEditorState>({
 		}
 		const next = derive(tr.state, ranges, reset ? null : { ...previous, active, pendingName }, focused, reset ? null : hover);
 		if (active && pendingName && active.index !== null && !tr.startState.readOnly && next.active?.start !== active.start) {
-			next.follow = { source: tr.newDoc.toString(), opened: previous.opened, index: active.index, start: active.start, end: active.end };
+			next.follow = { source: tr.newDoc.toString(), openedPhrase: previous.openedPhrase, index: active.index, start: active.start, end: active.end };
 		}
 		return next;
 	},

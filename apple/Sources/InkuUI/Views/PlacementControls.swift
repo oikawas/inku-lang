@@ -2,7 +2,52 @@ import SwiftUI
 import InkuHost
 import InkuPersistence
 
+/// Both the work menu and the phrase controls stage the same one-shot request.
+@MainActor final class RepositionOffer: Identifiable {
+    let id = UUID()
+    let title: String
+    let action: String
+    let cancelLabel: String
+    private var send: (@MainActor () async -> Void)?
+
+    init(model: AppModel, draft: PlacementDraft, work: SavedWork, source: String, indices: [Int],
+         finished: (() -> Void)? = nil) {
+        let display = model.display
+        let reference = model.nextDrawingModelReference
+        let name = model.modelDisplayName(reference, empty: display.localized("選択してください"))
+        title = display.webCopy("placementLlm", "LLM を呼びます") + " · " + name
+        action = display.webCopy("placementAgain", "置き直す")
+        cancelLabel = display.localized("キャンセル")
+        let record = draft.record
+        let query = draft.query
+        send = {
+            guard draft.editable, draft.ready(source, workID: work.id), draft.query == query,
+                  draft.record == record, model.nextDrawingModelReference == reference else { return }
+            if draft === model.placementBox {
+                guard model.selectedWorkID == work.id, !model.ddlBoxRangeBlocked,
+                      model.ddlBoxText(for: work).utf8.elementsEqual(source.utf8) else { return }
+            }
+            if await model.drawEditedDDL(work: work, source: source, presentation: finished == nil ? .workspace : .editor,
+                                         placementDraft: record, reposition: indices) { finished?() }
+        }
+    }
+
+    func cancel() { send = nil }
+
+    func confirm() async {
+        let request = send
+        send = nil
+        await request?()
+    }
+
+    var alert: Alert {
+        Alert(title: Text(title), primaryButton: .default(Text(action)) { Task { await self.confirm() } },
+              secondaryButton: .cancel(Text(cancelLabel)) { self.cancel() })
+    }
+}
+
 @MainActor struct PlacementControls: View {
+    @State private var repositionOffer: RepositionOffer?
     let model: AppModel
     let work: SavedWork?
     let draft: PlacementDraft
@@ -66,6 +111,7 @@ import InkuPersistence
                 }
             }
         }.inkuFont(12)
+        .alert(item: $repositionOffer) { $0.alert }
         .task(id: revision) {
             if let owner = draft.owner, owner != work?.id { draft.reset() }
             draft.editable = false
@@ -97,10 +143,8 @@ import InkuPersistence
         if let work {
             let name = model.modelDisplayName(model.nextDrawingModelReference, empty: display.localized("選択してください"))
             Button(display.webCopy("placementAgain", "置き直す") + " · " + llm + " · " + name) {
-                Task {
-                    if await model.drawEditedDDL(work: work, source: text, presentation: finished == nil ? .workspace : .editor,
-                                                 placementDraft: draft.record, reposition: indices) { finished?() }
-                }
+                repositionOffer = RepositionOffer(model: model, draft: draft, work: work, source: text,
+                                                  indices: indices, finished: finished)
             }
         }
     }

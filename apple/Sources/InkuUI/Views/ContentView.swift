@@ -99,6 +99,7 @@ public struct ContentView: View {
     @State private var workspaceWork: SavedWork?
     @State private var batchWorkspace = BatchWorkspaceSelection()
     @State private var confirmNewBatch = false
+    @State private var repositionOffer: RepositionOffer?
     private var maintenance: LocalMaintenance { model.maintenance }
     @State private var dialog: WorkDialog?
     @State private var presentation = false
@@ -286,6 +287,7 @@ public struct ContentView: View {
         }
         #endif
         .environment(model.display)
+        .alert(item: $repositionOffer) { $0.alert }
         .confirmationDialog(model.display.webCopy("batchClearResumeConfirm", "中断したバッチを再開できなくなります。"),
                             isPresented: $confirmNewBatch, titleVisibility: .visible) {
             Button(model.display.webCopy("clearInputBtn", "新規作成"), role: .destructive) { completeNewWork() }
@@ -827,15 +829,11 @@ public struct ContentView: View {
                     model.setDdlBoxText($0, for: work)
                 }
             } else {
-                let record = draft.record
                 let indices: [Int]
                 if action == "placement-all" { indices = [] }
                 else if let selected { indices = [selected] }
                 else { return }
-                Task {
-                    _ = await model.drawEditedDDL(work: work, source: source, presentation: .workspace,
-                                                   placementDraft: record, reposition: indices)
-                }
+                repositionOffer = RepositionOffer(model: model, draft: draft, work: work, source: source, indices: indices)
             }
         case "draw-ddl":
             // Web DdlViewer: the box's draft is what is drawn, once.

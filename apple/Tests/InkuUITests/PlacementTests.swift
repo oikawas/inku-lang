@@ -53,8 +53,32 @@ import XCTest
         for indices in [[0], []] {
             let parent = try XCTUnwrap(app.displayedWork)
             try await app.selectSharedDrawingModel("check:b")
-            let saved = await app.drawEditedDDL(work: parent, source: try XCTUnwrap(parent.ddl), presentation: .editor, reposition: indices)
-            XCTAssertTrue(saved, app.errorText ?? app.status)
+            let source = try XCTUnwrap(parent.ddl)
+            let draft = indices.isEmpty ? app.placementBox : PlacementDraft()
+            let input = try await app.placementQuery(source: source, workID: parent.id, draft: nil)
+            draft.read(input, workID: parent.id, states: try input.states())
+            draft.editable = true
+            func offer() -> RepositionOffer {
+                RepositionOffer(model: app, draft: draft, work: parent, source: source, indices: indices,
+                                finished: indices.isEmpty ? nil : {})
+            }
+            let before = await script.actions
+            let cancelled = offer()
+            XCTAssertTrue(cancelled.title.contains("LLM"))
+            cancelled.cancel()
+            await cancelled.confirm()
+            let stale = offer()
+            draft.editable = false
+            await stale.confirm()
+            draft.editable = true
+            let accepted = offer()
+            let staged = await script.actions
+            XCTAssertEqual(before, staged)
+            XCTAssertEqual(app.displayedWork?.id, parent.id)
+            await accepted.confirm()
+            await accepted.confirm()
+            let sent = await script.actions
+            XCTAssertEqual(sent.count, before.count + 1, app.errorText ?? app.status)
             let child = try XCTUnwrap(app.displayedWork)
             XCTAssertNotEqual(child.id, parent.id)
             let edge = try await database.edge(childNodeID: XCTUnwrap(child.lineageNodeID))

@@ -5408,10 +5408,6 @@ private fun LineageNodeCard(
                     IconBeside(derivationKindIcon(derivationKind)) {
                         Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    history?.placement?.let { notation ->
-                        Text("${S.positionNotation} · ${notation.positionLabel(S)}",
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     item?.stage1Model?.takeIf { it.isNotBlank() }?.let { model ->
                         Text(model.substringAfter(':'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

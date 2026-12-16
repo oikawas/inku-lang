@@ -38,6 +38,7 @@ import app.inku.mobile.data.lineage.LineageGraphEdge
 import app.inku.mobile.data.lineage.LineageGraphNode
 import app.inku.mobile.data.lineage.LineageGraphResult
 import app.inku.mobile.data.model.ColorCatalogs
+import app.inku.mobile.ui.positionLabel
 import app.inku.mobile.ui.derivationKindIcon
 import app.inku.mobile.ui.derivationKindLabel
 import app.inku.mobile.ui.icons.IconBeside
@@ -196,7 +197,8 @@ internal fun LineageDetailSheet(
     val parentEdge = remember(graph, node.id) { graph.edges.firstOrNull { it.childNodeId == node.id } }
     val parentNode = parentEdge?.parentNodeId?.let { nodeById[it] }
     val childEdges = remember(graph, node.id) { graph.edges.filter { it.parentNodeId == node.id } }
-    val workItem = (node as? LineageGraphNode.Work)?.history?.item
+    val history = (node as? LineageGraphNode.Work)?.history
+    val workItem = history?.item
     val fmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -235,6 +237,7 @@ internal fun LineageDetailSheet(
                     DetailLine(if (isEn) "State" else "状態", node.state)
                     DetailLine(if (isEn) "Recorded" else "記録時刻", if (node.at > 0L) fmt.format(Date(node.at)) else "—")
                     DetailLine(if (isEn) "Derivation" else "派生種別", derivationKindLabel(parentEdge?.derivationKind), icon = derivationKindIcon(parentEdge?.derivationKind))
+                    history?.placement?.let { DetailLine(strings.positionNotation, it.positionLabel(strings)) }
                     if (parentEdge != null && parentEdge.metadata.length() > 0) {
                         DetailLine(if (isEn) "Metadata" else "派生メタデータ", parentEdge.metadata.toString())
                     }

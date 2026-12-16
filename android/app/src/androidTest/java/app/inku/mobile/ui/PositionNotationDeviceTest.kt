@@ -38,9 +38,9 @@ class PositionNotationDeviceTest {
         ui.waitForIdle()
         ui.onNode(target).assertIsDisplayed()
         // The modal sheet lives in a separate window from the activity.
-        val bitmap = if (name == "info") {
+        val bitmap = if (name == "info" || name == "lineage") {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-            ui.onNodeWithText("a20-work").assertExists()
+            ui.onNodeWithText(if (name == "info") "a20-work" else "a20-node").assertExists()
             ui.runOnIdle { check(ui.activity.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) }
             checkNotNull(automation.takeScreenshot())
         } else ui.onNode(isRoot() and hasAnyDescendant(target)).captureToImage().asAndroidBitmap()
@@ -73,12 +73,16 @@ class PositionNotationDeviceTest {
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
                     InkuViewModel(context.applicationContext as Application, repositoryOverride = repository) as T
             })[InkuViewModel::class.java]
+            var details by mutableStateOf(false)
             var info by mutableStateOf(false)
             var english by mutableStateOf(false)
             ui.setContent {
                 val state by vm.state.collectAsState()
                 MaterialTheme(colorScheme = inkuColorScheme(true)) {
-                    if (info) GenerationInfoSheet(work, vm) { info = false }
+                    if (details) app.inku.mobile.ui.lineage.LineageDetailSheet(
+                        history.nodes.single(), history, {}, {}, {}, { details = false },
+                    )
+                    else if (info) GenerationInfoSheet(work, vm) { info = false }
                     else CompositionLocalProvider(
                         LocalUiLanguage provides if (english) UiLanguage.En else UiLanguage.Ja,
                         LocalStrings provides if (english) InkuStringsEn else InkuStringsJa,
@@ -131,6 +135,11 @@ class PositionNotationDeviceTest {
             ui.onNode(label).performScrollTo().assertIsDisplayed()
             ui.onNodeWithText("言葉と数").assertIsDisplayed()
             capture("info", label)
+            ui.runOnIdle { details = true }
+            ui.onNodeWithText("a20-node").assertIsDisplayed()
+            ui.onNode(label).assertIsDisplayed()
+            ui.onNode(words).assertIsDisplayed()
+            capture("lineage", label)
             assertEquals(0, calls)
         } finally {
             ui.runOnIdle { store.clear() }

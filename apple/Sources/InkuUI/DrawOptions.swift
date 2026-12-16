@@ -20,6 +20,7 @@ public struct DrawOptions: Codable, Equatable, Sendable {
     /// the key existed reads as "off" (`init(from:)` below), so the saved
     /// defaults are kept whole.
     public var kotei: String = "off"
+    public var placement: String = "words"
     public var wild: String
     public var catalog: Catalog
     public var canvasAspect: String
@@ -30,21 +31,20 @@ public struct DrawOptions: Codable, Equatable, Sendable {
                                    models: Models(stage1: nil, stage2: nil, vision: nil))
 
     enum CodingKeys: String, CodingKey {
-        case route, sketch, composition, kotei, wild, catalog, models
+        case route, sketch, composition, kotei, placement, wild, catalog, models
         case canvasAspect = "canvas_aspect"
     }
 }
 
 extension DrawOptions {
-    /// Every key is required but `kotei`: a saved default without it reads as
-    /// "off". `TolerantPreferences` drops a value that fails to decode, so a
-    /// required key would lose every saved drawing default (P9 review 2).
+    /// Missing preferences keep the other saved choices, including pre-A20 defaults.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(route: try container.decode(String.self, forKey: .route),
                   sketch: try container.decode(String.self, forKey: .sketch),
                   composition: try container.decode(String.self, forKey: .composition),
                   kotei: try container.decodeIfPresent(String.self, forKey: .kotei) ?? "off",
+                  placement: try container.decodeIfPresent(String.self, forKey: .placement) ?? "words",
                   wild: try container.decode(String.self, forKey: .wild),
                   catalog: try container.decode(Catalog.self, forKey: .catalog),
                   canvasAspect: try container.decode(String.self, forKey: .canvasAspect),
@@ -54,9 +54,19 @@ extension DrawOptions {
 
 /// Web INPUT_PANEL_ORDER, shared by the canvas strip and its ordering check.
 enum DrawOptionPresentation {
-    static let inputOrder = ["canvas_aspect", "models", "catalog", "route", "sketch", "composition", "wild"]
+    static let inputOrder = ["canvas_aspect", "models", "catalog", "route", "sketch", "composition", "placement", "wild"]
     static func keys(isImage: Bool) -> [String] {
-        inputOrder.filter { !isImage || !["route", "sketch", "composition"].contains($0) }
+        inputOrder.filter { !isImage || !["route", "sketch", "composition", "placement"].contains($0) }
+    }
+}
+
+extension DisplaySettings {
+    func positionNotationLabel(_ value: String?) -> String? {
+        switch value {
+        case "words": webCopy("placementWords", "言葉と数")
+        case "numbers": webCopy("placementNumbers", "数だけ")
+        default: nil
+        }
     }
 }
 
@@ -125,6 +135,7 @@ enum DrawOptionsCore {
     static func recorded(_ work: InkuPersistence.SavedWork, isImage: Bool, resolvedCatalogMode: String? = nil) throws -> [String: Any] {
         var record: [String: Any] = [:]
         record["draw_route"] = work.drawRoute
+        if !isImage { record["placement"] = work.positionNotation }
         record["sketch_requested"] = work.sketchRequested
         record["composition_requested"] = work.compositionRequested
         record["kotei_requested"] = work.koteiRequested

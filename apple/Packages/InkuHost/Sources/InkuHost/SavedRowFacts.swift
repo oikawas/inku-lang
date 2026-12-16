@@ -35,6 +35,7 @@ enum SavedRowFacts {
             renderLimits: document("render_limits"), renderHash: renderHash, descriptionHash: descriptionHash,
             historyVisibility: visibility, lineageNodeID: lineageNodeID)
         work.drawRoute = row["draw_route"].string
+        work.positionNotation = row["draw_options"]["placement"].string
         work.sketchRequested = row["sketch_requested"].string
         work.compositionRequested = row["composition_requested"].string
         // The process words as they took effect (core saved_row, P9 2026-12-06); none for a picture or a direct DDL.

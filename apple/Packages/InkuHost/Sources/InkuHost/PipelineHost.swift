@@ -693,7 +693,7 @@ public actor PipelineHost {
                 snapshot: encoder.encode(stored), acknowledgement: SavedPerformance.acknowledgement(workID: stored.candidate.work.id,
                     context: savedContext), work: stored.candidate.work,
                 node: stored.candidate.node, edge: stored.candidate.edge, savedContext: savedContext.data)
-            return stored.candidate.work
+            return stored.candidate.projectedWork(context: savedContext)
         }
         let driver = try await acquireExecution(executionID)
         defer { releaseExecution(executionID) }
@@ -955,6 +955,17 @@ struct StoredCandidate: Codable, Sendable {
     var edge: LineageEdge?
     var context: Data
     var compositionRuleSettings: Data? = nil
+
+    // SavedWork encodes only database columns. Rebuild the display fact after decoding a candidate.
+    func projectedWork(context: ExactJSON) -> SavedWork {
+        var result = work
+        if result.drawRoute == "read_and_draw",
+           let value = context["config"]["description_ddl"]["placement"].string,
+           ["words", "numbers"].contains(value) {
+            result.positionNotation = value
+        }
+        return result
+    }
 }
 
 struct StandaloneCandidate: Codable, Sendable {
@@ -1850,7 +1861,7 @@ private actor ExecutionDriver {
             acknowledgement: SavedPerformance.acknowledgement(workID: candidate.work.id, context: context),
             work: candidate.work, node: candidate.node, edge: candidate.edge, savedContext: context.data)
         state = savedState; databaseRevision = committed.execution.revision
-        return candidate.work
+        return candidate.projectedWork(context: context)
     }
 
     private func emitProgress(_ progress: PipelineProgressHandler, view: PipelineView) throws {

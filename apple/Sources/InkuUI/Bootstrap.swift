@@ -285,7 +285,8 @@ struct Bootstrap: @unchecked Sendable {
         let built = try request(inputMode: "description", source: "", description: template.description, language: language,
             catalogID: selected, canvasID: canvas, seed: seed, wild: options["wild"].bool ?? false, settings: invariant.settings,
             catalogMode: template.catalogMode ?? "fixed", batchInvariant: invariant, batchSelectedCatalog: selected,
-            route: template.drawRoute ?? "stages", readsImages: template.descriptionReview == true, kotei: template.kotei == true)
+            route: template.drawRoute ?? "stages", readsImages: template.descriptionReview == true, kotei: template.kotei == true,
+            placement: try template.savedPositionNotation())
         var result = template
         result.configuration = built.configuration; result.renderOptions = built.renderOptions; result.renderColorMaps = built.renderColorMaps
         return result
@@ -301,7 +302,7 @@ struct Bootstrap: @unchecked Sendable {
                  canvasFit: String? = nil, parentCompositionSeed: String? = nil,
                  parentCatalogID: String? = nil, parentColorMap: Data? = nil,
                  parentRenderOptions: Data? = nil, parentClipPolicy: Data? = nil,
-                 kotei: Bool = false) throws -> GenerationRequest {
+                 kotei: Bool = false, placement: String = "words") throws -> GenerationRequest {
         if derivationKind != "new" { try CoreDerivations.requireWritable(derivationKind) }
         let selectedID: String
         if catalogMode == "random" {
@@ -335,6 +336,7 @@ struct Bootstrap: @unchecked Sendable {
         // The process words (P9, 2026-12-06): the core adds them to the writer's configuration for read and draw only.
         // Off sends nothing, so an off configuration is the one before the key existed.
         if kotei { input["kotei"] = .bool(true) }
+        if inputMode == "description", route == "read_and_draw" { input["placement"] = .string(placement) }
         if let fit = canvasFit ?? (inputMode == "image" ? "contain" : nil) { input["canvas_fit"] = .string(fit) }
         if let saved {
             let colorMap = try parentColorMap.map { try ExactJSON(data: $0) } ?? .null

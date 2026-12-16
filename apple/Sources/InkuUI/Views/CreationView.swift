@@ -1424,6 +1424,7 @@ struct CreationView: View {
             case "route": return display.webCopy("drawDefaultsRoute", "描き方")
             case "sketch": return display.webCopy("sketchLabel", "写生")
             case "composition": return display.webCopy("drawDefaultsComposition", "構図・法則・配色")
+            case "placement": return display.webCopy("drawDefaultsPlacement", "位置の書き方")
             case "wild": return display.webCopy("wildButton", "筆致制限を外す")
             default: return display.webCopy("drawDefaultsCanvas", "キャンバス")
             }
@@ -1462,9 +1463,12 @@ struct CreationView: View {
         // its value, and the group's name is the heading for VoiceOver alone.
         return WrappingHStack(spacing: 14) {
             ForEach(DrawOptionPresentation.keys(isImage: isImage).filter {
-                recordedState != nil || !["route", "sketch", "composition", "models"].contains($0)
+                if $0 == "placement" { return display.positionNotationLabel(options[$0] as? String) != nil }
+                return recordedState != nil || !["route", "sketch", "composition", "models"].contains($0)
             }, id: \.self) { key in
-                if key == "models", let models = options[key] as? [String: Any],
+                if key == "placement", let text = display.positionNotationLabel(options[key] as? String) {
+                    metaField(.icon(Self.statusLineIcon(key), label(key)), text)
+                } else if key == "models", let models = options[key] as? [String: Any],
                    let first = models["stage1"] as? String, let second = models["stage2"] as? String, first != second {
                     modelMetaField(label(key), first: naming.displayName(first), second: naming.displayName(second))
                 } else if key == "sketch", let onOff = options[key] as? String {
@@ -1497,6 +1501,7 @@ struct CreationView: View {
         case "models": .drawingModel
         case "catalog": .colorCatalog
         case "route": .drawRoute
+        case "placement": .btnChangeLayout
         case "sketch": .sketch
         case "composition": .composition
         case "wild": .liftStrokeLimit

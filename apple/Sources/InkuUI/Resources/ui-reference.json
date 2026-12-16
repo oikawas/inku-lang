@@ -1,8 +1,8 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.609",
-  "build": "1698",
-  "buildDate": "2026-12-16T05:28:08.334Z",
+  "version": "v2.15.610",
+  "build": "1702",
+  "buildDate": "2026-12-16T12:27:34.248Z",
   "versions": {
     "ddlSpec": "40",
     "ddlEngine": "86",
@@ -888,6 +888,11 @@
         "drawDefaultsRead": "言葉で描く",
         "drawDefaultsStages": "型で描く",
         "drawDefaultsComposition": "構図・法則・配色",
+        "drawDefaultsPlacement": "位置の書き方",
+        "placementWords": "言葉と数",
+        "placementNumbers": "数だけ",
+        "drawDefaultsPlacementHint": "「言葉で描く」で、指示書の位置を言葉と数で書くか、数だけで書くかを選びます。「型で描く」には影響しません。",
+        "provenanceHintPlacement": "指示書を書くときに指定した位置の書き方です。",
         "drawDefaultsKotei": "工程の語",
         "drawDefaultsOff": "オフ",
         "drawOptionsUnavailable": "N/A",
@@ -2839,6 +2844,11 @@
         "drawDefaultsRead": "In words",
         "drawDefaultsStages": "With a plan",
         "drawDefaultsComposition": "Composition, laws and colors",
+        "drawDefaultsPlacement": "Position notation",
+        "placementWords": "Words and coordinates",
+        "placementNumbers": "Coordinates only",
+        "drawDefaultsPlacementHint": "For “In words”, choose whether the instructions give positions in words and coordinates or coordinates alone. This setting has no effect on “With a plan”.",
+        "provenanceHintPlacement": "How the writer was asked to specify positions in the instructions.",
         "drawDefaultsKotei": "Process words",
         "drawDefaultsOff": "Off",
         "drawOptionsUnavailable": "N/A",
@@ -4557,20 +4567,20 @@
     }
   },
   "source": {
-    "commit": "fa0ba03bc5f9d39edd1890468ddcb94a01e4c72c",
+    "commit": "f15318c77bb923934002e6c12b8bbc319307c93b",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
-      "web/src/routes/+page.svelte": "daf2d54812eb2532d9ce8ad7779924a296fab204b34b8bc5520f756ef9eb458d",
+      "web/src/routes/+page.svelte": "dd7953d6fe5d5a63b01b38a2bbba1976ddb98185fb3ea47b4707fd71cdea59dc",
       "web/src/lib/saijiki-surface.ts": "b6c2f8b1cec882c8dba65c279dbd8e868de46a18a98fd4b5563c4918d2ab95df",
       "web/src/lib/instructionLang.ts": "2b33c6b67eaa29ade954a4722118dd015232bd9059b8f4ede57cd0a3177df9ae",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "c9280b41a29baed1b9070f7908ad5ae0e88880a66ae8bcb4fdf687328e70cd95",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "f66a4123e8c510391cb23b3e5deeed652d9cd5a5bfb17bdc7fcb6d479b4c8218",
-      "web/BUILD_NUMBER": "f7fb0b34e1742dd9dcfa3b55e171f47b3a71c8e9f1abb20d5230596d686d0321",
+      "web/APP_VERSION": "74afb1f857bcfed5c3979781b0df0005657a976e74b7a293fcee05055cfb7af5",
+      "web/BUILD_NUMBER": "6d684679d7a74211764400ffcb2fa2a5e69cff445cf3745133e7f7a8385ec1ca",
       "server/src/inku_server/layer_versions.py": "cde478e020e7d9222255cbb7073d686e093ad7c3fa4be5ccefe290241c2ad7e5",
       "core/crates/inku-render/src/lib.rs": "827931f162d43f9461d5a647def48bc41e8bc6199ac470028ea5db1684c2e296",
-      "web/src/lib/i18n/ja.ts": "a9c21faf5210a4a7f0851e97c733516205c02655cd17be350013e92a2d96cf87",
-      "web/src/lib/i18n/en.ts": "a554e3fa57629b1cd62af7bab670ae7fb09459cb54aea11f8c0859847e8fcfb7"
+      "web/src/lib/i18n/ja.ts": "562b8cfc088008c698b4cc4ce72f4b12030691b3d4b4dda9bf88b7bbfa75b12b",
+      "web/src/lib/i18n/en.ts": "270253101ac74a4125a8e7c05aecaab99ba81e8d4173d9cf1d3e197e29c13c3f"
     },
     "tooltipKeys": [
       "tooltipAppRailHelp",

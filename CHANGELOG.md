@@ -9,6 +9,7 @@ This file records changes chronologically. If a historical note conflicts with t
 ## Unreleased
 
 - In Drawing defaults, choose Position notation separately for Describe and description batches using In words. The default is Words and coordinates. As an exception to the new-user rule, this also applies to existing users who have not saved this choice. It changes the writing and review prompts. Choose Coordinates only for the previous behavior. Existing works stay unchanged.
+- On iPhone, Position notation has its own row in Settings, with an explanation below the picker.
 - Editing position words can show an LLM notice on the drawing button. Drawing from the instructions then asks the model to place the edited phrases. Moving a handle can flag a departure from the words.
 - New API and CLI runs using In words default to `words` when `placement` is omitted, independently of account settings. This also applies to the Web demo. Use `placement: numbers` or `--placement numbers` for coordinates alone.
 - On iPhone, phrase badges wrap below the editor and placement marks and labels stay inside the small preview. On Mac and iOS, placing the caret at the end of folded coordinates reveals the numbers. When drawing a child from the instructions before image review requires placement, the button now shows a notice above it with “Uses an LLM”, the model name and the phrase count.

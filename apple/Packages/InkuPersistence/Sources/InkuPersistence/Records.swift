@@ -28,6 +28,8 @@ public struct SavedWork: Codable, Sendable, Equatable {
     public var renderSeed: String?
     public var renderWild: Bool?
     public var drawRoute: String?
+    /// Read only from the frozen context. Deliberately absent from CodingKeys.
+    public var positionNotation: String?
     public var sketchRequested: String?
     public var compositionRequested: String?
     /// The process words as they took effect (core `saved_row`, P9 2026-12-06): "1" or "0" for a work from a

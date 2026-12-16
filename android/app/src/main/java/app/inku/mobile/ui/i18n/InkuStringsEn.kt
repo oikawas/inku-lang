@@ -273,6 +273,8 @@ object InkuStringsEn : InkuStrings {
     override val pipelineInterruptedSend = "A send was interrupted. Cancel this drawing before starting again."
     override val pipelineNeedsAttention = "Review the result of this operation."
     override fun pipelineAttentionReason(reason: String) = "Reason: " + when (reason) {
+        "no_placement_targets" -> "No phrases can be repositioned."
+        "placement_failed" -> "The model returned no usable positions. No child work was saved."
         "stage1_failed" -> "the description could not be interpreted"
         "hole_completion_failed" -> "a DDL completion proposal could not be prepared"
         "hole_completion_context_limit" -> "The context was too long to complete."
@@ -305,6 +307,7 @@ object InkuStringsEn : InkuStrings {
     override val pipelineDiagnostics = "Drawing diagnostics"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
         "geometry_extent_out_of_bounds" -> "The shape extended beyond the paper and was omitted when this work was drawn."
+        "placement_unplaced" -> "A placement phrase has empty parentheses."
         "invalid_exact_decimal" -> "Use a positive number without a sign for each dimension. Use at most six decimal places. For fractions, use a numerator and denominator from 1 to 1,000,000."
         "saijiki_migration_required" -> "Migrate this work to Saijiki v5 before redrawing it."
         "edition_not_migrated" -> "This work could not be migrated to Saijiki v5."
@@ -475,6 +478,7 @@ object InkuStringsEn : InkuStrings {
             "ground_change" -> "Ground"
             "hacho_change" -> "Hacho"
             "language_comparison" -> "Language"
+            "placement_change" -> "Reposition"
             "layout_change" -> "Layout"
             "laws_change" -> "Laws"
             "model_comparison" -> "Model"

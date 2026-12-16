@@ -61,6 +61,8 @@ internal fun DdlRangeEditor(
     readOnly: Boolean = false,
     onWordTap: () -> Unit = {},
     completionTags: List<DdlEditorCompletionTag> = emptyList(),
+    onBadge: (Int) -> Unit = {},
+    selectedPlacement: app.inku.mobile.pipeline.PlacementMark? = null,
     pluginCalls: List<PluginEditorCall> = emptyList(),
 ) {
     val table = LocalCompositionRangeTable.current
@@ -72,6 +74,7 @@ internal fun DdlRangeEditor(
     var getLayout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     val snapshot = DdlEditorSnapshot(state.text.toString(), state.selection, state.composition, focused, !readOnly)
     val projection = remember(snapshot, table, completionTags) { ddlEditorProjection(snapshot, table, completionTags) }
+    val badgeTap by rememberUpdatedState(onBadge)
     val currentProjection by rememberUpdatedState(projection)
     val currentCompletionTags by rememberUpdatedState(completionTags)
     val currentPluginCalls by rememberUpdatedState(pluginCalls)
@@ -82,7 +85,7 @@ internal fun DdlRangeEditor(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val tagColor = MaterialTheme.colorScheme.primaryContainer
     val tagInk = MaterialTheme.colorScheme.onPrimaryContainer
-    val output = remember(state, table, tokens, placeColor, placeInk, muted, tagColor, tagInk) {
+    val output = remember(state, table, selectedPlacement, tokens, placeColor, placeInk, muted, tagColor, tagInk) {
         OutputTransformation {
             val displayed = ddlEditorProjection(DdlEditorSnapshot(
                 state.text.toString(), state.selection, state.composition, currentFocused,
@@ -93,6 +96,7 @@ internal fun DdlRangeEditor(
                 addStyle(SpanStyle(fontWeight = FontWeight.Bold), span.first, span.last + 1)
             }
             ddlKeywordSpans(text, tokens.map { it.word }).forEach { (index, start, end) ->
+                if (displayed.labels.any { it.range.quoted && it.start < end && start < it.end }) return@forEach
                 val color = tokens[index].color
                 addStyle(SpanStyle(
                     background = color,
@@ -107,12 +111,18 @@ internal fun DdlRangeEditor(
                     else SpanStyle(color = muted, textDecoration = TextDecoration.Underline), start, end)
             }
             displayed.labels.forEach { label ->
-                addStyle(SpanStyle(background = placeColor, color = placeInk), label.start, label.end)
+                if (!label.range.quoted) addStyle(SpanStyle(background = placeColor, color = placeInk), label.start, label.end)
                 val start = displayed.displayOffset(label.range.end - label.range.numbers.length)
                 val end = displayed.displayOffset(label.range.end)
                 if (end > start) {
                     addStyle(SpanStyle(color = muted), start, end)
                 }
+            }
+            selectedPlacement?.let { mark ->
+                val start = displayed.displayOffset(mark.start)
+                val end = displayed.displayOffset(mark.end)
+                if (start in 0 until end && end <= text.length)
+                    addStyle(SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Bold), start, end)
             }
             displayed.tags.forEach { tag ->
                 val start = displayed.displayOffset(tag.offset)
@@ -123,15 +133,21 @@ internal fun DdlRangeEditor(
 
     // Observe the field's own press interactions; do not intercept selection drags or IME gestures.
     LaunchedEffect(state, interaction) {
+        var pressedTag: Int? = null
         var pressed: Pair<String, DdlNamedRange?>? = null
         interaction.interactions.collect { event ->
             when (event) {
                 is PressInteraction.Press -> {
+                    pressedTag = null
                     val layout = getLayout?.invoke()
                     val point = event.pressPosition + Offset(0f, scroll.value.toFloat())
                     val label = layout?.let { result ->
                         if (point.y < 0 || point.y >= result.size.height) null else {
                             val offset = result.getOffsetForPosition(point)
+                            pressedTag = currentProjection.tags.firstOrNull { tag ->
+                                val start = currentProjection.displayOffset(tag.offset)
+                                offset in start until start + tag.text.length
+                            }?.markIndex
                             currentProjection.labels.firstOrNull { candidate ->
                                 candidate.end <= result.layoutInput.text.length &&
                                     offset in candidate.start until candidate.end &&
@@ -147,7 +163,9 @@ internal fun DdlRangeEditor(
                     yield()
                     if (tap != null && state.composition == null && state.text.toString() == tap.first) {
                         val range = tap.second
-                        if (range != null) {
+                        val badge = pressedTag
+                        if (badge != null) badgeTap(badge)
+                        else if (range != null) {
                             focusRequester.requestFocus()
                             state.edit { selection = TextRange(range.end - range.numbers.length + 1) }
                         } else if (currentProjection.labels.none { it.range.contains(state.selection) }) wordTap()

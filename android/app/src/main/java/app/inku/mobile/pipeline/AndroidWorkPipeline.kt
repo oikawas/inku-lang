@@ -114,7 +114,7 @@ class AndroidWorkPipeline(
             override suspend fun save(view: PipelineView) {
                 val resultOptions = JSONObject(view.hostContextJson).optJSONObject("result_options")
                 // A refinement candidate is not a work until the author keeps it.
-                if (resultOptions?.optBoolean("save_history", true) == false) return
+                if (resultOptions?.optBoolean("save_history", true) == false || resultOptions?.has("placement_indices") == true) return
                 saveSafePerformance(project(view, safePerformance = true))
             }
         },
@@ -123,6 +123,22 @@ class AndroidWorkPipeline(
 
     internal suspend fun <T> withIdleVariation(variationId: String, busy: (String) -> T, ownerId: String = OWNER_ID, block: suspend () -> T): T =
         host.withIdleVariation(ownerId, variationId, busy, block)
+
+    internal suspend fun placementEditor(source: String, request: PaintRequest): PlacementEditor {
+        val active = request.executionId?.let { host.executionContext(OWNER_ID, it) }
+        val parent = request.parentHistoryId?.let { readHistory(it) }
+        val context = (active?.snapshotJson ?: parent?.forkContextJson)?.let(::JSONObject)
+        val config = active?.configJson?.let(::JSONObject)
+            ?: JSONObject(prepare(request, false, source).request.config.configJson)
+        config.remove("reposition")
+        val input = JSONObject().put("source", source).put("config", config)
+        for (name in listOf("placement_record", "completion_ranges", "description_ddl", "laws_basis")) {
+            input.put(name, context?.optJSONObject(name))
+        }
+        request.placementRecordJson?.let { input.put("placement_record", JSONObject(it)) }
+        parent?.history?.let { input.put("migration_placement", JSONObject(it.renderMetadataJson).optJSONObject("migration_placement")) }
+        return PlacementEditor(input, binding)
+    }
 
     /** The edited work's own configuration and opaque record go to the shared core. */
     suspend fun completionRangeStates(source: String, executionId: String?, historyId: String?): List<CompletionRangeState> {
@@ -263,7 +279,7 @@ class AndroidWorkPipeline(
 
         val current = host.view(OWNER_ID, existingId)
         val stored = restoredRun(existingId)
-        if (request.recomposeMode != null || editRequiresFork(request, stored, current.visibleDdl, ddl)) {
+        if (stored.resultOptions.optBoolean("allow_placement") || request.allowPlacement || request.placementRecordJson != null || request.recomposeMode != null || editRequiresFork(request, stored, current.visibleDdl, ddl)) {
             val inherit = activeInheritance(existingId, stored)
             val fork = prepare(
                 request.copy(executionId = null),
@@ -275,6 +291,7 @@ class AndroidWorkPipeline(
                     renderSeed = stored.renderSeed,
                     instructionLang = stored.resultOptions.optionalString("instruction_lang_requested"),
                     uiLang = stored.resultOptions.optionalString("ui_lang"),
+                    placementRecordJson = inherit.optJSONObject("placement_record")?.toString(),
                     completionRangesJson = inherit.optJSONObject("completion_ranges")?.toString(),
                     lawsRecordsJson = JSONObject().also { records ->
                         listOf("laws_layers", "laws_basis").forEach { name -> inherit.opt(name)?.takeUnless { it === JSONObject.NULL }?.let { records.put(name, it) } }
@@ -342,16 +359,18 @@ class AndroidWorkPipeline(
                 run.request.config,
                 it,
                 workId = "sha256:" + sha256(ddl),
-                migrationPlacement = run.request.parentHistoryId?.let { id ->
-                    readHistory(id)?.history?.takeIf { parent -> parent.normalizedDdl == ddl }
-                        ?.let { parent -> JSONObject(parent.renderMetadataJson).optJSONObject("migration_placement") }
-                },
+                migrationPlacement = run.request.migrationPlacementJson?.let(::JSONObject),
+                placementRecord = run.request.placementRecordJson?.let(::JSONObject),
                 seed = run.request.config.compositionSeed ?: run.request.renderSeed
                     ?: throw PipelineHostException("render_seed_required"),
                 lawsLayersJson = run.request.lawsRecordsJson?.let { JSONObject(it).optJSONObject("laws_layers")?.toString() },
             )
         }
-        val request = run.request.copy(text = selected?.sourceForDrawing() ?: ddl)
+        val request = run.request.copy(
+            text = selected?.sourceForDrawing() ?: ddl,
+            placementRecordJson = selected?.placementRecordJson ?: run.request.placementRecordJson,
+            allowPlacement = mode == null && run.request.allowPlacement,
+        )
         return readyResult(authoring.startDirectDdl(request)).copy(recomposition = selected?.info)
     }
 
@@ -763,7 +782,7 @@ class AndroidWorkPipeline(
         val built = JSONObject(binding.savedWork(CoreIdentityJson.encode(build).encodeToByteArray()).decodeToString())
         if (built.optString("outcome") != "ok") throw PipelineHostException("saved_row_refused:${built.optString("reason")}")
         val row = built.getJSONObject("row_facts")
-        listOf("completion_ranges", "catalog_reading", "laws_layers", "laws_basis", "image_ddl", "description_ddl", "route")
+        listOf("placement_record", "completion_ranges", "catalog_reading", "laws_layers", "laws_basis", "image_ddl", "description_ddl", "route")
             .forEach(metadata::remove)
         val canvas = canvas(canvasId)
         val catalog = ColorCatalogs.find(catalogId)
@@ -792,6 +811,7 @@ class AndroidWorkPipeline(
             .put("sent_prompt_variation_id", view.variationId)
             .put("sent_prompt_revision", view.revision)
             .put("parent_history_id", resultOptions.optionalString("parent_history_id"))
+            .put("placement_indices", resultOptions.optJSONArray("placement_indices"))
             .put("elapsed_total_ms", execution.metrics.values.sum())
         val diagnostics = row.getJSONObject("pipeline_diagnostics")
         // Kept with the work only when there are any, as the server keeps them.
@@ -986,7 +1006,11 @@ class AndroidWorkPipeline(
         val saved = history?.forkContextJson?.let(::JSONObject)
         val savedInheritance = history?.forkContextJson?.let { bytes ->
             val requestJson = JSONObject().put("action", "read").put("bytes", bytes)
-                .put("derivation_kind", if (descriptionFlow) "description_edit" else "ddl_edit")
+                .put("derivation_kind", when {
+                    descriptionFlow -> "description_edit"
+                    request.reposition != null -> "placement_change"
+                    else -> "ddl_edit"
+                })
                 .put("history", JSONObject().put("image_provenance", history.history.originalInput))
             savedWork(requestJson).getJSONObject("inherit")
         }
@@ -1063,7 +1087,7 @@ class AndroidWorkPipeline(
                 }
             }
         }
-        val effectiveConfig = config
+        val effectiveConfig = if (imageReview != null) config else configBuilder.withPlacement(config, request, renderSeed, !descriptionFlow)
         val resolvedLang = JSONObject(effectiveConfig.configJson).requiredString("language")
         val context = when {
             parentVariationId != null -> AuthoringContext(
@@ -1114,6 +1138,14 @@ class AndroidWorkPipeline(
                 inputProvenanceJson = request.inputProvenance?.toJson()?.toString() ?: inherited?.inputProvenanceJson
                     ?: saved?.let { if (savedInheritance?.optJSONObject("image_ddl") != null) parentMetadata?.optJSONObject("input_provenance")?.toString() else null },
                 inheritedImageDdlJson = if (descriptionFlow) null else inherited?.imageDdlJson ?: savedInheritance?.optJSONObject("image_ddl")?.toString(),
+                placementRecordJson = when {
+                    descriptionFlow -> null
+                    request.placementRecordJson != null -> request.placementRecordJson
+                    inherited != null -> inherited.placementRecordJson
+                    else -> savedInheritance?.optJSONObject("placement_record")?.toString()
+                },
+                migrationPlacementJson = if (descriptionFlow) null else parentMetadata?.optJSONObject("migration_placement")?.toString(),
+                allowPlacement = !descriptionFlow && request.allowPlacement && request.recomposeMode == null,
                 completionRangesJson = when {
                     descriptionFlow -> null
                     inherited != null -> inherited.completionRangesJson
@@ -1375,6 +1407,7 @@ class AndroidWorkPipeline(
         val renderSeed: Long?,
         val instructionLang: String?,
         val uiLang: String?,
+        val placementRecordJson: String? = null,
         val completionRangesJson: String? = null,
         val lawsRecordsJson: String? = null,
         val imageDdlJson: String? = null,

@@ -145,7 +145,67 @@ class ImageDdlPipelineTest {
         assertTrue(prompts.getJSONObject("description_review").getString("message").isNotBlank())
     }
 
+    @Test fun placerOnlyRunsForAnAnnouncedDirectDrawOrExplicitReposition() = runBlocking {
+        val fixture = Fixture(mapOf("place_words" to
+            """{"placements":[{"id":1,"kind":"point","numbers":[0.25,0.3],"refs":[]}]}"""))
+        val request = PaintRequest(description = "private description", stage1Model = "anthropic:claude-opus-5-5",
+            stage2Model = "anthropic:claude-opus-5-5", colorCatalogId = "default", canvasAspect = "square",
+            autoRepair = true, renderSeed = 7, uiLang = "en", allowPlacement = true)
+        val source = """place one red circle at "above" ()."""
+        val editor = fixture.pipeline.placementEditor(source, request)
+        assertEquals(1, editor.pending)
+        assertTrue(fixture.requests.isEmpty())
+        val result = fixture.pipeline.composeFromDdl(source, request)
+        val call = fixture.requests.single()
+        assertEquals("place_words", call.pipelineAction)
+        assertEquals("inku.placement-prompt.v1", fixture.promptIds.single())
+        assertFalse(call.prompt.contains("private description"))
+        assertNull(call.pipelineImages)
+        val placed = requireNotNull(result.normalizedDdl)
+        assertTrue(placed.contains("horizontal 0.25"))
+        val record = requireNotNull(result.pipelineView?.placementRecordJson)
+        val edited = request.copy(placementRecordJson = record)
+        fixture.pipeline.composeFromDdl(placed.replace("0.25", "0.4"), edited)
+        assertEquals(1, fixture.requests.size)
+        fixture.pipeline.composeFromDdl(placed, edited.copy(reposition = listOf(0)))
+        assertEquals(2, fixture.requests.size)
+        assertEquals(0, fixture.pipeline.placementEditor("place one red circle at the top (horizontal 0 to 1, vertical 0 to 1/3).", request).pending)
+        assertEquals(2, fixture.requests.size)
+    }
+
+    @Test fun migrationSendIsClaimedBeforeTheProviderAndASecondClaimStops() = runBlocking {
+        val fixture = Fixture(mapOf("place_words" to
+            """{"placements":[{"id":1,"kind":"point","numbers":[0.25,0.3],"refs":[]}]}"""))
+        val request = PaintRequest("", stage1Model = "anthropic:claude-opus-5-5", stage2Model = "anthropic:claude-opus-5-5",
+            colorCatalogId = "default", canvasAspect = "square", autoRepair = true, renderSeed = 7, uiLang = "en")
+        val result = fixture.pipeline.composeFromDdl("place one red circle.", request)
+        val link = requireNotNull(result.managedHistoryLink)
+        val marker = JSONObject("""{"words":["above"],"legacy_redraw":false,"consumed":false}""")
+        val metadata = JSONObject(result.renderMetadataJson).put("migration_placement", marker)
+        val item = app.inku.mobile.data.db.HistoryItemEntity(
+            id = "parent", createdAt = 1, updatedAt = 1, originalInput = "", normalizedDdl = result.normalizedDdl,
+            scoreJson = result.scoreJson, displaySvg = result.displaySvg, stage1Model = request.stage1Model,
+            stage2Model = request.stage2Model, renderMetadataJson = metadata.toString(),
+            renderHash = result.renderHash, renderHashShort = result.renderHashShort, colorCatalogId = "default",
+            canvasAspect = "square", starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null)
+        val context = app.inku.mobile.data.db.RoomSharedPipelineStore.buildSavedHistoryLink(item, link)
+        fixture.parent = app.inku.mobile.data.db.ManagedHistoryRead(item, "managed", link.variationId,
+            link.revision, link.ddlDigest, context.forkContextBytes.decodeToString())
+        val source = """place one red circle at "above" ()."""
+        val run = request.copy(parentHistoryId = "parent", allowPlacement = true)
+        fixture.pipeline.composeFromDdl(source, run)
+        assertTrue(fixture.claimed)
+        assertEquals(1, fixture.requests.size)
+        assertTrue(runCatching { fixture.pipeline.composeFromDdl(source, run) }.isFailure)
+        assertEquals(1, fixture.requests.size)
+        marker.put("consumed", true)
+        fixture.parent = fixture.parent!!.copy(history = item.copy(renderMetadataJson = metadata.toString()))
+        assertEquals(0, fixture.pipeline.placementEditor(source, run).pending)
+        assertEquals(1, fixture.pipeline.placementEditor("$source\n$source", run).pending)
+    }
+
     private class Fixture(private val answers: Map<String, String>, private val cutOnce: MutableSet<String> = mutableSetOf()) {
+        var claimed = false
         val requests = mutableListOf<ModelRequest>()
         val promptIds = mutableListOf<String>()
         var currentPromptId: String? = null
@@ -212,6 +272,12 @@ class ImageDdlPipelineTest {
                 expectedState: ByteArray, nextState: ByteArray): Boolean {
                 if (executions[executionId]?.contentEquals(expectedState) != true) return false
                 executions[executionId] = nextState.copyOf(); return true
+            }
+            override suspend fun claimMigrationSend(ownerId: String, executionId: String, sequence: String,
+                expectedState: ByteArray, nextState: ByteArray, parentId: String): Boolean {
+                check(!claimed && parentId == "parent" && requests.isEmpty())
+                claimed = compareAndSetHostState(ownerId, executionId, sequence, expectedState, nextState)
+                return claimed
             }
             override suspend fun load(ownerId: String, executionId: String) = executions[executionId]?.copyOf()
         }, { parent }, plugins = { PluginInstallation.bundled(false) }, imageReviewPng = { svg, _, _ ->

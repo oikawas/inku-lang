@@ -36,6 +36,11 @@ interface PipelineExecutionStore {
         stateBytes: ByteArray,
     ): Boolean
 
+    /** The first migration send owns the parent marker and the execution in one transaction. */
+    suspend fun claimMigrationSend(ownerId: String, executionId: String, sequence: String,
+        expectedState: ByteArray, nextState: ByteArray, parentId: String): Boolean =
+        throw PipelineHostException("migration_claim_failed")
+
     /** Update host-only facts without advancing the core's sequence. */
     suspend fun compareAndSetHostState(ownerId: String, executionId: String, sequence: String,
         expectedState: ByteArray, nextState: ByteArray): Boolean {

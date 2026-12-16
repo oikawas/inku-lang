@@ -33,6 +33,9 @@ data class PaintRequest(
     val compositionSeed: Long? = null,
     /** Present only when selecting another composition for a layout candidate. */
     val recomposeMode: RecomposeMode? = null,
+    val placementRecordJson: String? = null,
+    val allowPlacement: Boolean = false,
+    val reposition: List<Int>? = null,
     /**
      * The instruction language the caller asks for, with the server's key name
      * (`instruction_lang`) and the server's three requestable words: `ja`, `en`

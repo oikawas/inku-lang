@@ -53,6 +53,7 @@ internal fun savedPipelineRevision(state: InkuUiState): Boolean = runCatching {
 /** [chatGptCode]: the ChatGPT failure this run met (`ChatGptPlanView.runFailures`), replaces the generic cause, as Web and macOS do. */
 internal fun pipelineAttentionFromView(view: PipelineView, strings: InkuStrings, chatGptCode: String? = null): String {
     val reason = view.phaseReason ?: return strings.pipelineNeedsAttention
+    if (reason == "placement_failed" || reason == "no_placement_targets") return strings.pipelineAttentionReason(reason)
     if (view.coreMessageKey == "imageDdlFailed") return "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(reason)}"
     if (reason == "svg_output_too_large" && view.svgOutputLimitMiB != null) return strings.svgOutputTooLarge(view.svgOutputLimitMiB)
     if (view.coreShowProviderCause == null) return pipelineAttentionText(reason, null, strings, view.svgOutputLimitMiB)

@@ -42,6 +42,8 @@ internal fun RangeDdlText(
     source: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodySmall,
+    placement: app.inku.mobile.pipeline.PlacementEditor? = null,
+    onRecord: (String?) -> Unit = {},
     onEditSource: ((String) -> Unit)? = null,
     onOpenEditor: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -62,11 +64,13 @@ internal fun RangeDdlText(
         hoveredBounds = null
     }
     val display = remember(source, table, edit?.range?.start) { displayDdlRanges(source, table, edit?.range?.start) }
-    val text = remember(display, tokens, placeInk, muted) {
+    val normal = MaterialTheme.colorScheme.onSurface
+    val text = remember(display, tokens, placeInk, muted, normal) {
         val highlighted = DdlKeywordHighlightTransformation(tokens).filter(AnnotatedString(display.text)).text
         AnnotatedString.Builder(highlighted).apply {
             display.spans.forEach { span ->
-                addStyle(SpanStyle(color = placeInk), span.start, span.nameEnd)
+                if (span.range.quoted) addStyle(SpanStyle(color = normal), span.start, span.nameEnd)
+                else addStyle(SpanStyle(background = placeColor, color = placeInk), span.start, span.nameEnd)
                 if (!span.folded) addStyle(SpanStyle(color = muted), span.nameEnd, span.end)
             }
         }.toAnnotatedString()
@@ -114,7 +118,7 @@ internal fun RangeDdlText(
                 }
                 .drawBehind {
                     val result = layout ?: return@drawBehind
-                    drawDdlKeywordHighlights(result, display.text, tokens)
+                    drawDdlKeywordHighlights(result, display.text, tokens, display.spans.filter { it.range.quoted })
                     display.spans.forEach { span ->
                         var start = span.start
                         while (start < span.nameEnd) {
@@ -123,9 +127,9 @@ internal fun RangeDdlText(
                             if (end <= start) break
                             val first = result.getBoundingBox(start)
                             val last = result.getBoundingBox(end - 1)
-                            drawRect(placeColor, Offset(first.left, first.top), Size(last.right - first.left, first.bottom - first.top))
+                            if (!span.range.quoted) drawRect(placeColor, Offset(first.left, first.top), Size(last.right - first.left, first.bottom - first.top))
                             if (span.folded || edit?.range?.start == span.range.start) drawLine(
-                                placeInk, Offset(first.left, first.bottom), Offset(last.right, last.bottom),
+                                if (span.range.quoted) normal else placeInk, Offset(first.left, first.bottom), Offset(last.right, last.bottom),
                                 strokeWidth = Dimens.hairline.toPx(), cap = StrokeCap.Round,
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f, 5f)),
                             )
@@ -135,13 +139,24 @@ internal fun RangeDdlText(
                 },
             onTextLayout = { layout = it },
         )
+        placement?.marks?.filter { it.badges.isNotEmpty() }?.forEach { mark ->
+            TextButton(onClick = { onOpenEditor?.invoke() }, enabled = enabled) {
+                Text(mark.label + " " + mark.badges.joinToString(" · ") { placementText(it, strings.code == "ja") })
+            }
+        }
         if (edit != null || hoveredBounds != null) preview?.invoke(hoveredBounds ?: edit?.lastValidBounds)
         edit?.let { current ->
-            if (onEditSource != null) {
+            if (onEditSource != null && current.range.kind == "range") {
                 OutlinedTextField(
                     value = current.numbers,
                     onValueChange = { value ->
                         val next = current.update(value, table)
+                        if (next.valid && current.range.index != null && placement != null) {
+                            val input = org.json.JSONObject(placement.input.toString()).put("source", next.source)
+                            runCatching { app.inku.mobile.pipeline.PlacementEditor(input)
+                                .rewrite("move", current.range.index, opened = current.openedSource) }
+                                .getOrNull()?.optJSONObject("placement_record")?.let { onRecord(it.toString()) }
+                        }
                         edit = next
                         onEditSource(next.source)
                         show(next.lastValidBounds, next.source)

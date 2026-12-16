@@ -6,6 +6,8 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -96,6 +98,9 @@ class SharedPipelineHost(
                         .put("tag", "direct_ddl")
                         .put("source", authoring.source)
                         .put("declare_canvas", authoring.declareCanvas)
+                        .put("placement_record", authoring.placementRecordJson?.let(::JSONObject))
+                        .put("migration_placement", authoring.migrationPlacementJson?.let(::JSONObject))
+                        .put("allow_placement", authoring.allowPlacement)
                         .also { value -> authoring.completionRangesJson?.let { value.put("completion_ranges", JSONObject(it)) } }
                         // The server's direct-DDL start (`pipeline_api.py`): the parent's laws records go on.
                         .also { value -> putLawsRecords(value, authoring.lawsRecordsJson) }
@@ -395,6 +400,9 @@ class SharedPipelineHost(
                 ),
             )
             if (result.optString("tag") == "visible_normalized_ddl_committed") {
+                if (JSONObject(session.hostContextJson).optJSONObject("result_options")?.optBoolean("allow_placement") == true) {
+                    result.put("supports_place_words", true)
+                }
                 session.fresh = false
             }
             advanceLocked(
@@ -457,27 +465,43 @@ class SharedPipelineHost(
         val prior = session.durableState ?: throw PipelineHostException("stored_execution_invalid")
         val snapshot = session.snapshot()
         if (session.sendMark != false) return false
+        val before = session.hostContextJson
+        val context = JSONObject(before)
+        val parent = if (snapshot.optJSONObject("action")?.optString("tag") == "place_words" &&
+            snapshot.optJSONObject("placing")?.optBoolean("migration") == true && !context.optBoolean("migration_claimed")) {
+            context.getJSONObject("result_options").optionalString("parent_history_id")
+                ?: throw PipelineHostException("migration_claim_failed")
+        } else null
+        if (parent != null) session.hostContextJson = context.put("migration_claimed", true).toString()
         session.sendMark = true
-        val next = persistedState(session)
-        val saved = try {
-            withContext(NonCancellable) { executionStore.compareAndSetHostState(session.ownerId,
-                snapshot.requiredString("execution_id"), snapshot.requiredString("sequence"), prior, next) }
-        } catch (error: Throwable) {
-            session.sendMark = false
-            throw error
+        var saved = false
+        try {
+            val next = persistedState(session)
+            val id = snapshot.requiredString("execution_id")
+            val sequence = snapshot.requiredString("sequence")
+            saved = withContext(NonCancellable) {
+                if (parent == null) executionStore.compareAndSetHostState(session.ownerId, id, sequence, prior, next)
+                else executionStore.claimMigrationSend(session.ownerId, id, sequence, prior, next, parent)
+            }
+            if (!saved) return false
+            session.durableState = next
+        } finally {
+            if (!saved) {
+                session.hostContextJson = before
+                session.sendMark = false
+            }
         }
-        if (!saved) { session.sendMark = false; return false }
-        session.durableState = next
         return true
     }
 
     private suspend fun runProviderEffect(session: Session, action: JSONObject): Boolean {
         val actionKey = action.toString()
+        val placing = action.optString("tag") == "place_words"
         var attempt: ProviderAttempt? = null
         val claimed = session.mutex.withLock {
             if (!sameAction(session.snapshot().optJSONObject("action"), action)) return@withLock false
             if (session.providerActionInFlight != null) return@withLock false
-            if (!claimSendLocked(session)) return@withLock false
+            if (!placing && !claimSendLocked(session)) return@withLock false
             session.providerActionInFlight = actionKey
             attempt = providerAttemptOf(session)
             true
@@ -497,6 +521,12 @@ class SharedPipelineHost(
             fun publishTracked() { runCatching { onRunProgress(executionId, tracker.value()) } }
             var lastKb = -1L
             var sent: app.inku.mobile.llm.ProviderSendRecord? = null
+            if (placing) {
+                session.mutex.withLock {
+                    currentCoroutineContext().ensureActive()
+                    if (!sameAction(session.snapshot().optJSONObject("action"), action) || !claimSendLocked(session)) return false
+                }
+            }
             val resultJson = providerEffect.performObserved(actionKey, session.models.copy(executionId = executionId),
                 onUsage = { input, output ->
                     tracker.usage(actionTag, input, output)
@@ -914,6 +944,7 @@ class SharedPipelineHost(
             coreHostFactsJson = hostFacts.toString(),
             interruptedSend = (coreNext.getString("kind") == "cancel_interrupted_send" ||
                 (coreNext.getString("kind") == "host_facts_required" && session.sendMark == null)) && session.providerActionInFlight == null,
+            placementRecordJson = snapshot.optJSONObject("placement_record")?.toString(),
             completionRangesJson = snapshot.optJSONObject("completion_ranges")?.toString(),
             lawsRecordsJson = lawsRecordsOf(snapshot),
         )

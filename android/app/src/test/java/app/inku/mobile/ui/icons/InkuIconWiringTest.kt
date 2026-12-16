@@ -160,6 +160,7 @@ class InkuIconWiringTest {
             mapOf(
                 "catalog_change" to "color-catalog", "color_arrangement_change" to "label-color-scheme",
                 "ground_change" to "menu-ground", "tool_change" to "menu-tool", "touch_change" to "menu-tool",
+                "placement_change" to "btn-change-layout",
                 "layout_change" to "btn-change-layout", "ddl_edit" to "btn-ddl-editor", "description_edit" to "tab-describe",
                 "composition_form_change" to "btn-change-comp", "sketch_grain_change" to "sketch",
                 "model_comparison" to "drawing-model", "replay" to "btn-replay-ddl", "canvas_aspect_change" to "canvas",
@@ -171,7 +172,7 @@ class InkuIconWiringTest {
             DERIVATION_KIND_ICON,
         )
         val kinds = DerivationKindRegistry.allKinds
-        assertEquals(24, kinds.size)
+        assertEquals(25, kinds.size)
         // Every kind the core knows draws a glyph the table has; only the two
         // with no glyph of their own fall to the question mark.
         kinds.forEach { kind -> assertTrue("$kind: ${derivationKindIcon(kind)}", derivationKindIcon(kind) in names) }

@@ -32,7 +32,10 @@ class DerivationKindTest {
     fun derivationKindRegistry_isTheServersKindsAndTheRetiredVariation() {
         val kinds = serverKinds()
 
-        assertEquals(23, kinds.size)
+        assertEquals(24, kinds.size)
+        assertEquals(25, DerivationKindRegistry.allKinds.size)
+        assertEquals("置き直し", InkuStringsJa.derivationLabel("placement_change"))
+        assertEquals("Reposition", InkuStringsEn.derivationLabel("placement_change"))
         assertEquals((kinds + "variation").sorted(), DerivationKindRegistry.allKinds)
     }
 
@@ -52,7 +55,7 @@ class DerivationKindTest {
                 )
             }
         }
-        assertEquals(24, DerivationKindRegistry.ALL_INFOS.size)
+        assertEquals(25, DerivationKindRegistry.ALL_INFOS.size)
         // As on macOS and the web (derivation.ts).
         assertEquals("構図と法則", InkuStringsJa.derivationLabel("composition_form_change"))
         assertEquals("Composition and laws", InkuStringsEn.derivationLabel("composition_form_change"))

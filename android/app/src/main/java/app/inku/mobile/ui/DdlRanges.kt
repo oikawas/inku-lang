@@ -2,6 +2,7 @@ package app.inku.mobile.ui
 
 import app.inku.mobile.pipeline.InstructionLanguages
 import org.json.JSONObject
+import app.inku.mobile.pipeline.PlacementEditor
 
 /** Display arithmetic only. The compiler still owns the meaning of the instructions. */
 data class RangeFraction private constructor(val numerator: Long, val denominator: Long) {
@@ -17,26 +18,6 @@ data class RangeFraction private constructor(val numerator: Long, val denominato
             return RangeFraction(numerator / a, denominator / a)
         }
 
-        fun parse(text: String, language: String): RangeFraction? {
-            val ascii = if (language == "ja") buildString {
-                text.forEach { append(when (it) {
-                    in '０'..'９' -> '0' + (it - '０')
-                    '．' -> '.'
-                    '／' -> '/'
-                    else -> it
-                }) }
-            } else text
-            if (!Regex("[0-9]+(?:\\.[0-9]{1,6}|/[0-9]+)?").matches(ascii)) return null
-            val slash = ascii.indexOf('/')
-            val point = ascii.indexOf('.')
-            return when {
-                slash >= 0 -> of(ascii.substring(0, slash).toLongOrNull() ?: return null,
-                    ascii.substring(slash + 1).toLongOrNull() ?: return null)
-                point >= 0 -> of(ascii.replace(".", "").toLongOrNull() ?: return null,
-                    (1..ascii.length - point - 1).fold(1L) { value, _ -> value * 10 })
-                else -> of(ascii.toLongOrNull() ?: return null, 1)
-            }
-        }
     }
 }
 
@@ -85,59 +66,67 @@ internal class CompositionRangeTable(val ranges: List<CompositionRangeName>) {
 internal data class DdlNamedRange(
     val start: Int, val end: Int, val language: String, val name: String,
     val article: String, val numbers: String, val bounds: DdlRangeBounds?, val foldable: Boolean,
+    val wordsStart: Int? = null, val wordsEnd: Int? = null,
+    val index: Int? = null, val quoted: Boolean = false, val kind: String = "range",
 ) {
     val label: String get() = article + name
 }
 
-private const val JapaneseSpace = "[ \\t\\u3000]*"
-private const val EnglishSpace = "[ \\t]*"
-private const val EnglishRangeJoin = "(?:[ \\t]+to[ \\t]+|[ \\t]*[-–][ \\t]*)"
-private val JapaneseNumbers = Regex("[（(]${JapaneseSpace}横${JapaneseSpace}([^-〜～~－、，,（）()]+)[-〜～~－]([^、，,（）()]+)[、，,]${JapaneseSpace}縦${JapaneseSpace}([^-〜～~－（）()]+)[-〜～~－]([^（）()]+)[）)]")
-private val EnglishNumbers = Regex("\\(${EnglishSpace}horizontal[ \\t]+(.+?)${EnglishRangeJoin}(.+?),[ \\t]*vertical[ \\t]+(.+?)${EnglishRangeJoin}(.+?)${EnglishSpace}\\)", RegexOption.IGNORE_CASE)
-private val QuotedName = Regex("""(?:「[^」\r\n]{1,200}」|"[^"\r\n]{1,200}"|“[^”\r\n]{1,200}”)(?=[ \t　]*[（(])""")
-private val EnglishNamed = Regex("\\b(?:at|in|on)[ \\t]+([^,;.!?\\n\\r()（）]+?)[ \\t]*(\\(horizontal[^()\\n\\r]*\\))", RegexOption.IGNORE_CASE)
-private val OldMark = Regex("^(?:［構図］|\\[composition\\])[ \\t\\u3000]*", RegexOption.IGNORE_CASE)
-
 internal fun rangeNumbersBounds(numbers: String, language: String): DdlRangeBounds? {
-    val match = (if (language == "en") EnglishNumbers else JapaneseNumbers).matchEntire(numbers) ?: return null
-    val values = (1..4).map { RangeFraction.parse(match.groupValues[it].trim(), language) ?: return null }
-    return DdlRangeBounds(values[0], values[2], values[1], values[3]).takeIf { it.valid }
+    val source = if (language == "en") "Place one circle at the top $numbers." else "上${numbers}に、円を置く。"
+    return locations(source)?.answer?.getJSONArray("ranges")?.optJSONObject(0)?.bounds()
 }
 
-internal fun ddlNamedRanges(source: String, table: CompositionRangeTable): List<DdlNamedRange> {
+internal fun locations(source: String) = try {
+    PlacementEditor(JSONObject().put("source", source))
+} catch (_: Exception) { null } catch (_: LinkageError) { null }
+
+private fun JSONObject.bounds(): DdlRangeBounds? {
+    if (!optBoolean("valid")) return null
+    val values = getJSONArray("numbers")
+    val parts = List(4) { index ->
+        val n = values.getString(index)
+        RangeFraction.of(n.substringBefore('/').toLong(), n.substringAfter('/', "1").toLong()) ?: return null
+    }
+    return DdlRangeBounds(parts[0], parts[2], parts[1], parts[3])
+}
+
+internal fun ddlNamedRanges(source: String, table: CompositionRangeTable, allQuotes: Boolean = false): List<DdlNamedRange> {
     if (table.ranges.isEmpty()) return emptyList()
+    val editor = locations(source) ?: return emptyList()
+    val rows = editor.answer.getJSONArray("ranges")
     val language = InstructionLanguages.resolve(source, "auto")
-    val scanned = QuotedName.replace(source) { match ->
-        match.value.first() + "x".repeat(match.value.length - 2) + match.value.last()
-    }
-    fun range(start: Int, end: Int, rawName: String, numbers: String): DdlNamedRange? {
-        var words = rawName.trim().replace(OldMark, "").trim()
-        val article = if (language == "en" && words.startsWith("the ", ignoreCase = true)) {
-            val prefix = words.take(4)
-            words = words.drop(4).replace(OldMark, "").trim()
-            prefix
-        } else ""
-        if (words.isEmpty()) return null
-        val bounds = rangeNumbersBounds(numbers, language)
-        return DdlNamedRange(start, end, language, words, article, numbers, bounds,
-            table.matches(words, language, bounds))
-    }
-    return if (language == "en") EnglishNamed.findAll(scanned).mapNotNull { match ->
-        val words = match.groups[1]!!
-        val original = source.substring(words.range)
-        if (QuotedName.containsMatchIn(source.substring(words.range.first, match.range.last + 1)) &&
-            !Regex(EnglishRangeJoin, RegexOption.IGNORE_CASE).containsMatchIn(match.groupValues[2])) return@mapNotNull null
-        range(words.range.first, match.range.last + 1, original, match.groupValues[2])
-    }.toList() else JapaneseNumbers.findAll(scanned).mapNotNull { match ->
-        val following = source.substring(match.range.last + 1).trimStart(' ', '\t', '\u3000')
-        if (!following.startsWith("に")) return@mapNotNull null
-        val stop = scanned.substring(0, match.range.first).indexOfLast {
-            it in "、，,を。．.!！?？\n\r）)（(；;"
+    val marks = editor.marks.associateBy { it.index }
+    return buildList {
+        repeat(rows.length()) { i ->
+            val row = rows.getJSONObject(i)
+            val body = row.getJSONObject("body_span")
+            val span = row.optJSONObject("span")
+            val start = span?.getInt("utf16_start") ?: (body.getInt("utf16_start") - 1)
+            val end = span?.getInt("utf16_end") ?: (body.getInt("utf16_end") + 1)
+            val mark = marks[row.optInt("index", -1)]
+            val quoted = row.optBoolean("quoted")
+            val raw = row.optJSONObject("name_span")
+            if (raw == null && !quoted && row.optBoolean("valid")) return@repeat
+            var from = raw?.getInt("utf16_start") ?: start
+            val until = raw?.getInt("utf16_end") ?: mark?.row?.optInt("fold_from", start) ?: start
+            // Older Android documents also put the English marker after the article.
+            val legacy = language == "en" && source.startsWith("the [composition] ", start) && from == start + 4
+            if (legacy) from += "[composition] ".length
+            val prefix = if (legacy) "the " else source.substring(row.optJSONObject("marker_span")?.getInt("utf16_end") ?: start, from)
+            add(DdlNamedRange(start, end, language, source.substring(from, until), prefix,
+                source.substring(body.getInt("utf16_start") - 1, end), row.bounds(),
+                (mark != null && !mark.row.isNull("fold_from")) ||
+                    (legacy && table.matches(source.substring(from, until), language, row.bounds())), mark?.row?.getJSONObject("words_span")?.getInt("utf16_start"),
+                mark?.row?.getJSONObject("words_span")?.getInt("utf16_end"), mark?.index, quoted))
         }
-        var start = stop + 1
-        while (start < match.range.first && source[start] in " \t\u3000") start++
-        range(start, match.range.last + 1, source.substring(start, match.range.first), match.value)
-    }.toList()
+        if (allQuotes) editor.marks.filter { it.quoted && it.kind != "range" }.forEach { mark ->
+            val fold = mark.row.getInt("fold_from")
+            add(DdlNamedRange(mark.start, mark.end, language, source.substring(mark.start, fold), "",
+                source.substring(fold, mark.end), null, true, mark.row.getJSONObject("words_span").getInt("utf16_start"),
+                mark.row.getJSONObject("words_span").getInt("utf16_end"), mark.index, true, mark.kind))
+        }
+    }.sortedBy { it.start }
 }
 
 internal data class RangeDisplaySpan(
@@ -149,17 +138,19 @@ internal fun displayDdlRanges(source: String, table: CompositionRangeTable, expa
     val spans = mutableListOf<RangeDisplaySpan>()
     val display = buildString {
         var cursor = 0
-        ddlNamedRanges(source, table).forEach { range ->
+        ddlNamedRanges(source, table, allQuotes = true).forEach { range ->
             append(source.substring(cursor, range.start))
             val start = length
             val folded = range.foldable && range.start != expandedStart
-            if (folded || range.start == expandedStart) append(range.label) else {
+            if (folded) append(range.label) else {
                 val original = source.substring(range.start, range.end)
-                append(original.substringBefore(range.numbers))
+                append(original.dropLast(range.numbers.length))
             }
             val nameEnd = length
             if (!folded) append(range.numbers)
-            spans += RangeDisplaySpan(range, start, nameEnd, length, folded)
+            val left = if (range.quoted) start + requireNotNull(range.wordsStart) - range.start else start
+            val right = if (range.quoted) start + requireNotNull(range.wordsEnd) - range.start else nameEnd
+            spans += RangeDisplaySpan(range, left, right, length, folded)
             cursor = range.end
         }
         append(source.substring(cursor))
@@ -167,31 +158,22 @@ internal fun displayDdlRanges(source: String, table: CompositionRangeTable, expa
     return RangeDisplay(display, spans)
 }
 
-/** Preserve opening words when valid custom bounds follow an intermediate table match. */
-internal fun followedRangeName(
-    bounds: DdlRangeBounds?, currentName: String, openedName: String,
-    language: String, table: CompositionRangeTable,
-): String {
-    if (bounds == null || currentName.firstOrNull()?.let { it in "「\"“" } == true) return currentName
-    table.at(bounds)?.let { return it.words(language) }
-    val chosen = if (language == "en") "chosen place" else "指定の範囲"
-    val isTableName = table.ranges.any { it.words(language).equals(openedName, ignoreCase = language == "en") }
-    return if (isTableName || chosen.equals(openedName, ignoreCase = language == "en")) chosen else openedName
-}
-
 /** One in-place editor. Outside this span the source bytes are retained verbatim. */
 internal data class DdlRangeEdit(
     val before: String, val after: String, val range: DdlNamedRange,
     val numbers: String, val source: String, val lastValidBounds: DdlRangeBounds?, val valid: Boolean,
-    val openedName: String = range.name,
+    val openedSource: String = source,
 ) {
     fun update(value: String, table: CompositionRangeTable): DdlRangeEdit {
         if (value == numbers) return this
-        val bounds = rangeNumbersBounds(value, range.language)
-        val name = followedRangeName(bounds, range.name, openedName, range.language, table)
-        val updated = before + range.article + name + (if (range.language == "en") " " else "") + value + after
-        return copy(range = range.copy(name = name), numbers = value, source = updated,
-            lastValidBounds = bounds ?: lastValidBounds, valid = bounds != null)
+        val typed = before + range.article + range.name + (if (range.language == "en") " " else "") + value + after
+        val candidate = ddlNamedRanges(typed, table).firstOrNull { it.start == before.length && it.bounds != null }
+        val updated = candidate?.index?.let { index ->
+            runCatching { locations(typed)?.rewrite("move", index, opened = openedSource)?.getString("source") }.getOrNull()
+        } ?: typed
+        val changed = ddlNamedRanges(updated, table).firstOrNull { it.start == before.length && it.bounds != null }
+        return copy(range = changed ?: range, numbers = value, source = updated,
+            lastValidBounds = changed?.bounds ?: lastValidBounds, valid = changed != null)
     }
 
     companion object {

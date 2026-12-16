@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android shows when quoted positions and numbers have diverged. Drag marks on the paper, bind the words again or refit them to a law. The editor shows how many phrases need the placer before drawing. Reposition creates a child work and Change layout carries forward the selected composition record.
+
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.
 
 - On macOS, iOS and iPadOS, saved instructions and their records migrate to Saijiki v5. Saved images, Scores, seeds and drafts stay unchanged. Work packs carry the placement words introduced during migration and their one-time placement state.

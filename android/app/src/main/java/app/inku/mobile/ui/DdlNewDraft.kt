@@ -61,6 +61,7 @@ internal fun InkuUiState.withDdlNewImportError(error: String): InkuUiState =
 internal fun InkuUiState.ddlNewDrawSnapshot(draft: DdlNewDraft): InkuUiState = copy(
     prompt = "",
     ddl = draft.text,
+    placementDraft = null,
     selectedHistory = null,
     lineageDetached = true,
     pipelineView = null,

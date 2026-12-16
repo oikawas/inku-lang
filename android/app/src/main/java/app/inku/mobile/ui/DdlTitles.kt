@@ -28,6 +28,10 @@ internal fun ddlKeywordSpans(text: String, words: List<String>): List<DdlKeyword
     if (text.isBlank()) return emptyList()
     val occupied = BooleanArray(text.length)
     ddlTitleLineSpans(text).forEach { span -> for (i in span) occupied[i] = true }
+    locations(text)?.marks?.filter { it.quoted }?.forEach { mark ->
+        val wordsSpan = mark.row.getJSONObject("words_span")
+        occupied.fill(true, wordsSpan.getInt("utf16_start"), wordsSpan.getInt("utf16_end"))
+    }
     val spans = mutableListOf<DdlKeywordSpan>()
     words.forEachIndexed { index, word ->
         if (word.isBlank()) return@forEachIndexed

@@ -4,10 +4,10 @@ import org.json.JSONObject
 
 /** Compatibility inspection seam; projection itself is performed by the shared core. */
 internal object GeminiJsonSchema {
-    fun project(schema: JSONObject, compactHoleEdits: Boolean = false): JSONObject {
+    fun project(schema: JSONObject, action: String = "generate_normalized_ddl"): JSONObject {
         val request = ModelRequest("gemini:gemini-3-flash-preview", "", 0.0, 128,
             tool = ModelTool("submit_pipeline_response", "", schema.toString()),
-            pipelineAction = if (compactHoleEdits) "complete_visible_ddl_holes" else "generate_normalized_ddl")
+            pipelineAction = action)
         val built = ProviderWireTransport.build("gemini", "gemini", "https://generativelanguage.googleapis.com", request)
         return JSONObject(built.getString("body")).getJSONArray("tools").getJSONObject(0)
             .getJSONArray("functionDeclarations").getJSONObject(0).getJSONObject("parametersJsonSchema")

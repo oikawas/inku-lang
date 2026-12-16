@@ -55,7 +55,7 @@ class DdlRangesTest {
         for (phrase in listOf("「右」（回転45/2度）の", "「右」（）の", "回転30度の",
             "with orientation \"right\" (rotated 22.5 degrees)", "with orientation \"right\" ()", "rotated 30 degrees")) {
             val source = "「川辺」（横1/3、縦0.5）に、$phrase\n「川辺」（横2/3、縦0.5）に、$phrase"
-            assertEquals(source, displayDdlRanges(source, table).text)
+            assertEquals("「川辺」に、$phrase\n「川辺」に、$phrase", displayDdlRanges(source, table).text)
         }
     }
 

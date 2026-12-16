@@ -268,6 +268,8 @@ object InkuStringsJa : InkuStrings {
     override val pipelineInterruptedSend = "中断された送信があります。この描画を取り消してから、もう一度始めてください。"
     override val pipelineNeedsAttention = "処理の結果を確認してください。"
     override fun pipelineAttentionReason(reason: String) = "理由: " + when (reason) {
+        "no_placement_targets" -> "置き直せる句がありません。"
+        "placement_failed" -> "置き手が使える位置を一つも返さなかったため、子の作品を作りませんでした。"
         "stage1_failed" -> "記述の解釈を完了できませんでした"
         "hole_completion_failed" -> "DDLの補完候補を作れませんでした"
         "hole_completion_context_limit" -> "文脈が長すぎて補えなかった"
@@ -300,6 +302,7 @@ object InkuStringsJa : InkuStrings {
     override val pipelineDiagnostics = "描画の診断"
     override fun pipelineDiagnostic(reason: String): String = when (reason) {
         "geometry_extent_out_of_bounds" -> "この作品を描いたとき、形が紙からはみ出したため描かれませんでした。"
+        "placement_unplaced" -> "位置の句の括弧が空です。"
         "invalid_exact_decimal" -> "寸法は符号を付けず、正の数で書いてください。小数点以下は6桁まで、分数の分子と分母はそれぞれ1〜1,000,000です。"
         "saijiki_migration_required" -> "この作品を描き直すには、歳時記 v5 への移行が必要です。"
         "edition_not_migrated" -> "この作品を歳時記 v5 に移せませんでした。"
@@ -460,6 +463,7 @@ object InkuStringsJa : InkuStrings {
             "ground_change" -> "支持体"
             "hacho_change" -> "破調"
             "language_comparison" -> "言語"
+            "placement_change" -> "置き直し"
             "layout_change" -> "配置"
             "laws_change" -> "法則"
             "model_comparison" -> "モデル"

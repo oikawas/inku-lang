@@ -46,6 +46,10 @@ fun inkuError(text: (InkuStrings) -> String): Nothing = throw InkuFailure(text)
 fun messageFor(error: Throwable, strings: InkuStrings, fallback: String): String =
     when (error) {
         is app.inku.mobile.data.db.VariationNotFoundException -> strings.candidateNotFound
+        is app.inku.mobile.pipeline.PipelineHostException -> if (error.code == "migration_claim_failed") {
+            if (strings.code == "ja") "移行した句の送信を記録できなかったため、置き手を呼びませんでした。"
+            else "The migration send could not be recorded. The placer was not called."
+        } else safeErrorMessage(error, fallback)
         is InkuFailure -> DisplaySanitizer.redact(error.text(strings))
         is app.inku.mobile.llm.ProviderBudgetRejectedException -> when (error.reason) {
             "provider daily request budget exhausted" -> strings.errorProviderDailyBudget

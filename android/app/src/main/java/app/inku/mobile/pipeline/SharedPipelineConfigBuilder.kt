@@ -202,6 +202,22 @@ class SharedPipelineConfigBuilder(
             .put("max_svg_bytes", maxSvgBytes)
     }
 
+    fun withPlacement(config: PreparedPipelineConfig, request: PaintRequest, seed: Long, direct: Boolean): PreparedPipelineConfig {
+        val json = JSONObject(config.configJson)
+        json.remove("reposition")
+        json.remove("placement_render")
+        json.put("placement_reader", request.drawingModel)
+        if (direct && request.allowPlacement && request.recomposeMode == null) {
+            request.reposition?.let { json.put("reposition", JSONArray(it)) }
+        }
+        if (direct || (!request.readAndDraw && !json.isNull("composition"))) {
+            val command = renderCommand(config.renderColorMaps, json.requiredObject("compiler"), seed, request.renderWild == true)
+            json.put("placement_render", JSONObject(command.optionsJson)
+                .put("resolved_color_map", JSONObject(config.renderColorMaps.getValue(config.catalogId))))
+        }
+        return config.copy(configJson = json.toString())
+    }
+
     private fun renderCommand(
         renderColorMaps: Map<String, Map<String, String>>,
         compiler: JSONObject,

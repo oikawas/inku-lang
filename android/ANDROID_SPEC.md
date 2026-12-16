@@ -1,5 +1,13 @@
 # inku Android Implementation Notes
 
+## 2026-12-16 Placement in instructions
+
+Tap a quoted position to reveal its numbers. After typing numbers or dragging a mark on the paper, use Bind again to associate the words with the current numbers. Refit to the law runs locally. Marks and previous positions are display overlays. Copy and export preserve the original text including the numbers.
+
+Direct drawing calls the placer for the phrases counted under Uses an LLM. Reposition selects phrases explicitly in a saved work. The drawing model receives instructions and existing shapes without the description or photo. The first send for an empty phrase introduced by migration marks it used in the same transaction. Completion of unquoted ranges still requires approval.
+
+Successful repositioning creates a child work. Change layout uses the composition record without a model call and keeps the selected instructions and record together. If selection fails for a work with a composition record, the app stops without drawing with another seed.
+
 ## 2026-12-12 Onpu S8 and publication
 
 Tap Build seven times in settings to reveal the Developer mode switch. It stays visible while settings remains open and, when enabled, when settings is opened again. Developer mode is off by default and persisted on the device. The creation screen and full-screen viewer offer Listen / Stop for saved works, including in public release builds. The reason is shown when the work is unsaved, drawing, or in the trash. Playback stops when the work changes, the work screen is left, or the user signs out.

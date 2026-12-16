@@ -4,7 +4,7 @@
 
 Drawing defaults has independent switches for Describe and description batches. On means Words and coordinates (`words`). Off means Coordinates only (`numbers`). The switch starts on, including for saved preferences without `placement`. It appears only in settings.
 
-In words uses the current tab’s choice even for a child drawn from a work opened in the input field. Batch retries keep the choice made at batch start. Work information and lineage show only the recorded choice and omit the field when absent.
+In words uses the current tab’s choice even for a child drawn from a work opened in the input field. Model comparisons and changes of composition for In words use the current Describe setting. Batch retries keep the choice made at batch start. Work information and lineage show only the recorded choice and omit the field when absent.
 
 ## 2026-12-16 Placement in instructions
 

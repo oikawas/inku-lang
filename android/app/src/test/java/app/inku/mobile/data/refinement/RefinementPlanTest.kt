@@ -27,6 +27,17 @@ import org.json.JSONObject
  */
 class RefinementPlanTest {
 
+    @Test fun comparisonUsesTheCurrentNotationOnlyForInWords() {
+        val parent = RefinementParent.of(parentItem(), "test data")
+        for (choice in app.inku.mobile.pipeline.PositionNotation.entries) {
+            fun plan(route: String?) = ComparisonPlanner.modelPlan("other", parent, route, choice)
+            assertEquals(choice, plan("read_and_draw").placement)
+            assertNull(plan("stages").placement)
+            assertNull(plan("image_ddl_to_pipeline").placement)
+            assertNull(plan(null).placement)
+        }
+    }
+
     private fun parentItem(
         catalogId: String = "ink_season",
         canvasAspect: String = "16:9",

@@ -4551,7 +4551,9 @@ class InkuViewModel @JvmOverloads constructor(
             throw InkuFailure(MODEL_SELECT_PROMPT)
         }
         return chosen.map { model ->
-            val plan = ComparisonPlanner.modelPlan(model, parent).copy(renderWildOverride = current.refinementWildOverride)
+            val plan = ComparisonPlanner.modelPlan(
+                model, parent, current.refinementParent?.drawRoute, current.drawDefaults.describe.placement,
+            ).copy(renderWildOverride = current.refinementWildOverride)
             CandidateJob(
                 id = "$MODEL_COMPARISON_MODE:$model:$model",
                 label = model,

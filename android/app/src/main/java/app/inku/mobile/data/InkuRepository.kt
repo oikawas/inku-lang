@@ -1620,6 +1620,8 @@ class InkuRepository(
             sketch = SketchInput(text = parent.sketchText, grain = parent.sketchGrain),
             workColorSnapshot = refinementColorSnapshot(parent, plan),
             renderWild = plan.renderWildOverride ?: parent.renderWild,
+            readAndDraw = plan.route == RefinementRoute.Paint && plan.placement != null,
+            placement = plan.placement ?: app.inku.mobile.pipeline.PositionNotation.Words,
             parentHistoryId = parent.historyId,
             saveHistory = false,
         )

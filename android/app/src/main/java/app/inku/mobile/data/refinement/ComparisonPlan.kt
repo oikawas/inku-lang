@@ -48,6 +48,8 @@ object ComparisonPlanner {
     fun modelPlan(
         model: String,
         parent: RefinementParent,
+        drawRoute: String?,
+        placement: app.inku.mobile.pipeline.PositionNotation,
     ): RefinementPlan = RefinementPlan(
         element = null,
         route = RefinementRoute.Paint,
@@ -61,5 +63,6 @@ object ComparisonPlanner {
         ),
         stage1Model = model,
         stage2Model = model,
+        placement = placement.takeIf { drawRoute == "read_and_draw" },
     )
 }

@@ -901,21 +901,24 @@ mod tests {
 
     #[test]
     fn legacy_prefix_and_display_name_have_separate_spans() {
-        for (source, marker, name) in [
+        for (source, marker, name, fallback) in [
             (
                 "［構図］右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。",
                 "［構図］",
                 "右下",
+                "指定の範囲",
             ),
             (
                 "place one red circle at [composition] the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
                 "[composition] ",
                 "bottom right",
+                "chosen place",
             ),
             (
                 "place one red circle at the [composition] bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
                 "[composition] ",
                 "bottom right",
+                "chosen place",
             ),
         ] {
             let view = run(json!({"source":source}), false);
@@ -937,6 +940,12 @@ mod tests {
             ] {
                 assert_eq!(run(edit, true)["source"], expected);
             }
+            let outside = source.replace("2/3", "0.6");
+            let moved = run(
+                json!({"source":outside,"opened_source":source,"operation":"move","index":0}),
+                true,
+            );
+            assert_eq!(moved["source"], outside.replace(name, fallback));
             for (key, expected) in [("marker_span", marker), ("name_span", name)] {
                 let s = &row[key];
                 let utf16 = source.encode_utf16().collect::<Vec<_>>();
@@ -955,6 +964,15 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn legacy_marker_does_not_fold_a_mismatched_name() {
+        let source = "place one red circle at the [composition] bottom right (horizontal 0 to 1/3, vertical 0 to 1/3).";
+        let view = run(json!({"source":source}), false);
+        assert_eq!(view["ranges"][0]["matches_name"], false);
+        assert_eq!(view["placements"][0].get("fold_from"), Some(&Value::Null));
+        assert!(view["ranges"][0]["marker_span"].is_object());
     }
 
     #[test]

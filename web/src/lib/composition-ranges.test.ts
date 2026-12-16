@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 import { compile, compileModule } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import ts from 'typescript';
+import { highlightDDL } from './highlight.ts';
+
+test('core name spans restore the place colour outside quotes', () => {
+	const names = [{ utf16_start: 0, utf16_end: '上の3分の2'.length }];
+	assert.match(highlightDDL('上の3分の2（横0〜1、縦0〜2/3）に、円。', null, [], [], names), /ddl-token-place">上の3分の2<\/span>/);
+});
+
 function dataModule(code: string): string { return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64'); }
 function runeModule(path: string, mode: 'client' | 'server'): string {
 	const source = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } }).outputText;

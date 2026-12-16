@@ -1,4 +1,3 @@
-import { placementWord } from './placement-states';
 import {placementChanged,placementField,type PlacementTags} from './placement-tags';
 import { Compartment, EditorSelection, EditorState, Facet, StateField, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { Decoration, EditorView, drawSelection, hoverTooltip, keymap, lineNumbers, placeholder, type DecorationSet } from '@codemirror/view';
@@ -26,7 +25,10 @@ export function samePluginCalls(a: readonly PluginCall[] | undefined, b: readonl
 function syntaxFor(state: EditorState): { tokens: Token[]; decorations: DecorationSet } {
 	let from = 0;
 	const source = state.doc.toString(), answer = state.facet(pluginCalls);
-	const tokens = annotate(source, answer.source === source ? answer.calls : [], true,state.field(placementField,false)?.rows.filter(placementWord).map(p=>p.words_span)).map((part) => {
+	const quoted = state.field(placementField, false)?.rows.filter(p => p.quoted).map(p => p.words_span);
+	const places = state.field(rangeEditorState).ranges.filter(r => r.named)
+		.map(r => ({ utf16_start: r.nameStart, utf16_end: r.nameEnd }));
+	const tokens = annotate(source, answer.source === source ? answer.calls : [], true, quoted, places).map((part) => {
 		const token = { from, to: from + part.text.length, part };
 		from = token.to;
 		return token;
@@ -46,7 +48,7 @@ export const ddlSyntax = StateField.define<{ tokens: Token[]; decorations: Decor
 			return { decorations: previous.decorations.map(tr.changes),
 				tokens: previous.tokens.map((token) => ({ ...token, from: tr.changes.mapPos(token.from, -1), to: tr.changes.mapPos(token.to) })) };
 		}
-		return tr.docChanged || tr.effects.some(e=>e.is(placementChanged)) || tr.reconfigured || tr.startState.field(rangeEditorState).composing ? syntaxFor(tr.state) : previous;
+		return tr.docChanged || tr.effects.some(e => e.is(placementChanged) || e.is(rangesChanged)) || tr.reconfigured || tr.startState.field(rangeEditorState).composing ? syntaxFor(tr.state) : previous;
 	},
 	provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
 });
@@ -63,6 +65,35 @@ export function replaceDdlValue(state: EditorState, value: string): Transaction 
 	return state.update({ changes: { from: 0, to: state.doc.length, insert: value },
 		selection: EditorSelection.cursor(Math.min(state.selection.main.head, value.length)),
 		annotations: [externalDdlValue.of(true), Transaction.addToHistory.of(false)] });
+}
+
+// A malformed range drops out of the phrase list. Its index alone can
+// then point at the next phrase. Require the original span as well.
+export function rangeMoveInput(edit: RangeEdit, source: string, answer?: RangeAnswer) {
+	if (answer?.source !== source || !source.startsWith(edit.source.slice(0, edit.end))) return;
+	if (!answer.rows.some(r => r.valid && r.index === edit.index &&
+		r.span?.utf16_start === edit.start && r.span.utf16_end === edit.end)) return;
+	// Typing after the range while waiting for core is independent of the
+	// numeric edit. Send the same new suffix on both sides of the move.
+	const suffix = edit.source.slice(edit.end);
+	if (!edit.opened.endsWith(suffix)) return;
+	const opened_source = edit.opened.slice(0, edit.opened.length - suffix.length) + source.slice(edit.end);
+	return { source, opened_source, index: edit.index, operation: 'move' };
+}
+
+// Dispatch only the changed phrase. CodeMirror maps the current selection
+// through the edit and focus stays with whichever control the author chose.
+export function applyRangeName(view: Pick<EditorView, 'state' | 'dispatch' | 'composing'>,
+	edit: RangeEdit, source: string, result: string) {
+	const { state } = view;
+	if (state.readOnly || view.composing || state.field(rangeEditorState).composing ||
+		state.doc.toString() !== source || source === result) return;
+	const suffix = source.slice(edit.end);
+	if (!result.startsWith(source.slice(0, edit.start)) || !result.endsWith(suffix)) return;
+	view.dispatch(state.update({
+		changes: { from: edit.start, to: edit.end, insert: result.slice(edit.start, result.length - suffix.length) },
+		annotations: isolateHistory.of('full'), userEvent: 'input.rangeName'
+	}));
 }
 
 /** A user-requested return is one undo step, unlike external synchronization. */
@@ -159,6 +190,7 @@ export type DdlEditorControl = {
 	configure: (options: DdlEditorOptions) => void;
 	setValue: (value: string) => void;
 	replaceValueWithHistory: (value: string) => void;
+	followName: (edit: RangeEdit, source: string, result: string) => void;
 	insertWord: (word: string) => void;
 	focus: () => void;
 	/** Lights the lines (from 0) of the chunk pointed at; an empty list clears them. */
@@ -365,6 +397,9 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 			if (view.composing || view.state.field(rangeEditorState).composing) { pendingValue = next; return; }
 			const tr = replaceDdlValue(view.state, next);
 			if (tr) view.dispatch(tr);
+		},
+		followName(edit, source, result) {
+			if (view) applyRangeName(view, edit, source, result);
 		},
 		replaceValueWithHistory(next) {
 			if (!view || view.composing) return;

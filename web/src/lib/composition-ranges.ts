@@ -14,6 +14,7 @@ export type CoreRange = {
 export type NumericRange = {
 	index: number | null;
 	start: number; end: number;
+	named: boolean;
 	nameStart: number; nameEnd: number;
 	marker?: Span | null;
 	bodyStart: number; bodyEnd: number;
@@ -30,6 +31,7 @@ export function editorRange(row: CoreRange): NumericRange {
 	return {
 		index: row.index,
 		start: span.utf16_start, end: span.utf16_end,
+		named: !!row.name_span,
 		nameStart: row.name_span?.utf16_start ?? span.utf16_start,
 		nameEnd: row.name_span?.utf16_end ?? body.utf16_start,
 		marker: row.marker_span,

@@ -261,3 +261,69 @@ test('discard edits in the dialog uses the saved target, leaves the box alone, a
 	assert.match(component, /disabled=\{!canDiscardEdits\(\)\}/);
 	assert.match(read('../../../routes/+page.svelte'), /savedDdl=\{ddlDialogNode\?\.history\?\.ddl \?\? null\}/);
 });
+
+test('range follow retries trailing edits and skips a later phrase with the same index', async () => {
+	const { follow } = await harness(`export async function follow(edit, rows, rangeMoveInput, typeDuring) {
+		const placementWork = null, placements = { draft: null, failed: false };
+		const alive = true, disabled = false, composing = false, apiFetch = {};
+		let following, rangeAnswer, value = edit.source;
+		const calls = [], applied = [];
+		const tick = async () => {};
+		const type = when => { if(typeDuring === when) { value += '追加。'; typeDuring = null; } };
+		const checkNow = async () => {
+			rangeAnswer = {source: value, rows};
+			type('check');
+			return true;
+		};
+		const placementRequest = async (_, path, body) => {
+			calls.push(body);
+			type('move');
+			return {source:body.source.replace('右下','左上')};
+		};
+		const control = {followName: (_, source, result) => applied.push(result)};
+		${actualFunction('../../components/DdlEditor.svelte', 'followRange')}
+		followRange(edit);
+		await following;
+		return {calls, applied, failed:placements.failed};
+	}`);
+	const opened = '右下（横2/3〜1、縦2/3〜1）に赤い円を1個置く。\n左上（横0〜1/3、縦0〜1/3）に青い円を1個置く。';
+	const edit = (source:string) => ({source, opened, index:0, start:0, end:source.indexOf('）')+1});
+	const broken = edit(opened.replace('横2/3〜1、縦2/3〜1', '横2/3〜、'));
+	const second = {index:0,valid:true,span:{utf16_start:broken.source.indexOf('左上'),utf16_end:broken.source.lastIndexOf('）')+1}};
+	assert.deepEqual(await follow(broken,[{valid:false,index:null},second],ddlControls.rangeMoveInput),
+		{calls:[],applied:[],failed:false});
+	const valid = edit(opened.replace('横2/3〜1、縦2/3〜1','横0〜1/3、縦0〜1/3'));
+	const first = {index:0,valid:true,span:{utf16_start:0,utf16_end:valid.end}};
+	for(const when of ['check','move']) {
+		const result = await follow(valid,[first,second],ddlControls.rangeMoveInput,when);
+		assert.equal(result.calls.length,when === 'check' ? 1 : 2);
+		assert.equal(result.calls.at(-1).opened_source,opened+'追加。');
+		assert.deepEqual(result.applied,[valid.source.replace('右下','左上')+'追加。']);
+		assert.equal(result.failed,false);
+	}
+});
+
+test('batch and demo use place spans and exclude only quoted vocabulary', async () => {
+	const { highlightDDL } = await import('../../highlight.ts');
+	const page = '../../../routes/+page.svelte';
+	const { render } = await harness(`export async function render(source, placementRequest, highlightDDL) {
+		const $state = {raw: x => x}, $effect = f => f();
+		const session = {currentUser:true}, apiFetch = {};
+		${actualFunction(page, 'ddlColors')}
+		const highlight = ddlColors(() => source);
+		await Promise.resolve();
+		return highlight(source);
+	}`);
+	const doc = '右下（横0〜1、縦0〜1）に、円。「円の左」（横0、縦0）に、円。';
+	const span = (text: string) => ({utf16_start:doc.indexOf(text),utf16_end:doc.indexOf(text)+text.length});
+	const html = await render(doc, async () => ({
+		placements: [
+			{quoted:false, kind:'range', words:'右下', words_span:span('右下')},
+			{quoted:true, words_span:span('円の左')}
+		],
+		ranges: [{name_span:span('右下'),matches_name:false}]
+	}), highlightDDL);
+	assert.match(html,/ddl-token-place">右下<\/span>/);
+	assert.match(html,/「円の左」/);
+	assert.match(html,/>円<\/span>/);
+});

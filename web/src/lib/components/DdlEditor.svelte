@@ -9,7 +9,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
 	import { resolveInstructionLang } from '$lib/instructionLang';
-	import { createDdlEditor, type DdlEditorControl, type DdlEditorOptions } from '$lib/features/ddl-editor/codemirror';
+	import { createDdlEditor, rangeMoveInput, type DdlEditorControl, type DdlEditorOptions } from '$lib/features/ddl-editor/codemirror';
 	import type { RangeAnswer, RangeEdit, RangeEditorStatus } from '$lib/features/ddl-editor/codemirror-ranges';
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
@@ -231,24 +231,31 @@
 	function followRange(edit: RangeEdit) {
 		const work = placementWork, draft = placements.draft, editor = placements;
 		const current = () => alive && !disabled && !composing && editor === placements &&
-			value === edit.source && work === placementWork && draft === editor.draft;
-		const follow = async () => {
+			work === placementWork && draft === editor.draft && following === task;
+		const follow = async (): Promise<void> => {
 			await tick();
-			if (!apiFetch || !current() || !await checkNow?.() || !current()) return;
-			if (!rangeAnswer?.rows.some(r => r.index === edit.index && r.valid)) return;
-			try {
-				const result = await placementRequest(apiFetch, 'placement-rewrite', {
-					...work, source: edit.source, opened_source: edit.opened,
-					index: edit.index, operation: 'move', placement_draft: draft
-				});
+			while (apiFetch && current() && value.startsWith(edit.source.slice(0, edit.end))) {
+				const source = value;
+				const checked = await checkNow?.();
 				if (!current()) return;
-				if (result.placement_draft) editor.draft = result.placement_draft;
-				if (result.source !== value) control?.replaceValueWithHistory(result.source);
-			} catch {
-				if (current()) editor.failed = true;
+				if (source !== value) { await tick(); continue; }
+				const input = checked && rangeMoveInput(edit, source, rangeAnswer);
+				if (!input) return;
+				try {
+					const result = await placementRequest(apiFetch, 'placement-rewrite', {
+						...work, ...input, placement_draft: draft
+					});
+					if (!current()) return;
+					if (source !== value) { await tick(); continue; }
+					if (result.placement_draft) editor.draft = result.placement_draft;
+					if (result.source !== source) control?.followName(edit, source, result.source);
+				} catch {
+					if (current() && source === value) editor.failed = true;
+				}
+				return;
 			}
 		};
-		const task = follow().finally(() => { if (following === task) following = undefined; });
+		const task: Promise<void> = follow().finally(() => { if (following === task) following = undefined; });
 		following = task;
 	}
 	const pluginQuery = new PluginCallsQuery();

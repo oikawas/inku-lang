@@ -13,7 +13,7 @@
 	import ThirdPartyNoticesDialog from '$lib/components/ThirdPartyNoticesDialog.svelte';
 	import { pipelineDescription } from '$lib/description-labels';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
-	import { placementRequest, placementWord, type Placement } from '$lib/features/ddl-editor/placement-states';
+	import { placementRequest, type Placement, type Span } from '$lib/features/ddl-editor/placement-states';
 	import { highlightDDL } from '$lib/highlight';
 	import type { ImportedPlugin } from '$lib/features/ddl-editor/ddl-import';
 	import { clearDdlDraft, ddlDraftKey } from '$lib/features/ddl-editor/ddl-draft';
@@ -44,7 +44,7 @@
 	import { readingStateNote } from '$lib/draw-route';
 	import { composeFallbackValue } from '$lib/composeFallback';
 	import DdlViewer from '$lib/components/DdlViewer.svelte';
-	import { type RangePreview } from '$lib/composition-ranges';
+	import { type CoreRange, type RangePreview } from '$lib/composition-ranges';
 	import HistoryStrip from '$lib/components/HistoryStrip.svelte';
 	import InputPanel from '$lib/components/InputPanel.svelte';
 	import DemoPanel from '$lib/components/DemoPanel.svelte';
@@ -2740,27 +2740,30 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		const index = scoreJsonLines.findIndex((line) => line.startsWith('  "score"'));
 		return index >= 0 ? index : null;
 	});
-	function excludedWords(getSource:()=>string|null) {
-		let words=$state.raw<Placement['words_span'][]>([]);
-		$effect(()=>{
-			const source=getSource();
-			words=[];
-			if(!source || !session.currentUser) return;
-			const c=new AbortController();
-			void placementRequest(apiFetch,'placement-states',{source},c.signal).then(data=>{
-				if(!c.signal.aborted) words=(data.placements as Placement[]).filter(placementWord).map(p=>p.words_span);
-			}).catch(()=>{});
-			return ()=>c.abort();
+	function ddlColors(getSource: () => string | null) {
+		let spans = $state.raw<{ quoted: Span[]; places: Span[] }>({ quoted: [], places: [] });
+		$effect(() => {
+			const source = getSource();
+			spans = { quoted: [], places: [] };
+			if (!source || !session.currentUser) return;
+			const c = new AbortController();
+			void placementRequest(apiFetch, 'placement-states', { source }, c.signal).then(data => {
+				if (!c.signal.aborted) spans = {
+					quoted: (data.placements as Placement[]).filter(p => p.quoted).map(p => p.words_span),
+					places: ((data.ranges ?? []) as CoreRange[]).flatMap(r => r.name_span ? [r.name_span] : [])
+				};
+			}).catch(() => {});
+			return () => c.abort();
 		});
-		return ()=>words;
+		return (source: string) => highlightDDL(source, null, [], spans.quoted, spans.places);
 	}
-	const batchWords=excludedWords(()=>batch.activeDdl);
-	const demoWords=excludedWords(()=>demo.generatedDdl);
+	const highlightBatch = ddlColors(() => batch.activeDdl);
+	const highlightDemo = ddlColors(() => demo.generatedDdl);
 	const batchActiveDdlHighlighted = $derived(batch.activeDdl !== null
-		? highlightDDL(batch.activeDdl,null,[],batchWords())
+		? highlightBatch(batch.activeDdl)
 		: escapeHtml(t().batchActiveDdlPending));
 	const demoGeneratedDdlHighlighted = $derived(demo.generatedDdl !== null
-		? highlightDDL(demo.generatedDdl,null,[],demoWords())
+		? highlightDemo(demo.generatedDdl)
 		: '');
 
 	function escapeHtml(value: string) {

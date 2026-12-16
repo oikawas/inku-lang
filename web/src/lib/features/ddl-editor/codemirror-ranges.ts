@@ -4,7 +4,7 @@ import { editorRange, type CoreRange, type NumericRange, type RangePreview } fro
 
 export type RangeAnswer = { source: string; rows: CoreRange[] };
 export const rangesChanged = StateEffect.define<RangeAnswer>();
-export type RangeEdit = { source: string; opened: string; index: number };
+export type RangeEdit = { source: string; opened: string; index: number; start: number; end: number };
 export const compositionGuard = Facet.define<() => boolean, () => boolean>({ combine: (values) => values[0] ?? (() => false) });
 export const compositionChanged = StateEffect.define<boolean>();
 export const rangeFocusChanged = StateEffect.define<boolean>();
@@ -126,7 +126,7 @@ export const rangeEditorState = StateField.define<RangeEditorState>({
 		}
 		const next = derive(tr.state, ranges, reset ? null : { ...previous, active, pendingName }, focused, reset ? null : hover);
 		if (active && pendingName && active.index !== null && !tr.startState.readOnly && next.active?.start !== active.start) {
-			next.follow = { source: tr.newDoc.toString(), opened: previous.opened, index: active.index };
+			next.follow = { source: tr.newDoc.toString(), opened: previous.opened, index: active.index, start: active.start, end: active.end };
 		}
 		return next;
 	},

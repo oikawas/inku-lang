@@ -1,3 +1,4 @@
+import type { Span } from './features/ddl-editor/placement-states';
 import { SAIJIKI, SAIJIKI_EN, type SaijikiCategory } from './saijiki';
 import { ddlTitleLineSpans, withoutDdlTitleLines } from './ddl-titles';
 import type { PluginCall } from './features/ddl-editor/plugin-calls';
@@ -105,7 +106,8 @@ const EMOTION_WORDS = [
  * `ddl` marks the text as a DDL, whose title lines are cut out whole; a
  * description's quoted line stays ordinary text.
  */
-export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = false, excluded: readonly {utf16_start:number;utf16_end:number}[] = []): Part[] {
+export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = false, excluded: readonly Span[] = [], places: readonly Span[] = []): Part[] {
+	const placeAt = new Map(places.map(span => [span.utf16_start, span.utf16_end]));
 	const skip=new Map(excluded.map(span=>[span.utf16_start,span.utf16_end]));
 	const overlaps = (from: number, to: number) => excluded.some(span => span.utf16_start < to && span.utf16_end > from);
 	const parts: Part[] = [];
@@ -138,6 +140,12 @@ export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = 
 		if (reference && !overlaps(i, reference.end)) {
 			parts.push({ text: reference.text, kind: 'plugin-name', known: reference.known });
 			i = reference.end;
+			continue;
+		}
+		const placeEnd = placeAt.get(i);
+		if (placeEnd !== undefined && placeEnd > i && !overlaps(i, placeEnd)) {
+			parts.push({ text: text.slice(i, placeEnd), kind: 'saijiki', categoryKey: 'basho' });
+			i = placeEnd;
 			continue;
 		}
 		for (const entry of saijikiEntriesAt(text, i)) {
@@ -241,10 +249,10 @@ function renderDDLPart(part: Part, caretOffset: number | null): string {
  * `pluginNames` is optional on purpose: the viewers and the batch/demo
  * observers call this without one and must keep the output they had.
  */
-export function highlightDDL(text: string, caretIndex: number | null = null, calls: readonly PluginCall[] = [], excluded: Parameters<typeof annotate>[3] = []): string {
+export function highlightDDL(text: string, caretIndex: number | null = null, calls: readonly PluginCall[] = [], excluded: readonly Span[] = [], places: readonly Span[] = []): string {
 	const clampedCaret = caretIndex === null ? null : Math.max(0, Math.min(text.length, caretIndex));
 	let offset = 0;
-	const html = annotate(text, calls, true, excluded).map((part) => {
+	const html = annotate(text, calls, true, excluded, places).map((part) => {
 		const nextOffset = offset + part.text.length;
 		const localCaret = clampedCaret !== null
 			&& clampedCaret >= offset

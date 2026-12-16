@@ -14,6 +14,7 @@ import time
 from contextlib import nullcontext
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 from sqlalchemy import (
@@ -21,6 +22,7 @@ from sqlalchemy import (
     func,
     inspect,
     select,
+    tuple_,
     update,
 )
 from sqlalchemy.engine import Engine
@@ -679,16 +681,50 @@ def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[st
     return projected, answer.get("diagnostics"), answer.get("bytes", encoded).encode("utf-8")
 
 
+@lru_cache(maxsize=8)
+def _project_notation(mode: str) -> str | None:
+    from ..verified_model_catalog import core_catalog
+    record = {"draw_route": "read_and_draw", "placement": mode}
+    return core_catalog("options_of_work", record=record)["options"]["placement"]
+
+
+def saved_notation(config: dict) -> str | None:
+    description = config.get("description_ddl")
+    mode = description.get("placement") if isinstance(description, dict) else None
+    return _project_notation(mode) if isinstance(mode, str) else None
+
+
+def history_notations(session, keys: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """Read frozen notation for the visible lineage, including compact contexts."""
+    from .saved_context_bodies import bodies_for_links
+
+    if not keys:
+        return {}
+    links = PipelineHistoryLinkRow.__table__
+    query = select(links).where(tuple_(links.c.owner_id, links.c.history_id).in_(keys))
+    bodies = bodies_for_links(session, keys)
+    modes = {}
+    for link in session.execute(query).mappings():
+        key = (link["owner_id"], link["history_id"])
+        try:
+            context, _, _ = _read_saved_context({**link, "bodies": bodies[key]})
+        except VariationAuthorityAdapterError:
+            continue
+        if mode := saved_notation(context["config"]):
+            modes[key] = mode
+    return modes
+
+
 def history_link_facts(
     row: Mapping[str, Any],
-) -> tuple[dict[str, object] | None, dict[str, object], str | None]:
+) -> tuple[dict[str, object] | None, dict[str, object], str | None, str | None]:
     """The diagnostics and the optional records (read and draw's, the tokens by
     stage with the drawing response's four token columns read from them, the
     time by stage as `elapsed_stage1_ms` and `elapsed_stage2_ms`)
     frozen on one history link, each record only when it was kept, and
     the catalog mode the run resolved (`config.compiler.host.catalog_mode`,
     such as `auto_fallback_default` when an automatic choice fell back to the
-    default; I-730). The mode is not a record: it only marks `draw_options`."""
+    default; I-730). The mode and explicit position notation only mark the drawing options."""
     payload, pipeline_diagnostics, _ = _read_saved_context(row)
     records = {key: payload[key] for key in ("description_ddl", "catalog_reading", "provider_usage") if payload.get(key) is not None}
     # The drawing response's four token columns, read from the tokens by stage
@@ -709,14 +745,14 @@ def history_link_facts(
         records["plugin_offers"] = offers
     host = ((payload.get("config") or {}).get("compiler") or {}).get("host") or {}
     mode = host.get("catalog_mode")
-    return pipeline_diagnostics, records, mode if isinstance(mode, str) else None
+    return pipeline_diagnostics, records, mode if isinstance(mode, str) else None, saved_notation(payload["config"])
 
 
 def history_link_records(
     row: Mapping[str, Any],
 ) -> tuple[dict[str, object] | None, dict[str, object]]:
     """The diagnostics and the optional records of `history_link_facts`."""
-    pipeline_diagnostics, records, _ = history_link_facts(row)
+    pipeline_diagnostics, records, _, _ = history_link_facts(row)
     return pipeline_diagnostics, records
 
 

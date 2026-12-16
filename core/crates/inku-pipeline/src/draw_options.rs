@@ -9,6 +9,7 @@ pub const DRAW_OPTIONS: &[(&str, bool)] = &[
     ("sketch", true),
     ("composition", true),
     ("kotei", true),
+    ("placement", false),
     ("wild", true),
     ("catalog", false),
     ("canvas_aspect", false),
@@ -34,6 +35,7 @@ const LEGACY_DRAW_DEFAULTS: &str = include_str!("../data/legacy-draw-defaults.js
 /// The per-tab defaults of v2.15.454, the base for a user who saved any
 /// setting. Author 12-08: existing users stay as they were; a new release
 /// default applies only to new users.
+/// A20 exception (author 12-16): both bases start placement at words.
 #[must_use]
 pub fn legacy_draw_defaults() -> Value {
     static PARSED: OnceLock<Value> = OnceLock::new();
@@ -107,6 +109,12 @@ pub fn options_of_work(record: &Value) -> Value {
             .filter(|s| ["read_and_draw", "stages"].contains(s))
             .map_or(Value::Null, |s| json!(s)),
     );
+    if out["route"] == "read_and_draw" {
+        out.insert(
+            "placement".into(),
+            json!(valid_string(&record["placement"], &["words", "numbers"])),
+        );
+    }
     for (key, source) in [
         ("sketch", "sketch_requested"),
         ("composition", "composition_requested"),
@@ -296,6 +304,11 @@ pub fn normalize_draw_defaults(
                 }
             } else {
                 match key {
+                    "placement" => {
+                        if let Some(v) = valid_string(value, &["words", "numbers"]) {
+                            result[tab][key] = json!(v);
+                        }
+                    }
                     "route" => {
                         if let Some(v) = valid_string(value, &["read_and_draw", "stages"]) {
                             result[tab][key] = json!(v);
@@ -366,6 +379,13 @@ pub fn options_for_recorded(work: &Value, tab: &str, defaults: &Value) -> Option
     };
     let mut result = Map::new();
     for &(key, on_off) in DRAW_OPTIONS {
+        if key == "placement" {
+            result.insert(
+                key.into(),
+                json!(valid_string(&defaults[key], &["words", "numbers"]).unwrap_or("words")),
+            );
+            continue;
+        }
         if key == "wild" || key == "kotei" {
             let default = valid_string(&defaults[key], &["on", "off"]).unwrap_or("off");
             result.insert(key.into(), json!(default));
@@ -438,6 +458,11 @@ mod tests {
             DRAW_OPTIONS.len()
         );
         for &(key, on_off) in DRAW_OPTIONS {
+            if key == "placement" {
+                assert!(actual["options"][key].is_null());
+                assert_eq!(present["options"][key], "words");
+                continue;
+            }
             assert!(!expected[key].is_null(), "test fixture missing {key}");
             assert_eq!(actual["options"][key], expected[key], "{key}");
             assert!(missing["options"][key].is_null(), "{key}");
@@ -781,6 +806,30 @@ mod tests {
         assert_eq!(model["settings"]["stage1_model"], "chosen");
         assert_eq!(model["settings"]["stage2_model"], "chosen");
         assert!(model["settings"].get("vision_model").is_none());
+    }
+
+    #[test]
+    fn placement_is_a_tab_preference_and_only_explicit_work_facts_are_visible() {
+        for user in [Value::Null, json!({"stage1_model":"old"})] {
+            let d = normalize_draw_defaults(
+                &json!({"describe":{"placement":"numbers"}}),
+                &user,
+                &Value::Null,
+                &Value::Null,
+            );
+            assert_eq!(d["batch_text"]["placement"], "words");
+            let record = json!({"draw_route":"read_and_draw","placement":"words"});
+            assert_eq!(options_of_work(&record)["placement"], "words");
+            assert_eq!(
+                options_for_tab(&record, "describe", &d).unwrap()["placement"],
+                "numbers"
+            );
+            assert_eq!(
+                options_for_tab(&record, "describe", &json!({})).unwrap()["placement"],
+                "words"
+            );
+        }
+        assert!(options_of_work(&json!({"draw_route":"read_and_draw"}))["placement"].is_null());
     }
 
     #[test]

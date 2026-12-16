@@ -1343,7 +1343,7 @@ class HistoryListProjector:
                     item["pipeline_variation_id"] = link.variation_id
                     item["pipeline_revision"] = link.revision
                     try:
-                        stored_diagnostics, records, resolved_catalog_mode = history_link_facts(
+                        stored_diagnostics, records, resolved_catalog_mode, placement = history_link_facts(
                             {
                                 "variation_id": link.variation_id,
                                 "revision": link.revision,
@@ -1360,10 +1360,12 @@ class HistoryListProjector:
                         item.setdefault("data_warnings", []).append(
                             "pipeline_diagnostics_invalid"
                         )
-                        stored_diagnostics, records, resolved_catalog_mode = None, {}, None
+                        stored_diagnostics, records, resolved_catalog_mode, placement = None, {}, None, None
                     if stored_diagnostics is not None:
                         item["pipeline_diagnostics"] = stored_diagnostics
                     item.update(records)
+                    if row.draw_route == "read_and_draw":
+                        item["draw_options"]["placement"] = placement
                     mark_catalog_fallback(item, resolved_catalog_mode)
         if actor is not None:
             owned_ids = {row.id for row in rows if row.user_id == actor["id"]}

@@ -1,5 +1,7 @@
 /** The choices returned for a saved work. Null means it was not recorded. */
+export type PositionNotation = 'words' | 'numbers';
 export type RecordedDrawOptions = {
+	placement?: PositionNotation | null;
 	route: 'read_and_draw' | 'stages' | null;
 	sketch: 'on' | 'off' | null;
 	composition: 'on' | 'off' | null;
@@ -12,9 +14,10 @@ export type RecordedDrawOptions = {
 	models: { stage1?: string | null; stage2?: string | null; vision?: string | null } | null;
 };
 
-export const DRAW_OPTIONS = ['route', 'sketch', 'composition', 'kotei', 'wild', 'catalog', 'canvas_aspect', 'models'] as const;
+export const DRAW_OPTIONS = ['route', 'sketch', 'composition', 'kotei', 'placement', 'wild', 'catalog', 'canvas_aspect', 'models'] as const;
 export type DrawTab = 'describe' | 'image' | 'batch_text' | 'batch_image';
 export type DrawOptions = {
+	placement: PositionNotation;
 	route: 'read_and_draw' | 'stages';
 	sketch: 'on' | 'off';
 	composition: 'on' | 'off';
@@ -29,7 +32,7 @@ export type DrawOptions = {
 export type DrawDefaults = Record<DrawTab, DrawOptions>;
 
 /** The options a picture never sends: it has no route, sketch, composition or process words. */
-export const TEXT_ONLY_OPTIONS = ['route', 'sketch', 'composition', 'kotei'] as const;
+export const TEXT_ONLY_OPTIONS = ['route', 'sketch', 'composition', 'kotei', 'placement'] as const;
 
 /** A child's process words when the Web sends them itself: the parent's record,
  *  "1" (on) as on and anything else, unrecorded included, as off (P9,
@@ -43,7 +46,7 @@ export function isImageTab(tab: DrawTab): boolean {
 }
 
 export function copyDrawOptions(options: DrawOptions): DrawOptions {
-	return { ...options, catalog: { ...options.catalog }, models: { ...options.models } };
+	return { ...options, placement: options.placement ?? 'words', catalog: { ...options.catalog }, models: { ...options.models } };
 }
 
 export function copyDrawDefaults(defaults: DrawDefaults): DrawDefaults {
@@ -62,11 +65,9 @@ export type DrawOptionNames = {
 	model?: (ref: string) => string;
 };
 
-/** The input panel's "next work" conditions, top to bottom. The canvas strip
- *  of the displayed work traces them left to right (author, 2026-11-05). The
- *  process words are not among them: they are set in Settings and shown in the
- *  work's record (P9, 2026-12-06). */
-export const INPUT_PANEL_ORDER = ['canvas_aspect', 'models', 'catalog', 'route', 'sketch', 'composition', 'wild'] as const satisfies readonly (typeof DRAW_OPTIONS[number])[];
+/** The displayed work follows input panel order, with its recorded position
+ *  notation beside composition. Only Settings can change this preference. */
+export const INPUT_PANEL_ORDER = ['canvas_aspect', 'models', 'catalog', 'route', 'sketch', 'composition', 'placement', 'wild'] as const satisfies readonly (typeof DRAW_OPTIONS[number])[];
 
 /** How the strip and the record name a recorded catalog's mode: an automatic
  *  choice that fell back to the default says so, for a description and an
@@ -101,15 +102,19 @@ export function catalogFallbackRecord(options: RecordedDrawOptions | null | unde
 export function drawOptionRows<K extends typeof DRAW_OPTIONS[number] = typeof DRAW_OPTIONS[number]>(
 	options: RecordedDrawOptions | null | undefined, labels: import('../i18n/types.ts').LangPack,
 	view: { image?: boolean; names?: DrawOptionNames; order?: readonly K[] } = {}) {
-	const names = { route: labels.drawDefaultsRoute, sketch: labels.sketchLabel, composition: labels.drawDefaultsComposition, kotei: labels.drawDefaultsKotei,
+	const names = { placement: labels.drawDefaultsPlacement, route: labels.drawDefaultsRoute, sketch: labels.sketchLabel, composition: labels.drawDefaultsComposition, kotei: labels.drawDefaultsKotei,
 		wild: labels.wildButton, catalog: labels.colorCatalogButton, canvas_aspect: labels.drawDefaultsCanvas,
 		models: view.image ? labels.drawDefaultsVision : labels.drawDefaultsModel };
 	const model = (ref: string | null | undefined) => (ref ? (view.names?.model?.(ref) ?? ref) : labels.drawOptionsUnavailable);
-	const keys = ((view.order ?? DRAW_OPTIONS) as readonly K[]).filter((key) => !view.image || !(TEXT_ONLY_OPTIONS as readonly string[]).includes(key));
+	const keys = ((view.order ?? DRAW_OPTIONS) as readonly K[]).filter((key) =>
+		(!view.image || !(TEXT_ONLY_OPTIONS as readonly string[]).includes(key)) &&
+		(key !== 'placement' || (options?.route === 'read_and_draw' && (options.placement === 'words' || options.placement === 'numbers'))));
 	return keys.map((key) => {
 		const value = options?.[key];
 		let text = labels.drawOptionsUnavailable;
-		if (key === 'canvas_aspect' && typeof value === 'string') {
+		if (key === 'placement') {
+			text = value === 'words' ? labels.placementWords : labels.placementNumbers;
+		} else if (key === 'canvas_aspect' && typeof value === 'string') {
 			text = view.names?.canvas?.(value) ?? value;
 		} else if (typeof value === 'string') {
 			text = value === 'on' ? labels.drawDefaultsOn : value === 'off' ? labels.drawDefaultsOff

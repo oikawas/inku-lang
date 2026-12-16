@@ -173,6 +173,19 @@ def test_unusable_ca_file_is_reported_before_sending(tmp_path, monkeypatch, malf
         client.request("GET", "/api/info")
 
 
+@pytest.mark.parametrize("command", [["paint", "a circle"], ["batch", "--file", "-"]])
+@pytest.mark.parametrize("placement", [None, "numbers", "words"])
+def test_position_notation_keeps_explicit_choices_and_leaves_the_default_to_server(command, placement):
+    args = cli.build_parser().parse_args([
+        *command, "--route", "read_and_draw", *(["--placement", placement] if placement else []),
+    ])
+    payload = cli._paint_payload(args, "a circle")
+    if placement is None:
+        assert "placement" not in payload
+    else:
+        assert payload["placement"] == placement
+
+
 def test_paint_payload_drops_none_values():
     parser = cli.build_parser()
     args = parser.parse_args(["paint", "一滴の墨", "--save-history", "--stage1-model", "gemma"])

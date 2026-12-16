@@ -5070,7 +5070,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     )
     parser.add_argument(
         "--placement", choices=["numbers", "words"],
-        help="with --route read_and_draw: write positions as numbers (default) or words with coordinates",
+        help="with --route read_and_draw: write positions as words with coordinates (default) or numbers alone",
     )
     parser.add_argument(
         "--kotei",

@@ -1008,6 +1008,11 @@ export interface LangPack {
 	drawDefaultsRead: string;
 	drawDefaultsStages: string;
 	drawDefaultsComposition: string;
+	drawDefaultsPlacement: string;
+	placementWords: string;
+	placementNumbers: string;
+	drawDefaultsPlacementHint: string;
+	provenanceHintPlacement: string;
 	drawDefaultsKotei: string;
 	drawDefaultsOff: string;
 	drawOptionsUnavailable: string;

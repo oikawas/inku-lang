@@ -96,6 +96,7 @@ export type PipelineOptions = {
 	route?: DrawRoute;
 	/** The composition and laws inside read and draw; left out, a fork takes its parent's. */
 	composition?: CompositionMode;
+	placement?: 'words' | 'numbers';
 	/** The process words inside read and draw (P9, 2026-12-06): only a new
 	 *  work without a parent sends them; left out, a fork takes its parent's. */
 	kotei?: 'on' | 'off';

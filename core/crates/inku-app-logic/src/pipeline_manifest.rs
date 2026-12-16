@@ -66,6 +66,8 @@ struct Request {
     #[serde(default)]
     kotei: bool,
     #[serde(default)]
+    placement: Option<inku_pipeline::machine::PlacementMode>,
+    #[serde(default)]
     parent: Option<Parent>,
     #[serde(default)]
     overrides: Option<Map<String, Value>>,
@@ -270,7 +272,13 @@ fn manifest(request: Request) -> Result<Value, Refused> {
         config["image"] = json!({"review":true});
     }
     if request.kind == "description" && request.route == "read_and_draw" {
-        config["description_ddl"] = json!({"review":request.reads_images,"colors":true});
+        // The host chooses the current tab even for a child. A parent config
+        // also accompanies fresh Server runs and is not a source of defaults.
+        let placement = request
+            .placement
+            .unwrap_or(inku_pipeline::machine::PlacementMode::Words);
+        config["description_ddl"] =
+            json!({"review":request.reads_images,"colors":true,"placement":placement});
         if request.kotei {
             config["description_ddl"]["kotei"] = json!(true);
         }

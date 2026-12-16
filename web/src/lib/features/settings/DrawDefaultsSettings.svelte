@@ -90,6 +90,14 @@
 			<label data-draw-option="route"><span>{t().drawDefaultsRoute}</span><select bind:value={draft[tab].route}><option value="read_and_draw">{t().drawDefaultsRead}</option><option value="stages">{t().drawDefaultsStages}</option></select></label>
 			<label data-draw-option="sketch"><span>{t().sketchLabel}</span><select bind:value={draft[tab].sketch}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
 			<label data-draw-option="composition"><span>{t().drawDefaultsComposition}</span><select bind:value={draft[tab].composition}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
+			<label data-draw-option="placement">
+				<span>{t().drawDefaultsPlacement}</span>
+				<select bind:value={draft[tab].placement} aria-describedby={`placement-hint-${tab}`}>
+					<option value="words">{t().placementWords}</option>
+					<option value="numbers">{t().placementNumbers}</option>
+				</select>
+			</label>
+			<div class="db-test-result" id={`placement-hint-${tab}`}>{t().drawDefaultsPlacementHint}</div>
 			<label data-draw-option="kotei"><span>{t().drawDefaultsKotei}</span><select bind:value={draft[tab].kotei}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
 			<label data-draw-option="wild"><span>{t().wildButton}</span><select bind:value={draft[tab].wild}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
 			{/if}

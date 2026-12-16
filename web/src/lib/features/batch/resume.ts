@@ -134,6 +134,7 @@ export function linesToResume(
 
 /** What a work records about the conditions it was drawn under. */
 export type BatchRunConditions = {
+	placement?: 'words' | 'numbers' | null;
 	stage1Model: string | null;
 	stage2Model: string | null;
 	catalogId: string | null;
@@ -179,5 +180,6 @@ export function conditionsOfWork(work: BatchWork): BatchRunConditions {
 		canvasAspectId: options?.canvas_aspect ?? null,
 		route: options?.route ?? null,
 		composition: options?.composition ?? null,
+		placement: options?.placement ?? null,
 	};
 }

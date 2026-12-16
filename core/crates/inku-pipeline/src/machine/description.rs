@@ -529,7 +529,7 @@ impl PipelineSnapshot {
         if self
             .config
             .description_ddl
-            .is_some_and(|d| d.placement == super::PlacementMode::Words)
+            .is_some_and(|d| d.placement == Some(super::PlacementMode::Words))
         {
             prompt.system.push_str(match language.as_str(){
                 "ja"=>"\n# 位置の句（こちらを優先）\n位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。言葉は改行なしの1〜200字。空の括弧を返さない。カードの物にも位置の言葉と数を書く。傾きは記述から時計回りの度を読み、回転30度のように数で書く。丸い点は回さず、線・自由線は始点と終点を書く。寸法は数字で書く。直す行も同じ決まりに従い、変えない句を保つ。",
@@ -3858,7 +3858,7 @@ mod tests {
     #[test]
     fn placement_orientation_survives_law_and_review() {
         let mut c = read_config(true);
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let state = composed_with(c);
         let state = answer_text(&state, &composition(golden()).to_string()).snapshot;
         let line = "「左上」（横0.4、縦0.4）に、一辺0.1の回転30度の紫の四角を1個置く。";
@@ -3881,7 +3881,7 @@ mod tests {
     #[test]
     fn placement_rounds_keep_the_last_writer() {
         let mut c = read_config(true);
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let state = composed_with(c);
         let state = answer_text(&state, &composition(golden()).to_string()).snapshot;
         assert!(
@@ -3922,7 +3922,7 @@ mod tests {
     #[test]
     fn placement_review_only_takes_credit_for_changed_numbers() {
         let mut c = read_config(true);
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let state = start_with(c, authoring(SketchRequest::Off, false)).snapshot;
         let line = "「左上」（横0.4、縦0.4）に、直径0.3の紫の塗りの円を1個置く。";
         let w = write(&state, line).snapshot;
@@ -3942,7 +3942,7 @@ mod tests {
     #[test]
     fn placement_path_over_budget_keeps_the_line() {
         let mut c = read_config(false);
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let state = start_with(c, authoring(SketchRequest::Off, false)).snapshot;
         let long = format!(
             "「池」（横0.3、縦0.3{}まで）に、白い点を8つ並べる。",
@@ -3956,7 +3956,7 @@ mod tests {
     #[test]
     fn placement_card_and_empty_retry() {
         let mut c = read_config(false);
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let state = composed_with(c.clone());
         let laws = json!({"B1":{"targets":[{"thing":1,"at":"point_ul"}]},"C1":{"targets":[{"thing":2,"count":20}],"spot":"golden_lr","extent":"0.15"}});
         let state = answer_text(&state, &composition(laws).to_string()).snapshot;
@@ -4017,7 +4017,7 @@ mod tests {
     #[test]
     fn placement_line_edits_write_a_complete_record() {
         let mut c = read_config(false);
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let state = start_with(c, authoring(SketchRequest::Off, false)).snapshot;
         let state = write(&state, &format!("{GOOD}\n{UNREAD}")).snapshot;
         let line = "「月の下」（横0.5、縦0.7）に、直径0.2の赤の塗りの円を1個置く。";
@@ -4033,7 +4033,7 @@ mod tests {
     #[test]
     fn placement_color_change_preserves_phrase_and_law() {
         let mut c = colored_config();
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let s = composed_with(c);
         let s = answer_text(&s, &composition(golden()).to_string()).snapshot;
         let woman = WOMAN.replace("画面の横0.4、縦0.4の位置", "「左上」（横0.4、縦0.4）");
@@ -4057,7 +4057,7 @@ mod tests {
     #[test]
     fn placement_one_to_many_keeps_the_other_thing() {
         let mut c = read_config(false);
-        c.description_ddl.as_mut().unwrap().placement = super::super::PlacementMode::Words;
+        c.description_ddl.as_mut().unwrap().placement = Some(super::super::PlacementMode::Words);
         let s = composed_with(c);
         let laws = json!({"B1":{"targets":[{"thing":1,"at":"point_ul"}]},"C4":{"thing":2,"repeats":3,"sequence":["echo"],"path":"row"}});
         let s = answer_text(&s, &composition(laws).to_string()).snapshot;

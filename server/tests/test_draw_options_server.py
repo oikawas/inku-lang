@@ -101,7 +101,7 @@ def test_opening_a_work_adopts_by_the_core_rule_with_the_users_defaults(user):
     assert answer.status_code == 200
     # The process words are never taken from a work (P9): the tab's default.
     assert answer.json()["options"] == {
-        "route": "stages", "sketch": "off", "composition": "on", "kotei": defaults["describe"]["kotei"], "wild": "off",
+        "route": "stages", "sketch": "off", "composition": "on", "kotei": defaults["describe"]["kotei"], "placement": "words", "wild": "off",
         "catalog": {"id": "ink", "mode": "auto"},
         "canvas_aspect": defaults["describe"]["canvas_aspect"], "models": defaults["describe"]["models"]}
     refused = client.post("/api/auth/me/draw-options/for-tab", headers=headers,
@@ -119,7 +119,7 @@ def test_history_options_raw_flags_list_and_one_work(user):
     old = db.add_item({**base, "id": "old"})
     image = db.add_item({**base, "id": "image", "image_ddl": {}, "stage1_model": "openai:vision",
                          "render_wild": True})
-    assert new["draw_options"] == {"route": "read_and_draw", "sketch": "on", "composition": "on", "kotei": "on", "wild": "off",
+    assert new["draw_options"] == {"route": "read_and_draw", "sketch": "on", "composition": "on", "kotei": "on", "placement": None, "wild": "off",
                                    "catalog": {"id": "default", "mode": "fixed"}, "canvas_aspect": "a4",
                                    "models": {"stage1": "openai:one", "stage2": "openai:one"}}
     assert all(value is None for value in old["draw_options"].values())
@@ -163,3 +163,24 @@ def test_v6_upgrade_keeps_old_rows_null_and_snapshot(tmp_path):
     assert migrations.ensure_current_schema(engine=engine, database_path=path, create_schema=no_op,
                                             seed_fresh=no_op).mode == "current"
     engine.dispose()
+
+
+def test_placement_is_independent_per_tab_and_survives_an_old_patch(user):
+    _id, headers = user
+    client = TestClient(app)
+
+    def defaults():
+        return client.get("/api/auth/me", headers=headers).json()["model_settings"]["draw_defaults"]
+
+    assert defaults()["describe"]["placement"] == "words"
+    for patch in ({"placement": "numbers"}, {"wild": "on"}):
+        assert client.patch("/api/auth/me/settings", headers=headers, json={
+            "model_settings": {"draw_defaults": {"describe": patch}}
+        }).status_code == 200
+    assert defaults()["describe"]["placement"] == "numbers"
+    assert defaults()["batch_text"]["placement"] == "words"
+    for mode in ("words", None):
+        response = client.post("/api/auth/me/draw-options/for-tab", headers=headers, json={
+            "tab": "describe", "options": {"route": "read_and_draw", "placement": mode}
+        })
+        assert response.json()["options"]["placement"] == "numbers"

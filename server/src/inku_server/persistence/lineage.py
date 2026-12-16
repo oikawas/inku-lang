@@ -14,6 +14,20 @@ from .ancestry import max_generations_by_root
 from .schema import HistoryRow, LineageEdgeRow, LineageNodeRow
 
 
+def _attach_position_notation(session, nodes, histories) -> None:
+    """Only hydrate the readable description links, in one batch for the graph."""
+    from .variation_authority import history_notations
+
+    items = {}
+    for node in nodes:
+        history = node.get("history")
+        if history and (history.get("draw_options") or {}).get("route") == "read_and_draw":
+            row = histories[history["id"]]
+            items[row.user_id, row.id] = history["draw_options"]
+    for key, mode in history_notations(session, list(items)).items():
+        items[key]["placement"] = mode
+
+
 def _lineage_window(focus: str, edges: list[dict], descendant_depth: int, node_limit: int, path_only: bool = False) -> dict:
     from ..saved_work import shipping_rule
     return shipping_rule({"action": "lineage_window", "focus": focus, "edges": edges,
@@ -342,6 +356,7 @@ class LineageStore:
                 )
                 for node in nodes
             ]
+            _attach_position_notation(session, node_payloads, history_by_id)
             return {
                 "focus_node_id": focus.id,
                 "truncated": window["truncated"],
@@ -404,6 +419,7 @@ class LineageStore:
                 )
                 for node in nodes
             ]
+            _attach_position_notation(session, payload_nodes, histories)
             return {
                 "target_node_id": target.id,
                 "truncated": window["truncated"],

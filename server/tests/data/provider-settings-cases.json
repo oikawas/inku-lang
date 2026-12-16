@@ -5674,6 +5674,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "chatgpt:gpt-6.2-sol"
             },
@@ -5689,6 +5690,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "chatgpt:gpt-6.2-sol",
               "stage2": "chatgpt:gpt-6.2-sol"
@@ -5705,6 +5707,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "chatgpt:gpt-6.2-sol",
               "stage2": "chatgpt:gpt-6.2-sol"
@@ -5721,6 +5724,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "chatgpt:gpt-6.2-sol"
             },
@@ -5762,6 +5766,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "chatgpt:gpt-6.2-sol"
             },
@@ -5777,6 +5782,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "chatgpt:gpt-6.2-sol",
               "stage2": "chatgpt:gpt-6.2-sol"
@@ -5793,6 +5799,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "chatgpt:gpt-6.2-sol",
               "stage2": "chatgpt:gpt-6.2-sol"
@@ -5809,6 +5816,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "chatgpt:gpt-6.2-sol"
             },
@@ -5855,6 +5863,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -5870,6 +5879,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "ollama:x",
               "stage2": "ollama:x"
@@ -5886,6 +5896,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "ollama:x",
               "stage2": "ollama:x"
@@ -5902,6 +5913,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -5954,6 +5966,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -5969,6 +5982,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -5985,6 +5999,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -6001,6 +6016,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -6056,6 +6072,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -6071,6 +6088,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -6087,6 +6105,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -6103,6 +6122,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -6148,6 +6168,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -6163,6 +6184,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -6179,6 +6201,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -6195,6 +6218,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -6238,6 +6262,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },
@@ -6253,6 +6278,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -6269,6 +6295,7 @@
             },
             "composition": "on",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "stage1": "nvidia:google/gemma-4-31b-it",
               "stage2": "nvidia:google/gemma-4-31b-it"
@@ -6285,6 +6312,7 @@
             },
             "composition": "off",
             "kotei": "off",
+            "placement": "words",
             "models": {
               "vision": "nvidia:meta/llama-3.2-90b-vision-instruct"
             },

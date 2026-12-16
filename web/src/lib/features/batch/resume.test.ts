@@ -114,7 +114,7 @@ test('T-62  works from another run do not count as drawn', () => {
 test('T-63  the conditions are read off the work that was drawn last', () => {
 	assert.deepEqual(
 		conditionsOfWork({
-			draw_options: {route: 'read_and_draw', sketch: 'on', composition: 'on', wild: 'on',
+			draw_options: {route: 'read_and_draw', sketch: 'on', composition: 'on', wild: 'on', placement: 'words',
 				catalog: {id: 'sumi', mode: 'fixed'}, canvas_aspect: 'tate',
 				models: {stage1: 'nvidia:gemma-4', stage2: 'nvidia:gemma-4'}},
 		}),
@@ -127,7 +127,7 @@ test('T-63  the conditions are read off the work that was drawn last', () => {
 			wild: true,
 			canvasAspectId: 'tate',
 			route: 'read_and_draw',
-			composition: 'on',
+			composition: 'on', placement: 'words',
 		},
 	);
 });
@@ -145,7 +145,7 @@ test('T-63  a condition the work never recorded is not invented', () => {
 		wild: null,
 		canvasAspectId: null,
 		route: null,
-		composition: null,
+		composition: null, placement: null,
 	});
 	assert.equal(conditionsOfWork({ render_wild: false }).wild, null);
 });
@@ -171,11 +171,11 @@ test('batch resume restores recorded choices and leaves unrecorded choices as se
 		`${javascript}; return applyBatchRunConditions;`)({ batchTextOptions: choices }, async () => {}, resumedComposition, resumedWild, sketchModeOf, (id: string) => id);
 	await apply({ stage1Model: null, stage2Model: null, catalogId: null, catalogMode: null,
 		sketchGrain: null, wild: null, canvasAspectId: null, route: null, composition: null });
-	assert.deepEqual(choices, { route: 'stages', sketch: 'off', composition: 'on', wild: 'on',
+	assert.deepEqual(choices, { placement: 'numbers', route: 'stages', sketch: 'off', composition: 'on', wild: 'on',
 		catalog: { id: 'sumi', mode: 'auto' }, canvas_aspect: 'tate', models: { stage1: 'one', stage2: 'two' } });
 	await apply({ stage1Model: 'new-one', stage2Model: 'new-two', catalogId: 'other', catalogMode: 'fixed',
-		sketchGrain: 'on', wild: false, canvasAspectId: 'yoko', route: 'read_and_draw', composition: 'off' });
-	assert.deepEqual(choices, { route: 'read_and_draw', sketch: 'on', composition: 'off', wild: 'off',
+		sketchGrain: 'on', wild: false, canvasAspectId: 'yoko', placement: 'words', route: 'read_and_draw', composition: 'off' });
+	assert.deepEqual(choices, { placement: 'words', route: 'read_and_draw', sketch: 'on', composition: 'off', wild: 'off',
 		catalog: { id: 'other', mode: 'fixed' }, canvas_aspect: 'yoko', models: { stage1: 'new-one', stage2: 'new-two' } });
 });
 

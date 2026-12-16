@@ -7,6 +7,7 @@
       "sketch": "on",
       "composition": "on",
       "kotei": "off",
+      "placement": "words",
       "wild": "off",
       "catalog": {
         "id": "default",
@@ -23,6 +24,7 @@
       "sketch": "off",
       "composition": "off",
       "kotei": "off",
+      "placement": "words",
       "wild": "off",
       "catalog": {
         "id": "default",
@@ -38,6 +40,7 @@
       "sketch": "on",
       "composition": "on",
       "kotei": "off",
+      "placement": "words",
       "wild": "off",
       "catalog": {
         "id": "default",
@@ -54,6 +57,7 @@
       "sketch": "off",
       "composition": "off",
       "kotei": "off",
+      "placement": "words",
       "wild": "off",
       "catalog": {
         "id": "default",

@@ -651,3 +651,23 @@ test('a work opened from the history shows its own numbers, not those of the dra
 		work.tokensInStage1, work.tokensOutStage1, work.tokensInStage2, work.tokensOutStage2],
 	[null, null, 500, null, null, null, null]);
 });
+
+test('a saved notation change survives a late work opening, applies to a child and stays out of stages', async () => {
+	const requests: Array<{ options: { placement?: string } }> = [];
+	const work = imageWork(async (_path, init) => {
+		requests.push(JSON.parse(String(init?.body)));
+		return Response.json({ detail: 'captured' }, { status: 400 });
+	});
+	work.inputMode = 'single';
+	work.setDrawDefaults('owner', work.drawDefaults);
+	const opening = work.beginWorkOptions('describe');
+	const saved = { ...work.drawDefaults, describe: { ...work.drawDefaults.describe, placement: 'numbers' as const } };
+	work.setDrawDefaults('owner', saved);
+	work.adoptWorkOptions(opening, 'describe', { ...saved.describe, placement: 'words' });
+	assert.equal(work.drawOptions.placement, 'numbers');
+	assert.equal(work.batchTextOptions.placement, 'words');
+	await assert.rejects(work.authorDescription('child', { route: 'read_and_draw', lineageParentNodeId: 'parent' }));
+	assert.equal(requests.at(-1)?.options.placement, 'numbers');
+	await assert.rejects(work.authorDescription('plan', { route: 'stages' }));
+	assert.equal('placement' in requests.at(-1)!.options, false);
+});

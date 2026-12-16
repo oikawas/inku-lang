@@ -19,6 +19,8 @@ While it paints, the progress shows. When it is done, the work appears in the {{
 
 ### Adjust placement
 
+For {{ui:web:drawDefaultsRead}}, choose {{ui:web:drawDefaultsPlacement}} only in {{ui:web:drawDefaultsTitle}}. Choose {{ui:web:placementWords}} (default) or {{ui:web:placementNumbers}} separately for descriptions and description batches. A child drawn from the input panel uses the current tab’s setting.
+
 Click underlined words to open their numbers. Drawing places only phrases marked {{ui:web:placementWordsTag}} or {{ui:web:placementEmpty}}. Turn on {{ui:web:placementShow}} and drag a cross, frame or line. Dashed marks show recorded positions and solid marks show current positions. For a numeric rotation on one object with a definite center, drag the handle at the tip of the short line from the center to change the angle.
 
 If a saved range has a record, editing just its words makes the drawing model update its bounds without approval, even without quotes. If other passages need completion, you approve them first. This takes two requests. Edited bounds and ranges without a record keep their numbers.

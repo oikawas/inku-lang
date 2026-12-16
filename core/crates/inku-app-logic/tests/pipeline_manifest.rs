@@ -106,7 +106,7 @@ fn a_request_without_kotei_keeps_the_description_config_as_it_was() {
         .unwrap();
     assert_eq!(
         result["config"]["description_ddl"],
-        json!({"review": true, "colors": true})
+        json!({"review": true, "placement":"words", "colors": true})
     );
     // `kotei: false` is the same as leaving it out.
     let mut request = request;
@@ -116,7 +116,7 @@ fn a_request_without_kotei_keeps_the_description_config_as_it_was() {
         .unwrap();
     assert_eq!(
         result["config"]["description_ddl"],
-        json!({"review": true, "colors": true})
+        json!({"review": true, "placement":"words", "colors": true})
     );
 }
 
@@ -129,7 +129,7 @@ fn kotei_on_adds_one_key_to_the_description_config_and_it_reads_back() {
         .unwrap();
     assert_eq!(
         result["config"]["description_ddl"],
-        json!({"review": true, "colors": true, "kotei": true})
+        json!({"review": true, "placement":"words", "colors": true, "kotei": true})
     );
     let config: PipelineConfig = serde_json::from_value(result["config"].clone()).unwrap();
     assert!(config.description_ddl.unwrap().kotei);
@@ -139,4 +139,21 @@ fn kotei_on_adds_one_key_to_the_description_config_and_it_reads_back() {
         .unwrap()
         .unwrap();
     assert!(result["config"].get("description_ddl").is_none());
+}
+
+#[test]
+fn child_uses_run_not_parent_and_snapshot_preserves_explicit_numbers() {
+    let mut request = description_auto_request();
+    let first = shipping_defaults::answer("pipeline_manifest", &request)
+        .unwrap()
+        .unwrap();
+    request.insert("parent".into(), json!({"config":first["config"]}));
+    for mode in ["numbers", "words"] {
+        request.insert("placement".into(), json!(mode));
+        let answer = shipping_defaults::answer("pipeline_manifest", &request)
+            .unwrap()
+            .unwrap();
+        let config: PipelineConfig = serde_json::from_value(answer["config"].clone()).unwrap();
+        assert_eq!(json!(config)["description_ddl"]["placement"], mode);
+    }
 }

@@ -79,10 +79,17 @@ def test_a_paint_request_without_kotei_makes_the_same_run_options():
 
 def test_kotei_on_reaches_the_manifest_only_for_read_and_draw(monkeypatch):
     without = _description_config(monkeypatch, {"route": "read_and_draw"})
-    assert without["description_ddl"] == {"review": without["description_ddl"]["review"], "colors": True}
+    assert without["description_ddl"] == {"review": without["description_ddl"]["review"], "colors": True, "placement": "words"}
     off = _description_config(monkeypatch, {"route": "read_and_draw", "kotei": "off"})
     assert off["description_ddl"] == without["description_ddl"]
     on = _description_config(monkeypatch, {"route": "read_and_draw", "kotei": "on"})
     assert on["description_ddl"] == {**without["description_ddl"], "kotei": True}
     stages = _description_config(monkeypatch, {"route": "stages", "kotei": "on"})
     assert "description_ddl" not in stages
+
+
+@pytest.mark.parametrize("mode", [None, "words", "numbers"])
+def test_position_notation_is_a_run_choice(monkeypatch, mode):
+    config = _description_config(monkeypatch, {"route": "read_and_draw", "placement": mode})
+    assert config["description_ddl"]["placement"] == (mode or "words")
+    assert "description_ddl" not in _description_config(monkeypatch, {"route": "stages"})

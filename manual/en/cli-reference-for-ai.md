@@ -2,7 +2,7 @@
 
 ## Writing positions in words
 
-`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. The default is `numbers`. Drawing after editing the quoted words asks for that position or orientation again.
+`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. Omitting `--placement` selects `words` independently of your settings. Use `--placement numbers` for coordinates alone. Drawing after editing the quoted words asks for that position or orientation again.
 
 `inku-cli reposition WORK_ID --index 0 --index 2` hides the coordinates of the first and third phrases and saves the new placement as a child. Indices start at zero. Omit `--index` to select all eligible phrases. Use `--model` to choose the placer. A failed request or a wholly rejected answer creates no child.
 

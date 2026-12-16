@@ -298,8 +298,9 @@ pub struct ImageConfig {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DescriptionDdlConfig {
-    #[serde(default, skip_serializing_if = "PlacementMode::numeric")]
-    pub placement: PlacementMode,
+    // Absence runs like numbers but carries no historical position notation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<PlacementMode>,
     /// Show the written DDL's drawing to the model and ask once more. A host
     /// sets it when the model that writes reads images.
     pub review: bool,
@@ -320,11 +321,6 @@ pub enum PlacementMode {
     #[default]
     Numbers,
     Words,
-}
-impl PlacementMode {
-    fn numeric(&self) -> bool {
-        *self == Self::Numbers
-    }
 }
 
 /// The image a work is written from: the image the host sends, by

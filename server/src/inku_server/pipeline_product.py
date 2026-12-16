@@ -550,6 +550,10 @@ class ProductPipelineEffects:
             raise CandidateHostError(code) from None
         # The core receives the already selected host values and the complete
         # inherited policy. Server retains model, plugin and random selection.
+        if options.get("placement") == "words" and (
+            kind != "description" or selected.get("route") != "read_and_draw"
+        ):
+            raise CandidateHostError("invalid_authoring_options")
         core_parent = deepcopy(config)
         if options.get("developer_colors_stage") is True:
             core_parent["colors"] = {}
@@ -569,6 +573,7 @@ class ProductPipelineEffects:
             "macro_summaries": core_parent.get("macro_summaries", []),
             "route": selected.get("route") or "stages",
             "reads_images": reads_images_for_config,
+            "placement": options.get("placement"),
             "kotei": selected.get("kotei") == "on" and (selected.get("route") or "stages") == "read_and_draw",
             "parent": {"config": core_parent, "catalog_id": parent_catalog_id, "color_map": parent_color_map},
         })
@@ -587,10 +592,6 @@ class ProductPipelineEffects:
                 render["options"], render_seed=str(seed), wild=selected.get("wild") is True,
                 resolved_color_map=answer["color_maps"][answer["catalog_id"]],
             )
-        if options.get("placement") == "words":
-            if kind != "description" or selected.get("route") != "read_and_draw":
-                raise CandidateHostError("invalid_authoring_options")
-            config["description_ddl"]["placement"] = "words"
         color_maps = answer["color_maps"]
         selected["catalog_id"] = answer["catalog_id"]
         _apply_developer_options(config, options, developer_mode=_env_flag("INKU_DEVELOPER_MODE"))
@@ -869,6 +870,7 @@ class ProductPipelineEffects:
         # A new work's catalog is marked as the listing marks it (I-730): the
         # run's resolved mode is in the snapshot this work was saved from.
         from .persistence.history import mark_catalog_fallback
+        item["draw_options"]["placement"] = facts["draw_options"]["placement"]
         mark_catalog_fallback(item, snapshot["config"]["compiler"]["host"].get("catalog_mode"))
         result.update({"history_id": item["id"], "history_at": item["at"], "draw_options": item["draw_options"],
                        **{key: item.get(key) for key in ("lineage_node_id", "lineage_parent_node_id", "derivation_kind", "description_hash")}})

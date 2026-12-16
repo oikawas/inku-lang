@@ -203,6 +203,7 @@ def test_real_core_catalog_reading_is_saved_and_not_inherited(host, method):
     assert response.status_code == 200, response.text
     item = next(item for item in response.json()["items"] if item["id"] == done["result"]["history_id"])
     assert item["catalog_reading"] == record
+    assert item["draw_options"]["placement"] == done["result"]["draw_options"]["placement"] == "words"
     assert item["draw_options"]["catalog"] == {"id": record["catalog_id"], "mode": "auto"}
     child = client.post(f"/api/pipeline/variations/{view['variation_id']}/fork-description", headers={"x-owner": "owner"},
         json={"expected_revision": done["authority"]["revision"], "description": POEM,
@@ -234,7 +235,7 @@ def test_an_automatic_choice_that_fell_back_is_marked_in_the_listing_and_the_sav
         return perform
 
     service.provider_with_context = provider
-    started = _start(client, model="openai:fixture-text", catalog_mode="auto", render_seed=71)
+    started = _start(client, placement="numbers", model="openai:fixture-text", catalog_mode="auto", render_seed=71)
     view = _wait(service, started["execution_id"])
     assert view["phase"]["tag"] == "score_ready", view
     done = service.command("owner", view["execution_id"], {"tag": "perform"})
@@ -249,6 +250,11 @@ def test_an_automatic_choice_that_fell_back_is_marked_in_the_listing_and_the_sav
     from inku_server import db
     (one,) = db.get_items("owner", [item["id"]])
     assert one["draw_options"]["catalog"] == marked
+    for graph in (db.get_lineage("owner", item["lineage_node_id"], include_svg=False),
+                  db.get_lineage_branch("owner", item["lineage_node_id"])):
+        node = next(node for node in graph["nodes"] if node["id"] == item["lineage_node_id"])
+        assert node["history"]["draw_options"]["placement"] == "numbers"
+    assert one["draw_options"]["placement"] == item["draw_options"]["placement"] == done["result"]["draw_options"]["placement"] == "numbers"
 
 
 def test_a_description_is_read_written_seen_and_saved_with_its_reading(host):
@@ -307,7 +313,7 @@ def test_a_model_that_reads_no_image_commits_the_written_ddl_unseen(host):
     assert view["phase"]["tag"] == "score_ready", view
     assert [entry["tag"] for entry in sent] == ["read_description", "write_description_ddl"]
     # The colors come only after a composition, so this run asks for none.
-    assert service.execution("owner", view["execution_id"]).config["description_ddl"] == {"review": False, "colors": True}
+    assert service.execution("owner", view["execution_id"]).config["description_ddl"] == {"review": False, "colors": True, "placement": "words"}
 
 
 def test_a_child_takes_its_parents_route_and_the_stages_send_what_they_sent(host):
@@ -798,3 +804,20 @@ def test_author_placement_refit_uses_saved_answer_without_sending(host, composed
     saved = service.command("owner", run["execution_id"], {"tag": "perform"})["result"]
     assert service.store.read_linked_history("owner", saved["history_id"]).placement_record["placements"][0]["by"] == "author"
     assert not sent
+
+
+@pytest.mark.parametrize("language, heading", [("ja", "位置の句（こちらを優先）"), ("en", "Position phrases (override")])
+@pytest.mark.parametrize("mode", [None, "words", "numbers"])
+def test_position_notation_changes_writing_and_review_only(host, language, heading, mode, monkeypatch):
+    if language == "en":
+        for stage in ("write_description_ddl", "review_description_ddl"):
+            monkeypatch.setitem(ANSWERS[stage][1], "ddl", "place one red circle at horizontal 0.5, vertical 0.5.")
+    client, service, _, sent = host
+    options = {} if mode is None else {"placement": mode}
+    started = _start(client, sketch="on", instruction_lang=language, **options)
+    view = _wait(service, started["execution_id"])
+    assert [entry["tag"] for entry in sent] == ["read_description", "write_description_ddl", "review_description_ddl"]
+    prompts = service.system_prompts("owner", view["variation_id"])
+    assert heading not in prompts["reading"]["system"]
+    for stage in ("description_ddl", "description_review"):
+        assert (heading in prompts[stage]["system"]) == (mode != "numbers")

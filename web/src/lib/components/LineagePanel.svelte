@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { drawOptionRows } from '$lib/features/draw-options';
 	import { aiMoveOf, chunkMoveText, sharePercent, type AiMoveRecord } from '$lib/features/history/ai-move';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
@@ -963,6 +964,9 @@ $effect(() => {
 						</button>
 					{/if}
 				</dd>
+				{#each drawOptionRows(detailsNode.history.draw_options, t(), { order: ['placement'] }) as option (option.key)}
+					<dt>{option.label}</dt><dd data-draw-option={option.key}>{option.text}</dd>
+				{/each}
 				<dt>Render engine version</dt><dd>{detailsNode.history.render_engine_version || '—'}</dd>
 				<dt>{t().provenanceLabelTransformLayer}</dt><dd>{detailsNode.history.ddl_engine_version || '—'}</dd>
 				<dt>Build</dt><dd>{buildWithPlatform(detailsNode.history.render_platform, detailsNode.history.render_build_number) || '—'}</dd>

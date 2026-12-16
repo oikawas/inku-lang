@@ -558,6 +558,9 @@
 						<!-- The process words (P9, 2026-12-06): set only in Settings, so the
 						     work's record is the one place they are seen. A picture has none. -->
 						{#if !detailImageRecord}
+							{#if optionRows.some((row) => row.key === 'placement')}
+								{@render term(t().drawDefaultsPlacement, t().provenanceHintPlacement)}<dd data-draw-option="placement">{optionText('placement')}</dd>
+							{/if}
 							{@render term(t().drawDefaultsKotei, t().provenanceHintKotei)}<dd data-draw-option="kotei">{optionText('kotei')}</dd>
 						{/if}
 					</dl>

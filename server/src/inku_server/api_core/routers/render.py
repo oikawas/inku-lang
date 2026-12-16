@@ -339,7 +339,7 @@ class PaintRequest(BaseModel):
         ),
     )
     placement: Literal["numbers", "words"] | None = Field(
-        default=None, description="With read_and_draw, write positions as numbers (default) or words with coordinates."
+        default=None, description="With read_and_draw, write positions as words with coordinates (default) or numbers alone."
     )
     kotei: Literal["off", "on"] | None = Field(
         default=None,

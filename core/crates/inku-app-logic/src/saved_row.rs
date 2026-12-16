@@ -303,6 +303,7 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
         );
     }
     let mut options_record = Value::Object(out.clone());
+    options_record["placement"] = snapshot["config"]["description_ddl"]["placement"].clone();
     options_record["render_wild"] = json!(if performance["wild"] == true {
         "1"
     } else {

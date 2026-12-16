@@ -95,7 +95,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	let uploadedImage = $state<UploadedPipelineImage | null>(null);
 	let imageFileName = $state('');
 	let imageUploading = $state(false);
-	const initialOptions = (image: boolean): DrawOptions => ({ route: 'read_and_draw', sketch: 'on', composition: 'off', kotei: 'off', wild: 'off',
+	const initialOptions = (image: boolean): DrawOptions => ({ route: 'read_and_draw', sketch: 'on', composition: 'off', placement: 'words', kotei: 'off', wild: 'off',
 		catalog: { id: 'default', mode: 'fixed' }, canvas_aspect: image ? 'image' : 'square', models: {} });
 	let drawDefaults = $state<DrawDefaults>({ describe: initialOptions(false), image: initialOptions(true), batch_text: initialOptions(false), batch_image: initialOptions(true) });
 	let drawChoices = $state<DrawDefaults>({ describe: initialOptions(false), image: initialOptions(true), batch_text: initialOptions(false), batch_image: initialOptions(true) });
@@ -122,6 +122,10 @@ export function createWorkState(deps: WorkStateDeps) {
 		if (defaultsOwner !== owner) {
 			drawChoices = copyDrawDefaults(defaults);
 			defaultsOwner = owner;
+		} else {
+			for (const tab of Object.keys(drawDefaults) as DrawTab[]) {
+				drawChoices[tab].placement = drawDefaults[tab].placement;
+			}
 		}
 	}
 	// Opening a work takes its recorded choices through the shared core's rule
@@ -131,7 +135,11 @@ export function createWorkState(deps: WorkStateDeps) {
 	function beginWorkOptions(tab: DrawTab): number { adoptTab = tab; return ++adoptSequence; }
 	function invalidateWorkOptions(): void { if (activeDrawTab() === adoptTab) adoptSequence += 1; }
 	function adoptWorkOptions(sequence: number, tab: DrawTab, options: DrawOptions): void {
-		if (sequence === adoptSequence) drawChoices[tab] = copyDrawOptions(options);
+		if (sequence === adoptSequence) {
+			drawChoices[tab] = copyDrawOptions(options);
+			// A settings save may have completed while the work was opening.
+			drawChoices[tab].placement = drawDefaults[tab].placement;
+		}
 	}
 	let imageUploadOrdinal = 0;
 	let imageFile: File | null = null;
@@ -310,7 +318,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	let pipelineView = $state<PipelineView | null>(null);
 	let pipelineBusy = $state(false);
 
-	function pipelineOptions(options: PaintOptions = {}): PipelineOptions {
+	function pipelineOptions(options: PaintOptions = {}, description = false): PipelineOptions {
 		const selected = currentOptions();
 		const render = renderSettingsPayload('paint', { ...colorCatalogOverride(tabCatalogSelection()),
 			...wildOverride(selected.wild === 'on'), ...options.renderOverrides });
@@ -321,6 +329,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			// The tab's default; the controller leaves it out of a request with a
 			// parent, whose record the Server carries to the child (P9, 2026-12-06).
 			kotei: selected.kotei,
+			...(description && route === 'read_and_draw' ? { placement: options.placement ?? selected.placement } : {}),
 			sketch: options.sketchMode ?? currentOptions().sketch,
 			...(options.sketchText ? { sketch_text: options.sketchText } : {}),
 			stage1_model: options.stage1Model ?? tabModelRef('stage1'),
@@ -710,7 +719,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		// An edited sketch for this very description is drawn as it stands.
 		const mode = options.sketchMode ?? currentOptions().sketch;
 		const edited = options.sketchText ?? (mode === 'off' ? null : sketchTextFor(text));
-		return finishPipeline(() => pipelineController.fromDescription(trimBatchWhitespace(text), pipelineOptions({ ...options, ...(edited ? { sketchText: edited } : {}) }), signal));
+		return finishPipeline(() => pipelineController.fromDescription(trimBatchWhitespace(text), pipelineOptions({ ...options, ...(edited ? { sketchText: edited } : {}) }, true), signal));
 	}
 
 	async function authorDdl(source: string, options: PaintOptions = {}, signal?: AbortSignal, placementDraft?:string): Promise<PipelineView> {
@@ -863,6 +872,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				route: currentOptions().route,
 				compositionMode: currentOptions().composition,
 				kotei: currentOptions().kotei,
+				placement: activeRunMode === 'demo' ? undefined : currentOptions().placement,
 				autoTitle: autoTitleSettings.enabled,
 				renderPayload: renderSettingsPayload('paint', { ...colorCatalogOverride(tabCatalogSelection()),
 					...wildOverride(currentOptions().wild === 'on'), ...options.renderOverrides })
@@ -1055,6 +1065,8 @@ export function createWorkState(deps: WorkStateDeps) {
 		const batchComposition = drawChoices.batch_text.composition;
 		// Not among the resumed conditions: a resumed batch draws with the
 		// process words of the tab's default when it resumes (P9, 2026-12-06).
+		const batchPlacement = options.resumeLines || options.retryFailedLines
+			? drawChoices.batch_text.placement : drawDefaults.batch_text.placement;
 		const batchKotei = drawChoices.batch_text.kotei;
 		const batchWild = drawChoices.batch_text.wild === 'on';
 		// The batch owns its line failures; the previous single-work run is no longer current.
@@ -1080,6 +1092,7 @@ export function createWorkState(deps: WorkStateDeps) {
 					catalogMode: batchCatalogId === AUTO_CATALOG_ID ? 'auto' : 'fixed',
 					sketchGrain: batchSketchMode === 'off' ? null : batchSketchMode,
 					wild: batchWild,
+					placement: batchRoute === 'read_and_draw' ? batchPlacement : null,
 					canvasAspectId: batchCanvasAspectId,
 					route: batchRoute,
 					composition: batchRoute === 'read_and_draw' ? batchComposition : null,
@@ -1089,7 +1102,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				maxRetries: batchSettings.maxRetries,
 				paintLine: (text, paintOptions) => paintOne(text, {
 					...paintOptions, stage1Model: batchStage1Model, stage2Model: batchStage2Model,
-					sketchMode: batchSketchMode, route: batchRoute, compositionMode: batchComposition, kotei: batchKotei,
+					sketchMode: batchSketchMode, route: batchRoute, compositionMode: batchComposition, kotei: batchKotei, placement: batchPlacement,
 				}),
 				onLatestResult: (painted) => {
 					thinking = painted.thinking;

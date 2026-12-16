@@ -661,6 +661,8 @@
 		// Not conditional: a work with no prose was drawn with the layer off, and
 		// leaving the switch where it is would resume under other conditions.
 		choices.sketch = sketchModeOf(conditions.sketchGrain);
+		// A batch predating explicit notation used coordinates alone.
+		choices.placement = conditions.placement ?? 'numbers';
 		choices.wild = resumedWild(conditions.wild, choices.wild);
 		if (conditions.canvasAspectId) choices.canvas_aspect = normalizeCanvasAspectId(conditions.canvasAspectId);
 	}
@@ -1750,6 +1752,7 @@ async function drawLineageDescriptionEdit(node: LineageNode, text: string, signa
 			stage1Model: model, stage2Model: model,
 			canvasAspectId: lineageCanvasAspectId(node),
 			lineageParentNodeId: node.id,
+			placement: work.drawDefaults.describe.placement,
 			derivationKind: 'description_edit',
 			derivationMetadata: { edited_from_history_id: node.history.id ?? null },
 			// The dialog supplies its own choice; otherwise the parent's recorded one
@@ -1792,6 +1795,7 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 		// The paint stream reads no parent, so the child names the parent's
 		// process words itself, as it names the stroke limit (P9, 2026-12-06).
 		kotei: recordedKotei(node.history.draw_options),
+		placement: work.drawDefaults.describe.placement,
 		derivationKind: 'sketch_grain_change',
 		derivationMetadata: {
 			edited_from_history_id: node.history.id ?? null,

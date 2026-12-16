@@ -87,6 +87,7 @@ class BatchFailureReportStore {
 				&& retry.conditions && typeof retry.conditions === 'object'
 				&& (['stage1Model', 'stage2Model', 'catalogId', 'catalogMode', 'sketchGrain', 'canvasAspectId'] as const)
 					.every((key) => retry.conditions[key] === null || typeof retry.conditions[key] === 'string')
+				&& (retry.conditions.placement == null || retry.conditions.placement === 'words' || retry.conditions.placement === 'numbers')
 				&& (retry.conditions.wild === null || typeof retry.conditions.wild === 'boolean')
 				&& Array.isArray(retry.failedLines) && retry.failedLines.every((line) => Number.isInteger(line) && line > 0)
 				&& Array.isArray(retry.pendingLines) && retry.pendingLines.every((line) => Number.isInteger(line) && line > 0)

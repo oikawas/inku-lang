@@ -26,11 +26,11 @@
 	// picture tab's "Image model" and the size and created labels stay localized.
 	export type StatusLineIconName =
 		| 'canvas_aspect' | 'models' | 'catalog' | 'route' | 'sketch'
-		| 'composition' | 'wild' | 'svg_size' | 'created';
+		| 'composition' | 'placement' | 'wild' | 'svg_size' | 'created';
 	// The shapes are kept in one table shared with the describe tab's icons (icons/inkuIconShapes.ts).
 	const SHAPE_OF: Record<StatusLineIconName, InkuIconName> = {
 		canvas_aspect: 'canvas', models: 'drawing-model', catalog: 'color-catalog', route: 'draw-route', sketch: 'sketch',
-		composition: 'composition', wild: 'lift-stroke-limit', svg_size: 'svg-size', created: 'created'
+		composition: 'composition', placement: 'btn-change-layout', wild: 'lift-stroke-limit', svg_size: 'svg-size', created: 'created'
 	};
 	let { name, label }: { name: StatusLineIconName; label: string } = $props();
 </script>

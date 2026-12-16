@@ -66,7 +66,7 @@ test('the strip shares the tabs\' row, and only the tabs look pressable (2026-11
 });
 
 test('the strip traces the input panel\'s conditions top to bottom, left to right (2026-11-05)', () => {
-	assert.deepEqual([...INPUT_PANEL_ORDER], ['canvas_aspect', 'models', 'catalog', 'route', 'sketch', 'composition', 'wild']);
+	assert.deepEqual([...INPUT_PANEL_ORDER], ['canvas_aspect', 'models', 'catalog', 'route', 'sketch', 'composition', 'placement', 'wild']);
 	// The canvas heads the conditions, followed by the model, catalog and route.
 	const conditions = INPUT.slice(INPUT.indexOf('{#snippet inputConditionRows()}'), INPUT.indexOf('{#snippet inputSettings()}'));
 	const at = ['<CanvasAspectPlugin', 't().modelButton', 't().colorCatalogButton', '<DrawConditions']
@@ -78,7 +78,8 @@ test('the strip traces the input panel\'s conditions top to bottom, left to righ
 	assert.ok(route >= 0 && route < sketch && sketch < composition, 'the route and its two stages moved');
 	// The rows come out in that order; a picture skips the three text-only ones.
 	const keys = drawOptionRows(null, ja, { order: INPUT_PANEL_ORDER }).map((row) => row.key);
-	assert.deepEqual(keys, [...INPUT_PANEL_ORDER]);
+	assert.deepEqual(keys, INPUT_PANEL_ORDER.filter((key) => key !== 'placement'));
+	assert.doesNotMatch(DRAW_CONDITIONS, /placementWords|drawDefaultsPlacement/);
 	assert.deepEqual(drawOptionRows(null, ja, { image: true, order: INPUT_PANEL_ORDER }).map((row) => row.key),
 		['canvas_aspect', 'models', 'catalog', 'wild']);
 });

@@ -14,9 +14,9 @@ const settings = readFileSync(new URL('./settings/DrawDefaultsSettings.svelte', 
 const page = readFileSync(new URL('../../routes/+page.svelte', import.meta.url), 'utf8');
 const state = readFileSync(new URL('./work/state.svelte.ts', import.meta.url), 'utf8');
 
-const sample: DrawOptions = { route: 'stages', sketch: 'on', composition: 'on', kotei: 'on', wild: 'on',
+const sample: DrawOptions = { placement: 'numbers', route: 'stages', sketch: 'on', composition: 'on', kotei: 'on', wild: 'on',
 	catalog: { id: 'default', mode: 'fixed' }, canvas_aspect: 'square', models: { stage1: 'openai:a', stage2: 'openai:a' } };
-const record: RecordedDrawOptions = { route: 'read_and_draw', sketch: 'on', composition: 'off', kotei: 'on', wild: 'off',
+const record: RecordedDrawOptions = { placement: 'words', route: 'read_and_draw', sketch: 'on', composition: 'off', kotei: 'on', wild: 'off',
 	catalog: { id: 'sumi', mode: 'auto' }, canvas_aspect: 'a4', models: { stage1: 'openai:b', stage2: 'openai:b' } };
 
 test('the Web knows exactly the core\'s options, and every tab of the release names them all', () => {
@@ -111,4 +111,13 @@ test('drawing defaults explain autosave and offer retry only for a failed save',
 	assert.equal(settings.match(/drawDefaultsSaveFailed\b/g)?.length, 1);
 	assert.equal(settings.match(/drawDefaultsSaveRetry\b/g)?.length, 1);
 	assert.doesNotMatch(settings, /drawDefaultsSaved\b/);
+});
+
+test('position notation shows only an explicit description choice, independently of current defaults', () => {
+	const row = (options: RecordedDrawOptions) => drawOptionRows(options, en).find((r) => r.key === 'placement');
+	assert.equal(row(record)?.text, 'Words and coordinates');
+	assert.equal(row({ ...record, placement: 'numbers' })?.text, 'Coordinates only');
+	assert.equal(row({ ...record, placement: null }), undefined);
+	assert.equal(row({ ...record, route: 'stages' }), undefined);
+	assert.equal(copyDrawOptions({ ...sample, placement: undefined } as unknown as DrawOptions).placement, 'words');
 });

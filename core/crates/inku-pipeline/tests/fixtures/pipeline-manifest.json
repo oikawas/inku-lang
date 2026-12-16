@@ -66,6 +66,7 @@
         "/config/catalogs/12/resolved/canvas_fit": "contain",
         "/config/catalog_seed": "42",
         "/config/description_ddl/review": true,
+        "/config/description_ddl/placement": "words",
         "/config/catalogs/0/resolved/catalog_mode": "explicit",
         "/config/catalogs/1/resolved/catalog_mode": "explicit",
         "/render/options/canvas/width": 1000

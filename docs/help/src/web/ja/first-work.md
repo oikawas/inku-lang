@@ -19,6 +19,8 @@
 
 ### 位置と向きを直す
 
+{{ui:web:drawDefaultsRead}}の{{ui:web:drawDefaultsPlacement}}は、設定の{{ui:web:drawDefaultsTitle}}だけで選ぶ。記述と記述のバッチに、それぞれ{{ui:web:placementWords}}（初期値）か{{ui:web:placementNumbers}}を選べる。入力欄から子を描くときも今のタブの設定を使う。
+
 指示書の点線の下線を押すと数字が開く。{{ui:web:placementWordsTag}}と{{ui:web:placementEmpty}}の句だけを描くときに置く。{{ui:web:placementShow}}を点け、十字・枠・線を掴んで動かす。破線は控え、実線は今の位置を示す。回転の度を書いた文で、物が一つで中心が決まるときは、中心から短い線が伸びる。先の取っ手を回すと度が変わる。
 
 保存した範囲に控えがあれば、引用符がなくても言葉だけを直すと描画モデルが数字を書き直す。承認は要らない。ほかに補完が必要な箇所があるときは、その案を承認してから位置を決めるので、送信は2回になる。数字を直した範囲や控えのない範囲は、その数字で描く。

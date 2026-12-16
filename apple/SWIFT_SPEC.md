@@ -1126,7 +1126,7 @@ At the author's instruction (bringing in the differences from Server Build 1190,
 
 ## Placement of unquoted ranges
 
-- Both editors use the badges and pending count from `placement_states`. Only matching names and numbers get a dotted underline and fold. Older named ranges without a record also support dragging marks, binding and explicit repositioning. Numeric ranges without words retain only their frame preview.
+- Both editors use the badges and pending count from `placement_states`. Unquoted range names use the place colour even when the numbers differ from the table. The English article is outside the name. Only matching names and numbers get a dotted underline and fold. Older named ranges without a record also support dragging marks, binding and explicit repositioning. Numeric ranges without words retain only their frame preview.
 - Editing just the words of a recorded range shows “words edited”. When drawing, confirm “Uses an LLM” and the model name. The drawing model preserves the words and parentheses and rewrites the numbers. If other gaps require completion, placement follows approval of that proposal. Editing the numbers as well takes precedence and skips automatic placement.
 - The host reads legacy `completion_ranges`. New executions, saved contexts, derivatives and work packs use `placement_record` alone. Original packs remain unchanged. Only historical issues display `range_words_not_kept`. AppCheck `--completion-ranges-only` uses scripted responses to verify approval, saving, reopening, editing words, a single placement request, the child work and the exported pack.
 

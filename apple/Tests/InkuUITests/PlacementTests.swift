@@ -21,6 +21,27 @@ import XCTest
         XCTAssertTrue(CoreDerivations.copiesComposition("placement_change"))
     }
 
+    func testUnquotedRangeNamesKeepPlaceColor() throws {
+        let highlighter = DdlHighlighter(saijiki: try Bootstrap().saijiki)
+        for (name, suffix, quote) in [
+            ("右下", "（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。", "「右下」"),
+            ("the bottom right", " (horizontal 2/3 to 1, vertical 2/3 to 1).", #""the bottom right""#)
+        ] {
+            let prefix = name == "右下" ? "" : "place one red circle at "
+            for word in [name, quote] {
+                let text = prefix + word + suffix
+                let range = (text as NSString).range(of: name)
+                let hits = highlighter.marks(text).filter { NSIntersectionRange($0.range, range).length > 0 }
+                if word == name {
+                    // The English name_span excludes the article.
+                    let place = name == "右下" ? range : (text as NSString).range(of: "bottom right")
+                    XCTAssertEqual(hits.map(\.range), [place])
+                    XCTAssertEqual(hits.first?.style, .token(.place))
+                } else { XCTAssertTrue(hits.isEmpty) }
+            }
+        }
+    }
+
     func testMarksAndCoordinates() throws {
         let highlighter = DdlHighlighter(saijiki: try Bootstrap().saijiki)
         for (text, word) in [("🌙。「円の左」（横0.5、縦0.5）に、赤い円を1個置く。","円"),

@@ -107,6 +107,7 @@ public enum CompositionRanges {
         }
         let rows: [Row]
         let ranges: [NumericRange]
+        let placeNames: [NSRange]
     }
     private struct Span: Decodable {
         let utf16_start, utf16_end: Int
@@ -165,7 +166,11 @@ public enum CompositionRanges {
                 body: raw, lang: raw.contains("横") ? "ja" : "en", bounds: bounds(item), index: item.index,
                 marker: item.marker_span?.checked(text), matchesName: item.matches_name == true)
         }
-        let result = Syntax(rows: rows, ranges: ranges)
+        // The name span excludes quoted phrases. Matching the table controls folding only.
+        let placeNames = reply.ranges.compactMap { item in
+            item.quoted == true ? nil : item.name_span?.checked(text)
+        }
+        let result = Syntax(rows: rows, ranges: ranges, placeNames: placeNames)
         if let key { scanCache.put(key, ranges: result) }
         return result
     }

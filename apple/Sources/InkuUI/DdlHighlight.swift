@@ -108,7 +108,9 @@ struct DdlHighlighter: Sendable, Equatable {
 
     func marks(_ text: String) -> [InkuEditorMark] {
         let source = text as NSString
-        let uncolored = InkuHiddenRangeIndex(CompositionRanges.syntax(text)?.rows.filter(\.quoted).map(\.words) ?? [])
+        let syntax = CompositionRanges.syntax(text)
+        let uncolored = InkuHiddenRangeIndex(syntax?.rows.filter(\.quoted).map(\.words) ?? [])
+        let places = Dictionary((syntax?.placeNames ?? []).map { ($0.location, $0) }, uniquingKeysWith: { first, _ in first })
         let references = Dictionary(calls.map { ($0.range.location, $0) }, uniquingKeysWith: { first, _ in first })
         let titles = Dictionary(DdlTitles.lineRanges(text).map { ($0.location, $0) }, uniquingKeysWith: { first, _ in first })
         var marks: [InkuEditorMark] = []
@@ -127,6 +129,11 @@ struct DdlHighlighter: Sendable, Equatable {
             if let reference = references[index] {
                 marks.append(InkuEditorMark(range: reference.range, style: reference.status == "resolved" ? .token(.plugin) : .unknownName))
                 index = NSMaxRange(reference.range)
+                continue
+            }
+            if let place = places[index], place.length > 0 {
+                marks.append(InkuEditorMark(range: place, style: .token(.place)))
+                index = NSMaxRange(place)
                 continue
             }
             let characterRange = source.rangeOfComposedCharacterSequence(at: index)

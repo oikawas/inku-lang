@@ -1182,7 +1182,7 @@ The placement overlay shows a cross for a point, a frame for a range and a line 
 
 Show a path as a polyline. Dragging a vertex or edge translates every vertex together. Offset labels from handles.
 
-Show a rotation handle for one object with a definite center and a numeric rotation, even without quotes. Core’s `move` changes only degrees and sets no placement flag. Before drawing, show “Uses an LLM” and the count when placement needs the model.
+Show a rotation handle for one object with a definite center and a numeric rotation, even without quotes. Core’s `move` changes only degrees and sets no placement flag. Only when the author drags the handle, round the angle to the nearest whole degree and write 0 if it rounds to 360. Preserve all decimal places in typed angles and leave saved source text unchanged. Before drawing, show “Uses an LLM” and the count when placement needs the model.
 
 Overlay “fitted by a law” and “reference moved” on the state. The “reference moved” tag offers only Reposition and never triggers it automatically. Bind again remains available for that phrase in the work’s refinement menu. For a work drawn from words, show “off the law” beyond tolerance when the saved composition and laws allow measurement and the author moved the position, edited the words or requested repositioning. Never show it on initial generation, even for a phrase too far away for automatic fitting. Refitting selected phrases or all of them restores targets without a provider call even beyond the automatic distance limit, preserves words and records `by: law`. Repeating it has no further effect. Hide this label and action if the answer is missing or unreadable.
 

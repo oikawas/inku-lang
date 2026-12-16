@@ -235,8 +235,7 @@ impl Pivot {
             return Some(numbers.to_vec());
         }
         let degrees = b.datan2(a).to_degrees().rem_euclid(360.);
-        let text = number_text(degrees);
-        Some(vec![if text == "360" { "0".into() } else { text }])
+        Some(vec![(degrees.round() as u16 % 360).to_string()])
     }
 }
 
@@ -913,10 +912,31 @@ mod tests {
                 "[composition] ",
                 "bottom right",
             ),
+            (
+                "place one red circle at the [composition] bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
+                "[composition] ",
+                "bottom right",
+            ),
         ] {
             let view = run(json!({"source":source}), false);
             let row = &view["ranges"][0];
             assert_eq!(row["matches_name"], true);
+            assert_eq!(
+                view["placements"][0]["fold_from"],
+                row["name_span"]["utf16_end"]
+            );
+            let target = source
+                .replace("2/3〜1", "0〜1/3")
+                .replace("2/3 to 1", "0 to 1/3");
+            let expected = target
+                .replace("右下", "左上")
+                .replace("bottom right", "top left");
+            for edit in [
+                json!({"source":source,"operation":"move","index":0,"drag":[200,200,0,0,300,300]}),
+                json!({"source":target,"opened_source":source,"operation":"move","index":0}),
+            ] {
+                assert_eq!(run(edit, true)["source"], expected);
+            }
             for (key, expected) in [("marker_span", marker), ("name_span", name)] {
                 let s = &row[key];
                 let utf16 = source.encode_utf16().collect::<Vec<_>>();
@@ -1175,15 +1195,41 @@ mod tests {
     }
 
     #[test]
-    fn fractional_pixel_drag_keeps_a_six_place_angle_visible() {
+    fn fractional_pixel_drag_rounds_to_whole_degrees() {
         let source = "「中央」（横0.5、縦0.5）に、一辺0.1の回転0度の赤い四角を1個置く。";
         let moved = run(
             json!({"source":source,"operation":"move","index":1,"drag":[1104.8599853515625,437,1019,522.8600158691406,954,954]}),
             true,
         );
+        assert_eq!(moved["source"], source.replace("回転0", "回転90"));
         let view = run(moved.clone(), false);
         assert_eq!(view["placements"][1]["overlay"]["shape"], "turn");
         assert!(moved.get("placement_record").is_none());
+    }
+
+    #[test]
+    fn only_turn_drags_round_and_wrap_degrees() {
+        let source = "Place one red square side length 0.1 rotated 0 degrees at horizontal 0.5, vertical 0.5.";
+        for (y, angle) in [(199.8, "0"), (199.5, "359"), (200.7, "1")] {
+            let moved = run(
+                json!({"source":source,"operation":"move","index":0,"drag":[236,200,236,y,400,400]}),
+                true,
+            );
+            let expected = if angle == "1" {
+                "1 degree".to_owned()
+            } else {
+                format!("{angle} degrees")
+            };
+            assert_eq!(moved["source"], source.replace("0 degrees", &expected));
+        }
+        let typed = run(
+            json!({"source":source,"operation":"move","index":0,"numbers":["295.961267"]}),
+            true,
+        );
+        assert_eq!(
+            typed["source"],
+            source.replace("0 degrees", "295.961267 degrees")
+        );
     }
 
     #[test]

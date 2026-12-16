@@ -20,25 +20,30 @@ fn name(row: &NamedRange, language: Language) -> &str {
     }
 }
 
-fn without_marker(words: &str, lang: Language) -> &str {
+/// The old marker can sit on either side of "the". Keep the article
+/// outside both spans and leave the entire prefix untouched on move.
+fn split_name(words: &str, lang: Language) -> (&str, Option<std::ops::Range<usize>>) {
     let marker = if lang == Language::Ja {
         "［構図］"
     } else {
         "[composition]"
     };
-    words
-        .strip_prefix(marker)
-        .map(str::trim_start)
-        .unwrap_or(words)
-}
-
-fn plain(words: &str, lang: Language) -> &str {
-    let words = without_marker(words, lang);
-    if lang == Language::En {
-        words.strip_prefix("the ").unwrap_or(words).trim_start()
+    let article = if lang == Language::En {
+        words.strip_prefix("the ").map(str::trim_start)
     } else {
-        words
-    }
+        None
+    };
+    let rest = article.unwrap_or(words);
+    let Some(after) = rest.strip_prefix(marker).map(str::trim_start) else {
+        return (rest, None);
+    };
+    let range = words.len() - rest.len()..words.len() - after.len();
+    let label = if lang == Language::En && article.is_none() {
+        after.strip_prefix("the ").unwrap_or(after).trim_start()
+    } else {
+        after
+    };
+    (label, Some(range))
 }
 
 fn matching(source: &str, start: usize, lang: Language) -> Option<&'static str> {
@@ -103,28 +108,26 @@ pub(super) fn editor_ranges(doc: &NormalizedDdlDocument, set: &PlacementRecord) 
         let index = indices.get(&p.span.start_byte);
         let overlay = mark("range", &p.numbers);
         let named = p.quotes.is_none() && !p.words.is_empty();
+        let (label, marker) = split_name(&p.words, lang);
         let name_span = named.then(|| {
             span(
                 s,
                 SourceSpan {
-                    start_byte: p.words_span.end_byte - plain(&p.words, lang).len(),
+                    start_byte: p.words_span.end_byte - label.len(),
                     end_byte: p.words_span.end_byte,
                 },
             )
         });
-        let prefix = p.words.len() - without_marker(&p.words, lang).len();
-        let marker_span = (named && prefix > 0).then(|| {
+        let marker_span = marker.filter(|_| named).map(|range| {
             span(
                 s,
                 SourceSpan {
-                    start_byte: p.words_span.start_byte,
-                    end_byte: p.words_span.start_byte + prefix,
+                    start_byte: p.words_span.start_byte + range.start,
+                    end_byte: p.words_span.start_byte + range.end,
                 },
             )
         });
-        let matches = p.quotes.is_none()
-            && !p.words.is_empty()
-            && matching(s, p.span.start_byte, lang) == Some(plain(&p.words, lang));
+        let matches = named && matching(s, p.span.start_byte, lang) == Some(label);
         if matches && let Some(i) = index {
             folds.insert(*i, s[..p.words_span.end_byte].encode_utf16().count());
         }
@@ -210,13 +213,13 @@ pub(super) fn follow(
         return None;
     }
     let a = before.annotation?;
-    let old = plain(original.get(a.start_byte..a.end_byte)?, lang);
+    let (old, _) = split_name(original.get(a.start_byte..a.end_byte)?, lang);
     let chosen = if lang == Language::Ja {
         "指定の範囲"
     } else {
         "chosen place"
     };
-    let current = plain(&p.words, lang);
+    let (current, _) = split_name(&p.words, lang);
     let generated = |word: &str| word == chosen || TABLE.iter().any(|row| name(row, lang) == word);
     if current != old && !generated(current) {
         return Some(());

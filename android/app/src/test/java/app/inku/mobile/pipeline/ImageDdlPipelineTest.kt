@@ -1,5 +1,7 @@
 package app.inku.mobile.pipeline
 
+import app.inku.mobile.data.db.*
+import app.inku.mobile.data.workpack.*
 import app.inku.mobile.llm.ModelProvider
 import app.inku.mobile.llm.ModelRequest
 import app.inku.mobile.llm.ModelResponse
@@ -202,6 +204,105 @@ class ImageDdlPipelineTest {
         fixture.parent = fixture.parent!!.copy(history = item.copy(renderMetadataJson = metadata.toString()))
         assertEquals(0, fixture.pipeline.placementEditor(source, run).pending)
         assertEquals(1, fixture.pipeline.placementEditor("$source\n$source", run).pending)
+    }
+
+    @Test fun consecutiveChosenLayoutsSurviveWorkPack() = runBlocking {
+        val fixture = Fixture(mapOf("place_words" to
+            """{"placements":[{"id":1,"kind":"point","numbers":[0.25,0.3],"refs":[]}]}"""))
+        val request = PaintRequest("", stage1Model = "anthropic:claude-opus-5-5", stage2Model = "anthropic:claude-opus-5-5",
+            colorCatalogId = "default", canvasAspect = "square", autoRepair = true, renderSeed = 7, uiLang = "en")
+        val source = """place one red circle at "above" (horizontal 0 to 1, vertical 0 to 1/3).
+place one blue circle at "nearby" ()."""
+        val initial = """{"schema":"inku.placement-record.v1","placements":[{"by":"composition","kind":"range","numbers":["0","1","0","1/3"],"sentence":"place one red circle at \uFFFC","words":"above","words_by":"core","layer":1}]}"""
+        fun adopt(id: String, result: PaintResult): PipelineHistoryLinkEntity {
+            val link = requireNotNull(result.managedHistoryLink)
+            val item = HistoryItemEntity(id = id, createdAt = 1, updatedAt = 1, originalInput = "",
+                normalizedDdl = result.normalizedDdl, scoreJson = result.scoreJson, displaySvg = result.displaySvg,
+                stage1Model = request.stage1Model, stage2Model = request.stage2Model, renderMetadataJson = result.renderMetadataJson,
+                renderHash = result.renderHash, renderHashShort = result.renderHashShort, colorCatalogId = "default",
+                canvasAspect = "square", starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null,
+                renderSeed = result.renderSeed?.toString(), compositionSeed = result.compositionSeed?.toString())
+            val stored = RoomSharedPipelineStore.buildSavedHistoryLink(item, link)
+            fixture.parent = ManagedHistoryRead(item, "managed", link.variationId, link.revision, link.ddlDigest,
+                stored.forkContextBytes.decodeToString())
+            return stored
+        }
+        var selected = fixture.pipeline.composeFromDdl(source, request.copy(allowPlacement = true, placementRecordJson = initial))
+        var link = adopt("initial", selected)
+        assertEquals("place_words", fixture.requests.single().pipelineAction)
+        val opened = selected.normalizedDdl!! + "\nplace one green square at the riverbank (horizontal 2/3 to 1, vertical 2/3 to 1)."
+        val typed = opened.replace("horizontal 2/3", "horizontal 0.4")
+        val configured = fixture.pipeline.placementEditor(typed, request.copy(parentHistoryId = link.historyId))
+        assertNull(configured.moveNumbers(typed + " ", 0, source))
+        val moved = requireNotNull(configured.moveNumbers(typed, 2, opened))
+        val retained = moved.getJSONObject("placement_record").getJSONArray("placements")
+        assertEquals(3, retained.length())
+        assertEquals("composition", retained.getJSONObject(0).getString("by"))
+        assertEquals("drag_origin", retained.getJSONObject(2).getString("by"))
+        assertEquals("nearby", retained.getJSONObject(1).getString("words"))
+        val edited = selected.normalizedDdl!!.replace("nearby", "far away")
+        val editRequest = request.copy(parentHistoryId = link.historyId, allowPlacement = true)
+        assertEquals(1, fixture.pipeline.placementEditor(edited, editRequest).pending)
+        fixture.pipeline.composeFromDdl(edited, editRequest)
+        assertEquals(2, fixture.requests.size)
+        for (seed in 1L..2L) {
+            val previous = selected.normalizedDdl!!
+            selected = fixture.pipeline.composeFromDdl(previous, request.copy(parentHistoryId = link.historyId,
+                recomposeMode = RecomposeMode.Principled, compositionSeed = seed))
+            assertTrue(selected.recomposition!!.moves.isNotEmpty())
+            assertNotEquals(previous, selected.normalizedDdl)
+            link = adopt("choice-$seed", selected)
+            val rows = JSONObject(link.forkContextBytes.decodeToString()).getJSONObject("placement_record").getJSONArray("placements")
+            assertEquals(2, rows.length())
+            assertTrue(selected.normalizedDdl!!.contains(rows.getJSONObject(0).getString("words")))
+            assertEquals("nearby", rows.getJSONObject(1).getString("words"))
+        }
+        assertEquals(2, fixture.requests.size)
+        val work = fixture.parent!!.history
+        val restored = packRoundTrip(work, link)
+        assertEquals(work.normalizedDdl, restored.history.normalizedDdl)
+        val record = JSONObject(restored.forkContextJson!!).getJSONObject("placement_record")
+        assertEquals(JSONObject(link.forkContextBytes.decodeToString()).getJSONObject("placement_record").toString(), record.toString())
+        fixture.parent = restored
+        val reopened = fixture.pipeline.placementEditor(restored.history.normalizedDdl!!, request.copy(parentHistoryId = work.id))
+        assertEquals(0, reopened.pending)
+        assertEquals(record.toString(), reopened.record)
+    }
+
+    private suspend fun packRoundTrip(work: HistoryItemEntity, link: PipelineHistoryLinkEntity): ManagedHistoryRead {
+        val refinement = HostSqlite().use { host ->
+            host.createSchema(InkuDatabase.SCHEMA_VERSION)
+            val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
+                .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", work.normalizedDdl)
+            exportSavedRefinement(host.db, link, expected, JSONObject().put("id", work.id)
+                .put("catalog_mode", JSONObject.NULL).put("draw_route", JSONObject.NULL).put("ui_lang", "en")).getJSONObject("record")
+        }
+        val counts = JSONObject("""{"history":1,"lineage_node":0,"lineage_edge":0,"annotation":1,"colophon":0,"refinement":1}""")
+        val producer = JSONObject().put("host", "android").put("app_version", "1").put("build", 1).put("schema_version", InkuDatabase.SCHEMA_VERSION)
+        val header = JSONObject().put("kind", "header").put("exported_at", 1).put("producer", producer).put("counts", counts)
+        fun line(kind: String, record: JSONObject) = JSONObject().put("kind", kind).put("record", record)
+        val annotation = JSONObject().put("history_id", work.id).put("note", "test data").put("for_revision", 0)
+        val bytes = java.io.ByteArrayOutputStream()
+        for (row in listOf(header, line("history", workPackHistory(work, null)), line("annotation", annotation), line("refinement", refinement))) {
+            bytes.write(requireNotNull(WorkPackEncoder.encode(row)))
+            bytes.write(10)
+        }
+        val cache = java.nio.file.Files.createTempDirectory("layout-pack").toFile()
+        try {
+            WorkPackReader.read(bytes.toByteArray().inputStream(), cache).use { pack ->
+                val links = mutableListOf<PipelineHistoryLinkEntity>()
+                val imported = applyWorkPack(pack, pack.plan(JSONArray(), JSONObject(), JSONObject()), object : WorkPackSink {
+                    override suspend fun history(item: HistoryItemEntity) = Unit
+                    override suspend fun node(item: LineageNodeEntity) = Unit
+                    override suspend fun edge(item: LineageEdgeEntity) = Unit
+                    override suspend fun authority(item: VariationAuthorityEntity) = Unit
+                    override suspend fun link(item: PipelineHistoryLinkEntity) { links.add(item) }
+                }).single()
+                val saved = links.single()
+                return ManagedHistoryRead(imported, "managed", saved.variationId, saved.revision, saved.ddlDigest,
+                    saved.forkContextBytes.decodeToString())
+            }
+        } finally { cache.deleteRecursively() }
     }
 
     private class Fixture(private val answers: Map<String, String>, private val cutOnce: MutableSet<String> = mutableSetOf()) {

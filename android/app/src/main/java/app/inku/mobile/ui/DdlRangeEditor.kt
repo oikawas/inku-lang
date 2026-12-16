@@ -62,6 +62,7 @@ internal fun DdlRangeEditor(
     onWordTap: () -> Unit = {},
     completionTags: List<DdlEditorCompletionTag> = emptyList(),
     onBadge: (Int) -> Unit = {},
+    analysis: app.inku.mobile.pipeline.PlacementEditor? = null,
     selectedPlacement: app.inku.mobile.pipeline.PlacementMark? = null,
     pluginCalls: List<PluginEditorCall> = emptyList(),
 ) {
@@ -73,7 +74,7 @@ internal fun DdlRangeEditor(
     val scroll = rememberScrollState()
     var getLayout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     val snapshot = DdlEditorSnapshot(state.text.toString(), state.selection, state.composition, focused, !readOnly)
-    val projection = remember(snapshot, table, completionTags) { ddlEditorProjection(snapshot, table, completionTags) }
+    val projection = remember(snapshot, table, completionTags, analysis) { ddlEditorProjection(snapshot, table, completionTags, analysis) }
     val badgeTap by rememberUpdatedState(onBadge)
     val currentProjection by rememberUpdatedState(projection)
     val currentCompletionTags by rememberUpdatedState(completionTags)
@@ -85,17 +86,17 @@ internal fun DdlRangeEditor(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val tagColor = MaterialTheme.colorScheme.primaryContainer
     val tagInk = MaterialTheme.colorScheme.onPrimaryContainer
-    val output = remember(state, table, selectedPlacement, tokens, placeColor, placeInk, muted, tagColor, tagInk) {
+    val output = remember(state, table, analysis, selectedPlacement, tokens, placeColor, placeInk, muted, tagColor, tagInk) {
         OutputTransformation {
             val displayed = ddlEditorProjection(DdlEditorSnapshot(
                 state.text.toString(), state.selection, state.composition, currentFocused,
-            ), table, currentCompletionTags)
+            ), table, currentCompletionTags, analysis)
             displayed.applyTo(this)
             val text = asCharSequence().toString()
             ddlTitleLineSpans(text).forEach { span ->
                 addStyle(SpanStyle(fontWeight = FontWeight.Bold), span.first, span.last + 1)
             }
-            ddlKeywordSpans(text, tokens.map { it.word }).forEach { (index, start, end) ->
+            ddlKeywordSpans(text, tokens.map { it.word }, projected = true).forEach { (index, start, end) ->
                 if (displayed.labels.any { it.range.quoted && it.start < end && start < it.end }) return@forEach
                 val color = tokens[index].color
                 addStyle(SpanStyle(

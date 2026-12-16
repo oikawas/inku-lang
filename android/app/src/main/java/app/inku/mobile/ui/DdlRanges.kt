@@ -77,9 +77,19 @@ internal fun rangeNumbersBounds(numbers: String, language: String): DdlRangeBoun
     return locations(source)?.answer?.getJSONArray("ranges")?.optJSONObject(0)?.bounds()
 }
 
-internal fun locations(source: String) = try {
-    PlacementEditor(JSONObject().put("source", source))
-} catch (_: Exception) { null } catch (_: LinkageError) { null }
+// Retain only a few adjacent edits. Configured work records never enter this cache.
+private val recentLocations = object : LinkedHashMap<String, PlacementEditor?>(4, .75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PlacementEditor?>?) = size > 4
+}
+
+internal fun locations(source: String): PlacementEditor? = synchronized(recentLocations) {
+    if (recentLocations.containsKey(source)) return recentLocations[source]
+    val result = try {
+        PlacementEditor(JSONObject().put("source", source))
+    } catch (_: Exception) { null } catch (_: LinkageError) { null }
+    recentLocations[source] = result
+    result
+}
 
 private fun JSONObject.bounds(): DdlRangeBounds? {
     if (!optBoolean("valid")) return null
@@ -91,9 +101,10 @@ private fun JSONObject.bounds(): DdlRangeBounds? {
     return DdlRangeBounds(parts[0], parts[2], parts[1], parts[3])
 }
 
-internal fun ddlNamedRanges(source: String, table: CompositionRangeTable, allQuotes: Boolean = false): List<DdlNamedRange> {
+internal fun ddlNamedRanges(source: String, table: CompositionRangeTable, allQuotes: Boolean = false,
+    analysis: PlacementEditor? = locations(source)): List<DdlNamedRange> {
     if (table.ranges.isEmpty()) return emptyList()
-    val editor = locations(source) ?: return emptyList()
+    val editor = analysis?.takeIf { it.source == source } ?: return emptyList()
     val rows = editor.answer.getJSONArray("ranges")
     val language = InstructionLanguages.resolve(source, "auto")
     val marks = editor.marks.associateBy { it.index }
@@ -134,11 +145,12 @@ internal data class RangeDisplaySpan(
 )
 internal data class RangeDisplay(val text: String, val spans: List<RangeDisplaySpan>)
 
-internal fun displayDdlRanges(source: String, table: CompositionRangeTable, expandedStart: Int? = null): RangeDisplay {
+internal fun displayDdlRanges(source: String, table: CompositionRangeTable, expandedStart: Int? = null,
+    analysis: PlacementEditor? = locations(source)): RangeDisplay {
     val spans = mutableListOf<RangeDisplaySpan>()
     val display = buildString {
         var cursor = 0
-        ddlNamedRanges(source, table, allQuotes = true).forEach { range ->
+        ddlNamedRanges(source, table, allQuotes = true, analysis = analysis).forEach { range ->
             append(source.substring(cursor, range.start))
             val start = length
             val folded = range.foldable && range.start != expandedStart
@@ -164,14 +176,20 @@ internal data class DdlRangeEdit(
     val numbers: String, val source: String, val lastValidBounds: DdlRangeBounds?, val valid: Boolean,
     val openedSource: String = source,
 ) {
-    fun update(value: String, table: CompositionRangeTable): DdlRangeEdit {
-        if (value == numbers) return this
-        val typed = before + range.article + range.name + (if (range.language == "en") " " else "") + value + after
-        val candidate = ddlNamedRanges(typed, table).firstOrNull { it.start == before.length && it.bounds != null }
-        val updated = candidate?.index?.let { index ->
-            runCatching { locations(typed)?.rewrite("move", index, opened = openedSource)?.getString("source") }.getOrNull()
-        } ?: typed
-        val changed = ddlNamedRanges(updated, table).firstOrNull { it.start == before.length && it.bounds != null }
+    fun typedSource(value: String) = before + range.article + range.name + (if (range.language == "en") " " else "") + value + after
+
+    fun update(value: String, table: CompositionRangeTable,
+        analysis: PlacementEditor? = locations(typedSource(value)), onRecord: (String) -> Unit = {}): DdlRangeEdit {
+        val typed = typedSource(value)
+        val candidate = ddlNamedRanges(typed, table, analysis = analysis)
+            .firstOrNull { it.start == before.length && it.bounds != null && it.index == range.index }
+        val answer = candidate?.index?.let { index ->
+            runCatching { analysis?.rewrite("move", index, opened = openedSource) }.getOrNull()
+        }
+        answer?.optJSONObject("placement_record")?.let { onRecord(it.toString()) }
+        val updated = answer?.optString("source") ?: typed
+        val changed = if (updated == typed) candidate else
+            ddlNamedRanges(updated, table).firstOrNull { it.start == before.length && it.bounds != null }
         return copy(range = changed ?: range, numbers = value, source = updated,
             lastValidBounds = changed?.bounds ?: lastValidBounds, valid = changed != null)
     }

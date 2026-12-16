@@ -35,6 +35,7 @@ internal fun placementText(key: String, ja: Boolean) = when (key) {
     "refit" -> if (ja) "法則に合わせ直す" else "Refit to the law"
     "again" -> if (ja) "置き直す" else "Reposition"
     "all" -> if (ja) "すべての句" else "All phrases"
+    "placement" -> if (ja) "置き" else "Placement"
     "show" -> if (ja) "置きを見せる" else "Show placements"
     "llm" -> if (ja) "LLM を呼びます" else "Uses an LLM"
     else -> if (ja) "置きを更新できませんでした。" else "Could not update the placement."
@@ -50,13 +51,19 @@ internal fun PlacementEditor.tags(ja: Boolean) = marks.mapNotNull { mark ->
 internal fun PlacementControls(
     editor: PlacementEditor, work: HistoryItemEntity?, ratio: Float, ja: Boolean, model: String,
     paper: PlacementPaperState, selected: Int?, enabled: Boolean, select: (PlacementMark) -> Unit,
-    apply: (JSONObject?) -> Unit, reposition: (List<Int>) -> Unit,
+    apply: (JSONObject?) -> Unit, reposition: (List<Int>) -> Unit, menu: Boolean = false,
 ) {
+    var confirmation by remember(editor, work?.id, selected, model) { mutableStateOf<List<Int>?>(null) }
     var show by paper.visible
     var zoom by paper.zoom
     fun word(key: String) = placementText(key, ja)
     PlacementNotice(editor.pending, ja, model)
     if (editor.marks.isEmpty()) return
+    if (menu) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        editor.marks.filter { it.kind != "angle" }.forEach { phrase ->
+            FilterChip(selected == phrase.index, { select(phrase) }, { Text(phrase.label) })
+        }
+    }
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         if (editor.marks.any { !it.row.isNull("overlay") }) {
             FilterChip(show, { show = !show }, { Text(word("show")) })
@@ -78,7 +85,7 @@ internal fun PlacementControls(
                 TextButton({ change("refit", mark.index) }, enabled = enabled) { Text(word("refit")) }
             }
             if (work != null && mark.quoted && (mark.state in setOf("placed", "unrecorded") || "reference_moved" in mark.flags)) {
-                TextButton({ reposition(listOf(mark.index)) }, enabled = enabled) {
+                TextButton({ confirmation = listOf(mark.index) }, enabled = enabled) {
                     Text("${word("again")} · ${word("llm")} · $model")
                 }
             }
@@ -87,10 +94,20 @@ internal fun PlacementControls(
             TextButton({ change("refit", null) }, enabled = enabled) { Text("${word("refit")} · ${word("all")}") }
         }
         if (work != null && editor.marks.any { it.quoted }) {
-            TextButton({ reposition(emptyList()) }, enabled = enabled) {
+            TextButton({ confirmation = emptyList() }, enabled = enabled) {
                 Text("${word("again")} · ${word("all")} · ${word("llm")} · $model")
             }
         }
+    }
+    confirmation?.let { targets ->
+        val label = targets.singleOrNull()?.let { i -> editor.marks.single { it.index == i }.label } ?: word("all")
+        AlertDialog(
+            onDismissRequest = { confirmation = null },
+            title = { Text("${word("again")} · $label") },
+            text = { Text("${word("llm")} · $model") },
+            dismissButton = { TextButton({ confirmation = null }) { Text(if (ja) "キャンセル" else "Cancel") } },
+            confirmButton = { TextButton({ confirmation = null; reposition(targets) }, enabled = enabled) { Text(word("again")) } },
+        )
     }
     if (show) PlacementPaper(editor, work, ratio, zoom, selected, enabled, select, apply, paper)
 }
@@ -104,6 +121,9 @@ internal fun PlacementNotice(n: Int, ja: Boolean, model: String) {
 }
 
 internal class PlacementPaperState {
+    val drags = app.inku.mobile.pipeline.PlacementDrags()
+    var selected by mutableStateOf<Int?>(null)
+    var error by mutableStateOf(false)
     val visible = mutableStateOf(false)
     val zoom = mutableFloatStateOf(1f)
     val pan = mutableStateOf(Offset.Zero)
@@ -160,11 +180,7 @@ private fun PlacementPaper(
     enabled: Boolean, select: (PlacementMark) -> Unit, apply: (JSONObject?) -> Unit,
     paper: PlacementPaperState,
 ) {
-    var pan by paper.pan
-    var moving by remember(editor) { mutableStateOf<Int?>(null) }
-    var shift by remember(editor) { mutableStateOf(Offset.Zero) }
-    var turn by remember(editor) { mutableStateOf<JSONObject?>(null) }
-    val marks = editor.marks.mapNotNull { mark -> mark.row.optJSONObject("overlay")?.let { mark to it } }
+    val pan by paper.pan
     Box(Modifier.fillMaxWidth().height(176.dp).clipToBounds(), contentAlignment = androidx.compose.ui.Alignment.Center) {
         Box(Modifier.aspectRatio(ratio).graphicsLayer {
             scaleX = zoom
@@ -173,64 +189,78 @@ private fun PlacementPaper(
             translationY = pan.y
         }.background(Color.White)) {
             if (work != null) ArtworkPreview(work, Modifier.fillMaxSize(), fitArtwork = true)
-            Canvas(Modifier.fillMaxSize().pointerInput(editor, zoom, enabled) {
-                if (!enabled) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    val w = size.width.toFloat()
-                    val h = size.height.toFloat()
-                    val hit = marks.map { (m, shape) -> m to shape.distance(down.position, w, h) }
-                        .minByOrNull { it.second }?.takeIf { it.second * zoom <= 15.dp.toPx() }?.first
-                    moving = hit?.index
-                    val start = down.position
-                    fun moved(end: Offset) = hit?.let {
-                        runCatching { editor.rewrite("move", it.index, listOf(start.x, start.y, end.x, end.y, w, h).map { v -> v * zoom }) }.getOrNull()
-                    }
-                    try {
-                        while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (change.isConsumed) break
-                            if (hit == null) {
-                                val next = pan + (change.position - change.previousPosition) * zoom
-                                val dx = w * (zoom - 1) / 2
-                                val dy = h * (zoom - 1) / 2
-                                pan = Offset(next.x.coerceIn(-dx, dx), next.y.coerceIn(-dy, dy))
-                            } else if ((change.position - start).getDistance() * zoom > viewConfiguration.touchSlop || shift != Offset.Zero) {
-                                shift = change.position - start
-                                if (hit.kind == "angle") turn = moved(change.position)?.optJSONObject("overlay")
-                            }
-                            // Moving the caret can reopen the IME and resize the paper. Finish
-                            // calculating the drag in the original coordinate space first.
-                            if (!change.pressed && hit != null) {
-                                val result = if (shift != Offset.Zero) moved(change.position) else null
-                                select(hit)
-                                if (shift != Offset.Zero) apply(result)
-                            }
-                            change.consume()
-                            if (!change.pressed) break
-                        }
-                    } finally {
-                        moving = null
-                        shift = Offset.Zero
-                        turn = null
-                    }
-                }
-            }) {
-                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 12.dp.toPx() }
-                marks.forEach { (mark, shape) ->
-                    val color = if (mark.index == selected) Color(0xFFCE3C00) else Color(0xFF00669B)
-                    val pos = if (moving == mark.index && mark.kind != "angle") shift else Offset.Zero
-                    val current = if (moving == mark.index) turn ?: shape else shape
-                    val center = current.point(size.width, size.height) + pos
-                    mark.row.optJSONObject("previous")?.let { old ->
-                        drawMark(old, color, true)
-                        drawLine(color, old.point(size.width, size.height), center, 1.dp.toPx())
-                    }
-                    drawMark(current, color, shift = pos)
-                    paint.color = if (mark.index == selected) 0xFFCE3C00.toInt() else 0xFF00669B.toInt()
-                    drawContext.canvas.nativeCanvas.drawText(mark.label, center.x + 3.dp.toPx(), center.y - 5.dp.toPx(), paint)
-                }
+            PlacementOverlay(editor, paper, selected, enabled, select, apply, zoom)
+        }
+    }
+}
+
+@Composable
+internal fun PlacementOverlay(
+    editor: PlacementEditor, paper: PlacementPaperState, selected: Int?, enabled: Boolean,
+    select: (PlacementMark) -> Unit, apply: (JSONObject?) -> Unit, zoom: Float = 1f,
+) {
+    var pan by paper.pan
+    var moving by remember(editor) { mutableStateOf<Int?>(null) }
+    var shift by remember(editor) { mutableStateOf(Offset.Zero) }
+    var turn by remember(editor) { mutableStateOf<JSONObject?>(null) }
+    val marks = remember(editor) { editor.marks.mapNotNull { mark -> mark.row.optJSONObject("overlay")?.let { mark to it } } }
+    Canvas(Modifier.fillMaxSize().pointerInput(editor, zoom, enabled) {
+        if (!enabled) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            val w = size.width.toFloat()
+            val h = size.height.toFloat()
+            val hit = marks.map { (m, shape) -> m to shape.distance(down.position, w, h) }
+                .minByOrNull { it.second }?.takeIf { it.second * zoom <= 15.dp.toPx() }?.first
+            if (hit == null && zoom == 1f) return@awaitEachGesture
+            moving = hit?.index
+            val start = down.position
+            fun moved(end: Offset) = hit?.let {
+                runCatching { paper.drags.move(editor, it.index, listOf(start.x, start.y, end.x, end.y, w, h).map { v -> v * zoom }) }.getOrNull()
             }
+            try {
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.isConsumed) break
+                    if (hit == null) {
+                        val next = pan + (change.position - change.previousPosition) * zoom
+                        val dx = w * (zoom - 1) / 2
+                        val dy = h * (zoom - 1) / 2
+                        pan = Offset(next.x.coerceIn(-dx, dx), next.y.coerceIn(-dy, dy))
+                    } else if ((change.position - start).getDistance() * zoom > viewConfiguration.touchSlop || shift != Offset.Zero) {
+                        shift = change.position - start
+                        if (hit.kind == "angle") turn = moved(change.position)?.optJSONObject("overlay")
+                    }
+                    // Moving the caret can reopen the IME and resize the paper. Finish
+                    // calculating the drag in the original coordinate space first.
+                    if (!change.pressed && hit != null) {
+                        val result = if (shift != Offset.Zero) moved(change.position) else null
+                        select(hit)
+                        if (shift != Offset.Zero) apply(result)
+                    }
+                    change.consume()
+                    if (!change.pressed) break
+                }
+            } finally {
+                moving = null
+                shift = Offset.Zero
+                turn = null
+            }
+        }
+    }) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 12.dp.toPx() }
+        marks.forEach { (mark, shape) ->
+            val color = if (mark.index == selected) Color(0xFFCE3C00) else Color(0xFF00669B)
+            val pos = if (moving == mark.index && mark.kind != "angle") shift else Offset.Zero
+            val current = if (moving == mark.index) turn ?: shape else shape
+            val center = current.point(size.width, size.height) + pos
+            mark.row.optJSONObject("previous")?.let { old ->
+                drawMark(old, color, true)
+                drawLine(color, old.point(size.width, size.height), center, 1.dp.toPx())
+            }
+            drawMark(current, color, shift = pos)
+            paint.color = if (mark.index == selected) 0xFFCE3C00.toInt() else 0xFF00669B.toInt()
+            drawContext.canvas.nativeCanvas.drawText(mark.label, center.x + 3.dp.toPx(), center.y - 5.dp.toPx(), paint)
         }
     }
 }

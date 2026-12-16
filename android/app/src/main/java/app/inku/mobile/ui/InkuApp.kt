@@ -248,6 +248,7 @@ import app.inku.mobile.data.db.ExportTemplateEntity
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.pipeline.PlacementEditor
 import app.inku.mobile.pipeline.PlacementSubmission
+import app.inku.mobile.pipeline.moveNumbers
 import app.inku.mobile.data.db.renderingCanvasAspect
 import app.inku.mobile.data.DdlSource
 import app.inku.mobile.data.strings
@@ -722,6 +723,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         LocalShowTooltips provides state.showTooltips,
         LocalInkuColors provides extendedColors,
         LocalCompositionRangeTable provides compositionRanges,
+        LocalPlacement provides rememberPlacementPreview(state, viewModel),
         LocalDdlRangePreview provides viewModel::previewDdlRange,
     ) {
     val typography = remember(state.uiTextScale) { inkuTypography(state.uiTextScale) }
@@ -762,7 +764,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                     }
                 }
                 if (state.confirmDdlOverwrite) {
-                    DdlOverwriteDialog(viewModel)
+                    DdlOverwriteDialog(state, viewModel)
                 }
                 if (state.ddlEditorOpen) {
                     DdlEditorDialog(state, viewModel)
@@ -873,11 +875,18 @@ private fun CanvasFitDialog(question: app.inku.mobile.data.model.CanvasFitQuesti
 }
 
 @Composable
-private fun DdlOverwriteDialog(viewModel: InkuViewModel) {
+private fun DdlOverwriteDialog(state: InkuUiState, viewModel: InkuViewModel) {
+    val preview = LocalPlacement.current
+    val submission = preview.submission(state)
     AlertDialog(
         onDismissRequest = viewModel::cancelDdlOverwrite,
         title = { Text(S.ddlOverwriteTitle) },
-        text = { Text(S.ddlOverwriteBody) },
+        text = {
+            Column {
+                Text(S.ddlOverwriteBody)
+                preview.Notice(state)
+            }
+        },
         confirmButton = {
             TextButton(onClick = viewModel::confirmDdlOverwriteRegenerate) {
                 Text(S.ddlOverwriteRedraw)
@@ -888,12 +897,51 @@ private fun DdlOverwriteDialog(viewModel: InkuViewModel) {
                 TextButton(onClick = viewModel::cancelDdlOverwrite) {
                     Text(S.cancel)
                 }
-                TextButton(onClick = viewModel::confirmDdlOverwriteRenderEdited) {
+                TextButton(enabled = submission != null, onClick = {
+                    submission?.let(viewModel::confirmDdlOverwriteRenderEdited)
+                }) {
                     Text(S.drawFromDdl)
                 }
             }
         },
     )
+}
+
+@Composable
+internal fun WorkPlacementActions(item: HistoryItemEntity, state: InkuUiState, viewModel: InkuViewModel) {
+    val useDraft = item.id == state.selectedHistory?.id && !state.lineageDetached && state.pipelineView == null
+    val live = LocalPlacement.current
+    val ja = S.code == "ja"
+    val strings = S
+    val paper = if (useDraft) live.paper else remember(item.id) { PlacementPaperState() }
+    var saved by remember(item.id, useDraft, state.selectedModelId) { mutableStateOf<PlacementEditor?>(null) }
+    var failure by remember(item.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.id, useDraft, state.selectedModelId) {
+        if (useDraft) return@LaunchedEffect
+        val source = item.normalizedDdl?.takeIf(DdlSource::hasBody) ?: return@LaunchedEffect
+        try {
+            saved = viewModel.placementEditor(source, false, null, item)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = placementFailureText(error, strings)
+        }
+    }
+    (if (useDraft) live.failure else failure)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    val editor = (if (useDraft) live.editor else saved) ?: return
+    if (editor.marks.isEmpty()) return
+    Text(placementText("placement", ja), style = MaterialTheme.typography.titleSmall)
+    if (paper.error) Text(placementText("error", ja), color = MaterialTheme.colorScheme.error)
+    PlacementControls(editor, item, canvasAspectRatio(item.canvasAspect ?: state.selectedCanvasAspect), ja, selectedModelLabel(state),
+        paper, paper.selected, !state.isRunning, select = { paper.selected = it.index },
+        apply = { answer ->
+            paper.error = answer == null
+            if (answer != null) viewModel.editPlacement(item, useDraft, answer, null)
+        },
+        reposition = { indices ->
+            viewModel.editPlacement(item, useDraft, null, PlacementSubmission(editor.source,
+                state.placementDraft.takeIf { useDraft }, indices, editor.pending))
+        }, menu = true)
 }
 
 /** All saved-work entrances share this menu and the same immutable target. */
@@ -990,33 +1038,32 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
     val editorFocus = LocalFocusManager.current
     var newRecord by remember(completionContext) { mutableStateOf<String?>(null) }
     val placementRecord = if (newMode) newRecord else state.placementDraft
+    var movedRecord by remember(completionContext, placementRecord, editorValue.text) { mutableStateOf<String?>(null) }
     fun draftRecord(value: String?) {
         if (newMode) newRecord = value else viewModel.setPlacementDraft(value)
     }
-    var placementFailure by remember(completionContext, editorValue.text) { mutableStateOf(false) }
-    var basePlacement by remember(completionContext) { mutableStateOf<PlacementEditor?>(null) }
+    val placementStrings = S
     val placementKey = listOf(completionContext, pluginContext, state.selectedCanvasAspect, state.selectedModelId,
         state.selectedCatalogId, state.selectedStage2ModelId, placementRecord, editorValue.text, state.isDrawing)
+    var placementFailure by remember(placementKey) { mutableStateOf<String?>(null) }
     var placement by remember(placementKey) { mutableStateOf<PlacementEditor?>(null) }
     LaunchedEffect(placementKey) {
         if (!DdlSource.hasBody(editorValue.text) || state.isDrawing) return@LaunchedEffect
-        kotlinx.coroutines.delay(120)
+        kotlinx.coroutines.delay(140)
         placement = try {
-            viewModel.placementEditor(editorValue.text, newMode, placementRecord).also { basePlacement = it }
+            viewModel.placementEditor(editorValue.text, newMode, placementRecord)
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
-        } catch (_: Exception) {
-            placementFailure = true
+        } catch (error: Exception) {
+            placementFailure = placementFailureText(error, placementStrings)
             null
         }
     }
     val selectedMark = placement?.marks?.firstOrNull { editorValue.selection.start in it.start until it.end }
     session.onMove = { source, index, opened ->
-        val input = basePlacement?.input?.let { org.json.JSONObject(it.toString()) } ?: org.json.JSONObject()
-        input.put("source", source)
-        placementRecord?.let { input.put("placement_record", org.json.JSONObject(it)) }
-        val answer = runCatching { PlacementEditor(input).rewrite("move", index, opened = opened) }.getOrNull()
-        answer?.optJSONObject("placement_record")?.let { draftRecord(it.toString()) }
+        val answer = runCatching { placement.moveNumbers(source, index, opened) }
+            .onFailure { placementFailure = placementFailureText(it, placementStrings) }.getOrNull()
+        answer?.optJSONObject("placement_record")?.let { movedRecord = it.toString(); draftRecord(movedRecord) }
         answer?.optString("source")
     }
     var completionContextShown by remember { mutableStateOf<List<Any?>?>(null) }
@@ -1063,10 +1110,13 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
         }
     }
     fun syncEditor(leaving: Boolean = false) {
-        val update = session.update(DdlEditorSnapshot(editorState.text.toString(), editorState.selection,
-            editorState.composition, focused && !leaving, !viewModel.state.value.isDrawing))
-        if (update.names.isNotEmpty()) editorState.edit { update.applyTo(this) }
-        rangeStatus = update.status
+        val raw = editorState.text.toString()
+        placement?.takeIf { it.source == raw }?.let { checked ->
+            val update = session.update(DdlEditorSnapshot(raw, editorState.selection,
+                editorState.composition, focused && !leaving, !viewModel.state.value.isDrawing), checked)
+            if (update.names.isNotEmpty()) editorState.edit { update.applyTo(this) }
+            rangeStatus = update.status
+        }
         val source = editorState.text.toString()
         synchronization.publish(source, !viewModel.state.value.isDrawing)
             ?.let(if (newMode) viewModel::setDdlNewText else viewModel::setDdl)
@@ -1075,10 +1125,10 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
         val checked = placement ?: return
         syncEditor(leaving = true)
         if (checked.source != editorState.text.toString() || rangeStatus.invalid) return
-        val submission = PlacementSubmission(checked.source, placementRecord, indices, checked.pending)
+        val submission = PlacementSubmission(checked.source, movedRecord ?: placementRecord, indices, checked.pending)
         if (newMode) viewModel.drawNewDdl(submission) else viewModel.drawFromDdl(submission)
     }
-    LaunchedEffect(editorState, session, focused, state.isDrawing) {
+    LaunchedEffect(editorState, session, focused, state.isDrawing, placement) {
         androidx.compose.runtime.snapshotFlow {
             DdlEditorSnapshot(editorState.text.toString(), editorState.selection, editorState.composition, focused, !state.isDrawing)
         }.collect { syncEditor() }
@@ -1276,6 +1326,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
                             editorState.edit { selection = TextRange(mark.start + 1) }
                         }
                     },
+                    analysis = placement,
                     selectedPlacement = selectedMark,
                     pluginCalls = pluginCalls,
                     onWordTap = {
@@ -1284,7 +1335,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
                         if (current.selection != selected.selection) editorState.edit { selection = selected.selection }
                     },
                 )
-                if (placementFailure) Text(placementText("error", lang.code == "ja"), color = MaterialTheme.colorScheme.error)
+                placementFailure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 placement?.let { editor ->
                     PlacementControls(editor, work?.takeUnless { state.lineageDetached },
                         canvasAspectRatio(work?.canvasAspect ?: state.selectedCanvasAspect), lang.code == "ja",
@@ -1294,7 +1345,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft:
                             editorState.edit { selection = TextRange(mark.start + 1) }
                         },
                         apply = { answer ->
-                            placementFailure = answer == null
+                            placementFailure = if (answer == null) placementText("error", lang.code == "ja") else null
                             answer?.optJSONObject("placement_record")?.let { draftRecord(it.toString()) }
                             (answer?.opt("source") as? String)?.let { next ->
                                 session.reset()
@@ -3321,6 +3372,16 @@ private fun CanvasHeroCard(
                                         },
                                     )
                             )
+                            val preview = LocalPlacement.current
+                            val paper = preview.paper
+                            if (!presentation && paper.visible.value) preview.editor?.let { editor ->
+                                PlacementOverlay(editor, paper, paper.selected, !state.isRunning,
+                                    select = { paper.selected = it.index },
+                                    apply = { answer ->
+                                        paper.error = answer == null
+                                        answer?.let(viewModel::applyPlacementAnswer)
+                                    })
+                            }
                         }
                     }
                     if (presentation && !show3d) ArtworkDisplayStatus(previewStatus, Modifier.align(Alignment.Center))
@@ -3764,23 +3825,27 @@ private fun DrawPanel(
                     if (state.saijikiOpen) {
                         SaijikiPanel(state, viewModel)
                     }
-                    val preview = rememberPlacementPreview(state, viewModel)
+                    val preview = LocalPlacement.current
                     DdlPreviewBox(
-                        placement = preview,
+                        placement = preview.editor,
                         state = state,
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    PlacementNotice(preview?.pending ?: 0, S.code == "ja", selectedModelLabel(state))
+                    preview.Notice(state)
+                    if (preview.editor?.marks?.any { !it.row.isNull("overlay") } == true) {
+                        var show by preview.paper.visible
+                        FilterChip(show, { show = !show }, { Text(placementText("show", S.code == "ja")) })
+                    }
                     DrawingActionButton(
                         idleText = S.drawFromDdlButton,
                         icon = "btn-replay-ddl",
                         state = state,
                         onClick = {
-                            preview?.let { viewModel.drawFromDdl(PlacementSubmission(it.source, state.placementDraft, pending = it.pending)) }
+                            preview.submission(state)?.let(viewModel::drawFromDdl)
                         },
                         tonal = true,
-                        enabled = DdlSource.hasBody(state.ddl) && preview != null,
+                        enabled = DdlSource.hasBody(state.ddl) && preview.editor != null,
                     )
                     }
                 }
@@ -8461,6 +8526,7 @@ internal fun renderSentPrompts(prompts: SentPrompts, strings: app.inku.mobile.ui
     is SentPrompts.Recorded -> buildString {
         var first = true
         PromptStage.entries.forEachIndexed { index, stage ->
+            if (stage == PromptStage.Placement && stage !in prompts.stages && prompts.prompts[stage] == null) return@forEachIndexed
             if (stage in setOf(PromptStage.CatalogReading, PromptStage.Catalog) &&
                 !autoDescription && prompts.prompts[stage] == null) return@forEachIndexed
             if (!first) appendLine()
@@ -8973,16 +9039,41 @@ private fun HoleCompletionReasons(results: List<HoleCompletionResult>) {
     }
 }
 
+internal fun placementFailureText(error: Throwable, strings: InkuStrings): String {
+    val fallback = placementText("error", strings.code == "ja")
+    return app.inku.mobile.ui.i18n.messageFor(error, strings, fallback).ifBlank { fallback }
+}
+
+private class PlacementPreview(val paper: PlacementPaperState, val editor: PlacementEditor?, val failure: String?) {
+    fun submission(state: InkuUiState) = editor?.let { PlacementSubmission(it.source, state.placementDraft, pending = it.pending) }
+
+    @Composable fun Notice(state: InkuUiState) {
+        val message = failure ?: placementText("error", S.code == "ja").takeIf { paper.error }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        PlacementNotice(editor?.pending ?: 0, S.code == "ja", selectedModelLabel(state))
+    }
+}
+
+private val LocalPlacement = compositionLocalOf<PlacementPreview> { error("Missing placement preview") }
+
 @Composable
-private fun rememberPlacementPreview(state: InkuUiState, viewModel: InkuViewModel): PlacementEditor? {
+private fun rememberPlacementPreview(state: InkuUiState, viewModel: InkuViewModel): PlacementPreview {
+    val paper = remember(state.selectedHistory?.id, state.lineageDetached) { PlacementPaperState() }
     val key = listOf(state.ddl, state.selectedHistory?.id, state.pipelineView?.executionId, state.pipelineView?.sequence,
         state.placementDraft, state.lineageDetached, state.selectedCanvasAspect, state.selectedCatalogId,
-        state.selectedModelId, state.selectedStage2ModelId, state.importedPlugins, state.pluginPackagesRevision)
-    var preview by remember(key) { mutableStateOf<PlacementEditor?>(null) }
+        state.selectedModelId, state.selectedStage2ModelId, state.importedPlugins, state.pluginPackagesRevision,
+        state.ddlEditorOpen, state.uiLanguage, state.confirmDdlOverwrite)
+    var preview by remember(key) { mutableStateOf(PlacementPreview(paper, null, null)) }
     LaunchedEffect(key) {
-        if (!DdlSource.hasBody(state.ddl)) return@LaunchedEffect
-        kotlinx.coroutines.delay(150)
-        preview = runCatching { viewModel.placementEditor(state.ddl, false, state.placementDraft) }.getOrNull()
+        if ((state.ddlEditorOpen && !state.confirmDdlOverwrite) || !DdlSource.hasBody(state.ddl)) return@LaunchedEffect
+        kotlinx.coroutines.delay(140)
+        preview = try {
+            PlacementPreview(paper, viewModel.placementEditor(state.ddl, false, state.placementDraft), null)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            PlacementPreview(paper, null, placementFailureText(error, stringsFor(state.uiLanguage)))
+        }
     }
     return preview
 }
@@ -9065,13 +9156,14 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDdlKeywordHigh
     layout: TextLayoutResult,
     text: String,
     tokens: List<DdlVocabularyToken>,
-    excluded: List<RangeDisplaySpan> = emptyList(),
+    excluded: List<RangeDisplaySpan>,
+    spans: List<DdlKeywordSpan>,
 ) {
     if (text.isBlank() || tokens.isEmpty()) return
     val horizontalPad = Dimens.hairline.toPx()
     val verticalPad = Dimens.hairline.toPx()
     val radius = Dimens.highlightCorner.toPx()
-    ddlKeywordSpans(text, tokens.map { it.word }).forEach { (index, start, end) ->
+    spans.forEach { (index, start, end) ->
         if (excluded.any { it.start < end && it.nameEnd > start }) return@forEach
         var segmentStart = start
         while (segmentStart < end) {
@@ -9094,6 +9186,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDdlKeywordHigh
 
 internal class DdlKeywordHighlightTransformation(
     private val tokens: List<DdlVocabularyToken>,
+    private val spans: List<DdlKeywordSpan>,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         if (tokens.isEmpty() || text.text.isBlank()) {
@@ -9103,7 +9196,7 @@ internal class DdlKeywordHighlightTransformation(
         ddlTitleLineSpans(text.text).forEach { span ->
             builder.addStyle(SpanStyle(fontWeight = FontWeight.Bold), span.first, span.last + 1)
         }
-        ddlKeywordSpans(text.text, tokens.map { it.word }).forEach { (index, start, end) ->
+        spans.forEach { (index, start, end) ->
             val color = tokens[index].color
             builder.addStyle(SpanStyle(color = if (isLightColor(color)) PillInkOnLight else PillInkOnDark), start, end)
         }

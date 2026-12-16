@@ -2,6 +2,8 @@
 
 ## 2026-12-16 Placement in instructions
 
+Show placements also displays marks on the main artwork. In the refinement menu, select a phrase to bind it again or reposition it. Refit and reposition are also available for all applicable phrases. Reposition shows the target and model and asks for confirmation before sending. Work information shows the recorded system prompt and input sent to the placer.
+
 Tap a quoted position to reveal its numbers. After typing numbers or dragging a mark on the paper, use Bind again to associate the words with the current numbers. Refit to the law runs locally. Marks and previous positions are display overlays. Copy and export preserve the original text including the numbers.
 
 Direct drawing calls the placer for the phrases counted under Uses an LLM. Reposition selects phrases explicitly in a saved work. The drawing model receives instructions and existing shapes without the description or photo. The first send for an empty phrase introduced by migration marks it used in the same transaction. Completion of unquoted ranges still requires approval.

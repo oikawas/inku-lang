@@ -17,7 +17,7 @@ internal fun stageName(action: String, s: InkuStrings): String = when (action) {
     "generate_normalized_ddl" -> s.runStageInterpret
     "generate_sketch" -> s.runStageSketch
     "read_composition" -> s.runStageCompositionReading
-    "place_words" -> if (s.code == "ja") "置き手" else "Placer"
+    "place_words" -> if (s.code == "ja") "置き手" else "Placing words"
     "complete_visible_ddl_holes" -> s.runStageCompletion
     "select_image_catalog" -> s.runStageImageCatalog
     "write_image_ddl" -> s.runStageImageWriting

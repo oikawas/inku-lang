@@ -2,7 +2,7 @@ package app.inku.mobile.data.refinement
 
 import org.json.JSONObject
 
-enum class PromptStage { CatalogReading, Catalog, Sketch, Stage1, Composition, Laws, Colors, Stage2, Reading, DescriptionComposition, DescriptionDdl, DescriptionReview }
+enum class PromptStage { CatalogReading, Catalog, Sketch, Stage1, Composition, Laws, Colors, Stage2, Reading, DescriptionComposition, DescriptionDdl, DescriptionReview, Placement }
 
 data class SentPrompt(
     val system: String,
@@ -52,6 +52,7 @@ fun sentPromptsFromHistoryRecord(
         PromptStage.DescriptionComposition to "description_composition",
         PromptStage.DescriptionDdl to "description_ddl",
         PromptStage.DescriptionReview to "description_review",
+        PromptStage.Placement to "placement",
     )
     val records = names.mapValues { (_, name) ->
         prompts.optJSONObject(name)?.let { prompt ->

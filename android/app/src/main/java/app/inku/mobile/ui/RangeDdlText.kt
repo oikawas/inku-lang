@@ -63,10 +63,25 @@ internal fun RangeDdlText(
         if (edit?.source != source) edit = null
         hoveredBounds = null
     }
-    val display = remember(source, table, edit?.range?.start) { displayDdlRanges(source, table, edit?.range?.start) }
+    var standalone by remember(source) { mutableStateOf<app.inku.mobile.pipeline.PlacementEditor?>(null) }
+    LaunchedEffect(source, onEditSource == null) {
+        if (onEditSource == null && placement == null) {
+            kotlinx.coroutines.delay(140)
+            standalone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { locations(source) }
+        }
+    }
+    val analysis = placement ?: standalone
+    val display = remember(source, table, edit?.range?.start, analysis) {
+        displayDdlRanges(source, table, edit?.range?.start, analysis)
+    }
+    val highlights = remember(display, tokens) {
+        ddlKeywordSpans(display.text, tokens.map { it.word }, projected = true).filterNot { word ->
+            display.spans.any { it.range.quoted && it.start < word.end && word.start < it.nameEnd }
+        }
+    }
     val normal = MaterialTheme.colorScheme.onSurface
     val text = remember(display, tokens, placeInk, muted, normal) {
-        val highlighted = DdlKeywordHighlightTransformation(tokens).filter(AnnotatedString(display.text)).text
+        val highlighted = DdlKeywordHighlightTransformation(tokens, highlights).filter(AnnotatedString(display.text)).text
         AnnotatedString.Builder(highlighted).apply {
             display.spans.forEach { span ->
                 if (span.range.quoted) addStyle(SpanStyle(color = normal), span.start, span.nameEnd)
@@ -84,6 +99,21 @@ internal fun RangeDdlText(
     }
     fun show(bounds: DdlRangeBounds?, draft: String = source) {
         showPreview(bounds?.let { DdlRangePreview(draft, it) })
+    }
+    var pending by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(placement, pending) {
+        val current = edit ?: return@LaunchedEffect
+        if (pending != source || placement?.source != source || onEditSource == null) return@LaunchedEffect
+        var record: String? = null
+        val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            current.update(current.numbers, table, placement) { record = it }
+        }
+        if (edit != current) return@LaunchedEffect
+        pending = null
+        edit = next
+        record?.let(onRecord)
+        if (next.source != source) onEditSource(next.source)
+        show(next.lastValidBounds, next.source)
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         Text(
@@ -118,7 +148,7 @@ internal fun RangeDdlText(
                 }
                 .drawBehind {
                     val result = layout ?: return@drawBehind
-                    drawDdlKeywordHighlights(result, display.text, tokens, display.spans.filter { it.range.quoted })
+                    drawDdlKeywordHighlights(result, display.text, tokens, display.spans.filter { it.range.quoted }, highlights)
                     display.spans.forEach { span ->
                         var start = span.start
                         while (start < span.nameEnd) {
@@ -150,16 +180,11 @@ internal fun RangeDdlText(
                 OutlinedTextField(
                     value = current.numbers,
                     onValueChange = { value ->
-                        val next = current.update(value, table)
-                        if (next.valid && current.range.index != null && placement != null) {
-                            val input = org.json.JSONObject(placement.input.toString()).put("source", next.source)
-                            runCatching { app.inku.mobile.pipeline.PlacementEditor(input)
-                                .rewrite("move", current.range.index, opened = current.openedSource) }
-                                .getOrNull()?.optJSONObject("placement_record")?.let { onRecord(it.toString()) }
-                        }
-                        edit = next
-                        onEditSource(next.source)
-                        show(next.lastValidBounds, next.source)
+                        val typed = current.typedSource(value)
+                        if (typed == source) return@OutlinedTextField
+                        pending = typed
+                        edit = current.copy(numbers = value, source = typed, valid = true)
+                        onEditSource(typed)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(strings.rangeNumbers) },
@@ -171,6 +196,7 @@ internal fun RangeDdlText(
                 )
             }
             TextButton(onClick = {
+                pending = null
                 edit = null
                 show(null)
             }) { Text(strings.rangeClose) }

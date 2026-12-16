@@ -1625,19 +1625,41 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = localState.value.copy(placementDraft = record, ddlEditedAfterGeneration = record != null || localState.value.ddlEditedAfterGeneration)
     }
 
+    internal fun applyPlacementAnswer(answer: JSONObject) {
+        val current = localState.value
+        localState.value = current.copy(
+            placementDraft = answer.optJSONObject("placement_record")?.toString() ?: current.placementDraft,
+            ddl = answer.opt("source") as? String ?: current.ddl,
+            ddlEditedAfterGeneration = true,
+            message = null,
+        )
+    }
+
+    internal fun editPlacement(item: HistoryItemEntity, useDraft: Boolean, answer: JSONObject?, submission: PlacementSubmission?) {
+        if (localState.value.workActionsTarget?.id != item.id || state.value.isRunning) return
+        closeWorkActions()
+        if (!useDraft) applyHistorySelection(item, AppTab.Compose)
+        if (submission != null) {
+            requestDdlDraw(localState.value, false, submission)
+        } else {
+            answer?.let(::applyPlacementAnswer)
+            openDdlEditor()
+        }
+    }
+
     fun setDdl(value: String) {
         localState.value = localState.value.copy(ddl = value, ddlEditedAfterGeneration = true, message = null)
     }
 
-    internal suspend fun placementEditor(source: String, newDraft: Boolean, record: String?): app.inku.mobile.pipeline.PlacementEditor {
+    internal suspend fun placementEditor(source: String, newDraft: Boolean, record: String?, target: HistoryItemEntity? = null): app.inku.mobile.pipeline.PlacementEditor {
         val current = state.value
-        val parent = if (newDraft || current.lineageDetached) null else current.selectedHistory
+        val parent = target ?: (if (newDraft || current.lineageDetached) null else current.selectedHistory)
         val request = app.inku.mobile.pipeline.PaintRequest(
-            description = if (newDraft) "" else current.prompt,
+            description = target?.originalInput ?: if (newDraft) "" else current.prompt,
             stage1Model = current.selectedModelId, stage2Model = current.selectedStage2ModelId,
-            colorCatalogId = current.selectedCatalogId, canvasAspect = current.selectedCanvasAspect,
+            colorCatalogId = target?.renderingCatalogId ?: current.selectedCatalogId, canvasAspect = target?.renderingCanvasAspect ?: current.selectedCanvasAspect,
             autoRepair = true, instructionLang = InstructionLanguages.AUTO, uiLang = current.uiLanguage.code,
-            executionId = if (newDraft) null else matchingPipelineExecutionId(current), parentHistoryId = parent?.id,
+            executionId = if (newDraft || target != null) null else matchingPipelineExecutionId(current), parentHistoryId = parent?.id,
             importedPlugins = if (newDraft) current.ddlNew?.importedPlugins.orEmpty() else current.importedPlugins,
             renderWild = parent?.drawnWild ?: current.renderWild, placementRecordJson = record,
         )
@@ -3357,9 +3379,10 @@ class InkuViewModel @JvmOverloads constructor(
         runSubmit(current)
     }
 
-    fun confirmDdlOverwriteRenderEdited() {
+    internal fun confirmDdlOverwriteRenderEdited(placement: PlacementSubmission) {
+        if (placement.source != localState.value.ddl || placement.record != localState.value.placementDraft) return
         localState.value = localState.value.copy(confirmDdlOverwrite = false)
-        drawFromDdl()
+        drawFromDdl(placement)
     }
 
     private fun beginDrawingRun(keepDescriptionParent: Boolean = false): Long {
@@ -3690,7 +3713,7 @@ class InkuViewModel @JvmOverloads constructor(
         requestDdlDraw(state.value.ddlNewDrawSnapshot(draft), newDraft = true, placement)
     }
 
-    internal fun drawFromDdl(placement: PlacementSubmission? = null) = requestDdlDraw(state.value.copy(ddl = localState.value.ddl), newDraft = false, placement)
+    internal fun drawFromDdl(placement: PlacementSubmission) = requestDdlDraw(state.value.copy(ddl = localState.value.ddl, placementDraft = localState.value.placementDraft), newDraft = false, placement)
 
     private fun requestDdlDraw(current: InkuUiState, newDraft: Boolean, placement: PlacementSubmission?) {
         if (placement != null && placement.source != current.ddl) return

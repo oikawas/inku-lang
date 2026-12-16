@@ -24,11 +24,11 @@ internal data class DdlKeywordSpan(val token: Int, val start: Int, val end: Int)
 
 /** Every place a vocabulary word is coloured in `text`, in list order, the
  *  first word to reach a character keeping it, and none inside a title line. */
-internal fun ddlKeywordSpans(text: String, words: List<String>): List<DdlKeywordSpan> {
+internal fun ddlKeywordSpans(text: String, words: List<String>, projected: Boolean = false): List<DdlKeywordSpan> {
     if (text.isBlank()) return emptyList()
     val occupied = BooleanArray(text.length)
     ddlTitleLineSpans(text).forEach { span -> for (i in span) occupied[i] = true }
-    locations(text)?.marks?.filter { it.quoted }?.forEach { mark ->
+    if (!projected) locations(text)?.marks?.filter { it.quoted }?.forEach { mark ->
         val wordsSpan = mark.row.getJSONObject("words_span")
         occupied.fill(true, wordsSpan.getInt("utf16_start"), wordsSpan.getInt("utf16_end"))
     }

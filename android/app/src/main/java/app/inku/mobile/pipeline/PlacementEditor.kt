@@ -42,6 +42,26 @@ internal class PlacementEditor(
     }
 }
 
+/** Never synthesize a partial record while the saved context is still loading. */
+internal fun PlacementEditor?.moveNumbers(source: String, index: Int, opened: String): JSONObject? {
+    if (this == null || this.source != source || !input.has("config")) return null
+    return rewrite("move", index, opened = opened)
+}
+
+internal class PlacementDrags {
+    private var index: Int? = null
+    private var expected: String? = null
+    private var opened = ""
+
+    fun move(editor: PlacementEditor, target: Int, drag: List<Float>): JSONObject {
+        if (index != target || expected != editor.source) opened = editor.source
+        val result = editor.rewrite("move", target, drag, opened)
+        index = target
+        expected = result.getString("source")
+        return result
+    }
+}
+
 internal data class PlacementSubmission(
     val source: String,
     val record: String?,

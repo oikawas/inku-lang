@@ -20,6 +20,16 @@ class PlacementExamplesTest {
         }
     }
 
+    @Test fun moveRequiresTheCurrentSavedContext() {
+        val source = "「川辺」（横0.1〜0.4、縦0.1〜0.4）に、赤い円を1個置く。"
+        val loading: PlacementEditor? = null
+        assertEquals(null, loading.moveNumbers(source, 0, source))
+        val unconfigured = PlacementEditor(JSONObject().put("source", source))
+        assertEquals(null, unconfigured.moveNumbers(source, 0, source))
+        assertEquals(null, unconfigured.moveNumbers(source + "。", 0, source))
+        assertEquals(true, app.inku.mobile.ui.locations(source) === app.inku.mobile.ui.locations(source))
+    }
+
     @Test fun replaySharedExamples() {
         val path = System.getenv("INKU_PLACEMENT_EXAMPLES") ?: return
         val doc = JSONObject(File(path).readText())
@@ -27,6 +37,7 @@ class PlacementExamplesTest {
         val config = doc.getString("config_pointer").trim('/').split('/').fold(root) { obj, field -> obj.getJSONObject(field) }
         val cases = doc.getJSONArray("cases")
         val ids = mutableSetOf<String>()
+        val drags = PlacementDrags()
         repeat(cases.length()) { i ->
             val sample = cases.getJSONObject(i)
             val id = sample.getString("id")
@@ -41,6 +52,12 @@ class PlacementExamplesTest {
             }
             val expected = sample.getJSONObject("output")
             compare(id, expected, JSONObject(answer.decodeToString()))
+            if (id.contains("-drag-author-")) {
+                val input = JSONObject(bytes.decodeToString()).apply { remove("opened_source") }
+                val drag = input.getJSONArray("drag")
+                val moved = drags.move(PlacementEditor(input), input.getInt("index"), List(6) { drag.getDouble(it).toFloat() })
+                assertEquals(id, expected.getString("source"), moved.getString("source"))
+            }
             if (expected.has("pending")) {
                 val editor = PlacementEditor(JSONObject(bytes.decodeToString()))
                 val ja = sample.getString("language") == "ja"

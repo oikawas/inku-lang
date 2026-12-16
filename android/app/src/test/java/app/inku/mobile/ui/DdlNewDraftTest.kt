@@ -93,6 +93,17 @@ class DdlNewDraftTest {
         assertTrue(answer.contains("drawFromDdl(pending.snapshot, if (contain) \"contain\" else \"none\", pending.newDraft, pending.placement)"))
     }
 
+    @Test fun editedInstructionsKeepPlacementConsentAndLocalizedFailure() {
+        val source = viewModelSource()
+        val overwrite = section(source, "fun confirmDdlOverwriteRenderEdited(", "private fun beginDrawingRun")
+        assertTrue(overwrite.contains("drawFromDdl(placement)"))
+        assertTrue(overwrite.contains("placement.record != localState.value.placementDraft"))
+        val error = app.inku.mobile.ui.i18n.InkuFailure { it.inputTooLong("ddl", 5001, 5000) }
+        for (strings in listOf(app.inku.mobile.ui.i18n.InkuStringsJa, app.inku.mobile.ui.i18n.InkuStringsEn)) {
+            assertEquals(strings.inputTooLong("ddl", 5001, 5000), placementFailureText(error, strings))
+        }
+    }
+
     @Test
     fun openingTypingReadingAndCancellingLeaveTheStudioAsItWas() {
         val opened = studio.openDdlNew()

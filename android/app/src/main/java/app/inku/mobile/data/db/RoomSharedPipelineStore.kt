@@ -232,9 +232,9 @@ class RoomSharedPipelineStore(
 
     override suspend fun claimMigrationSend(ownerId: String, executionId: String, sequence: String,
         expectedState: ByteArray, nextState: ByteArray, parentId: String): Boolean = database.withTransaction {
-        if (!compareAndSetHostState(ownerId, executionId, sequence, expectedState, nextState)) return@withTransaction false
-        consumeMigration(database.openHelper.writableDatabase, parentId)
-        true
+        recordMigrationSend(database.openHelper.writableDatabase, parentId) {
+            compareAndSetHostState(ownerId, executionId, sequence, expectedState, nextState)
+        }
     }
 
     override suspend fun compareAndSetHostState(ownerId: String, executionId: String, sequence: String,
@@ -743,6 +743,14 @@ class RoomSharedPipelineStore(
     }
 
     companion object {
+        /** The caller owns the transaction. A lost marker must roll back the execution CAS. */
+        internal suspend fun recordMigrationSend(db: androidx.sqlite.db.SupportSQLiteDatabase,
+            parentId: String, claim: suspend () -> Boolean): Boolean {
+            if (!claim()) return false
+            consumeMigration(db, parentId)
+            return true
+        }
+
         internal fun consumeMigration(db: androidx.sqlite.db.SupportSQLiteDatabase, parentId: String) {
             val old = db.query("SELECT render_metadata_json FROM history_payloads WHERE id=?", arrayOf(parentId)).use {
                 if (!it.moveToFirst()) throw app.inku.mobile.pipeline.PipelineHostException("migration_claim_failed")

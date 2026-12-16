@@ -19,6 +19,7 @@ import app.inku.mobile.data.lineage.LineageGraphNode
 import app.inku.mobile.llm.ModelProvider
 import app.inku.mobile.llm.ModelRequest
 import app.inku.mobile.pipeline.*
+import app.inku.mobile.ui.i18n.*
 import app.inku.mobile.ui.settings.*
 import app.inku.mobile.ui.theme.inkuColorScheme
 import kotlinx.coroutines.runBlocking
@@ -73,35 +74,52 @@ class PositionNotationDeviceTest {
                     InkuViewModel(context.applicationContext as Application, repositoryOverride = repository) as T
             })[InkuViewModel::class.java]
             var info by mutableStateOf(false)
+            var english by mutableStateOf(false)
             ui.setContent {
                 val state by vm.state.collectAsState()
                 MaterialTheme(colorScheme = inkuColorScheme(true)) {
                     if (info) GenerationInfoSheet(work, vm) { info = false }
-                    else androidx.compose.material3.Surface { DrawDefaultsSettingsPanel(state, vm) }
+                    else CompositionLocalProvider(
+                        LocalUiLanguage provides if (english) UiLanguage.En else UiLanguage.Ja,
+                        LocalStrings provides if (english) InkuStringsEn else InkuStringsJa,
+                    ) {
+                        androidx.compose.material3.Surface { DrawDefaultsSettingsPanel(state, vm) }
+                    }
                 }
             }
-            val words = hasText("位置の書き方 · 言葉と数")
-            val numbers = hasText("位置の書き方 · 数だけ")
-            ui.onNode(words).performScrollTo().assertIsDisplayed()
-            capture("words", words)
-            val rowY = ui.onNode(words).fetchSemanticsNode().boundsInRoot.center.y
-            val inRow = SemanticsMatcher("switch aligned with position notation") {
-                rowY in it.boundsInRoot.top..it.boundsInRoot.bottom
+            val words = hasText("言葉と数")
+            val numbers = hasText("数だけ")
+            fun assertChoice(chosen: SemanticsMatcher, other: SemanticsMatcher) {
+                ui.onNodeWithText(if (english) "Position notation" else "位置の書き方").performScrollTo().assertIsDisplayed()
+                ui.onNode(chosen).performScrollTo().assertIsDisplayed().assertIsSelected()
+                ui.onNode(other).assertIsDisplayed().assertIsNotSelected()
             }
-            ui.onNode(isToggleable() and inRow).assertIsOn().performClick()
+            assertChoice(words, numbers)
+            capture("words", words)
+            ui.onNode(numbers).performClick()
             ui.waitUntil(10000) {
                 val raw = runBlocking { repository.getSetting(SETTING_KEY_DRAW_DEFAULTS) }
                 DrawDefaultsState.fromJson(raw).describe.placement == PositionNotation.Numbers
             }
-            ui.onNode(numbers).performScrollTo().assertIsDisplayed()
+            assertChoice(numbers, words)
             capture("numbers", numbers)
             ui.onNodeWithText("記述バッチ").performScrollTo().performClick()
-            ui.onNode(words).performScrollTo().assertIsDisplayed()
+            assertChoice(words, numbers)
             ui.onNodeWithText("画像").performScrollTo().performClick()
             ui.onNode(hasText("位置の書き方", substring = true)).assertDoesNotExist()
             ui.onNodeWithText("記述").performScrollTo().performClick()
-            ui.onNode(numbers).performScrollTo().assertIsDisplayed()
-            ui.runOnIdle { info = true }
+            assertChoice(numbers, words)
+            ui.runOnIdle { english = true }
+            val wordsEn = hasText("Words and coordinates")
+            val numbersEn = hasText("Coordinates only")
+            assertChoice(numbersEn, wordsEn)
+            capture("numbers-en", numbersEn)
+            ui.onNode(wordsEn).performClick()
+            assertChoice(wordsEn, numbersEn)
+            capture("words-en", wordsEn)
+            ui.onNode(numbersEn).performClick()
+            assertChoice(numbersEn, wordsEn)
+            ui.runOnIdle { english = false; info = true }
             val label = hasText("位置の書き方")
             ui.waitForIdle()
             val record = runBlocking { vm.savedWorkContext(work.id) }

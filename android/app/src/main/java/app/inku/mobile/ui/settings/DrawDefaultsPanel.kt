@@ -10,7 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -148,41 +153,15 @@ internal fun DrawDefaultsSettingsPanel(
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
             ) {
                 if (!purpose.isImageBased) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                        Text(
-                            strings.drawRouteHeading,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(Dimens.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dimens.radiusCard))
-                                .padding(Dimens.spaceXs),
-                        ) {
-                            listOf(
-                                DrawRoute.ReadAndDraw to strings.drawRouteWords,
-                                DrawRoute.Stages to strings.drawRoutePlan,
-                            ).forEach { (option, label) ->
-                                val isSelected = entry.drawRoute == option
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                                            RoundedCornerShape(Dimens.radiusCard),
-                                        )
-                                        .semantics { selected = isSelected }
-                                        .clickable(role = Role.RadioButton) {
-                                            viewModel.updateDrawDefault(purpose, entry.copy(drawRoute = option))
-                                        }
-                                        .padding(Dimens.spaceM),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(label, style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
+                    DefaultSegments(
+                        title = strings.drawRouteHeading,
+                        options = listOf(
+                            DrawRoute.ReadAndDraw to strings.drawRouteWords,
+                            DrawRoute.Stages to strings.drawRoutePlan,
+                        ),
+                        value = entry.drawRoute,
+                    ) { route ->
+                        viewModel.updateDrawDefault(purpose, entry.copy(drawRoute = route))
                     }
 
                     DefaultSwitchRow(
@@ -215,14 +194,13 @@ internal fun DrawDefaultsSettingsPanel(
                         },
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                        DefaultSwitchRow(
-                            title = "${strings.positionNotation} · ${entry.placement.positionLabel(strings)}",
-                            checked = entry.placement == PositionNotation.Words,
-                            onCheckedChange = { on ->
-                                val notation = if (on) PositionNotation.Words else PositionNotation.Numbers
-                                viewModel.updateDrawDefault(purpose, entry.copy(placement = notation))
-                            },
-                        )
+                        DefaultSegments(
+                            title = strings.positionNotation,
+                            options = PositionNotation.entries.map { it to it.positionLabel(strings) },
+                            value = entry.placement,
+                        ) { notation ->
+                            viewModel.updateDrawDefault(purpose, entry.copy(placement = notation))
+                        }
                         Text(strings.positionHelp, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -321,6 +299,42 @@ internal fun DrawDefaultsSettingsPanel(
                     ) {
                         Text(strings.restoreDefaults, style = MaterialTheme.typography.labelMedium)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> DefaultSegments(
+    title: String,
+    options: List<Pair<T, String>>,
+    value: T,
+    onSelect: (T) -> Unit,
+) {
+    val shape = RoundedCornerShape(Dimens.radiusCard)
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .selectableGroup()
+                .border(Dimens.hairline, MaterialTheme.colorScheme.outlineVariant, shape)
+                .padding(Dimens.spaceXs),
+        ) {
+            options.forEach { (option, label) ->
+                val isSelected = value == option
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(if (isSelected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, shape)
+                        .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
+                        .padding(Dimens.spaceM),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                 }
             }
         }

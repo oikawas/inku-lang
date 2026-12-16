@@ -73,7 +73,7 @@ class PlacementExamplesTest {
                 repeat(rows.length()) { at ->
                     val row = rows.getJSONObject(at)
                     val flags = row.getJSONArray("flags")
-                    val keys = listOfNotNull(row.getString("state").takeIf { row.getBoolean("quoted") }) +
+                    val keys = listOfNotNull(row.getString("state").takeIf { row.getString("words").isNotBlank() && row.getString("kind") != "angle" }) +
                         List(flags.length()) { flags.getString(it) }
                     val label = keys.mapNotNull(labels::get).joinToString("") { " ［${if (ja) it.first else it.second}］" }
                     val tag = tags.singleOrNull { it.markIndex == row.getInt("index") }
@@ -82,7 +82,7 @@ class PlacementExamplesTest {
                 }
             }
         }
-        assertEquals(90, ids.size)
+        assertEquals(107, ids.size)
     }
 
     private fun compare(path: String, expected: Any, actual: Any) {

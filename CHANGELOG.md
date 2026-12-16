@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Android, when only the words of a saved unquoted range change, the drawing model updates the numbers after the Uses an LLM confirmation. Ordinary holes still need approval first, so a mixed edit takes two initial requests instead of one. The completion badge and range approval hint are gone. “Numbers edited” becomes “moved from the words”. Older named ranges retain dotted underlines, folding and frame previews and now support dragging and repositioning. Empty phrases from migration are sent automatically at most once per work. Older apps may omit badges and lose the record on resave. The numbers stay in the instructions.
+
 - Android shows when quoted positions and numbers have diverged. Drag marks on the main artwork or use the refinement menu to bind the words again or refit them to a law. Untouched phrases keep their folds and badges while typing. The editor shows how many phrases need the placer before drawing. Reposition confirms the target and model before sending and creates a child work. Change layout carries forward the selected composition record.
 
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.

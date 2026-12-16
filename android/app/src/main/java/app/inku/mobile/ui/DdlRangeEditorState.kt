@@ -73,30 +73,19 @@ internal data class DdlSourceChange(val start: Int, val end: Int, val replacemen
 
 internal data class DdlEditorLabel(val range: DdlNamedRange, val start: Int, val end: Int, val dotted: Boolean)
 
-internal data class DdlEditorCompletionTag(val offset: Int, val text: String, val markIndex: Int? = null, val start: Int = offset, val label: String = "")
-
-internal fun completionRangeEditorTags(
-    ranges: List<app.inku.mobile.pipeline.CompletionRangeState>,
-    strings: app.inku.mobile.ui.i18n.InkuStrings,
-): List<DdlEditorCompletionTag> = ranges.map { DdlEditorCompletionTag(it.end, " ［${strings.completionRangeState(it.state)}］", start = it.start) }
-
-internal fun completionRangeEditorNote(
-    ranges: List<app.inku.mobile.pipeline.CompletionRangeState>,
-    strings: app.inku.mobile.ui.i18n.InkuStrings,
-): String? = ranges.count { it.state == "words_changed" }.takeIf { it > 0 }?.let(strings::completionRangeWordsEdited)
+internal data class DdlEditorPlacementTag(val offset: Int, val text: String, val markIndex: Int? = null, val start: Int = offset, val label: String = "")
 
 /** Display only. Cached offsets never authorize a move, a draw or a provider call. */
 internal data class DdlPresentation(
     val source: String,
     val ranges: List<DdlNamedRange>,
-    val placements: List<DdlEditorCompletionTag>,
-    val completions: List<DdlEditorCompletionTag> = emptyList(),
+    val placements: List<DdlEditorPlacementTag>,
 ) {
     fun mapped(text: String): DdlPresentation {
         val edit = DdlSourceChange.between(source, text) ?: return this
         // Insertions at the left edge precede a phrase, those at the right follow it.
         fun untouched(start: Int, end: Int) = edit.end <= start || edit.start >= end
-        fun tags(rows: List<DdlEditorCompletionTag>) = rows.mapNotNull { row ->
+        fun tags(rows: List<DdlEditorPlacementTag>) = rows.mapNotNull { row ->
             if (!untouched(row.start, row.offset)) null else row.copy(
                 start = edit.map(row.start, after = true), offset = edit.map(row.offset), markIndex = null)
         }
@@ -106,12 +95,12 @@ internal data class DdlPresentation(
             range.copy(start = range.start + shift, end = range.end + shift,
                 wordsStart = range.wordsStart?.plus(shift), wordsEnd = range.wordsEnd?.plus(shift), index = null)
         }
-        return DdlPresentation(text, kept, tags(placements), tags(completions))
+        return DdlPresentation(text, kept, tags(placements))
     }
 
     fun project(snapshot: DdlEditorSnapshot, table: CompositionRangeTable): DdlEditorProjection {
         val view = mapped(snapshot.source)
-        return ddlEditorProjection(snapshot, table, view.completions + view.placements, ranges = view.ranges)
+        return ddlEditorProjection(snapshot, table, view.placements, ranges = view.ranges)
     }
 }
 
@@ -120,7 +109,7 @@ internal class DdlEditorProjection(
     val source: String,
     val deletions: List<DdlSourceChange>,
     val labels: List<DdlEditorLabel>,
-    val tags: List<DdlEditorCompletionTag> = emptyList(),
+    val tags: List<DdlEditorPlacementTag> = emptyList(),
 ) {
     fun applyTo(buffer: TextFieldBuffer) {
         (deletions + tags.map { DdlSourceChange(it.offset, it.offset, it.text) })
@@ -135,7 +124,7 @@ internal class DdlEditorProjection(
 internal fun ddlEditorProjection(
     snapshot: DdlEditorSnapshot,
     table: CompositionRangeTable,
-    completionTags: List<DdlEditorCompletionTag> = emptyList(),
+    placementTags: List<DdlEditorPlacementTag> = emptyList(),
     ranges: List<DdlNamedRange> = ddlNamedRanges(snapshot.source, table, allQuotes = true),
 ): DdlEditorProjection {
     val deletions = mutableListOf<DdlSourceChange>()
@@ -155,12 +144,12 @@ internal fun ddlEditorProjection(
     }
     // Clipboard selections and in-progress IME text remain the author's raw text.
     val tags = if (!snapshot.selection.collapsed && snapshot.composition == null) emptyList() else
-        completionTags.filter { tag ->
+        placementTags.filter { tag ->
             tag.offset in 0..snapshot.source.length && snapshot.composition?.let {
                 it.min < tag.offset && it.max > tag.start
             } != true
         }.groupBy { it.offset }.map { (end, group) ->
-            DdlEditorCompletionTag(end, group.joinToString("") { it.text }, group.firstNotNullOfOrNull { it.markIndex })
+            DdlEditorPlacementTag(end, group.joinToString("") { it.text }, group.firstNotNullOfOrNull { it.markIndex })
         }.sortedBy { it.offset }
     val projection = DdlEditorProjection(snapshot.source, deletions.sortedBy { it.start }, emptyList(), tags)
     return DdlEditorProjection(snapshot.source, projection.deletions, ranges.filter { it.name.isNotEmpty() }.map { range ->

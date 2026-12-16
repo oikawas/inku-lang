@@ -1673,16 +1673,6 @@ class InkuViewModel @JvmOverloads constructor(
         return withContext(Dispatchers.IO) { repository.placementEditor(source, request) }
     }
 
-    /** The new-instructions window reads with no run and no work: what it draws is a work of its own. */
-    internal suspend fun completionRangeStates(source: String, newDraft: Boolean = false): List<app.inku.mobile.pipeline.CompletionRangeState> {
-        val current = localState.value
-        return withContext(Dispatchers.IO) {
-            if (newDraft) repository.completionRangeStates(source, null, null)
-            else repository.completionRangeStates(source, matchingPipelineExecutionId(current),
-                current.selectedHistory?.id?.takeUnless { current.lineageDetached })
-        }
-    }
-
     /** The new-instructions window reads as a new work, with the definitions read into that window. */
     internal suspend fun pluginEditorAnalysis(source: String, language: String, newDraft: Boolean = false): JSONObject {
         val current = localState.value

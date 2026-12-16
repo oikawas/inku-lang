@@ -36,8 +36,6 @@ internal data class CompositionRangeName(val key: String, val ja: String, val en
 /** The table is always supplied by core, never copied into the Android source. */
 internal class CompositionRangeTable(val ranges: List<CompositionRangeName>) {
     fun at(bounds: DdlRangeBounds): CompositionRangeName? = ranges.firstOrNull { it.bounds == bounds }
-    fun matches(name: String, language: String, bounds: DdlRangeBounds?): Boolean =
-        bounds != null && ranges.any { it.bounds == bounds && it.words(language).equals(name, ignoreCase = language == "en") }
 
     companion object {
         val Empty = CompositionRangeTable(emptyList())
@@ -119,16 +117,14 @@ internal fun ddlNamedRanges(source: String, table: CompositionRangeTable, allQuo
             val quoted = row.optBoolean("quoted")
             val raw = row.optJSONObject("name_span")
             if (raw == null && !quoted && row.optBoolean("valid")) return@repeat
-            var from = raw?.getInt("utf16_start") ?: start
+            val from = raw?.getInt("utf16_start") ?: start
             val until = raw?.getInt("utf16_end") ?: mark?.row?.optInt("fold_from", start) ?: start
-            // Older Android documents also put the English marker after the article.
-            val legacy = language == "en" && source.startsWith("the [composition] ", start) && from == start + 4
-            if (legacy) from += "[composition] ".length
-            val prefix = if (legacy) "the " else source.substring(row.optJSONObject("marker_span")?.getInt("utf16_end") ?: start, from)
+            val marker = row.optJSONObject("marker_span")
+            val prefix = if (marker == null) source.substring(start, from) else
+                source.substring(start, marker.getInt("utf16_start")) + source.substring(marker.getInt("utf16_end"), from)
             add(DdlNamedRange(start, end, language, source.substring(from, until), prefix,
                 source.substring(body.getInt("utf16_start") - 1, end), row.bounds(),
-                (mark != null && !mark.row.isNull("fold_from")) ||
-                    (legacy && table.matches(source.substring(from, until), language, row.bounds())), mark?.row?.getJSONObject("words_span")?.getInt("utf16_start"),
+                mark != null && !mark.row.isNull("fold_from"), mark?.row?.getJSONObject("words_span")?.getInt("utf16_start"),
                 mark?.row?.getJSONObject("words_span")?.getInt("utf16_end"), mark?.index, quoted))
         }
         if (allQuotes) editor.marks.filter { it.quoted && it.kind != "range" }.forEach { mark ->
@@ -176,7 +172,7 @@ internal data class DdlRangeEdit(
     val numbers: String, val source: String, val lastValidBounds: DdlRangeBounds?, val valid: Boolean,
     val openedSource: String = source,
 ) {
-    fun typedSource(value: String) = before + range.article + range.name + (if (range.language == "en") " " else "") + value + after
+    fun typedSource(value: String) = source.dropLast(after.length + numbers.length) + value + after
 
     fun update(value: String, table: CompositionRangeTable,
         analysis: PlacementEditor? = locations(typedSource(value)), onRecord: (String) -> Unit = {}): DdlRangeEdit {

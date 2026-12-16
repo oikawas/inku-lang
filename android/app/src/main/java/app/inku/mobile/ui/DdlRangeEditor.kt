@@ -55,19 +55,17 @@ internal data class PluginEditorCall(val start: Int, val end: Int, val text: Str
 @Composable
 internal fun rememberDdlPresentation(
     source: String, analysis: app.inku.mobile.pipeline.PlacementEditor?, context: Any?,
-    ja: Boolean, composing: Boolean = false, completionTags: List<DdlEditorCompletionTag>? = null,
+    ja: Boolean, composing: Boolean = false,
 ): DdlPresentation? {
     val table = LocalCompositionRangeTable.current
     var previous by remember(context, table, ja) { mutableStateOf<DdlPresentation?>(null) }
-    val next = remember(source, analysis, previous, composing, completionTags) {
+    val next = remember(source, analysis, previous, composing) {
         val retained = previous?.mapped(source)
         val current = analysis?.takeIf { it.source == source }
         when {
             composing && retained != null -> retained
             current != null -> DdlPresentation(source,
-                ddlNamedRanges(source, table, allQuotes = true, analysis = current), current.tags(ja),
-                completionTags ?: retained?.completions.orEmpty())
-            completionTags != null -> retained?.copy(completions = completionTags)
+                ddlNamedRanges(source, table, allQuotes = true, analysis = current), current.tags(ja))
             else -> retained
         }
     }

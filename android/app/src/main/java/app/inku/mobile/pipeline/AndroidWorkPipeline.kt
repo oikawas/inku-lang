@@ -135,7 +135,10 @@ class AndroidWorkPipeline(
         for (name in listOf("placement_record", "completion_ranges", "description_ddl", "laws_basis")) {
             input.put(name, context?.optJSONObject(name))
         }
-        request.placementRecordJson?.let { input.put("placement_record", JSONObject(it)) }
+        request.placementRecordJson?.let {
+            input.put("placement_record", JSONObject(it))
+            input.remove("completion_ranges")
+        }
         parent?.history?.let { input.put("migration_placement", JSONObject(it.renderMetadataJson).optJSONObject("migration_placement")) }
         return PlacementEditor(input, binding)
     }
@@ -1147,7 +1150,7 @@ class AndroidWorkPipeline(
                 migrationPlacementJson = if (descriptionFlow) null else parentMetadata?.optJSONObject("migration_placement")?.toString(),
                 allowPlacement = !descriptionFlow && request.allowPlacement && request.recomposeMode == null,
                 completionRangesJson = when {
-                    descriptionFlow -> null
+                    descriptionFlow || request.placementRecordJson != null -> null
                     inherited != null -> inherited.completionRangesJson
                     else -> savedInheritance?.optJSONObject("completion_ranges")?.toString()
                 },

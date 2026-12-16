@@ -5,6 +5,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -113,6 +114,42 @@ class PlacementEditingDeviceTest {
         selected(3)
         Assert.assertEquals(draft, vm.state.value.ddl)
         Assert.assertEquals(record, vm.state.value.placementDraft)
+    }
+
+    @Test fun renamedUnquotedRangeAsksBeforeSending() {
+        val original = "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。"
+        val edited = original.replace("右下", "星のそば")
+        val record = """{"schema":"inku.placement-record.v1","placements":[{"by":"completion","kind":"range",
+            "numbers":["2/3","1","2/3","1"],"sentence":"\uFFFCに、赤い円を1個置く","words":"右下"}]}"""
+        ui.runOnIdle {
+            vm.setDdl(edited)
+            vm.setPlacementDraft(record)
+            vm.openDdlEditor()
+        }
+        waitForTag("ddl-range-input")
+        val ja = vm.state.value.uiLanguage.code == "ja"
+        val badge = placementText("words_changed", ja)
+        val field = ui.onNodeWithTag("ddl-range-input")
+        ui.waitUntil(15000) {
+            val results = mutableListOf<TextLayoutResult>()
+            field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            results.singleOrNull()?.layoutInput?.text?.text == edited.replace("）", "） ［$badge］")
+        }
+        fun capture(name: String, tag: String) {
+            val root = ui.onNode(isDialog() and hasAnyDescendant(hasTestTag(tag)))
+            val bitmap = root.captureToImage().asAndroidBitmap()
+            java.io.File(ui.activity.cacheDir, name).outputStream().use {
+                Assert.assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        capture("m11b3-edited.png", "ddl-range-input")
+        ui.onNodeWithTag("placement-draw").assertIsEnabled().performClick()
+        waitForTag("placement-consent")
+        capture("m11b3-consent.png", "placement-cancel")
+        ui.onNodeWithTag("placement-cancel").performClick()
+        ui.onNodeWithTag("placement-consent").assertDoesNotExist()
+        Assert.assertEquals(edited, vm.state.value.ddl)
+        Assert.assertFalse(vm.state.value.isDrawing)
     }
 
     @Test fun swipesOffTheMarkNavigateBothWays() {

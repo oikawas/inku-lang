@@ -365,9 +365,6 @@ class InkuRepository(
 
     internal suspend fun placementEditor(source: String, request: PaintRequest) = pipeline.placementEditor(source, request)
 
-    suspend fun completionRangeStates(source: String, executionId: String?, historyId: String?) =
-        pipeline.completionRangeStates(source, executionId, historyId)
-
     /**
      * The drawing to put back on screen at start, if one was left behind: an
      * execution still running or waiting on the author, or one that completed

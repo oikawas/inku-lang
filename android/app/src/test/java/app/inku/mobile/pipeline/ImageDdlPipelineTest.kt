@@ -206,6 +206,67 @@ class ImageDdlPipelineTest {
         assertEquals(1, fixture.pipeline.placementEditor("$source\n$source", run).pending)
     }
 
+    private fun Fixture.adopt(id: String, request: PaintRequest, result: PaintResult): PipelineHistoryLinkEntity {
+        val link = requireNotNull(result.managedHistoryLink)
+        val item = HistoryItemEntity(id = id, createdAt = 1, updatedAt = 1, originalInput = "",
+            normalizedDdl = result.normalizedDdl, scoreJson = result.scoreJson, displaySvg = result.displaySvg,
+            stage1Model = request.stage1Model, stage2Model = request.stage2Model, renderMetadataJson = result.renderMetadataJson,
+            renderHash = result.renderHash, renderHashShort = result.renderHashShort, colorCatalogId = "default",
+            canvasAspect = "square", starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null,
+            renderSeed = result.renderSeed?.toString(), compositionSeed = result.compositionSeed?.toString())
+        val stored = RoomSharedPipelineStore.buildSavedHistoryLink(item, link)
+        parent = ManagedHistoryRead(item, "managed", link.variationId, link.revision, link.ddlDigest,
+            stored.forkContextBytes.decodeToString())
+        return stored
+    }
+
+    @Test fun legacyRangeUsesOnePlacementAndExportsOnlyTheNewRecord() = runBlocking {
+        val fixture = Fixture(mapOf(
+            "complete_visible_ddl_holes" to """{"results":[{"id":"h1","status":"proposed","replacement":"scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)"}]}""",
+            "place_words" to """{"placements":[{"id":1,"kind":"range","numbers":[0,0.3,0,0.3],"refs":[]}]}"""))
+        val request = PaintRequest("", stage1Model = "anthropic:claude-opus-5-5", stage2Model = "anthropic:claude-opus-5-5",
+            colorCatalogId = "default", canvasAspect = "square", autoRepair = true, renderSeed = 7, uiLang = "en")
+        val source = "place one red circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)."
+        val stored = fixture.adopt("old", request, fixture.pipeline.composeFromDdl(source, request))
+        val original = JSONObject(stored.forkContextBytes.decodeToString()).apply {
+            remove("placement_record")
+            put("completion_ranges", JSONObject("""{"schema":"inku.completion-ranges.v1","ranges":[
+                {"words":"the bottom right","horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":"$source"}]}"""))
+        }.toString()
+        fixture.parent = fixture.parent!!.copy(forkContextJson = original)
+        val edit = request.copy(parentHistoryId = "old", allowPlacement = true)
+        val renamed = source.replace("the bottom right", "near the star")
+        assertEquals(0, fixture.pipeline.placementEditor(source, edit).pending)
+        assertEquals(1, fixture.pipeline.placementEditor(renamed, edit).pending)
+        fixture.pipeline.composeFromDdl(renamed.replace("2/3", "0.6"), edit)
+        assertTrue(fixture.requests.isEmpty())
+        val result = fixture.pipeline.composeFromDdl(renamed, edit)
+        assertEquals(listOf("place_words"), fixture.requests.map { it.pipelineAction })
+        assertTrue(result.normalizedDdl.orEmpty(), result.normalizedDdl.orEmpty().contains("near the star (horizontal 0 to 0.3"))
+        val mixed = renamed + "\nscatter ten orange circles randomly at the bottom right."
+        val waiting = try {
+            fixture.pipeline.composeFromDdl(mixed, edit)
+            error("Expected approval of the ordinary hole")
+        } catch (e: PipelineInteractionRequired) { e.view }
+        assertEquals(listOf("place_words", "complete_visible_ddl_holes"), fixture.requests.map { it.pipelineAction })
+        assertEquals("inku.visible-ddl-hole-completion-prompt.v7", fixture.promptIds.last())
+        val approved = fixture.pipeline.approvePatch(waiting.executionId, waiting.revision, waiting.patchProposal!!.proposalDigest)
+        assertEquals(listOf("complete_visible_ddl_holes", "place_words"), fixture.requests.drop(1).map { it.pipelineAction })
+        val snapshot = JSONObject(approved.managedHistoryLink!!.snapshotJson)
+        assertFalse(snapshot.has("completion_ranges"))
+        assertEquals(2, snapshot.getJSONObject("placement_record").getJSONArray("placements").length())
+        assertEquals(original, fixture.parent!!.forkContextJson)
+        val child = fixture.adopt("child", request, result)
+        val imported = packRoundTrip(fixture.parent!!.history, child)
+        for (json in listOf(result.managedHistoryLink!!.snapshotJson, child.forkContextBytes.decodeToString(),
+            imported.forkContextJson!!)) {
+            val context = JSONObject(json)
+            assertFalse(context.has("completion_ranges"))
+            assertEquals("near the star", context.getJSONObject("placement_record")
+                .getJSONArray("placements").getJSONObject(0).getString("words"))
+        }
+    }
+
     @Test fun consecutiveChosenLayoutsSurviveWorkPack() = runBlocking {
         val fixture = Fixture(mapOf("place_words" to
             """{"placements":[{"id":1,"kind":"point","numbers":[0.25,0.3],"refs":[]}]}"""))
@@ -214,19 +275,7 @@ class ImageDdlPipelineTest {
         val source = """place one red circle at "above" (horizontal 0 to 1, vertical 0 to 1/3).
 place one blue circle at "nearby" ()."""
         val initial = """{"schema":"inku.placement-record.v1","placements":[{"by":"composition","kind":"range","numbers":["0","1","0","1/3"],"sentence":"place one red circle at \uFFFC","words":"above","words_by":"core","layer":1}]}"""
-        fun adopt(id: String, result: PaintResult): PipelineHistoryLinkEntity {
-            val link = requireNotNull(result.managedHistoryLink)
-            val item = HistoryItemEntity(id = id, createdAt = 1, updatedAt = 1, originalInput = "",
-                normalizedDdl = result.normalizedDdl, scoreJson = result.scoreJson, displaySvg = result.displaySvg,
-                stage1Model = request.stage1Model, stage2Model = request.stage2Model, renderMetadataJson = result.renderMetadataJson,
-                renderHash = result.renderHash, renderHashShort = result.renderHashShort, colorCatalogId = "default",
-                canvasAspect = "square", starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null,
-                renderSeed = result.renderSeed?.toString(), compositionSeed = result.compositionSeed?.toString())
-            val stored = RoomSharedPipelineStore.buildSavedHistoryLink(item, link)
-            fixture.parent = ManagedHistoryRead(item, "managed", link.variationId, link.revision, link.ddlDigest,
-                stored.forkContextBytes.decodeToString())
-            return stored
-        }
+        fun adopt(id: String, result: PaintResult) = fixture.adopt(id, request, result)
         var selected = fixture.pipeline.composeFromDdl(source, request.copy(allowPlacement = true, placementRecordJson = initial))
         var link = adopt("initial", selected)
         assertEquals("place_words", fixture.requests.single().pipelineAction)

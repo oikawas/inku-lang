@@ -101,7 +101,10 @@ class SharedPipelineHost(
                         .put("placement_record", authoring.placementRecordJson?.let(::JSONObject))
                         .put("migration_placement", authoring.migrationPlacementJson?.let(::JSONObject))
                         .put("allow_placement", authoring.allowPlacement)
-                        .also { value -> authoring.completionRangesJson?.let { value.put("completion_ranges", JSONObject(it)) } }
+                        // Only old input needs this fallback. The core resolves mixed legacy records.
+                        .also { value ->
+                            authoring.completionRangesJson?.let { value.put("completion_ranges", JSONObject(it)) }
+                        }
                         // The server's direct-DDL start (`pipeline_api.py`): the parent's laws records go on.
                         .also { value -> putLawsRecords(value, authoring.lawsRecordsJson) }
                     is PipelineAuthoring.Image -> JSONObject()

@@ -12,8 +12,9 @@ internal data class PlacementMark(val row: JSONObject) {
     val label = row.optString("label")
     val state = row.getString("state")
     val flags = row.getJSONArray("flags").let { flags -> List(flags.length()) { flags.getString(it) } }
+    val hasWords = kind != "angle" && row.optString("words").isNotBlank()
     val badges = if (kind == "angle") emptyList() else
-        listOfNotNull(state.takeIf { quoted && it in setOf("words_changed", "unplaced", "numbers_changed") }) +
+        listOfNotNull(state.takeIf { hasWords && it in setOf("words_changed", "unplaced", "numbers_changed") }) +
             flags.filter { it in setOf("law_fitted", "off_law", "reference_moved") }
 }
 

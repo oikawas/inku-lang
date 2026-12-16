@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.pipeline.PlacementEditor
 import app.inku.mobile.pipeline.PlacementMark
+import app.inku.mobile.pipeline.PlacementSubmission
 import org.json.JSONObject
 
 internal fun InkuUiState.usesPlacementDraft(item: HistoryItemEntity) =
@@ -47,7 +48,32 @@ internal fun placementText(key: String, ja: Boolean) = when (key) {
 
 internal fun PlacementEditor.tags(ja: Boolean) = marks.mapNotNull { mark ->
     mark.badges.takeIf { it.isNotEmpty() }?.let { badges ->
-        DdlEditorCompletionTag(mark.end, badges.joinToString("") { " ［${placementText(it, ja)}］" }, mark.index, mark.start, mark.label)
+        DdlEditorPlacementTag(mark.end, badges.joinToString("") { " ［${placementText(it, ja)}］" }, mark.index, mark.start, mark.label)
+    }
+}
+
+/** A changed source, work or model invalidates the pending consent. Explicit reposition has its own dialog. */
+@Composable
+internal fun rememberPlacementDraw(
+    editor: PlacementEditor?, model: String, ja: Boolean, enabled: Boolean,
+    draw: (PlacementSubmission) -> Unit,
+): (PlacementSubmission) -> Unit {
+    var waiting by remember(editor, model, enabled) { mutableStateOf<PlacementSubmission?>(null) }
+    waiting?.let { request ->
+        AlertDialog(
+            onDismissRequest = { waiting = null },
+            title = { Text(placementText("llm", ja), Modifier.testTag("placement-consent")) },
+            text = { PlacementNotice(request.pending, ja, model) },
+            dismissButton = { TextButton({ waiting = null }, Modifier.testTag("placement-cancel")) { Text(if (ja) "キャンセル" else "Cancel") } },
+            confirmButton = { TextButton({ waiting = null; draw(request) }, enabled = enabled) {
+                Text(if (ja) "描く" else "Draw")
+            } },
+        )
+    }
+    return { request ->
+        if (enabled && editor?.source == request.source) {
+            if (request.indices == null && request.pending > 0) waiting = request else draw(request)
+        }
     }
 }
 
@@ -82,13 +108,13 @@ internal fun PlacementControls(
         }
         if (mark != null) {
             Text(mark.label, style = MaterialTheme.typography.labelMedium)
-            if (mark.quoted && (mark.state in setOf("numbers_changed", "unrecorded") || "reference_moved" in mark.flags)) {
+            if (mark.hasWords && (mark.state in setOf("numbers_changed", "unrecorded") || "reference_moved" in mark.flags)) {
                 TextButton({ change("bind", mark.index) }, enabled = enabled) { Text(word("bind")) }
             }
             if ("off_law" in mark.flags) {
                 TextButton({ change("refit", mark.index) }, enabled = enabled) { Text(word("refit")) }
             }
-            if (work != null && mark.quoted && (mark.state in setOf("placed", "unrecorded") || "reference_moved" in mark.flags)) {
+            if (work != null && mark.hasWords && (mark.state in setOf("placed", "unrecorded") || "reference_moved" in mark.flags)) {
                 TextButton({ confirmation = listOf(mark.index) }, enabled = enabled) {
                     Text("${word("again")} · ${word("llm")} · $model")
                 }
@@ -97,7 +123,7 @@ internal fun PlacementControls(
         if (editor.marks.any { "off_law" in it.flags }) {
             TextButton({ change("refit", null) }, enabled = enabled) { Text("${word("refit")} · ${word("all")}") }
         }
-        if (work != null && editor.marks.any { it.quoted }) {
+        if (work != null && editor.marks.any { it.hasWords }) {
             TextButton({ confirmation = emptyList() }, enabled = enabled) {
                 Text("${word("again")} · ${word("all")} · ${word("llm")} · $model")
             }

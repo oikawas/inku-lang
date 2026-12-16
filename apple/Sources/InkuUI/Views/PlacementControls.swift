@@ -68,6 +68,57 @@ extension AppModel {
     }
 }
 
+/// The editor owns this task. The controls can be empty or outside the phone scroll
+/// viewport while a range is invalid, including during a whole-document restore.
+@MainActor struct PlacementRefresh: ViewModifier {
+    let model: AppModel
+    let work: SavedWork?
+    let draft: PlacementDraft
+    @Binding var text: String
+    let blocked: Bool
+    var imported: DDLPackageImport?
+    var enabled = true
+
+    func body(content: Content) -> some View {
+        // Capture the source and record with the task identity. A restore can update
+        // text, validation and the draft in separate SwiftUI transactions.
+        let source = text
+        let record = draft.record
+        let reset = draft.resetRevision
+        let revision = [work?.id ?? "", model.placementRecordKey, model.language, model.canvasID, model.catalogID,
+                        model.nextDrawingModelReference, String(model.wild), String(enabled), String(blocked),
+                        String(record?.hashValue ?? 0), String(reset), String(Data(source.utf8).hashValue), source]
+        return content.task(id: revision) {
+            guard enabled else { return }
+            if let owner = draft.owner, owner != work?.id {
+                draft.reset()
+                return // resetRevision starts the query for the new owner.
+            }
+            draft.editable = false
+            guard !blocked else { return }
+            @MainActor func current() -> Bool {
+                !Task.isCancelled && reset == draft.resetRevision && record == draft.record
+                    && source.utf8.elementsEqual(text.utf8)
+            }
+            do {
+                try await Task.sleep(for: .milliseconds(140))
+                guard current() else { return }
+                let saved: SavedAuthoringContext?
+                if let work, work.id != model.selectedWorkID {
+                    saved = try await model.savedConfiguration(workID: work.id)
+                } else { saved = nil }
+                guard current() else { return }
+                let input = try await model.placementQuery(source: source, workID: work?.id, draft: record, saved: saved, imported: imported)
+                try Task.checkCancellation()
+                let states = try await Task.detached(priority: .userInitiated) { try input.states() }.value
+                guard current() else { return }
+                draft.read(input, workID: work?.id, states: states)
+                draft.editable = true
+            } catch { if current() { draft.failure = !source.isEmpty } }
+        }
+    }
+}
+
 @MainActor struct PlacementControls: View {
     @Environment(\.inkuPhoneLayout) private var phone
     @State private var repositionOffer: RepositionOffer?
@@ -76,15 +127,8 @@ extension AppModel {
     let draft: PlacementDraft
     @Binding var text: String
     let blocked: Bool
-    var imported: DDLPackageImport?
     var finished: (() -> Void)?
     private var display: DisplaySettings { model.display }
-    private var revision: [String] {
-        [work?.id ?? "", model.placementRecordKey, model.language, model.canvasID, model.catalogID,
-         model.nextDrawingModelReference, String(model.wild), String(blocked), String(draft.record?.hashValue ?? 0),
-         String(draft.resetRevision), String(Data(text.utf8).hashValue), text]
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if draft.failure {
@@ -102,27 +146,6 @@ extension AppModel {
             }
         }.inkuFont(12)
         .alert(item: $repositionOffer) { $0.alert }
-        .task(id: revision) {
-            if let owner = draft.owner, owner != work?.id { draft.reset() }
-            draft.editable = false
-            guard !blocked else { return }
-            let source = text
-            do {
-                try await Task.sleep(for: .milliseconds(140))
-                let saved: SavedAuthoringContext?
-                if let work, work.id != model.selectedWorkID {
-                    saved = try await model.savedConfiguration(workID: work.id)
-                } else { saved = nil }
-                guard !Task.isCancelled, source.utf8.elementsEqual(text.utf8) else { return }
-                let record = draft.record
-                let input = try await model.placementQuery(source: source, workID: work?.id, draft: record, saved: saved, imported: imported)
-                try Task.checkCancellation()
-                let states = try await Task.detached(priority: .userInitiated) { try input.states() }.value
-                guard !Task.isCancelled, record == draft.record, source.utf8.elementsEqual(text.utf8) else { return }
-                draft.read(input, workID: work?.id, states: states)
-                draft.editable = true
-            } catch { if !Task.isCancelled { draft.failure = !source.isEmpty } }
-        }
     }
 
     @ViewBuilder private func commands(_ states: PlacementQuery.States) -> some View {

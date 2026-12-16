@@ -112,6 +112,9 @@ struct DdlBoxEditor: View {
                     .inkuFont(12).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .modifier(PlacementRefresh(model: model, work: work, draft: model.placementBox,
+            text: Binding(get: { text }, set: { model.setDdlBoxText($0, for: work) }),
+            blocked: !editable || invalidSource || rangeStatus.composing, enabled: work.id == model.selectedWorkID))
         // Web DdlViewer `paintBlocked`: an invalid range or an IME composition holds drawing back.
         .onChange(of: invalidSource || rangeStatus.composing || !model.placementBox.ready(text, workID: work.id), initial: true) { _, blocked in model.ddlBoxRangeBlocked = blocked }
         .onDisappear { model.rangePreview = nil; model.ddlBoxRangeBlocked = false }

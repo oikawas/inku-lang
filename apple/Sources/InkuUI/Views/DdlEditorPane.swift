@@ -85,6 +85,8 @@ struct DdlEditorPane: View {
                 }
             }
         }
+        .modifier(PlacementRefresh(model: model, work: work, draft: placement, text: $text,
+            blocked: disabled || invalidSource || rangeStatus.composing, imported: imported))
         .onChange(of: invalidSource || rangeStatus.composing || (work?.trashed != true && !placement.ready(text, workID: work?.id)), initial: true) { _, blocked in onRangeBlocked?(blocked) }
         .onDisappear { onRangePreview?(nil) }
         .onAppear { instructionLanguage = model.instructionLanguage(for: text) }
@@ -97,7 +99,7 @@ struct DdlEditorPane: View {
         VStack(alignment: .leading, spacing: 6) {
             editor.frame(minHeight: minimumEditorHeight, maxHeight: fillsHeight ? .infinity : nil)
             PlacementControls(model: model, work: work, draft: placement, text: $text,
-                blocked: disabled || invalidSource || rangeStatus.composing, imported: imported, finished: finished)
+                blocked: disabled || invalidSource || rangeStatus.composing, finished: finished)
             if invalidSource {
                 Text(display.localized("横1/3〜2/3、縦2/3〜1 の形で、0〜1の数を、始まりを終わりより小さく書いてください。「-」「－」も使えます。枠は最後の有効な範囲です"))
                     .inkuFont(12).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)

@@ -19,7 +19,9 @@ While it paints, the progress shows. When it is done, the work appears in the {{
 
 ### Adjust placement
 
-Click underlined words to open their numbers. Drawing places only phrases marked {{ui:web:ddlCompletionWordsTag}} or {{ui:web:placementEmpty}}. Turn on {{ui:web:placementShow}} and drag a cross, frame or line. Dashed marks show recorded positions and solid marks show current positions. For a numeric rotation on one object with a definite center, drag the handle at the tip of the short line from the center to change the angle.
+Click underlined words to open their numbers. Drawing places only phrases marked {{ui:web:placementWordsTag}} or {{ui:web:placementEmpty}}. Turn on {{ui:web:placementShow}} and drag a cross, frame or line. Dashed marks show recorded positions and solid marks show current positions. For a numeric rotation on one object with a definite center, drag the handle at the tip of the short line from the center to change the angle.
+
+If a saved range has a record, editing just its words makes the drawing model update its bounds without approval, even without quotes. If other passages need completion, you approve them first. This takes two requests. Edited bounds and ranges without a record keep their numbers.
 
 In {{ui:web:ddlNewButton}}, quoted words also appear without vocabulary highlighting and numbers are folded. When there are phrases to place, “Uses an LLM” and the phrase count appear below the editor before you draw.
 

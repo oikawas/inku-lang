@@ -187,10 +187,7 @@ export const ja: LangPack = {
 	placementFailed: '置きを更新できませんでした。',
 	placementLlm: 'LLM を呼びます',
 	placementHint: (n) => `描くと、言葉を直した句とまだ置いていない句（計 ${n} 件）を LLM が置きます。`,
-	ddlCompletionTag: '補完',
-	ddlCompletionNumbersTag: '言葉から離れた',
-	ddlCompletionWordsTag: '言葉を直した',
-	ddlCompletionWordsHint: (count) => `言葉を直した範囲が ${count} つあります。描くと補完がその範囲の数を書き直し、承認を求めます。`,
+	placementWordsTag: '言葉を直した',
 	pipelineCompletionReason: (reason) => {
 		const reasons: Record<string, string> = {
 			established_fact_changed: '元の文で読めた語（位置・個数・色・形・動作など）が案で消えた',

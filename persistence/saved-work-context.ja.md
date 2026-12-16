@@ -25,7 +25,7 @@ core の各 action が使う形は従来どおり v1 で、定義の本体を含
 | `diagnostics` | いいえ | 描いた時の診断（6 つの必須の鍵と、任意の `plugin_diagnostics`・`render_warnings`） |
 | `host` | はい | ホストだけの物。core は中を見ない。取り込んだ作品は `{}` |
 
-`placement_record`（`inku.placement-record.v1`）を優先する。旧 `completion_ranges` には補完が書いた範囲だけを元の引用符付きで残す。未知の記録と最上位の追加欄も保持する。
+`placement_record`（`inku.placement-record.v1`）を優先する。旧 `completion_ranges` は読み込み用に残し、新しい控えは `placement_record` にだけ書く。未知の記録と最上位の追加欄も保持する。
 
 - 推敲・描き直し・書き出しが読む物は、共通の欄と作品の history の列だけにする。`host` に推敲が読む物を置かない。
 - `macro_catalog.definition_locks` は持たない。`document.macro_locks` と同じ集合（core が `config.definitions` から作る）。

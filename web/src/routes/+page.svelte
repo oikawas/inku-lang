@@ -13,7 +13,7 @@
 	import ThirdPartyNoticesDialog from '$lib/components/ThirdPartyNoticesDialog.svelte';
 	import { pipelineDescription } from '$lib/description-labels';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
-	import { placementRequest, type Placement } from '$lib/features/ddl-editor/placement-states';
+	import { placementRequest, placementWord, type Placement } from '$lib/features/ddl-editor/placement-states';
 	import { highlightDDL } from '$lib/highlight';
 	import type { ImportedPlugin } from '$lib/features/ddl-editor/ddl-import';
 	import { clearDdlDraft, ddlDraftKey } from '$lib/features/ddl-editor/ddl-draft';
@@ -44,7 +44,7 @@
 	import { readingStateNote } from '$lib/draw-route';
 	import { composeFallbackValue } from '$lib/composeFallback';
 	import DdlViewer from '$lib/components/DdlViewer.svelte';
-	import { readCompositionRanges, type CompositionRange, type RangePreview } from '$lib/composition-ranges';
+	import { type RangePreview } from '$lib/composition-ranges';
 	import HistoryStrip from '$lib/components/HistoryStrip.svelte';
 	import InputPanel from '$lib/components/InputPanel.svelte';
 	import DemoPanel from '$lib/components/DemoPanel.svelte';
@@ -1164,7 +1164,6 @@
 		}
 	}
 
-	let compositionRanges = $state<CompositionRange[]>([]);
 	let ddlRangePreview = $state<RangePreview | null>(null);
 	// The displayed work's things joined to its drawing, DDL and caption (step 1c).
 	// Fetched for a saved work only while "composition and laws" is open.
@@ -1190,19 +1189,6 @@
 		if (line !== undefined) ddlViewer?.revealLine(line);
 	}
 	let ddlViewer = $state<DdlViewer | null>(null);
-	async function loadCompositionRanges(): Promise<void> {
-		const epoch = accountEpoch;
-		compositionRanges = [];
-		try {
-			const response = await apiFetch('/api/composition/ranges', { cache: 'no-store' });
-			if (!response.ok) return;
-			const ranges = readCompositionRanges(await response.json());
-			if (epoch === accountEpoch) compositionRanges = ranges;
-		} catch {
-			// Older servers retain the ordinary, complete DDL display.
-		}
-	}
-
 	async function loadPluginVocabulary() {
 		type SaijikiPayload = {
 			bundles?: SaijikiBundle[];
@@ -1322,7 +1308,6 @@
 			batch.loadPromptHistory(),
 			demo.loadSettings(),
 			loadPluginVocabulary(),
-			loadCompositionRanges(),
 			loadExportTemplates(),
 			loadClientConfig(),
 			...(source === 'login' ? [loadColorCatalogs()] : [])
@@ -1340,7 +1325,6 @@
 		if (settings.opened && settings.mode === 'model') settings.close();
 		work.resetDrawDefaultsOwner();
 		work.clearImage();
-		compositionRanges = [];
 		ddlRangePreview = null;
 		userMenuOpen = false;
 		batch.clearPromptHistory();
@@ -2764,7 +2748,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			if(!source || !session.currentUser) return;
 			const c=new AbortController();
 			void placementRequest(apiFetch,'placement-states',{source},c.signal).then(data=>{
-				if(!c.signal.aborted) words=(data.placements as Placement[]).filter(p=>p.quoted).map(p=>p.words_span);
+				if(!c.signal.aborted) words=(data.placements as Placement[]).filter(placementWord).map(p=>p.words_span);
 			}).catch(()=>{});
 			return ()=>c.abort();
 		});
@@ -3174,7 +3158,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 								label={t().ddlLabel}
 								newAction={work.inputMode === 'single' ? newDdlAction : undefined}
 								lang={shownDdlLang}
-								ranges={compositionRanges}
 								completionWork={currentCompletionWork}
                                 {placements}
                                 historyId={work.displayedHistoryItem?.id ?? work.result?.history_id ?? undefined}
@@ -3509,7 +3492,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			savedDdl={ddlDialogNode?.history?.ddl ?? null}
 			discardDisabled={rangeEditingLocked}
 			onConfirmDiscard={confirmDiscardEdits}
-			ranges={compositionRanges}
 			completionWork={dialogCompletionWork} placements={dialogPlacements}
 			{apiFetch}
 			artworkUrl={ddlDialogNode?.history?.id ? `/api/history/${encodeURIComponent(ddlDialogNode.history.id)}/svg` : null}

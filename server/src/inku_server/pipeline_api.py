@@ -740,6 +740,10 @@ class PipelineService:
                     authoring[record] = deepcopy(source_work[record])
             if draft is not None:
                 authoring["placement_record"] = draft
+            placement = authoring.get("placement_record")
+            if (isinstance(placement, dict) and placement.get("schema") == "inku.placement-record.v1"
+                    and isinstance(placement.get("placements"), list)):
+                authoring.pop("completion_ranges", None)
             sketch = context.get("sketch_request") or {"mode": "off"}
             if kind == "description" and sketch["mode"] != "off":
                 authoring["sketch"] = sketch

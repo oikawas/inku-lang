@@ -455,6 +455,117 @@ fn invalid_bare_measurements_never_request_completion() {
 }
 
 #[test]
+fn changed_legacy_range_and_a_hole_use_two_distinct_requests() {
+    use inku_ddl::ResolvedInstructionLanguage::{En, Ja};
+    for (lang, before, after, old, new, hole, replacement) in [
+        (
+            En,
+            "the bottom right",
+            "the top left",
+            "place one red circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).",
+            "place one red circle at the top left (horizontal 2/3 to 1, vertical 2/3 to 1).",
+            "scatter ten orange circles randomly at the bottom right.",
+            "scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)",
+        ),
+        (
+            Ja,
+            "右下",
+            "左上",
+            "右下（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。",
+            "左上（横2/3〜1、縦2/3〜1）に、赤い円を1個置く。",
+            "右上に、橙の程よい塗りの直径0.12の円を30個散らす。",
+            "右上（横2/3〜1、縦0〜1/3）に橙の程よい塗りの直径0.12の円を30個散らす。",
+        ),
+    ] {
+        let mut cfg = config();
+        cfg.language = lang;
+        let legacy = json!({"schema":"inku.completion-ranges.v1","ranges":[{
+            "words":before,"horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":old.replace(before,"")
+        }]});
+        let begin = |source: String, allow, supports| {
+            start_direct(
+                cfg.clone(),
+                supports,
+                AuthoringInput::DirectDdl {
+                    allow_placement: allow,
+                    migration_placement: None,
+                    source,
+                    completion_ranges: Some(serde_json::from_value(legacy.clone()).unwrap()),
+                    placement_record: None,
+                    laws_layers: None,
+                    laws_basis: None,
+                    declare_canvas: false,
+                },
+            )
+            .snapshot
+        };
+        for (allow, supports) in [(false, true), (true, false)] {
+            assert!(begin(new.into(), allow, supports).action.is_none());
+        }
+        let s = begin(format!("{new}\n{hole}"), true, true);
+        let action = s.action.as_ref().unwrap();
+        assert_eq!(action.tag, "complete_visible_ddl_holes");
+        let prompt = &action.payload["prompt"];
+        assert_eq!(
+            prompt["prompt_id"],
+            "inku.visible-ddl-hole-completion-prompt.v7"
+        );
+        let msg: Value = serde_json::from_str(prompt["message"].as_str().unwrap()).unwrap();
+        assert_eq!(msg["selected_holes"].as_array().unwrap().len(), 1);
+        let result = EffectResult::VisibleDdlHolePatchGenerated {
+            identity: action.identity.clone(),
+            response:
+                json!({"results":[{"id":"h1","status":"proposed","replacement":replacement}]})
+                    .to_string(),
+            elapsed_ms: DecimalU64::new(1),
+        };
+        let proposal = run(
+            Some(&s),
+            &envelope(Some(&s), PipelineInput::EffectResult { result }),
+        )
+        .snapshot;
+        let PipelinePhase::AwaitingPatchApproval {
+            proposal_digest, ..
+        } = &proposal.phase
+        else {
+            panic!("{:?} {:?}", proposal.phase, proposal.hole_completion_check)
+        };
+        let approved = run(
+            Some(&proposal),
+            &envelope(
+                Some(&proposal),
+                PipelineInput::ApprovePatch {
+                    proposal_digest: proposal_digest.clone(),
+                    expected_revision: DecimalU64::new(proposal.authority.revision()),
+                },
+            ),
+        )
+        .snapshot;
+        assert_eq!(
+            approved.placement_record.as_ref().unwrap()["placements"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        let placed = commit(&approved);
+        assert_eq!(
+            message(&placed)["targets"],
+            json!([{"id":1,"words":after,"allowed":["range"]}])
+        );
+        let done = commit(&answer(
+            &placed,
+            json!({"id":1,"kind":"range","numbers":[0,0.3,0,0.3],"refs":[]}),
+        ));
+        assert!(done.action.is_none() && done.completion_ranges.is_none());
+        let record = done.placement_record.unwrap();
+        assert_eq!(record["placements"].as_array().unwrap().len(), 2);
+        assert_eq!(record["placements"][0]["by"], "placer");
+        assert_eq!(record["placements"][1]["by"], "completion");
+    }
+}
+
+#[test]
 fn holes_are_settled_before_placement() {
     let source = format!("{SOURCE}\nmany square.");
     let s = start(&source, None, None);
@@ -850,7 +961,7 @@ fn absent_placement_support_draws_paths_in_both_languages() {
 }
 
 #[test]
-fn completing_an_empty_phrase_keeps_the_legacy_completion_in_both_records() {
+fn completing_an_empty_phrase_migrates_the_legacy_completion_once() {
     let first =
         "place one blue circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
     let old = json!({"schema":"inku.completion-ranges.v1","ranges":[{
@@ -885,10 +996,7 @@ fn completing_an_empty_phrase_keeps_the_legacy_completion_in_both_records() {
             .any(|r| r["by"] == "completion" && r["words"] == "the bottom right")
     );
     assert!(entries.iter().any(|r| r["by"] == "placer"));
-    let kept = serde_json::to_value(done.completion_ranges.unwrap()).unwrap();
-    for key in ["words", "horizontal", "vertical"] {
-        assert_eq!(kept["ranges"][0][key], old["ranges"][0][key]);
-    }
+    assert!(done.completion_ranges.is_none());
 }
 
 #[test]
@@ -910,6 +1018,47 @@ fn pending_matches_the_automatic_request_after_migration() {
         message(&s)["instructions"],
         format!("{SOURCE}\n{}", SOURCE.replace("()", "(?1)"))
     );
+}
+
+#[test]
+fn legacy_and_quoted_targets_share_one_request_across_a_bare_range() {
+    let record = json!({"schema":"inku.placement-record.v1","placements":[
+        {"by":"law","kind":"range","words":"","numbers":["0","1","0","1"],"sentence":"old"},
+        {"by":"completion","kind":"range","words":"the bottom right","numbers":["2/3","1","2/3","1"],"sentence":"old"}
+    ]});
+    let bare = "place one blue circle in the range horizontal 0 to 1, vertical 0 to 1.";
+    let named = "place one red circle at the top left (horizontal 2/3 to 1, vertical 2/3 to 1).";
+    let source = format!("{bare}\n{named}\n{SOURCE}");
+    let s = start(&source, None, Some(record));
+    let m = message(&s);
+    assert_eq!(m["targets"].as_array().unwrap().len(), 2);
+    assert_eq!(m["targets"][0]["allowed"], json!(["range"]));
+    assert_eq!(
+        m["instructions"],
+        format!(
+            "{bare}\nplace one red circle at the top left (?1).\nplace one red circle at \"above\" (?2)."
+        )
+    );
+    let partial = commit(&answers(
+        &s,
+        json!([
+            {"id":1,"kind":"range","numbers":[0,0.4,0,0.4],"refs":[]},{"id":2,"unplaceable":"no_place"}
+        ]),
+    ));
+    assert_eq!(
+        partial.document.unwrap().source,
+        source.replace("2/3 to 1", "0 to 0.4")
+    );
+    assert_eq!(
+        partial.placement_record.unwrap()["placements"][0]["by"],
+        "law"
+    );
+    let failed = answers(
+        &s,
+        json!([{"id":1,"unplaceable":"no_place"},{"id":2,"unplaceable":"no_place"}]),
+    );
+    assert_eq!(failed.document.unwrap().source, source);
+    assert_eq!(failed.placement_record, s.placement_record);
 }
 
 #[test]

@@ -25,7 +25,7 @@ The usable form for core actions remains v1 and contains complete definitions. T
 | `diagnostics` | No | Diagnostics of the drawing (six required keys, optional `plugin_diagnostics` and `render_warnings`) |
 | `host` | Yes | The host's own records, which the core does not read; `{}` for an imported work |
 
-Prefer `placement_record` (`inku.placement-record.v1`). Keep only completion ranges with their original quotation marks in `completion_ranges`. Preserve unknown entries and additional top-level fields.
+Prefer `placement_record` (`inku.placement-record.v1`). Read legacy `completion_ranges` as a fallback and write new records only to `placement_record`. Preserve unknown entries and additional top-level fields.
 
 - Refinement, redraw and export read only the common fields and the work's history columns. Nothing a refinement reads belongs in `host`.
 - There is no `macro_catalog.definition_locks`: it is the set of `document.macro_locks`, which the core makes from `config.definitions`.

@@ -1,23 +1,22 @@
 import test from 'node:test';
-import { completionWordsHint } from './completion-range-states.ts';
 import assert from 'node:assert/strict';
 import { ja } from '../../i18n/ja.ts';
 import { en } from '../../i18n/en.ts';
 import { placementCheck, placementStateBody, tagAction, placementLabels, placementHintCount, type Placement } from './placement-states.ts';
-test('consumed and manual empty phrases can look alike while A3 keeps its own hint', () => {
+test('consumed and manual empty phrases can look alike and renamed legacy ranges share the same count', () => {
 	const empty = { quoted:true, state:'unplaced' } as Placement;
-	const old = { quoted:false, state:'words_changed' } as Placement;
+	const old = { quoted:false, kind:'range', words:'river', state:'words_changed' } as Placement;
 	const placements = [empty, empty, old];
 	assert.equal(placementHintCount({pending:1, placements}), 1);
 	assert.equal(placementHintCount({pending:0, placements:[empty,old]}), 0);
-	assert.throws(() => placementHintCount({pending:1, placements:[old]}));
-	assert.equal(completionWordsHint([{state:'words_changed',utf16_start:0,utf16_end:12}],ja),ja.ddlCompletionWordsHint(1));
+	assert.equal(placementHintCount({pending:1, placements:[old]}),1);
+	assert.throws(() => placementHintCount({pending:1, placements:[{...old,words:''}]}));
 });
 test('each active tag offers one operation and information tags offer none', () => {
 	const rows = ['placed', 'unrecorded', 'words_changed', 'numbers_changed', 'unplaced'].map(
 		(state) => ({ state, quoted: true, flags: [] }) as unknown as Placement
 	);
-	assert.deepEqual([ja.placementMoved,ja.placementOff,ja.placementReference,ja.placementEmpty,ja.placementFitted,ja.ddlCompletionWordsTag].map(label=>tagAction(label,ja)),['bind','refit','again',undefined,undefined,undefined]);
+	assert.deepEqual([ja.placementMoved,ja.placementOff,ja.placementReference,ja.placementEmpty,ja.placementFitted,ja.placementWordsTag].map(label=>tagAction(label,ja)),['bind','refit','again',undefined,undefined,undefined]);
 	assert.deepEqual(
 		rows.map((p) => placementLabels(p, ja)),
 		[[], [], ['言葉を直した'], ['言葉から離れた'], ['まだ置いていない']]

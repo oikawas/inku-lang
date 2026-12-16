@@ -71,7 +71,7 @@ impl EditorRanges {
     }
 }
 
-fn body_span(source: &str, p: &WrittenPlacement) -> Option<SourceSpan> {
+pub(crate) fn body_span(source: &str, p: &WrittenPlacement) -> Option<SourceSpan> {
     let end = p.span.end_byte;
     if p.words.is_empty() {
         return Some(SourceSpan {
@@ -79,10 +79,14 @@ fn body_span(source: &str, p: &WrittenPlacement) -> Option<SourceSpan> {
             end_byte: p.number_spans.last()?.end_byte,
         });
     }
-    let tail = source.get(p.words_span.end_byte..end)?;
+    range_body(source, p.words_span.end_byte, end)
+}
+
+pub(crate) fn range_body(source: &str, words_end: usize, end: usize) -> Option<SourceSpan> {
+    let tail = source.get(words_end..end)?;
     let (offset, open) = tail.char_indices().find(|(_, c)| matches!(c, '(' | '（'))?;
     Some(SourceSpan {
-        start_byte: p.words_span.end_byte + offset + open.len_utf8(),
+        start_byte: words_end + offset + open.len_utf8(),
         end_byte: end - tail.chars().next_back()?.len_utf8(),
     })
 }

@@ -7,18 +7,22 @@ import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/
 import { history, redo, undo } from '@codemirror/commands';
 import { CompletionContext } from '@codemirror/autocomplete';
 import { readFileSync } from 'node:fs';
-import { readCompositionRanges, scanNumericRanges } from '../../composition-ranges.ts';
+import { type CoreRange } from '../../composition-ranges.ts';
 import { ddlPartClass, highlightDDL } from '../../highlight.ts';
 import { ddlCompletions, ddlEditorModel, ddlSyntax, insertDdlWord, pluginHoverContent, pluginHoverElement, rangeFocusHandlers, replaceDdlValue } from './codemirror.ts';
 import * as ddlControls from './codemirror.ts';
-import { compositionChanged, openRangeAt, rangeEditorState, rangeFocusChanged } from './codemirror-ranges.ts';
+import { rangesChanged, compositionChanged, openRangeAt, rangeEditorState, rangeFocusChanged } from './codemirror-ranges.ts';
 
-const ranges = readCompositionRanges({ schema: 'inku.composition-ranges.v1', ranges: [
-	{ key: 'left', words: { ja: '左上', en: 'top left' }, bounds: [[0, 1], [0, 1], [1, 3], [1, 3]], corner: false },
-	{ key: 'right', words: { ja: '右下', en: 'bottom right' }, bounds: [[2, 3], [2, 3], [1, 1], [1, 1]], corner: false }
-] });
 const source = '  紙。\r\n［構図］右下（横2/3〜1、縦2/3〜1）に、赤い円。\n青い線。  ';
-function editor(doc = source, disabled = false, table = ranges) {
+function fixture(doc: string, marker: string, name: string, body: string): CoreRange {
+	const span = (offset: number, end: number) => ({utf16_start: offset, utf16_end: end});
+	const start = doc.indexOf(marker), end = doc.indexOf(body);
+	return {index: 0, span: span(start, end + body.length + 1), marker_span: span(start, start + marker.length),
+		name_span: span(doc.indexOf(name), doc.indexOf(name) + name.length), body_span: span(end, end + body.length),
+		valid: true, matches_name: true, overlay: {shape:'frame', x:2/3,y:2/3,x2:1,y2:1,cx:5/6,cy:5/6,width:1/3,height:1/3} };
+}
+const row = fixture(source, '［構図］', '右下', '横2/3〜1、縦2/3〜1');
+function editor(doc = source, disabled = false, table = doc === source ? [row] : []) {
 	return EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [ddlEditorModel(table, disabled), history()] });
 }
 function hidden(state: EditorState): [number, number][] {
@@ -30,7 +34,7 @@ function displayed(state: EditorState): string {
 	return hidden(state).reverse().reduce((text, [from, to]) => text.slice(0, from) + text.slice(to), state.doc.toString());
 }
 function open(state: EditorState): EditorState {
-	return openRangeAt(state, scanNumericRanges(state.doc.toString())[0].start)!.state;
+	return openRangeAt(state, state.field(rangeEditorState).ranges[0].start)!.state;
 }
 function changeBody(state: EditorState, body: string): EditorState {
 	const range = state.field(rangeEditorState).active!;
@@ -45,123 +49,62 @@ test('the real replacement decorations fold exact named ranges and retain comple
 	const all = state.update({ selection: EditorSelection.range(0, state.doc.length) }).state;
 	assert.equal(all.sliceDoc(all.selection.main.from, all.selection.main.to), source);
 	assert.equal(hidden(all).length, 0, 'selecting the source unfolds it without deleting it');
-	const english = 'A circle at [composition] the top left (horizontal 0-1/3, vertical 0–1/3).';
-	assert.equal(displayed(editor(english)), 'A circle at the top left.');
-	for (const doc of [
-		'左上（横2/3〜1、縦2/3〜1）に、円。',
-		'左上（横0.1〜0.4、縦0.2〜0.5）に、円。',
-		'画面の横0.2〜0.5、縦0〜0.3の範囲に、円。'
-	]) assert.equal(displayed(editor(doc)), doc);
-	assert.equal(displayed(editor(source, false, [])), source, 'no invented core range table');
+	const english = 'A circle at the [composition] bottom right (horizontal 2/3-1, vertical 2/3-1).';
+	const en = fixture(english, '[composition] ', 'bottom right', 'horizontal 2/3-1, vertical 2/3-1');
+	assert.equal(displayed(editor(english,false,[en])), 'A circle at the bottom right.');
+	assert.equal(displayed(editor(english,false,[{...en,matches_name:false}])), english);
+	assert.equal(displayed(editor(source,false,[])),source);
 });
 
-test('entering opens ordinary text; name follows on leaving, with source and undo preserved', () => {
-	let state = open(editor());
-	assert.equal(hidden(state).length, 0);
-	state = changeBody(state, '横０-１／３、縦０－１／３');
-	assert.match(state.doc.toString(), /右下（横０-１／３/);
-	assert.deepEqual(state.field(rangeEditorState).preview?.bounds, [0, 0, 1 / 3, 1 / 3]);
-	state = state.update({ selection: { anchor: state.doc.length } }).state;
-	assert.equal(state.doc.toString(), '  紙。\r\n［構図］左上（横０-１／３、縦０－１／３）に、赤い円。\n青い線。  ');
-	assert.equal(displayed(state), '  紙。\r\n左上に、赤い円。\n青い線。  ');
-	assert.equal(undo({ state, dispatch: (tr) => state = tr.state }), true);
-	assert.match(state.doc.toString(), /右下（横０-１／３/, 'undo restores the old name without immediately renaming it');
-	assert.equal(undo({ state, dispatch: (tr) => state = tr.state }), true);
-	assert.equal(state.doc.toString(), source, 'undo does not immediately rename the restored source');
-	state = changeBody(open(state), '横0.1〜0.4、縦0.2〜0.5');
-	state = state.update({ effects: rangeFocusChanged.of(false) }).state;
-	assert.match(state.doc.toString(), /指定の範囲（横0.1/);
-	assert.equal(hidden(state).length, 0, 'custom bounds remain visible after blur');
-	const en = changeBody(open(editor('A circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).')), 'horizontal 0 to 1/3, vertical 0 to 1/3');
-	assert.match(en.doc.toString(), /bottom right/);
-	assert.match(en.update({ effects: rangeFocusChanged.of(false) }).newDoc.toString(), /top left/);
-});
-
-test('untouched ranges keep saved words and edited custom ranges follow names only on leaving', () => {
-	for (const lang of ['ja', 'en'] as const) {
-		const tableName = ranges[1].words[lang];
-		const chosen = lang === 'ja' ? '指定の範囲' : 'chosen place';
-		const customName = lang === 'ja' ? '月のあたり' : 'near the moon';
-		const tableBody = lang === 'ja' ? '横0〜1/3、縦0〜1/3' : 'horizontal 0 to 1/3, vertical 0 to 1/3';
-		const customBody = lang === 'ja' ? '横0〜0.5、縦0〜2/3' : 'horizontal 0 to 0.5, vertical 0 to 2/3';
-		const text = (name: string, body: string) => lang === 'ja'
-			? `［構図］${name}（${body}）に、赤い円。`
-			: `A red circle at [composition] the ${name} (${body}).`;
-		for (const body of [tableBody, customBody]) {
-			const doc = text(tableName, body);
-			const untouched = open(editor(doc)).update({ effects: rangeFocusChanged.of(false) }).state;
-			assert.equal(untouched.doc.toString(), doc, 'opening and leaving alone must not rename a saved mismatch');
-		}
-		for (const openedName of [tableName, chosen, customName]) {
-			let state = open(editor(text(openedName, customBody)));
-			state = changeBody(state, tableBody);
-			state = changeBody(state, customBody.replace('0.5', '0.4'));
-			assert.equal(scanNumericRanges(state.doc.toString())[0].name, openedName, 'typing does not rename');
-			state = state.update({ effects: rangeFocusChanged.of(false) }).state;
-			const expected = openedName === customName ? customName : chosen;
-			assert.equal(state.doc.toString(), text(expected, customBody.replace('0.5', '0.4')));
-			assert.equal(hidden(state).length, 0, 'chosen and custom ranges stay unfolded');
-			state = changeBody(open(state), tableBody);
-			state = state.update({ effects: rangeFocusChanged.of(false) }).state;
-			assert.equal(state.doc.toString(), text(ranges[0].words[lang], tableBody));
-			assert.ok(hidden(state).length > 0, 'table names fold again after leaving');
-		}
+test('leaving the marked English name passes the complete source to core', () => {
+	const original = 'place one red circle at the [composition] bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).';
+	const bounds = 'horizontal 2/3 to 1, vertical 2/3 to 1';
+	const en = fixture(original, '[composition] ', 'bottom right', bounds);
+	const state = open(editor(original, false, [en]));
+	for (const body of ['horizontal 0 to 1/3, vertical 0 to 1/3', 'horizontal 0.2 to 0.4, vertical 0.2 to 0.4']) {
+		const edit = changeBody(state, body).update({ effects: rangeFocusChanged.of(false) }).state;
+		assert.deepEqual(edit.field(rangeEditorState).follow, {
+			index: 0, opened: original, source: original.replace(bounds, body)
+		});
 	}
 });
 
-test('numeric name following is cancelled by word edits and scheduled again by numeric edits', () => {
-	for (const lang of ['ja', 'en'] as const) {
-		const customName = lang === 'ja' ? '月のあたり' : 'near the moon';
-		const leftBody = lang === 'ja' ? '横0〜1/3、縦0〜1/3' : 'horizontal 0 to 1/3, vertical 0 to 1/3';
-		const rightBody = lang === 'ja' ? '横2/3〜1、縦2/3〜1' : 'horizontal 2/3 to 1, vertical 2/3 to 1';
-		const text = (name: string, body: string) => lang === 'ja'
-			? `［構図］${name}（${body}）に、赤い円。`
-			: `A red circle at [composition] the ${name} (${body}).`;
-		for (const leaveWithWordEdit of [false, true]) {
-			let state = changeBody(open(editor(text(ranges[1].words[lang], rightBody))), leftBody);
-			const range = state.field(rangeEditorState).active!;
-			const start = range.nameStart + state.doc.sliceString(range.nameStart, range.nameEnd).lastIndexOf(range.name);
-			state = state.update({ changes: { from: start, to: start + range.name.length, insert: customName },
-				selection: { anchor: leaveWithWordEdit ? state.doc.length + customName.length - range.name.length : start + customName.length },
-				userEvent: 'input' }).state;
-			if (!leaveWithWordEdit) state = state.update({ effects: rangeFocusChanged.of(false) }).state;
-			assert.equal(state.doc.toString(), text(customName, leftBody), 'user words cancel the queued table name');
-			assert.equal(hidden(state).length, 0, 'custom words stay visible even when the numbers match the table');
-			state = changeBody(open(state), rightBody);
-			state = state.update({ effects: rangeFocusChanged.of(false) }).state;
-			assert.equal(state.doc.toString(), text(ranges[1].words[lang], rightBody), 'later numeric edits schedule name following again');
-			assert.ok(hidden(state).length > 0);
-		}
-	}
+test('only a numeric edit asks core for a move on leaving the range', () => {
+	const original = open(editor());
+	const leave = (state:EditorState) => state.update({effects:rangeFocusChanged.of(false)}).state.field(rangeEditorState);
+	const changed = changeBody(original, '横0〜1/3、縦0〜1/3');
+	assert.deepEqual(leave(changed).follow,{source:changed.doc.toString(),opened:source,index:0});
+	const words = original.update({changes:{from:source.indexOf('右下'),to:source.indexOf('右下')+2,insert:'川辺'}}).state;
+	assert.equal(leave(words).follow,undefined);
+	assert.equal(leave(original).follow,undefined);
+	assert.equal(leave(changeBody(open(editor(source,true)), '横0〜')).follow,undefined);
 });
 
-test('invalid and temporarily incomplete numbers keep the last valid frame until the edit is left', () => {
-	let state = changeBody(open(editor()), '横0〜1/3、縦0〜1/3');
-	const frame = state.field(rangeEditorState).preview!.bounds;
-	for (const body of ['横1〜0、縦0〜1', 'typing']) {
-		state = changeBody(state, body);
-		assert.equal(state.field(rangeEditorState).invalid, true);
-		assert.deepEqual(state.field(rangeEditorState).preview, { bounds: frame, invalid: true });
-		assert.match(state.doc.toString(), new RegExp(body));
-	}
-	state = state.update({ selection: { anchor: state.doc.length } }).state;
-	assert.equal(state.field(rangeEditorState).preview, null);
+test('incomplete edits retain the last frame and reject stale replies', () => {
+	const broken = changeBody(open(editor()), '横0〜');
+	const state = broken.update({effects:rangesChanged.of({source, rows:[row]})}).state.field(rangeEditorState);
+	assert.equal(state.invalid,true);
+	assert.deepEqual(state.preview,{bounds:[2/3,2/3,1,1],invalid:true});
 });
 
-test('composition transactions defer folding and name changes through preedit and follow on leaving', () => {
-	let state = open(editor());
-	state = state.update({ effects: compositionChanged.of(true) }).state;
-	const frame = state.field(rangeEditorState).preview;
-	state = changeBody(state, '横0〜1/3、縦0〜1/3');
-	state = state.update({ selection: { anchor: state.doc.length } }).state;
-	assert.match(state.doc.toString(), /右下/);
-	assert.equal(hidden(state).length, 0);
-	assert.deepEqual(state.field(rangeEditorState).preview, frame);
-	assert.equal(insertDdlWord(state, '青'), null, 'word insertion must not interrupt IME');
-	state = state.update({ effects: compositionChanged.of(false) }).state;
-	assert.match(state.doc.toString(), /左上/);
-	assert.equal(state.field(rangeEditorState).composing, false);
-	assert.ok(hidden(state).length > 0);
+test('repairing a half-entered number keeps the original source and phrase index', () => {
+	const broken = changeBody(open(editor()), '横0〜');
+	const {bodyStart, bodyEnd} = broken.field(rangeEditorState).active!;
+	const partial = {body_span:{utf16_start:bodyStart,utf16_end:bodyEnd},index:null,valid:false,matches_name:false,overlay:null};
+	const reply = broken.update({effects:rangesChanged.of({source:broken.doc.toString(),rows:[partial]})}).state;
+	assert.equal(reply.field(rangeEditorState).active?.index,0);
+	const repaired = changeBody(reply, '横0〜1/3、縦0〜1/3');
+	const leave = repaired.update({effects:rangeFocusChanged.of(false)}).state;
+	assert.deepEqual(leave.field(rangeEditorState).follow,{source:repaired.doc.toString(),opened:source,index:0});
+});
+
+test('composition delays the core answer and move until preedit ends', () => {
+	const typing = open(editor()).update({effects:compositionChanged.of(true)}).state;
+	const changed = changeBody(typing, '横0〜1/3、縦0〜1/3');
+	const blurred = changed.update({effects:rangeFocusChanged.of(false)}).state;
+	assert.equal(blurred.field(rangeEditorState).follow,undefined);
+	const done = blurred.update({effects:compositionChanged.of(false)}).state;
+	assert.equal(done.field(rangeEditorState).follow?.opened,source);
 });
 
 test('word insertion, read-only changes and external value synchronization use the actual document', () => {
@@ -284,7 +227,7 @@ test('discard edits restores exact source and range state as one undoable replac
 	assert.equal(restored.field(rangeEditorState).preview, null);
 	const range = replace(broken, saved)!.state;
 	assert.equal(range.field(rangeEditorState).invalid, false);
-	assert.deepEqual(range.field(rangeEditorState).ranges[0].bounds, [[2n, 3n], [2n, 3n], [1n, 1n], [1n, 1n]]);
+	assert.deepEqual(range.field(rangeEditorState).ranges, []);
 	assert.equal(replace(editor(saved), saved), null);
 	assert.equal(replace(editor('下書き。', true), saved), null);
 	assert.equal(replace(editor().update({ effects: compositionChanged.of(true) }).state, saved), null);

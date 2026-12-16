@@ -42,7 +42,7 @@ Allow at most one `refinement` row per work, with a matching history row in the 
 | `placement_record`, `completion_ranges`, `laws_layers`, `laws_basis`, `description_ddl`, `image_ddl` | No | Saved record objects |
 | `image_provenance` | No | String |
 
-Prefer `placement_record` (`inku.placement-record.v1`). Keep only completion ranges with their original quotation marks in `completion_ranges`. Preserve unknown entries and additional top-level fields.
+Prefer `placement_record` (`inku.placement-record.v1`). Read legacy `completion_ranges` as a fallback and write new records only to `placement_record`. Preserve unknown entries and additional top-level fields.
 
 On import the core checks that `config` and the saved records are objects. It checks their contents when the destination refines the work. Readers ignore unknown fields. Writers reject unknown fields and unknown `options` keys.
 

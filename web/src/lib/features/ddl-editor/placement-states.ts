@@ -16,6 +16,7 @@ export type Mark = {
 	height: number;
 };
 export type Placement = {
+	kind: string;
 	index: number;
 	span: Span;
 	words_span: Span;
@@ -35,16 +36,17 @@ export function placementLabels(p: Placement, t: LangPack) {
 		unrecorded: '',
 		unplaced: t.placementEmpty,
 		numbers_changed: t.placementMoved,
-		words_changed: t.ddlCompletionWordsTag
+		words_changed: t.placementWordsTag
 	};
 	return [state[p.state], ...p.flags.map((f) => flags[f])].filter(Boolean);
 }
 export type PlacementAction = 'bind' | 'refit' | 'again';
-// Until A3 retires, unquoted names and their hint belong to the range editor.
-// A turn has an overlay but is never a placement word.
+export function placementWord(p: Placement) {
+	return p.quoted || (p.kind === 'range' && !!p.words);
+}
 export function placementHintCount(answer: { pending: number; placements: Placement[] }) {
 	if (!Number.isInteger(answer.pending) || answer.pending < 0 || answer.pending > answer.placements.length ||
-		(answer.pending > 0 && !answer.placements.some(p => p.quoted)))
+		(answer.pending > 0 && !answer.placements.some(placementWord)))
 		throw new Error('invalid placement count');
 	return answer.pending;
 }

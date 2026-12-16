@@ -34,9 +34,9 @@ function actualMethod(path: string, name: string): string {
 
 test('box and modal settings choose line numbers and commit complete drafts', async () => {
 	const { setup } = await harness(`export function setup(compact, value, onChange, onRanges) {
-		const isJapanese = true, disabled = false, visibleEntries = [], ranges = [], callSource = '', calls = [], reason = () => '';
+		const isJapanese = true, disabled = false, visibleEntries = [], rangeAnswer = {source:value,rows:[]}, followRange = () => {}, callSource = '', calls = [], reason = () => '';
 		const tags = {}, placements = {};
-		const completionSource = value, completionStates = [], completionLabels = {};
+		let composing = false;
 		const previewForWord = () => {}, previewForPlugin = () => {};
 		const onLineHover = undefined;
 		let activeSaijikiPreview = null;
@@ -51,7 +51,7 @@ test('box and modal settings choose line numbers and commit complete drafts', as
 		const editor = setup(compact, source, (next: string) => changed.push(next), (status: unknown) => statuses.push(status));
 		assert.equal(editor.options.lineNumbers, !compact);
 		assert.equal(editor.options.cursorAtEnd, compact);
-		assert.equal(editor.options.completionSource, source);
+		assert.equal(editor.options.rangeAnswer.source, source);
 		const next = source + '\r\n青い線。';
 		editor.options.onChange(next);
 		assert.equal(editor.value(), next);

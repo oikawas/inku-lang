@@ -20,6 +20,11 @@ test('show the core marks and a recorded mark without parsing number strings', (
 	assert.equal(shown[1].previous?.x, 0.5);
 	assert.equal(shown[1].overlay?.x, 0.125);
 });
+test('an unquoted named range has a draggable frame, a bare numeric range only a preview', () => {
+	const named = { kind: 'range', words: 'bottom right', quoted: false, overlay: { shape: 'frame' } } as Placement;
+	assert.deepEqual(visibleMarks([named, { ...named, words: '' }]), [named]);
+});
+
 test('the mark owns its pointer and forwards screen coordinates to move', () => {
 	let pan = true,
 		prevented = false;

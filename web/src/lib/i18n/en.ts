@@ -187,12 +187,7 @@ export const en: LangPack = {
 	placementFailed: 'Could not update the placement.',
 	placementLlm: 'Uses an LLM',
 	placementHint: (n) => `When you draw, the LLM places ${n === 1 ? "this edited or unplaced phrase" : `these ${n} edited or unplaced phrases`}.`,
-	ddlCompletionTag: 'completion',
-	ddlCompletionNumbersTag: 'moved from the words',
-	ddlCompletionWordsTag: 'words edited',
-	ddlCompletionWordsHint: (count) => count === 1
-		? 'One range has edited words. Drawing asks the completion to rewrite its numbers and asks for your approval.'
-		: `${count} ranges have edited words. Drawing asks the completion to rewrite their numbers and asks for your approval.`,
+	placementWordsTag: 'words edited',
 	pipelineCompletionReason: (reason) => {
 		const reasons: Record<string, string> = {
 			established_fact_changed: 'The proposal lost a word read in the original sentence (a place, count, colour, shape, action, …).',

@@ -3,6 +3,7 @@
 //! when each use computed its own identity (PIPE-M4). The expected digests were
 //! taken from the commit before the table. The successful start snapshot
 //! and the acknowledgement were refreshed for the v5 vocabulary and group syntax.
+//! The acknowledgement for "at center" now carries the v7 completion request.
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -142,6 +143,7 @@ fn a_definition_whose_identity_fails_answers_as_it_did_before_the_table() {
     let (bytes, committed) = step(Some(&started), &envelope(Some(&started), ack(&started)));
     observed.push(hex(&bytes));
     assert!(committed.is_some());
+    assert!(String::from_utf8_lossy(&bytes).contains(crate::prompts::HOLE_COMPLETION_PROMPT_ID));
 
     // The same snapshot with the failing definition sealed in answers an error.
     let mut tampered = started.clone();
@@ -159,6 +161,6 @@ const EXPECTED: [&str; 5] = [
     "7865156b0519a9e5babf56110d9814376f0dc677fd8409c63e8d974ae004b73a",
     "bf25353a8d478351d3b88cbd9e2657e008696607f3e60c5eafe60c220ce85ee0",
     "98be1f10a190ebd9ff9b9c60f244e70fbefa9940c8667823441dce38561c4f80",
-    "d7bc909ee8427483b7232de95ce2817b9ff339464f209a9c4622b94e7cf408c3",
+    "e4663b084eede2d74f02f8839c70149dca2a13ecd61278710653a01215fcca62",
     "7865156b0519a9e5babf56110d9814376f0dc677fd8409c63e8d974ae004b73a",
 ];

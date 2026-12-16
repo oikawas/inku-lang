@@ -1792,21 +1792,23 @@ fn an_approved_completion_records_the_ranges_it_wrote() {
     .snapshot;
     let approved = approve(&proposed);
     assert!(
-        approved.completion_ranges.is_none(),
+        approved.placement_record.is_none(),
         "kept only after the ACK"
     );
     let committed = run(Some(&approved), &envelope(Some(&approved), ack(&approved))).snapshot;
     assert!(committed.action.is_none());
     assert!(matches!(committed.phase, PipelinePhase::ScoreReady));
-    let record =
-        serde_json::to_value(committed.completion_ranges.as_ref().expect("a record")).unwrap();
-    assert_eq!(record["schema"], "inku.completion-ranges.v1");
-    assert_eq!(record["ranges"].as_array().map(Vec::len), Some(1));
-    assert_eq!(record["ranges"][0]["words"], "the bottom right");
-    assert_eq!(record["ranges"][0]["horizontal"], json!(["2/3", "1"]));
-    assert_eq!(record["ranges"][0]["vertical"], json!(["2/3", "1"]));
+    assert!(committed.completion_ranges.is_none());
+    let rows = committed.placement_record.unwrap()["placements"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["by"], "completion");
+    assert_eq!(rows[0]["words"], "the bottom right");
+    assert_eq!(rows[0]["numbers"], json!(["2/3", "1", "2/3", "1"]));
     assert!(
-        record["ranges"][0]["sentence"]
+        rows[0]["sentence"]
             .as_str()
             .is_some_and(|sentence| sentence.contains('\u{FFFC}') && sentence.contains("orange"))
     );
@@ -1864,12 +1866,24 @@ fn a_completion_that_ends_the_sentence_leaves_one_end() {
     }
 }
 
-/// A3 (T4): a direct DDL from a work whose completion range the author renamed
-/// asks the completion for that range's numbers again, while the text is drawn
-/// as written; once approved, the record takes the new numbers and the run
-/// settles without asking again.
+fn commit_with_placement(s: &PipelineSnapshot) -> PipelineSnapshot {
+    let mut input = ack(s);
+    let PipelineInput::EffectResult {
+        result:
+            EffectResult::VisibleNormalizedDdlCommitted {
+                supports_place_words,
+                ..
+            },
+    } = &mut input
+    else {
+        unreachable!()
+    };
+    *supports_place_words = true;
+    run(Some(s), &envelope(Some(s), input)).snapshot
+}
+
 #[test]
-fn a_range_whose_words_changed_is_completed_again_and_recorded() {
+fn renamed_range_uses_one_placement_without_approval() {
     let completed =
         "scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
     let compiled = inku_ddl::compile_typed_ddl(
@@ -1902,7 +1916,7 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
             authority: VariationAuthorityState::new_direct_ddl(),
             authoring: AuthoringInput::DirectDdl {
                 migration_placement: None,
-                allow_placement: false,
+                allow_placement: true,
                 source: completed.replace("the bottom right", "the top left"),
                 completion_ranges: Some(record.clone()),
                 placement_record: Some({
@@ -1918,137 +1932,37 @@ fn a_range_whose_words_changed_is_completed_again_and_recorded() {
         },
     );
     let pending = run(None, &start).snapshot;
-    let state = run(Some(&pending), &envelope(Some(&pending), ack(&pending))).snapshot;
-    let action = state.action.as_ref().expect("the completion is asked");
-    assert_eq!(action.tag, "complete_visible_ddl_holes");
-    assert_eq!(
-        action.payload["prompt"]["prompt_id"],
-        "inku.visible-ddl-hole-completion-prompt.v6"
-    );
+    let state = commit_with_placement(&pending);
+    let action = state.action.as_ref().unwrap();
+    assert_eq!(action.tag, "place_words");
     let message: serde_json::Value =
         serde_json::from_str(action.payload["prompt"]["message"].as_str().unwrap()).unwrap();
-    assert_eq!(message["selected_holes"].as_array().map(Vec::len), Some(1));
-    assert_eq!(message["selected_holes"][0]["kind"], "range_words_changed");
     assert_eq!(
-        message["selected_holes"][0]["source"],
-        "the top left (horizontal 2/3 to 1, vertical 2/3 to 1)"
+        message["targets"],
+        json!([{"id":1,"words":"the top left","allowed":["range"]}])
     );
-    assert!(state.delivery.as_ref().unwrap().score.is_some());
-    assert_eq!(state.completion_ranges.as_ref(), Some(&record));
-    let proposed = run(
-        Some(&state),
-        &hole_response(
-            &state,
-            json!({"results":[{"id":"h1","status":"proposed",
-                "replacement":"the top left (horizontal 0 to 1/3, vertical 0 to 1/3)"}]}),
-        ),
-    )
-    .snapshot;
-    let approved = approve(&proposed);
-    let committed = run(Some(&approved), &envelope(Some(&approved), ack(&approved))).snapshot;
-    assert!(committed.action.is_none(), "not asked again");
-    assert!(matches!(committed.phase, PipelinePhase::ScoreReady));
-    assert!(
-        committed
-            .document
-            .as_ref()
-            .unwrap()
-            .source
-            .contains("the top left (horizontal 0 to 1/3, vertical 0 to 1/3)")
-    );
-    let kept = committed.completion_ranges.as_ref().expect("a record");
-    assert_eq!(kept.ranges.len(), 1);
-    assert_eq!(kept.ranges[0].words, "the top left");
-    let row = &committed.placement_record.as_ref().unwrap()["placements"][0];
-    assert_eq!(row["reader"], "fixture:model");
-    assert_eq!(row["by"], "completion");
-    assert_eq!(row["words"], "the top left");
-    assert!(row.get("stage").is_none());
-    assert!(row.get("refs").is_none());
-    assert_eq!(
-        serde_json::to_value(kept).unwrap()["ranges"][0]["horizontal"],
-        json!(["0", "1/3"])
-    );
-}
-
-/// A3 (T8): a completion may keep the numbers of a range whose words changed
-/// (the new words say the same place). The text does not change, so nothing
-/// is asked for approval: the record takes the new words and the run settles.
-#[test]
-fn a_renamed_range_that_keeps_its_numbers_settles_without_approval() {
-    let completed =
-        "scatter ten orange circles at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).";
-    let compiled = inku_ddl::compile_typed_ddl(
-        inku_ddl::NormalizedDdlDocument::new(
-            completed,
-            inku_ddl::ResolvedInstructionLanguage::En,
-            Vec::new(),
-        )
-        .unwrap(),
-        &[],
-        None,
-        config().compiler.macro_limits().unwrap(),
-    );
-    let record = inku_ddl::CompletionRangeRecord {
-        ranges: inku_ddl::written_ranges(&compiled)
-            .iter()
-            .map(inku_ddl::RecordedRange::from)
-            .collect(),
-    };
-    let edited = completed.replace("the bottom right", "the bottom right area");
-    let start = envelope(
-        None,
-        PipelineInput::Start {
-            variation_id: "words-kept-numbers".into(),
-            authoring_nonce: "words-kept-numbers-1".into(),
-            config: Box::new(config()),
-            authority: VariationAuthorityState::new_direct_ddl(),
-            authoring: AuthoringInput::DirectDdl {
-                migration_placement: None,
-                allow_placement: false,
-                source: edited.clone(),
-                completion_ranges: Some(record),
-                placement_record: None,
-                laws_layers: None,
-                laws_basis: None,
-                declare_canvas: false,
-            },
+    assert!(!message["instructions"].as_str().unwrap().contains("2/3"));
+    let input = PipelineInput::EffectResult {
+        result: EffectResult::WordsPlaced {
+            identity: action.identity.clone(),
+            response:
+                json!({"placements":[{"id":1,"kind":"range","numbers":[0,0.3,0,0.3],"refs":[]}]})
+                    .to_string(),
+            elapsed_ms: DecimalU64::new(1),
         },
-    );
-    let pending = run(None, &start).snapshot;
-    let state = run(Some(&pending), &envelope(Some(&pending), ack(&pending))).snapshot;
+    };
+    let pending = run(Some(&state), &envelope(Some(&state), input)).snapshot;
     assert_eq!(
-        hole_source(&state, 0),
-        "the bottom right area (horizontal 2/3 to 1, vertical 2/3 to 1)"
+        committed_source(&pending),
+        "scatter ten orange circles at the top left (horizontal 0 to 0.3, vertical 0 to 0.3)."
     );
-    let settled = run(
-        Some(&state),
-        &hole_response(
-            &state,
-            json!({"results":[{"id":"h1","status":"proposed",
-                "replacement":"the bottom right area (horizontal 2/3 to 1, vertical 2/3 to 1)"}]}),
-        ),
-    );
-    assert!(settled.snapshot.action.is_none());
-    assert!(
-        matches!(settled.snapshot.phase, PipelinePhase::ScoreReady),
-        "{:?}",
-        settled.snapshot.phase
-    );
-    assert!(
-        settled
-            .events
-            .iter()
-            .any(|event| event.tag == "score_finalized")
-    );
-    assert_eq!(settled.snapshot.document.as_ref().unwrap().source, edited);
-    let kept = settled
-        .snapshot
-        .completion_ranges
-        .as_ref()
-        .expect("a record");
-    assert_eq!(kept.ranges.len(), 1);
-    assert_eq!(kept.ranges[0].words, "the bottom right area");
+    let done = commit_with_placement(&pending);
+    assert!(matches!(done.phase, PipelinePhase::ScoreReady));
+    assert!(done.action.is_none() && done.completion_ranges.is_none());
+    let row = &done.placement_record.as_ref().unwrap()["placements"][0];
+    assert_eq!(row["by"], "placer");
+    assert_eq!(row["reader"], "fixture:model");
+    assert_eq!(row["refs"], json!([]));
 }
 
 /// The source of the `index`-th hole the running completion asks for.
@@ -4985,7 +4899,7 @@ fn placement_commit_reads_legacy_quotes_once_without_completion() {
             "「月」",
         ),
     ] {
-        let mut old=Some(serde_json::from_value(json!({"schema":"inku.completion-ranges.v1","ranges":[{"words":words,"horizontal":["0","1"],"vertical":["0","1"],"sentence":"old"}]})).unwrap());
+        let old=Some(serde_json::from_value(json!({"schema":"inku.completion-ranges.v1","ranges":[{"words":words,"horizontal":["0","1"],"vertical":["0","1"],"sentence":"old"}]})).unwrap());
         let mut current = None;
         for index in 0..4 {
             let mut settings = config();
@@ -5017,9 +4931,8 @@ fn placement_commit_reads_legacy_quotes_once_without_completion() {
             let committed = run(Some(&pending), &envelope(Some(&pending), ack(&pending))).snapshot;
             assert!(committed.action.is_none());
             assert!(committed.delivery.as_ref().unwrap().score.is_some());
-            old = committed.completion_ranges;
+            assert!(committed.completion_ranges.is_none());
             current = committed.placement_record;
-            assert_eq!(old.as_ref().unwrap().ranges[0].words, words);
             assert_eq!(
                 current.as_ref().unwrap()["placements"][0]["by"],
                 "completion"

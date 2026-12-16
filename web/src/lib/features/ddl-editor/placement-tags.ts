@@ -1,6 +1,6 @@
 import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
-import { placementLabels, tagAction, type PlacementAction, type Placement } from './placement-states';
+import { placementWord, placementLabels, tagAction, type PlacementAction, type Placement } from './placement-states';
 import type { LangPack } from '../../i18n/types';
 import { rangeEditorState } from './codemirror-ranges';
 export type PlacementTags = { source: string; rows: Placement[]; strings: LangPack; active: number; onAction?: (action:PlacementAction,index:number)=>void };
@@ -32,17 +32,17 @@ function tags(state: EditorState, data?: PlacementTags) {
 	for (const p of rows) {
 		const { utf16_start: a, utf16_end: b } = p.words_span;
 		const end = p.span.utf16_end;
-		if (a >= b || end > state.doc.length || !p.quoted) continue;
+		if (a >= b || end > state.doc.length || !placementWord(p)) continue;
 		ranges.push(
 			Decoration.mark({
-				class: 'cm-placement' + (data?.active === p.index ? ' cm-placement-active' : ''),
+				class: (p.quoted ? 'cm-placement' : 'cm-placement-range') + (data?.active === p.index ? ' cm-placement-active' : ''),
 				attributes: { 'data-placement': String(p.index) }
 			}).range(a, b)
 		);
 		const editing =
 			state.field(rangeEditorState).focused &&
 			state.selection.ranges.some((r) => r.to > p.span.utf16_start && r.from < end);
-		if (!editing && p.fold_from != null && p.fold_from < end) ranges.push(Decoration.replace({}).range(p.fold_from, end));
+		if (p.quoted && !editing && p.fold_from != null && p.fold_from < end) ranges.push(Decoration.replace({}).range(p.fold_from, end));
 		if (data)
 			for (const label of placementLabels(p, data.strings)) {
 				const action=tagAction(label,data.strings);

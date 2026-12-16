@@ -80,9 +80,6 @@ pub enum VisiblePatchDiagnostic {
     TargetUnresolved,
     NewDiagnostic,
     CandidateIntegrityFailure,
-    /// A completion rewrote the words before the parenthesis of a range whose
-    /// words the author changed (A3): only the numbers are to be written again.
-    RangeWordsNotKept,
 }
 
 impl VisiblePatchDiagnostic {
@@ -113,7 +110,6 @@ impl VisiblePatchDiagnostic {
             Self::TargetUnresolved => "target_unresolved",
             Self::NewDiagnostic => "new_diagnostic",
             Self::CandidateIntegrityFailure => "candidate_integrity_failure",
-            Self::RangeWordsNotKept => "range_words_not_kept",
         }
     }
 }
@@ -153,8 +149,6 @@ impl VisiblePatchFailure {
 }
 
 /// Whether the compilation has known holes and no global failure that forbids a bounded patch.
-/// A text the compiler reads whole has holes only when a work's record lays
-/// `range_words_changed` holes over it (A3).
 pub fn visible_ddl_patch_available(compilation: &TypedDdlCompilation) -> bool {
     let Some(lock) = compilation.compiler_lock.as_ref() else {
         return false;
@@ -363,14 +357,6 @@ pub fn validate_visible_ddl_patch_detailed(
         composition_seed,
         limits,
     );
-    // The candidate stands against the same record (A3). A range the patch wrote
-    // is the completion's answer, so it does not become a hole again.
-    let candidate = match &base.completion_record {
-        Some(record) => {
-            crate::completion_record::with_completion_record(candidate, record, &candidate_ranges)
-        }
-        None => candidate,
-    };
     if candidate.compiler_lock.is_none() {
         return Err(VisiblePatchFailure::global(
             VisiblePatchDiagnostic::CandidateIntegrityFailure,
@@ -474,11 +460,6 @@ fn target_resolution_failure(
     candidate: &TypedDdlCompilation,
     range: SourceSpan,
 ) -> Option<VisiblePatchDiagnostic> {
-    if hole.kind == crate::completion_record::RANGE_WORDS_CHANGED_HOLE_KIND
-        && let Some(diagnostic) = range_words_changed_failure(hole, base, candidate, range)
-    {
-        return Some(diagnostic);
-    }
     if hole.kind == "unresolved_clause" {
         // A support-only proposal cannot introduce drawable owners or alter the
         // source-ordered reference namespace. This also permits independent
@@ -1210,31 +1191,6 @@ fn record_association(
 
 const fn span_within(span: SourceSpan, range: SourceSpan) -> bool {
     range.start_byte <= span.start_byte && span.end_byte <= range.end_byte
-}
-
-fn range_words_changed_failure(
-    hole: &crate::TypedHole,
-    base: &TypedDdlCompilation,
-    candidate: &TypedDdlCompilation,
-    range: SourceSpan,
-) -> Option<VisiblePatchDiagnostic> {
-    let written = |compilation: &TypedDdlCompilation, span: SourceSpan| {
-        crate::completion_record::written_ranges(compilation)
-            .into_iter()
-            .find(|written| written.span == span)
-    };
-    let Some(before) = written(base, hole.span) else {
-        return Some(VisiblePatchDiagnostic::TargetUnresolved);
-    };
-    // A replacement that is not exactly one range with words (a preposition or
-    // particle added around it, or no parenthesis) did not keep the range.
-    let Some(after) = written(candidate, range) else {
-        return Some(VisiblePatchDiagnostic::RangeWordsNotKept);
-    };
-    if after.words != before.words {
-        return Some(VisiblePatchDiagnostic::RangeWordsNotKept);
-    }
-    None
 }
 
 fn typed_fact_counts(

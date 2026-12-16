@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { placementWord } from '$lib/features/ddl-editor/placement-states';
     import type {Placements} from '$lib/features/ddl-editor/placements.svelte';
     import PlacementOverlay from './PlacementOverlay.svelte';
 	import type { Snippet } from 'svelte';
@@ -489,7 +490,7 @@
 				{/if}
 </div>
 			<div class="zoom-controls">
-				{#if placements && placements.rows.some(p=>p.quoted || p.overlay?.shape === 'turn')}
+				{#if placements && placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')}
 					<button class="placement-toggle" style="width:auto;padding:0 6px" aria-pressed={placements.show} onclick={()=>{if(placements) placements.show=!placements.show;}}>{t().placementShow}</button>
 				{/if}
 				<Tooltip text={t().tooltipCanvasZoomOut}>

@@ -245,6 +245,8 @@ def test_placement_record_survives_import_export_and_fork(harness):
                            json={"kind": "direct_ddl", "text": "place one red circle at center."})
     assert response.status_code == 200, response.text
     assert starts[0]["placement_record"] == record
+    assert "completion_ranges" not in starts[0]
+    assert store.read_linked_history("copy", work).completion_ranges is None
 
 
 def test_v4_round_trip_can_fork_with_the_native_core(harness):

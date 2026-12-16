@@ -61,7 +61,7 @@ fn unknown_values_survive_and_ties_prefer_the_same_sentence() {
         r["extension"] = json!({"extra":1});
         assert_eq!(state(a, &r), "unrecorded");
         assert_eq!(
-            PlacementRecord::resolve(&doc, Some(&r), None).settle().0,
+            PlacementRecord::resolve(&doc, Some(&r), None).settle(),
             Some(r)
         );
     }
@@ -87,21 +87,15 @@ fn old_new_old_new_uses_only_one_pair_and_keeps_axes() {
         let old:CompletionRangeRecord=serde_json::from_value(json!({"schema":"inku.completion-ranges.v1","ranges":[{"words":name,"horizontal":["0","1/2"],"vertical":["1/3","1"],"sentence":"old"}]})).unwrap();
         let resolved = PlacementRecord::resolve(&d, None, Some(&old));
         assert_eq!(resolved.matches[0].state, "placed");
-        let (record, legacy) = resolved.settle();
-        let record = record.unwrap();
+        let record = resolved.settle().unwrap();
         let first = &record["placements"][0];
         assert_eq!(first["kind"], "range");
         assert_eq!(first["by"], "completion");
         assert_eq!(first["numbers"], json!(["0", "1/2", "1/3", "1"]));
         assert!(first.get("reader").is_none());
-        assert_eq!(legacy.as_ref().unwrap().ranges[0].words, name);
-        let (again, old_again) = PlacementRecord::resolve(&d, Some(&record), None).settle();
-        assert_eq!(old_again, legacy);
         assert_eq!(
-            PlacementRecord::resolve(&d, None, old_again.as_ref())
-                .settle()
-                .0,
-            again
+            PlacementRecord::resolve(&d, Some(&record), None).settle(),
+            Some(record.clone())
         );
         assert_eq!(state(source, &record), "placed");
     }
@@ -116,7 +110,7 @@ fn empty_numeric_and_unmatched_entries() {
     );
     assert_eq!(resolved.matches.len(), 1);
     assert_eq!(resolved.matches[0].state, "unplaced");
-    assert_eq!(resolved.settle(), (None, None));
+    assert_eq!(resolved.settle(), None);
 }
 
 #[test]
@@ -131,7 +125,7 @@ fn readable_edits_keep_the_previous_coordinates() {
         let edited = source.replace(before, after);
         let result = PlacementRecord::resolve(&doc(&edited), Some(&record), None);
         assert_eq!(result.matches[0].state, "numbers_changed");
-        assert_eq!(result.settle().0, Some(record));
+        assert_eq!(result.settle(), Some(record));
     }
 }
 
@@ -151,8 +145,8 @@ fn m7_empty_words_bind_by_sentence_then_unique_coordinates_and_survive_completio
         let duplicate = json!({"schema":SCHEMA,"placements":[row,row]});
         assert_eq!(state(&other, &duplicate), "unrecorded");
         let mut saved = Some(r.clone());
-        for ranges in [Some(&old), None, Some(&old)] {
-            update_completions(&mut saved, ranges, None);
+        for ranges in [&old, &CompletionRangeRecord::default()] {
+            append_completions(&mut saved, ranges, None);
             assert_eq!(saved.as_ref().unwrap()["placements"][0], row);
             assert_eq!(state(source, saved.as_ref().unwrap()), "placed");
         }
@@ -171,7 +165,7 @@ fn wordless_records_neither_match_nor_expire() {
         row["refs"] = json!(["a"]);
         let result = PlacementRecord::resolve(&doc(source), Some(&record), None);
         assert_eq!(result.matches[0].state, "unrecorded");
-        assert_eq!(result.settle().0, Some(record));
+        assert_eq!(result.settle(), Some(record));
     }
 }
 

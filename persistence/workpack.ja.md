@@ -42,7 +42,7 @@ annotation は `history_id`、`note`（null または前後の空白を除く 24
 | `placement_record`・`completion_ranges`・`laws_layers`・`laws_basis`・`description_ddl`・`image_ddl` | いいえ | 保存した記録のオブジェクト |
 | `image_provenance` | いいえ | 文字列 |
 
-`placement_record`（`inku.placement-record.v1`）を優先する。旧 `completion_ranges` には補完が書いた範囲だけを元の引用符付きで残す。未知の記録と最上位の追加欄も保持する。
+`placement_record`（`inku.placement-record.v1`）を優先する。旧 `completion_ranges` は読み込み用に残し、新しい控えは `placement_record` にだけ書く。未知の記録と最上位の追加欄も保持する。
 
 取り込み時は `config` と保存した記録の外側がオブジェクトであることを確かめる。中身は取り込み先でその作品を推敲するときに core が確かめる。読み手は未知の欄を無視する。書き手は未知の欄と `options` の未知の鍵を断る。
 

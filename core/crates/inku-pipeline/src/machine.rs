@@ -11,12 +11,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use inku_ddl::work_plan::WorkPlan;
 use inku_ddl::{
     CanvasRatioWriting, CompilerLockState, CompilerResourceExecutionResult, CompletionRangeRecord,
-    MacroDefinition, MacroLock, NormalizedDdlDocument, RANGE_WORDS_CHANGED_HOLE_KIND,
-    ResolvedInstructionLanguage, SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID,
-    SAIJIKI_V3_ASSET_ID, TypedDdlCompilation, compile_typed_ddl,
-    migrate_macro_definition_from_saijiki_v1, record_after_patch, record_keeping_numbers,
-    validate_visible_ddl_patch, validate_visible_ddl_patch_detailed, visible_ddl_patch_available,
-    with_completion_record,
+    MacroDefinition, MacroLock, NormalizedDdlDocument, ResolvedInstructionLanguage,
+    SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID,
+    TypedDdlCompilation, compile_typed_ddl, migrate_macro_definition_from_saijiki_v1,
+    record_after_patch, validate_visible_ddl_patch, validate_visible_ddl_patch_detailed,
+    visible_ddl_patch_available,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -938,9 +937,13 @@ pub enum PipelinePhase {
         document: VisibleDocument,
         authority: AuthorityTransitionProposal,
         reason: String,
-        /// The completion record an approved patch leaves (A3), kept once the
-        /// host acknowledges the commit.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        /// Only additions awaiting acknowledgment. Older hosts sent the full record.
+        #[serde(
+            default,
+            rename = "approved_ranges",
+            alias = "completion_ranges",
+            skip_serializing_if = "Option::is_none"
+        )]
         completion_ranges: Option<CompletionRangeRecord>,
     },
     AwaitingPatchApproval {
@@ -1005,9 +1008,7 @@ pub struct PipelineSnapshot {
     /// A document waiting for its colors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colors: Option<PendingColors>,
-    /// The record of the ranges completions wrote into this work's DDL (A3):
-    /// a host keeps it with each saved work and brings it back with a direct
-    /// DDL from that work. Absent when there is none.
+    /// Older snapshots may carry this until their next commit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completion_ranges: Option<CompletionRangeRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3374,8 +3375,7 @@ impl PipelineSnapshot {
         Ok(())
     }
 
-    /// The committed document compiled, with the work's completion record laid
-    /// over it (A3): a range whose words alone changed is a hole there.
+    /// Compile only the committed source. Placement changes are not compiler holes.
     fn compilation(&self) -> Result<inku_ddl::TypedDdlCompilation, ProtocolError> {
         let document = self
             .document
@@ -3394,42 +3394,17 @@ impl PipelineSnapshot {
                 .macro_limits()
                 .map_err(|_| ProtocolError::InvalidPolicy)?,
         );
-        Ok(match &self.completion_ranges {
-            Some(record) => with_completion_record(compilation, record, &[]),
-            None => compilation,
-        })
+        Ok(compilation)
     }
 
-    /// Keep the record entries the committed document still has (A3). A record
-    /// left empty is dropped.
-    ///
-    /// `raw` is the committed document's compilation without any record laid
-    /// over it, as the commit step already holds it.
-    fn settle_completion_ranges(
-        &mut self,
-        raw: &inku_ddl::TypedDdlCompilation,
-    ) -> Result<(), ProtocolError> {
+    fn settle_placements(&mut self, raw: &TypedDdlCompilation) {
         if self.placement_record.is_some() || self.completion_ranges.is_some() {
-            (self.placement_record, self.completion_ranges) =
-                inku_ddl::placement_record::PlacementRecord::resolve(
-                    &raw.document,
-                    self.placement_record.as_ref(),
-                    self.completion_ranges.as_ref(),
-                )
-                .settle();
-        }
-        Ok(())
-    }
-
-    /// [`Self::compilation`] over a raw compilation of the same document the
-    /// caller already holds.
-    fn compilation_over(
-        &self,
-        raw: &inku_ddl::TypedDdlCompilation,
-    ) -> inku_ddl::TypedDdlCompilation {
-        match &self.completion_ranges {
-            Some(record) => with_completion_record(raw.clone(), record, &[]),
-            None => raw.clone(),
+            self.placement_record = inku_ddl::placement_record::PlacementRecord::resolve(
+                &raw.document,
+                self.placement_record.as_ref(),
+                self.completion_ranges.take().as_ref(),
+            )
+            .settle();
         }
     }
 
@@ -3456,7 +3431,7 @@ impl PipelineSnapshot {
             return Err(ProtocolError::CompatibilityRequired);
         }
         let base = match raw {
-            Some(raw) => self.compilation_over(raw),
+            Some(raw) => raw.clone(),
             None => self.compilation()?,
         };
         if !visible_ddl_patch_available(&base) || hole_ids.is_empty() {
@@ -4183,62 +4158,6 @@ impl PipelineSnapshot {
         {
             return Ok(());
         }
-        // A3: the completion may keep the numbers of a range whose words alone
-        // changed (the new words say the same place). Such an edit changes no
-        // text, so it is not asked for approval: the record takes the range's
-        // new words. It is kept only when nothing failed or other edits go on
-        // to approval, so a retry still finds the holes it asked for.
-        let source = base.document.source();
-        let unchanged = patch
-            .edits
-            .iter()
-            .filter(|edit| {
-                source.get(edit.allowed_span.start_byte..edit.allowed_span.end_byte)
-                    == Some(edit.replacement.as_str())
-            })
-            .map(|edit| inku_ddl::SourceSpan::from(edit.allowed_span))
-            .collect::<Vec<_>>();
-        patch.edits.retain(|edit| {
-            source.get(edit.allowed_span.start_byte..edit.allowed_span.end_byte)
-                != Some(edit.replacement.as_str())
-        });
-        let all_passed = results.iter().all(|result| result["status"] == "validated");
-        let settles = patch.edits.is_empty() && !unchanged.is_empty() && all_passed;
-        let proposes = candidate.is_some() && !patch.edits.is_empty();
-        if !unchanged.is_empty()
-            && (settles || proposes)
-            && let Some(record) = &self.completion_ranges
-        {
-            self.completion_ranges = Some(record_keeping_numbers(&base, record, &unchanged));
-            inku_ddl::placement_record::update_completions(
-                &mut self.placement_record,
-                self.completion_ranges.as_ref(),
-                self.config.placement_reader.as_deref(),
-            );
-        }
-        if settles {
-            self.action = None;
-            let has_score = self
-                .delivery
-                .as_ref()
-                .is_some_and(|delivery| delivery.score.is_some());
-            self.phase = if has_score {
-                PipelinePhase::ScoreReady
-            } else {
-                PipelinePhase::NeedsUserEdit {
-                    reason: "compiler_diagnostics".into(),
-                }
-            };
-            return self.event(
-                events,
-                if has_score {
-                    "score_finalized"
-                } else {
-                    "needs_user_edit"
-                },
-                json!({"has_score": has_score}),
-            );
-        }
         let Some(candidate) = candidate.filter(|_| !patch.edits.is_empty()) else {
             let detail = results
                 .iter()
@@ -4924,13 +4843,7 @@ fn advance_impl(
                         .propose_committed_user_ddl_mutation(expected_revision.get(), changed),
                 )?
                 .ok_or(ProtocolError::SemanticViolation)?;
-                // The ranges this completion wrote join the work's record (A3).
-                let empty = CompletionRangeRecord::default();
-                let record = record_after_patch(
-                    &base,
-                    &validated,
-                    state.completion_ranges.as_ref().unwrap_or(&empty),
-                );
+                let record = record_after_patch(&base, &validated);
                 state.commit_document(candidate, next, "user_approved_patch", &mut events)?;
                 if let PipelinePhase::AwaitingVisibleDdlCommit {
                     completion_ranges, ..
@@ -5094,7 +5007,10 @@ fn advance_impl(
                 state.placement_record =
                     placement_record.filter(inku_ddl::placement_record::readable);
                 if state.placement_record.is_none() {
-                    state.completion_ranges = completion_ranges.filter(|record| !record.is_empty());
+                    state.placement_record = completion_ranges
+                        .as_ref()
+                        .filter(|r| !r.is_empty())
+                        .map(inku_ddl::placement_record::from_legacy);
                 }
                 state.laws_layers = laws_layers.filter(|record| !record.is_empty());
                 state.laws_basis = laws_basis;
@@ -5391,12 +5307,16 @@ impl PipelineSnapshot {
                         .ok_or(ProtocolError::InvalidState)?
                         .record;
                 }
-                // An approved patch leaves the record its completion wrote (A3).
-                if reason == "user_approved_patch" {
-                    self.completion_ranges = completion_ranges;
-                    inku_ddl::placement_record::update_completions(
+                if reason == "user_approved_patch"
+                    && let Some(added) = completion_ranges
+                {
+                    if self.placement_record.is_none() && self.completion_ranges.is_some() {
+                        // A resumed older proposal already carries the complete A3 record.
+                        self.completion_ranges = None;
+                    }
+                    inku_ddl::placement_record::append_completions(
                         &mut self.placement_record,
-                        self.completion_ranges.as_ref(),
+                        &added,
                         self.config.placement_reader.as_deref(),
                     );
                 }
@@ -5426,8 +5346,7 @@ impl PipelineSnapshot {
                     "typed_ddl_parsed",
                     json!({"source_digest": document.source_digest(), "revision": revision}),
                 )?;
-                // The record keeps only the ranges this document still has (A3).
-                self.settle_completion_ranges(&raw)?;
+                self.settle_placements(&raw);
                 let compiler_holes = delivery.compiler_lock.as_ref().filter(|lock| {
                     lock.get("hole_identities")
                         .and_then(serde_json::Value::as_array)
@@ -5442,29 +5361,16 @@ impl PipelineSnapshot {
                     && reason != "stage1_residual_execution"
                     && reason != "image_ddl"
                     && reason != "description_ddl";
-                // A range whose words alone the author changed is a hole the
-                // completion writes the numbers of again (A3).
-                let words_changed = if completing && self.completion_ranges.is_some() {
-                    self.compilation_over(&raw)
-                        .holes
-                        .into_iter()
-                        .filter(|hole| hole.kind == RANGE_WORDS_CHANGED_HOLE_KIND)
-                        .map(|hole| hole.id)
-                        .collect()
-                } else {
-                    Vec::new()
-                };
                 if reason == "user_approved_patch" {
                     if let Some(report) = self.hole_completion_check.clone() {
                         self.event(events, "hole_completion_checked", report)?;
                     }
-                } else if completing && (compiler_holes.is_some() || !words_changed.is_empty()) {
-                    let mut hole_ids = compiler_holes
+                } else if completing && compiler_holes.is_some() {
+                    let hole_ids = compiler_holes
                         .and_then(|lock| lock.get("hole_identities"))
                         .cloned()
                         .and_then(|ids| serde_json::from_value::<Vec<String>>(ids).ok())
                         .unwrap_or_default();
-                    hole_ids.extend(words_changed);
                     // Known holes enter the shared completion policy without a
                     // separate user command. Declines and failures do not re-enter
                     // this commit-only branch; any retry is bounded by its action.

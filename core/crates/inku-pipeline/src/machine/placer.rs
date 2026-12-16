@@ -30,13 +30,27 @@ pub(crate) fn allowed_placement_kinds(
 ) -> Vec<&'static str> {
     // Probe each grammar form on this instruction with neutral coordinates.
     // This uses the compiler's restrictions for macros, fills, rows and groups.
-    let Some(p) = placement_phrase::at(line, start, c.language) else {
-        return vec![];
+    let (body_span, kinds): (_, &[&str]) = if let Some(p) =
+        placement_phrase::at(line, start, c.language)
+    {
+        if p.angle {
+            return vec![];
+        }
+        (p.body, &["point", "range", "segment", "path"])
+    } else {
+        let Some(range) = inku_ddl::numeric_range::numeric_range_at(line, start, c.language) else {
+            return vec![];
+        };
+        let Some(words) = range.annotation else {
+            return vec![];
+        };
+        let Some(body) =
+            crate::placement::ranges::range_body(line, words.end_byte, range.span.end_byte)
+        else {
+            return vec![];
+        };
+        (body, &["range"])
     };
-    if p.angle {
-        return vec![];
-    }
-    let kinds: &[&str] = &["point", "range", "segment", "path"];
     kinds
         .iter()
         .copied()
@@ -57,7 +71,7 @@ pub(crate) fn allowed_placement_kinds(
             };
             let mut probe = line.to_owned();
             probe.replace_range(
-                p.body.start_byte..p.body.end_byte,
+                body_span.start_byte..body_span.end_byte,
                 &body(kind, &n, c.language.as_str() == "ja"),
             );
             let Some(doc) = laws::locked_document(&probe, c.language, &c.definitions) else {
@@ -307,7 +321,9 @@ pub(crate) fn target(
     explicit: Option<&[usize]>,
     remaining: &mut Option<MigrationPlacement>,
 ) -> Option<bool> {
-    p.quotes?;
+    if p.quotes.is_none() && (p.kind != "range" || p.words.is_empty()) {
+        return None;
+    }
     if let Some(indices) = explicit {
         return (indices.is_empty() || indices.contains(&index)).then_some(false);
     }
@@ -342,13 +358,6 @@ impl PipelineSnapshot {
         let src = doc.source();
         let selection = self.config.reposition.clone();
         let explicit = selection.as_ref();
-        if explicit.is_none()
-            && placement_phrase::phrases(src, doc.language())
-                .next()
-                .is_none()
-        {
-            return Ok(false);
-        }
         let set = self.placement_set(doc);
         let stream = parse_clause_stream(doc).map_err(|_| ProtocolError::SemanticViolation)?;
         let lines = stream
@@ -397,9 +406,13 @@ impl PipelineSnapshot {
         }
         let mut instructions = src.to_owned();
         for (j, i) in indices.iter().enumerate().rev() {
-            let span = placement_phrase::at(src, set.phrases[*i].span.start_byte, doc.language())
-                .ok_or(ProtocolError::InternalInvariant)?
-                .body;
+            let p = &set.phrases[*i];
+            let span = if p.quotes.is_some() {
+                placement_phrase::at(src, p.span.start_byte, doc.language()).map(|p| p.body)
+            } else {
+                crate::placement::ranges::body_span(src, p)
+            }
+            .ok_or(ProtocolError::InternalInvariant)?;
             instructions.replace_range(span.start_byte..span.end_byte, &format!("?{}", j + 1));
         }
         let ratio = self.paper_ratio()?;

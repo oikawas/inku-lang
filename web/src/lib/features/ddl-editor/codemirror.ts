@@ -1,3 +1,4 @@
+import { placementWord } from './placement-states';
 import {placementChanged,placementField,type PlacementTags} from './placement-tags';
 import { Compartment, EditorSelection, EditorState, Facet, StateField, Transaction, type Extension, type TransactionSpec } from '@codemirror/state';
 import { Decoration, EditorView, drawSelection, hoverTooltip, keymap, lineNumbers, placeholder, type DecorationSet } from '@codemirror/view';
@@ -9,12 +10,10 @@ import { resolveInstructionLang } from '../../instructionLang';
 import { ddlTitleName } from '../../ddl-titles';
 import { SAIJIKI, saijikiWordsFor } from '../../saijiki';
 import { loadSaijikiPreviews } from '../../saijiki-preview-loader';
-import type { CompositionRange } from '../../composition-ranges';
+import type { CoreRange } from '../../composition-ranges';
 import type { PluginEntry, PreviewForPlugin, PreviewForWord, SaijikiPreview } from './types';
-import { compositionChanged, externalDdlValue, hoveredRange, numericRangeEditing, openRangeAt, rangeEditorState, rangeFocusChanged, type RangeEditorStatus } from './codemirror-ranges';
-import { completionRangeTagState, completionRangeTagsChanged, type CompletionRangeLabels } from './completion-range-tags';
+import { rangesChanged, type RangeAnswer, type RangeEdit, compositionChanged, externalDdlValue, hoveredRange, numericRangeEditing, openRangeAt, rangeEditorState, rangeFocusChanged, type RangeEditorStatus } from './codemirror-ranges';
 import { chunkLineState, chunkLinesChanged, lineOf } from './codemirror-chunks';
-import type { CompletionRangeState } from './completion-range-states';
 import type { PluginCall } from './plugin-calls';
 
 const pluginCalls = Facet.define<{ source: string; calls: readonly PluginCall[] }, { source: string; calls: readonly PluginCall[] }>({ combine: values => values[0] ?? { source: '', calls: [] } });
@@ -27,7 +26,7 @@ export function samePluginCalls(a: readonly PluginCall[] | undefined, b: readonl
 function syntaxFor(state: EditorState): { tokens: Token[]; decorations: DecorationSet } {
 	let from = 0;
 	const source = state.doc.toString(), answer = state.facet(pluginCalls);
-	const tokens = annotate(source, answer.source === source ? answer.calls : [], true,state.field(placementField,false)?.rows.filter(p=>p.quoted).map(p=>p.words_span)).map((part) => {
+	const tokens = annotate(source, answer.source === source ? answer.calls : [], true,state.field(placementField,false)?.rows.filter(placementWord).map(p=>p.words_span)).map((part) => {
 		const token = { from, to: from + part.text.length, part };
 		from = token.to;
 		return token;
@@ -54,7 +53,7 @@ export const ddlSyntax = StateField.define<{ tokens: Token[]; decorations: Decor
 
 const protectReadOnly = EditorState.transactionFilter.of((tr) => tr.startState.readOnly && tr.docChanged && !tr.annotation(externalDdlValue) ? [] : tr);
 
-export function ddlEditorModel(ranges: readonly CompositionRange[], disabled = false, composing: () => boolean = () => false, answer: { source: string; calls: readonly PluginCall[] } = { source: '', calls: [] }): Extension {
+export function ddlEditorModel(ranges: readonly CoreRange[], disabled = false, composing: () => boolean = () => false, answer: { source: string; calls: readonly PluginCall[] } = { source: '', calls: [] }): Extension {
 	return [EditorState.lineSeparator.of('\n'), EditorState.readOnly.of(disabled), numericRangeEditing(ranges, composing),
 		pluginCalls.of(answer), placementField, ddlSyntax, protectReadOnly];
 }
@@ -140,16 +139,14 @@ export function ddlCompletions(options: () => CompletionOptions): CompletionSour
 export type DdlEditorOptions = CompletionOptions & {
 	placement?: PlacementTags;
 	onPlacement?: (index:number,select:boolean)=>void;
-	completionSource?: string;
-	completionStates?: readonly CompletionRangeState[];
-	completionLabels?: CompletionRangeLabels;
+	rangeAnswer?: RangeAnswer;
+	onRangeEdit?: (edit: RangeEdit) => void;
 	disabled: boolean;
 	lineNumbers?: boolean;
 	cursorAtEnd?: boolean;
 	pluginCallSource?: string;
 	pluginCalls?: readonly PluginCall[];
 	pluginReason?: (call: PluginCall) => string;
-	ranges: readonly CompositionRange[];
 	label: string;
 	placeholder: string;
 	onChange: (value: string) => void;
@@ -230,7 +227,7 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 	let hoverLine: number | null = null;
 	const configuration = new Compartment();
 	const composing = () => view?.composing ?? false;
-	const configurable = () => [ddlEditorModel(options.ranges, options.disabled, composing, { source: options.pluginCallSource ?? '', calls: options.pluginCalls ?? [] }),
+	const configurable = () => [ddlEditorModel([], options.disabled, composing, { source: options.pluginCallSource ?? '', calls: options.pluginCalls ?? [] }),
 		EditorView.editable.of(!options.disabled), EditorView.contentAttributes.of({ 'aria-label': options.label, spellcheck: 'false', tabindex: options.disabled ? '-1' : '0' }),
 		placeholder(options.placeholder), options.lineNumbers === false ? [] : lineNumbers()];
 	const reportRanges = () => {
@@ -273,7 +270,7 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 	view = new EditorView({ parent, state: EditorState.create({ doc: value,
 		selection: initial.cursorAtEnd ? EditorSelection.cursor(value.length) : undefined,
 		extensions: [
-		completionRangeTagState, chunkLineState,
+		chunkLineState,
 		configuration.of(configurable()), history(), keymap.of([...defaultKeymap, ...historyKeymap]),
 		drawSelection(), EditorView.lineWrapping,
 		hoverTooltip((view, pos) => {
@@ -324,6 +321,8 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 				if (opened) queueMicrotask(() => { if (view) startCompletion(view); });
 			}
 			if (update.docChanged && !update.transactions.every((tr) => tr.annotation(externalDdlValue))) options.onChange(update.state.doc.toString());
+			const edit = update.state.field(rangeEditorState).follow;
+			if (edit && update.transactions.length) options.onRangeEdit?.(edit);
 			reportRanges();
 			if ((update.docChanged || update.selectionSet) && !update.state.field(rangeEditorState).composing) {
 				const position = update.state.selection.main.head;
@@ -354,13 +353,12 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 		configure(next) {
 			const previous = options;
 			options = next;
-			if (view && (previous.disabled !== next.disabled || !samePluginCalls(previous.pluginCalls, next.pluginCalls) || ((previous.pluginCalls?.length || next.pluginCalls?.length) && previous.pluginCallSource !== next.pluginCallSource) || previous.ranges !== next.ranges
+			if (view && (previous.disabled !== next.disabled || !samePluginCalls(previous.pluginCalls, next.pluginCalls) || ((previous.pluginCalls?.length || next.pluginCalls?.length) && previous.pluginCallSource !== next.pluginCallSource)
 				|| previous.label !== next.label || previous.placeholder !== next.placeholder || previous.lineNumbers !== next.lineNumbers)) view.dispatch({ effects: configuration.reconfigure(configurable()) });
 			if(view && next.placement && previous.placement!==next.placement)
 				view.dispatch({effects:placementChanged.of(next.placement)});
-			if (view && next.completionLabels && (previous.completionSource !== next.completionSource || previous.completionStates !== next.completionStates || previous.completionLabels !== next.completionLabels)) {
-				view.dispatch({ effects: completionRangeTagsChanged.of({ source: next.completionSource ?? '', ranges: next.completionStates ?? [], labels: next.completionLabels }) });
-			}
+			if (view && next.rangeAnswer && previous.rangeAnswer !== next.rangeAnswer)
+				view.dispatch({ effects: rangesChanged.of(next.rangeAnswer) });
 		},
 		setValue(next) {
 			if (!view || view.state.doc.toString() === next) return;

@@ -404,7 +404,7 @@ def _managed_pipeline(tmp_path) -> SimpleNamespace:
         # Prompt v3 and later name each hole by a short ID and keep source ranges
         # and digests in the core; the provider answers only with replacement text.
         assert action["payload"]["prompt"]["prompt_id"] == (
-            "inku.visible-ddl-hole-completion-prompt.v6"
+            "inku.visible-ddl-hole-completion-prompt.v7"
         )
         answer = {"results": [{"id": "h1", "status": "proposed", "replacement": "8"}]}
         return {

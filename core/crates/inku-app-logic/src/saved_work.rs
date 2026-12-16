@@ -501,7 +501,8 @@ fn normalized_diagnostics(value: &Value) -> Check<Value> {
 }
 
 /// Encode a checked context and answer with the link identity a host stores.
-fn answer_context(context: Value) -> Check<Value> {
+fn answer_context(mut context: Value) -> Check<Value> {
+    prefer_placements(&mut context);
     check_context(&context)?;
     let (bytes, digest) = encode(&context)?;
     Ok(json!({
@@ -547,6 +548,13 @@ fn context_skeleton(
     map.insert("render".into(), render);
     map.insert("host".into(), host);
     Ok(map)
+}
+
+// Preserve legacy-only input for old readers. Never emit both records.
+fn prefer_placements(value: &mut Value) {
+    if inku_ddl::placement_record::readable(&value["placement_record"]) {
+        value.as_object_mut().unwrap().remove("completion_ranges");
+    }
 }
 
 fn put_records(context: &mut Map<String, Value>, source: &Map<String, Value>) {
@@ -1679,6 +1687,7 @@ fn export_refinement(request: &Map<String, Value>) -> Check<Value> {
     if let Some(provenance) = context.get("image_provenance") {
         record["image_provenance"] = provenance.clone();
     }
+    prefer_placements(&mut record);
     Ok(json!({"outcome":"ok","record":record}))
 }
 

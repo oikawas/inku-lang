@@ -10,7 +10,7 @@
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
 	import type { PluginEntry, PreviewForPlugin, PreviewForWord } from '$lib/features/ddl-editor/types';
-	import { scanNumericRanges, type CompositionRange, type RangePreview } from '$lib/composition-ranges';
+	import type { RangePreview } from '$lib/composition-ranges';
 
 	type Props = {
 		/** The single source used for display, editing, and replay. */
@@ -29,7 +29,6 @@
 		runStatus?: import('svelte').Snippet | null;
 		/** The language the DDL is read in; it names the heading. Omitted = `label`. */
 		lang?: ResolvedInstructionLang | null;
-		ranges?: CompositionRange[];
 		placements?: Placements;
         historyId?:string; placementModel?:string; modelLabel?:string; onReposition?:(id:string,node:string)=>Promise<void>;
         completionWork?: CompletionRangeWork | null;
@@ -45,13 +44,13 @@
 		onLineHover?: ((line: number | null) => void) | null;
 	};
 
-	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, ranges = [], placements, historyId,placementModel,modelLabel,onReposition,completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
+	let { ddl, savedDdl = null, onConfirmDiscard, label, newAction, onEdit = null, editDisabled = false, onPaint = null, paintDisabled = false, runStatus = null, lang = null, placements, historyId,placementModel,modelLabel,onReposition,completionWork = null, apiFetch, workKey = null, onDdlChange = null, onRangePreview = null, pluginEntries = [], previewForWord, previewForPlugin, activeLines = [], onLineHover = null }: Props = $props();
 	let editor = $state<DdlEditor | null>(null);
 	let rangeStatus = $state<RangeEditorStatus>({ preview: null, invalid: false, composing: false });
 
 	const primaryLabel = $derived(lang ? t().ddlLabelIn(lang) : label);
 	const readOnly = $derived(editDisabled || !onDdlChange);
-	const invalidSource = $derived(rangeStatus.invalid || scanNumericRanges(ddl).some((range) => !range.bounds));
+	const invalidSource = $derived(rangeStatus.invalid);
 	const paintBlocked = $derived(paintDisabled || !hasDdlBody(ddl) || !!placements?.busy || invalidSource || rangeStatus.composing);
 
 	function updateRangeStatus(status: RangeEditorStatus): void {
@@ -103,7 +102,6 @@
 				isJapanese={t().code === 'ja'}
 				disabled={readOnly}
 				compact
-				{ranges}
 				{completionWork} {placements} {historyId} {placementModel} {modelLabel} {onReposition}
 				{apiFetch}
 				{pluginEntries}

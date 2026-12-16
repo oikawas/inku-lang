@@ -1,5 +1,4 @@
 import { SAIJIKI, SAIJIKI_EN, type SaijikiCategory } from './saijiki';
-import { scanNumericRanges } from './composition-ranges';
 import { ddlTitleLineSpans, withoutDdlTitleLines } from './ddl-titles';
 import type { PluginCall } from './features/ddl-editor/plugin-calls';
 
@@ -113,10 +112,6 @@ export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = 
 	const titleAt = new Map(ddl ? ddlTitleLineSpans(text).map((span) => [span.start, span.end]) : []);
 	const references = calls.map((call) => ({ start: call.start_utf16, end: call.end_utf16, text: text.slice(call.start_utf16, call.end_utf16), known: call.status === 'resolved' }));
 	const referenceAt = new Map(references.map((reference) => [reference.start, reference]));
-	const placeAt = new Map(scanNumericRanges(text).map((range) => [
-		range.nameStart + text.slice(range.nameStart, range.nameEnd).lastIndexOf(range.name),
-		range.name
-	]));
 	let i = 0;
 
 	const pushPlain = (ch: string) => {
@@ -145,13 +140,6 @@ export function annotate(text: string, calls: readonly PluginCall[] = [], ddl = 
 			i = reference.end;
 			continue;
 		}
-		const place = placeAt.get(i);
-		if (place && !overlaps(i, i + place.length)) {
-			parts.push({ text: place, kind: 'saijiki', categoryKey: 'basho' });
-			i += place.length;
-			continue;
-		}
-
 		for (const entry of saijikiEntriesAt(text, i)) {
 			if (!overlaps(i, i + entry.word.length) && matchesAt(text, i, entry)) {
 				parts.push({

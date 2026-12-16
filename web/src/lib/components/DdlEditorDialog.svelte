@@ -9,7 +9,6 @@
 	import type { PluginEntry, PreviewForPlugin, PreviewForWord } from '$lib/features/ddl-editor/types';
 	import { importDdl, type ImportedPlugin } from '$lib/features/ddl-editor/ddl-import';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
-	import type { CompositionRange } from '$lib/composition-ranges';
 	import type { RangeEditorStatus } from '$lib/features/ddl-editor/codemirror-ranges';
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
@@ -35,7 +34,6 @@
 		previewForWord: PreviewForWord;
 		previewForPlugin: PreviewForPlugin;
 		pluginEntries?: PluginEntry[];
-		ranges?: CompositionRange[];
 		placements?:import('$lib/features/ddl-editor/placements.svelte').Placements;
 		completionWork?: CompletionRangeWork | null;
 		apiFetch: ApiFetch;
@@ -51,7 +49,7 @@
 		open, mode, isJapanese, initialDdl, savedDdl = null, discardDisabled = false, onConfirmDiscard, returnFocusTo = null, drawing,
 		stage2ModelLabel,
 		runTokensIn, runTokensOut, runAttempt = null, runProgress = null, error, previewForWord, previewForPlugin,
-		pluginEntries = [], ranges = [], placements, completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onClose,
+		pluginEntries = [], placements, completionWork = null, apiFetch, artworkUrl = null, draftKey = null, onDraw, onClose,
 	}: Props = $props();
 
 	let value = $state('');
@@ -214,7 +212,7 @@
 			<button class="ddled-close" type="button" disabled={drawing} onclick={requestClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 		</header>
 		<div class="ddled-body">
-			<DdlEditor bind:this={editor} bind:value {isJapanese} disabled={drawing} {pluginEntries} {ranges} {placements} {completionWork} {apiFetch} {previewForWord} {previewForPlugin} onRanges={(status) => (rangeStatus = status)} />
+			<DdlEditor bind:this={editor} bind:value {isJapanese} disabled={drawing} {pluginEntries} {placements} {completionWork} {apiFetch} {previewForWord} {previewForPlugin} onRanges={(status) => (rangeStatus = status)} />
 			<DdlRangePreview {artworkUrl} preview={rangeStatus.preview} />
 		</div>
 		{#if rangeStatus.invalid}<p class="ddled-range-invalid" role="alert">{t().ddlRangeInvalid}</p>{/if}

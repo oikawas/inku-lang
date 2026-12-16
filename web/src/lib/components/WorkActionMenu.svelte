@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+	import { placementWord } from '$lib/features/ddl-editor/placement-states';
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
@@ -54,7 +55,7 @@
 		if (open && node) void tick().then(() => menuEl?.querySelector<HTMLButtonElement>('button')?.focus());
 	});
 
-	const selected = $derived(placements?.rows.find(p=>p.quoted && p.index===placements?.selected));
+	const selected = $derived(placements?.rows.find(p => placementWord(p) && p.index===placements?.selected));
 	function choosePlacement(action:'bind'|'refit'|'again',index:number) {
 		onOpenChange(false);
 		placements?.offer?.(action,index);
@@ -145,7 +146,7 @@
 				{#if ddlOrigin}<span class="work-action-origin">{t().workActionDdlOrigin}</span>{/if}
 				{#if descriptionLocked}<span class="work-action-origin">{t().descriptionLockedMark}</span>{/if}
 			</div>
-			{#if placements?.offer && placements.rows.some(p=>p.quoted)}
+			{#if placements?.offer && placements.rows.some(placementWord)}
 				<div class="work-action-group" role="group" aria-label={t().placementAll}>
 					{#if selected && (selected.state==='placed'||selected.state==='unrecorded')}
 						<div class="work-action-group-label">{selected.label}</div>

@@ -4,70 +4,6 @@ import { readFileSync } from 'node:fs';
 import { compile, compileModule } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import ts from 'typescript';
-import { editNumericRange, matchingRange, parseRangeBody, readCompositionRanges, scanNumericRanges } from './composition-ranges.ts';
-import { highlightDDL } from './highlight.ts';
-
-// Two representative core-shaped rows suffice; production has no copied table.
-const ranges = readCompositionRanges({ schema: 'inku.composition-ranges.v1', ranges: [
-	{ key: 'left', words: { ja: '左上', en: 'top left' }, bounds: [[0, 1], [0, 1], [1, 3], [1, 3]], corner: false },
-	{ key: 'right', words: { ja: '右下', en: 'bottom right' }, bounds: [[2, 3], [2, 3], [1, 1], [1, 1]], corner: false }
-] });
-
-test('only equal words and exact rationals fold; language-specific syntax stays bounded', () => {
-	const fullwidth = scanNumericRanges('［構図］右下（横４／６～１，縦２／３~１）に、円。')[0];
-	assert.equal(matchingRange(fullwidth, ranges)?.key, 'right');
-	assert.equal(matchingRange(scanNumericRanges('左上（横2/3〜1、縦2/3〜1）に、円。')[0], ranges), undefined);
-	assert.equal(matchingRange(scanNumericRanges('左上（横0〜0.333333、縦0〜1/3）に、円。')[0], ranges), undefined);
-	const english = scanNumericRanges('A circle at [composition] the top left (horizontal 0 to 2/6, vertical 0 to 1/3).')[0];
-	assert.equal(matchingRange(english, ranges)?.key, 'left');
-	assert.equal(matchingRange(scanNumericRanges('A circle ON the top left (HORIZONTAL 0 TO 1/3, VERTICAL 0 TO 1/3).')[0], ranges)?.key, 'left');
-	assert.equal(matchingRange(scanNumericRanges('A circle ON the Top Left (HORIZONTAL 0 TO 1/3, VERTICAL 0 TO 1/3).')[0], ranges), undefined);
-	assert.equal(parseRangeBody('horizontal ０ to 1/3, vertical 0 to 1/3', 'en'), null);
-	assert.equal(parseRangeBody('horizontal 0 ~ 1/3, vertical 0 to 1/3', 'en'), null);
-	assert.equal(parseRangeBody('横0〜1/1000001、縦0〜1', 'ja'), null);
-	for (const digit of ['⓪', '⁰']) assert.equal(parseRangeBody(`横${digit}〜1/3、縦0〜1/3`, 'ja'), null);
-	assert.equal(parseRangeBody('横0〜1 / 3、縦0〜1/3', 'ja'), null);
-	assert.equal(scanNumericRanges('画面の横0.2〜0.5、縦0〜0.3の範囲に、円。').length, 0);
-	assert.match(highlightDDL('上の3分の2（横0〜1、縦0〜2/3）に、円。'), /ddl-token-place">上の3分の2<\/span>/);
-});
-
-test('editing only the range follows matching names and preserves surrounding source bytes', () => {
-	const source = '  紙。\n［構図］右下（横2/3〜1、縦2/3〜1）に、赤い円。\n青い線。  ';
-	const range = scanNumericRanges(source)[0];
-	const left = editNumericRange(source, range, '横０〜１／３、縦０〜１／３', ranges);
-	assert.equal(left.source, '  紙。\n［構図］左上（横０〜１／３、縦０〜１／３）に、赤い円。\n青い線。  ');
-	const custom = editNumericRange(left.source, left.range, '横0.1〜0.4、縦0.2〜0.5', ranges);
-	assert.equal(custom.range.name, '指定の範囲');
-	assert.equal(matchingRange(custom.range, ranges), undefined);
-	for (const body of ['横1〜0、縦0〜1', '横0〜1.1、縦0〜1', '横0〜0、縦0〜1', 'typing']) {
-		const invalid = editNumericRange(source, range, body, ranges);
-		assert.equal(invalid.range.bounds, null);
-		assert.ok(invalid.source.includes(`（${body}）`));
-	}
-	assert.deepEqual(readCompositionRanges({ schema: 'wrong', ranges: [] }), []);
-	assert.deepEqual(readCompositionRanges({ schema: 'inku.composition-ranges.v1', ranges: [{ bounds: 'invalid' }] }), []);
-});
-
-test('Japanese hyphens accept the reported edit and follow the matching range name', () => {
-	assert.deepEqual(parseRangeBody('横1/3-2/3、縦2/3〜1', 'ja'), [[1n, 3n], [2n, 3n], [2n, 3n], [1n, 1n]]);
-	const source = '右下（横2/3〜1、縦2/3〜1）に、赤い円。';
-	for (const body of ['横0-1/3、縦0－1/3', '横０ － １／３、縦０ - １／３']) {
-		const edited = editNumericRange(source, scanNumericRanges(source)[0], body, ranges);
-		assert.equal(edited.source, `左上（${body}）に、赤い円。`);
-		assert.equal(matchingRange(scanNumericRanges(edited.source)[0], ranges)?.key, 'left');
-	}
-});
-
-test('English hyphens and en dashes follow matching range names with optional spaces', () => {
-	const source = 'A circle at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1).';
-	for (const body of ['horizontal 0-1/3, vertical 0–1/3', 'horizontal 0 – 1/3, vertical 0 - 1/3']) {
-		assert.deepEqual(parseRangeBody(body, 'en'), ranges[0].bounds);
-		const edited = editNumericRange(source, scanNumericRanges(source)[0], body, ranges);
-		assert.equal(edited.source, `A circle at the top left (${body}).`);
-		assert.equal(matchingRange(scanNumericRanges(edited.source)[0], ranges)?.key, 'left');
-	}
-});
-
 function dataModule(code: string): string { return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64'); }
 function runeModule(path: string, mode: 'client' | 'server'): string {
 	const source = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } }).outputText;
@@ -111,7 +47,7 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 	aliases['./DdlEditor.svelte'] = component('./components/DdlEditor.svelte');
 	const Viewer = (await import(component('./components/DdlViewer.svelte'))).default;
 	const ddl = '  紙。\r\n右下（横2/3〜1、縦2/3〜1）に、赤い円。  ';
-	const props = { ddl, ranges, label: 'DDL', onPaint() {}, onEdit() {}, previewForWord() {}, previewForPlugin() {} };
+	const props = { ddl, label: 'DDL', onPaint() {}, onEdit() {}, previewForWord() {}, previewForPlugin() {} };
 	const box = render(Viewer, { props }).body;
 	assert.match(box, /class="ddl-editor[^"]*\bcompact\b/);
 	assert.match(box, /class="ddl-editor-frame[^"]*\breadonly\b/);
@@ -126,12 +62,10 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 	assert.doesNotMatch(source, /RangeDdlBody|highlightDDL/);
 	const editable = render(Viewer, { props: { ...props, onDdlChange() {} } }).body;
 	assert.doesNotMatch(editable, /ddl-editor-frame[^"]*\breadonly\b/);
-	const fallback = render(Viewer, { props: { ...props, ranges: [] } }).body;
-	assert.match(fallback, /ddl-editor-frame/);
 	assert.equal(ddl, '  紙。\r\n右下（横2/3〜1、縦2/3〜1）に、赤い円。  ');
-	const invalid = render(Viewer, { props: { ...props, ddl: '右下（横1〜0、縦0〜1）に、円。' } }).body;
-	assert.match(invalid, /<button[^>]*disabled[^>]*>(?:<svg[\s\S]*?<\/svg>(?:<!---->)*)?[^<]*指示書から描画/);
-	assert.match(invalid, /0〜1/);
+	// Range validity arrives asynchronously from the placement API.
+	assert.match(source, /readyToDraw/);
+	assert.doesNotMatch(source, /scanNumericRanges/);
 	const empty = render(Viewer, { props: { ...props, ddl: ' \r\n' } }).body;
 	assert.match(empty, /<button[^>]*disabled[^>]*>(?:<svg[\s\S]*?<\/svg>(?:<!---->)*)?[^<]*指示書から描画/);
 });
@@ -178,22 +112,4 @@ test('the existing replay action reserves one drawing before awaiting its saved 
 	release();
 	await first;
 	assert.deepEqual(drawings, [{ ddl: 'edited numeric DDL', kind: 'ddl_edit' }]);
-});
-
-test('quoted placements leave point, path and empty bodies to core and keep range words', () => {
-	for (const source of ['「月を、（右）」（横1/2、縦０．５）に', '「端」（横0、縦0から横1、縦1まで）に',
-		'「右」（回転45/2度）の', '「右」（）の', 'with orientation “right” (rotated 22.5 degrees)', 'with orientation “right” ()',
-		'「道」（横0、縦0から横1、縦1から横0、縦1まで）に', '「下」（）に',
-		'at "in, on" (horizontal 0.2, vertical 0.3)', 'on “line” (from horizontal 0, vertical 0 to horizontal 1, vertical 1)', 'in "sky" ()']) {
-		assert.deepEqual(scanNumericRanges(source), [], source);
-	}
-	for (const [source, name, next] of [
-		['「月を、（右）」（横0〜1、縦0〜1）に', '「月を、（右）」', '横0〜1/3、縦0〜1/3'],
-		['in "sky, at night" (horizontal 0 to 1, vertical 0 to 1)', '"sky, at night"', 'horizontal 0 to 1/3, vertical 0 to 1/3']
-	]) {
-		const [range] = scanNumericRanges(source);
-		assert.ok(range.bounds);
-		assert.equal(range.name, name);
-		assert.equal(editNumericRange(source, range, next, ranges).source, source.replace(range.body, next));
-	}
 });

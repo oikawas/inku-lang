@@ -1,6 +1,6 @@
-import type { Mark, Placement } from '../ddl-editor/placement-states';
+import { placementWord, type Mark, type Placement } from '../ddl-editor/placement-states';
 export function visibleMarks(rows: Placement[]) {
-	return rows.filter((p) => (p.quoted || p.overlay?.shape === 'turn') && p.overlay);
+	return rows.filter((p) => (placementWord(p) || p.overlay?.shape === 'turn') && p.overlay);
 }
 export function grab(
 	event: Pick<PointerEvent, 'preventDefault' | 'stopPropagation' | 'clientX' | 'clientY' | 'pointerId'>,

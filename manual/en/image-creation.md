@@ -279,7 +279,7 @@ Numbers outside the table or a name that disagrees with its numbers stay unfolde
 
 Changing the numbers edits the instructions. Typing does not draw; press `Draw from instructions` to redraw once. Saving, copying, and the text editor use the complete source with its numbers. Only the display folds them. An older drawing engine without a range table keeps the complete display.
 
-For each range the completion wrote, the work keeps the words and numbers as approved, and the instructions of a saved work mark each such range `completion`, `numbers edited` or `words edited`. A range whose numbers you edited is drawn at those numbers, as before. A range whose words alone you edited goes back to the completion when you draw, which asks you to approve a proposal with numbers rewritten to fit the new words (a note reads, for example, "One range has edited words. Drawing asks the completion to rewrite its numbers and asks for your approval."). Instructions exported or imported on their own carry no such record and are drawn at their numbers, as before.
+If a saved work has a record for a range, changing only its words shows **Words edited** even without quotation marks. When you draw, the drawing model updates the bounds without asking for approval. If other passages need completion, you approve those first. This takes two requests in all. Ranges whose numbers you changed and ranges without a record, such as those imported as instructions alone, keep their numbers.
 
 ### Joint phrases
 

@@ -1,12 +1,9 @@
-//! A3 (2026-10-11): the record of the ranges a completion wrote, how each range
-//! of edited instructions stands against it, and the hole a range becomes when
-//! the author changed only its words.
+//! Legacy query and placement parity for edits of saved A3 ranges.
 
 use inku_ddl::{
-    CompilerLockState, CompletionRangeRecord, CompletionRangeState, MacroExpansionLimits,
-    NormalizedDdlDocument, RANGE_WORDS_CHANGED_HOLE_KIND, RecordedRange,
-    ResolvedInstructionLanguage, SemanticDeliveryOwner, compile_typed_ddl, match_completion_ranges,
-    settle_completion_record, visible_ddl_patch_available, with_completion_record, written_ranges,
+    CompletionRangeRecord, CompletionRangeState, MacroExpansionLimits, NormalizedDdlDocument,
+    RecordedRange, ResolvedInstructionLanguage, compile_typed_ddl, match_completion_ranges,
+    settle_completion_record, written_ranges,
 };
 
 const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
@@ -79,8 +76,11 @@ fn assert_placement_parity(
         .collect::<Vec<_>>();
     assert_eq!(actual, expected, "{source}");
     assert_eq!(
-        new.settle().1.unwrap_or_default(),
-        settle_completion_record(&compilation, record),
+        new.settle()
+            .unwrap_or_else(|| inku_ddl::placement_record::from_legacy(
+                &CompletionRangeRecord::default()
+            )),
+        inku_ddl::placement_record::from_legacy(&settle_completion_record(&compilation, record)),
         "{source}"
     );
 }
@@ -194,62 +194,4 @@ fn a_commit_keeps_the_recorded_ranges_still_written() {
     assert!(settled.ranges[0].sentence.contains("五個"));
     let removed = COMPLETED.replace("右下（横2/3〜1、縦2/3〜1）に", "下に");
     assert!(settle_completion_record(&compiled(&removed, ja), &record).is_empty());
-}
-
-/// T2: a range whose words alone changed becomes one hole over its source; the
-/// compiler's own result does not change.
-#[test]
-fn a_range_whose_words_changed_is_a_hole_over_the_compilation() {
-    let ja = ResolvedInstructionLanguage::Ja;
-    let record = record_of(COMPLETED, ja);
-    let edited = COMPLETED.replace("右下", "左上");
-    let plain = compiled(&edited, ja);
-    assert_eq!(
-        plain.compiler_lock.as_ref().unwrap().state,
-        CompilerLockState::CanonicalReady
-    );
-    let laid = with_completion_record(plain.clone(), &record, &[]);
-    assert_eq!(laid.compiler_lock, plain.compiler_lock);
-    assert_eq!(laid.completion_record.as_ref(), Some(&record));
-    let holes = laid
-        .holes
-        .iter()
-        .filter(|hole| hole.kind == RANGE_WORDS_CHANGED_HOLE_KIND)
-        .collect::<Vec<_>>();
-    assert_eq!(holes.len(), 1, "{:?}", laid.holes);
-    assert_eq!(laid.holes.len(), plain.holes.len() + 1);
-    let hole = holes[0];
-    assert_eq!(hole.allowed_span, hole.span);
-    assert_eq!(hole.expected_owner, SemanticDeliveryOwner::NumericRange);
-    assert_eq!(
-        &edited[hole.span.start_byte..hole.span.end_byte],
-        "左上（横2/3〜1、縦2/3〜1）"
-    );
-    assert!(visible_ddl_patch_available(&laid));
-    assert!(!visible_ddl_patch_available(&plain));
-
-    // Changed numbers are drawn as written: no hole.
-    let numbers = COMPLETED.replace("横2/3〜1", "横1/2〜1");
-    assert!(
-        with_completion_record(compiled(&numbers, ja), &record, &[])
-            .holes
-            .is_empty()
-    );
-    // A range in a sentence the compiler cannot read stays inside that
-    // sentence's hole.
-    let unread = COMPLETED
-        .replace("右下", "左上")
-        .replace("散らす", "ランダムに散らす");
-    let unread_plain = compiled(&unread, ja);
-    assert!(!unread_plain.holes.is_empty(), "{unread}");
-    let unread_laid = with_completion_record(unread_plain.clone(), &record, &[]);
-    assert_eq!(unread_laid.holes, unread_plain.holes);
-    // A range a patch wrote is not laid again.
-    let skipped = with_completion_record(plain, &record, &[hole.span]);
-    assert!(
-        skipped
-            .holes
-            .iter()
-            .all(|hole| hole.kind != RANGE_WORDS_CHANGED_HOLE_KIND)
-    );
 }

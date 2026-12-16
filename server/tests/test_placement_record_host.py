@@ -1,5 +1,6 @@
 """Placement APIs use owned inputs, without scheduling work or sending a prompt."""
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -75,6 +76,30 @@ def test_owned_placement_editor_uses_core_and_never_starts(monkeypatch):
             edit = {**bind, "source": typed, "opened_source": original, "operation": "move"}
             result = client.post(rewrite, headers=headers, json=edit).json()
             assert result["source"] == typed.replace("bottom right", "top left")
+            saved.placement_record = None
+            saved.saved_config = json.loads((Path(__file__).resolve().parents[2] /
+                "persistence/fixtures/saved-context/derive-config.request.json").read_bytes())["changes"]["config"]
+            saved.saved_config["language"] = "en"
+            saved.completion_ranges = {"schema": "inku.completion-ranges.v1", "ranges": [{
+                "words": "the bottom right", "horizontal": ["2/3", "1"], "vertical": ["2/3", "1"], "sentence": "old"}]}
+            for text, expected, count in [(original, "placed", 0), (typed, "numbers_changed", 0),
+                                          (original.replace("bottom right", "top left"), "words_changed", 1)]:
+                current = client.post(states, headers=headers, json={**body, "source": text}).json()
+                assert current["placements"][0]["state"] == expected and current["pending"] == count
+            marked = original.replace("the bottom", "the [composition] bottom")
+            current = client.post(states, headers=headers, json={**body, "source": marked}).json()
+            row = current["ranges"][0]
+            assert row["matches_name"]
+            for key, text in [("marker_span", "[composition] "), ("name_span", "bottom right")]:
+                span = row[key]
+                assert marked[span["utf16_start"]:span["utf16_end"]] == text
+            for bounds, label in [("0 to 1/3", "top left"), ("0.2 to 0.4", "chosen place")]:
+                changed = marked.replace("2/3 to 1", bounds)
+                request = {**edit, "source": changed, "opened_source": marked, "index": row["index"]}
+                result = client.post(rewrite, headers=headers, json=request).json()
+                assert result["source"] == changed.replace("bottom right", label)
+                updated = {**body, "source": result["source"], "placement_draft": result["placement_draft"]}
+                assert client.post(states, headers=headers, json=updated).json()["pending"] == 0
             assert not service._runs
     finally:
         service.close()

@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const page = readFileSync(new URL('../routes/+page.svelte', import.meta.url), 'utf8');
 const selection = readFileSync(new URL('./features/settings/ModelSelectionSettings.svelte', import.meta.url), 'utf8');
-const source = page.slice(page.indexOf('\tasync function loadAvailableModels()'), page.indexOf('\n\tlet compositionRanges'));
+const source = page.slice(page.indexOf('\tasync function loadAvailableModels()'), page.indexOf('\n\t}', page.indexOf('\tasync function loadAvailableModels()')) + 3);
 const restoreSource = page.slice(page.indexOf('\tfunction restoreModelSelection()'), page.indexOf('\n\tfunction openCatalogModal()'));
 const clearPersonalSource = page.slice(page.indexOf('\tfunction clearPersonalModelCatalogs()'), page.indexOf('\n\tconst settings = createSettingsController('));
 assert.ok(source.startsWith('\tasync function loadAvailableModels()'));

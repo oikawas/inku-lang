@@ -353,43 +353,29 @@ fn known(r: &Value) -> bool {
             ))
 }
 
-/// A3 edits entries in order and appends newly approved completions.
-/// Keep non-A3 records, future fields and the positions of existing entries.
-pub fn update_completions(
+/// Append only the locations introduced by the acknowledged patch.
+pub fn append_completions(
     record: &mut Option<Value>,
-    old: Option<&CompletionRangeRecord>,
+    added: &CompletionRangeRecord,
     reader: Option<&str>,
 ) {
-    let mut rows = old.into_iter().flat_map(|r| &r.ranges).map(|r| {
-        let mut row = legacy_entry(r);
-        if let Some(reader) = reader {
-            row["reader"] = json!(reader);
-        }
-        row
-    });
-    if record.is_none() && old.is_none() {
+    if added.is_empty() {
         return;
     }
     let value = record.get_or_insert_with(|| json!({"schema":SCHEMA,"placements":[]}));
     if !readable(value) {
         return;
     }
-    let entries = value["placements"].as_array_mut().unwrap();
-    entries.retain_mut(|r| {
-        if !known(r) || r["kind"] != "range" || r["by"] != "completion" {
-            return true;
-        }
-        let Some(next) = rows.next() else {
-            return false;
-        };
-        if r["words"] != next["words"] || r["numbers"] != next["numbers"] {
-            *r = next;
-        } else {
-            r["sentence"] = next["sentence"].clone();
-        }
-        true
-    });
-    entries.extend(rows);
+    value["placements"]
+        .as_array_mut()
+        .unwrap()
+        .extend(added.ranges.iter().map(|r| {
+            let mut row = legacy_entry(r);
+            if let Some(reader) = reader {
+                row["reader"] = json!(reader);
+            }
+            row
+        }));
 }
 
 pub fn readable(value: &Value) -> bool {
@@ -540,7 +526,7 @@ impl PlacementRecord {
 
     /// On commit update only the sentence. Replacing the recorded values here
     /// would silently accept an author's edits.
-    pub fn settle(mut self) -> (Option<Value>, Option<CompletionRangeRecord>) {
+    pub fn settle(mut self) -> Option<Value> {
         let entries = self.record["placements"].as_array_mut().unwrap();
         let mut tied = vec![None; entries.len()];
         for (p, m) in self.phrases.iter().zip(&self.matches) {
@@ -548,7 +534,6 @@ impl PlacementRecord {
                 tied[j] = Some(p)
             }
         }
-        let mut old = CompletionRangeRecord::default();
         let mut kept = vec![];
         for (mut r, p) in entries.drain(..).zip(tied) {
             // A drag preview is not an author's explicit binding.
@@ -557,22 +542,6 @@ impl PlacementRecord {
             }
             if let Some(p) = p {
                 r["sentence"] = json!(p.sentence);
-                if r["by"] == "completion" && r["kind"] == "range" {
-                    let words = r["words"].as_str().unwrap();
-                    let words = match p.quotes {
-                        Some((a, b)) => format!("{a}{words}{b}"),
-                        None => words.to_owned(),
-                    };
-                    let n = |i: usize| {
-                        measure(r["numbers"][i].as_str().unwrap(), Language::En).unwrap()
-                    };
-                    old.ranges.push(RecordedRange {
-                        words,
-                        horizontal: [n(0), n(1)],
-                        vertical: [n(2), n(3)],
-                        sentence: p.sentence.clone(),
-                    });
-                }
             } else if known(&r) {
                 continue;
             }
@@ -580,9 +549,6 @@ impl PlacementRecord {
         }
         *entries = kept;
         let keep = !entries.is_empty() || self.record.as_object().unwrap().len() > 2;
-        (
-            keep.then_some(self.record),
-            (!old.is_empty()).then_some(old),
-        )
+        keep.then_some(self.record)
     }
 }

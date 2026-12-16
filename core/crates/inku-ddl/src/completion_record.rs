@@ -8,24 +8,18 @@
 //!
 //! - completed: the words and the numbers are as the completion wrote them;
 //! - numbers changed: the author changed the numbers, which are drawn as written;
-//! - words changed: the author changed only the words, and the range becomes a
-//!   hole the completion writes the numbers of again.
+//! - words changed: placement handles the changed location words.
 //!
-//! An instruction text alone carries no record: its numbers are drawn and its
-//! words are only their origin, as before. The compiler never reads the record;
-//! a words-changed range is a hole laid over a compilation, not a compiler hole,
-//! so the compiler lock, its state and the Score stay those of the text alone.
+//! The legacy query remains available for saved records.
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ClauseAtom, ExactFraction, GeometryKeyword, SemanticDeliveryKind, SemanticDeliveryOwner,
-    SourceSpan, TypedDdlCompilation, ValidatedVisibleDdlCandidate,
+    ClauseAtom, ExactFraction, GeometryKeyword, SourceSpan, TypedDdlCompilation,
+    ValidatedVisibleDdlCandidate,
 };
 
 pub const COMPLETION_RANGES_SCHEMA_ID: &str = "inku.completion-ranges.v1";
-/// The hole a range becomes when the author changed only its words.
-pub const RANGE_WORDS_CHANGED_HOLE_KIND: &str = "range_words_changed";
 /// Stands for the range itself in a recorded sentence.
 pub const SENTENCE_RANGE_MARK: char = '\u{FFFC}';
 
@@ -369,79 +363,16 @@ pub fn settle_completion_record(
     }
 }
 
-/// Lay a record over a compilation. The compilation keeps the record, so a
-/// patch's candidate is compiled against the same record, and each range whose
-/// words alone changed becomes a `range_words_changed` hole over its source,
-/// unless the range overlaps `skip` (the ranges a patch wrote), is not a placed
-/// shape's range, or overlaps another hole, conflict or blocking diagnostic.
-/// Nothing is laid when a diagnostic stops every execution.
-pub fn with_completion_record(
-    mut compilation: TypedDdlCompilation,
-    record: &CompletionRangeRecord,
-    skip: &[SourceSpan],
-) -> TypedDdlCompilation {
-    let stopped = compilation
-        .blocking_diagnostics
-        .iter()
-        .any(crate::CompilerBlockingDiagnostic::stops_all_execution);
-    let holes = if stopped {
-        Vec::new()
-    } else {
-        match_completion_ranges(&written_ranges(&compilation), record)
-            .into_iter()
-            .filter(|found| found.state == CompletionRangeState::WordsChanged)
-            .map(|found| found.range.span)
-            .filter(|span| {
-                let overlaps = |other: SourceSpan| {
-                    other.start_byte < span.end_byte && span.start_byte < other.end_byte
-                };
-                crate::numeric_range::placement_phrase::at(
-                    compilation.document.source(),
-                    span.start_byte,
-                    compilation.document.language(),
-                )
-                .is_none()
-                    && !skip.iter().any(|other| overlaps(*other))
-                    && !compilation.holes.iter().any(|hole| overlaps(hole.span))
-                    && !compilation
-                        .conflicts
-                        .iter()
-                        .any(|conflict| conflict.span.is_some_and(overlaps))
-                    && !compilation
-                        .blocking_diagnostics
-                        .iter()
-                        .any(|diagnostic| diagnostic.span.is_some_and(overlaps))
-                    && compilation.deliveries.iter().any(|delivery| {
-                        delivery.kind == SemanticDeliveryKind::Explicit
-                            && delivery.identity.owner == SemanticDeliveryOwner::NumericRange
-                            && delivery.span == Some(*span)
-                    })
-            })
-            .map(|span| crate::compiler_lock::range_words_changed_hole(&compilation.document, span))
-            .collect()
-    };
-    compilation.holes.extend(holes);
-    compilation.completion_record = Some(record.clone());
-    compilation
-}
-
-/// The record after a patch is approved, to keep once its candidate is
-/// committed. A `range_words_changed` hole's recorded range takes the words,
-/// numbers and sentence the patch wrote; any other hole adds the ranges with
-/// words its patch wrote, except a range its sentence already had with the same
-/// words and numbers (a completion keeps such a range as it is).
+/// Collect newly approved ranges only. Existing placements settle separately.
 pub fn record_after_patch(
     base: &TypedDdlCompilation,
     candidate: &ValidatedVisibleDdlCandidate,
-    record: &CompletionRangeRecord,
 ) -> CompletionRangeRecord {
     let within = |inner: SourceSpan, outer: SourceSpan| {
         outer.start_byte <= inner.start_byte && inner.end_byte <= outer.end_byte
     };
     let base_ranges = written_ranges(base);
-    let tied = match_completion_ranges(&base_ranges, record);
     let written = written_ranges(&candidate.compilation);
-    let mut ranges = record.ranges.clone();
     let mut added = Vec::new();
     for (hole_id, range) in candidate
         .resolved_hole_ids
@@ -451,15 +382,6 @@ pub fn record_after_patch(
         let Some(hole) = base.holes.iter().find(|hole| &hole.id == hole_id) else {
             continue;
         };
-        if hole.kind == RANGE_WORDS_CHANGED_HOLE_KIND {
-            if let (Some(found), Some(new)) = (
-                tied.iter().find(|found| found.range.span == hole.span),
-                written.iter().find(|new| new.span == *range),
-            ) {
-                ranges[found.recorded] = RecordedRange::from(new);
-            }
-            continue;
-        }
         for new in written.iter().filter(|new| within(new.span, *range)) {
             let kept = base_ranges.iter().any(|old| {
                 within(old.span, hole.allowed_span)
@@ -472,26 +394,7 @@ pub fn record_after_patch(
             }
         }
     }
-    ranges.extend(added);
-    CompletionRangeRecord { ranges }
-}
-
-/// The record after a completion kept the numbers of ranges whose words alone
-/// changed (the new words say the same place): the text does not change, and
-/// each such range's recorded range takes its words and sentence as they are
-/// now. `spans` are the ranges in `base`.
-pub fn record_keeping_numbers(
-    base: &TypedDdlCompilation,
-    record: &CompletionRangeRecord,
-    spans: &[SourceSpan],
-) -> CompletionRangeRecord {
-    let mut ranges = record.ranges.clone();
-    for found in match_completion_ranges(&written_ranges(base), record) {
-        if spans.contains(&found.range.span) {
-            ranges[found.recorded] = RecordedRange::from(&found.range);
-        }
-    }
-    CompletionRangeRecord { ranges }
+    CompletionRangeRecord { ranges: added }
 }
 
 #[cfg(test)]

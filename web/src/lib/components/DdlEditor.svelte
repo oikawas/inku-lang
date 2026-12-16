@@ -4,16 +4,15 @@
 	import { PipelineApi, PipelineApiError, type PipelineView } from '$lib/features/pipeline/api';
 	import { PipelineController } from '$lib/features/pipeline/controller';
 	import { describeDrawingApiErrorDetail } from '$lib/apiError';
-	import {type PlacementAction, placementRequest, placementStateBody, placementCheck, placementHintCount} from '$lib/features/ddl-editor/placement-states';
+	import {type PlacementAction, placementWord, placementRequest, placementStateBody, placementCheck, placementHintCount} from '$lib/features/ddl-editor/placement-states';
     import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
 	import { resolveInstructionLang } from '$lib/instructionLang';
 	import { createDdlEditor, type DdlEditorControl, type DdlEditorOptions } from '$lib/features/ddl-editor/codemirror';
-	import type { RangeEditorStatus } from '$lib/features/ddl-editor/codemirror-ranges';
-	import { CompletionRangeStatesQuery, completionWordsHint, type CompletionRangeState, type CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
+	import type { RangeAnswer, RangeEdit, RangeEditorStatus } from '$lib/features/ddl-editor/codemirror-ranges';
+	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
-	import type { CompositionRange } from '$lib/composition-ranges';
 	import Tooltip from './Tooltip.svelte';
 	import SaijikiInline from './SaijikiInline.svelte';
 	import type { PluginEntry, PreviewForPlugin, PreviewForWord, SaijikiPreview } from '$lib/features/ddl-editor/types';
@@ -33,7 +32,6 @@
 		pluginEntries?: PluginEntry[];
 		previewForWord: PreviewForWord;
 		previewForPlugin: PreviewForPlugin;
-		ranges?: CompositionRange[];
 		completionWork?: CompletionRangeWork | null;
 		apiFetch?: ApiFetch;
 		onRanges?: (status: RangeEditorStatus) => void;
@@ -52,7 +50,6 @@
 		pluginEntries = [],
 		previewForWord,
 		previewForPlugin,
-		ranges = [],
 		completionWork = null,
 		apiFetch,
 		onRanges,
@@ -63,15 +60,22 @@
 
 	const placementWork = $derived(historyId ? { history_id: historyId } : completionWork);
 	const count = $derived(placements.source === value ? placements.pending : 0);
+	let rangeAnswer = $state.raw<RangeAnswer>();
+	let following: Promise<void> | undefined;
+	let composing = false;
 	let checkNow: (() => Promise<boolean>) | undefined;
 	export async function readyToDraw(): Promise<boolean> {
+		await tick();
+		await following;
+		if (composing || following) return false;
 		const original = value, editor = placements, draft = placements.draft;
 		await tick();
 		if (original !== value) return false;
 		if (checkNow && !(await checkNow())) return false;
 		await tick();
 		return alive && editor === placements && draft === placements.draft &&
-			original === value && placements.source === original && !placements.failed;
+			original === value && placements.source === original && !placements.failed &&
+			!composing && !following && !rangeAnswer?.rows.some(r => !r.valid);
 	}
 	const active = $derived(placements.hover >= 0 ? placements.hover : placements.selected);
 	let choice = $state<{action:PlacementAction;index:number}>();
@@ -111,7 +115,7 @@
 		choice=undefined;
 		failure='';
 		if (!body || !fetch) {
-			placements.rows=[]; placements.source=source; placements.pending=0; placements.failed=false;
+			rangeAnswer = {source, rows: []}; placements.rows=[]; placements.source=source; placements.pending=0; placements.failed=false;
 			return;
 		}
 		const controller = new AbortController();
@@ -129,7 +133,8 @@
 					placements.source=source;
 					placements.pending=pending;
 					placements.rows = result.placements;
-					if (!placements.rows.some((p) => p.quoted && p.index === placements.selected)) placements.selected = -1;
+					rangeAnswer = { source, rows: result.ranges ?? [] };
+					if (!placements.rows.some((p) => placementWord(p) && p.index === placements.selected)) placements.selected = -1;
 					return true;
 				}
 			} catch {
@@ -186,7 +191,8 @@
 				...work,
 				operation,
 				index: index < 0 ? undefined : index,
-				drag
+				drag,
+				opened_source: drag && placements.rows.find(p => p.index === index)?.kind === 'range' ? source : undefined
 			});
 			if (!alive || disabled || source !== value || work !== placementWork) return;
 			if (result.placement_draft) placements.draft = result.placement_draft;
@@ -220,29 +226,36 @@
 	let activeSaijikiPreview = $state<SaijikiPreview | null>(null);
 	let showVocabulary = $state(true);
 	let showGuide = $state(false);
-	let completionStates = $state.raw<CompletionRangeState[]>([]);
-	let completionSource = $state('');
-	const completionQuery = new CompletionRangeStatesQuery();
+	// Ask core only on leaving a numeric edit. A stale answer cannot edit a
+	// different revision, record, or work, or replace an IME preedit.
+	function followRange(edit: RangeEdit) {
+		const work = placementWork, draft = placements.draft, editor = placements;
+		const current = () => alive && !disabled && !composing && editor === placements &&
+			value === edit.source && work === placementWork && draft === editor.draft;
+		const follow = async () => {
+			await tick();
+			if (!apiFetch || !current() || !await checkNow?.() || !current()) return;
+			if (!rangeAnswer?.rows.some(r => r.index === edit.index && r.valid)) return;
+			try {
+				const result = await placementRequest(apiFetch, 'placement-rewrite', {
+					...work, source: edit.source, opened_source: edit.opened,
+					index: edit.index, operation: 'move', placement_draft: draft
+				});
+				if (!current()) return;
+				if (result.placement_draft) editor.draft = result.placement_draft;
+				if (result.source !== value) control?.replaceValueWithHistory(result.source);
+			} catch {
+				if (current()) editor.failed = true;
+			}
+		};
+		const task = follow().finally(() => { if (following === task) following = undefined; });
+		following = task;
+	}
 	const pluginQuery = new PluginCallsQuery();
 	let calls = $state.raw<PluginCall[]>([]);
 	let workEntries = $state.raw<PluginEntry[]>([]);
 	let catalogKey = '';
 	let callSource = $state('');
-	const completionLabels = $derived({ completed: t().ddlCompletionTag, numbers_changed: t().ddlCompletionNumbersTag, words_changed: t().ddlCompletionWordsTag });
-	const completionHint = $derived(completionWordsHint(completionStates, t()));
-
-	$effect(() => {
-		const source = value, work = completionWork, fetchStates = apiFetch;
-		completionQuery.cancel();
-		completionStates = [];
-		completionSource = source;
-		if (!work || !fetchStates) return;
-		const timer = setTimeout(() => {
-			void completionQuery.load(fetchStates, work, source, (ranges) => { completionStates = ranges; });
-		}, 180);
-		return () => { clearTimeout(timer); completionQuery.cancel(); };
-	});
-
 	$effect(() => {
 		const source = value, work = completionWork, fetchCalls = apiFetch;
 		const lang = resolveInstructionLang(source, isJapanese ? 'ja' : 'en');
@@ -267,13 +280,12 @@
 	}
 
 	function configuration(): DdlEditorOptions {
-		return { isJapanese, disabled, pluginEntries: visibleEntries, ranges, previewForWord, previewForPlugin,
+		return { isJapanese, disabled, pluginEntries: visibleEntries, rangeAnswer, onRangeEdit: followRange, previewForWord, previewForPlugin,
 			pluginCallSource: callSource, pluginCalls: calls, pluginReason: reason,
 			placement:tags,onPlacement:(index,select)=>{if(select)placements.selected=index;else placements.hover=index;},
-            completionSource, completionStates, completionLabels,
 			lineNumbers: !compact, cursorAtEnd: compact,
 			label: t().ddlEditorInstructions, placeholder: t().ddlEditPlaceholder,
-			onChange: (next) => { value = next; onChange?.(next); }, onPreview: (next) => activeSaijikiPreview = next, onRanges: (status) => onRanges?.(status),
+			onChange: (next) => { value = next; onChange?.(next); }, onPreview: (next) => activeSaijikiPreview = next, onRanges: (status) => { composing = status.composing; onRanges?.(status); },
 			onLineHover: onLineHover ? (line) => onLineHover?.(line) : undefined };
 	}
 
@@ -344,7 +356,6 @@
 			</div>
 			{/if}
             {#if placements.failed}<p role="alert">{t().placementFailed}</p>{/if}
-            {#if completionHint}<p class="ddl-completion-hint" role="status">{completionHint}</p>{/if}
 
 			{#if !compact && (unknownNames.length > 0 || showGuide)}
 				<div class="ddl-editor-support">

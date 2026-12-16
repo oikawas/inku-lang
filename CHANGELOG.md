@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Editing just the words of a recorded range, even without quotes in a saved work, now lets the drawing model update the bounds without a completion model proposal or approval. If other passages need completion, you approve them first. This increases the initial requests from one to two.
+- Web, Apple and Android drop the completion badge and range approval notice. On devices, “numbers edited” becomes “moved from the words”.
+- Apple and Android previously drew empty parentheses at the default position and kept the numbers of edited quoted phrases without a notice or a model call. Drawing now places these phrases after displaying an LLM notice and a count. Empty phrases created by the Saijiki v5 migration are sent automatically at most once per work.
+- Change layout now works on devices for works drawn from a form with a composition record. Web and Android keep dotted underlines, folding and frame previews. Older named ranges gain placement marks for dragging and repositioning.
+- Older devices may omit badges and lose placement records when a work is redrawn, saved and transferred back. Its instructions retain the numbers.
+
 - Android migrates saved instructions to Saijiki v5 before opening works and keeps the original artwork, score and seeds. When migration adds quoted positions, Change layout can still redraw the work with a new seed. Child works and work packs retain the migration words and whether they have been used.
 
 - On macOS, iOS and iPadOS, saved instructions and their records migrate to Saijiki v5. Saved images, Scores, seeds and drafts stay unchanged. Work packs carry the placement words introduced during migration and their one-time placement state.

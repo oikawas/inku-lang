@@ -30,7 +30,7 @@ test('the actual dialog preview renders its image and relative frame, with a new
 	assert.match(fresh, /描画後/);
 	const page = read('../../../routes/+page.svelte');
 	const dialog = page.slice(page.indexOf('<DdlEditorDialog'), page.indexOf('/>', page.indexOf('<DdlEditorDialog')));
-	assert.match(dialog, /ranges=\{compositionRanges\}/);
+	assert.doesNotMatch(dialog, /ranges=\{compositionRanges\}/);
 	assert.match(dialog, /encodeURIComponent\(ddlDialogNode\.history\.id\)/, 'the miniature belongs to the selected work, not the blurred canvas');
 });
 
@@ -59,6 +59,6 @@ test('the dialog draw handler passes complete numeric source and blocks invalid/
 test('a rotation handle alone enables the canvas overlay but no phrase actions', () => {
 	const menu = read('../../components/WorkActionMenu.svelte');
 	const canvas = read('../canvas/CanvasArtworkWorkspace.svelte');
-	assert.ok(menu.includes('{#if placements?.offer && placements.rows.some(p=>p.quoted)}'));
-	assert.ok(canvas.includes("placements.rows.some(p=>p.quoted || p.overlay?.shape === 'turn')"));
+	assert.ok(menu.includes("{#if placements?.offer && placements.rows.some(placementWord)}"));
+	assert.ok(canvas.includes("placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')"));
 });

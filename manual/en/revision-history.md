@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-16 — Editing range words
+
+[Creating Images](image-creation.md) explains placement for unquoted ranges and the order of calls when completion is also needed.
+
 ## 2026-12-14 — Path phrases
 
 Added open paths and loops to the [DDL reference](ddl-reference.md).

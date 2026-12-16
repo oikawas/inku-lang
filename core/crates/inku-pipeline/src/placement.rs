@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 pub const FLAGS: [&str; 4] = ["law_fitted", "off_law", "reference_moved", "clamped"];
 
-mod ranges;
+pub(crate) mod ranges;
 
 #[derive(Deserialize)]
 struct Input {
@@ -1342,7 +1342,7 @@ mod tests {
             "drag_origin"
         );
         let input: Input = serde_json::from_value(req.clone()).unwrap();
-        assert_eq!(input.resolve(&input.document().unwrap()).settle().0, None);
+        assert_eq!(input.resolve(&input.document().unwrap()).settle(), None);
         let out = run(req, false);
         let p = &out["placements"][0];
         assert_eq!(p["state"], "numbers_changed");

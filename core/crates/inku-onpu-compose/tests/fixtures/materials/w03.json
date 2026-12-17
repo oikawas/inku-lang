@@ -1,8 +1,8 @@
 {
   "schema": "inku.onpu.material.v1",
   "score_digest": "53d6e79eb278eaabcca5fc5c0bab8d120badc5c2547c7b7e96bab85df49f5e47",
-  "render_engine_version": "108",
-  "seed": "16221959623881371575",
+  "render_engine_version": "110",
+  "seed": "1173931903694686980",
   "ground": "paper",
   "absorb_milli": 1000,
   "tooth_milli": 1000,

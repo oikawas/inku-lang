@@ -1,8 +1,8 @@
 {
   "schema": "inku.onpu.material.v1",
   "score_digest": "f9a5f06fdbd51cdecc73f2465a0482b35d6fa6674411fd32051d72c177bb1a69",
-  "render_engine_version": "108",
-  "seed": "9926808410099616639",
+  "render_engine_version": "110",
+  "seed": "1387391569439525207",
   "ground": "paper",
   "absorb_milli": 1000,
   "tooth_milli": 1000,
@@ -152,5 +152,20 @@
   ],
   "mirrors": [],
   "chunk_source": "no_title",
-  "diagnostics": []
+  "diagnostics": [],
+  "gaze_structure": {
+    "width_q": 1024,
+    "height_q": 1024,
+    "path": [
+      {
+        "instruction_index": 1,
+        "hop_milli": 0
+      },
+      {
+        "instruction_index": 0,
+        "hop_milli": 378
+      }
+    ],
+    "sym_pairs": []
+  }
 }

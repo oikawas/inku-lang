@@ -1,22 +1,5 @@
-//! The reference material frozen before S2a (tests/fixtures/reference/).
-//!
-//! `work.json` is the saved-work input of 「黒いペンの円を三つ並べる。」;
-//! `material.canonical.json` is its material, derived by hand from the
-//! PLAN §4 rules before the composer existed; `expected.json` holds its
-//! digest. S2a's first test compares the composer's material with these
-//! files. This test only checks that the frozen files agree with each other.
-//!
-//! A mark's colour name is defined by the drawing's colour assignment
-//! (`work_color_assignment`, read back from the drawn hex), as the composer
-//! reads it (the parent's ruling, 2026-12-11). The S1 derivation looked the
-//! hex up among the colour map's nine names instead; for this work both give
-//! `black`, so the frozen values stand unchanged.
-//!
-//! The one change since S1 (2026-12-11, S2d, the author's ruling A on the
-//! chunks): a DDL without a title line is no longer compiled for its chunks,
-//! so the material's `chunk_source` is `no_title` instead of `ddl`. This
-//! work's DDL has no title, so that field, the length (1070 → 1075 bytes)
-//! and the digest changed; nothing else did.
+//! Independent digest checks for the reference work, rebuilt for engine 11.
+//! The Score remains provenance. The seed signs only the musical inputs.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -69,13 +52,29 @@ fn reference_material_is_canonical_and_matches_its_digest_score_and_seed() {
     assert_eq!(material["score_digest"], score_digest.as_str());
     assert_eq!(expected["score_digest"], score_digest.as_str());
 
-    // PLAN §10.1 (read as onpu): the first 8 bytes, big endian, of
-    // SHA-256("inku.onpu.seed.v1" 0 score_digest 0 render_seed 0 composition_seed).
+    let mut source = material.clone();
+    source.as_object_mut().unwrap().retain(|key, _| {
+        matches!(
+            key.as_str(),
+            "instructions" | "background" | "ground" | "canvas_ratio" | "presence" | "mirrors"
+        )
+    });
+    for instruction in source["instructions"].as_array_mut().unwrap() {
+        for key in ["marks", "geometry", "chunk"] {
+            instruction.as_object_mut().unwrap().remove(key);
+        }
+    }
+    let bytes = serde_json::to_vec(&source).unwrap();
+    let mut source_hash = Sha256::new();
+    source_hash.update(b"inku.onpu.seed-source.v2\0");
+    source_hash.update((bytes.len() as u64).to_be_bytes());
+    source_hash.update(bytes);
+    let source_digest = hex(&source_hash.finalize());
     let options = &work["request"]["options"];
     let mut hasher = Sha256::new();
-    hasher.update(b"inku.onpu.seed.v1");
+    hasher.update(b"inku.onpu.seed.v2");
     hasher.update([0]);
-    hasher.update(score_digest.as_bytes());
+    hasher.update(source_digest.as_bytes());
     hasher.update([0]);
     hasher.update(decimal_or_none(&options["render_seed"]).as_bytes());
     hasher.update([0]);
@@ -89,5 +88,5 @@ fn reference_material_is_canonical_and_matches_its_digest_score_and_seed() {
     // The drawing engine the marks were taken from. A later engine may move
     // the marks; S2a then reports which side differs and does not re-freeze
     // these files (PLAN §10.4, layer A).
-    assert_eq!(material["render_engine_version"], "108");
+    assert_eq!(material["render_engine_version"], "110");
 }

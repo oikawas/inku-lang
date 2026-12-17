@@ -874,6 +874,68 @@ pub fn onpu_from_material(
     let kept_part_of = |instruction: u32| (0..kept.len()).find(|&k| own_of(k) == Some(instruction));
     let bar_samples = context.bar_samples();
     let last_bar = seam_bars(u64::from(cycle.bars)).1 * bar_samples;
+    let explicit_rel_instrs: std::collections::BTreeSet<u32> = material
+        .instructions
+        .iter()
+        .filter(|i| i.relation.is_some())
+        .map(|i| i.index)
+        .collect();
+    let circle_instrs: std::collections::BTreeSet<u32> = material
+        .instructions
+        .iter()
+        .filter(|i| i.primitive == "circle")
+        .map(|i| i.index)
+        .collect();
+    if let Some(gaze) = &material.gaze_structure {
+        let kept_owners: Vec<Option<u32>> = (0..kept.len()).map(&own_of).collect();
+        let kept_melodic_counts: Vec<usize> = kept
+            .iter()
+            .map(|part| {
+                part.iter()
+                    .filter(|l| {
+                        matches!(
+                            l.role,
+                            LayerRole::Melody
+                                | LayerRole::Ostinato
+                                | LayerRole::Pulse
+                                | LayerRole::Vocal
+                        )
+                    })
+                    .count()
+            })
+            .collect();
+        let kept_pluck_ost_counts: Vec<usize> = kept
+            .iter()
+            .map(|part| {
+                part.iter()
+                    .filter(|l| {
+                        l.voice_id.starts_with("pluck.")
+                            && (l.origin.rule == "motif.ostinato.closed"
+                                || (l.origin.rule == "form.min_layers.octave"
+                                    && l.origin
+                                        .instruction_index
+                                        .is_some_and(|ii| circle_instrs.contains(&ii))))
+                    })
+                    .count()
+            })
+            .collect();
+        let (sc, plen) = crate::gaze::apply_gaze_windows(
+            gaze,
+            &cycle,
+            bar_samples,
+            &slot_of,
+            &kept_owners,
+            &kept_melodic_counts,
+            &kept_pluck_ost_counts,
+            &explicit_rel_instrs,
+            &mut windows,
+        );
+        diagnostics.push(OnpuDiagnostic {
+            code: "gaze.slots".into(),
+            layer: None,
+            detail: format!("slots={sc};path={plen}"),
+        });
+    }
     // rel.connected: a's window starts where b's ends. Two parts of one
     // chunk share its window, which already joins them; they are left so.
     let relation_to = |kind: &str| {
@@ -1041,6 +1103,22 @@ pub fn onpu_from_material(
     quick_voices(&mut layers, &mapping.quick_voice);
     // S6e: the main melody, and no more layers at once than the caps.
     let main = focus::main_melody(&context, &layers);
+    let (ost_softened, main_is_pluck_ost, mut ost_softened_flags) =
+        crate::gaze::apply_ostinato_relief(&context, &material.instructions, &mut layers, main);
+    if main_is_pluck_ost {
+        diagnostics.push(OnpuDiagnostic {
+            code: "ostinato.main_pluck".into(),
+            layer: None,
+            detail: "true".into(),
+        });
+    }
+    if ost_softened > 0 {
+        diagnostics.push(OnpuDiagnostic {
+            code: "ostinato.softened".into(),
+            layer: None,
+            detail: ost_softened.to_string(),
+        });
+    }
     let capped = focus::cap(&context, &mut layers, main);
     let taken_out = capped.out;
     if !taken_out.is_empty() || !capped.ended.is_empty() || !capped.back.is_empty() {
@@ -1098,6 +1176,11 @@ pub fn onpu_from_material(
     });
     let mut kept_index = 0;
     owners.retain(|_| {
+        kept_index += 1;
+        !taken_out.contains(&(kept_index - 1))
+    });
+    let mut kept_index = 0;
+    ost_softened_flags.retain(|_| {
         kept_index += 1;
         !taken_out.contains(&(kept_index - 1))
     });
@@ -1185,12 +1268,38 @@ pub fn onpu_from_material(
         layer: None,
         detail: harmony_detail,
     });
+    let sym_pan_overrides = if let Some(gaze) = &material.gaze_structure {
+        let (changed, pans_map) = crate::gaze::apply_canon_and_symmetry(
+            gaze,
+            &context,
+            scale,
+            progression.as_ref(),
+            &mut layers,
+            MAIN_SEND_MILLI,
+            &material.mirrors,
+            &explicit_rel_instrs,
+        );
+        if changed > 0 {
+            diagnostics.push(OnpuDiagnostic {
+                code: "gaze.changed_notes".into(),
+                layer: None,
+                detail: changed.to_string(),
+            });
+        }
+        pans_map
+    } else {
+        std::collections::BTreeMap::new()
+    };
     // S6d: the strings sit lower (the author found 74c5804d's strings a
     // little loud); a struck melody takes its phrases' strengths and its
     // notes off the beat come a little late.
     let mut shaped = 0;
-    for layer in &mut layers {
-        gate_closed(layer, length);
+    for (idx, layer) in layers.iter_mut().enumerate() {
+        if ost_softened_flags.get(idx).copied().unwrap_or(false) {
+            crate::rules::motif::gate_closed_with_ratio(layer, length, 92, true);
+        } else {
+            gate_closed(layer, length);
+        }
         if layer.voice_id.starts_with(STRINGS_PREFIX) {
             for event in &mut layer.events {
                 event.velocity_milli = ((u32::from(event.velocity_milli) * STRINGS_STRENGTH_MILLI
@@ -1377,7 +1486,19 @@ pub fn onpu_from_material(
             layer.gain_cdb =
                 (i32::from(gain) + shift + i32::from(layer.gain_cdb)).clamp(-12_000, 0) as i16;
         }
-        layer.pan_milli = pans[id];
+        let presence_sym_active = material
+            .presence
+            .as_ref()
+            .is_some_and(|p| matches!(p.symmetry.as_str(), "bilateral" | "radial"));
+        let mut pan = pans[id];
+        if !is_main[id]
+            && !presence_sym_active
+            && let Some(ii) = layer.origin.instruction_index
+            && let Some(&sym_pan) = sym_pan_overrides.get(&ii)
+        {
+            pan = sym_pan;
+        }
+        layer.pan_milli = pan;
     }
     // An optional call uses the finished arrangement. It cannot move a window,
     // displace another voice or contribute to the existing layers' gains.

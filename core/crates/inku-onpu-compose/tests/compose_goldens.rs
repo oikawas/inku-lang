@@ -1,3 +1,5 @@
+//! I-778: rebuild from works for the position-independent seed and gaze path.
+//! Engine 11 changes the music, so compare directly without restoring v9.
 //! T-DET-2 (layer B): the materials frozen at the end of S2a
 //! (`tests/fixtures/materials/`, written from the twelve works and kept by
 //! hand from now on, even when the drawing engine moves the marks) compose to
@@ -154,62 +156,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "b019b1ed25492aaa10854c482c270f1fe654a107a2719bc43f29d319dbc3b583",
+        "a44909ce09f0aec4f9f385785c25c5775b9efc599cf92e774d5dc49cd82fecce",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "ec57e21b37611fde013100d9dd2319209a091a10e69232be4fba0c82d1ed8af6",
+        "91858ef37130bb62e0360a20d0fdcaa4f14dcb1e3e4f1520aaf979f0c6de11ad",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "6bd9e7cd6aefdf829c59e4de3223e3c9a9f465c2e65605c75c80f23f77f18344",
+        "32e6ca989539da66260807368e300895e33dac7f53fe706c53803b5a699b2212",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "b8ae588d34b2a0629aef9e924501dfca4e6817fdb08a6a11327b3f896b6dc64c",
+        "5718b6e24241fa357a507aa9e22bc3d4dca7fbd159b333f3b7840eaabc4313bc",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "f74fdf2f093a356ef5c5215149b34179453ccef7377dec91cb6945900756cdc8",
+        "c2201d4ad60a48e6002404106d8e93c317b53a2bf4a55d4ead6e01f32922799b",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "56061d85552a7f1467df3cf6b2a8b10263d04397c9b107670bee81e291cf9894",
+        "0085ac1b082eff1164fd7d55634cc2934c7fabbafad001a6dd796e04c23dbf15",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "764929bdc3a62d7d84e7d6c0ad071e0a61215682b63c03fbef3d03524e665d24",
+        "b6e7fe22c6d5c645187b325899a74681dd016d7d273d96e9a467487a18304d20",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "43324f9176b1c5cdfe9c60c6375ce0b160f03654806b813a06f376bff95f0d4a",
+        "7d978eddef950dd248e613f51007b6c5ef2845e3e108b0e9449510308dddf418",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "04ddd7638d6b3a8ea677ab1322701499e727fb03c107fdcd54df71f07949345b",
+        "8776e4578b6ffb1a96cd8ad819578f8c9b04dd617ee11188492c93f400b173fb",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "fa8a4c3295c081c55d9edef22387c341a35627260d19848b97b26996295b37bf",
+        "f39250f8acfacbf6911156f6d03862933c802f9161d5bc5f403cac91d859dd87",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "0110f8b4c308b83d706072971b27dc41965edc870810765c810053aee3d9c79c",
+        "72265d68e45e00ab33e0d350c7961f1a58e37c204238f2aa371c9b802dd9ec12",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "7c57dfda62db3ce065df41d4da9285deb61000b7a91b2e9e3efcc463c9af71de",
+        "063ff1c425a6477adcd5a7e72ffaade02eb6cf5451fab0d9a774712df9d749e2",
     ),
 ];
 
@@ -220,10 +222,8 @@ fn t_det_2_frozen_materials_compose_to_the_golden_onpu_digests() {
         .map(|(key, text, _)| {
             let material: OnpuMaterial = serde_json::from_str(text).unwrap();
             (*key, {
-                let mut score = onpu_from_material(&material).unwrap();
-                assert_eq!(score.engine_version, 10);
-                // Preserve the v9 oracle for all musical fields.
-                score.engine_version = 9;
+                let score = onpu_from_material(&material).unwrap();
+                assert_eq!(score.engine_version, 11);
                 onpu_digest(&score).unwrap()
             })
         })

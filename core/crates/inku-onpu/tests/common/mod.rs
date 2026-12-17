@@ -27,11 +27,8 @@ pub fn fixture_path(name: &str) -> PathBuf {
 }
 
 pub fn onpu(name: &str) -> Onpu {
-    // Exercise the current synthesizer with the unchanged notes and PCM oracle.
-    let mut score: Onpu =
-        serde_json::from_slice(&std::fs::read(fixture_path(name)).unwrap()).unwrap();
-    assert_eq!(score.engine_version, 9);
-    score.engine_version = inku_onpu::ONPU_ENGINE_VERSION;
+    let score: Onpu = serde_json::from_slice(&std::fs::read(fixture_path(name)).unwrap()).unwrap();
+    assert_eq!(score.engine_version, 11);
     score
 }
 

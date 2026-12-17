@@ -147,7 +147,18 @@ pub fn motif_ostinato_closed(
 /// Articulate struck circle figures after harmonizing. Simultaneous
 /// notes share the gap to the next onset, including across the seam.
 pub fn gate_closed(layer: &mut Layer, length: u64) {
-    if layer.origin.rule != "motif.ostinato.closed"
+    gate_closed_with_ratio(layer, length, 82, false);
+}
+
+pub fn gate_closed_with_ratio(
+    layer: &mut Layer,
+    length: u64,
+    ratio_pct: u64,
+    allow_octave_copy: bool,
+) {
+    let rule_ok = layer.origin.rule == "motif.ostinato.closed"
+        || (allow_octave_copy && layer.origin.rule == "form.min_layers.octave");
+    if !rule_ok
         || !(layer.voice_id.starts_with("pluck.") || layer.voice_id.starts_with("keys."))
         || layer.events.is_empty()
     {
@@ -157,7 +168,7 @@ pub fn gate_closed(layer: &mut Layer, length: u64) {
     let mut onsets = layer.events.chunk_by_mut(|a, b| a.at == b.at).peekable();
     while let Some(events) = onsets.next() {
         let next = onsets.peek().map_or(wrapped, |next| next[0].at);
-        let gate = ((next - events[0].at) * 82 / 100).max(MINIMUM_NOTE_SAMPLES);
+        let gate = ((next - events[0].at) * ratio_pct / 100).max(MINIMUM_NOTE_SAMPLES);
         for event in events {
             event.dur = event.dur.min(gate);
         }

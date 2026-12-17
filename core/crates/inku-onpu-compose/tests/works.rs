@@ -230,12 +230,9 @@ fn t_sel_1_seeds_spread_the_traditions_of_a_black_work() {
     assert!(material_pitches(&material, mapping_asset()).is_empty());
     let traditions: BTreeSet<String> = (0..12_u64)
         .map(|seed| {
-            let mut varied = material.clone();
-            varied.seed = inku_onpu::DecimalSeed(inku_onpu_compose::digest::onpu_seed(
-                &material.score_digest,
-                Some(i128::from(seed)),
-                None,
-            ));
+            let mut work = input("w01");
+            work.request.options.render_seed = Some(i128::from(seed));
+            let varied = onpu_material_from_work(&work).unwrap();
             onpu_from_material(&varied).unwrap().tuning.tradition
         })
         .collect();

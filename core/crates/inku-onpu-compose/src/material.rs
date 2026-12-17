@@ -20,7 +20,6 @@ use serde_json::Value;
 
 use crate::ComposeError;
 use crate::chunks::{WorkChunks, work_chunks};
-use crate::digest::onpu_seed;
 use crate::geometry::{color_names_by_hex, material_mark, score_only_marks};
 use crate::tables::MappingAsset;
 use inku_onpu::DecimalSeed;
@@ -86,6 +85,9 @@ pub struct OnpuMaterial {
     /// `ddl`, `no_title`, `ddl_mismatch` or `no_ddl` ([`crate::chunks`]).
     pub chunk_source: String,
     pub diagnostics: Vec<String>,
+    /// I-778 Plan 3 gaze path & symmetry analysis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gaze_structure: Option<crate::gaze::GazeStructure>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -249,7 +251,6 @@ pub fn material_from_work_with_limit(
     let options = &input.request.options;
     let score_digest = inku_score::canonical_score_digest(score)
         .map_err(|error| ComposeError::score_unreadable(error.to_string()))?;
-    let seed = onpu_seed(&score_digest, options.render_seed, options.composition_seed);
     let mut diagnostics = Vec::new();
 
     let material = match &score.canvas {
@@ -339,6 +340,105 @@ pub fn material_from_work_with_limit(
         }
     }
 
+    let background_name = name_of(&score.background);
+    let canvas_ratio = small_ratio(options.canvas.width, options.canvas.height);
+    let presence = score.presence.as_ref().map(|presence| MaterialPresence {
+        kind: name_of(&presence.kind),
+        intensity: name_of(&presence.intensity),
+        symmetry: name_of(&presence.symmetry),
+    });
+
+    // Position-independent seed source (Question D): excludes marks (positions/sizes), geometry, chunk, diagnostics, chunk_source, gaze_structure.
+    #[derive(Serialize)]
+    struct SeedInstruction<'a> {
+        index: u32,
+        primitive: &'a str,
+        arc_form: &'a Option<String>,
+        sides: Option<u32>,
+        weight: &'a str,
+        thinness: &'a Option<String>,
+        style: &'a str,
+        color: &'a str,
+        color_cycle: &'a [String],
+        filled: bool,
+        surface: &'a Option<MaterialSurface>,
+        intensity: &'a str,
+        process: &'a Option<String>,
+        carve: &'a Option<String>,
+        variation: &'a Option<MaterialVariation>,
+        ink_spread: bool,
+        layout: &'a Option<String>,
+        path: &'a Option<String>,
+        rhythm_spacing: &'a Option<String>,
+        fade: &'a Option<String>,
+        density: &'a Option<String>,
+        count: u32,
+        rows: Option<u32>,
+        cols: Option<u32>,
+        relation: &'a Option<MaterialRelation>,
+    }
+    #[derive(Serialize)]
+    struct SeedSource<'a> {
+        background: &'a str,
+        ground: &'a str,
+        canvas_ratio: [u32; 2],
+        presence: &'a Option<MaterialPresence>,
+        mirrors: &'a [[u32; 2]],
+        instructions: Vec<SeedInstruction<'a>>,
+    }
+    let seed_source = SeedSource {
+        background: &background_name,
+        ground: &ground,
+        canvas_ratio,
+        presence: &presence,
+        mirrors: &mirrors,
+        instructions: instructions
+            .iter()
+            .map(|i| SeedInstruction {
+                index: i.index,
+                primitive: &i.primitive,
+                arc_form: &i.arc_form,
+                sides: i.sides,
+                weight: &i.weight,
+                thinness: &i.thinness,
+                style: &i.style,
+                color: &i.color,
+                color_cycle: &i.color_cycle,
+                filled: i.filled,
+                surface: &i.surface,
+                intensity: &i.intensity,
+                process: &i.process,
+                carve: &i.carve,
+                variation: &i.variation,
+                ink_spread: i.ink_spread,
+                layout: &i.layout,
+                path: &i.path,
+                rhythm_spacing: &i.rhythm_spacing,
+                fade: &i.fade,
+                density: &i.density,
+                count: i.count,
+                rows: i.rows,
+                cols: i.cols,
+                relation: &i.relation,
+            })
+            .collect(),
+    };
+    let seed_source_bytes = crate::digest::canonical_json_bytes(&seed_source)
+        .map_err(|error| ComposeError::internal(error.to_string()))?;
+    let seed_source_digest = crate::digest::domain_separated_digest(
+        crate::digest::SEED_SOURCE_DOMAIN_V2,
+        &seed_source_bytes,
+    );
+    let seed = crate::digest::onpu_seed_v2(
+        &seed_source_digest,
+        options.render_seed,
+        options.composition_seed,
+    );
+
+    let gaze_structure = scene
+        .as_ref()
+        .and_then(|s| crate::gaze::analyze_gaze_structure(s, score, &instructions, &mirrors));
+
     Ok(OnpuMaterial {
         schema: MATERIAL_SCHEMA.into(),
         score_digest,
@@ -347,17 +447,14 @@ pub fn material_from_work_with_limit(
         ground,
         absorb_milli: milli(support.absorb),
         tooth_milli: milli(support.tooth),
-        background: name_of(&score.background),
-        canvas_ratio: small_ratio(options.canvas.width, options.canvas.height),
-        presence: score.presence.as_ref().map(|presence| MaterialPresence {
-            kind: name_of(&presence.kind),
-            intensity: name_of(&presence.intensity),
-            symmetry: name_of(&presence.symmetry),
-        }),
+        background: background_name,
+        canvas_ratio,
+        presence,
         instructions,
         mirrors,
         chunk_source: chunk_source.into(),
         diagnostics,
+        gaze_structure,
     })
 }
 

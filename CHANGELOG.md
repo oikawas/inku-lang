@@ -8,7 +8,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Onpu engine 11 brings parts in along a path through the picture and passes three-note phrases between them. Accompanying plucked circles rest every other period. Saved works sound different too. The scale or tonic changed in about 97% of the works compared. Rested parts and canon answers count one cycle per loop (`cycles_per_loop=1`). Phase loops (`tech.phase_loops`) drop inaudible onsets just before the window opens. Revised estimates for overlapping points, attacks and strong reverb sends make some works 1–2 dB quieter.
+- In Onpu engine 11, parts enter in the order the eye follows the picture. Each part passes its opening three notes to the next. Plucked strings that represent circles outside the main melody now sound softer, play a little more quietly and rest every other period.
+  - Shape positions no longer contribute to the seed that determines the scale and tonic. With this change, about 97% of saved works have a different scale or tonic than in the previous version. From now on, moving a shape without changing anything else keeps the scale the same.
+  - We revised how the overall volume is estimated. Some works with many overlapping notes play 1–2 dB more quietly.
+  - For parts with alternating rests and parts that answer another part, the score now counts one full loop as a single cycle. We also removed already inaudible notes that fell just before a part re-entered. These two changes to the score leave the sound unchanged.
 
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 

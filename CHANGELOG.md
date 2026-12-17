@@ -8,11 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- In Onpu engine 11, parts enter in the order the eye follows the picture. Each part passes its opening three notes to the next. Plucked strings that represent circles outside the main melody now sound softer, play a little more quietly and rest every other period.
-  - Shape positions no longer contribute to the seed that determines the scale and tonic. With this change, about 97% of saved works have a different scale or tonic than in the previous version. From now on, moving a shape without changing anything else keeps the scale the same.
-  - We revised how the overall volume is estimated. Some works with many overlapping notes play 1–2 dB more quietly.
-  - For parts with alternating rests and parts that answer another part, the score now counts one full loop as a single cycle. We also removed already inaudible notes that fell just before a part re-entered. These two changes to the score leave the sound unchanged.
-
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.
@@ -1117,6 +1112,13 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.612 (2026-12-17 / Build 1704)
+
+- In Onpu engine 11, parts enter in the order the eye follows the picture. Each part passes its opening three notes to the next. Plucked strings that represent circles outside the main melody now sound softer, play a little more quietly and rest every other period.
+  - Shape positions no longer contribute to the seed that determines the scale and tonic. With this change, about 97% of saved works have a different scale or tonic than in the previous version. From now on, moving a shape without changing anything else keeps the scale the same.
+  - We revised how the overall volume is estimated. Some works with many overlapping notes play 1–2 dB more quietly.
+  - For parts with alternating rests and parts that answer another part, the score now counts one full loop as a single cycle. We also removed already inaudible notes that fell just before a part re-entered. These two changes to the score leave the sound unchanged.
 
 ## v2.15.611 (2026-12-16 / Build 1703)
 

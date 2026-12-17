@@ -116,13 +116,6 @@ pub fn enter_window(layer: &mut Layer, length: u64, bar: u64) -> Option<Entered>
         }
         crossing.sort_by_key(|event| (event.degree, event.dur));
         crossing.dedup();
-        // A phase loop may straddle the head by less than its minimum
-        // spacing. Only the new onset can sound, so retire the outside one.
-        if layer.origin.rule == "tech.phase_loops" {
-            layer
-                .events
-                .retain(|event| event.at >= enter || before(event.at) >= 12_000);
-        }
         let place = layer.events.partition_point(|event| event.at < enter);
         layer.events.splice(place..place, crossing);
         layer.cycles_per_loop = 1;
@@ -1275,8 +1268,8 @@ pub fn onpu_from_material(
         layer: None,
         detail: harmony_detail,
     });
-    let sym_pan_overrides = if let Some(gaze) = &material.gaze_structure {
-        let (changed, pans_map) = crate::gaze::apply_canon_and_symmetry(
+    let (sym_pan_overrides, responses) = if let Some(gaze) = &material.gaze_structure {
+        let (changed, pans_map, responses) = crate::gaze::apply_canon_and_symmetry(
             gaze,
             &context,
             scale,
@@ -1293,9 +1286,9 @@ pub fn onpu_from_material(
                 detail: changed.to_string(),
             });
         }
-        pans_map
+        (pans_map, responses)
     } else {
-        std::collections::BTreeMap::new()
+        Default::default()
     };
     // S6d: the strings sit lower (the author found 74c5804d's strings a
     // little loud); a struck melody takes its phrases' strengths and its
@@ -1362,6 +1355,21 @@ pub fn onpu_from_material(
         }
         texture_motion(&context, layer);
         sequenced_scales::vocal_motion(layer);
+    }
+    // Keep the original period and event indices through phrasing and
+    // rubato. Window-local rests and opening responses repeat only at L.
+    for (idx, layer) in layers.iter_mut().enumerate() {
+        if ost_softened_flags[idx] || responses.contains(&idx) {
+            layer.cycles_per_loop = 1;
+        }
+        // enter_window may resume a phase-loop note just after its
+        // original onset. Only the copy inside the window can sound.
+        let enter = layer.window[0];
+        if layer.origin.rule == "tech.phase_loops" && layer.events.iter().any(|e| e.at == enter) {
+            layer
+                .events
+                .retain(|e| e.at >= enter || enter - e.at >= 12_000);
+        }
     }
     if shaped > 0 {
         diagnostics.push(OnpuDiagnostic {

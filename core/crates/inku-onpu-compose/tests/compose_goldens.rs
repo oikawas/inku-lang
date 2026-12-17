@@ -166,7 +166,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "4e49808b803e3b0b026901dc5931a724489995f329656909a2b6219782af80d0",
+        "089bc61052e2b864b6bb38b10adebdb43868526f609370ca5e9e4cdc65cf6b44",
     ),
     (
         "w04",
@@ -191,7 +191,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "05b22b025996450dc0fd3f754403f44067413dbeb238ed63cc99d49c408e7623",
+        "745e5e3d7456e1302562c66b791f28bc80c288702cf9bca67e0c79e014513cf1",
     ),
     (
         "w09",

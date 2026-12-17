@@ -45,42 +45,31 @@ class OnpuJniTest {
         // This synthetic fixture uses 563 for 1000 * 9/16. The Server and
         // Apple use round-to-even and produce 562 for a saved vertical work.
         options.getJSONObject("canvas").put("width", 562)
-        assertArrayEquals(NativePipelineBridge.onpuFromWork(fixture.toString().encodeToByteArray()),
-            NativePipelineBridge.onpuFromWork(reconstructed.toString().encodeToByteArray()))
+        val canvas = reconstructed.getJSONObject("request").getJSONObject("options").getJSONObject("canvas")
+        assertEquals(562, canvas.getInt("width"))
+        assertEquals(1000, canvas.getInt("height"))
+        val portrait = NativePipelineBridge.onpuFromWork(reconstructed.toString().encodeToByteArray())
+        assertArrayEquals(NativePipelineBridge.onpuFromWork(fixture.toString().encodeToByteArray()), portrait)
+        val answer = JSONObject(portrait.decodeToString())
+        assertEquals("14315741823210067899", answer.getString("seed"))
+        assertEquals("a154eba57a6b10ced54107f30eac875897fbce90b077d3ef4c1061c7c050eed4", onpuDigest(answer))
     }
 
     // inku-onpu-compose/src/digest.rs: domain, NUL, big-endian byte length, canonical JSON.
-    private fun materialDigest(material: JSONObject): String {
-        val bytes = CoreIdentityJson.canonical(material).encodeToByteArray()
+    private fun onpuDigest(score: JSONObject): String {
+        val bytes = CoreIdentityJson.canonical(score).encodeToByteArray()
         val hash = MessageDigest.getInstance("SHA-256")
-        hash.update("inku.onpu.material.v1\u0000".encodeToByteArray())
+        hash.update("inku.onpu.v1\u0000".encodeToByteArray())
         hash.update(ByteBuffer.allocate(8).putLong(bytes.size.toLong()).array())
         return hash.digest(bytes).joinToString("") { "%02x".format(it) }
-    }
-
-    private fun expectedOnpu(name: String, frozen: String, material: JSONObject): ByteArray {
-        val score = JSONObject(frozen)
-        val provenance = score.getJSONObject("provenance")
-        assertEquals(name, 9, score.getInt("engine_version"))
-        assertEquals(name, "108", provenance.getString("render_engine_version"))
-        assertEquals(name, "108", material.getString("render_engine_version"))
-        val oldDigest = materialDigest(material)
-        assertEquals(name, oldDigest, provenance.getString("material_digest"))
-        val newDigest = materialDigest(material.put("render_engine_version", "110"))
-        // Preserve the frozen serialization and every musical byte, including field order.
-        return frozen.replaceFirst("\"engine_version\":9", "\"engine_version\":10")
-            .replaceFirst("\"render_engine_version\":\"108\"", "\"render_engine_version\":\"110\"")
-            .replaceFirst("\"material_digest\":\"$oldDigest\"", "\"material_digest\":\"$newDigest\"")
-            .encodeToByteArray()
     }
 
     @Test
     fun savedWorkFixturesMatchOnpuAndPcm() {
         val root = File("../../core/crates")
         val works = root.resolve("inku-onpu-compose/tests/fixtures/works")
-        val materials = root.resolve("inku-onpu-compose/tests/fixtures/materials")
         val onpu = root.resolve("inku-onpu/tests/fixtures/onpu")
-        assertEquals("10", NativeRenderBridge.onpuEngineVersion())
+        assertEquals("11", NativeRenderBridge.onpuEngineVersion())
         assertEquals("110", NativeRenderBridge.renderEngineVersion())
         val goldens = JSONArray(onpu.resolve("pcm_sha256.json").readText())
         val cases = works.listFiles()!!.filter { it.extension == "json" }.sortedBy { it.name }
@@ -88,7 +77,7 @@ class OnpuJniTest {
         cases.forEach { file ->
             val name = file.name.take(3)
             val frozen = onpu.resolve("$name.json").readText().removeSuffix("\n")
-            val expected = expectedOnpu(name, frozen, JSONObject(materials.resolve("$name.json").readText()))
+            val expected = frozen.encodeToByteArray()
             assertArrayEquals(name, expected, NativePipelineBridge.onpuFromWork(file.readBytes()))
             val golden = (0 until goldens.length()).map { goldens.getJSONObject(it) }
                 .first { it.getString("name") == name }

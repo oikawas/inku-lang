@@ -1,5 +1,6 @@
 """The Onpu (音譜) of a saved work through the Python binding (music-core S4)."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -37,3 +38,14 @@ def test_a_deep_input_is_refused_before_it_is_read():
         deep = [deep]
     work["surplus"] = deep
     assert _answer(json.dumps(work).encode())["error"] == "input_budget_exceeded"
+
+
+def test_vertical_saved_work_uses_even_rounding():
+    fixture = json.loads((WORKS / "w12_english_arcs.json").read_bytes())
+    fixture["request"]["options"]["canvas"]["width"] = 562
+    answer = _answer(json.dumps(fixture).encode())
+    assert answer["engine_version"] == 11
+    assert answer["seed"] == "14315741823210067899"
+    data = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    digest = hashlib.sha256(b"inku.onpu.v1\0" + len(data).to_bytes(8, "big") + data).hexdigest()
+    assert digest == "a154eba57a6b10ced54107f30eac875897fbce90b077d3ef4c1061c7c050eed4"

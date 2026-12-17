@@ -289,6 +289,10 @@ fn t_rel_1_connected_and_cutting() {
 /// black background, so the pair stays on the modes side and the harmony
 /// (S6c, which pulls notes by their length) leaves b's notes as they are.
 fn pair(kind: Option<&str>, mirror: bool) -> Onpu {
+    circle_pair(kind, mirror, true, false)
+}
+
+fn circle_pair(kind: Option<&str>, mirror: bool, strings: bool, restated: bool) -> Onpu {
     let mut material: Value = serde_json::from_str(W05).unwrap();
     material["background"] = json!("black");
     let b = material["instructions"][0].clone();
@@ -296,7 +300,12 @@ fn pair(kind: Option<&str>, mirror: bool) -> Onpu {
     a["index"] = json!(1);
     // Put the moving figure on strings. On a plucked circle, connected
     // would move the alternating rests along with the window.
-    a["weight"] = json!("oil_paint");
+    if strings {
+        a["weight"] = json!("oil_paint");
+    }
+    if restated {
+        a["process"] = json!("restated");
+    }
     a["color"] = json!("blue");
     a["marks"] = json!(a["marks"].as_array().unwrap()[..3]);
     if let Some(kind) = kind {
@@ -404,5 +413,42 @@ fn t_rel_1_each_relation_changes_its_own_figure() {
                 assert_eq!(b_after, &b_expected, "{kind}");
             }
         }
+    }
+}
+
+#[test]
+fn plucked_circles_follow_the_window_after_connection_or_added_echoes() {
+    use std::collections::BTreeSet;
+    let plain = circle_pair(None, false, false, false);
+    let connected = circle_pair(Some("connected"), false, false, false);
+    let echoed = circle_pair(None, false, false, true);
+    assert_ne!(
+        figure_layer(&plain, 1).window,
+        figure_layer(&connected, 1).window
+    );
+    assert!(
+        echoed
+            .layers
+            .iter()
+            .any(|l| l.origin.rule == "process.restated")
+    );
+    for score in [&plain, &connected, &echoed] {
+        let l = figure_layer(score, 1);
+        assert!(l.voice_id.starts_with("pluck."));
+        let period = u64::from(score.cycle.beat_samples) * u64::from(score.cycle.beats_per_bar) * 2;
+        let [start, end] = l.window;
+        let actual: BTreeSet<_> = l.events.iter().map(|e| e.at).collect();
+        let offsets: BTreeSet<_> = actual
+            .iter()
+            .filter(|&&t| !(start..end).contains(&t))
+            .map(|t| t % period)
+            .collect();
+        assert!(!offsets.is_empty());
+        let expected: BTreeSet<_> = (0..score.cycle.length_samples)
+            .step_by(period as usize)
+            .flat_map(|base| offsets.iter().map(move |t| base + t))
+            .filter(|&t| !(start..end).contains(&t) || ((t - start) / period).is_multiple_of(2))
+            .collect();
+        assert_eq!(actual, expected);
     }
 }

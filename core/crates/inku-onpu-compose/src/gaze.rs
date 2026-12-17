@@ -55,6 +55,14 @@ fn to_grid(v: f64, unit: f64) -> i64 {
     ((v / unit) * GRID).round() as i64
 }
 
+// Score recipes use fractions of each axis, unlike rendered marks.
+fn polyline_point(x: f64, y: f64, width: i64, height: i64) -> [i64; 2] {
+    [
+        (x * width as f64).round() as i64,
+        (y * height as f64).round() as i64,
+    ]
+}
+
 fn apply_tf(tf: [f64; 6], p: [f64; 2], unit: f64) -> [i64; 2] {
     let [a, b, c, d, e, f] = tf;
     [
@@ -224,11 +232,9 @@ fn build_node(
         && let ResolvedPlacementRecipe::Polyline { points } = &res.recipe
         && points.len() >= 2
     {
-        let p0 = [to_grid(points[0].x, 1.0), to_grid(points[0].y, 1.0)];
-        let p1 = [
-            to_grid(points.last().unwrap().x, 1.0),
-            to_grid(points.last().unwrap().y, 1.0),
-        ];
+        let last = points.last().unwrap();
+        let p0 = polyline_point(points[0].x, points[0].y, w_q, h_q);
+        let p1 = polyline_point(last.x, last.y, w_q, h_q);
         let dx = p1[0] - p0[0];
         let dy = p1[1] - p0[1];
         if dx * dx + dy * dy >= 16 * 16 {
@@ -993,4 +999,11 @@ pub fn apply_canon_and_symmetry(
     }
 
     (changed_notes, pan_overrides, responses)
+}
+
+#[test]
+fn polyline_endpoints_follow_the_canvas_axes() {
+    assert_eq!(polyline_point(0.9, 0.25, 1820, 1024), [1638, 256]);
+    assert_eq!(polyline_point(0.25, 0.9, 1024, 1820), [256, 1638]);
+    assert_eq!(polyline_point(0.9, 0.25, 1024, 1024), [922, 256]);
 }

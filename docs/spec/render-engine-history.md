@@ -172,7 +172,7 @@ but never asserts "the output will change"**.
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
 | `render_engine_version` | the drawing engine | `110` | **the same Score and seed perform differently, or the performable vocabulary grows** |
-| `onpu_engine_version` | Onpu generation and synthesis | `10` | the same input produces a different Onpu or sound |
+| `onpu_engine_version` | Onpu generation and synthesis | `11` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `85` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `37` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.26.0` | the schema's structure changes |

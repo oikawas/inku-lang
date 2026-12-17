@@ -8,6 +8,7 @@ and four in all.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import uuid
@@ -272,3 +273,16 @@ def test_a_linked_work_gives_its_saved_macros_for_the_chunks(people, monkeypatch
     assert "macro_definitions" not in sent[-1]
     assert {layer["origin"]["chunk"] for layer in without.json()["layers"]} == {None}
     assert any(diagnostic["detail"] == "chunk_mismatch:count" for diagnostic in without.json()["diagnostics"])
+
+
+def test_vertical_saved_work_uses_even_rounding(people):
+    headers, user = people()
+    item = _work(user, name="w12_english_arcs", render_seed=12)
+    response = _onpu(headers, item)
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    assert answer["engine_version"] == 11
+    assert answer["seed"] == "14315741823210067899"
+    data = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    digest = hashlib.sha256(b"inku.onpu.v1\0" + len(data).to_bytes(8, "big") + data).hexdigest()
+    assert digest == "a154eba57a6b10ced54107f30eac875897fbce90b077d3ef4c1061c7c050eed4"

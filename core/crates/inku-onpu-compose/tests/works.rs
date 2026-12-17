@@ -416,3 +416,132 @@ fn a_titled_scene_in_a_range_has_performed_music() {
     assert_eq!(material.instructions[0].geometry, "performed");
     onpu_from_material(&material).unwrap();
 }
+
+#[test]
+fn saved_portrait_uses_the_rounded_down_canvas() {
+    let mut w = input("w12");
+    w.request.options.canvas.width = 562.;
+    let m = onpu_material_from_work(&w).unwrap();
+    assert_eq!(m.canvas_ratio, [5, 9]);
+    let score = onpu_from_material(&m).unwrap();
+    assert_eq!(
+        (score.seed.0, onpu_digest(&score).unwrap()),
+        (
+            14315741823210067899,
+            "a154eba57a6b10ced54107f30eac875897fbce90b077d3ef4c1061c7c050eed4".to_owned()
+        )
+    );
+}
+
+fn circles(xs: &[f64], radius: f64, color: &str, weight: &str) -> OnpuMaterial {
+    use serde_json::{Value, json};
+    let mut work: Value = serde_json::from_str(WORKS[1].1).unwrap();
+    work["request"]["options"]["canvas"]["width"] = json!(1600.0);
+    let source = &work["request"]["score"]["instructions"][0];
+    let instructions: Vec<_> = xs
+        .iter()
+        .enumerate()
+        .map(|(i, x)| {
+            let mut c = source.clone();
+            let point = json!([x, 0.5, x, 0.5]);
+            c["at"]["region"] = point.clone();
+            c["arrangement"]["resolved"]["anchor"]["region"] = point;
+            c["arrangement"]["resolved"]["owner"]["instruction_index"] = json!(i);
+            c["color"] = json!(color);
+            c["weight"] = json!(weight);
+            c["radius"] = json!(radius);
+            c
+        })
+        .collect();
+    work["request"]["score"]["instructions"] = json!(instructions);
+    let m = onpu_material_from_work(&serde_json::from_value(work).unwrap()).unwrap();
+    assert!(
+        m.instructions.iter().all(|i| i.geometry == "performed"),
+        "{:?}",
+        m.diagnostics
+    );
+    m
+}
+
+#[test]
+fn position_and_size_do_not_choose_the_scale_but_colour_and_tool_seed_it() {
+    let a = circles(&[0.25, 0.75], 0.1, "red", "pen");
+    let b = circles(&[0.25, 0.62], 0.1, "red", "pen");
+    let g = a.gaze_structure.as_ref().unwrap();
+    assert_eq!((g.width_q, g.height_q), (1638, 1024));
+    assert_eq!(g.sym_pairs, [[0, 1]]);
+    assert!(b.gaze_structure.as_ref().unwrap().sym_pairs.is_empty());
+    let before = onpu_from_material(&a).unwrap();
+    for changed in [b, circles(&[0.25, 0.75], 0.16, "red", "pen")] {
+        assert_ne!(a.score_digest, changed.score_digest);
+        assert_eq!(a.seed, changed.seed);
+        let after = onpu_from_material(&changed).unwrap();
+        assert_eq!(before.tuning.scale_id, after.tuning.scale_id);
+        assert_eq!(before.tuning.tonic_millihz, after.tuning.tonic_millihz);
+    }
+    assert_ne!(a.seed, circles(&[0.25, 0.75], 0.1, "blue", "pen").seed);
+    assert_ne!(
+        a.seed,
+        circles(&[0.25, 0.75], 0.1, "red", "watercolor").seed
+    );
+}
+
+#[test]
+fn octave_rests_start_at_the_window_and_leave_the_main_and_gliss_alone() {
+    use inku_onpu_compose::{focus::MAIN_SEND_MILLI, gaze, rules::RuleContext};
+    let m = circles(&[0.25, 0.75], 0.1, "red", "pen");
+    let c = RuleContext {
+        seed: 7,
+        length: 320000,
+        degrees: 7,
+        beat_samples: 10000,
+        beats_per_bar: 4,
+        bars: 8,
+        scale_cents_x100: vec![0, 20000, 40000, 50000, 70000, 90000, 110000],
+        question_class: 4,
+        color_degrees: vec![2],
+        cadence_degree: 6,
+    };
+    let mut l = onpu_from_material(&m)
+        .unwrap()
+        .layers
+        .into_iter()
+        .find(|l| l.origin.instruction_index == Some(0) && !l.events.is_empty())
+        .unwrap();
+    l.origin.rule = "form.min_layers.octave".into();
+    l.voice_id = "pluck.bright".into();
+    l.window = [40000, 320000];
+    l.cycles_per_loop = 1;
+    l.events = (0..4)
+        .map(|i| inku_onpu::Event {
+            at: 40000 + i * 80000,
+            degree: i as i16,
+            dur: 10000,
+            velocity_milli: 500,
+            detune_cents_x100: 0,
+        })
+        .collect();
+    let mut layers = [l.clone(), l.clone()];
+    layers[1].origin.instruction_index = Some(1);
+    let (n, main, flags) = gaze::apply_ostinato_relief(&c, &m.instructions, &mut layers, Some(0));
+    assert_eq!((n, main, flags), (1, true, vec![false, true]));
+    assert_eq!(layers[0], l);
+    assert_eq!(layers[1].voice_id, "pluck.soft");
+    assert_eq!(layers[1].gain_cdb, l.gain_cdb - 200);
+    assert_eq!(layers[1].events, [l.events[0].clone(), l.events[2].clone()]);
+    layers[0].send_milli = MAIN_SEND_MILLI;
+    layers[1].origin.rule = "motif.gliss".into();
+    layers[1].send_milli = 900;
+    let original = layers.clone();
+    gaze::apply_canon_and_symmetry(
+        m.gaze_structure.as_ref().unwrap(),
+        &c,
+        &scales_asset().scales[0],
+        None,
+        &mut layers,
+        MAIN_SEND_MILLI,
+        &[],
+        &BTreeSet::new(),
+    );
+    assert_eq!(layers, original);
+}

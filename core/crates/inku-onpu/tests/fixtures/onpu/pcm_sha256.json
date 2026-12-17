@@ -12,12 +12,12 @@
  {
   "name": "w03",
   "frames": 96000,
-  "sha256": "e1f04500807ae83f1f6f8be38a7eb5e641813b44393f8009870ed9f20813e0fe"
+  "sha256": "605979d222d6a4f95d41ab5142abb775ca9e911a6e506de22dfb304fb8724d6c"
  },
  {
   "name": "w04",
   "frames": 96000,
-  "sha256": "fd0aaed3364e1b55d71bed5a86252486b2b3b8b2325ce6111f3edb69f1e6500a"
+  "sha256": "0f5409b7e46f1d1c86e2a1aa959164d487253f64f35f3eac285a0877101a4dd2"
  },
  {
   "name": "w05",
@@ -32,12 +32,12 @@
  {
   "name": "w07",
   "frames": 96000,
-  "sha256": "8fc5459e3a67853304632707549f048461185b985612ec54fc3c721cf7b48fa6"
+  "sha256": "c0d1c0ccefc0af24f144c7551944dd067547f86e1837245e6a3c568428f38cc3"
  },
  {
   "name": "w08",
   "frames": 96000,
-  "sha256": "a0817b52cd7b8b08c2fa52ce20e6ce5af06839ab6bdbef1a6066311efd61ad96"
+  "sha256": "96465795fc5e966c4b7f6ce4bccf403aff511a0a93779a2c1fd7e33ecbe6c9ca"
  },
  {
   "name": "w09",
@@ -47,7 +47,7 @@
  {
   "name": "w10",
   "frames": 96000,
-  "sha256": "f13b0fb095e520f10135bd7c95bfb522417ea4bb3c6f33b977ffb64feff96492"
+  "sha256": "e32d3988570e9e06967236fcbff3838b69276528edb35929746daee214e4fc38"
  },
  {
   "name": "w11",

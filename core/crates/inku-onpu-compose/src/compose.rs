@@ -116,6 +116,13 @@ pub fn enter_window(layer: &mut Layer, length: u64, bar: u64) -> Option<Entered>
         }
         crossing.sort_by_key(|event| (event.degree, event.dur));
         crossing.dedup();
+        // A phase loop may straddle the head by less than its minimum
+        // spacing. Only the new onset can sound, so retire the outside one.
+        if layer.origin.rule == "tech.phase_loops" {
+            layer
+                .events
+                .retain(|event| event.at >= enter || before(event.at) >= 12_000);
+        }
         let place = layer.events.partition_point(|event| event.at < enter);
         layer.events.splice(place..place, crossing);
         layer.cycles_per_loop = 1;

@@ -222,8 +222,8 @@ fn t_map_2_one_field_moves_only_its_own_quantity() {
             "events.velocity_milli",
         ],
     );
-    // The onsets are a chord a period apart: evenly spaced (the layer's
-    // `cycles_per_loop` may be shorter on the harmony side, S6c).
+    // Check every chord on its original grid, including the window-local
+    // rests. The complete pattern now repeats once per loop.
     let figure = figure_layers(&after)[0];
     let onsets: BTreeSet<u64> = after.layers[figure]
         .events
@@ -231,10 +231,15 @@ fn t_map_2_one_field_moves_only_its_own_quantity() {
         .map(|event| event.at)
         .collect();
     let onsets: Vec<u64> = onsets.into_iter().collect();
-    let gaps: BTreeSet<u64> = onsets.windows(2).map(|pair| pair[1] - pair[0]).collect();
-    assert!(
-        gaps.iter().max().unwrap() - gaps.iter().min().unwrap() <= 1,
-        "a chord a period: {gaps:?}"
+    let period = 2 * u64::from(after.cycle.beat_samples) * u64::from(after.cycle.beats_per_bar);
+    let [enter, leave] = after.layers[figure].window;
+    let expected: Vec<_> = (0..after.cycle.length_samples)
+        .step_by(period as usize)
+        .filter(|&at| !(enter..leave).contains(&at) || ((at - enter) / period).is_multiple_of(2))
+        .collect();
+    assert_eq!(
+        onsets, expected,
+        "one chord per period except the alternating rests"
     );
 }
 
@@ -333,7 +338,9 @@ fn t_map_2_ground_moves_the_space() {
 /// which the added layers make fewer).
 #[test]
 fn t_map_2_added_layers_keep_the_others() {
-    let material = base(W05);
+    // A plucked circle now rests on alternate periods relative to its
+    // window, which adding echoes moves. Isolate the additive rule with strings.
+    let material = with_field(&base(W05), "weight", json!("oil_paint"));
     let before = compose(&material);
     let old = events_by_origin(&before);
     for (field, value, rule, added) in [

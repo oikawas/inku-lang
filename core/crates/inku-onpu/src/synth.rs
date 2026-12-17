@@ -824,6 +824,9 @@ impl Synth {
                     power * pan[channel] * pan[channel] * measured;
             }
         }
+        // In a point field, simultaneous strikes on the same FM key can
+        // add in phase. Keep only the sounding tails of that key.
+        let mut piano_ends = std::collections::BTreeMap::new();
         let mut known_steps: std::collections::BTreeMap<(usize, u64, bool), Vec<(u64, f64)>> =
             std::collections::BTreeMap::new();
         for (index, event) in events.iter().enumerate() {
@@ -853,6 +856,19 @@ impl Synth {
                 layer.gain * f64::from(event.velocity) * voice.typical_peak() * swell_max;
             let pan = pan_bound(layer);
             let life = event.dur + tail;
+            // Notes resumed together at the window head (e.g. a field of
+            // points) attack under the fade. Bound each decay step by the
+            // fade at its end for the estimate only, never the dry bound.
+            let fade_peak = |end: u64| {
+                if event.at == layer.window_enter
+                    && layer.window_fade > 0
+                    && onpu.layers[event.layer as usize].origin.rule == "motif.points"
+                {
+                    end.min(layer.window_fade) as f64 / layer.window_fade as f64
+                } else {
+                    1.0
+                }
+            };
             for (step, &(from, factor)) in steps.iter().enumerate() {
                 if from >= life {
                     break;
@@ -864,7 +880,7 @@ impl Synth {
                     length: until - from,
                     bound: [bound * pan[0], bound * pan[1]],
                 });
-                let usual_bound = usual_scale * factor;
+                let usual_bound = usual_scale * factor * fade_peak(until);
                 usual.push(NoteSpan {
                     start: event.at + from,
                     length: until - from,
@@ -875,7 +891,11 @@ impl Synth {
                 });
             }
             if let Some((burst, samples)) = voice.pick_burst() {
-                let usual_bound = layer.gain * f64::from(event.velocity) * burst * swell_max;
+                let usual_bound = layer.gain
+                    * f64::from(event.velocity)
+                    * burst
+                    * swell_max
+                    * fade_peak(samples.min(life));
                 usual.push(NoteSpan {
                     start: event.at,
                     length: samples.min(life),
@@ -912,10 +932,42 @@ impl Synth {
                 swell_gain *= 1.0 - layer.duck * activity(&layers, event.at, length);
             }
             let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_gain;
+            // The independent-note estimate omits the two cross terms
+            // for each unison pair. Weight them by the shared duration.
+            let unison_power = if matches!(voice.engine, Engine::Fm { piano: Some(_), .. })
+                && onpu.layers[event.layer as usize].origin.rule == "motif.points"
+            {
+                let ends: &mut Vec<u64> = piano_ends
+                    .entry((event.layer, event.frequency.to_bits()))
+                    .or_default();
+                ends.retain(|&end| end > event.at);
+                if ends.len() == VOICE_SLOTS {
+                    ends.remove(0);
+                }
+                let overlap = ends
+                    .iter()
+                    .map(|&end| (end - event.at).min(event.dur))
+                    .sum::<u64>();
+                ends.push(event.at + event.dur);
+                1.0 + 2.0 * overlap as f64 / duration.max(1.0)
+            } else {
+                1.0
+            };
+            // Sustained notes with boosted room send carry extra energy
+            // beyond the ordinary voice calibration (notably soft keys).
+            let return_power = if onpu.layers[event.layer as usize].origin.rule == "motif.sustain"
+                && layer.send > 1.0
+            {
+                let room = f64::from(onpu.space.reverb_send_milli.min(1000)) / 1000.0;
+                let send = f64::from(layer.send);
+                1.0 + room * room * (send * send - 1.0)
+            } else {
+                1.0
+            };
             for channel in 0..2 {
                 let amplitude = scale * pan[channel];
                 energy[usize::from(layer.delayed)][channel] +=
-                    amplitude * amplitude * shape * voice.level;
+                    amplitude * amplitude * shape * voice.level * return_power * unison_power;
             }
         }
         let mut dry_bound = peak_bound(length, &spans, everywhere, VOICE_SLOTS);

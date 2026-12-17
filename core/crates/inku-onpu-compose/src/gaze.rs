@@ -735,6 +735,7 @@ pub fn apply_ostinato_relief(
                 })
                 .count();
             if kept_in_win > 0 {
+                let before = layer.events.len();
                 layer.events.retain(|e| {
                     if e.at < enter || e.at >= leave {
                         true
@@ -742,6 +743,10 @@ pub fn apply_ostinato_relief(
                         ((e.at - enter) / period_samples).is_multiple_of(2)
                     }
                 });
+                // The rest is local to this window, not a global repeat.
+                if layer.events.len() != before {
+                    layer.cycles_per_loop = 1;
+                }
             }
             if layer.voice_id == "pluck.bright" {
                 layer.voice_id = "pluck.soft".into();
@@ -931,6 +936,8 @@ pub fn apply_canon_and_symmetry(
                         );
                         if layers[li].events[ev_k].degree != snapped {
                             layers[li].events[ev_k].degree = snapped;
+                            // Only the opening response changes.
+                            layers[li].cycles_per_loop = 1;
                             changed_notes += 1;
                         }
                         prev_snapped = Some(snapped);

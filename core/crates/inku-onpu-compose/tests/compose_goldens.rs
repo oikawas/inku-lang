@@ -166,7 +166,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "32e6ca989539da66260807368e300895e33dac7f53fe706c53803b5a699b2212",
+        "4e49808b803e3b0b026901dc5931a724489995f329656909a2b6219782af80d0",
     ),
     (
         "w04",
@@ -191,7 +191,7 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "7d978eddef950dd248e613f51007b6c5ef2845e3e108b0e9449510308dddf418",
+        "05b22b025996450dc0fd3f754403f44067413dbeb238ed63cc99d49c408e7623",
     ),
     (
         "w09",
@@ -233,4 +233,21 @@ fn t_det_2_frozen_materials_compose_to_the_golden_onpu_digests() {
         .map(|(key, _, digest)| (*key, (*digest).to_owned()))
         .collect();
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn saved_inputs_reach_the_frozen_seed_and_digest() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/works");
+    for (key, text, expected) in GOLDEN {
+        let file = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(Result::unwrap)
+            .find(|e| e.file_name().to_string_lossy().starts_with(key))
+            .unwrap();
+        let input = inku_onpu_compose::read_input(&std::fs::read(file.path()).unwrap()).unwrap();
+        let frozen: OnpuMaterial = serde_json::from_str(text).unwrap();
+        let score = inku_onpu_compose::onpu_from_work(&input).unwrap();
+        assert_eq!(score.seed, frozen.seed, "{key}");
+        assert_eq!(onpu_digest(&score).unwrap(), expected, "{key}");
+    }
 }

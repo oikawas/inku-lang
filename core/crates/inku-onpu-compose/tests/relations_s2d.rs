@@ -294,6 +294,9 @@ fn pair(kind: Option<&str>, mirror: bool) -> Onpu {
     let b = material["instructions"][0].clone();
     let mut a = b.clone();
     a["index"] = json!(1);
+    // Put the moving figure on strings. On a plucked circle, connected
+    // would move the alternating rests along with the window.
+    a["weight"] = json!("oil_paint");
     a["color"] = json!("blue");
     a["marks"] = json!(a["marks"].as_array().unwrap()[..3]);
     if let Some(kind) = kind {

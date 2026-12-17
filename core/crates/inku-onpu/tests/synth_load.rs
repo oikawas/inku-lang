@@ -207,3 +207,38 @@ fn the_works_sound_at_one_level() {
         .fold(f64::MAX, f64::min);
     assert!(loudest - quietest <= 6.0, "{levels:?}");
 }
+
+#[test]
+fn coincident_piano_points_count_shared_energy_only_on_the_same_key() {
+    let mut score = onpu("w04");
+    let mut layer = score
+        .layers
+        .iter()
+        .find(|l| l.voice_id == "keys.soft")
+        .unwrap()
+        .clone();
+    layer.id = 0;
+    layer.origin.rule = "motif.points".into();
+    let mut note = layer.events[0].clone();
+    note.at = layer.window[0] + 100_000;
+    note.dur = 24_000;
+    layer.events = vec![note.clone(), note];
+    score.layers = vec![layer];
+    let together = Synth::new(&score).unwrap().loudness().estimated_rms;
+    score.layers[0].events[1].degree += 1;
+    let apart = Synth::new(&score).unwrap().loudness().estimated_rms;
+    assert!(together > apart);
+    // Compare with the sum of the two isolated powers. Changing the
+    // frequency alone also changes the piano decay and is not a control.
+    score.layers[0].events[1].degree -= 1;
+    score.layers[0].events[1].at += 48_000;
+    let power = |o: &inku_onpu::Onpu| {
+        let rms = Synth::new(o).unwrap().loudness().estimated_rms;
+        rms * rms
+    };
+    let repeated = power(&score);
+    let second = score.layers[0].events.pop().unwrap();
+    let first_power = power(&score);
+    score.layers[0].events[0] = second;
+    assert!((repeated - first_power - power(&score)).abs() < 1e-12);
+}

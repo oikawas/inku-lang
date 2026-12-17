@@ -824,9 +824,9 @@ impl Synth {
                     power * pan[channel] * pan[channel] * measured;
             }
         }
-        // In a point field, simultaneous strikes on the same FM key can
+        // In a point field, overlapping FM keys and additive tones can
         // add in phase. Keep only the sounding tails of that key.
-        let mut piano_ends = std::collections::BTreeMap::new();
+        let mut unison_ends = std::collections::BTreeMap::new();
         let mut known_steps: std::collections::BTreeMap<(usize, u64, bool), Vec<(u64, f64)>> =
             std::collections::BTreeMap::new();
         for (index, event) in events.iter().enumerate() {
@@ -934,10 +934,13 @@ impl Synth {
             let scale = layer.gain * f64::from(event.velocity) * voice.peak() * swell_gain;
             // The independent-note estimate omits the two cross terms
             // for each unison pair. Weight them by the shared duration.
-            let unison_power = if matches!(voice.engine, Engine::Fm { piano: Some(_), .. })
-                && onpu.layers[event.layer as usize].origin.rule == "motif.points"
+            let unison_power = if matches!(
+                voice.engine,
+                Engine::Fm { piano: Some(_), .. } | Engine::Additive { .. }
+            ) && onpu.layers[event.layer as usize].origin.rule
+                == "motif.points"
             {
-                let ends: &mut Vec<u64> = piano_ends
+                let ends: &mut Vec<u64> = unison_ends
                     .entry((event.layer, event.frequency.to_bits()))
                     .or_default();
                 ends.retain(|&end| end > event.at);
@@ -953,9 +956,10 @@ impl Synth {
             } else {
                 1.0
             };
-            // Sustained notes with boosted room send carry extra energy
+            // Sustains and overlapping unisons with boosted room send carry energy
             // beyond the ordinary voice calibration (notably soft keys).
-            let return_power = if onpu.layers[event.layer as usize].origin.rule == "motif.sustain"
+            let return_power = if (onpu.layers[event.layer as usize].origin.rule == "motif.sustain"
+                || unison_power > 1.0)
                 && layer.send > 1.0
             {
                 let room = f64::from(onpu.space.reverb_send_milli.min(1000)) / 1000.0;

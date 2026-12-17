@@ -242,3 +242,44 @@ fn coincident_piano_points_count_shared_energy_only_on_the_same_key() {
     score.layers[0].events[0] = second;
     assert!((repeated - first_power - power(&score)).abs() < 1e-12);
 }
+
+#[test]
+fn overlapping_point_tones_include_additive_unisons_and_excess_room_send() {
+    let mut score = onpu("w04");
+    let mut layer = score
+        .layers
+        .iter()
+        .find(|l| l.voice_id == "keys.soft")
+        .unwrap()
+        .clone();
+    layer.id = 0;
+    layer.origin.rule = "motif.points".into();
+    let mut note = layer.events[0].clone();
+    note.at = layer.window[0] + 100_000;
+    note.dur = 24_000;
+    layer.events = vec![note.clone(), note];
+    layer.send_milli = 900;
+    score.layers = vec![layer];
+    let power = |o: &inku_onpu::Onpu| {
+        let rms = Synth::new(o).unwrap().loudness().estimated_rms;
+        rms * rms
+    };
+    score.space.reverb_send_milli = 420;
+    let wet = power(&score);
+    score.space.reverb_send_milli = 0;
+    assert!(wet > power(&score));
+
+    // Without overlap the same boosted send needs no unison correction.
+    score.layers[0].events[1].at += 48_000;
+    let separate = power(&score);
+    score.space.reverb_send_milli = 420;
+    assert_eq!(power(&score), separate);
+
+    score.layers[0].voice_id = "pad.slow".into();
+    score.layers[0].events[1].at -= 48_000;
+    score.space.reverb_send_milli = 0;
+    let pair = power(&score);
+    score.layers[0].events.pop();
+    // At identical pitch and onset, doubling amplitude quadruples power.
+    assert!((pair - 4.0 * power(&score)).abs() < 1e-12);
+}

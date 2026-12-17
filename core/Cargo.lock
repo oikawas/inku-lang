@@ -860,6 +860,7 @@ name = "inku-onpu-wasm"
 version = "0.1.0"
 dependencies = [
  "inku-onpu",
+ "inku-score",
  "serde_json",
 ]
 

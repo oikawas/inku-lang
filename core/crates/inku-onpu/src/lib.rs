@@ -14,6 +14,7 @@
 pub mod det_float;
 pub mod dsp;
 pub mod loudness;
+pub mod museum;
 pub mod rng;
 pub mod seed;
 pub mod synth;

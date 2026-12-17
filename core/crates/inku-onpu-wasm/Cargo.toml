@@ -13,4 +13,5 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 inku-onpu.workspace = true
+inku-score.workspace = true
 serde_json.workspace = true

@@ -19,6 +19,65 @@ static SYNTHS: Mutex<Vec<Option<Entry>>> = Mutex::new(Vec::new());
 static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 static WAV: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
+// One private instance per exhibition, separate from the audio Worker.
+static SHOW: Mutex<Option<inku_onpu::museum::Exhibition>> = Mutex::new(None);
+
+/// # Safety
+/// Both buffers must be live allocations of the given byte lengths.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_prepare(
+    music: *const u8,
+    n: u32,
+    drawing: *const u8,
+    m: u32,
+) -> u32 {
+    if music.is_null()
+        || drawing.is_null()
+        || n as usize > inku_onpu::MAX_ONPU_JSON_BYTES
+        || m > 16 * 1024 * 1024
+    {
+        return 0;
+    }
+    let Ok(onpu) =
+        serde_json::from_slice::<Onpu>(unsafe { std::slice::from_raw_parts(music, n as usize) })
+    else {
+        return 0;
+    };
+    let Ok(score) = inku_score::read_saved_score_json(unsafe {
+        std::slice::from_raw_parts(drawing, m as usize)
+    }) else {
+        return 0;
+    };
+    if inku_score::canonical_score_digest(&score).ok().as_ref()
+        != Some(&onpu.provenance.score_digest)
+    {
+        return 0;
+    }
+    let Ok(mut show) = SHOW.lock() else { return 0 };
+    *show = inku_onpu::museum::Exhibition::prepare(&onpu);
+    u32::from(show.is_some())
+}
+
+/// # Safety
+/// Output points to 24 writable bytes. Values are six little-endian floats.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_frame(time: u32, output: *mut u8) {
+    if let Ok(show) = SHOW.lock()
+        && let Some(show) = show.as_ref()
+    {
+        let p = show.evaluate(u64::from(time));
+        let values = [
+            p.open,
+            p.yaw,
+            p.pitch,
+            p.zoom_in,
+            p.solo.map_or(-1., |v| v as f32),
+            p.light,
+        ];
+        unsafe { std::ptr::copy_nonoverlapping(values.as_ptr().cast::<u8>(), output, 24) };
+    }
+}
+
 fn set_error(message: impl Into<String>) {
     if let Ok(mut last) = LAST_ERROR.lock() {
         *last = message.into();

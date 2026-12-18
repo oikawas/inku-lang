@@ -16,8 +16,6 @@
 	import { modelShortName, type Provider, type ProviderGroup } from '$lib/models';
 	import CanvasArtworkWorkspace from '$lib/features/canvas/CanvasArtworkWorkspace.svelte';
 	import { captionArtworkFit, type CaptionRect } from '$lib/captionLayout';
-	import Ddl3DHost from '$lib/features/experimental-3d/Ddl3DHost.svelte';
-	import Ddl3DModeSwitch from '$lib/features/experimental-3d/Ddl3DModeSwitch.svelte';
 	import { configuredViewer } from '$lib/features/experimental-3d/input';
 	import ListenButton from '$lib/features/onpu/ListenButton.svelte';
 	import CanvasGenerationInfo from '$lib/features/canvas/CanvasGenerationInfo.svelte';
@@ -64,7 +62,6 @@
 	type Props = {
 		outputTab: OutputTab;
 		libraryFocusRequest?: number;
-		viewMode?: '2d' | '3d';
 		result: PaintResult | null;
 		placements?: Placements;
         rangePreview?: RangePreview | null;
@@ -220,7 +217,6 @@
 
 	let {
 		outputTab = $bindable('canvas'),
-		viewMode = $bindable('2d'),
 		result,
 		placements, rangePreview = null,
 		thingFrame = null,
@@ -636,14 +632,6 @@
 			: null
 	);
 	const canvasBaseWidth = $derived(400 * canvasAspectWidth / canvasMaxRatio);
-	let ddl3dZoom = $state(1);
-	let ddl3dCommand = $state<{ id: number; action: 'zoom' | 'reset'; value?: number }>();
-	const ddl3dActive = $derived(viewMode === '3d' && !!ddl3dViewer && !!result);
-	const ddl3dZoomControls = {
-		get zoom() { return ddl3dZoom; },
-		setZoom(value: number) { ddl3dCommand = { id: (ddl3dCommand?.id ?? 0) + 1, action: 'zoom', value: Math.max(0.25, Math.min(10, value)) }; },
-		fit() { ddl3dCommand = { id: (ddl3dCommand?.id ?? 0) + 1, action: 'reset' }; }
-	};
 	const canvasBaseHeight = $derived(400 * canvasAspectHeight / canvasMaxRatio);
 	const displayInstructionText = $derived((instructionText || '').trim());
 	const captionHighlight = $derived(quoteSpan(displayInstructionText, captionQuote));
@@ -678,7 +666,7 @@
 
 	$effect(() => {
 		const wheelTarget = canvasContentEl;
-		if (!wheelTarget || viewMode === '3d') return;
+		if (!wheelTarget) return;
 		const measure = () => {
 			const { width, height } = wheelTarget.getBoundingClientRect();
 			canvasSize = { width, height };
@@ -687,7 +675,8 @@
 		const observer = new ResizeObserver(measure);
 		observer.observe(wheelTarget);
 		const onWheel = (event: WheelEvent) => {
-			if (outputTab !== 'canvas' || viewMode === '3d' || !result) return;
+			if (outputTab !== 'canvas' || !result) return;
+			if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
 			// A menu over the canvas (the export menu) scrolls itself; the wheel is not a zoom there.
 			if (event.target instanceof Element && event.target.closest('.instruction-caption.vertical, .canvas-caption-writing-mode, [role="menu"]')) return;
 			event.preventDefault();
@@ -702,7 +691,7 @@
 	});
 
 	$effect(() => {
-		if (canvasContentEl && viewMode !== '3d') viewport.updateFitZoom(captionFit.zoom, fittedCaption !== null);
+		if (canvasContentEl) viewport.updateFitZoom(captionFit.zoom, fittedCaption !== null);
 	});
 
 	function closePresentationMode() {
@@ -876,22 +865,11 @@
 		<ListenButton workId={listenWorkId} blockedReason={listenBlockedReason} {developerMode} />
 	{/snippet}
 	{#snippet modeControl()}
-		{#if ddl3dViewer && result}
-			{#if ddl3dActive && listenWorkId && !listenBlockedReason && sound.player}
-				{#key listenWorkId}
-					<Museum player={sound.player} workId={listenWorkId} {result} viewerUrl={ddl3dViewer}
-						ja={isJapanese} title={statusWork?.title ?? result.title ?? ''} description={instructionText ?? ''}
-						onReturn={() => (viewMode = '2d')} />
-				{/key}
-			{/if}
-			<Ddl3DModeSwitch bind:viewMode />
-		{/if}
-	{/snippet}
-	{#snippet threeDimensionalContent()}
-		{#if ddl3dViewer && result}
-			<Ddl3DHost {result} viewerUrl={ddl3dViewer} {isJapanese} onReturn={() => (viewMode = '2d')}
-				initialView={{ pixelWidth: canvasBaseWidth * viewport.actualZoom, pixelHeight: canvasBaseHeight * viewport.actualZoom, panX: viewport.panX, panY: viewport.panY, zoom: viewport.zoom }}
-				command={ddl3dCommand} onViewState={(state) => { ddl3dZoom = state.displayZoom ?? 1; }} />
+		{#if ddl3dViewer && result && listenWorkId && !listenBlockedReason && sound.player}
+			{#key listenWorkId}
+				<Museum player={sound.player} workId={listenWorkId} {result} viewerUrl={ddl3dViewer}
+					ja={isJapanese} title={statusWork?.title ?? result.title ?? ''} description={instructionText ?? ''} />
+			{/key}
 		{/if}
 	{/snippet}
 
@@ -910,8 +888,6 @@
 				{listenControl}
 				leadingCornerControls={modeControl}
 				topRightControls={workActions}
-				artworkContent={ddl3dActive ? threeDimensionalContent : undefined}
-				zoomControls={ddl3dActive ? ddl3dZoomControls : undefined}
 				savedWorkExport={currentHistoryId && !statusHistoryItem?.trashed ? {
 					scope: { kind: 'current', works: [{
 						id: currentHistoryId,
@@ -970,7 +946,7 @@
 				{clipboardBusy}
 				{clipboardMessage}
 				onCopyToClipboard={copyToClipboardFromCanvas}
-				onOpenPresentation={() => { if (ddl3dActive) void canvasAreaEl?.requestFullscreen(); else presentationMode = true; }}
+				onOpenPresentation={() => (presentationMode = true)}
 			/>
 		{:else}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->

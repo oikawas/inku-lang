@@ -1354,6 +1354,9 @@ export interface LangPack {
 	settingsCategoryExtensions: string;
 	/** The left nav's words for tabs whose page title is longer (the author, 2026-12-06). */
 	settingsNavDisplayOperation: string;
+	settingsTabMuseum: string;
+	settingsMuseumHint: string;
+	settingsMuseumIntro: string;
 	settingsNavDrawDefaults: string;
 	settingsNavChatgpt: string;
 	settingsNavUsers: string;

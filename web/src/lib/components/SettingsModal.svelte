@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
+	import { readMuseumIntro, setMuseumIntro } from '$lib/features/experimental-3d/museumIntro';
 	import type { MeterSwitches } from '$lib/verseForm';
 	import { onMount, tick } from 'svelte';
 	import type { Snippet } from 'svelte';
@@ -180,9 +181,10 @@
 	// The page heading carries the same icon as its tab in the navigation
 	// (the settings icon design data, settings-v1 tab_mapping), drawn with its
 	// 22 x 22 heading shape (settings-v2 heading_icons).
-	const settingsPage = $derived.by((): { icon: InkuIconName & InkuHeadingIconName; title: string; hint: string } => {
+	const settingsPage = $derived.by((): { icon?: InkuIconName & InkuHeadingIconName; title: string; hint: string } => {
 		const strings = t();
 		switch (settingsTab) {
+			case 'museum': return { title: strings.settingsTabMuseum, hint: strings.settingsMuseumHint };
 			case 'chatgpt': return { icon: 'set-chatgpt', title: strings.chatgptPlanLabel, hint: strings.chatgptPlanNotice };
 			case 'models': return { icon: 'drawing-model', title: strings.settingsTabModels, hint: strings.settingsModelsHint };
 			case 'users': return { icon: 'set-users', title: strings.settingsTabUsers, hint: strings.settingsUsersHint };
@@ -300,6 +302,7 @@
 			<nav class="settings-category-nav" aria-label={t().settingsTitle}>
 				<section class="settings-category untitled">
 					<button aria-current={settingsTab === 'misc' && appearanceSection === 'display' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'display'} class="has-icon" onclick={() => selectAppearanceSection('display')}><InkuIcon name="set-display" />{t().settingsNavDisplayOperation}</button>
+					<button aria-current={settingsTab === 'museum' ? 'page' : undefined} class:active={settingsTab === 'museum'} onclick={() => onSelectSettingsTab('museum')}>{t().settingsTabMuseum}</button>
 				</section>
 				<section class="settings-category">
 					<div class="settings-category-label">{t().settingsCategoryMaking}</div>
@@ -358,7 +361,7 @@
 
 			<section class="settings-content" aria-labelledby="settings-page-title">
 				<header class="settings-page-heading">
-					<h2 id="settings-page-title"><InkuIcon name={settingsPage.icon} heading />{settingsPage.title}</h2>
+					<h2 id="settings-page-title">{#if settingsPage.icon}<InkuIcon name={settingsPage.icon} heading />{/if}{settingsPage.title}</h2>
 					<p>{settingsPage.hint}</p>
 				</header>
 			<div class:limits-body={settingsTab === 'limits'} class="settings-body">
@@ -508,6 +511,13 @@
 					{exportTemplates} {exportTemplateStatus} {onChooseDownloadFolder} {onClearDownloadFolder}
 					{onAddExportTemplate} {onUpdateExportTemplate} {onRemoveExportTemplate}
 				/>
+			{:else if settingsTab === 'museum'}
+				<div class="popover-group">
+					<label class="setting-toggle">
+						<input type="checkbox" checked={readMuseumIntro()} onchange={e=>setMuseumIntro(e.currentTarget.checked)} />
+						<span>{t().settingsMuseumIntro}</span>
+					</label>
+				</div>
 			{:else if settingsTab === 'image'}
 				<ImageSettings />
 			{:else if settingsTab === 'draw_defaults'}

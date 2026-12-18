@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Open Exhibit directly from Work on Web and use Exit to return to 2D. The intro toggle is in Settings → Exhibit. Exhibitions and videos omit leading description numbers. The legacy 3D view is temporarily unavailable.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

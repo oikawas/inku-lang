@@ -6,12 +6,14 @@
 	import { readSky, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
-	let { player, workId, result, viewerUrl, ja, title, description, onReturn }: {
+	import { readMuseumIntro } from './museumIntro';
+	import { historyListDescription } from '../../historyManagerPresentation';
+	let { player, workId, result, viewerUrl, ja, title, description:rawDescription }: {
 		player: OnpuPlayer; workId:string; result:PaintResult; viewerUrl:string;
-		ja:boolean; title:string; description:string; onReturn:()=>void;
+		ja:boolean; title:string; description:string;
 	}=$props();
 	const tr=(jp:string,en:string)=>ja?jp:en;
-	const key='inku.ddl3d.museum.intro';
+	const description=$derived(historyListDescription(rawDescription));
 	const backgroundKey='inku.ddl3d.museum.background';
 	let background=$state<Sky>('auto');
 	let intro=$state(true), mode=$state<'motion'|'quiet'|'still'>('motion');
@@ -30,14 +32,9 @@
 		return current.subscribe(s=>{status=s.status;});
 	});
 	$effect(()=>{
-		try { intro=localStorage.getItem(key)!=='off'; } catch { /* private storage */ }
 		try { background=readSky(localStorage.getItem(backgroundKey)); } catch { /* session only */ }
 		mode=matchMedia('(prefers-reduced-motion: reduce)').matches?'quiet':'motion';
 	});
-	function toggle(){
-		intro=!intro;
-		try {localStorage.setItem(key,intro?'on':'off');} catch { /* session only */ }
-	}
 	function finish(){
 		if(stage==='closed') return;
 		stage='closed';
@@ -98,6 +95,7 @@
 	}
 	function open(){
 		if(stage!=='closed') return;
+		intro=readMuseumIntro();
 		abort=new AbortController();
 		canvas.addEventListener('webglcontextlost',()=>{
 			ready=false; unavailable=true; cancelAnimationFrame(frame);
@@ -118,8 +116,6 @@
 <svelte:document onvisibilitychange={hidden}/>
 <button type="button" class="museum-launch" disabled={status==='loading'||status==='stopping'}
 	title={tr('展示を始める・音が鳴ります','Enter exhibition with sound')} onclick={open}>{tr('展示','Exhibit')}</button>
-<button type="button" class="pref" aria-pressed={intro} aria-label={tr('導入で題名と記述を表示','Show title and description at entry')}
-	title={tr('導入で題名と記述を表示','Show title and description at entry')} onclick={toggle}>{intro?'☑':'☐'} {tr('導入','Intro')}</button>
 <dialog bind:this={dialog} oncancel={finish} aria-label={tr('展示','Exhibition')}>
 	<div class="room">
 		<div class="art">
@@ -127,7 +123,7 @@
 				<img src={original} alt={title} class:conceal={!still} />
 			{/if}
 			<canvas bind:this={canvas} class:conceal={still}
-				ondblclick={()=>{finish();onReturn();}}></canvas>
+				ondblclick={finish}></canvas>
 			{#snippet titles()}
 				<div class="titles">
 					{#if title}<h2>{title}</h2>{/if}
@@ -195,13 +191,16 @@
 				title,description,sky:background,quiet:mode==='quiet'
 			})}/>
 		{/if}
-		<button onclick={finish}>{tr('展示を終える','Exit')}</button>
+		<button onclick={finish}>{tr('終了','Exit')}</button>
 	</footer>
 </dialog>
 
 <style>
 	button,select{cursor:pointer;color:inherit;background:transparent;border:1px solid #8886;border-radius:1.4em;padding:.5em 1em;font:inherit}
-	.museum-launch,.pref{background:var(--bg);color:var(--fg);font-size:.85rem;padding:.32em .62em}
+	.museum-launch{min-height:34px;background:var(--floating-control-bg);color:var(--floating-control-fg);
+		border:1px solid var(--border2);border-radius:var(--btn-sm-radius);font-size:var(--btn-sm-font-size);
+		font-weight:600;white-space:nowrap;padding:var(--btn-sm-padding);box-shadow:0 1px 6px #0002}
+	.museum-launch:hover{background:var(--floating-control-hover);color:var(--floating-control-fg)}
 	button:disabled{opacity:.55}
 	dialog{margin:auto;border:0;padding:0;background:#111;color:#f3ede2;width:100%;height:100%;max-width:none;max-height:none}
 	dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}

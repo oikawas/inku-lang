@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { historyListDescription } from '../../historyManagerPresentation';
+import { readMuseumIntro, setMuseumIntro } from './museumIntro';
+
+test('Exhibit reads the existing browser preference again at each entry',()=>{
+	const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+	const store=new Map<string,string>();
+	try {
+		Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+			getItem:(key:string)=>store.get(key)??null,setItem:(key:string,value:string)=>store.set(key,value)
+		}});
+		assert.equal(readMuseumIntro(),true);
+		store.set('inku.ddl3d.museum.intro','off');
+		assert.equal(readMuseumIntro(),false);
+		setMuseumIntro(true);
+		assert.equal(store.get('inku.ddl3d.museum.intro'),'on');
+		setMuseumIntro(false);
+		assert.equal(readMuseumIntro(),false);
+	} finally {
+		if(old) Object.defineProperty(globalThis,'localStorage',old);
+		else Reflect.deleteProperty(globalThis,'localStorage');
+	}
+});
+
+test('the same description without its leading number goes to the exhibition and movie',()=>{
+	const src=readFileSync(new URL('./Museum.svelte',import.meta.url),'utf8');
+	assert.ok(src.includes('const description=$derived(historyListDescription(rawDescription))'));
+	assert.ok(src.includes('<p>{description}</p>'));
+	assert.ok(src.includes('title,description,sky:background'));
+	assert.equal(historyListDescription('  #123　川の光 #2'),'川の光 #2');
+	assert.equal(historyListDescription('#3\n花\n雨'),'花\n雨');
+	assert.equal(historyListDescription('#42'),'');
+	assert.equal(historyListDescription('#色 の #7'),'#色 の #7');
+});

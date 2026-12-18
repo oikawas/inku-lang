@@ -3,7 +3,7 @@
 // Listen (music-core S5): a saved work's Onpu, played from the canvas.
 //
 // L-1: one button offers Listen, Pause and Resume.
-// L-2: it stands first on the right corner row, before the 3D switch, with the
+// L-2: it stands first on the right corner row, before Exhibit, with the
 //      fullscreen button still last.
 // L-3: it answers to work_tools, by its own class (T-102's rule).
 // L-4: Listen and WAV export are available in release builds.
@@ -37,12 +37,14 @@ test('L-1: one button offers Listen, Pause and Resume', () => {
 	assert.match(markup, /<InkuIcon name=\{loading \|\| playing \? 'btn-onpu-pause' : 'btn-onpu-play'\} \/>/);
 });
 
-test('L-2: first on the right corner row, before the 3D switch', () => {
+test('L-2: first on the right corner row, before Exhibit', () => {
 	const right = ARTWORK.slice(ARTWORK.indexOf('<div class="canvas-corner-controls canvas-corner-right"'));
 	const listen = right.indexOf('{@render listenControl?.()}');
-	const threeD = right.indexOf('{@render leadingCornerControls?.()}');
+	assert.ok(PANEL.includes('<Museum player={sound.player}'));
+	assert.doesNotMatch(PANEL, /Ddl3DModeSwitch|Ddl3DHost/);
+	const exhibit = right.indexOf('{@render leadingCornerControls?.()}');
 	const fullscreen = right.indexOf('canvas-presentation-btn');
-	assert.ok(listen > 0 && listen < threeD && threeD < fullscreen);
+	assert.ok(listen > 0 && listen < exhibit && exhibit < fullscreen);
 	assert.match(PANEL, /\{listenControl\}/);
 	assert.match(PANEL, /<ListenButton workId=\{listenWorkId\} blockedReason=\{listenBlockedReason\} \{developerMode\} \/>/);
 	// An unsaved candidate over its parent plays nothing.

@@ -37,7 +37,7 @@ const TABS: [string, string, string, RegExp][] = [
 	["onSelectSettingsTab('unread')", 'settingsNavUnreadWords', 'set-unread', /case 'unread': return \{ icon: 'set-unread', title: strings\.settingsTabUnreadWords,/]
 ];
 
-test('all sixteen tabs and the page heading carry the tab\'s icon before the word', () => {
+test('the sixteen original tabs and their headings carry the tab\'s icon before the word', () => {
 	assert.equal(TABS.length, 16);
 	const nav = MODAL.slice(MODAL.indexOf('<nav class="settings-category-nav"'), MODAL.indexOf('</nav>'));
 	for (const [click, word, icon, heading] of TABS) {
@@ -46,8 +46,10 @@ test('all sixteen tabs and the page heading carry the tab\'s icon before the wor
 		assert.match(MODAL, heading, `the heading of ${click} -> ${icon}`);
 	}
 	assert.equal((nav.match(/<InkuIcon /g) ?? []).length, 16);
-	assert.equal((nav.match(/<button /g) ?? []).length, 16);
-	assert.match(MODAL, /<h2 id="settings-page-title"><InkuIcon name=\{settingsPage\.icon\} heading \/>\{settingsPage\.title\}<\/h2>/);
+	assert.equal((nav.match(/<button /g) ?? []).length, 17);
+	assert.ok(nav.includes("onSelectSettingsTab('museum')}>{t().settingsTabMuseum}</button>"));
+	assert.ok(MODAL.includes("case 'museum': return { title: strings.settingsTabMuseum, hint: strings.settingsMuseumHint }"));
+	assert.match(MODAL, /<h2 id="settings-page-title">\{#if settingsPage\.icon\}<InkuIcon name=\{settingsPage\.icon\} heading \/>\{\/if\}\{settingsPage\.title\}<\/h2>/);
 	// Tabs line up as the lineage tab's buttons do; the 16px icon is inside the 14px word's 1.4 line.
 	assert.match(CSS, /\.settings-category button\.has-icon \{ display: inline-flex; align-items: center; gap: 5px; \}/);
 	assert.match(CSS, /\.settings-category button \{[^}]*min-height: 38px;[^}]*font-size: var\(--ui-font-size-14\); line-height: 1\.4;/);
@@ -75,7 +77,7 @@ test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and 
 	assert.equal((ICON.match(/<svg /g) ?? []).length, 1);
 	// A heading takes any name of the heading table; the settings page still takes only a name in both tables.
 	assert.match(ICON, /\| \{ name: InkuHeadingIconName; dim\?: boolean; heading: true \}/);
-	assert.match(MODAL, /\{ icon: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
+	assert.match(MODAL, /\{ icon\?: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
 });
 
 test('five tabs take a shorter nav word, and their page title keeps its own key', () => {

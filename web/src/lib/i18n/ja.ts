@@ -1569,7 +1569,7 @@ export const ja: LangPack = {
 	settingsCategoryExtensions: '拡張と詳細',
 	settingsNavDisplayOperation: '表示と操作',
 	settingsTabMuseum: '展示',
-	settingsMuseumHint: '導入をオフにすると、「展示」を押してすぐに演奏が始まります。この設定はブラウザに保存されます。',
+	settingsMuseumHint: '「展示」を押すと演奏が始まります。冒頭で題名と記述を重ねるかどうかを、このブラウザに記憶します。',
 	settingsMuseumIntro: '導入で題名と記述を表示する',
 	settingsNavDrawDefaults: '描画デフォルト',
 	settingsNavChatgpt: 'ChatGPT',

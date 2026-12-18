@@ -1571,7 +1571,7 @@ export const en: LangPack = {
 	settingsCategoryExtensions: 'Extensions and details',
 	settingsNavDisplayOperation: 'Display',
 	settingsTabMuseum: 'Exhibit',
-	settingsMuseumHint: 'Turn off the intro to start the music as soon as you open Exhibit. This browser remembers your choice.',
+	settingsMuseumHint: 'Music starts when you open Exhibit. This browser remembers whether to overlay the title and description at the start.',
 	settingsMuseumIntro: 'Show title and description in the intro',
 	settingsNavDrawDefaults: 'Drawing defaults',
 	settingsNavChatgpt: 'ChatGPT',

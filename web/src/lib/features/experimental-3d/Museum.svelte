@@ -188,7 +188,7 @@
 	p{max-width:36em;font-size:clamp(1rem,2.55cqmin,1.6rem);line-height:1.95;letter-spacing:.06em}
 	h2+p::before{content:"";display:block;width:5rem;height:1px;margin:clamp(.85rem,3cqh,2rem) auto;
 		background:linear-gradient(90deg,transparent,#ffe6b6,transparent)}
-	.caption{animation:words 15s linear forwards}
+	.caption{animation:words 7.5s linear forwards}
 	@keyframes words{0%,86.6667%{opacity:1}100%{opacity:0}}
 	footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6em;padding:.75rem .5rem max(1rem,env(safe-area-inset-bottom));font-size:.9rem}
 	.primary,button:hover{background:#ede6d7;color:#191919}

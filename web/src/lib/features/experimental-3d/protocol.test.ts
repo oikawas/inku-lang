@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { recall, remember, validViewState, type ViewState } from './protocol';
+import { recall, remember, samePerformanceEngine, validViewState, type ViewState } from './protocol';
+
+test('exhibition compares the two live performances, allowing an older saved original',()=>{
+	assert.equal(samePerformanceEngine('110','110'),true);
+	assert.equal(samePerformanceEngine('110',110),true);
+	assert.equal(samePerformanceEngine(undefined,undefined),false);
+	assert.equal(samePerformanceEngine('',''),false);
+	assert.equal(samePerformanceEngine(110,'110'),true);
+	assert.equal(samePerformanceEngine(110,110),true);
+	assert.equal(samePerformanceEngine(110,'108'),false);
+	assert.equal(samePerformanceEngine(110,undefined),false);
+	assert.equal(samePerformanceEngine(110,['110']),false);
+});
 
 test('the bridge accepts both presentations and older states without a mode', () => {
 	const state: ViewState = {

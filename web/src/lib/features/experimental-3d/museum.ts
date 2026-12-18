@@ -4,10 +4,11 @@ import type { PaintResult } from '../run/current-work';
 import { snapshot } from './input';
 import { relief, type Solid } from './relief';
 import installation from './installation.json';
+import { samePerformanceEngine } from './protocol';
 
 type Scene = {
 	background:string; presenceSvg?:string;
-	canvas: [number, number]; engineVersion: number;
+	canvas: [number, number]; engineVersion: number|string;
 	meshes: (Solid & {
 		sourceIndex:number; relatedSourceIndex?:number; role:string;
 		appearance?:{svg:string; bounds:number[]};
@@ -127,7 +128,7 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 		geometry(snapshot(work), viewer, signal), image(work.svg),
 		choreography(music, JSON.stringify(work.score), signal)
 	]);
-	if (String(scene.engineVersion) !== String(version) || String(work.render_engine_version) !== String(scene.engineVersion))
+	if (!samePerformanceEngine(scene.engineVersion,version))
 		throw Error('different render version');
 	const sheets = await surface(scene, signal);
 	signal.throwIfAborted();

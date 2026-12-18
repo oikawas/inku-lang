@@ -1,5 +1,16 @@
 // Intentionally owned by the bridge. Do not import the independent experiment.
 export const PROTOCOL = 'inku.ddl3d.v1';
+
+// The saved SVG may have been painted by an older renderer. Both the
+// exhibition geometry and the music are performed again from the Score.
+export function samePerformanceEngine(sceneVersion:unknown, musicVersion:unknown):boolean {
+	const version = (value:unknown) => {
+		if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value);
+		return typeof value === 'string' && /^[1-9]\d*$/.test(value) ? value : null;
+	};
+	const scene = version(sceneVersion);
+	return scene !== null && scene === version(musicVersion);
+}
 export type InitialView = { pixelWidth: number; pixelHeight: number; panX: number; panY: number; zoom: number };
 export type ViewerCommand = { id: number; action: 'zoom' | 'reset'; value?: number };
 export type ViewMode = 'glass' | 'solids';

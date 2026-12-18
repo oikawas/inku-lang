@@ -5,6 +5,7 @@
 	import { prepareMuseum, svgURL } from './museum';
 	import { readSky, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
+	import MoviePanel from './MoviePanel.svelte';
 	let { player, workId, result, viewerUrl, ja, title, description, onReturn }: {
 		player: OnpuPlayer; workId:string; result:PaintResult; viewerUrl:string;
 		ja:boolean; title:string; description:string; onReturn:()=>void;
@@ -187,6 +188,12 @@
 					</select>
 				</label>
 			{/if}
+		{/if}
+		{#if stage==='show' && ready && !still && (status==='playing'||status==='paused') && player.snapshot.workId===workId}
+			<MoviePanel {ja} pause={()=>player.pause()} source={()=>({
+				work:result,viewer:viewerUrl,music:player.scoreText,cycle:player.snapshot.cycleLength,
+				title,description,sky:background,quiet:mode==='quiet'
+			})}/>
 		{/if}
 		<button onclick={finish}>{tr('展示を終える','Exit')}</button>
 	</footer>

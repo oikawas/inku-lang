@@ -47,8 +47,9 @@ function webComponents(value: unknown): NoticeComponent[] {
 			|| typeof item.file !== 'string' || !/^[a-zA-Z0-9_-]+\.txt$/.test(item.file)) {
 			throw new Error('Invalid Web notice');
 		}
-		// The reviewed Web manifest currently contains MIT packages only.
-		return { id: `web:${name}`, group: 'web', name, version: item.version, license: 'MIT',
+		const license = item.license ?? 'MIT';
+		if (license !== 'MIT' && license !== 'MPL-2.0') throw Error('unknown Web license');
+		return { id: `web:${name}`, group: 'web', name, version: item.version, license,
 			source: `https://www.npmjs.com/package/${name}/v/${item.version}`, textUrl: `/licenses/${item.file}` };
 	});
 }

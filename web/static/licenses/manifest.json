@@ -1,5 +1,10 @@
 {
   "packages": {
+    "mediabunny": {
+      "version": "1.66.8",
+      "license": "MPL-2.0",
+      "file": "mediabunny-MPL-2_0.txt"
+    },
     "@sveltejs/kit": {
       "version": "2.70.3",
       "file": "sveltekit-MIT.txt"

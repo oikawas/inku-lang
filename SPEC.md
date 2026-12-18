@@ -5321,7 +5321,11 @@ On the Web, the saved-work export menu saves one steady Onpu cycle as 48 kHz, 24
 
 **The picture stays a still image. Onpu (音譜) is a performance in sound, separate from the picture** (the author's ruling of 2026-12-11). Design principle 5, "the output is a still image", is unchanged. Onpu does not move the work's picture and adds nothing to it.
 
-Listen keeps the picture still. Only while Exhibit is open in Web 3D does the temporary relief view move with the music. No video is saved or exported.
+Listen keeps the picture still. Web 3D Exhibit moves the relief in time with the music. Open Save video during moving or paused relief playback to pause the exhibition. Only Export creates an MP4 in the browser, starting at the beginning of the performance. It keeps the selected backdrop and reduced motion setting, omits the controls and leaves the saved work unchanged.
+
+Choose landscape, portrait or square. Standard defaults to landscape 1920 × 1080 at 30 fps with H.264 targeting 12 Mbps. High uses 3840 × 2160 at 60 fps targeting 60 Mbps. Portrait swaps the dimensions and square uses the short edge. AAC-LC stereo at 48 kHz targets 256 kbps or 320 kbps respectively. Turning off music preserves the animation. Available settings depend on device encoding support. Browsers without a direct file picker use downloads for estimates of up to 400 MB.
+
+The default includes one cycle, music, title and description, with no logo. Clips can use the first 30 or 60 seconds, capped at one cycle. The picture fades in from black. Text fades over one second after 6.5 seconds. Video and audio fade out at the end. Loop mode uses one cycle with no fades, text initially off and reverberation carried over from the preceding cycle. Independently of the text, place the share card’s monochrome or color inku logo in any one corner.
 
 - Onpu is the score of sound (the JSON `inku.onpu.v1`) that the shared core makes from a saved work's Score, its drawn geometry and its DDL. With the same version of the core, the same work gives the same Onpu at any time and on any device. When the render engine or the Onpu version rises, the same work's sound may change.
 - Onpu is not saved with the work (the database and work packs are unchanged). It is made from the saved work each time the work is listened to.

@@ -221,13 +221,15 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		return {
-			draw(frame:number,quiet:boolean,background:Sky,time:number) {
+			draw(frame:number,quiet:boolean,background:Sky,time:number,output?:readonly [number,number]) {
 				const data=pose(frame);
 				const [open,yaw,pitch,,solo,power]=data;
 				const density=Math.min(devicePixelRatio,2,2560/Math.max(1,canvas.clientWidth,canvas.clientHeight));
-				const width=Math.round(canvas.clientWidth*density),height=Math.round(canvas.clientHeight*density);
+				const [width,height]=output??[Math.round(canvas.clientWidth*density),Math.round(canvas.clientHeight*density)];
 				if(!width || !height) return;
 				if(canvas.width!==width || canvas.height!==height){canvas.width=width; canvas.height=height;}
+				if(output && (gl.isContextLost() || gl.drawingBufferWidth!==width || gl.drawingBufferHeight!==height))
+					throw Error('video surface unavailable');
 				gl.viewport(0,0,width,height);
 				gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 				sky?.draw(background,time,width,height);

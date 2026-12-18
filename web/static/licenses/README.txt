@@ -21,6 +21,11 @@ SvelteKit/adapter-node output built with the versions in manifest.json:
   crelt: crelt-MIT.txt
   style-mod: style-mod-MIT.txt
   w3c-keyname: w3c-keyname-MIT.txt
+  Mediabunny: mediabunny-MPL-2_0.txt
+
+Mediabunny, Copyright (c) 2026-present, Vanilagy and contributors.
+The unmodified source is available under MPL-2.0 at
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
 
 The CodeMirror editor and its dependencies above carry the full LICENSE from
 each exact installed npm package. Versions are fixed by package-lock.json and

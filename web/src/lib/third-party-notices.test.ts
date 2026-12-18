@@ -31,6 +31,9 @@ test('the reviewed Web manifest and bundled UniDic full text are reachable throu
 	assert.match(reader.state.text, /The UniDic Consortium/);
 	await reader.select('web:@codemirror/view');
 	assert.equal(reader.state.text, read('../../static/licenses/codemirror-view-MIT.txt'));
+	await reader.select('web:mediabunny');
+	assert.equal(reader.state.components.find(c=>c.id==='web:mediabunny')?.license,'MPL-2.0');
+	assert.match(reader.state.text,/Mozilla Public License Version 2.0/);
 	reader.dispose();
 });
 

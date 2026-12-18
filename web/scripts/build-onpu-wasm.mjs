@@ -44,6 +44,7 @@ const WORKER_SOURCE = join(WEB, 'scripts/onpu-worker.js');
 const TARGET = 'wasm32-unknown-unknown';
 const TARGET_DIR = join(PRODUCT, 'core/target/onpu-web');
 const SOURCES = [
+	'core/crates/inku-score',
 	'core/crates/inku-onpu',
 	'core/crates/inku-onpu-wasm',
 	'core/rust-toolchain.toml',

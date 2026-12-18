@@ -92,6 +92,7 @@ export interface BufferSourceLike extends AudioNodeLike {
 	stop(when?: number): void;
 }
 export interface AudioContextLike {
+	getOutputTimestamp?(): { contextTime?: number };
 	readonly sampleRate: number;
 	readonly currentTime: number;
 	/** `interrupted` is Safari's, when the system takes the audio away. */
@@ -150,6 +151,16 @@ export class OnpuPlayer {
 	private request: AbortController | null = null;
 	private resampler: StreamResampler | null = null;
 	private scheduled: Scheduled[] = [];
+	private history: Scheduled[] = [];
+	private music = '';
+	private beforeStart?: (music: string) => Promise<void>;
+
+	get scoreText() { return this.music; }
+
+	endExhibition() {
+		if (this.state.status === 'paused') this.cut('stopped');
+		else this.stop();
+	}
 	/** Context time of the current run's first frame, and output frames laid since. */
 	private runBase = 0;
 	private runFrames = 0;
@@ -177,8 +188,9 @@ export class OnpuPlayer {
 	}
 
 	/** Call inside the press: the context is made and resumed synchronously. */
-	play(workId: string): void {
+	play(workId: string, beforeStart?: (music: string) => Promise<void>): void {
 		if (this.context || this.state.status === 'error') this.cut(null);
+		this.beforeStart = beforeStart;
 		const gen = ++this.generation;
 		let context: AudioContextLike;
 		try {
@@ -317,13 +329,15 @@ export class OnpuPlayer {
 	}
 
 	/** Where in the loop the output is now, including when paused. */
-	position(): number | null {
+	position(audible = false): number | null {
 		const context = this.context;
 		const length = this.state.cycleLength;
 		if (!context || length <= 0 || (this.state.status !== 'playing' && this.state.status !== 'paused' && this.state.status !== 'stopping')) return null;
 		if (this.pausedSeek !== null) return this.pausedSeek / length;
-		const now = context.currentTime;
+		const time = audible && this.state.status === 'playing' ? context.getOutputTimestamp?.().contextTime : undefined;
+		const now = time && time > 0 ? Math.min(time, context.currentTime) : context.currentTime;
 		let current: Scheduled | null = null;
+		if (audible) for (const entry of this.history) if (entry.start <= now) current = entry;
 		for (const entry of this.scheduled) if (entry.start <= now && (!current || entry.start > current.start)) current = entry;
 		const frames = current
 			? current.cyclePosition + (Math.min(now, current.end) - current.start) * SYNTH_RATE
@@ -368,6 +382,14 @@ export class OnpuPlayer {
 			return;
 		}
 		this.set({ ...this.state, cycleLength });
+		this.music = text;
+		const prepare = this.beforeStart;
+		this.beforeStart = undefined;
+		if (prepare) {
+			try { await prepare(text); }
+			catch { this.fail(gen, 'failed'); return; }
+			if (gen !== this.generation) return;
+		}
 		const worker = this.deps.createWorker();
 		this.worker = worker;
 		worker.onmessage = (event) => this.onReply(event.data);
@@ -425,6 +447,8 @@ export class OnpuPlayer {
 			source.connect(output);
 			const entry: Scheduled = { source, start, end: start + left.length / rate, cyclePosition: chunk.cyclePosition };
 			source.onended = () => {
+				this.history.push(entry);
+				if (this.history.length > 4) this.history.shift();
 				this.lastPosition = entry.cyclePosition + (entry.end - entry.start) * SYNTH_RATE;
 				this.scheduled = this.scheduled.filter((other) => other !== entry);
 				source.disconnect();
@@ -483,10 +507,13 @@ export class OnpuPlayer {
 			entry.source.disconnect();
 		}
 		this.scheduled = [];
+		this.history = [];
 	}
 
 	/** Stop at once: no fade, nothing late is heard. */
 	private cut(notice: OnpuNotice): void {
+		this.music = '';
+		this.beforeStart = undefined;
 		this.generation += 1;
 		if (this.stopTimer !== null) this.deps.clearTimer(this.stopTimer);
 		this.stopTimer = null;

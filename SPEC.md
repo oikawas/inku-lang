@@ -4440,6 +4440,10 @@ When generating new phrase numbers, round the binary value to the nearest millio
 
 ### Optional 3D viewing experiment
 
+On Web, switch a saved work with Listen available to 3D and choose Exhibit. Intro is on by default. Read the title and description beside the original at your own pace, then start the music. Turning Intro off is remembered in this browser and starts playback directly on entry. If the same work is already playing, the exhibition joins it at its current position.
+
+The exhibition gives the saved SVG shallow relief in paint order. The shared core uses playback position and melody to determine the viewpoint, which marks rise and how strongly they catch the light. Reduced motion fixes the view and softens the light. It is the default when requested by the device. Still with sound keeps playing. Compare original pauses playback and allows rereading the text when Intro is enabled. If render versions differ or relief is unavailable, listen with the original. The work and music remain unchanged.
+
 The front view fits the paper within both the width and height of the host's display box. In the embedded viewer, double-click or double-tap the 3D view to return to 2D in either mode. In the controls, a touch starting on a button does not activate it if the finger moves more than 8 px or the panel moves.
 
 The 3D presentation offers Glass and Solids, opening in Solids by default. Web stores the last presentation in the browser and uses it for other works and after reopening the page. The spheres, tubes and individual-object depth described below apply to Solids.
@@ -5310,6 +5314,8 @@ When updating the specification:
 On the Web, the saved-work export menu saves one steady Onpu cycle as 48 kHz, 24-bit stereo PCM WAV. Its `smpl` chunk marks a forward loop from the first through the last frame. A Worker makes the sound with the shared core. `inku-cli onpu --work <id> --out onpu.json` saves the Server's Onpu JSON bytes. On HTTP 429 the CLI reports `Retry-After` and exits.
 
 **The picture stays a still image. Onpu (音譜) is a performance in sound, separate from the picture** (the author's ruling of 2026-12-11). Design principle 5, "the output is a still image", is unchanged. Onpu does not move the work's picture and adds nothing to it.
+
+Listen keeps the picture still. Only while Exhibit is open in Web 3D does the temporary relief view move with the music. No video is saved or exported.
 
 - Onpu is the score of sound (the JSON `inku.onpu.v1`) that the shared core makes from a saved work's Score, its drawn geometry and its DDL. With the same version of the core, the same work gives the same Onpu at any time and on any device. When the render engine or the Onpu version rises, the same work's sound may change.
 - Onpu is not saved with the work (the database and work packs are unchanged). It is made from the saved work each time the work is listened to.

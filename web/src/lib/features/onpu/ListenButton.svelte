@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Listen, pause and resume on the canvas's right corner row.
 	// The player lives as long as this button does.
-	import { onDestroy } from 'svelte';
+	import { onDestroy, getContext, onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n/index.svelte';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
@@ -32,6 +32,11 @@
 		clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)
 	});
 
+	const sound = getContext<{ player?: OnpuPlayer }>('canvas-sound');
+	onMount(() => {
+		if (sound) sound.player = player;
+		return () => { if (sound?.player === player) sound.player = undefined; };
+	});
 	let snapshot = $state<OnpuSnapshot>(player.snapshot);
 	let loopFraction = $state<number | null>(null);
 	const unsubscribe = player.subscribe((next) => (snapshot = next));

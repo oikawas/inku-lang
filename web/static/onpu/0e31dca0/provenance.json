@@ -1,7 +1,8 @@
 {
-  "source_sha256": "1a3810c57e19852e4485e55e893f34a7c2a4a0b3c861352640b4705bc7505766",
-  "source_files": 56,
+  "source_sha256": "0e31dca0234e0bf96a67de09dc7d96ae2912fcb41b6cdbf6edd5a328f89f525b",
+  "source_files": 87,
   "source_paths": [
+    "core/crates/inku-score",
     "core/crates/inku-onpu",
     "core/crates/inku-onpu-wasm",
     "core/rust-toolchain.toml",
@@ -9,8 +10,15 @@
     "web/scripts/onpu-worker.js"
   ],
   "lock_packages": [
+    "block-buffer@0.12.1",
+    "cfg-if@1.0.4",
+    "const-oid@0.10.2",
+    "crypto-common@0.2.2",
+    "digest@0.11.3",
+    "hybrid-array@0.4.14",
     "inku-onpu-wasm@0.1.0",
     "inku-onpu@0.1.0",
+    "inku-score@0.1.0",
     "itoa@1.0.18",
     "libm@0.2.16",
     "memchr@2.8.3",
@@ -20,7 +28,9 @@
     "serde_core@1.0.229",
     "serde_derive@1.0.229",
     "serde_json@1.0.151",
+    "sha2@0.11.0",
     "syn@3.0.3",
+    "typenum@1.20.1",
     "unicode-ident@1.0.24",
     "zmij@1.0.23"
   ],
@@ -29,11 +39,11 @@
   "engine_version": 11,
   "voices_asset_sha256": "905595e3ff87cf4cd94533a96ac209847ef05746fe158eb10a04e3ea34d17c94",
   "sample_rate": 48000,
-  "wasm_bytes": 582249,
-  "wasm_bytes_before_name_removal": 655588,
+  "wasm_bytes": 1317282,
+  "wasm_bytes_before_name_removal": 1567868,
   "files": {
-    "inku_onpu.wasm": "1532e12ea955d9e7ea1e2a6de3e1d7b85f8c169f2782f1928059c86c159c4b46",
+    "inku_onpu.wasm": "bd08c07deebe7f733d1e1a4e169c5df3933180d21624a085870f067d0ea442c9",
     "onpu-worker.js": "a864bb986d71fd67bbcd3e63458e4f0ac5f6ae3f0f7fc35201861039ca73e322",
-    "THIRD_PARTY_NOTICES.txt": "0ccfb949c711188bb14823d4a316d943181236c14eb745303cae0b6ab247d245"
+    "THIRD_PARTY_NOTICES.txt": "50870c5fa7ebda54c0fa3ffda796ec3bf16509baad1f78a4646a27d895355687"
   }
 }

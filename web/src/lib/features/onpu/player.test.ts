@@ -241,6 +241,34 @@ const ok = (text: string): OnpuResponse => ({ ok: true, status: 200, text: () =>
 const status = (code: number): OnpuResponse => ({ ok: false, status: code, text: () => Promise.resolve('{}') });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+test('cancelling during exhibition preparation never schedules late audio', async () => {
+	const h = harness();
+	let release!: () => void;
+	const gate = new Promise<void>(resolve => { release = resolve; });
+	h.player.play('art', () => gate);
+	h.respond('art', ok(onpuJson()));
+	await settle();
+	assert.equal(h.player.scoreText, onpuJson());
+	assert.equal(h.workers.length, 0);
+	h.player.endExhibition();
+	release();
+	await settle();
+	assert.equal(h.workers.length, 0);
+	assert.equal(h.player.scoreText, '');
+	assert.equal(h.contexts[0].closed, true);
+});
+
+test('ending from the original comparison closes the paused player', async () => {
+	const h = harness();
+	const { worker, context } = await started(h, 'art');
+	worker.reply(worker.chunk(worker.gen, 1));
+	h.player.pause();
+	h.player.endExhibition();
+	assert.equal(context.closed, true);
+	assert.equal(worker.terminated, true);
+	assert.equal(h.player.snapshot.status, 'idle');
+});
+
 /** Play `workId` until the Worker has been started. */
 async function started(h: Harness, workId: string): Promise<{ context: FakeContext; worker: FakeWorker }> {
 	h.player.play(workId);

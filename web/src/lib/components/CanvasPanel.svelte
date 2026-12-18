@@ -1,6 +1,10 @@
 <script lang="ts">
     import type {Placements} from '$lib/features/ddl-editor/placements.svelte';
-	import { tick } from 'svelte';
+	import { tick, setContext } from 'svelte';
+	import type { OnpuPlayer } from '$lib/features/onpu/player';
+	import Museum from '$lib/features/experimental-3d/Museum.svelte';
+	const sound = $state<{ player?: OnpuPlayer }>({});
+	setContext('canvas-sound', sound);
 	import { t } from '$lib/i18n/index.svelte';
 	import WorkThesisLine from '$lib/features/composition-record/WorkThesisLine.svelte';
 	import StatusLineIcon from '$lib/components/StatusLineIcon.svelte';
@@ -873,6 +877,13 @@
 	{/snippet}
 	{#snippet modeControl()}
 		{#if ddl3dViewer && result}
+			{#if ddl3dActive && listenWorkId && !listenBlockedReason && sound.player}
+				{#key listenWorkId}
+					<Museum player={sound.player} workId={listenWorkId} {result} viewerUrl={ddl3dViewer}
+						ja={isJapanese} title={statusWork?.title ?? result.title ?? ''} description={instructionText ?? ''}
+						onReturn={() => (viewMode = '2d')} />
+				{/key}
+			{/if}
 			<Ddl3DModeSwitch bind:viewMode />
 		{/if}
 	{/snippet}

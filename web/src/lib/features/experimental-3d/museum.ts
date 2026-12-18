@@ -2,31 +2,48 @@ import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
 import type { PaintResult } from '../run/current-work';
 import { snapshot } from './input';
-import { relief } from './relief';
+import { relief, type Solid } from './relief';
+import installation from './installation.json';
 
 type Scene = {
 	background:string; presenceSvg?:string;
-	canvas: [number, number]; version: string;
-	marks: { source: number; svg: string; bounds: number[] }[];
+	canvas: [number, number]; engineVersion: number;
+	meshes: (Solid & {
+		sourceIndex:number; relatedSourceIndex?:number; role:string;
+		appearance?:{svg:string; bounds:number[]};
+	})[];
+	inputDigest:string; diagnostics:string[]; recoveries:unknown[];
 };
 
-function geometry(input: string, viewer: string, signal: AbortSignal): Promise<Scene> {
-	return new Promise((resolve, reject) => {
-		const worker = new Worker(new URL('./museum.worker.ts', import.meta.url), { type: 'module' });
+// Use the registered viewer's own mesh worker and its matching adapter.
+async function geometry(input: string, viewer: string, signal: AbortSignal): Promise<Scene> {
+	const root = new URL(installation.viewerUrl,location.origin);
+	const adapter = new URL('wasm/score_adapter.js',new URL(viewer,location.origin));
+	if(adapter.origin!==location.origin || !adapter.pathname.startsWith('/experimental/ddl-3d/')) throw Error('viewer');
+	const scene = await new Promise<Scene>((resolve, reject) => {
+		const worker = new Worker(new URL(installation.prepareWorker,root).href, { type: 'module' });
 		const timer = setTimeout(cancel, 15000);
 		function cancel() { finish(null); }
 		function finish(scene: Scene | null) {
 			worker.terminate();
 			clearTimeout(timer);
 			signal.removeEventListener('abort', cancel);
-			if (scene?.marks.length) resolve(scene);
+			if (scene?.meshes.length) resolve(scene);
 			else reject(Error('geometry unavailable'));
 		}
 		signal.addEventListener('abort', cancel, { once: true });
 		worker.onerror = cancel;
-		worker.onmessage = e => finish(e.data);
-		worker.postMessage({ input, viewer });
+		worker.onmessage = e => finish(e.data.ok ? e.data.packet : null);
+		worker.postMessage({ inputJson:input, wasmUrl:adapter.href });
 	});
+	if(scene.meshes.length>1024 || scene.recoveries.length ||
+		scene.diagnostics.some(d=>/missing|process_approximated|invalid_color/.test(d))) throw Error('incomplete geometry');
+	if(crypto.subtle){
+		const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input));
+		if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==scene.inputDigest)
+			throw Error('snapshot mismatch');
+	}
+	return scene;
 }
 
 export function svgURL(svg: string) {
@@ -44,9 +61,12 @@ async function image(svg: string) {
 // a previously obscured stroke. Bound texture memory even on dense scores.
 async function surface(scene: Scene, signal: AbortSignal) {
 	const [w,h] = scene.canvas;
-	const layers = scene.presenceSvg
-		? [{source:-1, svg:scene.presenceSvg, bounds:[0,0,w,h]}, ...scene.marks]
-		: scene.marks;
+	const layers = scene.meshes.map(mesh=>{
+		if(!mesh.appearance) throw Error('missing paint');
+		return {source:mesh.role==='pair-fill'?mesh.relatedSourceIndex??mesh.sourceIndex:mesh.sourceIndex,
+			...mesh.appearance,mesh:mesh as Solid|null};
+	});
+	if(scene.presenceSvg) layers.unshift({source:-1,svg:scene.presenceSvg,bounds:[0,0,w,h],mesh:null});
 	const area = layers.reduce((sum,m)=>sum+m.bounds[2]*m.bounds[3],0);
 	const scale = Math.min(2048/Math.max(w,h), Math.sqrt(12_000_000/area));
 	const sheets = [];
@@ -59,7 +79,7 @@ async function surface(scene: Scene, signal: AbortSignal) {
 		tile.width = Math.min(2048, Math.max(2, Math.ceil(bw*scale)));
 		tile.height = Math.min(2048, Math.max(2, Math.ceil(bh*scale)));
 		tile.getContext('2d')!.drawImage(await image(mark.svg),0,0,tile.width,tile.height);
-		sheets.push({tile, source:mark.source, x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
+		sheets.push({tile, mesh:mark.mesh, source:mark.source, x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
 	}
 	if (!sheets.length) throw Error('empty relief');
 	return sheets;
@@ -107,7 +127,7 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 		geometry(snapshot(work), viewer, signal), image(work.svg),
 		choreography(music, JSON.stringify(work.score), signal)
 	]);
-	if (scene.version !== String(version) || String(work.render_engine_version) !== scene.version)
+	if (String(scene.engineVersion) !== String(version) || String(work.render_engine_version) !== String(scene.engineVersion))
 		throw Error('different render version');
 	const sheets = await surface(scene, signal);
 	signal.throwIfAborted();

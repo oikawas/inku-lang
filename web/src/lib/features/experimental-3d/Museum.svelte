@@ -110,28 +110,30 @@
 <button type="button" class="pref" aria-pressed={intro} aria-label={tr('導入で題名と記述を表示','Show title and description at entry')}
 	title={tr('導入で題名と記述を表示','Show title and description at entry')} onclick={toggle}>{intro?'☑':'☐'} {tr('導入','Intro')}</button>
 <dialog bind:this={dialog} oncancel={finish} aria-label={tr('展示','Exhibition')}>
-	<div class="room" class:withText={stage==='intro'||reading}>
+	<div class="room">
 		<div class="art">
 			{#if original}
 				<img src={original} alt={title} class:conceal={!still} />
 			{/if}
 			<canvas bind:this={canvas} class:conceal={still}
 				ondblclick={()=>{finish();onReturn();}}></canvas>
+			{#snippet titles()}
+				<div class="titles">
+					{#if title}<h2>{title}</h2>{/if}
+					{#if description}<p>{description}</p>{/if}
+				</div>
+			{/snippet}
+			{#if stage==='intro'||reading}
+				<article>{@render titles()}</article>
+			{/if}
 			{#if stage==='show' && caption && status!=='error' && status!=='idle'}
 				<article class="caption" class:conceal={compare}
 					style:animation-play-state={status==='playing' && !preparing && !compare?'running':'paused'}
-					onanimationend={()=>{caption=false;}}>
-					{#if title}<h2>{title}</h2>{/if}
-					{#if description}<p>{description}</p>{/if}
+					onanimationend={(event)=>{if(event.target===event.currentTarget)caption=false;}}>
+					{@render titles()}
 				</article>
 			{/if}
 		</div>
-		{#if stage==='intro'||reading}
-			<article>
-				{#if title}<h2>{title}</h2>{/if}
-				{#if description}<p>{description}</p>{/if}
-			</article>
-		{/if}
 	</div>
 	<footer>
 		{#if stage==='intro'}
@@ -171,22 +173,25 @@
 	dialog{margin:auto;border:0;padding:0;background:#111;color:#f3ede2;width:100%;height:100%;max-width:none;max-height:none}
 	dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 	.room,.art{display:grid;min-height:0;min-width:0}
-	.withText{padding:clamp(12px,3vmin,48px);gap:4vw;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 	.art{position:relative;container-type:size;place-items:center;overflow:hidden}
 	img,canvas{position:absolute;inset:0;width:100%;height:100%}
 	img{object-fit:contain}
 	.conceal{visibility:hidden}
-	article{align-self:center;max-height:100%;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;line-height:2;font:1.08rem/2.1 "Hiragino Mincho ProN",serif;padding:0 5%}
-	h2{font-size:clamp(1.4rem,3vw,3rem);line-height:1.45;font-weight:400;letter-spacing:.08em}
-	.caption{position:absolute;inset:auto 0 0;max-height:48%;box-sizing:border-box;
-		background:linear-gradient(transparent,#101014b8 23%,#101014df);color:#fffaf0;
-		padding:clamp(2rem,7cqh,5rem) 5vw 3cqh;text-shadow:0 1px 5px #000;
-		animation:words 15s linear forwards}
-	.caption h2,.caption p{margin:0;max-width:48em}
-	.caption p{font-size:clamp(.95rem,1.5vw,1.25rem);line-height:1.65;margin-top:.45em}
+	article{position:absolute;inset:0;display:flex;overflow:auto;box-sizing:border-box;
+		background:radial-gradient(ellipse at center,#090911c9 0%,#0b0c14a8 42%,#09091154 85%),
+			linear-gradient(#0708104d,transparent 24%,transparent 76%,#0708104d);
+		color:#fff9ec;text-align:center;text-shadow:0 2px 14px #040409,0 1px 3px #000;
+		font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+	.titles{margin:auto;width:min(86%,60rem);padding:6cqh 0;white-space:pre-wrap;overflow-wrap:anywhere}
+	h2,p{margin:0 auto;font-weight:400;text-wrap:balance}
+	h2{font-size:clamp(1.9rem,7cqmin,5.4rem);letter-spacing:.16em;text-indent:.16em;line-height:1.42}
+	p{max-width:36em;font-size:clamp(1rem,2.55cqmin,1.6rem);line-height:1.95;letter-spacing:.06em}
+	h2+p::before{content:"";display:block;width:5rem;height:1px;margin:clamp(.85rem,3cqh,2rem) auto;
+		background:linear-gradient(90deg,transparent,#ffe6b6,transparent)}
+	.caption{animation:words 15s linear forwards}
 	@keyframes words{0%,86.6667%{opacity:1}100%{opacity:0}}
 	footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6em;padding:.75rem .5rem max(1rem,env(safe-area-inset-bottom));font-size:.9rem}
 	.primary,button:hover{background:#ede6d7;color:#191919}
 	select{background:#191919}
-	@media(max-aspect-ratio:1/1){.withText{grid-template-columns:1fr;grid-template-rows:minmax(0,3fr) minmax(0,2fr)}footer{font-size:.78rem}}
+	@media(max-aspect-ratio:1/1){footer{font-size:.78rem}}
 </style>

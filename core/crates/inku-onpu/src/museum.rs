@@ -9,6 +9,7 @@ struct Cue {
     source: u32,
     strength: f32,
     length: u64,
+    brush_span: u64,
     lead: bool,
 }
 
@@ -110,6 +111,7 @@ impl Exhibition {
                     source,
                     strength,
                     length: dur.clamp(SECOND / 4, SECOND * 3 / 4),
+                    brush_span: dur.clamp(SECOND / 2, SECOND * 2),
                     lead: matches!(layer.role, LayerRole::Melody | LayerRole::Vocal),
                 };
                 voices.entry(source).or_default().push(cue);
@@ -218,6 +220,30 @@ impl Exhibition {
             .map(|n| {
                 let u = (t - n.at) as f32 / n.length as f32;
                 n.strength.sqrt() * ease(u * 4.) * ease((1. - u) * 1.35)
+            })
+            .fold(0., f32::max)
+    }
+
+    /// Fraction withdrawn from the finished mark. Short backing notes
+    /// barely disturb it. Long voices and melody draw it back in full.
+    pub fn withdrawal(&self, frame: u64, source: u32) -> f32 {
+        let Some(notes) = self.voices.get(&source) else {
+            return 0.;
+        };
+        let t = frame % self.length;
+        let end = notes.partition_point(|n| n.at <= t);
+        notes[..end]
+            .iter()
+            .rev()
+            .take_while(|n| t - n.at < 2 * SECOND)
+            .map(|n| {
+                let u = (t - n.at) as f32 / n.brush_span as f32;
+                let accent = if n.lead {
+                    1.
+                } else {
+                    0.38 + 0.52 * ease(n.length as f32 / SECOND as f32 * 2. - 0.5)
+                };
+                accent * n.strength.sqrt() * ease(u / 0.35) * ease((1. - u) / 0.65)
             })
             .fold(0., f32::max)
     }

@@ -99,6 +99,20 @@ pub unsafe extern "C" fn museum_motion(time: u32, buffer: *mut f32, count: u32) 
     }
 }
 
+/// Replace each source ID with its fraction of withdrawn paint.
+/// # Safety
+/// Buffer contains count readable and writable f32 values aligned to 4.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_brush(time: u32, buffer: *mut f32, count: u32) {
+    if let Ok(show) = SHOW.lock()
+        && let Some(show) = show.as_ref()
+    {
+        for value in unsafe { std::slice::from_raw_parts_mut(buffer, count as usize) } {
+            *value = show.withdrawal(u64::from(time), *value as u32);
+        }
+    }
+}
+
 fn set_error(message: impl Into<String>) {
     if let Ok(mut last) = LAST_ERROR.lock() {
         *last = message.into();

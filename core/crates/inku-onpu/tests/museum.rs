@@ -80,6 +80,13 @@ fn orbit_and_polyphony_follow_the_same_clock() {
     assert!(show.pulse(80000, 1) > 0.);
     assert_eq!(show.pulse(80000, 2), 0.);
     assert_eq!(show.pulse(100000, 0), 0.);
+    assert_eq!(show.withdrawal(72000, 0), 0.);
+    let peak = show.withdrawal(80400, 0);
+    assert!(peak > show.withdrawal(80400, 1));
+    assert!(peak > show.withdrawal(88000, 0));
+    assert_eq!(show.withdrawal(96000, 0), 0.);
+    assert_eq!(show.withdrawal(80400, 2), 0.);
+    assert_eq!(show.withdrawal(80400 + work.cycle.length_samples, 0), peak);
     assert_eq!(
         show.pulse(80000, 1),
         show.pulse(80000 + work.cycle.length_samples, 1)

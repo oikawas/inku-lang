@@ -93,6 +93,7 @@ interface ABI {
 	museum_prepare(p:number,n:number,q:number,m:number):number;
 	museum_frame(frame:number,p:number):void;
 	museum_motion(frame:number,p:number,count:number):void;
+	museum_brush(frame:number,p:number,count:number):void;
 }
 
 async function choreography(text: string, score: string, signal: AbortSignal) {
@@ -111,12 +112,14 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 	api.onpu_dealloc(...music);
 	api.onpu_dealloc(...drawing);
 	return (sources:number[]) => {
-		const out = Math.ceil(api.onpu_alloc(4*(10+sources.length))/4)*4;
+		const out = Math.ceil(api.onpu_alloc(4*(10+2*sources.length))/4)*4;
 		return (frame:number) => {
-			const data = new Float32Array(api.memory.buffer, out, 9+sources.length);
+			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
+			data.set(sources,9+sources.length);
 			api.museum_frame(frame, out);
 			api.museum_motion(frame, out+24, sources.length);
+			api.museum_brush(frame, out+4*(9+sources.length), sources.length);
 			return data;
 		};
 	};

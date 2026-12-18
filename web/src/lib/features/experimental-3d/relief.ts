@@ -1,5 +1,6 @@
 import { exhibitionGround, type RGB } from './museumColor';
 import { makeSky, type Sky } from './museumSky';
+import { paintBounds, strokeTip } from './museumBrush';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
@@ -10,6 +11,10 @@ layout(location=1) in vec3 normal;
 uniform vec4 rect, camera, voice;
 uniform vec2 size, viewport, paper;
 uniform vec3 pivot;
+uniform ivec2 cut;
+uniform vec3 tip[7];
+uniform vec4 bounds;
+out vec2 paintXY;
 uniform bool solid;
 out vec3 brush, eyeNormal;
 out float glow;
@@ -22,9 +27,16 @@ vec3 orbit(vec3 p){
 void main(){
 	float energy=voice.y, direction=voice.z;
 	glow=voice.w;
+	paintXY=vec2(0.);
 	vec3 local;
 	if(solid){
-		vec3 offset=vec3(point.x,-point.y,point.z)-pivot;
+		vec3 p=point;
+		// Move one ring, preserve the starting cap of its dash, and
+		// collapse the remaining tube onto the new end to close it.
+		if(cut.x>=0 && gl_VertexID>=cut.x && gl_VertexID!=cut.y)
+			p=tip[min(6,gl_VertexID-cut.x)];
+		paintXY=(p.xy-bounds.xy)*bounds.zw;
+		vec3 offset=vec3(p.x,-p.y,p.z)-pivot;
 		brush=vec3(offset.xy/(rect.zw*paper)+.5,offset.z/max(.0001,min(rect.z*paper.x,rect.w*paper.y)));
 		float angle=energy*.23*sin(direction);
 		mat2 spin=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
@@ -47,6 +59,8 @@ uniform sampler2D paint;
 uniform vec4 pigment;
 uniform bool solid;
 uniform float opacity;
+uniform vec2 wash;
+in vec2 paintXY;
 in vec3 brush, eyeNormal;
 in float glow;
 out vec4 color;
@@ -74,10 +88,23 @@ void main(){
 	vec3 body=base*(.62+.48*diffuse)*(.83+.17*coverage);
 	float dark=1.-smoothstep(.04,.48,max(max(base.r,base.g),base.b));
 	body+=warm*(.18*shine+.18*glow)+vec3(.14,.17,.22)*(rim+dark*diffuse);
-	color=vec4(body,pigment.a);
+	// A curved meniscus on facets, concentric pigment on rounded forms.
+	// Keep a translucent shell behind the moving edge.
+	// Follow the visible dome through the orbit. A fixed planar circle
+	// would read as a straight belt when the camera is side-on.
+	float field=wash.y>0.?length(n.xy)+.025*sin(8.*paintXY.x+3.*brush.z):
+		paintXY.y+.035*sin(paintXY.x*6.+brush.z*2.);
+	float edge=1.07-wash.x;
+	float feather=clamp(fwidth(field),.018,.08);
+	float wet=1.-smoothstep(edge-feather,edge+feather,field);
+	float amount=smoothstep(0.,.12,wash.x);
+	float dry=(1.-wet)*amount;
+	body+=warm*.28*amount*4.*wet*(1.-wet);
+	color=vec4(body,pigment.a*(1.-dry*(.84-.52*rim)));
 }`;
 
 export type Solid = {
+	axis?:Float32Array; filled:boolean; primitive:string;
 	positions:Float32Array; normals:Float32Array; indices:Uint32Array|null;
 	color:string; opacity:number; layerZ:number;
 };
@@ -151,6 +178,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const voice=loc('voice'), opacity=loc('opacity');
 		const size=loc('size');
 		const pivot=loc('pivot'), solid=loc('solid'), pigment=loc('pigment');
+		const cut=loc('cut'), tip=loc('tip[0]'), wash=loc('wash'), bounds=loc('bounds');
 		gl.uniform2f(loc('paper'),w,h);
 		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
 		gl.depthFunc(gl.LEQUAL);
@@ -181,6 +209,9 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 			const texture=upload(tile);
 			tile.width=tile.height=0;
 			return {texture,source,x,y,w,h,index:sources.indexOf(source),
+				stroke:mesh?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
+				fill:mesh?.filled && !mesh.axis?paintBounds(mesh.positions):null,
+				round:mesh?.primitive==='circle'||mesh?.primitive==='ellipse',
 				depth:mesh?mesh.layerZ/short:0,
 				vao:mesh?geometry(mesh):null, indexed:!!mesh?.indices,
 				count:mesh?(mesh.indices?.length??mesh.positions.length/3):4,
@@ -236,6 +267,12 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					gl.bindVertexArray(m.vao);
 					gl.uniform1i(solid,m.vao?1:0);
 					if(m.vao){
+						const amount=m.index<0?0:travel*data[9+sources.length+m.index];
+						const end=amount>0 && m.stroke?m.stroke(1-.86*amount):null;
+						gl.uniform2i(cut,end?.ring??-1,end?.cap??-1);
+						if(end) gl.uniform3fv(tip,end.tip);
+						gl.uniform2f(wash,m.fill?amount:0,m.round?1:0);
+						if(m.fill) gl.uniform4fv(bounds,m.fill);
 						gl.enable(gl.DEPTH_TEST);
 						// Closed solids contribute the camera-facing shell once.
 						// Blending rear triangles too leaves stripes on washes.

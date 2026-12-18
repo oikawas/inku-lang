@@ -1,0 +1,156 @@
+import type { RGB } from './museumColor';
+
+export const skies = ['auto','water','mist','stars','silk','leaves','plain'] as const;
+export type Sky = typeof skies[number];
+export function readSky(value:string|null):Sky {
+	return skies.find(s=>s===value) ?? 'auto';
+}
+
+export function skyTone([r,g,b]:RGB) {
+	return Math.min(1,Math.max(0,(.2126*r+.7152*g+.0722*b-.12)/.7));
+}
+
+export function skyChoice(choice:Sky, tone:number) {
+	if(choice!=='auto') return choice;
+	return tone>.68?'mist':tone<.32?'stars':'water';
+}
+
+// Use an integral number of periods per performance. Seeking, pausing and
+// wrapping the audio clock leave the scenery in exactly the same position.
+export function skyPhase(frame:number,length:number,rate:number,quiet:boolean){
+	if(quiet || length<=0) return 0;
+	const periods=Math.max(1,Math.round(length/(rate*32)));
+	return ((frame%length)*periods/length)%1;
+}
+
+const vertex = `#version 300 es
+void main(){
+	vec2 corner=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+	gl_Position=vec4(corner*2.-1.,0.,1.);
+}`;
+
+const fragment = `#version 300 es
+precision highp float;
+uniform vec2 resolution;
+uniform float phase, tone;
+uniform int style;
+out vec4 color;
+const float tau=6.283185307;
+float hash(vec2 p){
+	vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
+	v+=dot(v,v.yzx+33.33);
+	return fract((v.x+v.y)*v.z);
+}
+float noise(vec2 p){
+	vec2 i=floor(p),f=fract(p);
+	f=f*f*(3.-2.*f);
+	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+	           mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float cloud(vec2 p){
+	return .54*noise(p)+.27*noise(2.1*p+7.)+.13*noise(4.3*p)+.06*noise(8.7*p);
+}
+// Two offset banks crossfade while moving in the same direction.
+float wind(vec2 p,float t){
+	float a=fract(t),b=fract(t+.5);
+	return mix(cloud(p-vec2(a*3.,0)),cloud(p-vec2(b*3.,0)),.5+.5*cos(tau*a));
+}
+vec3 water(vec2 p,float t){
+	float y=p.y*9.;
+	float swell=sin(y*2.+p.x*3.+t*2.)*.27+sin(p.x*7.-y-t)*.19;
+	vec2 q=vec2(p.x*5.+.4*sin(t),y*2.+swell+.4*cos(t));
+	float ripple=cloud(q+noise(q*.51)*1.5);
+	float crest=sin(13.*y+9.*ripple+2.*swell+3.*t);
+	float trail=exp(-13.*pow(abs(p.x-.23+.17*(ripple-.5)),2.));
+	float fleck=smoothstep(.68,1.,crest)*smoothstep(.48,.86,ripple);
+	vec3 deep=mix(vec3(.018,.09,.16),vec3(.38,.70,.74),tone);
+	vec3 pale=mix(vec3(.09,.34,.41),vec3(.89,.94,.88),tone);
+	vec3 lake=mix(deep,pale,clamp(.16+.53*ripple+.45*p.y+.10*crest,0.,1.));
+	return lake+vec3(1.,.95,.77)*trail*(.09+fleck*.59);
+}
+vec3 mist(vec2 p,float t){
+	float bank=wind(p*vec2(1.7,4.2)+vec2(0.,.3*sin(t)),phase);
+	float veil=wind(p*vec2(3.,8.)+bank*1.6,phase*2.);
+	vec3 blue=mix(vec3(.035,.065,.16),vec3(.48,.68,.85),tone);
+	vec3 pearl=mix(vec3(.32,.34,.43),vec3(1.,.96,.87),tone);
+	float air=clamp(.34-p.y+.56*smoothstep(.31,.80,bank*.6+veil*.4),0.,1.);
+	return mix(blue,pearl,air)+.07*smoothstep(.45,.75,veil);
+}
+float stars(vec2 p,float t,float count){
+	vec2 cell=floor(p*count),f=fract(p*count);
+	float h=hash(cell);
+	vec2 delta=f-(.18+.64*vec2(hash(cell+11.),hash(cell-5.)));
+	float d=length(delta);
+	float a=.68+.32*sin(t*(3.+floor(h*6.))+h*197.);
+	float core=1.-smoothstep(.004,.021+ .022*h,d);
+	return step(.63,h)*a*(core+.19*exp(-d*18.));
+}
+vec3 night(vec2 p,float t){
+	float dust=cloud(3.*p+vec2(0.,.06*cos(t)));
+	float band=exp(-8.*pow(abs(p.y-.52*p.x+.35*(dust-.5)),2.));
+	vec3 sky=mix(vec3(.012,.023,.08),vec3(.14,.20,.34),tone);
+	sky+=vec3(.20,.19,.29)*dust*band*(1.+tone);
+	sky+=vec3(.68,.80,1.)*stars(p,t,30.)*.66;
+	return sky+vec3(1.,.88,.69)*stars(p+2.,t,12.);
+}
+vec3 silk(vec2 p,float t){
+	float x=p.x+.24*p.y+.14*sin(3.*p.y+t)+.06*sin(5.*p.x-2.*t);
+	float folds=sin(17.*x+1.7*sin(6.*x+t)+.6*cos(4.*p.y-t));
+	float glint=pow(max(0.,folds),9.)*(.38+.4*noise(p*5.));
+	vec3 dye=mix(vec3(.17,.012,.045),vec3(.75,.26,.25),tone);
+	vec3 coral=mix(vec3(.64,.09,.105),vec3(1.,.78,.62),tone);
+	return mix(dye,coral,.47+.29*folds+.14*sin(7.*x-t))+
+		vec3(.34,.21,.10)*glint;
+}
+vec3 leaves(vec2 p,float t){
+	vec2 q=p+vec2(.026*sin(t+4.*p.y),.018*cos(2.*t+p.x*7.));
+	float shade=cloud(q*5.+2.*noise(q*2.));
+	float shafts=noise(vec2((p.x-.37*p.y)*12.+.18*sin(t),.15*cos(t)));
+	float spots=smoothstep(.51,.74,shade);
+	vec3 moss=mix(vec3(.025,.115,.092),vec3(.35,.62,.46),tone);
+	vec3 lime=mix(vec3(.26,.41,.18),vec3(.91,.94,.65),tone);
+	return mix(moss,lime,.18+.42*shade+.25*spots)+
+		vec3(.22,.23,.12)*shafts*shafts*(.75+p.y);
+}
+void main(){
+	vec2 p=(gl_FragCoord.xy-.5*resolution)/min(resolution.x,resolution.y);
+	float t=phase*tau;
+	vec3 c;
+	if(style==1) c=water(p,t);
+	else if(style==2) c=mist(p,t);
+	else if(style==3) c=night(p,t);
+	else if(style==4) c=silk(p,t);
+	else c=leaves(p,t);
+	vec2 edge=gl_FragCoord.xy/resolution-.5;
+	color=vec4(c*(1.-.34*dot(edge,edge)),1.);
+}`;
+
+export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
+	const program=gl.createProgram();
+	if(!program) return;
+	for(const [kind,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
+		const shader=gl.createShader(kind);
+		if(!shader){gl.deleteProgram(program);return;}
+		gl.shaderSource(shader,src);
+		gl.compileShader(shader);
+		gl.attachShader(program,shader);
+		gl.deleteShader(shader);
+	}
+	gl.linkProgram(program);
+	if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return;}
+	const loc=(name:string)=>gl.getUniformLocation(program,name);
+	const resolution=loc('resolution'), phase=loc('phase'), style=loc('style'), light=loc('tone');
+	const tone=skyTone(ground);
+	return {
+		draw(choice:Sky,time:number,width:number,height:number){
+			if(choice==='plain') return;
+			gl.useProgram(program);
+			gl.uniform2f(resolution,width,height);
+			gl.uniform1f(phase,time);
+			gl.uniform1f(light,tone);
+			gl.uniform1i(style,skies.indexOf(skyChoice(choice,tone)));
+			gl.drawArrays(gl.TRIANGLES,0,3);
+		},
+		dispose(){gl.deleteProgram(program);}
+	};
+}

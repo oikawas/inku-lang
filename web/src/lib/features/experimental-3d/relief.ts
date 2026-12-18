@@ -1,4 +1,5 @@
 import { exhibitionGround, type RGB } from './museumColor';
+import { makeSky, type Sky } from './museumSky';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
@@ -88,10 +89,12 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 	const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 	if (!gl) throw Error('WebGL2 unavailable');
 	const program=gl.createProgram()!;
+	let sky:ReturnType<typeof makeSky>;
 	const textures:WebGLTexture[]=[];
 	const buffers:WebGLBuffer[]=[];
 	const arrays:WebGLVertexArrayObject[]=[];
 	function dispose(){
+		sky?.dispose();
 		gl!.bindVertexArray(null);
 		for(const array of arrays) gl!.deleteVertexArray(array);
 		for(const buffer of buffers) gl!.deleteBuffer(buffer);
@@ -169,6 +172,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const ground=exhibitionGround(rgb(background),sheets.flatMap(({mesh})=>
 			mesh?[{rgb:rgb(mesh.color),opacity:mesh.opacity}]:[]));
 		gl.clearColor(...ground,1);
+		sky=makeSky(gl,ground);
 		const flat=upload(original);
 		const sources=[...new Set(sheets.map(m=>m.source).filter(id=>id>=0))];
 		const pose=prepare(sources);
@@ -186,7 +190,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		return {
-			draw(frame:number,quiet:boolean) {
+			draw(frame:number,quiet:boolean,background:Sky,time:number) {
 				const data=pose(frame);
 				const [open,yaw,pitch,,solo,power]=data;
 				const density=Math.min(devicePixelRatio,2,2560/Math.max(1,canvas.clientWidth,canvas.clientHeight));
@@ -195,6 +199,8 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				if(canvas.width!==width || canvas.height!==height){canvas.width=width; canvas.height=height;}
 				gl.viewport(0,0,width,height);
 				gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+				sky?.draw(background,time,width,height);
+				gl.useProgram(program);
 				const span=Math.min(width,height), vw=width/span, vh=height/span;
 				const fit=Math.min(vw/w,vh/h), sw=w*fit, sh=h*fit;
 				gl.uniform2f(viewport,vw,vh);

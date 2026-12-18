@@ -3,12 +3,16 @@
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
 	import { prepareMuseum, svgURL } from './museum';
+	import { readSky, skyPhase, type Sky } from './museumSky';
+	import { SYNTH_RATE } from '../onpu/player';
 	let { player, workId, result, viewerUrl, ja, title, description, onReturn }: {
 		player: OnpuPlayer; workId:string; result:PaintResult; viewerUrl:string;
 		ja:boolean; title:string; description:string; onReturn:()=>void;
 	}=$props();
 	const tr=(jp:string,en:string)=>ja?jp:en;
 	const key='inku.ddl3d.museum.intro';
+	const backgroundKey='inku.ddl3d.museum.background';
+	let background=$state<Sky>('auto');
 	let intro=$state(true), mode=$state<'motion'|'quiet'|'still'>('motion');
 	let dialog:HTMLDialogElement, canvas:HTMLCanvasElement;
 	let stage=$state<'closed'|'intro'|'show'>('closed');
@@ -26,6 +30,7 @@
 	});
 	$effect(()=>{
 		try { intro=localStorage.getItem(key)!=='off'; } catch { /* private storage */ }
+		try { background=readSky(localStorage.getItem(backgroundKey)); } catch { /* session only */ }
 		mode=matchMedia('(prefers-reduced-motion: reduce)').matches?'quiet':'motion';
 	});
 	function toggle(){
@@ -54,7 +59,12 @@
 	function draw(){
 		if(!scene || stage!=='show') return;
 		const pos=player.position(true);
-		if(!still && pos!==null) scene.draw(Math.floor(pos*player.snapshot.cycleLength),mode==='quiet');
+		if(!still && pos!==null) {
+			const length=player.snapshot.cycleLength;
+			const sample=Math.floor(pos*length);
+			const quiet=mode==='quiet';
+			scene.draw(sample,quiet,background,skyPhase(sample,length,SYNTH_RATE,quiet));
+		}
 		frame=requestAnimationFrame(draw);
 	}
 	async function prepare(text:string){
@@ -161,6 +171,22 @@
 				<option value="quiet">{tr('動きを抑える','Reduced motion')}</option>
 				<option value="still">{tr('静止画で聴く','Still with sound')}</option>
 			</select>
+			{#if mode!=='still'}
+				<label>{tr('背景','Backdrop')}
+					<select value={background} onchange={e=>{
+						background=readSky(e.currentTarget.value);
+						try { localStorage.setItem(backgroundKey,background); } catch { /* session only */ }
+					}}>
+						<option value="auto">{tr('おまかせ','Automatic')}</option>
+						<option value="water">{tr('揺らぐ水面','Rippling water')}</option>
+						<option value="mist">{tr('霧の渡る空','Passing mist')}</option>
+						<option value="stars">{tr('星の瞬く夜','Starlit night')}</option>
+						<option value="silk">{tr('緋色の絹','Crimson silk')}</option>
+						<option value="leaves">{tr('木漏れ日','Dappled green')}</option>
+						<option value="plain">{tr('単色','Solid color')}</option>
+					</select>
+				</label>
+			{/if}
 		{/if}
 		<button onclick={finish}>{tr('展示を終える','Exit')}</button>
 	</footer>

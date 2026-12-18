@@ -10,8 +10,6 @@ struct Cue {
     strength: f32,
     length: u64,
     lead: bool,
-    pan: f32,
-    degree: i16,
 }
 
 /// An immutable, seekable reading of one loop. No synth or GPU state.
@@ -20,7 +18,7 @@ pub struct Exhibition {
     margin: u64,
     cues: Vec<Cue>,
     holds: Vec<(u64, u64)>,
-    views: Vec<(u64, f32, f32, Option<u32>)>,
+    views: Vec<(u64, Option<u32>)>,
     voices: BTreeMap<u32, Vec<Cue>>,
     beat: u64,
 }
@@ -108,8 +106,6 @@ impl Exhibition {
                 // Retain simultaneous voices and repeated attacks independently
                 // of the sparser camera and lighting score.
                 let cue = Cue {
-                    pan: (layer.pan_milli as f32 / 1000.).clamp(-1., 1.),
-                    degree,
                     at,
                     source,
                     strength,
@@ -186,7 +182,7 @@ impl Exhibition {
         for notes in voices.values_mut() {
             notes.sort_by_key(|n| n.at);
         }
-        let mut views = vec![(0, 0., 0., None)];
+        let mut views = vec![(0, None)];
         for cue in &selected {
             let mut at = cue.at;
             for &(start, end) in &holds {
@@ -195,13 +191,7 @@ impl Exhibition {
             if at - views.last()?.0 < (2 * beat).clamp(SECOND * 5 / 4, SECOND * 2) {
                 continue;
             }
-            let side = if views.len() % 2 == 1 { 1. } else { -1. };
-            views.push((
-                at,
-                side * 16. + cue.pan * 6.,
-                (cue.degree as f32 * 1.5).clamp(-11., 11.),
-                Some(cue.source),
-            ));
+            views.push((at, Some(cue.source)));
         }
         Some(Self {
             voices,
@@ -244,20 +234,42 @@ impl Exhibition {
             clock -= t.clamp(start, end) - start;
         }
         let j = self.views.partition_point(|v| v.0 <= clock);
-        let (a, x, y, from) = self.views[j - 1];
-        let (b, u, v, to) = self
-            .views
-            .get(j)
-            .copied()
-            .unwrap_or((self.length, 0., 0., None));
+        let (a, from) = self.views[j - 1];
+        let (b, to) = self.views.get(j).copied().unwrap_or((self.length, None));
         let blend = ease((clock - a) as f32 / (b - a) as f32);
-        let period = (self.beat * 6).clamp(SECOND * 3, SECOND * 5);
-        let phase = (clock % period) as f32 / period as f32 * std::f32::consts::TAU;
+        // Complete whole orbits at a constant radius. Ease into the route and
+        // settle facing the original. A short loop never forces a fast spin.
+        let held: u64 = self.holds.iter().map(|(a, b)| b - a).sum();
+        let span = self.length.saturating_sub(held + 2 * self.margin);
+        let elapsed = clock.saturating_sub(self.margin).min(span);
+        let ramp = (2 * SECOND).min(span / 4).max(1);
+        let arc = |n: u64| n as f64 * n as f64 / (2. * ramp as f64);
+        let travel = span.saturating_sub(ramp).max(1);
+        let along = if elapsed < ramp {
+            arc(elapsed)
+        } else if span - elapsed < ramp {
+            travel as f64 - arc(span - elapsed)
+        } else {
+            elapsed as f64 - ramp as f64 / 2.
+        };
+        let period = (self.beat * 64).clamp(36 * SECOND, 48 * SECOND);
+        let turns = if travel < 30 * SECOND {
+            0
+        } else {
+            ((travel + period / 2) / period).min(travel / (30 * SECOND))
+        };
+        let yaw = (360. * turns as f64 * along / travel as f64) as f32;
+        let azimuth = yaw.to_radians();
+        // The canvas Y axis points down. Climb on one side, pass low behind
+        // the drawing and return by the other side without rolling the view.
+        let rise = (1. - libm::cosf(azimuth)) * 0.5;
+        let side = libm::sinf(azimuth);
+        let elevation = 12. * rise + side * side * (38. + 20. * side);
         let mut pose = Pose {
             open,
-            yaw: open * (x + (u - x) * blend),
-            pitch: open * (y + (v - y) * blend),
-            zoom_in: open * (0.85 - 0.70 * libm::cosf(phase)),
+            yaw,
+            pitch: -elevation,
+            zoom_in: 0.,
             focus: [from, to],
             blend,
             ..Pose::default()

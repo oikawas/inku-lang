@@ -57,7 +57,7 @@ fn repeated_phrase_hands_off_then_leaves_the_reply_unlit() {
 }
 
 #[test]
-fn dive_and_polyphony_follow_the_same_clock() {
+fn orbit_and_polyphony_follow_the_same_clock() {
     let mut work = score();
     work.layers = vec![work.layers[1].clone(); 2];
     for (i, layer) in work.layers.iter_mut().enumerate() {
@@ -84,6 +84,27 @@ fn dive_and_polyphony_follow_the_same_clock() {
         show.pulse(80000, 1),
         show.pulse(80000 + work.cycle.length_samples, 1)
     );
-    assert!(show.evaluate(80000).zoom_in > 1.);
+    assert_eq!(show.evaluate(80000).zoom_in, 0.);
     assert_eq!(show.evaluate(144000).focus[0], Some(0));
+}
+
+#[test]
+fn orbit_visits_the_reverse_and_overhead_without_pumping() {
+    let work: Onpu = serde_json::from_str(include_str!("fixtures/onpu/w03.json")).unwrap();
+    let show = Exhibition::prepare(&work).unwrap();
+    let mut last = 0.;
+    let (mut high, mut rear) = (false, false);
+    for t in (0..work.cycle.length_samples).step_by(2400) {
+        let p = show.evaluate(t);
+        assert_eq!(p.zoom_in, 0.);
+        if p.open == 0. {
+            continue;
+        }
+        assert!(p.yaw >= last && p.yaw - last < 0.61);
+        last = p.yaw;
+        high |= p.pitch < -60.;
+        rear |= (p.yaw % 360. - 180.).abs() < 1.;
+    }
+    assert!(rear && high);
+    assert!((last / 360. - (last / 360.).round()).abs() < 0.001);
 }

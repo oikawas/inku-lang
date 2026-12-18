@@ -12,7 +12,8 @@
 	let intro=$state(true), mode=$state<'motion'|'quiet'|'still'>('motion');
 	let dialog:HTMLDialogElement, canvas:HTMLCanvasElement;
 	let stage=$state<'closed'|'intro'|'show'>('closed');
-	let original=$state(''), aspect=$state(1), compare=$state(false), reading=$state(false);
+	let original=$state(''), compare=$state(false), reading=$state(false);
+	let caption=$state(false);
 	let status=$state<OnpuSnapshot['status']>('idle');
 	let ready=$state(false), unavailable=$state(false), preparing=$state(false);
 	let owned=false, frame=0, abort:AbortController|undefined;
@@ -74,6 +75,7 @@
 		}
 	}
 	function start(){
+		caption=intro && words;
 		stage='show';
 		preparing=true;
 		if(player.snapshot.workId===workId && ['playing','paused'].includes(player.snapshot.status)){
@@ -111,11 +113,18 @@
 	<div class="room" class:withText={stage==='intro'||reading}>
 		<div class="art">
 			{#if original}
-				<img src={original} alt={title} class:conceal={!still}
-					onload={e=>{const img=e.currentTarget as HTMLImageElement; aspect=img.naturalWidth/img.naturalHeight;}} />
+				<img src={original} alt={title} class:conceal={!still} />
 			{/if}
-			<canvas bind:this={canvas} class:conceal={still} style:aspect-ratio={aspect} style:--aspect={aspect}
+			<canvas bind:this={canvas} class:conceal={still}
 				ondblclick={()=>{finish();onReturn();}}></canvas>
+			{#if stage==='show' && caption && status!=='error' && status!=='idle'}
+				<article class="caption" class:conceal={compare}
+					style:animation-play-state={status==='playing' && !preparing && !compare?'running':'paused'}
+					onanimationend={()=>{caption=false;}}>
+					{#if title}<h2>{title}</h2>{/if}
+					{#if description}<p>{description}</p>{/if}
+				</article>
+			{/if}
 		</div>
 		{#if stage==='intro'||reading}
 			<article>
@@ -162,15 +171,20 @@
 	dialog{margin:auto;border:0;padding:0;background:#111;color:#f3ede2;width:100%;height:100%;max-width:none;max-height:none}
 	dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 	.room,.art{display:grid;min-height:0;min-width:0}
-	.room{padding:clamp(12px,3vmin,48px);gap:4vw}
-	.withText{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+	.withText{padding:clamp(12px,3vmin,48px);gap:4vw;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 	.art{position:relative;container-type:size;place-items:center;overflow:hidden}
-	img,canvas{position:absolute;max-width:100%;max-height:100%;object-fit:contain}
-	img{width:100%;height:100%}
-	canvas{width:min(100cqw,calc(100cqh * var(--aspect,1)));height:auto}
+	img,canvas{position:absolute;inset:0;width:100%;height:100%}
+	img{object-fit:contain}
 	.conceal{visibility:hidden}
 	article{align-self:center;max-height:100%;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;line-height:2;font:1.08rem/2.1 "Hiragino Mincho ProN",serif;padding:0 5%}
 	h2{font-size:clamp(1.4rem,3vw,3rem);line-height:1.45;font-weight:400;letter-spacing:.08em}
+	.caption{position:absolute;inset:auto 0 0;max-height:48%;box-sizing:border-box;
+		background:linear-gradient(transparent,#101014b8 23%,#101014df);color:#fffaf0;
+		padding:clamp(2rem,7cqh,5rem) 5vw 3cqh;text-shadow:0 1px 5px #000;
+		animation:words 15s linear forwards}
+	.caption h2,.caption p{margin:0;max-width:48em}
+	.caption p{font-size:clamp(.95rem,1.5vw,1.25rem);line-height:1.65;margin-top:.45em}
+	@keyframes words{0%,86.6667%{opacity:1}100%{opacity:0}}
 	footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6em;padding:.75rem .5rem max(1rem,env(safe-area-inset-bottom));font-size:.9rem}
 	.primary,button:hover{background:#ede6d7;color:#191919}
 	select{background:#191919}

@@ -1,9 +1,10 @@
 // Each isolated SVG keeps its own local pivot and sits on a different plane.
-// Project in short-edge units, then restore the painting's aspect ratio.
+// Centers orbit in world space. Turn the sheets partly toward the eye so
+// their edges never all disappear at the two side views.
 const vertex = `#version 300 es
 precision highp float;
 uniform vec4 rect, camera, voice;
-uniform vec2 size, target;
+uniform vec2 size, viewport;
 out vec2 uv;
 out float glow;
 void main(){
@@ -13,15 +14,11 @@ void main(){
 	vec2 local=(uv-.5)*rect.zw*size;
 	float turn=energy*.23*sin(direction);
 	local=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*local*(1.+energy*.22);
-	vec2 p=(rect.xy-target)*size+local;
-	p+=vec2(cos(direction)*.05,-.06+.025*sin(direction))*energy;
-	float z=depth*camera.x+.115*energy;
 	vec2 a=radians(camera.yz);
-	float x=p.x*cos(a.x)+z*sin(a.x);
-	float forward=z*cos(a.x)-p.x*sin(a.x);
-	float y=p.y*cos(a.y)-forward*sin(a.y);
-	float distanceToEye=max(.5,1.-(forward*cos(a.y)+p.y*sin(a.y))*.48);
-	gl_Position=vec4(vec2(x,-y)*2./size*(1.+camera.w),0.,distanceToEye);
+	local*=1.-.28*abs(sin(a));
+	vec2 p=rect.xy+local+vec2(cos(direction)*.05,-.06+.025*sin(direction))*energy;
+	float distanceToEye=max(.65,1.-depth*.27);
+	gl_Position=vec4(vec2(p.x,-p.y)*2./viewport,0.,distanceToEye);
 }`;
 const fragment = `#version 300 es
 precision highp float;
@@ -75,9 +72,9 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('link');
 		gl.useProgram(program);
 		const loc=(key:string)=>gl.getUniformLocation(program,key);
-		const camera=loc('camera'), target=loc('target'), rect=loc('rect');
+		const camera=loc('camera'), viewport=loc('viewport'), rect=loc('rect');
 		const voice=loc('voice'), opacity=loc('opacity');
-		gl.uniform2f(loc('size'),w/Math.min(w,h),h/Math.min(w,h));
+		const size=loc('size');
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 		const paper=document.createElement('canvas').getContext('2d')!;
@@ -88,50 +85,63 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const flat=upload(original);
 		const sources=[...new Set(sheets.map(m=>m.source).filter(id=>id>=0))];
 		const pose=prepare(sources);
-		const centers=new Map<number,{x:number;y:number;n:number}>();
 		const layers=sheets.map(({tile,source,x,y,w,h},i)=>{
-			const c=centers.get(source) ?? {x:0,y:0,n:0};
-			c.x+=x; c.y+=y; c.n++;
-			centers.set(source,c);
 			const texture=upload(tile);
 			tile.width=tile.height=0;
 			return {texture,source,x,y,w,h,index:sources.indexOf(source),
-				depth:source<0?0:.20*((i+1)/sheets.length-.5),
+				depth:source<0?0:.84*((i+.5)/sheets.length-.5),
+				order:i, sx:0, sy:0, forward:0, energy:0,
 				direction:(i+1)*2.39996};
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
-		function center(source:number,axis:'x'|'y'){
-			const c=source<0?null:centers.get(source);
-			return c?Math.max(-.42,Math.min(.42,c[axis]/c.n-.5)):0;
-		}
 		return {
 			draw(frame:number,quiet:boolean) {
 				const data=pose(frame);
-				const [open,yaw,pitch,zoom,solo,power,from,to,blend]=data;
+				const [open,yaw,pitch,,solo,power]=data;
 				const density=Math.min(devicePixelRatio,2,2560/Math.max(1,canvas.clientWidth,canvas.clientHeight));
 				const width=Math.round(canvas.clientWidth*density),height=Math.round(canvas.clientHeight*density);
+				if(!width || !height) return;
 				if(canvas.width!==width || canvas.height!==height){canvas.width=width; canvas.height=height;}
 				gl.viewport(0,0,width,height);
 				gl.clear(gl.COLOR_BUFFER_BIT);
-				const focus=(axis:'x'|'y')=>.5+(quiet?0:zoom/(1+zoom))*
-					(center(from,axis)*(1-blend)+center(to,axis)*blend);
-				gl.uniform2f(target,focus('x'),focus('y'));
-				if(quiet) gl.uniform4f(camera,0,0,0,0);
-				else gl.uniform4f(camera,open,yaw,pitch,zoom);
+				const span=Math.min(width,height), vw=width/span, vh=height/span;
+				const fit=Math.min(vw/w,vh/h), sw=w*fit, sh=h*fit;
+				gl.uniform2f(viewport,vw,vh);
+				gl.uniform2f(size,sw,sh);
+				const travel=quiet?0:open;
+				const az=(quiet?0:yaw)*Math.PI/180, el=(quiet?0:pitch)*Math.PI/180;
+				const ca=Math.cos(az), sa=Math.sin(az), ce=Math.cos(el), se=Math.sin(el);
+				gl.uniform4f(camera,travel,quiet?0:yaw,quiet?0:pitch,0);
+				// Expand the space between pivots across the room. A brush
+				// mark retains its aspect even when the window is very wide.
+				const roomW=sw+(vw-sw)*travel, roomH=sh+(vh-sh)*travel;
+				for(const m of layers){
+					m.energy=m.index<0?0:travel*data[9+m.index];
+					const x=(m.x-.5)*roomW, y=(m.y-.5)*roomH;
+					const z=m.depth*travel*roomW+.115*m.energy;
+					const forward=z*ca-x*sa;
+					m.sx=x*ca+z*sa;
+					m.sy=y*ce-forward*se;
+					m.forward=forward*ce+y*se;
+				}
+				// Transparent paint must be composited back to front from
+				// the current eye, including the return behind the work.
+				layers.sort((a,b)=>Number(b.source<0)-Number(a.source<0) ||
+					a.forward-b.forward || a.order-b.order);
 				gl.uniform1f(opacity,1);
 				for(const m of layers){
 					const pulse=m.index<0?0:data[9+m.index];
-					const energy=quiet?0:open*pulse;
 					const glow=(m.source===solo?power:0)*.65+open*pulse*.35;
 					gl.bindTexture(gl.TEXTURE_2D,m.texture);
-					gl.uniform4f(rect,m.x,m.y,m.w,m.h);
-					gl.uniform4f(voice,m.depth,energy,m.direction,quiet?glow*.25:glow);
+					gl.uniform4f(rect,m.sx,m.sy,m.w,m.h);
+					gl.uniform4f(voice,m.forward,m.energy,m.direction,quiet?glow*.25:glow);
 					gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 				}
 				// Fade through the unmodified original at the loop seam.
 				if(open<1){
 					gl.bindTexture(gl.TEXTURE_2D,flat);
-					gl.uniform4f(rect,.5,.5,1,1);
+					gl.uniform4f(camera,0,0,0,0);
+					gl.uniform4f(rect,0,0,1,1);
 					gl.uniform4f(voice,0,0,0,0);
 					gl.uniform1f(opacity,1-open);
 					gl.drawArrays(gl.TRIANGLE_STRIP,0,4);

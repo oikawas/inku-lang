@@ -15,12 +15,12 @@ test('automatic scenery follows the ground selected for pigment contrast',()=>{
 	for(const choice of skies.slice(1)) assert.equal(skyChoice(choice,1),choice);
 });
 
-test('the sky follows playback, wraps cleanly and freezes for reduced motion',()=>{
+test('the sky follows playback, wraps cleanly and handles an empty cycle',()=>{
 	const length=48000*179;
-	const at=(n:number)=>skyPhase(n,length,48000,false);
+	const at=(n:number)=>skyPhase(n,length,48000);
 	assert.equal(at(0),at(length));
 	assert.equal(at(12345),at(length+12345));
 	assert.ok(at(length-1)>.9999);
 	assert.notEqual(at(1),at(48000));
-	assert.equal(skyPhase(48000,length,48000,true),0);
+	assert.equal(skyPhase(48000,0,48000),0);
 });

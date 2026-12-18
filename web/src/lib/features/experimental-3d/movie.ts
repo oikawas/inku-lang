@@ -11,7 +11,7 @@ import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Mp4OutputFo
 
 type Source={
 	work:PaintResult; viewer:string; music:string; cycle:number;
-	title:string; description:string; sky:Sky; quiet:boolean;
+	title:string; description:string; sky:Sky;
 };
 
 type Picker=(options:{suggestedName:string;types:{description:string;accept:Record<string,string[]>}[]})=>Promise<FileSystemFileHandle>;
@@ -105,7 +105,7 @@ export async function saveMovie(source:Source,options:MovieOptions,signal:AbortS
 				try {await audio.add(sample);} finally {sample.close();}
 				audioAt+=data.length/2;
 			}
-			scene.draw(at,source.quiet,source.sky,skyPhase(at,source.cycle,rate,source.quiet),[width,height]);
+			scene.draw(at,source.sky,skyPhase(at,source.cycle,rate),[width,height]);
 			ctx.drawImage(surface,0,0);
 			if(plate && at<7.5*rate){
 				ctx.globalAlpha=Math.min(1,7.5-at/rate);

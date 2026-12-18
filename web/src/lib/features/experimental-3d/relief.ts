@@ -221,7 +221,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		return {
-			draw(frame:number,quiet:boolean,background:Sky,time:number,output?:readonly [number,number]) {
+			draw(frame:number,background:Sky,time:number,output?:readonly [number,number]) {
 				const data=pose(frame);
 				const [open,yaw,pitch,,solo,power]=data;
 				const density=Math.min(devicePixelRatio,2,2560/Math.max(1,canvas.clientWidth,canvas.clientHeight));
@@ -238,17 +238,16 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				const fit=Math.min(vw/w,vh/h), sw=w*fit, sh=h*fit;
 				gl.uniform2f(viewport,vw,vh);
 				gl.uniform2f(size,sw,sh);
-				const travel=quiet?0:open;
-				const az=(quiet?0:yaw)*Math.PI/180, el=(quiet?0:pitch)*Math.PI/180;
+				const az=yaw*Math.PI/180, el=pitch*Math.PI/180;
 				const ca=Math.cos(az), sa=Math.sin(az), ce=Math.cos(el), se=Math.sin(el);
-				gl.uniform4f(camera,travel,quiet?0:yaw,quiet?0:pitch,0);
+				gl.uniform4f(camera,open,yaw,pitch,0);
 				// Expand the space between pivots across the room. A brush
 				// mark retains its aspect even when the window is very wide.
-				const roomW=sw+(vw-sw)*travel, roomH=sh+(vh-sh)*travel;
+				const roomW=sw+(vw-sw)*open, roomH=sh+(vh-sh)*open;
 				for(const m of layers){
-					m.energy=m.index<0?0:travel*data[9+m.index];
+					m.energy=m.index<0?0:open*data[9+m.index];
 					const x=(m.x-.5)*roomW, y=(m.y-.5)*roomH;
-					const z=m.depth*travel*roomW+.115*m.energy;
+					const z=m.depth*open*roomW+.115*m.energy;
 					const forward=z*ca-x*sa;
 					m.sx=x*ca+z*sa;
 					m.sy=y*ce-forward*se;
@@ -265,11 +264,11 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					const glow=(m.source===solo?power:0)*.65+open*pulse*.35;
 					gl.bindTexture(gl.TEXTURE_2D,m.texture);
 					gl.uniform4f(rect,m.sx,m.sy,m.w,m.h);
-					gl.uniform4f(voice,m.forward,m.energy,m.direction,quiet?glow*.25:glow);
+					gl.uniform4f(voice,m.forward,m.energy,m.direction,glow);
 					gl.bindVertexArray(m.vao);
 					gl.uniform1i(solid,m.vao?1:0);
 					if(m.vao){
-						const amount=m.index<0?0:travel*data[9+sources.length+m.index];
+						const amount=m.index<0?0:open*data[9+sources.length+m.index];
 						const end=amount>0 && m.stroke?m.stroke(1-.86*amount):null;
 						gl.uniform2i(cut,end?.ring??-1,end?.cap??-1);
 						if(end) gl.uniform3fv(tip,end.tip);

@@ -16,7 +16,7 @@
 	const description=$derived(historyListDescription(rawDescription));
 	const backgroundKey='inku.ddl3d.museum.background';
 	let background=$state<Sky>('auto');
-	let intro=$state(true), mode=$state<'motion'|'quiet'>('motion');
+	let intro=$state(true);
 	let dialog:HTMLDialogElement, canvas:HTMLCanvasElement;
 	let stage=$state<'closed'|'show'>('closed');
 	let original=$state(''), compare=$state(false), reading=$state(false);
@@ -32,7 +32,6 @@
 	});
 	$effect(()=>{
 		try { background=readSky(localStorage.getItem(backgroundKey)); } catch { /* session only */ }
-		mode=matchMedia('(prefers-reduced-motion: reduce)').matches?'quiet':'motion';
 	});
 	function finish(){
 		if(stage==='closed') return;
@@ -59,8 +58,7 @@
 		if(ready && pos!==null) {
 			const length=player.snapshot.cycleLength;
 			const sample=Math.floor(pos*length);
-			const quiet=mode==='quiet';
-			scene.draw(sample,quiet,background,skyPhase(sample,length,SYNTH_RATE,quiet));
+			scene.draw(sample,background,skyPhase(sample,length,SYNTH_RATE));
 		}
 		frame=requestAnimationFrame(draw);
 	}
@@ -155,7 +153,7 @@
 				{#if unavailable}<small role="status">{tr('原画で演奏中','Listening with the original')}</small>{/if}
 				<button onclick={()=>status==='paused'?player.resume():player.pause()}>{status==='paused'?tr('再開','Resume'):tr('一時停止','Pause')}</button>
 				{#if ready}
-					<button aria-pressed={compare} onclick={compareArt}>{compare?tr('原画を隠す','Hide original'):tr('原画を見る','Compare original')}</button>
+					<button aria-pressed={compare} onclick={compareArt}>{tr('原画を見る','Compare original')}</button>
 					{#if compare && words && intro && !caption}
 						<button onclick={()=>{reading=!reading;}}>{reading?tr('言葉を閉じる','Hide text'):tr('言葉をもう一度','Read again')}</button>
 					{/if}
@@ -163,10 +161,6 @@
 			{/if}
 		{/if}
 		{#if !unavailable}
-			<select aria-label={tr('展示の動き','Motion')} bind:value={mode}>
-				<option value="motion">{tr('立体で聴く','Moving relief')}</option>
-				<option value="quiet">{tr('動きを抑える','Reduced motion')}</option>
-			</select>
 			<label>{tr('背景','Backdrop')}
 				<select value={background} onchange={e=>{
 					background=readSky(e.currentTarget.value);
@@ -185,7 +179,7 @@
 		{#if stage==='show' && ready && (status==='playing'||status==='paused') && player.snapshot.workId===workId}
 			<MoviePanel {ja} pause={()=>player.pause()} source={()=>({
 				work:result,viewer:viewerUrl,music:player.scoreText,cycle:player.snapshot.cycleLength,
-				title,description,sky:background,quiet:mode==='quiet'
+				title,description,sky:background
 			})}/>
 		{/if}
 		<button onclick={finish}>{tr('終了','Exit')}</button>
@@ -224,6 +218,7 @@
 	@keyframes words{0%,86.6667%{opacity:1}100%{opacity:0}}
 	footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6em;padding:.75rem .5rem max(1rem,env(safe-area-inset-bottom));font-size:.9rem}
 	button:hover{background:#ede6d7;color:#191919}
+	button[aria-pressed="true"]{background:#efc27b;border-color:#efc27b;color:#20170a}
 	select{background:#191919}
 	@media(max-aspect-ratio:1/1){footer{font-size:.78rem}}
 </style>

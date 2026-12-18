@@ -17,8 +17,8 @@ export function skyChoice(choice:Sky, tone:number) {
 
 // Use an integral number of periods per performance. Seeking, pausing and
 // wrapping the audio clock leave the scenery in exactly the same position.
-export function skyPhase(frame:number,length:number,rate:number,quiet:boolean){
-	if(quiet || length<=0) return 0;
+export function skyPhase(frame:number,length:number,rate:number){
+	if(length<=0) return 0;
 	const periods=Math.max(1,Math.round(length/(rate*32)));
 	return ((frame%length)*periods/length)%1;
 }

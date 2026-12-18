@@ -5,6 +5,7 @@ import { snapshot } from './input';
 import { relief } from './relief';
 
 type Scene = {
+	background:string; presenceSvg?:string;
 	canvas: [number, number]; version: string;
 	marks: { source: number; svg: string; bounds: number[] }[];
 };
@@ -39,44 +40,29 @@ async function image(svg: string) {
 	finally { URL.revokeObjectURL(img.src); }
 }
 
-// RGB encodes source+1 (two bytes) and height. Each mask is the original
-// painter's isolated mark, with the transform and clipping already baked in.
+// Decode full, independent painted marks so a moving foreground can uncover
+// a previously obscured stroke. Bound texture memory even on dense scores.
 async function surface(scene: Scene, signal: AbortSignal) {
-	const mask = document.createElement('canvas');
-	const [w, h] = scene.canvas;
-	const scale = 768 / Math.max(w, h);
-	mask.width = Math.round(w * scale);
-	mask.height = Math.round(h * scale);
-	const ctx = mask.getContext('2d', { willReadFrequently: true })!;
-	const map = new Uint8Array(mask.width * mask.height * 4);
-	let visible = false;
-	for (const [i, mark] of scene.marks.entries()) {
+	const [w,h] = scene.canvas;
+	const layers = scene.presenceSvg
+		? [{source:-1, svg:scene.presenceSvg, bounds:[0,0,w,h]}, ...scene.marks]
+		: scene.marks;
+	const area = layers.reduce((sum,m)=>sum+m.bounds[2]*m.bounds[3],0);
+	const scale = Math.min(2048/Math.max(w,h), Math.sqrt(12_000_000/area));
+	const sheets = [];
+	for (const mark of layers) {
 		signal.throwIfAborted();
-		if (!mark.svg || mark.source >= 65535) throw Error('missing paint');
-		const [x,y,bw,bh] = mark.bounds.map(v => v * scale);
-		const left = Math.max(0, Math.floor(x)), top = Math.max(0, Math.floor(y));
-		const width = Math.min(mask.width, Math.ceil(x + bw)) - left;
-		const height = Math.min(mask.height, Math.ceil(y + bh)) - top;
-		if (width <= 0 || height <= 0) continue;
-		ctx.clearRect(left, top, width, height);
-		ctx.drawImage(await image(mark.svg), x,y,bw,bh);
-		const alpha = ctx.getImageData(left,top,width,height).data;
-		const depth = 0.22 + 0.78 * (i+1) / scene.marks.length;
-		for (let row=0; row<height; row++) {
-			for (let col=0; col<width; col++) {
-				const a = alpha[4*(row*width+col)+3];
-				if (a < 8) continue;
-				const j = 4*((top+row)*mask.width+left+col);
-				visible = true;
-				map[j] = (mark.source+1) >> 8;
-				map[j+1] = (mark.source+1) & 255;
-				map[j+2] = Math.round(map[j+2]*(1-a/255) + depth*a);
-				map[j+3] = a;
-			}
-		}
+		const [x,y,bw,bh] = mark.bounds;
+		if (!mark.svg || ![x,y,bw,bh].every(Number.isFinite)) throw Error('missing paint');
+		if (bw<=0 || bh<=0 || x>=w || y>=h || x+bw<=0 || y+bh<=0) continue;
+		const tile = document.createElement('canvas');
+		tile.width = Math.min(2048, Math.max(2, Math.ceil(bw*scale)));
+		tile.height = Math.min(2048, Math.max(2, Math.ceil(bh*scale)));
+		tile.getContext('2d')!.drawImage(await image(mark.svg),0,0,tile.width,tile.height);
+		sheets.push({tile, source:mark.source, x:(x+bw/2)/w, y:(y+bh/2)/h, w:bw/w, h:bh/h});
 	}
-	if (!visible) throw Error('empty relief');
-	return { map, width: mask.width, height: mask.height };
+	if (!sheets.length) throw Error('empty relief');
+	return sheets;
 }
 
 interface ABI {
@@ -85,6 +71,7 @@ interface ABI {
 	onpu_dealloc(p:number,n:number):void;
 	museum_prepare(p:number,n:number,q:number,m:number):number;
 	museum_frame(frame:number,p:number):void;
+	museum_motion(frame:number,p:number,count:number):void;
 }
 
 async function choreography(text: string, score: string, signal: AbortSignal) {
@@ -102,10 +89,15 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 	if (!api.museum_prepare(...music,...drawing)) throw Error('different score');
 	api.onpu_dealloc(...music);
 	api.onpu_dealloc(...drawing);
-	const out = api.onpu_alloc(24);
-	return (frame:number) => {
-		api.museum_frame(frame, out);
-		return new Float32Array(api.memory.buffer, out, 6);
+	return (sources:number[]) => {
+		const out = Math.ceil(api.onpu_alloc(4*(10+sources.length))/4)*4;
+		return (frame:number) => {
+			const data = new Float32Array(api.memory.buffer, out, 9+sources.length);
+			data.set(sources,9);
+			api.museum_frame(frame, out);
+			api.museum_motion(frame, out+24, sources.length);
+			return data;
+		};
 	};
 }
 
@@ -117,7 +109,7 @@ export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult
 	]);
 	if (scene.version !== String(version) || String(work.render_engine_version) !== scene.version)
 		throw Error('different render version');
-	const mask = await surface(scene, signal);
+	const sheets = await surface(scene, signal);
 	signal.throwIfAborted();
-	return relief(canvas, original, mask, pose);
+	return relief(canvas, original, scene.background, scene.canvas, sheets, pose);
 }

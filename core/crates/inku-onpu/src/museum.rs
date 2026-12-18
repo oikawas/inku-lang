@@ -20,7 +20,9 @@ pub struct Exhibition {
     margin: u64,
     cues: Vec<Cue>,
     holds: Vec<(u64, u64)>,
-    views: Vec<(u64, f32, f32)>,
+    views: Vec<(u64, f32, f32, Option<u32>)>,
+    voices: BTreeMap<u32, Vec<Cue>>,
+    beat: u64,
 }
 
 /// Angles in degrees. Light and opening are normalized. None means no solo.
@@ -32,6 +34,8 @@ pub struct Pose {
     pub zoom_in: f32,
     pub solo: Option<u32>,
     pub light: f32,
+    pub focus: [Option<u32>; 2],
+    pub blend: f32,
 }
 
 fn ease(t: f32) -> f32 {
@@ -52,7 +56,8 @@ impl Exhibition {
         {
             return None;
         }
-        let margin = (SECOND * 3 / 2).min(length / 20);
+        let margin = (SECOND / 6).min(length / 20);
+        let mut voices: BTreeMap<u32, Vec<Cue>> = BTreeMap::new();
         let mut cues = Vec::new();
         let mut phrases = Vec::new();
         for layer in &score.layers {
@@ -66,7 +71,7 @@ impl Exhibition {
             if start > length || end > length {
                 return None;
             }
-            let span = if end >= start {
+            let span = if end > start {
                 end - start
             } else {
                 length - start + end
@@ -100,6 +105,18 @@ impl Exhibition {
             }
             let mut line: Vec<(u64, i16, u64)> = Vec::new();
             for (at, (degree, strength, dur)) in notes {
+                // Retain simultaneous voices and repeated attacks independently
+                // of the sparser camera and lighting score.
+                let cue = Cue {
+                    pan: (layer.pan_milli as f32 / 1000.).clamp(-1., 1.),
+                    degree,
+                    at,
+                    source,
+                    strength,
+                    length: dur.clamp(SECOND / 4, SECOND * 3 / 4),
+                    lead: matches!(layer.role, LayerRole::Melody | LayerRole::Vocal),
+                };
+                voices.entry(source).or_default().push(cue);
                 if let Some(last) = line.last_mut()
                     && last.1 == degree
                     && last.0 + last.2 >= at
@@ -108,18 +125,10 @@ impl Exhibition {
                     continue;
                 }
                 line.push((at, degree, dur));
-                if at < margin || at >= length - margin {
+                if at >= length - margin {
                     continue;
                 }
-                cues.push(Cue {
-                    pan: (layer.pan_milli as f32 / 1000.).clamp(-1., 1.),
-                    degree,
-                    at,
-                    source,
-                    strength,
-                    length: dur.clamp(SECOND / 2, SECOND * 2),
-                    lead: matches!(layer.role, LayerRole::Melody | LayerRole::Vocal),
-                });
+                cues.push(cue);
             }
             for w in line.windows(3) {
                 let [(a, x, _), (b, y, _), (c, z, d)] = [w[0], w[1], w[2]];
@@ -166,7 +175,7 @@ impl Exhibition {
         for cue in cues {
             if let Some(last) = selected.last_mut() {
                 let gap = cue.at - last.at;
-                if gap < (beat / 2).clamp(SECOND / 3, SECOND) {
+                if gap < (beat / 4).clamp(SECOND / 8, SECOND / 3) {
                     continue;
                 }
                 last.length = last.length.min(gap);
@@ -174,23 +183,29 @@ impl Exhibition {
             selected.push(cue);
         }
         // Let the camera follow the broad contour, not the pulse.
-        let mut views = vec![(0, 0., 0.)];
+        for notes in voices.values_mut() {
+            notes.sort_by_key(|n| n.at);
+        }
+        let mut views = vec![(0, 0., 0., None)];
         for cue in &selected {
             let mut at = cue.at;
             for &(start, end) in &holds {
                 at -= cue.at.clamp(start, end) - start;
             }
-            if at - views.last()?.0 < (8 * beat).max(4 * SECOND) {
+            if at - views.last()?.0 < (2 * beat).clamp(SECOND * 5 / 4, SECOND * 2) {
                 continue;
             }
             let side = if views.len() % 2 == 1 { 1. } else { -1. };
             views.push((
                 at,
-                side * 4.5 + cue.pan * 3.5,
-                (cue.degree as f32 * 0.35).clamp(-3., 3.),
+                side * 16. + cue.pan * 6.,
+                (cue.degree as f32 * 1.5).clamp(-11., 11.),
+                Some(cue.source),
             ));
         }
         Some(Self {
+            voices,
+            beat,
             views,
             length,
             margin,
@@ -199,27 +214,52 @@ impl Exhibition {
         })
     }
 
+    /// Overlapping attacks share a bounded envelope, even after seeking.
+    pub fn pulse(&self, frame: u64, source: u32) -> f32 {
+        let Some(notes) = self.voices.get(&source) else {
+            return 0.;
+        };
+        let t = frame % self.length;
+        let end = notes.partition_point(|n| n.at <= t);
+        notes[..end]
+            .iter()
+            .rev()
+            .take_while(|n| t - n.at < SECOND * 3 / 4)
+            .map(|n| {
+                let u = (t - n.at) as f32 / n.length as f32;
+                n.strength.sqrt() * ease(u * 4.) * ease((1. - u) * 1.35)
+            })
+            .fold(0., f32::max)
+    }
+
     pub fn evaluate(&self, frame: u64) -> Pose {
         let t = frame % self.length;
         let edge = t.min(self.length - t).saturating_sub(self.margin);
         if edge == 0 || self.cues.is_empty() {
             return Pose::default();
         }
-        let open = ease(edge as f32 / (SECOND * 4) as f32);
+        let open = ease(edge as f32 / SECOND as f32);
         let mut clock = t;
         for &(start, end) in &self.holds {
             clock -= t.clamp(start, end) - start;
         }
         let j = self.views.partition_point(|v| v.0 <= clock);
-        let (a, x, y) = self.views[j - 1];
-        let (b, u, v) = self.views.get(j).copied().unwrap_or((self.length, 0., 0.));
+        let (a, x, y, from) = self.views[j - 1];
+        let (b, u, v, to) = self
+            .views
+            .get(j)
+            .copied()
+            .unwrap_or((self.length, 0., 0., None));
         let blend = ease((clock - a) as f32 / (b - a) as f32);
-        let phase = clock as f32 / SECOND as f32;
+        let period = (self.beat * 6).clamp(SECOND * 3, SECOND * 5);
+        let phase = (clock % period) as f32 / period as f32 * std::f32::consts::TAU;
         let mut pose = Pose {
             open,
             yaw: open * (x + (u - x) * blend),
             pitch: open * (y + (v - y) * blend),
-            zoom_in: open * (0.044 - 0.036 * libm::cosf(phase * 0.19)),
+            zoom_in: open * (0.85 - 0.70 * libm::cosf(phase)),
+            focus: [from, to],
+            blend,
             ..Pose::default()
         };
         let i = self.cues.partition_point(|c| c.at <= t);

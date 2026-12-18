@@ -78,6 +78,27 @@ pub unsafe extern "C" fn museum_frame(time: u32, output: *mut u8) {
     }
 }
 
+/// The first three floats receive the camera targets and interpolation.
+/// Each subsequent source ID is replaced by its current pulse.
+/// # Safety
+/// Buffer contains 3 + count readable and writable f32 values, aligned to 4.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_motion(time: u32, buffer: *mut f32, count: u32) {
+    if let Ok(show) = SHOW.lock()
+        && let Some(show) = show.as_ref()
+    {
+        let data = unsafe { std::slice::from_raw_parts_mut(buffer, count as usize + 3) };
+        let t = u64::from(time);
+        let p = show.evaluate(t);
+        data[0] = p.focus[0].map_or(-1., |v| v as f32);
+        data[1] = p.focus[1].map_or(-1., |v| v as f32);
+        data[2] = p.blend;
+        for value in &mut data[3..] {
+            *value = show.pulse(t, *value as u32);
+        }
+    }
+}
+
 fn set_error(message: impl Into<String>) {
     if let Ok(mut last) = LAST_ERROR.lock() {
         *last = message.into();

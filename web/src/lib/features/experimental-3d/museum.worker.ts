@@ -16,6 +16,7 @@ self.onmessage = async ({ data: { input, viewer } }) => {
 			if (Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('') !== result.inputDigest) throw Error();
 		}
 		self.postMessage({ canvas: result.scene.canvas, version: String(result.engineVersion),
+			background: result.scene.background, presenceSvg: result.scene.presenceSvg,
 			marks: result.scene.marks.flatMap((m: Mark) => [m.pairFill, m].filter(Boolean).map(p => ({
 				source: p!.sourceIndex, ...p!.appearance
 			}))) });

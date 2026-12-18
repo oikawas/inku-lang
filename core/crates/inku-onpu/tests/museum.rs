@@ -55,3 +55,35 @@ fn repeated_phrase_hands_off_then_leaves_the_reply_unlit() {
     assert_eq!(show.evaluate(700000).yaw, show.evaluate(725000).yaw);
     assert_eq!(show.evaluate(845000).light, 0.);
 }
+
+#[test]
+fn dive_and_polyphony_follow_the_same_clock() {
+    let mut work = score();
+    work.layers = vec![work.layers[1].clone(); 2];
+    for (i, layer) in work.layers.iter_mut().enumerate() {
+        layer.origin.instruction_index = Some(i as u32);
+        layer.window = [0, work.cycle.length_samples];
+        layer.window_fade_samples = 0;
+        layer.events.clear();
+        for at in [72000, 144000] {
+            layer.events.push(Event {
+                at,
+                dur: 24000,
+                degree: 3,
+                velocity_milli: if i == 0 { 900 } else { 400 },
+                detune_cents_x100: 0,
+            });
+        }
+    }
+    let show = Exhibition::prepare(&work).unwrap();
+    assert!(show.pulse(80000, 0) > show.pulse(80000, 1));
+    assert!(show.pulse(80000, 1) > 0.);
+    assert_eq!(show.pulse(80000, 2), 0.);
+    assert_eq!(show.pulse(100000, 0), 0.);
+    assert_eq!(
+        show.pulse(80000, 1),
+        show.pulse(80000 + work.cycle.length_samples, 1)
+    );
+    assert!(show.evaluate(80000).zoom_in > 1.);
+    assert_eq!(show.evaluate(144000).focus[0], Some(0));
+}

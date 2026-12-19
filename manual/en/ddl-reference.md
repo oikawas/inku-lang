@@ -410,7 +410,7 @@ Numeric rotation is clockwise on the canvas, `0 <= angle < 360`, with up to six 
 
 Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Show a line's or free line's direction with its endpoints and do not add an angle to the same line.
 
-A row with no direction goes horizontally from left to right. A multi-mark row over a range follows the segment cut across the canvas by a line through the range center in the row's direction; marks occupy equal cell centers. A narrow range therefore does not fix the first and last marks at its edges. Use [3.9](#39-two-points-row-ends-and-line-ends) for explicit row endpoints.
+A row with no direction normally goes horizontally from left to right; when the numeric range is taller than wide in canvas fractions, it goes vertically. A multi-mark row over a range follows the segment cut across the canvas by a line through the range center in the row's direction; marks occupy equal cell centers. A narrow range therefore does not fix the first and last marks at its edges. Use [3.9](#39-two-points-row-ends-and-line-ends) for explicit row endpoints.
 
 ### 3.11 Actions
 
@@ -873,7 +873,7 @@ Saijiki v5 (DDL 40, 2026-12-15) removed the four categories below and ten words 
 | Size words (`大きな`, `小さな`, `ごく大きな`, `ごく小さな`) | `unresolved_clause` | The word has no effect, and the color word of the same phrase can be lost with it (`大きな赤い四角` becomes a black square). `普通の大きさの` keeps the color |
 | Relation phrases (`前の円に沿う`, `前の円に触れる`, `前の線の始点につながる` and the like) | `unresolved_clause`, plus a diagnostic on the action of that sentence (`MissingPlaceAction`) | The whole sentence is omitted, and only the shapes of earlier sentences remain |
 
-In English, a sentence containing `large`, `small`, `tall` or `diagonal` is omitted as a whole, and when nothing is left to draw the compile stops without a Score. `at center` and `at the top` behave as in Japanese: the word has no effect and the shape remains. What remains of each sentence is an observation for each word, not a guaranteed behavior. Rewrite a sentence that receives the diagnostic with numbers.
+In English, a relation phrase (`along the previous circle` in `draw a red line along the previous circle.`) is omitted by itself and the shape is still drawn, but a sentence containing `large`, `small`, `tall` or `diagonal` is omitted as a whole, and when nothing is left to draw the compile stops without a Score. `at center` and `at the top` behave as in Japanese: the word has no effect and the shape remains. What remains of each sentence is an observation for each word, not a guaranteed behavior. Rewrite a sentence that receives the diagnostic with numbers.
 
 The migration of saved works uses a table that turns these words into numbers: `中心に` becomes `「中心」（横1/3〜2/3、縦1/3〜2/3）に`, `小さな円` becomes `直径0.12の円`, `大きな円` becomes `直径0.36の円`, `縦長の四角` becomes `幅0.12、高さ0.24の四角`, and `全幅の線` becomes `長さ1の線`. A word that cannot be decided, such as `斜めの線`, becomes an empty parenthesis `「斜め」（）に`, and the placement helper places it when drawing (SPEC §12.17).
 
@@ -1101,7 +1101,7 @@ Each canonical word appears in one row above. The current asset has no configure
 | Current grammatical forms | 白い, 赤色, regular English form plurals, `sways`, `undulates` | Permitted grammar changes, rather than additional words or counts. |
 | Words not displayed | 多角形 | Read in direct DDL, but not displayed in the Saijiki or offered to the reader. |
 | Retired words | 描く, dash-dot, waxing, waning | Not accepted as current words. |
-| Words used only up to v4 | The words of the angle, place, proportion and size categories, and the relation words other than mirrored (the table in 4.2) | Not read in new DDL (`unresolved_clause`). Only the edition migration of saved documents (`pipeline_migrate_saijiki_v4`) rewrites them into the number forms. |
+| Words used only up to v4 | The words of the angle, place, proportion and size categories, and the relation words other than mirrored (the table in 4.2) | Not read in new DDL (`unresolved_clause`). Only the edition migration of saved documents rewrites them into the number forms. |
 | Words used only in v1 migration | 薄墨 / `pale ink wash`, ゆっくり / `slowly`, 速く / `quickly`, 震える / `trembling`, `trembles`, 滲む / `blurring`, 中央 / `middle`, and 点 meaning stipple | Not aliases in current instructions. Saved documents migrate to the current words. The point form and ink wash ground remain distinct current words. |
 | Words used only in v2 migration | ロットリング / `rotring`, クレヨン / `crayon`, 細筆 / `fine-brush`, 太筆 / `thick-brush`, ビュラン / `burin`, ドライポイント / `drypoint` | Not aliases in current instructions. The edition migration of saved documents and plugin definitions rewrites them to pen, chalk, gouache, and etching, and corrects the width words (4.3). |
 | v1 amplitude spellings | `fine`, `finely`, `large`, `largely` | Migrate to `narrowly` and `broadly` when they mean amplitude. |
@@ -1427,7 +1427,7 @@ Japanese DDL (reference):
 「下」（横0〜1、縦2/3〜1）に、黒のペンの直径0.02の点を7個並べる。
 ```
 
-### 5.14. Aquatint and a cloudform
+### 5.14. Mezzotint and a cloudform
 
 Aim: Use a cloudform as a standard closed shape, and combine texture with underpainting.
 

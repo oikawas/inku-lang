@@ -45,7 +45,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | contact-sheet / analyze / ddl-compare | Compare and analyze local artifacts (`analyze --replay` and `analyze --census --history` call the server's API) |
 | rasterize | Burn a folder of SVGs (`--in DIR`) to PNGs in another folder (`--out DIR`). `--width PX` sets the width (omitted, each SVG's declared width); one child process per file; `--workers` sets how many run at once |
 | measure-raster | Count the raster measurements of a folder of PNGs (pixel count, ground color, the share of faint and strong marks, mean distance from the ground, saturated marks). **It counts the image it was handed, at the width it was handed, and declares no width or scale flag.** To read a record at another width, burn at that width with `rasterize --width` and count the result. It never contacts a server |
-| vision-review | Run the configured vision model as a read-only mirror |
+| vision-review | Run the configured vision model as a read-only mirror (deprecated; removed in the next release) |
 | plugin | List and validate declarative DDL plugins, and draw a plugin file's words without installing it (preview) |
 | reference | Dump the implementation vocabulary and constant tables, read-only |
 | user / group | Manage user accounts and groups |
@@ -67,8 +67,8 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 |---|---|
 | `login --username` / `-u` | The user name to log in with. Required |
 | `login --password` / `-p` | The password. If omitted, you are asked for it interactively |
-| `models --vision-provider` | Save the default Vision provider. The choices are the same list as the other provider flags |
-| `models --stage1-provider` | Save the default provider for Stage 1 and Stage 2, used by paint and batch when they are not given one. It is not part of the model name |
+| `models --vision-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--vision-model provider:model` |
+| `models --stage1-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--stage1-model provider:model`. The saved value in the configuration file is still read but no longer written |
 | `models --stage1-model` | Save the default drawing model for paint and batch |
 | `models --vision-model` | Save the default Vision model for reading an image |
 | `models --color-catalog` | Save the default server color catalog for paint and batch |
@@ -118,7 +118,7 @@ uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, K
 | Flag | Contents |
 |---|---|
 | `--sketch` | Enable a sketch that adds place and light alongside the original description for interpretation. The server default is off; the Web UI uses the user's saved settings, which are on for a new user, so pass the flag to draw the same way. A switch with no value |
-| `--sketch-grain {fine,coarse}` | Compatibility flag for old works; unused by the current sketch |
+| `--sketch-grain {fine,coarse}` | Deprecated (removed in the next release); it has no effect and warns on standard error. Reading and writing `sketch_grain` of saved works stays |
 | `--sketch-text TEXT` | Use this sketch text instead of asking for a sketch from life, replaying a saved or hand-edited sketch |
 | `--route {stages,read_and_draw}` | How the description is drawn: `stages` (the current stages, the server default) or `read_and_draw` (the Web UI default for a new user; read from the speaker's eye, written as DDL and corrected once beside its drawing). With read and draw, `--sketch` passes through the reading and `--sketch-text` is an edited reading |
 | `--composition {off,on}` | With `--route read_and_draw` only: `on` first decides a composition and laws from the description (and its reading), then writes, measures, and corrects the DDL toward them, and chooses its colors before the commit; `off` (the server default; the Web UI default for a new user is `on`) draws read and draw as before. Writing `on` without `--route read_and_draw` is ignored by the server, so the CLI warns and sends |
@@ -152,7 +152,7 @@ In the output of `paint` and `batch` (the JSON on standard output), `requested_c
 
 | Flag | Contents |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. `--stage1-provider` is only shown in the run summary and is not sent |
+| `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. `--stage1-provider` is deprecated (removed in the next release), has no effect and is not sent. The summary's `stage1_provider` is split out of `provider:model` |
 | `--instruction-lang {auto,ja,en}` | The language of the instructions (DDL) written from the description; `auto` follows the description's language |
 | `--ui-lang LANG` | The value recorded as the UI language |
 
@@ -463,7 +463,7 @@ uv run inku-cli inspect "draw a blue line" --models "chatgpt:gpt-6.2-sol,gemini:
 Autonomous assessment by a Vision model, and reporting of words the interpreter could not read confidently.
 
 * **Assess a work with Vision**:
-  `review evaluate` and `vision-review` are NIM-only product features. The following example describes that feature; do not use it for future tests, comparisons, or Vision evaluation. Changing only `--model` to another provider's reference does not change the destination.
+  `review evaluate` and `vision-review` are deprecated (they warn and are removed in the next release; `review unread` stays). They are NIM-only product features. The following example describes that feature; do not use it for future tests, comparisons, or Vision evaluation. Changing only `--model` to another provider's reference does not change the destination.
   ```sh
   uv run inku-cli review evaluate drawing.png --model VISION_MODEL
   ```

@@ -45,7 +45,7 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | contact-sheet / analyze / ddl-compare | ローカル成果物の比較・解析（`analyze --replay` と `analyze --census --history` はサーバーのAPIを呼ぶ） |
 | rasterize | SVGのフォルダ（`--in DIR`）をPNGのフォルダ（`--out DIR`）へ焼く。`--width PX` で幅を決め（省くと各SVGの宣言の幅）、1ファイル1子プロセスで、`--workers` で同時に走らせる本数を決める |
 | measure-raster | PNGのフォルダの判定量（画素数・地の色・薄い痕と濃い痕の割合・地からの平均距離・彩度のある痕）を数える。**渡された画像をその幅のまま数え、幅や尺度の旗を持たない。**別の幅で読み直したいときは`rasterize --width`でその幅に焼いてから数える。`--in DIR` が必須で、`--out PATH` を省くと INPUT_DIR/raster-metrics.json へ書く。サーバーには繋がない |
-| vision-review | 設定済みvision modelによる読み取り専用評価 |
+| vision-review | 設定済みvision modelによる読み取り専用評価（廃止予定。次の版で消す） |
 | plugin | 宣言的DDLプラグインの一覧、検証、導入せずに描いて確かめる（preview） |
 | reference | 実装内の語彙・定数テーブルの読み取り専用ダンプ |
 | user / group | ユーザーアカウントとグループの管理 |
@@ -67,9 +67,9 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 |---|---|
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
-| `models --stage1-provider` | Stage 1・Stage 2 に使う既定のproviderを保存します。paint・batch で指定しないときに使います。モデル名（`provider:model`）には含まれません |
+| `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。設定ファイルの値は読むだけで、書かなくなります |
 | `models --stage1-model` | paintとbatchに使う既定の描画モデルを保存します |
-| `models --vision-provider` | 既定のVision providerを保存します。選べる値は他のprovider旗と同じ一覧です |
+| `models --vision-provider` | 廃止予定（次の版で消す。効かない）。providerは `--vision-model provider:model` の形で書きます |
 | `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します |
 | `models --color-catalog` | paintとbatchに使う既定のサーバー色カタログを保存します |
 
@@ -118,7 +118,7 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 | 旗 | 内容 |
 |---|---|
 | `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。Server の既定はなし（off）。Web UI は設定の既定で、新規の利用者は on。同じ絵にするなら旗を書く |
-| `--sketch-grain {fine,coarse}` | 旧作品との互換用の旗。現行写生には使わない |
+| `--sketch-grain {fine,coarse}` | 廃止予定（次の版で消す）。効かない旗で、使うと標準エラーに警告が出ます。保存済み作品の `sketch_grain` の読み書きは残ります |
 | `--sketch-text TEXT` | 写生を頼まず、この写生文を使う（保存済みまたは手で直した写生の再演） |
 | `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。Server の既定）か `read_and_draw`（Web の「言葉で描く」。Web の新規の利用者の既定。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
 | `--composition {off,on}` | `--route read_and_draw` のときだけ。`on` は記述（と読み）から先に構図と法則を決め、それに向けて指示書を書き、測って合わせ、直し、確定の前に配色を選ぶ。`off`（Server の既定。Web の新規の利用者の既定は `on`）は構図と法則を通さずに書く。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
@@ -152,7 +152,7 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 
 | 旗 | 内容 |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6.2-sol`）。両段に使います。`--stage1-provider` は実行の要約に表示されるだけで、送信されません |
+| `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6.2-sol`）。両段に使います。`--stage1-provider` は廃止予定（次の版で消す）で、効かず、送信もされません。要約の `stage1_provider` は `provider:model` から切り出して表示します |
 | `--instruction-lang {auto,ja,en}` | 記述から書く指示書（DDL）の言語。`auto` は記述の言語に従います |
 | `--ui-lang LANG` | UI言語として記録する値 |
 
@@ -462,7 +462,7 @@ uv run inku-cli inspect "青い線を引く" --models "chatgpt:gpt-6.2-sol,gemin
 Visionモデルによる自律的な出来栄え評価、および解釈に自信のなかった語彙のサーバー通知を行います。
 
 * **Vision による画の評価**:
-  `review evaluate`と`vision-review`はNIM専用の製品機能です。次の例はその機能の説明であり、今後のテスト・比較・Vision評価には使いません。`--model`だけを別providerの参照へ替えても送信先は変わりません。
+  `review evaluate`と`vision-review`は廃止予定です（使うと警告が出て、次の版で消えます。`review unread` は残ります）。NIM専用の製品機能で、次の例はその機能の説明であり、今後のテスト・比較・Vision評価には使いません。`--model`だけを別providerの参照へ替えても送信先は変わりません。
   ```sh
   uv run inku-cli review evaluate drawing.png --model VISION_MODEL
   ```

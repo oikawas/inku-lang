@@ -2189,7 +2189,6 @@ def test_refine_perform_follows_the_parent_sketch(monkeypatch):
 # (argv fragment, request key, the value the key must carry)
 SENDER_PARITY_FLAGS = [
     (["--sketch"], "sketch", True),
-    (["--sketch-grain", "coarse"], "sketch_grain", "coarse"),
     (["--sketch-text", "a wet black line"], "sketch_text", "a wet black line"),
     (["--wild"], "wild", True),
     (["--catalog-mode", "auto"], "catalog_mode", "auto"),
@@ -2267,8 +2266,11 @@ def test_paint_payload_without_the_new_flags_is_byte_for_byte_the_old_request():
         assert key not in payload, f"{key} を渡していないのに送っている"
 
 
-def test_paint_payload_grows_by_exactly_the_five_keys():
-    """13 keys before, 18 after -- and the 13 are the same 13.
+def test_paint_payload_grows_by_exactly_the_four_keys():
+    """13 keys before, 17 after -- and the 13 are the same 13.
+
+    It was 18 until `--sketch-grain` left this list as deprecated (2026-12-19;
+    it still reaches the body, see test_deprecation_notices.py).
 
     It was 14 and 19 until `include_thinking` left with the `--include-thinking`
     flag (2026-11-28; the Server never read it). The new keys were six until `interpretation_seed` left with the
@@ -2287,7 +2289,7 @@ def test_paint_payload_grows_by_exactly_the_five_keys():
 
     new_flags = [item for argv_fragment, _, _ in SENDER_PARITY_FLAGS for item in argv_fragment]
     everything = cli._paint_payload(parser.parse_args([*argv, *new_flags]), "一滴の墨")
-    assert len(everything) == 18
+    assert len(everything) == 17
     assert set(everything) - PAYLOAD_KEYS_BEFORE == {key for _, key, _ in SENDER_PARITY_FLAGS}
 
 

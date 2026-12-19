@@ -91,7 +91,7 @@ uv run inku-cli lineage show PARENT_ID
 ### ステップ 5: 出力画像の確認と選定
 書き出したPNGを同じ表示条件で見比べ、入力記述、構図、色、欠落や回帰を確認し、選定理由を記録します。Visionを併用する場合は、本人が公開したVisionのモデル（またはPrimary・Secondary）を明示できるWeb/APIの入口を使い、実際の接続とモデルを確認します。
 
-`review evaluate`と`vision-review`はNIM専用の製品機能です。このテスト・比較手順では実行しません。`--model`だけを上記のモデル参照へ替えても送信先は変わりません。必要なモデルを選べる入口が無ければ、画像の確認結果だけを記録して止めます。
+`review evaluate`と`vision-review`は廃止予定です（使うと警告が出て、次の版で消えます）。NIM専用の製品機能です。このテスト・比較手順では実行しません。`--model`だけを上記のモデル参照へ替えても送信先は変わりません。必要なモデルを選べる入口が無ければ、画像の確認結果だけを記録して止めます。
 
 ---
 
@@ -155,6 +155,6 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
 
 ### 4. `review`
 * **`review evaluate <PNG_FILE> [--model M] [--prompt P]`**
-  * NIM専用の製品機能を説明する項目です。今後のテスト・比較・Vision評価には使いません。
+  * 廃止予定（次の版で消す）。NIM専用の製品機能を説明する項目です。今後のテスト・比較・Vision評価には使いません。
 * **`review unread <WORD> --context <CONTEXT>`**
   * 指示書を書く工程（解釈）で AI が自信を持って読み取れなかった語彙（未読語）を、サーバーの未読語フィードバック台帳へ直接登録します。

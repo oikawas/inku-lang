@@ -13,6 +13,7 @@
 - inku-cli の `--sketch`・`--route`・`--composition` の help に、Server の既定（off・`stages`・off）と Web の新規利用者の既定（on・`read_and_draw`・on）が違うことを書きました。`--catalog-mode random` は推敲向きと書きました。
 - inku-cli は、メタデータだけが要る所で履歴を絵なしで読みます。`analyze --census --history`、`export-card`・`history-export` の hash の照合（`history-export` は選んだ作品だけ絵付きで読み直す）、`refine perform`（100 件の一覧でなく 1 件を id で読む）です。
 - inku-cli は `--save-history` の時だけ `paint`・`batch` に `Idempotency-Key` を付けます（`paint` は uuid、`batch` は `<batch_run_id>-<行>-<composition seed か 0>`。Server の時間切れの最後の再送も同じ鍵）。再送しても同じ記述の作品を二重に保存せず、保存済みの作品が返ります。
+- inku-cli の廃止予定です（この版では何も消さず、次の版で消します）。`--sketch-grain`（効きません）、`--stage1-provider`・`models --stage1-provider`・`models --vision-provider`（効きません。providerはモデルの中に `provider:model` で書きます。実行の要約の `stage1_provider` はその参照から切り出して表示します）、`refine generate`（`refine perform` の別名）、`vision-review`・`review evaluate`（NVIDIA NIM を直に叩く命令。`review unread` は残します）。使うと標準エラーに警告が出ますが、そのまま動きます。`--sketch-grain` は旗の表から外れましたが要求の本文には今までどおり入り、どれも書かない `paint` の本文は変わりません。`batch`・`analyze` の要約の `score_repair_part_*` の鍵（`score_repair_part_counts`・`score_repair_part_sample_counts`・`score_repair_part_sample_rates`・`score_repair_part_lines`）も廃止予定です。手元の bench の成果物のどれにも、これらが数える文言は無く、常に空です。読んでいる方は、次の版の前にお知らせください。`color_trace`・`math_balance_markers` は残します。
 
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 

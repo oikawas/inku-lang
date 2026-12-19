@@ -5236,7 +5236,7 @@ output JSON records paths, SVG bytes and SHA256, separate build and render times
 checkout provenance with Git HEAD/dirty state when available, and comparisons.
 It does not save or change history, or change the render engine version.
 
-Choose the drawing model with `--stage1-model` (in `provider:model` form); the CLI sends the same value for every send (`--stage1-provider` is used for summary display and saving configuration, and is not sent directly to the API). `--stage2-provider` / `--stage2-model` are retired, and the completion-model keys (`stage2_*`) in the configuration file are neither read nor written.
+Choose the drawing model with `--stage1-model` (in `provider:model` form); the CLI sends the same value for every send (`--stage1-provider` is deprecated and removed in the next release; it has no effect and is not sent to the API, and the summary's provider is split out of `provider:model`. `--vision-provider`, `--sketch-grain`, `vision-review`, `review evaluate` and `refine generate` are deprecated too). `--stage2-provider` / `--stage2-model` are retired, and the completion-model keys (`stage2_*`) in the configuration file are neither read nor written.
 
 `inku-cli paint` and `inku-cli batch` support `--input-mode paint|ddl`.
 The default `paint` mode sends natural-language input to `/api/paint` and runs

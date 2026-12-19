@@ -53,7 +53,8 @@ Sign in with ChatGPT / GPT-6.2-Sol (`chatgpt:gpt-6.2-sol`), or Secondary, Gemini
 targets, controls, fallbacks, and Vision evaluation. Stop if the chosen
 connection fails. The [AI testing reference](../manual/en/cli-reference-for-ai.md)
 describes the procedure. The NIM-only `vision-review` and `review evaluate`
-commands remain product features; do not use them in these tests or comparisons.
+commands are deprecated and will be removed in the next release; do not use
+them in these tests or comparisons. `review unread` stays.
 
 ```sh
 inku-cli paint "緑の弧を右上に置く" --stage1-model chatgpt:gpt-6.2-sol --save-history
@@ -293,8 +294,9 @@ positional arguments:
                         have
     analyze             analyze generated PNG/JSON outputs
     ddl-compare         compare normalized DDL artifacts side by side
-    vision-review       use the configured NIM vision model as a read-only
-                        visual mirror
+    vision-review       (deprecated; to be removed in the next release) use
+                        the configured NIM vision model as a read-only visual
+                        mirror
     reposition          place quoted phrases again in a child work
     ddl-export          export a saved work's DDL with the plugin definitions
                         it names (read back with paint --input-mode ddl
@@ -408,9 +410,9 @@ options:
 ```
 usage: inku-cli models [-h] [--base-url BASE_URL]
                        [--timeout-seconds TIMEOUT_SECONDS]
-                       [--stage1-provider {nvidia,anthropic,local}]
+                       [--stage1-provider STAGE1_PROVIDER]
                        [--stage1-model STAGE1_MODEL]
-                       [--vision-provider {nvidia,anthropic,local}]
+                       [--vision-provider VISION_PROVIDER]
                        [--vision-model VISION_MODEL]
                        [--color-catalog COLOR_CATALOG]
 
@@ -419,14 +421,17 @@ options:
   --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
                         HTTP timeout in seconds (default: 600)
-  --stage1-provider {nvidia,anthropic,local}
-                        save the default provider, used for Stage 1 and Stage
-                        2
+  --stage1-provider STAGE1_PROVIDER
+                        (deprecated; has no effect) saved only; name the
+                        provider inside --stage1-model as provider:model. To
+                        be removed in the next release
   --stage1-model STAGE1_MODEL
                         save the default model for paint and batch, used for
                         Stage 1 and Stage 2
-  --vision-provider {nvidia,anthropic,local}
-                        save the default Vision provider
+  --vision-provider VISION_PROVIDER
+                        (deprecated; has no effect) saved only; name the
+                        provider inside --vision-model as provider:model. To
+                        be removed in the next release
   --vision-model VISION_MODEL
                         save the default Vision model for image-reading
                         operations
@@ -446,7 +451,7 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                       [--svg-profile {display,editable,compat,live}]
                       [--input-mode {paint,ddl}]
-                      [--stage1-provider {nvidia,anthropic,local}]
+                      [--stage1-provider STAGE1_PROVIDER]
                       [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
@@ -505,10 +510,11 @@ options:
                         ddl: normalized DDL directly through Stage 2/render
                         (batch: each line is one DDL, and a title line is
                         skipped)
-  --stage1-provider {nvidia,anthropic,local}
-                        provider shown in the run summary only; it is not
-                        sent. Name the provider inside --stage1-model as
-                        provider:model
+  --stage1-provider STAGE1_PROVIDER
+                        (deprecated; has no effect) provider shown in the run
+                        summary only; it is not sent. Name the provider inside
+                        --stage1-model as provider:model. To be removed in the
+                        next release
   --stage1-model STAGE1_MODEL
                         model for both stages; default: the model saved by
                         models
@@ -535,8 +541,9 @@ options:
                         Web UI uses the user's saved settings, which are on
                         for a new user, so pass --sketch to draw the same way
   --sketch-grain {fine,coarse}
-                        the retired Stage 0.5 grain; kept for replaying saved
-                        works and unused by the current sketch
+                        (deprecated; has no effect) the retired Stage 0.5
+                        grain; kept for replaying saved works and unused by
+                        the current sketch. To be removed in the next release
   --sketch-text SKETCH_TEXT
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
@@ -605,7 +612,7 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                       [--svg-profile {display,editable,compat,live}]
                       [--input-mode {paint,ddl}]
-                      [--stage1-provider {nvidia,anthropic,local}]
+                      [--stage1-provider STAGE1_PROVIDER]
                       [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
@@ -647,10 +654,11 @@ options:
                         ddl: normalized DDL directly through Stage 2/render
                         (batch: each line is one DDL, and a title line is
                         skipped)
-  --stage1-provider {nvidia,anthropic,local}
-                        provider shown in the run summary only; it is not
-                        sent. Name the provider inside --stage1-model as
-                        provider:model
+  --stage1-provider STAGE1_PROVIDER
+                        (deprecated; has no effect) provider shown in the run
+                        summary only; it is not sent. Name the provider inside
+                        --stage1-model as provider:model. To be removed in the
+                        next release
   --stage1-model STAGE1_MODEL
                         model for both stages; default: the model saved by
                         models
@@ -677,8 +685,9 @@ options:
                         Web UI uses the user's saved settings, which are on
                         for a new user, so pass --sketch to draw the same way
   --sketch-grain {fine,coarse}
-                        the retired Stage 0.5 grain; kept for replaying saved
-                        works and unused by the current sketch
+                        (deprecated; has no effect) the retired Stage 0.5
+                        grain; kept for replaying saved works and unused by
+                        the current sketch. To be removed in the next release
   --sketch-text SKETCH_TEXT
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
@@ -1831,7 +1840,8 @@ usage: inku-cli review [-h] [--base-url BASE_URL]
 
 positional arguments:
   {evaluate,unread}
-    evaluate            evaluate drawing visual quality via Vision NIM
+    evaluate            (deprecated; to be removed in the next release)
+                        evaluate drawing visual quality via Vision NIM
     unread              submit an unread word feedback to server
 
 options:

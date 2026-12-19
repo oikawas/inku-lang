@@ -70,7 +70,6 @@ DEFAULT_BASE_URL = "http://127.0.0.1:8100"
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 600
 SERVER_DEFAULT_MODEL_LABEL = "server default"
 SERVER_DEFAULT_PROVIDER_LABEL = "server default"
-PROVIDERS = ("nvidia", "anthropic", "local")
 COLOR_KEYS = ("white", "black", "blue", "red", "green", "gray")
 ACHROMATIC_COLOR_KEYS = {"white", "black", "gray"}
 CHROMATIC_ACCENT_COLOR_KEYS = {"blue", "red", "green"}
@@ -610,6 +609,14 @@ def _sketch_response_summary(result: dict[str, Any]) -> dict[str, Any]:
         "sketch_state": result.get("sketch_state"),
     }
 
+def _provider_of_model(model: str | None) -> str | None:
+    """The provider written inside a provider:model reference, if any."""
+    if model and ":" in model:
+        provider = model.split(":", 1)[0]
+        return provider or None
+    return None
+
+
 def _model_summary(
     stage1_model: str | None,
     stage2_model: str | None,
@@ -617,6 +624,9 @@ def _model_summary(
     stage1_provider: str | None = None,
     stage2_provider: str | None = None,
 ) -> dict[str, str | None]:
+    # provider:model is split here, so the provider needs no flag of its own.
+    stage1_provider = stage1_provider or _provider_of_model(stage1_model)
+    stage2_provider = stage2_provider or _provider_of_model(stage2_model)
     return {
         "stage1_provider": stage1_provider,
         "stage1_model": stage1_model,
@@ -635,6 +645,8 @@ def _print_model_summary(
     stage1_provider: str | None = None,
     stage2_provider: str | None = None,
 ) -> None:
+    stage1_provider = stage1_provider or _provider_of_model(stage1_model)
+    stage2_provider = stage2_provider or _provider_of_model(stage2_model)
     print(f"Stage1 provider: {_display_provider(stage1_provider)}", file=sys.stderr)
     print(f"Stage1 model: {_display_model(stage1_model)}", file=sys.stderr)
     print(f"Stage2 provider: {_display_provider(stage2_provider)}", file=sys.stderr)
@@ -5119,8 +5131,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     )
     parser.add_argument(
         "--stage1-provider",
-        choices=PROVIDERS,
-        help="provider shown in the run summary only; it is not sent. Name the provider inside --stage1-model as provider:model",
+        help="(deprecated; has no effect) provider shown in the run summary only; it is not sent. Name the provider inside --stage1-model as provider:model. To be removed in the next release",
     )
     parser.add_argument("--stage1-model", help="model for both stages; default: the model saved by models")
     parser.add_argument(
@@ -5143,7 +5154,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     parser.add_argument(
         "--sketch-grain",
         choices=["fine", "coarse"],
-        help="the retired Stage 0.5 grain; kept for replaying saved works and unused by the current sketch",
+        help="(deprecated; has no effect) the retired Stage 0.5 grain; kept for replaying saved works and unused by the current sketch. To be removed in the next release",
     )
     parser.add_argument(
         "--sketch-text",
@@ -5250,9 +5261,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models")
     _add_common_server_args(models)
-    models.add_argument("--stage1-provider", choices=PROVIDERS, help="save the default provider, used for Stage 1 and Stage 2")
+    models.add_argument("--stage1-provider", help="(deprecated; has no effect) saved only; name the provider inside --stage1-model as provider:model. To be removed in the next release")
     models.add_argument("--stage1-model", help="save the default model for paint and batch, used for Stage 1 and Stage 2")
-    models.add_argument("--vision-provider", choices=PROVIDERS, help="save the default Vision provider")
+    models.add_argument("--vision-provider", help="(deprecated; has no effect) saved only; name the provider inside --vision-model as provider:model. To be removed in the next release")
     models.add_argument("--vision-model", help="save the default Vision model for image-reading operations")
     models.add_argument("--color-catalog", help="save the default server color catalog for paint and batch")
     models.set_defaults(func=command_models)
@@ -5332,7 +5343,7 @@ def build_parser() -> argparse.ArgumentParser:
     ddl_compare.add_argument("--output", "-o", help="report JSON path (default: ddl-comparison.json in the current directory)")
     ddl_compare.set_defaults(func=command_ddl_compare)
 
-    vision_review = subparsers.add_parser("vision-review", help="use the configured NIM vision model as a read-only visual mirror")
+    vision_review = subparsers.add_parser("vision-review", help="(deprecated; to be removed in the next release) use the configured NIM vision model as a read-only visual mirror")
     vision_review.add_argument("input_dir", help="directory of PNG outputs to review; the score JSON beside each PNG supplies its original description")
     vision_review.add_argument("--vision-model", help="Vision model (defaults to the CLI Vision setting, or meta/llama-3.2-90b-vision-instruct when that is unset; needs NVIDIA_API_KEY or NVIDIA_NIM_API_KEY)")
     vision_review.add_argument("--model", help="compatibility alias for --vision-model")
@@ -5759,7 +5770,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     refine_perform = refine_sub.add_parser("perform", help="perform a refinement from an existing work")
     add_refine_perform_arguments(refine_perform)
-    refine_generate = refine_sub.add_parser("generate", help="refine an existing work the same way as perform")
+    refine_generate = refine_sub.add_parser("generate", help="(deprecated; use refine perform) refine an existing work the same way as perform")
     add_refine_perform_arguments(refine_generate)
     # Keep the parser registered for compatibility but omit it from public help.
     refine_sub._choices_actions = [action for action in refine_sub._choices_actions if action.dest != "generate"]
@@ -5788,7 +5799,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_server_args(review)
     review_sub = review.add_subparsers(dest="review_cmd", required=True)
     
-    review_eval = review_sub.add_parser("evaluate", help="evaluate drawing visual quality via Vision NIM")
+    review_eval = review_sub.add_parser("evaluate", help="(deprecated; to be removed in the next release) evaluate drawing visual quality via Vision NIM")
     review_eval.add_argument("png_file", help="path to PNG image file of the drawing")
     review_eval.add_argument("--vision-model", help="Vision model (defaults to the CLI Vision setting, or nvidia/neva-22b when that is unset; needs NVIDIA_API_KEY or NVIDIA_NIM_API_KEY)")
     review_eval.add_argument("--model", help="compatibility alias for --vision-model")
@@ -5962,9 +5973,35 @@ def build_parser() -> argparse.ArgumentParser:
 
     return parser
 
+def _deprecation_warnings(args: argparse.Namespace) -> list[str]:
+    """What this run uses that the next release removes (warn only, still works)."""
+    notes: list[str] = []
+    if getattr(args, "sketch_grain", None):
+        notes.append("--sketch-grain is deprecated and has no effect; it will be removed in the next release")
+    if getattr(args, "stage1_provider", None) is not None:
+        notes.append(
+            "--stage1-provider is deprecated and has no effect; it will be removed in the next release. "
+            "Name the provider inside --stage1-model as provider:model"
+        )
+    if getattr(args, "vision_provider", None) is not None:
+        notes.append(
+            "--vision-provider is deprecated and has no effect; it will be removed in the next release. "
+            "Name the provider inside --vision-model as provider:model"
+        )
+    if getattr(args, "command", None) == "vision-review":
+        notes.append("vision-review is deprecated and will be removed in the next release")
+    if getattr(args, "command", None) == "review" and getattr(args, "review_cmd", None) == "evaluate":
+        notes.append("review evaluate is deprecated and will be removed in the next release (review unread stays)")
+    if getattr(args, "command", None) == "refine" and getattr(args, "refine_cmd", None) == "generate":
+        notes.append("refine generate is deprecated and will be removed in the next release; use refine perform")
+    return notes
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    for note in _deprecation_warnings(args):
+        print(f"warning: {note}", file=sys.stderr)
     try:
         return int(args.func(args) or 0)
     except CliError as exc:

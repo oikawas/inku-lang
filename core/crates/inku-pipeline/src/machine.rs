@@ -34,13 +34,15 @@ use crate::description_ddl::{DescriptionReading, DrawnFigure, ReadingItem};
 use crate::laws::{self, ComposedPlan, LawsContext};
 use crate::laws_record::{LawsBasis, LawsLayerRecord};
 use crate::prompts::{
-    DescriptionCatalogEntry, HOLE_COMPLETION_PROMPT_ID, HoleCompletionResult,
-    HolePatchEditResponse, HolePatchResponse, LEGACY_HOLE_COMPLETION_PROMPT_ID, LlmPrompt,
-    LlmStage, MacroPromptEntry, PREVIOUS_HOLE_COMPLETION_PROMPT_IDS, PromptImage, PromptLimits,
-    Stage1Context, build_hole_completion_prompt, build_sketch_prompt, build_stage1_prompt_for_run,
-    parse_catalog_selection_response, parse_hole_completion_response, parse_hole_patch_response,
-    parse_sketch_response, parse_stage1_response_and_plan_with_plugins,
-    with_hole_completion_feedback, with_stage1_background_feedback, with_stage1_compiler_feedback,
+    COMPOSITION_READING_WITH_STATED_PLACES_PROMPT_IDS, DescriptionCatalogEntry,
+    HOLE_COMPLETION_PROMPT_ID, HoleCompletionResult, HolePatchEditResponse, HolePatchResponse,
+    LEGACY_HOLE_COMPLETION_PROMPT_ID, LlmPrompt, LlmStage, MacroPromptEntry,
+    PREVIOUS_HOLE_COMPLETION_PROMPT_IDS, PromptImage, PromptLimits, Stage1Context,
+    TYPED_STAGE1_WITHOUT_PLACE_REPAIR_PROMPT_IDS, build_hole_completion_prompt,
+    build_sketch_prompt, build_stage1_prompt_for_run, parse_catalog_selection_response,
+    parse_hole_completion_response, parse_hole_patch_response, parse_sketch_response,
+    parse_stage1_response_and_plan_with_plugins, with_hole_completion_feedback,
+    with_stage1_background_feedback, with_stage1_compiler_feedback,
 };
 use crate::protocol::{
     ActionEcho, DecimalU64, EffectAction, EffectResult, Envelope, PROTOCOL_NAME, PROTOCOL_VERSION,
@@ -571,6 +573,29 @@ pub struct ColorsConfig {
     pub render_seed: Option<DecimalU64>,
 }
 
+/// Why a document is committed: the reason its commit carries to the host and
+/// to the steps after it. The wire strings are the names in snake case.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CommitReason {
+    /// The Stage 1 result of a run through the stages.
+    Stage1Generated,
+    /// The Stage 1 result a retry budget left with residual execution.
+    Stage1ResidualExecution,
+    /// The DDL written from an image.
+    ImageDdl,
+    /// The DDL read and drawn from a description.
+    DescriptionDdl,
+    /// A DDL the author wrote.
+    DirectDdl,
+    /// A completion patch the author approved.
+    UserApprovedPatch,
+    /// A DDL the author changed on a committed work.
+    UserDdlMutation,
+    /// Position words placed on a committed DDL.
+    WordsPlaced,
+}
+
 /// A document waiting for its colors: the plan it was printed from, the
 /// document (committed as it is when the colors fail), the reason its commit
 /// carries and what the laws handed on.
@@ -579,7 +604,7 @@ pub struct ColorsConfig {
 pub struct PendingColors {
     pub printed: PrintedPlan,
     pub document: VisibleDocument,
-    pub reason: String,
+    pub reason: CommitReason,
     #[serde(default)]
     pub handoff: LawsHandoff,
 }
@@ -603,7 +628,7 @@ pub struct CompositionConfig {
 pub struct PendingComposition {
     pub plan: WorkPlan,
     pub document: VisibleDocument,
-    pub reason: String,
+    pub reason: CommitReason,
 }
 
 /// How a run applies laws to its composed plan: present, the run asks
@@ -620,7 +645,7 @@ pub struct LawsConfig {}
 pub struct PendingLaws {
     pub composed: ComposedPlan,
     pub document: VisibleDocument,
-    pub reason: String,
+    pub reason: CommitReason,
     /// The reasons the stage refused the run's answers with, in order, which a
     /// request from the third on lists after the latest (2026-10-21).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -924,7 +949,7 @@ pub enum PipelinePhase {
     AwaitingVisibleDdlCommit {
         document: VisibleDocument,
         authority: AuthorityTransitionProposal,
-        reason: String,
+        reason: CommitReason,
         /// Only additions awaiting acknowledgment. Older hosts sent the full record.
         #[serde(
             default,
@@ -1682,10 +1707,10 @@ impl PipelineSnapshot {
         &mut self,
         document: VisibleDocument,
         authority: AuthorityTransitionProposal,
-        reason: &str,
+        reason: CommitReason,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
-        if reason != "user_approved_patch" {
+        if reason != CommitReason::UserApprovedPatch {
             self.hole_completion_check = None;
         }
         self.stage1_fallback = None;
@@ -1707,7 +1732,7 @@ impl PipelineSnapshot {
         self.phase = PipelinePhase::AwaitingVisibleDdlCommit {
             document,
             authority,
-            reason: reason.into(),
+            reason,
             completion_ranges: None,
         };
         // The proposed bytes are not authoritative until the host ACK. Keep
@@ -2331,7 +2356,13 @@ impl PipelineSnapshot {
             _ => None,
         };
         self.event(events, "stage1_fallback", detail)?;
-        self.settle_stage1(document, plan, "stage1_generated", description, events)
+        self.settle_stage1(
+            document,
+            plan,
+            CommitReason::Stage1Generated,
+            description,
+            events,
+        )
     }
 
     /// Commit a settled Stage 1 result. When the run composes, the plan's layers
@@ -2341,7 +2372,7 @@ impl PipelineSnapshot {
         &mut self,
         candidate: VisibleDocument,
         plan: Option<WorkPlan>,
-        reason: &str,
+        reason: CommitReason,
         description: Option<String>,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
@@ -2373,7 +2404,7 @@ impl PipelineSnapshot {
                     self.composition = Some(PendingComposition {
                         plan,
                         document: candidate,
-                        reason: reason.to_owned(),
+                        reason,
                     });
                     return self.begin_llm(prompt, Some(description), Vec::new(), events);
                 }
@@ -2425,7 +2456,7 @@ impl PipelineSnapshot {
     fn commit_stage1(
         &mut self,
         document: VisibleDocument,
-        reason: &str,
+        reason: CommitReason,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
         // A new DDL declares the paper it is written for (DDL 26).
@@ -2466,7 +2497,9 @@ impl PipelineSnapshot {
             return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
         };
         if self.action.as_ref().is_some_and(|a| {
-            a.payload["prompt"]["prompt_id"] == "inku.composition-reading-prompt.v4"
+            a.payload["prompt"]["prompt_id"]
+                .as_str()
+                .is_some_and(|id| COMPOSITION_READING_WITH_STATED_PLACES_PROMPT_IDS.contains(&id))
         }) {
             plan_places::restore_v4_places(&mut parsed.reading, response);
         }
@@ -2490,7 +2523,7 @@ impl PipelineSnapshot {
             pending.document,
             plan,
             reading,
-            &pending.reason,
+            pending.reason,
             description,
             events,
         )
@@ -2504,7 +2537,7 @@ impl PipelineSnapshot {
         candidate: VisibleDocument,
         plan: WorkPlan,
         reading: CheckedReading,
-        reason: &str,
+        reason: CommitReason,
         description: Option<String>,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
@@ -2608,7 +2641,7 @@ impl PipelineSnapshot {
         &mut self,
         document: VisibleDocument,
         composed: ComposedPlan,
-        reason: &str,
+        reason: CommitReason,
         description: Option<String>,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
@@ -2644,7 +2677,7 @@ impl PipelineSnapshot {
         self.laws = Some(PendingLaws {
             composed,
             document,
-            reason: reason.to_owned(),
+            reason,
             refused: Vec::new(),
             counted: BTreeSet::new(),
         });
@@ -2774,7 +2807,7 @@ impl PipelineSnapshot {
             document,
             printed,
             handoff,
-            &pending.reason,
+            pending.reason,
             Some(description),
             events,
         )
@@ -2918,7 +2951,7 @@ impl PipelineSnapshot {
             pending.document,
             printed,
             LawsHandoff::default(),
-            &pending.reason,
+            pending.reason,
             description,
             events,
         )
@@ -2932,7 +2965,7 @@ impl PipelineSnapshot {
         document: VisibleDocument,
         printed: PrintedPlan,
         handoff: LawsHandoff,
-        reason: &str,
+        reason: CommitReason,
         description: Option<String>,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
@@ -2964,7 +2997,7 @@ impl PipelineSnapshot {
         self.colors = Some(PendingColors {
             printed,
             document,
-            reason: reason.to_owned(),
+            reason,
             handoff,
         });
         self.begin_llm(prompt, description, Vec::new(), events)
@@ -3113,7 +3146,7 @@ impl PipelineSnapshot {
                     .collect::<Vec<_>>()
             );
         }
-        self.commit_stage1(document, &pending.reason, events)
+        self.commit_stage1(document, pending.reason, events)
     }
 
     /// Ask for the colors again with the tool's reason for refusing the answer,
@@ -3213,7 +3246,7 @@ impl PipelineSnapshot {
             return self.description_colors_fallback(pending.document, payload, events);
         }
         self.event(events, "colors_fallback", payload)?;
-        self.commit_stage1(pending.document, &pending.reason, events)
+        self.commit_stage1(pending.document, pending.reason, events)
     }
 
     fn residual_execution_preflight(&self, candidate: &VisibleDocument) -> bool {
@@ -3655,7 +3688,7 @@ impl PipelineSnapshot {
                     pending.document,
                     pending.plan,
                     reading,
-                    &pending.reason,
+                    pending.reason,
                     description,
                     events,
                 )
@@ -4415,7 +4448,9 @@ impl PipelineSnapshot {
                 };
                 if let Some(plan) = plan.as_mut()
                     && self.action.as_ref().is_some_and(|a| {
-                        a.payload["prompt"]["prompt_id"] != "inku.typed-stage1-work-plan-prompt.v1"
+                        !a.payload["prompt"]["prompt_id"].as_str().is_some_and(|id| {
+                            TYPED_STAGE1_WITHOUT_PLACE_REPAIR_PROMPT_IDS.contains(&id)
+                        })
                     })
                     && let issues = plan_places::repair(plan, &response, &self.config, &plugins)
                     && !issues.is_empty()
@@ -4513,7 +4548,7 @@ impl PipelineSnapshot {
                         return self.commit_document(
                             candidate,
                             next,
-                            "stage1_residual_execution",
+                            CommitReason::Stage1ResidualExecution,
                             events,
                         );
                     }
@@ -4535,7 +4570,13 @@ impl PipelineSnapshot {
                 )? {
                     return Ok(());
                 }
-                self.settle_stage1(candidate, plan, "stage1_generated", description, events)
+                self.settle_stage1(
+                    candidate,
+                    plan,
+                    CommitReason::Stage1Generated,
+                    description,
+                    events,
+                )
             }
             LlmStage::ReadComposition => {
                 self.composition_response(&response, spent_ms, description, events)
@@ -4747,7 +4788,12 @@ fn advance_impl(
                         state.new_document(source)?
                     };
                     document.document()?;
-                    state.commit_document(document, next, "user_ddl_mutation", &mut events)?;
+                    state.commit_document(
+                        document,
+                        next,
+                        CommitReason::UserDdlMutation,
+                        &mut events,
+                    )?;
                 }
             }
             PipelineInput::GenerateFromDescription {
@@ -4832,7 +4878,12 @@ fn advance_impl(
                 )?
                 .ok_or(ProtocolError::SemanticViolation)?;
                 let record = record_after_patch(&base, &validated);
-                state.commit_document(candidate, next, "user_approved_patch", &mut events)?;
+                state.commit_document(
+                    candidate,
+                    next,
+                    CommitReason::UserApprovedPatch,
+                    &mut events,
+                )?;
                 if let PipelinePhase::AwaitingVisibleDdlCommit {
                     completion_ranges, ..
                 } = &mut state.phase
@@ -5019,7 +5070,7 @@ fn advance_impl(
                         .propose_committed_user_ddl_mutation(state.authority.revision(), true),
                 )?
                 .ok_or(ProtocolError::InternalInvariant)?;
-                state.commit_document(document, next, "direct_ddl", &mut events)?;
+                state.commit_document(document, next, CommitReason::DirectDdl, &mut events)?;
             }
             AuthoringInput::Description {
                 description,
@@ -5288,14 +5339,14 @@ impl PipelineSnapshot {
                 self.authority = authority.next_state;
                 self.document = Some(document.clone());
                 self.action = None;
-                if reason == "words_placed" {
+                if reason == CommitReason::WordsPlaced {
                     self.placement_record = self
                         .placing
                         .take()
                         .ok_or(ProtocolError::InvalidState)?
                         .record;
                 }
-                if reason == "user_approved_patch"
+                if reason == CommitReason::UserApprovedPatch
                     && let Some(added) = completion_ranges
                 {
                     if self.placement_record.is_none() && self.completion_ranges.is_some() {
@@ -5344,12 +5395,15 @@ impl PipelineSnapshot {
                 // not mend: a completion without the image would guess them. A
                 // DDL read and drawn from a description keeps them too, as its
                 // prototype did.
-                let completing = reason != "words_placed"
-                    && reason != "user_approved_patch"
-                    && reason != "stage1_residual_execution"
-                    && reason != "image_ddl"
-                    && reason != "description_ddl";
-                if reason == "user_approved_patch" {
+                let completing = !matches!(
+                    reason,
+                    CommitReason::WordsPlaced
+                        | CommitReason::UserApprovedPatch
+                        | CommitReason::Stage1ResidualExecution
+                        | CommitReason::ImageDdl
+                        | CommitReason::DescriptionDdl
+                );
+                if reason == CommitReason::UserApprovedPatch {
                     if let Some(report) = self.hole_completion_check.clone() {
                         self.event(events, "hole_completion_checked", report)?;
                     }
@@ -5384,8 +5438,10 @@ impl PipelineSnapshot {
                 if supports_place_words
                     && self.allow_placement
                     && matches!(
-                        reason.as_str(),
-                        "direct_ddl" | "user_approved_patch" | "user_ddl_mutation"
+                        reason,
+                        CommitReason::DirectDdl
+                            | CommitReason::UserApprovedPatch
+                            | CommitReason::UserDdlMutation
                     )
                     && self.start_placement(&raw, events)?
                 {

@@ -11,7 +11,7 @@
 use serde_json::json;
 
 use super::{
-    DescriptionDdlRecord, ImageDdlRecord, PipelinePhase, PipelineRenderCanvas,
+    CommitReason, DescriptionDdlRecord, ImageDdlRecord, PipelinePhase, PipelineRenderCanvas,
     PipelineRenderOptions, PipelineSnapshot, VisibleDocument, WrittenDdlRound, message_names,
     proposal,
 };
@@ -962,11 +962,11 @@ impl PipelineSnapshot {
             Written::Image => (
                 self.authority
                     .propose_committed_user_ddl_mutation(revision, true),
-                "image_ddl",
+                CommitReason::ImageDdl,
             ),
             Written::Description => (
                 self.authority.propose_stage1_result_commit(revision),
-                "description_ddl",
+                CommitReason::DescriptionDdl,
             ),
         };
         let next = proposal(outcome)?.ok_or(ProtocolError::InternalInvariant)?;

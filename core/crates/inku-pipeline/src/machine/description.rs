@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use super::written::Written;
 use super::{
-    CompositionRequest, CompositionRound, CompositionState, DescriptionColorsRecord,
+    CommitReason, CompositionRequest, CompositionRound, CompositionState, DescriptionColorsRecord,
     DescriptionCompositionRecord, DescriptionDdlRecord, PendingColors, PipelineSnapshot,
     ReadingState, SketchRequest, VisibleDocument, message_names,
 };
@@ -675,7 +675,7 @@ impl PipelineSnapshot {
         self.colors = Some(PendingColors {
             printed: plan.printed,
             document,
-            reason: "description_ddl".to_owned(),
+            reason: CommitReason::DescriptionDdl,
             handoff: LawsHandoff::default(),
         });
         self.begin_llm(prompt, Some(description), Vec::new(), events)
@@ -836,9 +836,10 @@ mod tests {
     use crate::image_ddl::tests::{a4_compiler, palette};
     use crate::machine::written::DRAW_IMAGE_REVIEW;
     use crate::machine::{
-        AuthoringInput, CatalogCandidate, ColorsConfig, CompositionRequest, CompositionState,
-        DescriptionColorsRecord, DescriptionDdlConfig, DescriptionRoute, PipelineConfig,
-        PipelineInput, PipelinePhase, PipelineSnapshot, ReadingState, SketchRequest, StepOutput,
+        AuthoringInput, CatalogCandidate, ColorsConfig, CommitReason, CompositionRequest,
+        CompositionState, DescriptionColorsRecord, DescriptionDdlConfig, DescriptionRoute,
+        PipelineConfig, PipelineInput, PipelinePhase, PipelineSnapshot, ReadingState,
+        SketchRequest, StepOutput,
     };
     use crate::prompts::{DescriptionCatalogEntry, LlmStage, PromptImage};
     use crate::protocol::{DecimalU64, EffectResult, ProviderFailure, RetryPolicy, ThinkingMark};
@@ -4298,5 +4299,29 @@ mod tests {
             }
         }
         assert_eq!(seen, PINS.len() + 12);
+    }
+
+    #[test]
+    fn a_commit_reason_is_written_as_the_string_the_hosts_read() {
+        for (reason, wire) in [
+            (CommitReason::Stage1Generated, "stage1_generated"),
+            (
+                CommitReason::Stage1ResidualExecution,
+                "stage1_residual_execution",
+            ),
+            (CommitReason::ImageDdl, "image_ddl"),
+            (CommitReason::DescriptionDdl, "description_ddl"),
+            (CommitReason::DirectDdl, "direct_ddl"),
+            (CommitReason::UserApprovedPatch, "user_approved_patch"),
+            (CommitReason::UserDdlMutation, "user_ddl_mutation"),
+            (CommitReason::WordsPlaced, "words_placed"),
+        ] {
+            assert_eq!(serde_json::to_value(reason).unwrap(), json!(wire));
+            assert_eq!(
+                serde_json::from_value::<CommitReason>(json!(wire)).unwrap(),
+                reason
+            );
+        }
+        assert!(serde_json::from_value::<CommitReason>(json!("unknown")).is_err());
     }
 }

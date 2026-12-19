@@ -8,6 +8,7 @@ use serde_json::{Value, json, value::RawValue};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::authority::{AuthoringAuthority, VariationOrigin};
+use crate::draw_options::{CATALOG_MODES, DRAW_ROUTES};
 
 const MAX_LINE: usize = 64 * 1024 * 1024;
 const KINDS: [&str; 6] = [
@@ -240,8 +241,8 @@ const REFINEMENT_FIELDS: [&str; 7] = [
     "saijiki",
 ];
 const HISTORY_CHOICES: [(&str, &[&str]); 2] = [
-    ("draw_route", &["stages", "read_and_draw"]),
-    ("catalog_mode", &["fixed", "auto", "random"]),
+    ("draw_route", &DRAW_ROUTES),
+    ("catalog_mode", &CATALOG_MODES),
 ];
 /// The devices a work is drawn on, spelled as the header's `producer.host`.
 /// Checked only when writing: a reader accepts any string, so a device added
@@ -251,8 +252,8 @@ const HISTORY_WRITE_CHOICES: [(&str, &[&str]); 1] = [(
     &["server", "android", "apple-macos", "apple-ios"],
 )];
 const REFINEMENT_OPTIONS: [(&str, &[&str]); 3] = [
-    ("catalog_mode", &["fixed", "auto", "random"]),
-    ("route", &["stages", "read_and_draw"]),
+    ("catalog_mode", &CATALOG_MODES),
+    ("route", &DRAW_ROUTES),
     ("ui_lang", &["ja", "en"]),
 ];
 

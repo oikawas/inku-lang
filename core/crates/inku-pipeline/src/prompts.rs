@@ -48,6 +48,19 @@ pub(crate) const PREVIOUS_HOLE_COMPLETION_PROMPT_IDS: &[&str] = &[
 ];
 pub(crate) const LEGACY_HOLE_COMPLETION_PROMPT_ID: &str =
     "inku.visible-ddl-hole-completion-prompt.v2";
+/// Stage 1 requests of the edition that came before the core repaired a
+/// plan's places (`plan_places::repair`): a run saved while it waited for such
+/// an answer reads the answer without that repair. Every other edition, v2
+/// and v3 among them, is read with it.
+pub(crate) const TYPED_STAGE1_WITHOUT_PLACE_REPAIR_PROMPT_IDS: &[&str] =
+    &["inku.typed-stage1-work-plan-prompt.v1"];
+/// Composition reading requests of the edition whose answer states the
+/// places of the layers (`stated_places`): a run saved while it waited for
+/// such an answer has the places read back into the reading
+/// (`plan_places::restore_v4_places`). The present edition does not state
+/// them.
+pub(crate) const COMPOSITION_READING_WITH_STATED_PLACES_PROMPT_IDS: &[&str] =
+    &["inku.composition-reading-prompt.v4"];
 
 const PROMPT_DIGEST_DOMAIN: &[u8] = b"inku.llm-prompt.v1";
 const CATALOG_DIGEST_DOMAIN: &[u8] = b"inku.prompt-catalog-projection.v1";

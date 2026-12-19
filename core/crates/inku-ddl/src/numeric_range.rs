@@ -122,6 +122,10 @@ pub fn measure(text: &str, language: ResolvedInstructionLanguage) -> Option<Exac
 
 use crate::{ResolvedInstructionLanguage, SourceSpan};
 
+/// The most via points a path may name between its two ends (so at most 16 points in all). The
+/// geometry analysis refuses a longer path and `placement_phrase::clear_overlong_paths` drops it.
+pub(crate) const MAX_PATH_VIA_POINTS: usize = 14;
+
 /// The largest denominator a range value may have: six decimal places, or a
 /// fraction whose parts stay within one million.
 const MAX_DENOMINATOR: u64 = 1_000_000;
@@ -436,7 +440,7 @@ fn japanese_angle(source: &str, start: usize) -> Option<NumericAngleLexeme> {
     let (cursor, degrees, degrees_span) = number(
         source,
         skip_japanese_space(source, cursor),
-        japanese_digit,
+        measure_digit,
         |character| matches!(character, '.' | '．'),
         |c| matches!(c, '/' | '／'),
     )?;
@@ -568,13 +572,13 @@ fn japanese_number(
     number(
         source,
         start,
-        japanese_digit,
+        measure_digit,
         |character| matches!(character, '.' | '．'),
         |character| matches!(character, '/' | '／'),
     )
 }
 
-fn japanese_digit(character: char) -> Option<u64> {
+fn measure_digit(character: char) -> Option<u64> {
     match character {
         '0'..='9' => Some(u64::from(character as u32 - '0' as u32)),
         '０'..='９' => Some(u64::from(character as u32 - '０' as u32)),

@@ -2781,7 +2781,7 @@ fn build_semantic_entities(
     // In a multi-head phrase each prefix size belongs to the following head.
     // Carry the shared leading range once on the first head, like a cycle's
     // quantity. Lowering consumes it at the group boundary.
-    if crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5 {
+    if crate::saijiki::reader().grammar().group_leading_range {
         let markers =
             crate::attachment::collect_coordination_marker_evidence(document, &clause_stream);
         // Only a range can place a group. Leave point/segment ownership

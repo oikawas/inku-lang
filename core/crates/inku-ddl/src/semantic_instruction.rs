@@ -415,7 +415,9 @@ pub(crate) fn fill_phrase_ranges(
                 .atoms
                 .iter()
                 .position(|atom| atom.span() == action_span)?];
-            let leading_range = crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5
+            let leading_range = crate::saijiki::reader()
+                .grammar()
+                .english_with_leading_range
                 && matches!(
                     prefix.last(),
                     Some(ClauseAtom::FunctionWord {
@@ -1615,7 +1617,7 @@ fn semantic_entity_owned_spans(entity: &SemanticEntity) -> BTreeSet<(usize, usiz
         .iter()
         .chain(&entity.additional_explicit_geometries)
     {
-        if crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5 {
+        if crate::saijiki::reader().grammar().numeric_dimension_spans {
             use crate::SemanticExplicitGeometry::*;
             let mut add = |v: &crate::SemanticGeometryValue| {
                 for span in [v.keyword_provenance.span, v.decimal.provenance.span] {

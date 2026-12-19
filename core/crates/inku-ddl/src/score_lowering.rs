@@ -3008,12 +3008,7 @@ fn lower_verified_stage15_shared<'a>(
                 }
             }
         }
-        let (width, height) = context.canvas_format.integer_ratio();
-        let short = width.min(height);
-        let mut domain = [
-            Rational::from_ratio(width.into(), short.into()).expect("valid canvas ratio"),
-            Rational::from_ratio(height.into(), short.into()).expect("valid canvas ratio"),
-        ];
+        let mut domain = canvas_domain(context).expect("valid canvas ratio");
         if let Some(bounds) = bounds
             && matches!(action, PlacementAction::Scatter | PlacementAction::Tile)
         {
@@ -3998,12 +3993,7 @@ fn lower_verified_stage15_shared<'a>(
             .iter()
             .map(|member| u64::from(member.logical_count()))
             .sum();
-        let (width, height) = context.canvas_format.integer_ratio();
-        let short = width.min(height);
-        let mut domain = [
-            Rational::from_ratio(width.into(), short.into()).expect("valid canvas ratio"),
-            Rational::from_ratio(height.into(), short.into()).expect("valid canvas ratio"),
-        ];
+        let mut domain = canvas_domain(context).expect("valid canvas ratio");
         if matches!(
             layout,
             inku_score::GroupLayout::Scatter
@@ -5702,12 +5692,7 @@ fn resolve_object_plan(
 ) -> Result<ObjectPlacementPlan, Vec<ScoreFieldGap>> {
     let resolved = resolve_complete_object(input, context, true)?;
     let build = || -> Result<ObjectPlacementPlan, ScoreFieldGap> {
-        let (width, height) = context.canvas_format.integer_ratio();
-        let short = width.min(height);
-        let mut domain = [
-            Rational::from_ratio(width.into(), short.into())?,
-            Rational::from_ratio(height.into(), short.into())?,
-        ];
+        let mut domain = canvas_domain(context)?;
         let mut default_line_axis = [1, 0];
         let mut line_up_range = None;
         let mut segment = None;
@@ -7489,6 +7474,17 @@ fn line_up_chord(
 /// scatter or tile then stay inside the range instead of spreading over a
 /// canvas-sized area around it. A line-up runs its chord across the canvas
 /// instead (`line_up_chord`).
+/// The paper as a domain in units of its shorter side (a square is `[1, 1]`), which a group's
+/// range then scales; each caller keeps its own condition for scaling.
+fn canvas_domain(context: ScoreLoweringContext) -> Result<[Rational; 2], ScoreFieldGap> {
+    let (width, height) = context.canvas_format.integer_ratio();
+    let short = width.min(height);
+    Ok([
+        Rational::from_ratio(width.into(), short.into())?,
+        Rational::from_ratio(height.into(), short.into())?,
+    ])
+}
+
 fn scale_domain_to_range(
     domain: &mut [Rational; 2],
     range: crate::geometry::RationalRange,

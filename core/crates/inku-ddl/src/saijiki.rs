@@ -39,6 +39,38 @@ pub const SAIJIKI_V3_ASSET_ID: &str = "inku.saijiki.v3";
 
 const SAIJIKI_V3_ASSET_BYTES: &[u8] = include_bytes!("../assets/saijiki-v3.json");
 
+/// Identities of the retired editions, oldest first. Each is embedded so a document or Macro
+/// definition written with it can be migrated once to the current edition. A host or a
+/// pipeline stage that must tell "a retired edition (migrate it)" from "not a Saijiki edition"
+/// asks `saijiki_edition_status`; none keeps a list of its own.
+pub const RETIRED_SAIJIKI_ASSET_IDS: [&str; 4] = [
+    SAIJIKI_V1_ASSET_ID,
+    SAIJIKI_V2_ASSET_ID,
+    SAIJIKI_V3_ASSET_ID,
+    SAIJIKI_V4_ASSET_ID,
+];
+
+/// What an edition identity names.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SaijikiEditionStatus {
+    /// The edition every compilation reads (`SAIJIKI_ASSET_ID`).
+    Current,
+    /// An edition whose documents are migrated to the current one
+    /// (`RETIRED_SAIJIKI_ASSET_IDS`).
+    Retired,
+}
+
+/// Whether `id` names the current edition, a retired edition, or none that is known.
+pub fn saijiki_edition_status(id: &str) -> Option<SaijikiEditionStatus> {
+    if id == SAIJIKI_ASSET_ID {
+        Some(SaijikiEditionStatus::Current)
+    } else if RETIRED_SAIJIKI_ASSET_IDS.contains(&id) {
+        Some(SaijikiEditionStatus::Retired)
+    } else {
+        None
+    }
+}
+
 /// The Saijiki edition a reader recognizes words from.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SaijikiEdition {
@@ -54,6 +86,13 @@ pub(crate) enum SaijikiEdition {
 
 // The synchronous migration is the only caller allowed to compile retired source.
 // Restore the previous reader even on unwind; caches remain edition-specific.
+//
+// The reader is per thread, but a `static` is per process: never put a value that follows the
+// reader (`reader()`, `core_modifier_surface_forms`, `project_macro_semantic_ref`,
+// `parse_neutral_lexemes`) into a `static` that is not keyed by edition. Whichever reader asked
+// first would decide the answer for the rest of the process, on every thread. A cache built once
+// names its edition (`core_modifier_surface_forms_in(SaijikiEdition::CURRENT, ..)`,
+// `project_macro_semantic_ref_in`) or holds one slot per edition.
 thread_local! { static V4_READER: std::cell::Cell<bool> = const {std::cell::Cell::new(false)}; }
 pub(crate) fn read_v4<T>(f: impl FnOnce() -> T) -> T {
     with_reader(true, f)
@@ -76,9 +115,66 @@ pub(crate) fn reader() -> SaijikiEdition {
     }
 }
 
+/// What the DDL grammar of one Saijiki edition accepts or retires. The grammar changes with the
+/// edition's words, so every place that tells editions' grammars apart asks here instead of
+/// comparing the reader with one edition: `SaijikiEdition::grammar` matches every edition, so
+/// adding one stops compiling until its grammar is stated, and an edition after v5 cannot
+/// silently fall back to the old grammar.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct GrammarCapabilities {
+    /// The quoted orientation phrase (`「傾けて」（回転20度）`) is retired.
+    pub retires_orientation_phrase: bool,
+    /// The retired phrases that connect to the middle or an end of a previous line
+    /// (`前の線の途中につながる`) are not read as relations.
+    pub retires_connected_phrases: bool,
+    /// A crescent's width may stand alone, with no height.
+    pub crescent_width_alone: bool,
+    /// A numeric size keyword ends the Japanese word before it.
+    pub numeric_size_boundary: bool,
+    /// An explicit numeric dimension owns its keyword and number as source spans.
+    pub numeric_dimension_spans: bool,
+    /// The range before the first head of a coordinated group is carried to that head.
+    pub group_leading_range: bool,
+    /// An English `with` clause may start with a leading numeric range.
+    pub english_with_leading_range: bool,
+}
+
+impl GrammarCapabilities {
+    /// The grammar of Saijiki v1 to v4.
+    const BEFORE_NUMERIC_PLACEMENT: Self = Self {
+        retires_orientation_phrase: false,
+        retires_connected_phrases: false,
+        crescent_width_alone: false,
+        numeric_size_boundary: false,
+        numeric_dimension_spans: false,
+        group_leading_range: false,
+        english_with_leading_range: false,
+    };
+    /// The grammar of Saijiki v5.
+    const NUMERIC_PLACEMENT: Self = Self {
+        retires_orientation_phrase: true,
+        retires_connected_phrases: true,
+        crescent_width_alone: true,
+        numeric_size_boundary: true,
+        numeric_dimension_spans: true,
+        group_leading_range: true,
+        english_with_leading_range: true,
+    };
+}
+
 impl SaijikiEdition {
     /// The edition every compilation reads.
     pub(crate) const CURRENT: Self = Self::V5;
+
+    /// The grammar this edition's documents are read with.
+    pub(crate) const fn grammar(self) -> GrammarCapabilities {
+        match self {
+            Self::V1 | Self::V2 | Self::V3 | Self::V4 => {
+                GrammarCapabilities::BEFORE_NUMERIC_PLACEMENT
+            }
+            Self::V5 => GrammarCapabilities::NUMERIC_PLACEMENT,
+        }
+    }
 
     pub(crate) fn asset(self) -> &'static SaijikiAsset {
         match self {
@@ -2114,6 +2210,95 @@ fn surface_score_pairs(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_current_grammar_has_every_v5_capability_and_the_retired_editions_none() {
+        let v5 = SaijikiEdition::CURRENT.grammar();
+        // Destructured in full, so a capability added later must be stated here.
+        let GrammarCapabilities {
+            retires_orientation_phrase,
+            retires_connected_phrases,
+            crescent_width_alone,
+            numeric_size_boundary,
+            numeric_dimension_spans,
+            group_leading_range,
+            english_with_leading_range,
+        } = v5;
+        assert!(
+            retires_orientation_phrase
+                && retires_connected_phrases
+                && crescent_width_alone
+                && numeric_size_boundary
+                && numeric_dimension_spans
+                && group_leading_range
+                && english_with_leading_range
+        );
+        for edition in [
+            SaijikiEdition::V1,
+            SaijikiEdition::V2,
+            SaijikiEdition::V3,
+            SaijikiEdition::V4,
+        ] {
+            let GrammarCapabilities {
+                retires_orientation_phrase,
+                retires_connected_phrases,
+                crescent_width_alone,
+                numeric_size_boundary,
+                numeric_dimension_spans,
+                group_leading_range,
+                english_with_leading_range,
+            } = edition.grammar();
+            assert!(
+                !(retires_orientation_phrase
+                    || retires_connected_phrases
+                    || crescent_width_alone
+                    || numeric_size_boundary
+                    || numeric_dimension_spans
+                    || group_leading_range
+                    || english_with_leading_range),
+                "{edition:?}"
+            );
+        }
+        // The reader decides the grammar: the v4 reader reads the v4 grammar.
+        assert_eq!(reader().grammar(), v5);
+        assert_ne!(read_v4(|| reader().grammar()), v5);
+    }
+
+    #[test]
+    fn the_retired_edition_list_matches_the_editions_and_their_embedded_assets() {
+        let mut from_editions = Vec::new();
+        for edition in [
+            SaijikiEdition::V1,
+            SaijikiEdition::V2,
+            SaijikiEdition::V3,
+            SaijikiEdition::V4,
+            SaijikiEdition::V5,
+        ] {
+            // An exhaustive match: a new edition must say whether it is current or retired.
+            match edition {
+                SaijikiEdition::V1
+                | SaijikiEdition::V2
+                | SaijikiEdition::V3
+                | SaijikiEdition::V4 => from_editions.push(edition.asset_id()),
+                SaijikiEdition::V5 => assert_eq!(edition, SaijikiEdition::CURRENT),
+            }
+            assert_eq!(edition.asset().asset_id, edition.asset_id());
+        }
+        assert_eq!(from_editions, RETIRED_SAIJIKI_ASSET_IDS);
+        assert_eq!(SaijikiEdition::CURRENT.asset_id(), SAIJIKI_ASSET_ID);
+        for id in RETIRED_SAIJIKI_ASSET_IDS {
+            assert_eq!(
+                saijiki_edition_status(id),
+                Some(SaijikiEditionStatus::Retired)
+            );
+        }
+        assert_eq!(
+            saijiki_edition_status(SAIJIKI_ASSET_ID),
+            Some(SaijikiEditionStatus::Current)
+        );
+        assert_eq!(saijiki_edition_status("inku.saijiki.v6"), None);
+        assert_eq!(saijiki_edition_status(""), None);
+    }
 
     #[test]
     fn tool_guidance_is_bilingual_ordered_and_prompt_only() {

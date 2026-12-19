@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
-use inku_ddl::{SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID};
 use serde::Deserialize;
 use serde_json::{Value, json, value::RawValue};
 use unicode_segmentation::UnicodeSegmentation;
@@ -270,16 +269,7 @@ fn validate_refinement(row: &RawObject<'_>, writing: bool) -> Check<()> {
         let edition = read::<String>(row, "saijiki")
             .filter(|value| !value.is_empty())
             .ok_or_else(|| invalid("refinement saijiki"))?;
-        if writing
-            && !matches!(
-                edition.as_str(),
-                SAIJIKI_V1_ASSET_ID
-                    | SAIJIKI_V2_ASSET_ID
-                    | SAIJIKI_V3_ASSET_ID
-                    | inku_ddl::SAIJIKI_V4_ASSET_ID
-                    | SAIJIKI_ASSET_ID
-            )
-        {
+        if writing && inku_ddl::saijiki_edition_status(&edition).is_none() {
             return Err(invalid("refinement saijiki"));
         }
     }

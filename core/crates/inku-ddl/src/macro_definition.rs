@@ -58,14 +58,31 @@ pub fn project_macro_semantic_ref(
     category_key: &str,
     canonical_surface_ja: &str,
 ) -> Option<MacroSemanticRefProjection> {
+    project_macro_semantic_ref_in(crate::saijiki::reader(), category_key, canonical_surface_ja)
+}
+
+/// The projection of one Saijiki edition. A caller whose answer must not follow the
+/// thread's reader (a vocabulary or table built once for the process) names its edition.
+pub(crate) fn project_macro_semantic_ref_in(
+    edition: crate::saijiki::SaijikiEdition,
+    category_key: &str,
+    canonical_surface_ja: &str,
+) -> Option<MacroSemanticRefProjection> {
+    use crate::saijiki::SaijikiEdition;
     type Projections = BTreeMap<String, BTreeMap<String, Option<MacroSemanticRefProjection>>>;
-    static PROJECTIONS: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
-    static OLD: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
-    let edition = crate::saijiki::reader();
-    let projections = if edition == crate::saijiki::SaijikiEdition::V4 {
-        &OLD
-    } else {
-        &PROJECTIONS
+    // One cache per edition, so a projection built under one reader is never read under
+    // another; adding an edition stops compiling here until it has its own.
+    static V1: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
+    static V2: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
+    static V3: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
+    static V4: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
+    static V5: std::sync::OnceLock<Projections> = std::sync::OnceLock::new();
+    let projections = match edition {
+        SaijikiEdition::V1 => &V1,
+        SaijikiEdition::V2 => &V2,
+        SaijikiEdition::V3 => &V3,
+        SaijikiEdition::V4 => &V4,
+        SaijikiEdition::V5 => &V5,
     }
     .get_or_init(|| {
         let mut categories = BTreeMap::new();
@@ -1181,7 +1198,7 @@ impl MacroDefinition {
     }
 
     /// The identity a saved definition was locked by under a retired Saijiki edition
-    /// (`inku.saijiki.v1`, `inku.saijiki.v2` or `inku.saijiki.v3`): its canonical form with
+    /// (`inku.saijiki.v1`, `v2`, `v3` or `v4`): its canonical form with
     /// each semantic word spelled through that edition's asset, as the cores of that edition
     /// computed it. It is
     /// not validated against the current vocabulary, whose retired words it may hold; a

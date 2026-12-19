@@ -3,6 +3,7 @@ import { makeSky, type Sky } from './museumSky';
 import { paintBounds, strokeTip } from './museumBrush';
 import { backplate, composition, illumination, type Link } from './museumLight';
 import { skyAir } from './museumSky';
+import { interact } from './museumDialogue';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
@@ -117,6 +118,7 @@ type Sheet = {tile:HTMLCanvasElement; mesh:Solid|null; source:number; x:number; 
 type Motion = (sources:number[]) => {
 	pose:(frame:number)=>Float32Array;
 	finishes:Float32Array[]; notes:Float32Array[]; light:Float32Array;
+	dialogue:Float32Array|null;
 };
 
 export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
@@ -221,8 +223,9 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		gl.uniform1i(loc('behind'),1);
 		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');
 		const finishInfo=loc('finishInfo'), grain=loc('grain'), note=loc('note'), borrowed=loc('borrowed');
+		const touch=loc('touch'), screen=loc('screen');
 		const sources=[...new Set(sheets.map(m=>m.source).filter(id=>id>=0))];
-		const {pose,finishes,notes,light}=prepare(sources);
+		const {pose,finishes,notes,light,dialogue}=prepare(sources);
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
 		const layers=sheets.map(({tile,source,x,y,w,h,mesh},i)=>{
@@ -238,11 +241,12 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				count:mesh?(mesh.indices?.length??mesh.positions.length/3):4,
 				color:mesh?rgb(mesh.color):ground, alpha:mesh?.opacity??1,
 				order:i, sx:0, sy:0, forward:0, energy:0,
+				amount:0,end:null as ReturnType<NonNullable<ReturnType<typeof strokeTip>>>|null,
 				direction:(i+1)*2.39996};
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		const {cast,glass,tilt}=composition(layers);
-		const link:Link={path:new Float32Array(4),color:[0,0,0],power:0,progress:0};
+		const link:Link={path:new Float32Array(4),color:[0,0,0],power:0,progress:0,bend:0,reunion:false};
 		let lastFrame=-1, lastSky:Sky|undefined;
 		return {
 			draw(frame:number,background:Sky,time:number,output?:readonly [number,number]) {
@@ -264,6 +268,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				const span=Math.min(width,height), vw=width/span, vh=height/span;
 				const fit=Math.min(vw/w,vh/h), sw=w*fit, sh=h*fit;
 				gl.uniform2f(viewport,vw,vh);
+				gl.uniform2f(screen,width,height);
 				gl.uniform2f(size,sw,sh);
 				const az=yaw*Math.PI/180, el=pitch*Math.PI/180;
 				const ca=Math.cos(az), sa=Math.sin(az), ce=Math.cos(el), se=Math.sin(el);
@@ -273,6 +278,8 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				const roomW=sw+(vw-sw)*open, roomH=sh+(vh-sh)*open;
 				for(const m of layers){
 					m.energy=m.index<0?0:open*data[9+m.index];
+					m.amount=m.index<0?0:open*data[9+sources.length+m.index];
+					m.end=m.stroke && (m.amount>0 || dialogue?.[7]) ? m.stroke(1-.86*m.amount):null;
 					const x=(m.x-.5)*roomW, y=(m.y-.5)*roomH;
 					const z=m.depth*open*roomW+.115*m.energy;
 					const forward=z*ca-x*sa;
@@ -284,8 +291,9 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				// the current eye, including the return behind the work.
 				layers.sort((a,b)=>Number(b.source<0)-Number(a.source<0) ||
 					a.forward-b.forward || a.order-b.order);
-				const from=cast.get(light[1]), to=cast.get(light[2]);
+				const from=dialogue?undefined:cast.get(light[1]), to=dialogue?undefined:cast.get(light[2]);
 				link.power=0;
+				const responses=dialogue?.[7]?interact(dialogue,cast,{w,h,scale:sw/w,ca,sa,ce,se,vw,vh},link,open):null;
 				if(from && to && from!==to && light[4]>0){
 					const u=light[3], strength=light[4]*open;
 					const dx=to.sx-from.sx,dy=to.sy-from.sy;
@@ -316,14 +324,17 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					if(m.vao){
 						const peer=m===from?to:m===to?from:undefined;
 						const share=peer?light[4]*open*(m===from?1-light[3]:light[3]):0;
-						gl.uniform4f(borrowed,...(peer?.color??ground),share);
+						const response=responses?.get(m);
+						gl.uniform4f(borrowed,...(response?.color??peer?.color??ground),response?.gain??share);
+						if(response) gl.uniform4f(touch,response.x,response.y,response.radius,response.wave);
+						else gl.uniform4f(touch,0,0,0,0);
 						gl.uniform4fv(finishInfo,m.finish,0,4);
 						gl.uniform4fv(grain,m.finish,4,4);
 						gl.uniform4fv(note,notes[m.index]??empty,0,4);
 						gl.uniform2f(moment,light[0]*Math.PI*2,m===cast.get(light[5])?light[6]*open:0);
 						gl.uniform1i(refraction,m===glass && open>0 && plate?.copy(width,height)?1:0);
-						const amount=m.index<0?0:open*data[9+sources.length+m.index];
-						const end=amount>0 && m.stroke?m.stroke(1-.86*amount):null;
+						const amount=m.amount;
+						const end=amount>0?m.end:null;
 						gl.uniform2i(cut,end?.ring??-1,end?.cap??-1);
 						if(end) gl.uniform3fv(tip,end.tip);
 						gl.uniform2f(wash,m.fill?amount:0,m.round?1:0);

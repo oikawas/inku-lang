@@ -199,3 +199,85 @@ fn sustained_register_relay_and_transformation_are_seekable() {
     let show = Exhibition::prepare(&work).unwrap();
     assert_eq!(show.illumination(10 * S + S / 2)[4], 0.);
 }
+
+const SEC: u64 = 48000;
+fn conversation(events: &[(usize, u64, i16, u16)]) -> Exhibition {
+    let mut work = score();
+    work.cycle.length_samples = 90 * SEC;
+    work.tuning.degrees_cents_x100 = (0..12).map(|n| n * 10000).collect();
+    work.layers = vec![work.layers[1].clone(); 5];
+    for (i, l) in work.layers.iter_mut().enumerate() {
+        l.origin.instruction_index = Some(i as u32);
+        l.window = [0, 90 * SEC];
+        l.window_fade_samples = 0;
+        l.gain_cdb = -2554;
+        l.events = events
+            .iter()
+            .filter(|e| e.0 == i)
+            .map(|&(_, at, degree, velocity_milli)| Event {
+                at: at * SEC,
+                dur: SEC / 4,
+                degree,
+                velocity_milli,
+                detune_cents_x100: 10,
+            })
+            .collect();
+    }
+    Exhibition::prepare(&work).unwrap()
+}
+
+#[test]
+fn dialogue_has_one_thread_delayed_reply_and_a_recognisable_return() {
+    let show = conversation(&[
+        (0, 10, 55, 900),
+        (1, 11, 56, 900),
+        (2, 12, 49, 900),
+        (3, 13, 40, 900),
+        (4, 14, 42, 900),
+        (0, 25, 55, 900),
+        (1, 26, 56, 900),
+        (2, 27, 49, 900),
+        (0, 40, -12, 900),
+        (1, 41, -5, 900),
+    ]);
+    let at = |s| show.dialogue(s * SEC);
+    assert_eq!(&at(11)[..4], &[0., 1., 2., 3.]);
+    assert!(at(11)[4] > 0. && at(11)[10] > 0. && at(11)[11] == 0.);
+    assert_eq!(at(11)[12], -1.);
+    assert_eq!(at(11)[17], 1.);
+    let after = show.dialogue(11 * SEC + SEC / 3);
+    assert!(after[11] > 0. && after[14] > 0. && after[9] == 0.);
+    assert_eq!(at(14), [0.; 24]);
+    assert_eq!(at(25)[4], 0.);
+    assert_eq!(at(25)[5], 1.);
+    assert_eq!(at(40)[6], 0.);
+    for t in (9 * SEC..42 * SEC).rev().step_by(7777) {
+        let d = show.dialogue(t);
+        assert_eq!(d, show.dialogue(t + 90 * SEC));
+        assert!([d[9], d[14], d[19]].iter().filter(|v| **v > 0.).count() <= 1);
+    }
+}
+
+#[test]
+fn simultaneous_balance_changes_are_not_a_conversation() {
+    let show = conversation(&[
+        (0, 10, 1, 900),
+        (1, 10, 2, 500),
+        (0, 11, 5, 500),
+        (1, 11, 4, 900),
+    ]);
+    assert_eq!(show.dialogue(10 * SEC + SEC / 2), [0.; 24]);
+    let show = conversation(&[
+        (0, 7, 1, 900),
+        (0, 8, 2, 900),
+        (0, 10, 1, 900),
+        (1, 11, 2, 900),
+        (0, 16, 0, 900),
+        (1, 17, 1, 900),
+    ]);
+    assert_eq!(show.dialogue(8 * SEC - 1), [0.; 24]);
+    assert_eq!(show.dialogue(10 * SEC - 1), [0.; 24]);
+    assert_eq!(show.dialogue(12 * SEC - 1)[7], 2.);
+    assert_eq!(show.dialogue(12 * SEC), [0.; 24]);
+    assert_eq!(show.dialogue(17 * SEC - 1), [0.; 24]);
+}

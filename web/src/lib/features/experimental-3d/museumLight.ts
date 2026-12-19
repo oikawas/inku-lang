@@ -24,7 +24,7 @@ export function composition<T extends Mark>(layers:T[]){
 	}};
 }
 
-export type Link={path:Float32Array;color:RGB;power:number;progress:number};
+export type Link={path:Float32Array;color:RGB;power:number;progress:number;bend:number;reunion:boolean};
 
 // Separate texture unit. Only one copy per frame, immediately before the
 // featured glass, after all more distant layers and before any foreground.
@@ -67,6 +67,8 @@ export function backplate(gl:WebGL2RenderingContext, fallback:WebGLTexture){
 export const illumination=`
 uniform sampler2D behind;
 uniform vec4 finishInfo, grain, note, borrowed;
+uniform vec4 touch;
+uniform vec2 screen;
 uniform vec3 air;
 uniform vec2 moment;
 uniform bool refractScene;
@@ -134,7 +136,15 @@ vec4 illuminate(vec3 body,vec3 base,vec3 normal,float rim){
 	if(kind==9.) c+=pearl*.21*max(0.,facet)*detail*(1.+strike);
 	if(kind==10.) c+=vec3(.35,.15,.06)*(.3+.5*groove*detail)*(.4+tail);
 	if(kind==11.) c+=mix(base,pearl,.35)*(.1+tail*(.26+.12*wave));
-	c+=borrowed.rgb*borrowed.a*(.16+.5*radius);
+	if(touch.z>0.){
+		vec2 pos=(gl_FragCoord.xy-.5*screen)/min(screen.x,screen.y);
+		float dist=length(pos-touch.xy)/touch.z;
+		float halo=exp(-dist*dist*mix(1.35,4.,metal));
+		float wavefront=exp(-32.*abs(dist-1.7*touch.w))*(1.-touch.w);
+		vec3 tint=mix(borrowed.rgb,vec3(1.,.93,.77),.12);
+		float light=borrowed.a*(halo*(.74-.23*rough)+wavefront*.36);
+		c=mix(c,tint*(1.+.33*metal),light*.83)+light*(.17+.15*rim);
+	}else c+=borrowed.rgb*borrowed.a*(.16+.5*radius);
 	c+=crystal*pearl*(.12+.23*rim+.27*detail*step(.94,fleck));
 	float transmission=finishInfo.w+.25*crystal;
 	return vec4(c,1.-transmission*(1.-rim)*.84);

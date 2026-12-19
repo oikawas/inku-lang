@@ -96,6 +96,7 @@ interface ABI {
 	museum_brush(frame:number,p:number,count:number):void;
 	museum_finish(source:number,p:number):void;
 	museum_light(frame:number,p:number,count:number):void;
+	museum_dialogue?(frame:number,p:number):void;
 }
 
 async function choreography(text: string, score: string, signal: AbortSignal) {
@@ -116,9 +117,11 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 	return (sources:number[]) => {
 		const n=sources.length;
 		const extended=n<=1024 && typeof api.museum_finish==='function' && typeof api.museum_light==='function';
-		const out = Math.ceil(api.onpu_alloc(4*(18+6*n))/4)*4;
+		const out = Math.ceil(api.onpu_alloc(4*(18+6*n+24))/4)*4;
 		const extra=out+4*(9+2*n);
 		const lights=new Float32Array(api.memory.buffer,extra,8+4*n);
+		const offset=extra+lights.byteLength;
+		const dialogue=extended && api.museum_dialogue ? new Float32Array(api.memory.buffer,offset,24) : null;
 		const finishes=sources.map(id=>{
 			if(!extended) return new Float32Array(8);
 			api.museum_finish(id,extra);
@@ -127,7 +130,7 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 		lights.fill(0);
 		const light=lights.subarray(0,8);
 		const notes=sources.map((_,i)=>lights.subarray(8+i*4,12+i*4));
-		return {finishes,light,notes,pose(frame:number) {
+		return {finishes,light,notes,dialogue,pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);
@@ -137,6 +140,7 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 			if(extended){
 				for(let i=0;i<n;i++) notes[i][0]=sources[i];
 				api.museum_light(frame,extra,n);
+				if(dialogue) api.museum_dialogue!(frame,offset);
 			}
 			return data;
 		}};

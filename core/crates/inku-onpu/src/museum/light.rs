@@ -21,23 +21,32 @@ pub fn material(weight: &str) -> [f32; 4] {
 
 /// Written height relative to the tonic, before instrument range folding.
 pub(super) fn register(scale: &[i32], degree: i16, detune: i32) -> f32 {
+    (0.5 + cents(scale, degree, detune) as f32 / 600000.).clamp(0., 1.)
+}
+
+pub(super) fn cents(scale: &[i32], degree: i16, detune: i32) -> i64 {
     if scale.is_empty() {
-        return 0.5;
+        return 0;
     }
     let n = scale.len() as i64;
     let d = i64::from(degree);
-    let cents =
-        120000 * d.div_euclid(n) + i64::from(scale[d.rem_euclid(n) as usize]) + i64::from(detune);
-    (0.5 + cents as f32 / 600000.).clamp(0., 1.)
+    120000 * d.div_euclid(n) + i64::from(scale[d.rem_euclid(n) as usize]) + i64::from(detune)
 }
 
 pub(super) struct Passages {
+    pub(super) groups: Vec<super::dialogue::Group>,
     pairs: Vec<(Cue, Cue)>,
     changes: Vec<Cue>,
 }
 
 impl Passages {
-    pub(super) fn prepare(cues: &[Cue], length: u64, beat: u64, holds: &[(u64, u64)]) -> Self {
+    pub(super) fn prepare(
+        cues: &[Cue],
+        length: u64,
+        beat: u64,
+        holds: &[(u64, u64)],
+        voices: &std::collections::BTreeMap<u32, Vec<Cue>>,
+    ) -> Self {
         let mut changes = Vec::new();
         let mut pairs = Vec::new();
         // Dense scores attenuate each layer. Scale only the visual accents,
@@ -88,7 +97,12 @@ impl Passages {
             pairs.push((a, b));
             next = b.at + (beat * 8).max(5 * SECOND);
         }
-        Self { pairs, changes }
+        let groups = super::dialogue::schedule(&cues, length, beat, holds, &changes, voices);
+        Self {
+            pairs,
+            changes,
+            groups,
+        }
     }
 }
 

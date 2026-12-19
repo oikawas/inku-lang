@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In Web Exhibit and exported videos, up to four shapes pass light in time with the music. The caller receives a trace of the other shape’s color. Two points of light cross paths when a pair meets again.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

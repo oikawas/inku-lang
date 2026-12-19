@@ -44,6 +44,7 @@ uniform vec2 resolution;
 uniform float phase, tone;
 uniform float season,progress;
 uniform vec4 path,beam;
+uniform vec2 arc;
 uniform vec3 ground;
 uniform int style;
 out vec4 color;
@@ -146,10 +147,24 @@ void main(){
 	if(beam.a>0.){
 		vec2 v=path.zw-path.xy;
 		float along=clamp(dot(p-path.xy,v)/max(.00001,dot(v,v)),0.,1.);
-		float d=length(p-path.xy-along*v);
+		vec2 crossway=vec2(-v.y,v.x)/max(.001,length(v));
+		vec2 curve=path.xy+along*v+crossway*(4.*along*(1.-along)*arc.x);
+		float d=length(p-curve);
 		float front=exp(-12.*abs(progress-along));
+		front+=arc.y*exp(-12.*abs(1.-progress-along));
 		vec3 fire=mix(beam.rgb,vec3(1.,.94,.77),.42);
-		c+=fire*beam.a*(.19+front)*(.63*exp(-d*430.)+.26*exp(-d*72.));
+		float bright=smoothstep(.42,.88,dot(c,vec3(.2126,.7152,.0722)));
+		vec3 ink=.58*beam.rgb+vec3(.045,.025,.09);
+		float thread=exp(-d*410.)*(.52+.38*front)+.14*exp(-d*80.);
+		c=mix(c,ink,clamp(bright*beam.a*thread,0.,1.));
+		c+=fire*beam.a*(.23+front)*(.63*exp(-d*430.)+.26*exp(-d*72.))*(1.-bright);
+		if(arc.x!=0.){
+			vec2 bow=crossway*(4.*progress*(1.-progress)*arc.x);
+			float bead=length(p-path.xy-progress*v-bow);
+			if(arc.y>0.) bead=min(bead,length(p-path.zw+progress*v-bow));
+			c=mix(c,ink,bright*beam.a*.86*exp(-bead*58.));
+			c+=beam.a*(vec3(1.,.94,.76)*exp(-bead*220.)+fire*.36*exp(-bead*44.)*(1.-bright));
+		}
 	}
 	color=vec4(c,1.);
 }`;
@@ -171,6 +186,7 @@ export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 	const resolution=loc('resolution'), phase=loc('phase'), style=loc('style'), light=loc('tone');
 	const tone=skyTone(ground);
 	const season=loc('season'),path=loc('path'),beam=loc('beam'),progress=loc('progress'),plain=loc('ground');
+	const arc=loc('arc');
 	return {
 		draw(choice:Sky,time:number,width:number,height:number,cycle:number,link:Link){
 			if(choice==='plain' && !link.power) return;
@@ -178,6 +194,7 @@ export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 			gl.uniform3fv(plain,ground);
 			gl.uniform1f(season,cycle);
 			gl.uniform4fv(path,link.path);
+			gl.uniform2f(arc,link.bend,Number(link.reunion));
 			gl.uniform4f(beam,...link.color,link.power);
 			gl.uniform1f(progress,link.progress);
 			gl.uniform2f(resolution,width,height);

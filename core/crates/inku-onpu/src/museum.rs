@@ -1,6 +1,7 @@
 //! Deterministic relief choreography. Times are heard frames, never wall time.
 use crate::{LayerRole, MAX_EVENTS, MAX_LAYERS, Onpu, SAMPLE_RATE};
 use std::collections::BTreeMap;
+mod dialogue;
 mod light;
 pub use light::material;
 
@@ -14,6 +15,7 @@ struct Cue {
     brush_span: u64,
     duration: u64,
     pitch: f32,
+    cents: i64,
     lead: bool,
 }
 
@@ -124,6 +126,7 @@ impl Exhibition {
                     brush_span: dur.clamp(SECOND / 2, SECOND * 2),
                     duration: dur,
                     pitch: light::register(&score.tuning.degrees_cents_x100, degree, detune),
+                    cents: light::cents(&score.tuning.degrees_cents_x100, degree, detune),
                     lead: matches!(layer.role, LayerRole::Melody | LayerRole::Vocal),
                 };
                 voices.entry(source).or_default().push(cue);
@@ -208,7 +211,7 @@ impl Exhibition {
             views.push((at, Some(cue.source)));
         }
         Some(Self {
-            passages: light::Passages::prepare(&selected, length, beat, &holds),
+            passages: light::Passages::prepare(&selected, length, beat, &holds, &voices),
             voices,
             beat,
             views,

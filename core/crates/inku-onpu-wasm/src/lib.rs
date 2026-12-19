@@ -189,6 +189,18 @@ pub unsafe extern "C" fn museum_light(time: u32, output: *mut f32, count: u32) {
     }
 }
 
+/// # Safety
+/// Output points to 24 writable floats aligned to four bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_dialogue(time: u32, output: *mut f32) {
+    let frame = SHOW
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().map(|show| show.dialogue(time.into())))
+        .unwrap_or_default();
+    unsafe { std::ptr::copy_nonoverlapping(frame.as_ptr(), output, 24) };
+}
+
 fn set_error(message: impl Into<String>) {
     if let Ok(mut last) = LAST_ERROR.lock() {
         *last = message.into();

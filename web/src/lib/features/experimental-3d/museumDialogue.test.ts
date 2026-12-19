@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { interact, project } from './museumDialogue';
+import type { RGB } from './museumColor';
+import type { Link } from './museumLight';
+
+const view={w:100,h:100,scale:.01,ca:1,sa:0,ce:1,se:0,vw:1,vh:1};
+function actor(sx:number,color:RGB=[0,0,1]){
+	return {sx,sy:0,forward:0,direction:0,energy:0,x:.5,y:.5,w:.1,h:.1,color,alpha:1,end:null};
+}
+function thread():Link{
+	return {path:new Float32Array(4),color:[0,0,0],progress:0,power:0,bend:0,reunion:false};
+}
+const pair=new Float32Array([0,1,0,0,0,0,1,2,.5,1,0,0,1]);
+test('the moving tip is projected through depth and the reverse view, dashes use the centre',()=>{
+	const tip=new Float32Array(21);tip.set([10,20,10],18);
+	const line={...actor(0),end:{tip,continuous:true}};
+	const a=project(line,view),b=project(line,{...view,ca:-1});
+	assert.ok(a.px>.1 && a.py>.2 && b.px<0 && b.px>-.1);
+	line.end.continuous=false;
+	assert.equal(project(line,view).px,0);
+});
+test('an arriving colour persists while the call is answered',()=>{
+	const a=actor(-.2),b=actor(.2,[1,0,0]),cast=new Map([[0,a],[1,b]]);
+	const link=thread();
+	interact(pair,cast,view,link,1);
+	assert.ok(link.reunion && link.power===1 && a.sx>-.2 && b.sx<.2);
+	assert.ok(Math.abs(a.sx+.2)<=.037);
+	const reply=pair.slice();reply.set([1.3,0,.7,.9,1],8);
+	const lights=interact(reply,cast,view,thread(),1);
+	assert.deepEqual(lights.get(a)?.color,b.color);
+	assert.deepEqual(lights.get(b)?.color,a.color);
+	assert.ok(lights.get(a)!.x>a.sx && lights.get(b)!.x<b.sx);
+	assert.equal(interact(new Float32Array(24),cast,view,thread(),1).size,0);
+});
+test('invisible or overlapping partners leave neither motion nor residual colour',()=>{
+	for(const b of [actor(.8),actor(0),{...actor(.3),alpha:0}]){
+		const a=actor(0),link=thread(),data=pair.slice();data[5]=1;
+		const lights=interact(data,new Map([[0,a],[1,b]]),view,link,1);
+		assert.equal(lights.size,0);assert.equal(a.sx,0);assert.equal(a.sy,0);assert.equal(link.power,0);
+	}
+	const broken=pair.slice();broken[7]=3;broken[2]=2;broken[4]=1;
+	const a=actor(-.2),c=actor(.2),link=thread();
+	interact(broken,new Map([[0,a],[2,c]]),view,link,1);
+	assert.equal(link.power,0);assert.equal(a.sx,-.2);assert.equal(c.sx,.2);
+});

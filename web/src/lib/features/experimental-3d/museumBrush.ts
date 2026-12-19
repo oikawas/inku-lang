@@ -26,7 +26,7 @@ export function strokeTip(points:Float32Array, axis?:Float32Array, indices?:Uint
 	}
 	if(offset!==indices.length || !Number.isFinite(length) || length<=0) return null;
 	const tip=new Float32Array(21);
-	const result={ring:0,cap:0,tip};
+	const result={ring:0,cap:0,tip,continuous:caps[0]===caps[caps.length-1]};
 	return (fraction:number)=>{
 		const distance=length*Math.max(0,Math.min(1,fraction));
 		let low=0, high=ends.length-1;

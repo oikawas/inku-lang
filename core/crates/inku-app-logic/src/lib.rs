@@ -751,6 +751,10 @@ fn saved_render_error_code(error: &inku_pipeline::core_boundary::BoundaryError) 
 /// A refusal is `{"error": code, "message": reason}`: the code is stable, and
 /// the message is the core's own reason, for logs. A panic becomes
 /// `internal_invariant`. The binding version is unchanged: this only adds codes.
+///
+/// No host binding exports this unlimited form any more (UniFFI, JNI and Python
+/// removed theirs on 2026-12-19; hosts call [`render_saved_svg_limited`]). It stays
+/// as the baseline the SVG-limited forms are tested against.
 pub fn render_saved(input_bytes: Vec<u8>) -> Vec<u8> {
     fn refusal(code: &str, message: &str) -> Vec<u8> {
         serde_json::to_vec(&serde_json::json!({ "error": code, "message": message }))

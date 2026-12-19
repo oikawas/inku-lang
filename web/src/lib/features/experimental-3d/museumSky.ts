@@ -42,9 +42,9 @@ const fragment = `#version 300 es
 precision highp float;
 uniform vec2 resolution;
 uniform float phase, tone;
-uniform float season,progress;
-uniform vec4 path,beam;
-uniform vec2 arc;
+uniform float season,progress,progress2;
+uniform vec4 path,beam,path2,beam2,wakes[4];
+uniform vec2 arc,arc2;
 uniform vec3 ground;
 uniform int style;
 out vec4 color;
@@ -79,7 +79,8 @@ vec3 water(vec2 p,float t){
 	vec3 deep=mix(vec3(.018,.09,.16),vec3(.38,.70,.74),tone);
 	vec3 pale=mix(vec3(.09,.34,.41),vec3(.89,.94,.88),tone);
 	vec3 lake=mix(deep,pale,clamp(.16+.53*ripple+.45*p.y+.10*crest,0.,1.));
-	return lake+vec3(1.,.95,.77)*trail*(.09+fleck*.59);
+	float caustic=pow(max(0.,cos(8.*q.x+7.*ripple+2.*t)*sin(3.*y+4.*ripple-t)),5.);
+	return lake+vec3(.24,.64,.66)*caustic*.38+vec3(1.,.95,.77)*trail*(.13+fleck*.72);
 }
 vec3 mist(vec2 p,float t){
 	float bank=wind(p*vec2(1.7,4.2)+vec2(0.,.3*sin(t)),phase);
@@ -87,7 +88,8 @@ vec3 mist(vec2 p,float t){
 	vec3 blue=mix(vec3(.035,.065,.16),vec3(.48,.68,.85),tone);
 	vec3 pearl=mix(vec3(.32,.34,.43),vec3(1.,.96,.87),tone);
 	float air=clamp(.34-p.y+.56*smoothstep(.31,.80,bank*.6+veil*.4),0.,1.);
-	return mix(blue,pearl,air)+.07*smoothstep(.45,.75,veil);
+	float opening=smoothstep(.32,.7,bank)*(1.-smoothstep(.35,.65,veil));
+	return mix(blue,pearl,air)+.08*smoothstep(.45,.75,veil)+vec3(.35,.21,.08)*opening;
 }
 float stars(vec2 p,float t,float count){
 	vec2 cell=floor(p*count),f=fract(p*count);
@@ -103,6 +105,10 @@ vec3 night(vec2 p,float t){
 	float band=exp(-8.*pow(abs(p.y-.52*p.x+.35*(dust-.5)),2.));
 	vec3 sky=mix(vec3(.012,.023,.08),vec3(.14,.20,.34),tone);
 	sky+=vec3(.20,.19,.29)*dust*band*(1.+tone);
+	float curtain=p.y-.17-.14*sin(p.x*4.+t)-.08*cos(7.*p.x-2.*t)-.21*(dust-.5);
+	float rays=noise(vec2(p.x*48.+p.y*7.+sin(t),dust*2.));
+	sky+=mix(vec3(.05,.65,.56),vec3(.48,.17,.60),dust)*
+		exp(-abs(curtain)*(curtain>0.?6.:22.))*(.32+.52*rays)*(.65+.35*cos(t+3.*p.x));
 	sky+=vec3(.68,.80,1.)*stars(p,t,30.)*.66;
 	return sky+vec3(1.,.88,.69)*stars(p+2.,t,12.);
 }
@@ -113,7 +119,7 @@ vec3 silk(vec2 p,float t){
 	vec3 dye=mix(vec3(.17,.012,.045),vec3(.75,.26,.25),tone);
 	vec3 coral=mix(vec3(.64,.09,.105),vec3(1.,.78,.62),tone);
 	return mix(dye,coral,.47+.29*folds+.14*sin(7.*x-t))+
-		vec3(.34,.21,.10)*glint;
+		vec3(.44,.29,.16)*glint+vec3(.24,.085,.07)*pow(max(0.,sin(8.*x-2.*t)),4.);
 }
 vec3 leaves(vec2 p,float t){
 	vec2 q=p+vec2(.026*sin(t+4.*p.y),.018*cos(2.*t+p.x*7.));
@@ -123,8 +129,9 @@ vec3 leaves(vec2 p,float t){
 	vec3 moss=mix(vec3(.025,.115,.092),vec3(.35,.62,.46),tone);
 	vec3 lime=mix(vec3(.26,.41,.18),vec3(.91,.94,.65),tone);
 	return mix(moss,lime,.18+.42*shade+.25*spots)+
-		vec3(.22,.23,.12)*shafts*shafts*(.75+p.y);
+		vec3(.32,.31,.14)*shafts*shafts*(.75+p.y)+vec3(.25,.22,.05)*smoothstep(.63,.82,shade);
 }
+vec3 threadLight(vec3 c,vec2 p,vec4 path,vec4 beam,vec2 arc,float progress);
 void main(){
 	vec2 p=(gl_FragCoord.xy-.5*resolution)/min(resolution.x,resolution.y);
 	float t=phase*tau;
@@ -137,13 +144,33 @@ void main(){
 	else c=ground;
 	vec2 edge=gl_FragCoord.xy/resolution-.5;
 	if(style!=6){
+		// Local rings expand after arrival. The same wave becomes glints
+		// in water, a break in cloud, or a halo among the stars.
+		float echo=0.;
+		for(int i=0;i<4;i++){
+			vec4 w=wakes[i];
+			if(w.w<=0.) continue;
+			vec2 q=p-w.xy;
+			if(style==1) q.y*=1.75;
+			float r=length(q), front=r-.08-.48*w.z;
+			float ring=exp(-abs(front)*(style==1?55.:12.));
+			float shimmer=.58+.42*sin(48.*r-12.*w.z+3.*sin(q.x*17.+t));
+			echo+=w.w*ring*(.38+.62*shimmer);
+		}
+		vec3 lightColor=style==1?vec3(.40,.75,.82):style==3?vec3(.43,.57,1.):vec3(1.,.73,.37);
+		c=(c-.45)*1.18+.45;
+		c=mix(c,lightColor,.19*min(1.,echo))+.24*lightColor*min(1.,echo);
 		float hour=season*tau;
 		float sun=.5-.5*cos(hour);
 		float ray=pow(max(0.,cos(11.*(p.x-.35*p.y)+sin(hour)*2.+.4*sin(t))),8.);
 		vec3 amber=style==3?vec3(.08,.02,.12):style==5?vec3(.14,.10,.01):vec3(.17,.06,.01);
 		c=c*mix(vec3(1.),vec3(.96,.86,.8),sun)+amber*sun*(.32+ray*(.58+p.y*.2));
-		c*=1.-.34*dot(edge,edge);
+		c*=1.-.52*dot(edge,edge);
 	}
+	c=threadLight(c,p,path,beam,arc,progress);
+	color=vec4(threadLight(c,p,path2,beam2,arc2,progress2),1.);
+}
+vec3 threadLight(vec3 c,vec2 p,vec4 path,vec4 beam,vec2 arc,float progress){
 	if(beam.a>0.){
 		vec2 v=path.zw-path.xy;
 		float along=clamp(dot(p-path.xy,v)/max(.00001,dot(v,v)),0.,1.);
@@ -166,7 +193,7 @@ void main(){
 			c+=beam.a*(vec3(1.,.94,.76)*exp(-bead*220.)+fire*.36*exp(-bead*44.)*(1.-bright));
 		}
 	}
-	color=vec4(c,1.);
+	return c;
 }`;
 
 export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
@@ -187,9 +214,10 @@ export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 	const tone=skyTone(ground);
 	const season=loc('season'),path=loc('path'),beam=loc('beam'),progress=loc('progress'),plain=loc('ground');
 	const arc=loc('arc');
+	const path2=loc('path2'),beam2=loc('beam2'),arc2=loc('arc2'),progress2=loc('progress2'),rings=loc('wakes[0]');
 	return {
-		draw(choice:Sky,time:number,width:number,height:number,cycle:number,link:Link){
-			if(choice==='plain' && !link.power) return;
+		draw(choice:Sky,time:number,width:number,height:number,cycle:number,link:Link,reply:Link,wakes:Float32Array){
+			if(choice==='plain' && !link.power && !reply.power) return;
 			gl.useProgram(program);
 			gl.uniform3fv(plain,ground);
 			gl.uniform1f(season,cycle);
@@ -197,6 +225,11 @@ export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 			gl.uniform2f(arc,link.bend,Number(link.reunion));
 			gl.uniform4f(beam,...link.color,link.power);
 			gl.uniform1f(progress,link.progress);
+			gl.uniform4fv(path2,reply.path);
+			gl.uniform2f(arc2,reply.bend,Number(reply.reunion));
+			gl.uniform4f(beam2,...reply.color,reply.power);
+			gl.uniform1f(progress2,reply.progress);
+			gl.uniform4fv(rings,wakes);
 			gl.uniform2f(resolution,width,height);
 			gl.uniform1f(phase,time);
 			gl.uniform1f(light,tone);

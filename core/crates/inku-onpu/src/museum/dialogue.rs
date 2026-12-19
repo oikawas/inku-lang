@@ -21,8 +21,10 @@ pub(super) fn schedule(
     holds: &[(u64, u64)],
     changes: &[Cue],
     voices: &BTreeMap<u32, Vec<Cue>>,
-) -> Vec<Group> {
+    attacks: &[Cue],
+) -> (Vec<Group>, Vec<Group>) {
     let mut groups = Vec::new();
+    let mut counter = Vec::new();
     let mut memory = BTreeMap::<(u32, u32), Vec<(u64, i64, u64)>>::new();
     let mut next = 8 * SECOND;
     let mut staged = false;
@@ -43,19 +45,51 @@ pub(super) fn schedule(
             continue;
         }
         let mut notes = vec![first];
-        for &b in cues.iter().skip(i + 1).take(3) {
+        for &b in cues.iter().skip(i + 1).take(8) {
             let a = notes.last().unwrap();
-            if !(SECOND / 3..=2 * SECOND).contains(&(b.at - a.at))
-                || b.strength < 0.24
-                || notes.iter().any(|n| n.source == b.source)
-                || (sounds(a.source, b.at) && sounds(b.source, a.at))
+            if b.at - a.at > 2 * SECOND
+                || b.at - first.at > 4 * SECOND
+                || notes.len() == 4
                 || !free(first.at, b.at + SECOND)
             {
                 break;
             }
+            if b.at - a.at < SECOND / 3
+                || b.strength < 0.24
+                || notes.iter().any(|n| n.source == b.source)
+                || (sounds(a.source, b.at) && sounds(b.source, a.at))
+            {
+                continue;
+            }
             notes.push(b);
         }
         if notes.len() < 2 {
+            // A long isolated note can cast its colour back to the last
+            // distinct voice. This visual echo never creates a new attack.
+            if first.duration >= 2 * SECOND
+                && cues.get(i + 1).is_none_or(|c| c.at - first.at > 2 * SECOND)
+                && let Some(&other) = cues[..i].iter().rev().find(|c| c.source != first.source)
+                && (3 * SECOND..=24 * SECOND).contains(&(first.at - other.at))
+                && !sounds(other.source, first.at)
+            {
+                let at = first.at + (first.duration * 2 / 3).min(2 * SECOND);
+                if free(first.at, at + SECOND) {
+                    groups.push(Group {
+                        start: first.at,
+                        end: at + SECOND,
+                        notes: vec![
+                            first,
+                            Cue {
+                                at,
+                                strength: 0.65,
+                                ..other
+                            },
+                        ],
+                        formation: false,
+                    });
+                    next = at + 2 * SECOND;
+                }
+            }
             continue;
         }
         let end = notes.last().unwrap().at + SECOND;
@@ -83,15 +117,53 @@ pub(super) fn schedule(
             && notes.len() >= 3
             && notes.iter().map(|n| n.strength).sum::<f32>() >= 0.5 * notes.len() as f32;
         staged |= formation;
+        // Look also at attacks removed by the camera's thinning. A softer
+        // countervoice may overlap the first flight, never sharing a mark.
+        let start = attacks.partition_point(|c| c.at < first.at);
+        let stop = attacks.partition_point(|c| c.at < end - SECOND);
+        let unused = |c: &Cue| !notes.iter().any(|n| n.source == c.source);
+        let candidates: Vec<_> = attacks[start..stop]
+            .iter()
+            .filter(|c| unused(c))
+            .take(24)
+            .collect();
+        let mut quiet_until = end;
+        'search: for &x in &candidates {
+            let begin = attacks.partition_point(|c| c.at < x.at + SECOND / 3);
+            for &y in attacks[begin..].iter().take(48) {
+                if y.at > x.at + SECOND * 3 / 2 || y.at > end {
+                    break;
+                }
+                if !unused(&y)
+                    || y.source == x.source
+                    || (sounds(x.source, y.at) && sounds(y.source, x.at))
+                    || !free(x.at, y.at + SECOND)
+                {
+                    continue;
+                }
+                let accent = |c: Cue| Cue {
+                    strength: (c.strength / 0.075).clamp(0.32, 0.76),
+                    ..c
+                };
+                counter.push(Group {
+                    start: x.at,
+                    end: y.at + SECOND,
+                    formation: false,
+                    notes: vec![accent(*x), accent(y)],
+                });
+                quiet_until = end.max(y.at + SECOND);
+                break 'search;
+            }
+        }
         groups.push(Group {
             start: if recall { preview } else { first.at },
             end,
             notes,
             formation,
         });
-        next = end + (5 * SECOND).max(beat * 8);
+        next = quiet_until + (beat * 3 / 2).clamp(SECOND, 2 * SECOND);
     }
-    groups
+    (groups, counter)
 }
 
 impl Exhibition {
@@ -99,9 +171,14 @@ impl Exhibition {
     /// three edges (progress, travelling light, contact, reply, affinity).
     /// Slot 23 is reserved. Only the count determines valid IDs.
     pub fn dialogue(&self, frame: u64) -> [f32; 24] {
+        self.sample_group(frame, &self.passages.groups)
+    }
+    pub fn counterpoint(&self, frame: u64) -> [f32; 24] {
+        self.sample_group(frame, &self.passages.counter)
+    }
+    fn sample_group(&self, frame: u64, groups: &[Group]) -> [f32; 24] {
         let t = frame % self.length;
         let mut out = [0.; 24];
-        let groups = &self.passages.groups;
         let Some(g) = groups[..groups.partition_point(|g| g.start <= t)].last() else {
             return out;
         };

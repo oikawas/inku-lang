@@ -48,7 +48,7 @@ function stain(p:Point,peer:Point,gain:number,wave:number){
 	l.wave+=(wave-l.wave)*f;
 }
 
-export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Link,open:number){
+export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Link,open:number,wakes?:Float32Array,secondary=false){
 	const responses=new Map<Actor,ResponseLight>();
 	const points=Array.from(data.subarray(0,data[7]),id=>{
 		const m=cast.get(id);
@@ -73,10 +73,14 @@ export function interact(data:Float32Array,cast:Map<number,Actor>,v:View,link:Li
 		a.dx+=dx; a.dy+=dy; b.dx-=dx; b.dy-=dy;
 		stain(a,b,reply+.38*preview,0);
 		stain(b,a,contact+.38*preview,Math.max(0,u-1));
+		if(wakes && contact>0){
+			const offset=secondary?12:4*(i-1);
+			wakes.set([b.px,b.py,Math.max(0,u-1),contact],offset);
+		}
 		if(power>0){
 			flight=[a,b];link.power=power;link.progress=u;
 			link.reunion=i===1 && !!data[6];
-			link.bend=(i%2?1:-1)*Math.min(.105,d*.23);
+			link.bend=(i%2?1:-1)*(secondary?-.75:1)*Math.min(.105,d*.23);
 			for(let j=0;j<3;j++) link.color[j]=a.m.color[j]*(1-u)+b.m.color[j]*u;
 		}
 	}

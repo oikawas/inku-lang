@@ -185,7 +185,7 @@ impl Exhibition {
                 .then(a.source.cmp(&b.source))
         });
         let mut selected: Vec<Cue> = Vec::new();
-        for cue in cues {
+        for &cue in &cues {
             if let Some(last) = selected.last_mut() {
                 let gap = cue.at - last.at;
                 if gap < (beat / 4).clamp(SECOND / 8, SECOND / 3) {
@@ -211,7 +211,7 @@ impl Exhibition {
             views.push((at, Some(cue.source)));
         }
         Some(Self {
-            passages: light::Passages::prepare(&selected, length, beat, &holds, &voices),
+            passages: light::Passages::prepare(&selected, length, beat, &holds, &voices, &cues),
             voices,
             beat,
             views,

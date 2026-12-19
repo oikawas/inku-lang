@@ -119,6 +119,7 @@ type Motion = (sources:number[]) => {
 	pose:(frame:number)=>Float32Array;
 	finishes:Float32Array[]; notes:Float32Array[]; light:Float32Array;
 	dialogue:Float32Array|null;
+	counter:Float32Array|null;
 };
 
 export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
@@ -225,7 +226,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		const finishInfo=loc('finishInfo'), grain=loc('grain'), note=loc('note'), borrowed=loc('borrowed');
 		const touch=loc('touch'), screen=loc('screen');
 		const sources=[...new Set(sheets.map(m=>m.source).filter(id=>id>=0))];
-		const {pose,finishes,notes,light,dialogue}=prepare(sources);
+		const {pose,finishes,notes,light,dialogue,counter}=prepare(sources);
 		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
 		const layers=sheets.map(({tile,source,x,y,w,h,mesh},i)=>{
@@ -247,6 +248,8 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
 		const {cast,glass,tilt}=composition(layers);
 		const link:Link={path:new Float32Array(4),color:[0,0,0],power:0,progress:0,bend:0,reunion:false};
+		const reply:Link={...link,path:new Float32Array(4),color:[0,0,0]};
+		const wakes=new Float32Array(16);
 		let lastFrame=-1, lastSky:Sky|undefined;
 		return {
 			draw(frame:number,background:Sky,time:number,output?:readonly [number,number]) {
@@ -292,8 +295,11 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				layers.sort((a,b)=>Number(b.source<0)-Number(a.source<0) ||
 					a.forward-b.forward || a.order-b.order);
 				const from=dialogue?undefined:cast.get(light[1]), to=dialogue?undefined:cast.get(light[2]);
-				link.power=0;
-				const responses=dialogue?.[7]?interact(dialogue,cast,{w,h,scale:sw/w,ca,sa,ce,se,vw,vh},link,open):null;
+				link.power=reply.power=0;
+				wakes.fill(0);
+				const view={w,h,scale:sw/w,ca,sa,ce,se,vw,vh};
+				const responses=dialogue?.[7]?interact(dialogue,cast,view,link,open,wakes):null;
+				const answers=counter?.[7]?interact(counter,cast,view,reply,open,wakes,true):null;
 				if(from && to && from!==to && light[4]>0){
 					const u=light[3], strength=light[4]*open;
 					const dx=to.sx-from.sx,dy=to.sy-from.sy;
@@ -309,7 +315,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					link.progress=u;
 					if(Math.hypot(dx,dy)>.04 && link.path.every((v,i)=>Math.abs(v)<.5*(i%2?vh:vw))) link.power=strength;
 				}
-				sky?.draw(background,time,width,height,light[0],link);
+				sky?.draw(background,time,width,height,light[0],link,reply,wakes);
 				gl.useProgram(program);
 				gl.uniform1f(opacity,1);
 				for(const m of layers){
@@ -324,7 +330,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					if(m.vao){
 						const peer=m===from?to:m===to?from:undefined;
 						const share=peer?light[4]*open*(m===from?1-light[3]:light[3]):0;
-						const response=responses?.get(m);
+						const response=responses?.get(m)??answers?.get(m);
 						gl.uniform4f(borrowed,...(response?.color??peer?.color??ground),response?.gain??share);
 						if(response) gl.uniform4f(touch,response.x,response.y,response.radius,response.wave);
 						else gl.uniform4f(touch,0,0,0,0);

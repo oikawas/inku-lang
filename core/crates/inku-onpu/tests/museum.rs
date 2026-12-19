@@ -279,5 +279,47 @@ fn simultaneous_balance_changes_are_not_a_conversation() {
     assert_eq!(show.dialogue(10 * SEC - 1), [0.; 24]);
     assert_eq!(show.dialogue(12 * SEC - 1)[7], 2.);
     assert_eq!(show.dialogue(12 * SEC), [0.; 24]);
-    assert_eq!(show.dialogue(17 * SEC - 1), [0.; 24]);
+    assert_eq!(show.dialogue(13 * SEC - 1), [0.; 24]);
+    assert_eq!(show.dialogue(17 * SEC - 1)[7], 2.);
+}
+
+#[test]
+fn counterpoint_never_moves_the_same_actor_twice() {
+    let show = conversation(&[
+        (0, 10, 0, 900),
+        (2, 10, 3, 600),
+        (1, 11, 4, 900),
+        (3, 11, 7, 600),
+    ]);
+    let t = 10 * SEC + SEC / 2;
+    assert_eq!(&show.dialogue(t)[..2], &[0., 1.]);
+    assert_eq!(&show.counterpoint(t)[..2], &[2., 3.]);
+    assert!(show.counterpoint(t)[9] > 0.);
+    assert_eq!(show.counterpoint(t), show.counterpoint(t + 90 * SEC));
+    assert_eq!(show.counterpoint(12 * SEC), [0.; 24]);
+}
+
+#[test]
+fn sparse_sustained_notes_remember_an_earlier_voice_without_sounding_it() {
+    let mut work = score();
+    work.cycle.length_samples = 90 * SEC;
+    work.layers = vec![work.layers[1].clone(); 2];
+    for (i, l) in work.layers.iter_mut().enumerate() {
+        l.origin.instruction_index = Some(i as u32);
+        l.window = [0, 90 * SEC];
+        l.window_fade_samples = 0;
+        l.gain_cdb = -2554;
+        l.events = vec![Event {
+            at: (10 + 12 * i as u64) * SEC,
+            dur: 3 * SEC,
+            degree: 0,
+            velocity_milli: 850,
+            detune_cents_x100: 0,
+        }];
+    }
+    let show = Exhibition::prepare(&work).unwrap();
+    assert_eq!(show.dialogue(11 * SEC), [0.; 24]);
+    assert_eq!(&show.dialogue(23 * SEC)[..2], &[1., 0.]);
+    assert_eq!(show.resonance(24 * SEC, 0)[1], 0.);
+    assert_eq!(show.dialogue(25 * SEC), [0.; 24]);
 }

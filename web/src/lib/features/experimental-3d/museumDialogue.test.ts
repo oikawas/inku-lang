@@ -44,3 +44,17 @@ test('invisible or overlapping partners leave neither motion nor residual colour
 	interact(broken,new Map([[0,a],[2,c]]),view,link,1);
 	assert.equal(link.power,0);assert.equal(a.sx,-.2);assert.equal(c.sx,.2);
 });
+
+test('a separate pair bends the other way and leaves an independent wake',()=>{
+	const cast=new Map([[0,actor(-.3)],[1,actor(-.1)],[2,actor(.1)],[3,actor(.3)]]);
+	const wakes=new Float32Array(16), main=thread(), other=thread();
+	const data=pair.slice();
+	data[10]=.45;
+	interact(data,cast,view,main,1,wakes);
+	const original=wakes.slice(0,12);
+	data.set([2,3]);data[10]=.25;
+	interact(data,cast,view,other,1,wakes,true);
+	assert.ok(main.bend*other.bend<0 && main.power>0 && other.power>0);
+	assert.deepEqual(wakes.slice(0,12),original);
+	assert.ok(wakes[3]>0 && wakes[15]>0 && wakes[0]<0 && wakes[12]>0);
+});

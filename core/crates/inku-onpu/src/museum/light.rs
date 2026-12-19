@@ -35,6 +35,7 @@ pub(super) fn cents(scale: &[i32], degree: i16, detune: i32) -> i64 {
 
 pub(super) struct Passages {
     pub(super) groups: Vec<super::dialogue::Group>,
+    pub(super) counter: Vec<super::dialogue::Group>,
     pairs: Vec<(Cue, Cue)>,
     changes: Vec<Cue>,
 }
@@ -46,6 +47,7 @@ impl Passages {
         beat: u64,
         holds: &[(u64, u64)],
         voices: &std::collections::BTreeMap<u32, Vec<Cue>>,
+        attacks: &[Cue],
     ) -> Self {
         let mut changes = Vec::new();
         let mut pairs = Vec::new();
@@ -97,11 +99,13 @@ impl Passages {
             pairs.push((a, b));
             next = b.at + (beat * 8).max(5 * SECOND);
         }
-        let groups = super::dialogue::schedule(&cues, length, beat, holds, &changes, voices);
+        let (groups, counter) =
+            super::dialogue::schedule(&cues, length, beat, holds, &changes, voices, attacks);
         Self {
             pairs,
             changes,
             groups,
+            counter,
         }
     }
 }

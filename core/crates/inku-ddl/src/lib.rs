@@ -78,6 +78,7 @@ pub use score_materialization::{
 pub mod semantic_association;
 pub mod semantic_document;
 pub mod semantic_instruction;
+mod shared_run;
 pub mod stage15_transform;
 pub mod visible_patch;
 pub mod work_plan;
@@ -247,6 +248,7 @@ pub use semantic_document::{
     SemanticDocumentAst, SemanticDocumentIssue, SemanticDocumentIssueKind, SemanticDocumentResult,
     associate_semantic_document, associate_semantic_document_with_macro_binding,
 };
+pub use shared_run::SharedRun;
 // Coordination issues expose source-owned marker, candidate, cause, and claim evidence.
 pub use semantic_instruction::{
     GroupLayout, SEMANTIC_INSTRUCTION_ASSOCIATION_SCHEMA_ID, SemanticCoordinatedHeadGroup,

@@ -4406,21 +4406,25 @@ fn attach_association_causal_provenance(
     issues: &mut [SemanticAssociationIssue],
 ) {
     for issue in issues {
-        let mut causes = Vec::new();
+        // The atoms whose diagnostics cause this issue, gathered as ranges and read once each:
+        // the occurrences of one sentence share most of their ranges, so a read per occurrence
+        // grew with the product of the occurrences and the atoms.
+        let mut ranges = Vec::new();
         match issue.kind {
             SemanticAssociationIssueKind::MissingEntityHead => {
+                let mut clause_has_head = BTreeMap::new();
                 for occurrence in &issue.occurrences {
                     let source = occurrence.source();
                     let clause = &clause_stream.clauses[source.clause_index];
-                    let clause_has_head = clause.atoms.iter().any(|atom| {
-                        matches!(atom, ClauseAtom::CoreRole(term) if term.role == CoreRoleKind::Primitive)
-                    });
-                    if !clause_has_head {
-                        causes.extend(adjacent_diagnostic_causes(
-                            clause_stream,
-                            source,
-                            SemanticUpstreamCausalRelation::MissingEntityHeadGap,
-                        ));
+                    let has_head = *clause_has_head
+                        .entry(source.clause_index)
+                        .or_insert_with(|| {
+                            clause.atoms.iter().any(|atom| {
+                                matches!(atom, ClauseAtom::CoreRole(term) if term.role == CoreRoleKind::Primitive)
+                            })
+                        });
+                    if !has_head {
+                        ranges.extend(adjacent_diagnostic_ranges(clause_stream, source));
                     }
                 }
             }
@@ -4435,12 +4439,10 @@ fn attach_association_causal_provenance(
                     for occurrence in &issue.occurrences {
                         let source = occurrence.source();
                         if source.clause_index == heads[0].clause_index {
-                            causes.extend(diagnostic_causes_between(
-                                clause_stream,
+                            ranges.push(atom_range_between(
                                 source.clause_index,
                                 source.atom_index,
                                 heads[0].atom_index,
-                                SemanticUpstreamCausalRelation::EntityOwnershipPath,
                             ));
                         }
                     }
@@ -4448,47 +4450,103 @@ fn attach_association_causal_provenance(
             }
             _ => {}
         }
-        issue.causal_provenance = causal_provenance(causes);
+        let relation = match issue.kind {
+            SemanticAssociationIssueKind::MissingEntityHead => {
+                SemanticUpstreamCausalRelation::MissingEntityHeadGap
+            }
+            _ => SemanticUpstreamCausalRelation::EntityOwnershipPath,
+        };
+        issue.causal_provenance = causal_provenance(diagnostic_causes_in_atom_ranges(
+            clause_stream,
+            ranges,
+            relation,
+        ));
     }
 }
 
-fn adjacent_diagnostic_causes(
+/// The atoms `[lower, upper)` of one clause, as `(clause_index, lower, upper)`.
+type ClauseAtomRange = (usize, usize, usize);
+
+/// The atoms strictly between two atoms of one clause.
+fn atom_range_between(
+    clause_index: usize,
+    left_atom_index: usize,
+    right_atom_index: usize,
+) -> ClauseAtomRange {
+    (
+        clause_index,
+        left_atom_index.min(right_atom_index) + 1,
+        left_atom_index.max(right_atom_index),
+    )
+}
+
+/// The two ranges around one occurrence in which a diagnostic is adjacent to it: a diagnostic
+/// atom is adjacent when only grammar markers, function words and diagnostics lie between.
+fn adjacent_diagnostic_ranges(
     clause_stream: &ClauseStream,
     occurrence: &SourceOccurrence,
+) -> [ClauseAtomRange; 2] {
+    let clause = &clause_stream.clauses[occurrence.clause_index];
+    let passable = |atom: &ClauseAtom| {
+        matches!(
+            atom,
+            ClauseAtom::GrammarMarker { .. }
+                | ClauseAtom::FunctionWord { .. }
+                | ClauseAtom::UnresolvedDiagnostic(_)
+        )
+    };
+    let at = occurrence.atom_index;
+    let mut lower = at;
+    while lower > 0 && passable(&clause.atoms[lower - 1]) {
+        lower -= 1;
+    }
+    let mut upper = at + 1;
+    while upper < clause.atoms.len() && passable(&clause.atoms[upper]) {
+        upper += 1;
+    }
+    [
+        (occurrence.clause_index, lower, at),
+        (occurrence.clause_index, at + 1, upper),
+    ]
+}
+
+/// The upstream diagnostics among the atoms of the ranges, each atom once however many ranges
+/// cover it.
+fn diagnostic_causes_in_atom_ranges(
+    clause_stream: &ClauseStream,
+    mut ranges: Vec<ClauseAtomRange>,
     relation: SemanticUpstreamCausalRelation,
 ) -> Vec<SemanticUpstreamDiagnosticCause> {
-    let clause = &clause_stream.clauses[occurrence.clause_index];
-    clause
-        .atoms
-        .iter()
-        .enumerate()
-        .filter_map(|(atom_index, atom)| {
-            let ClauseAtom::UnresolvedDiagnostic(diagnostic) = atom else {
-                return None;
-            };
-            let lower = atom_index.min(occurrence.atom_index) + 1;
-            let upper = atom_index.max(occurrence.atom_index);
-            clause.atoms[lower..upper]
-                .iter()
-                .all(|between| {
-                    matches!(
-                        between,
-                        ClauseAtom::GrammarMarker { .. }
-                            | ClauseAtom::FunctionWord { .. }
-                            | ClauseAtom::UnresolvedDiagnostic(_)
-                    )
-                })
-                .then(|| {
-                    diagnostic_cause(
-                        clause_stream,
-                        diagnostic,
-                        occurrence.clause_index,
-                        atom_index,
-                        relation,
-                    )
-                })
-        })
-        .collect()
+    ranges.sort_unstable();
+    let mut causes = Vec::new();
+    let mut covered: Option<(usize, usize)> = None;
+    for (clause_index, lower, upper) in ranges {
+        let atoms = &clause_stream.clauses[clause_index].atoms;
+        let lower = match covered {
+            Some((covered_clause, covered_until)) if covered_clause == clause_index => {
+                lower.max(covered_until)
+            }
+            _ => lower,
+        };
+        covered = Some((
+            clause_index,
+            covered
+                .filter(|(covered_clause, _)| *covered_clause == clause_index)
+                .map_or(upper, |(_, covered_until)| covered_until.max(upper)),
+        ));
+        for (atom_index, atom) in atoms.iter().enumerate().take(upper).skip(lower) {
+            if let ClauseAtom::UnresolvedDiagnostic(diagnostic) = atom {
+                causes.push(diagnostic_cause(
+                    clause_stream,
+                    diagnostic,
+                    clause_index,
+                    atom_index,
+                    relation,
+                ));
+            }
+        }
+    }
+    causes
 }
 
 pub(crate) fn diagnostic_causes_between(

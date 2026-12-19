@@ -143,12 +143,44 @@ fn v5_worst_case_runs_compile_on_a_small_stack_within_the_time_limit() {
     compile_all_on_a_small_stack(cases);
 }
 
-/// The measured cost of the shapes at 100,000 bytes, on a debug build (`--ignored`, 2026-12-19):
-/// many sentences under 1 s; one sentence of `細い` or `thin ` under 0.5 s; one sentence of
-/// `直径0.1の` about 20 s (about 4 times for twice the size); one Japanese sentence of quoted
-/// placements grows about 6 to 8 times for twice the size (about 2 s at 7,200 bytes, 111 s at
-/// 28,800), so at 100,000 bytes it does not finish in minutes. That case is measured at a size
-/// that finishes and is not bounded here; the core has no input-size limit of its own.
+/// One Japanese sentence of quoted placements grew about 7 times for twice the size (111 s at
+/// 28,800 bytes in a debug build, 2026-12-19) because the relation/reference evidence of one
+/// clause was built with a cost that grew with the cube of its atoms. At this size it must
+/// finish well inside the limit, as must one sentence of numeric dimensions.
+#[test]
+fn one_japanese_sentence_of_twenty_nine_thousand_bytes_compiles_within_the_time_limit() {
+    use ResolvedInstructionLanguage::Ja;
+    fn fill(unit: &str, tail: &str, bytes: usize) -> String {
+        let mut source = String::new();
+        while source.len() + tail.len() + unit.len() <= bytes {
+            source.push_str(unit);
+        }
+        source.push_str(tail);
+        source
+    }
+    let center_ja = "「中心」（横1/3〜2/3、縦1/3〜2/3）に";
+    let cases = vec![
+        (
+            "ja quoted placements, 28,800 bytes".to_owned(),
+            fill(center_ja, "円を置く。", 28_800),
+            Ja,
+        ),
+        (
+            "ja diameters, 28,800 bytes".to_owned(),
+            fill("直径0.1の", "円を置く。", 28_800),
+            Ja,
+        ),
+    ];
+    compile_all_on_a_small_stack(cases);
+}
+
+/// The measured cost of the shapes at 100,000 bytes, on a debug build (`--ignored`, 2026-12-19,
+/// after the evidence of one clause stopped holding a list per marker): many sentences under 1 s;
+/// one sentence of `細い` or `thin ` under 0.5 s; one English sentence of diameters about 1 s; one
+/// Japanese sentence of quoted placements about 3 s; one Japanese sentence of `直径0.1の` about
+/// 9 s (about 4 times for twice the size: the relation/reference evidence still checks each
+/// marker against its whole clause). Before the fix the sentence of quoted placements did not
+/// finish in minutes and used gigabytes.
 #[test]
 #[ignore = "measures a 100,000-byte DDL; run with --ignored"]
 fn a_direct_ddl_of_one_hundred_thousand_bytes_compiles_in_time() {
@@ -195,10 +227,9 @@ fn a_direct_ddl_of_one_hundred_thousand_bytes_compiles_in_time() {
             fill(center_en, "circle.", BYTES),
             En,
         ),
-        // Not 100,000 bytes: see above.
         (
-            "ja one sentence of quoted placements, 8,000 bytes",
-            fill(center_ja, "円を置く。", 8_000),
+            "ja one sentence of quoted placements",
+            fill(center_ja, "円を置く。", BYTES),
             Ja,
         ),
     ];

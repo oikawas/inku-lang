@@ -835,7 +835,7 @@ pub(crate) fn analyze_clause_geometry(
                     result
                         .geometries
                         .push(SemanticExplicitGeometry::WidthHeight { width, height });
-                } else if crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5
+                } else if crate::saijiki::reader().grammar().crescent_width_alone
                     && !keyword_at(atoms, index + 2, GeometryKeyword::Height)
                     && atoms.iter().any(|atom| {
                         matches!(atom, ClauseAtom::CoreRole(t) if t.canonical_surface_ja == "三日月")
@@ -1146,7 +1146,9 @@ fn valid_segment_ends(
 ) -> Option<[crate::ExactFraction; 4]> {
     let [x0, y0, x1, y1] = lexeme.ends;
     let ends = [x0?, y0?, x1?, y1?];
-    if lexeme.via.len() > 14 || !ends.iter().all(|v| v.is_at_most_one()) {
+    if lexeme.via.len() > crate::numeric_range::MAX_PATH_VIA_POINTS
+        || !ends.iter().all(|v| v.is_at_most_one())
+    {
         return None;
     }
     let mut prev = [ends[0], ends[1]];

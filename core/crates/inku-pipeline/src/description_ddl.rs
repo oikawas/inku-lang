@@ -269,6 +269,33 @@ pub fn build_description_ddl_review_prompt(
     Ok(hash_prompt(prompt, &schema_text))
 }
 
+/// The position writing "words and numbers" (A20): a section a request of a
+/// run whose host writes positions in words takes after its own system text.
+/// It says how a position, a tilt and a size are written when words and
+/// decimals go together.
+const PLACEMENT_WORDS_JA: &str = "\n# 位置の句（こちらを優先）\n位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。言葉は改行なしの1〜200字。空の括弧を返さない。カードの物にも位置の言葉と数を書く。傾きは記述から時計回りの度を読み、回転30度のように数で書く。丸い点は回さず、線・自由線は始点と終点を書く。寸法は数字で書く。直す行も同じ決まりに従い、変えない句を保つ。";
+const PLACEMENT_WORDS_EN: &str = "\n# Position phrases (override earlier position and rotation rules)\nGive both words and ASCII decimals. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Use 1–200 characters on one line. Never leave parentheses empty. Keep words and coordinates together for card motifs too. Express a tilt in clockwise degrees, e.g. rotated 30 degrees. Do not rotate points. Give both endpoints for a line or free line. Keep sizes numeric. Apply these rules to edited lines too and retain unchanged phrases.";
+/// The path the words writing allows besides, for standalone rows.
+const PLACEMENT_WORDS_PATH_JA: &str = " 単独で2個以上並べるときだけ「川沿い」（横0.1、縦0.3から横0.4、縦0.6から横0.8、縦0.5まで）に、のように3〜16点の道も使える。隣接点は別にする。始終点が同じなら輪。輪には方向の薄れを使わない。カードには使わない。";
+const PLACEMENT_WORDS_PATH_EN: &str = r#" Only for standalone rows of at least two marks, allow 3–16 points as in on "river" (from horizontal 0.1, vertical 0.3 to horizontal 0.4, vertical 0.6 to horizontal 0.8, vertical 0.5). Adjacent points differ. Matching endpoints form a loop without directional fade. Do not use paths for cards."#;
+
+/// The request of a run that writes positions in words: its system text takes
+/// the position section and the path section, and its digest is made again.
+/// A run that writes positions in numbers sends the request as it is.
+pub(crate) fn with_placement_words(
+    mut prompt: LlmPrompt,
+    language: ResolvedInstructionLanguage,
+) -> LlmPrompt {
+    let (section, path) = match language {
+        ResolvedInstructionLanguage::Ja => (PLACEMENT_WORDS_JA, PLACEMENT_WORDS_PATH_JA),
+        ResolvedInstructionLanguage::En => (PLACEMENT_WORDS_EN, PLACEMENT_WORDS_PATH_EN),
+    };
+    prompt.system.push_str(section);
+    prompt.system.push_str(path);
+    let schema = prompt.response_schema.to_string();
+    hash_prompt(prompt, &schema)
+}
+
 /// The compile a request asked again for the lines to change makes once
 /// more (I-775): given the rejected DDL with the lines its problems name
 /// blanked, the check of that source compiled as the rejected DDL was (the

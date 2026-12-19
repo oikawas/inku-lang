@@ -118,7 +118,7 @@ class WorkConditionStripTest {
         val source = File("src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
         val hero = source.substring(source.indexOf("private fun CanvasHeroCard("), source.indexOf("Surface(", source.indexOf("private fun CanvasHeroCard(")))
         assertFalse(hero.contains("Text(routeLabel"))
-        assertTrue(hero.contains("WorkConditionStrip(item, savedWorkContext"))
+        assertTrue(hero.contains("item?.let { WorkConditionStrip(it, savedWorkContext"))
     }
 
     @Test fun onlyTheRecordedNotationAppearsInConditionsAndWorkInformation() {

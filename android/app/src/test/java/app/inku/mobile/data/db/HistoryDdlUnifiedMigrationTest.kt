@@ -114,18 +114,25 @@ class HistoryDdlUnifiedMigrationTest {
                     "VALUES ('old-work', 1, 2, 'description', NULL, 'old word', 'saved-score', 'saved-svg', '{}', 'hash', '0000', 'default', 'square', 1, 0)",
             )
             InkuDatabase.MIGRATION_13_14.migrate(host.db)
+            // Room finishes every schema migration before the startup Saijiki pass.
+            listOf(InkuDatabase.MIGRATION_14_15, InkuDatabase.MIGRATION_15_16,
+                InkuDatabase.MIGRATION_16_17, InkuDatabase.MIGRATION_17_18,
+                InkuDatabase.MIGRATION_18_19, InkuDatabase.MIGRATION_19_20).forEach { it.migrate(host.db) }
             val calls = mutableListOf<String>()
             val migration = SaijikiMigration({ bytes ->
                 val source = JSONObject(bytes.toString(Charsets.UTF_8)).getJSONObject("document").getString("source")
                 calls += source
-                JSONObject().put("document", JSONObject().put("document", JSONObject().put("source", "current word")))
+                val migrated = JSONObject().put("source", "current word").put("language", "ja").put("saijiki", "inku.saijiki.v5")
+                JSONObject().put("document", JSONObject().put("document", migrated)
+                    .put("migration", JSONObject().put("class", "N").put("targets", JSONArray())))
                     .toString().toByteArray(Charsets.UTF_8)
             }, discardExecutions = true)
-            val protectedBefore = host.rows("SELECT original_input, score_json, display_svg, starred, trashed, ddl_source_origin FROM history_items")
+            val protectedSql = "SELECT h.original_input, p.score_json, p.display_svg, h.starred, h.trashed, h.ddl_source_origin FROM history_items h JOIN history_payloads p ON p.id=h.id"
+            val protectedBefore = host.rows(protectedSql)
             assertTrue(checkNotNull(migration.runOnce(host.db)).getInt("statements") > 0)
             assertEquals(listOf("old word"), calls)
             assertEquals("[[\"current word\"]]", host.rows("SELECT normalized_ddl FROM history_items"))
-            assertEquals(protectedBefore, host.rows("SELECT original_input, score_json, display_svg, starred, trashed, ddl_source_origin FROM history_items"))
+            assertEquals(protectedBefore, host.rows(protectedSql))
             assertNull(migration.runOnce(host.db))
             assertEquals(1, calls.size)
         }

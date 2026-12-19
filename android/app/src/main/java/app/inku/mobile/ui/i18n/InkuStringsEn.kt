@@ -329,6 +329,9 @@ object InkuStringsEn : InkuStrings {
         else -> "The plugin $name is not installed here, so this sentence was not drawn."
     }
     override fun pipelineRenderWarning(kind: String, name: String?) = when (kind) {
+        "newer_score_version" -> "This work was saved in a newer Score version (${name ?: "?"}) than this app reads. Parts it cannot read were left out, so it may look different from the original. Update the app to draw it correctly."
+        "unsupported_score_version" -> "This work's Score version (${name ?: "?"}) is not one this app knows. It was drawn from the parts that could be read, so it may look different from the original."
+        "score_version_mismatch" -> "This work uses fields newer than its stated Score version (${name ?: "?"}). It was drawn as is."
         "invalid_color" -> "The color table's value for \"${name ?: "?"}\" is not #rrggbb, so it was not used. A named color was drawn in its default."
         "process_scrape_residue_small" -> "A scraped mark keeps so little paint that it reads as gone. It was drawn, and the performance went on drawing."
         "process_reserve_unused" -> "No mark lies over the shape of a reserve, so nothing is left bare. The performance went on drawing."
@@ -338,6 +341,11 @@ object InkuStringsEn : InkuStrings {
         "process_scrape_kept" -> "The export was too heavy, so one scraped mark was drawn without being scraped."
         "process_reserve_kept" -> "The export was too heavy, so a mark was drawn without the hole of the reserve."
         else -> "The performance raised a warning ($kind) and went on drawing."
+    }
+    override fun pipelineRenderNotice(kind: String) = when (kind) {
+        "newer_score_version" -> "A newer version of this work than this app reads. Some parts were left out. Update the app."
+        "unsupported_score_version" -> "A version of this work this app does not know. Only the readable parts were drawn."
+        else -> null
     }
     override val descriptionOnlyLabels = "The description is only its numbering and bracketed notes, so nothing is left to draw. Write what you want drawn."
     override fun inputTooLong(kind: String, length: Int, limit: Int) =

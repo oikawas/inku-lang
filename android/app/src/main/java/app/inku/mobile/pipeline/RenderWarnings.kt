@@ -26,6 +26,8 @@ data class RenderWarning(val kind: String, val name: String?) {
     }
 }
 
+internal val renderNoticeKinds = setOf("newer_score_version", "unsupported_score_version")
+
 /** The drawing's warnings, logged; null when there were none, so callers keep them only if any. */
 internal fun loggedRenderWarnings(metadata: JSONObject, during: String): JSONArray? {
     val warnings = metadata.optJSONArray("render_warnings")?.takeIf { it.length() > 0 } ?: return null

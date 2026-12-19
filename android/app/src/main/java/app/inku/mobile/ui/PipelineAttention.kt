@@ -3,6 +3,7 @@ package app.inku.mobile.ui
 import app.inku.mobile.pipeline.PipelineProviderFailure
 import app.inku.mobile.pipeline.HoleCompletionResult
 import app.inku.mobile.pipeline.PipelineView
+import app.inku.mobile.pipeline.RenderWarning
 import app.inku.mobile.ui.i18n.InkuStrings
 import org.json.JSONObject
 
@@ -18,9 +19,13 @@ internal fun composeScreenLayout(state: InkuUiState): ComposeScreenLayout {
     val needsAnswer = view?.patchProposal != null || view?.phaseReason != null ||
         view?.phaseTag == "score_ready" || (view?.phaseTag == "completed" && !savedPipelineRevision(state))
     val showRunStatus = state.selectedHistory == null || state.descriptionEditing || state.composeMode == ComposeMode.Batch
+    val hasRenderWarnings = (view == null || savedPipelineRevision(state)) && runCatching {
+        RenderWarning.listFrom(state.selectedHistory?.renderMetadataJson?.let(::JSONObject))
+            .isNotEmpty()
+    }.getOrDefault(false)
     return ComposeScreenLayout(
         showEditor = true,
-        showPipelineStatus = showRunStatus || needsAnswer,
+        showPipelineStatus = showRunStatus || needsAnswer || hasRenderWarnings,
         presentationOnly = state.canvasPresentationMode && !needsAnswer,
     )
 }

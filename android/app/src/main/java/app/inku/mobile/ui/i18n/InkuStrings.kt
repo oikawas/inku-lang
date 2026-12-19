@@ -318,6 +318,7 @@ interface InkuStrings {
     fun pipelinePluginDiagnostic(reason: String, name: String, suggestion: String?): String
     /** Same wording as the web's `pipelineRenderWarning`: what the render core drew around. */
     fun pipelineRenderWarning(kind: String, name: String?): String
+    fun pipelineRenderNotice(kind: String): String?
     /**
      * A saved work the render core would not draw again, by the core's refusal
      * code: the web's `errorScoreNotRenderable` with its `renderRefusalReason`.

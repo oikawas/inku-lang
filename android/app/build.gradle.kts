@@ -185,6 +185,7 @@ tasks.withType<Test>().configureEach {
         "inku.providerUsageCases" to "provider-usage-cases.json",
         "inku.refinementMetadataCases" to "refinement-metadata-cases.json",
         "inku.renderRefusalCodes" to "render-refusal-codes.json",
+        "inku.renderNoticeKinds" to "render-notice-kinds.json",
         "inku.pngCaptureDateCases" to "png-capture-date.json",
         "inku.cardSvgCases" to "card-svg-cases.json",
         "inku.cardHeadnoteWrapCases" to "card-headnote-wrap.json",

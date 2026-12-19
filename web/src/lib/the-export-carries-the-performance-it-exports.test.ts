@@ -65,6 +65,7 @@ test('T-57  the display profile is still the stored picture', () => {
 		svgExport.indexOf('} else {')
 	);
 	assert.ok(branch.length > 0, 'the display branch is gone');
-	assert.match(branch, /result\.svg\.replace/);
+	assert.match(svgExport, /let svg = result\.svg/);
+	assert.match(branch, /injectSvgDesc\(result\.svg, deps\.input\(\)\)/);
 	assert.doesNotMatch(branch, /apiFetch/);
 });

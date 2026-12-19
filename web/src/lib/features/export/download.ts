@@ -36,10 +36,6 @@ export type ExportDeps = {
 	onSaved?: (outcome: SaveOutcome) => void;
 };
 
-function escapeXml(s: string): string {
-	return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 // Every file leaves the page through save-target.saveBlob; this only supplies
 // the user's setting and hands the outcome to the caller's reporter.
 function triggerDownload(blob: Blob, filename: string): Promise<SaveOutcome> {
@@ -83,12 +79,7 @@ export function createExportActions(deps: ExportDeps) {
 		const displayedHistoryItem = deps.displayedHistoryItem();
 		let svg = result.svg;
 		if (profile === 'display') {
-			if (exportSettings.watermark?.enabled) {
-				const desc = `<desc>${escapeXml(deps.input())}</desc>`;
-				svg = result.svg.replace(/(<svg[^>]*>)/, `$1${desc}`);
-			} else {
-				svg = injectSvgDesc(result.svg, deps.input());
-			}
+			if (!exportSettings.watermark?.enabled) svg = injectSvgDesc(result.svg, deps.input());
 		} else {
 			// Only a saved work is exported, so a profile that redraws asks the
 			// server for the work's own record.

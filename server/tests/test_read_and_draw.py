@@ -806,7 +806,7 @@ def test_author_placement_refit_uses_saved_answer_without_sending(host, composed
     assert not sent
 
 
-@pytest.mark.parametrize("language, heading", [("ja", "位置の句（こちらを優先）"), ("en", "Position phrases (override")])
+@pytest.mark.parametrize("language, heading", [("ja", "13. 位置は言葉と半角小数を一緒に書く。"), ("en", "13. Give both words and ASCII decimals for a position.")])
 @pytest.mark.parametrize("mode", [None, "words", "numbers"])
 def test_position_notation_changes_writing_and_review_only(host, language, heading, mode, monkeypatch):
     if language == "en":

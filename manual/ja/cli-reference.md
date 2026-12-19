@@ -68,7 +68,7 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 |---|---|
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
-| `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。設定ファイルの値は読むだけで、書かなくなります |
+| `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。この版では今までどおり読み書きします（効くのは `models` の要約の表示だけ）。旗を消す版から書かなくなります |
 | `models --stage1-model` | paintとbatchに使う既定の描画モデルを保存します |
 | `models --vision-provider` | 廃止予定（次の版で消す。効かない）。providerは `--vision-model provider:model` の形で書きます |
 | `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します |

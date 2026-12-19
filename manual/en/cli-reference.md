@@ -69,7 +69,7 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 | `login --username` / `-u` | The user name to log in with. Required |
 | `login --password` / `-p` | The password. If omitted, you are asked for it interactively |
 | `models --vision-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--vision-model provider:model` |
-| `models --stage1-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--stage1-model provider:model`. The saved value in the configuration file is still read but no longer written |
+| `models --stage1-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--stage1-model provider:model`. In this release it is still read and written as before (it only affects the `models` summary's display); it stops being written in the release that removes the flag |
 | `models --stage1-model` | Save the default drawing model for paint and batch |
 | `models --vision-model` | Save the default Vision model for reading an image |
 | `models --color-catalog` | Save the default server color catalog for paint and batch |

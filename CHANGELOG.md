@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- `inku-cli models --stage1-model` and `--vision-model` now refuse a model whose provider the Server does not know (such as `nosuchprovider:xyz`) and save nothing. Before, it was saved with a warning because the Server read the whole text as a model of its default provider. Developer-only providers, models missing from the list and names in the list that contain `:` (such as `llama3.2:3b`) are unchanged.
-
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.
@@ -1114,6 +1112,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.632 (2026-12-19 / Build 1724)
+
+- `inku-cli models --stage1-model` and `--vision-model` now refuse a model whose provider the Server does not know (such as `nosuchprovider:xyz`) and save nothing. Before, it was saved with a warning because the Server read the whole text as a model of its default provider. Developer-only providers, models missing from the list and names in the list that contain `:` (such as `llama3.2:3b`) are unchanged.
 
 ## v2.15.631 (2026-12-19 / Build 1723)
 

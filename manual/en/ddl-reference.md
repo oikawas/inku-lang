@@ -4,7 +4,7 @@ DDL (Drawing Description Language) writes forms, tools, positions, and their rel
 
 The subject here is **visible DDL**. Interpreting a free description and compiling DDL are separate stages. A description may say “like dusk,” but that phrase does not thereby become a DDL modifier. Direct DDL must express its meaning with accepted words and finite constructions.
 
-Meaning follows [SPEC.md](../../SPEC.md), vocabulary follows the shared core's [Saijiki asset](../../core/crates/inku-ddl/assets/saijiki-v4.json), and numeric and phrase attachment follows the [parser](../../core/crates/inku-ddl/src/parser.rs) and [shared grammar](../../core/crates/inku-pipeline/src/prompts.rs). The reference source is `97b50a52367554a94e9f364b90dc538d0f6b68bc`. “Accepted” below describes that source's grammar and implementation boundaries. Executed counts also depend on resource limits, and actual colors depend on the work's color conditions.
+Meaning follows [SPEC.md](../../SPEC.md), vocabulary follows the shared core's [Saijiki asset](../../core/crates/inku-ddl/assets/saijiki-v5.json), and numeric and phrase attachment follows the [parser](../../core/crates/inku-ddl/src/parser.rs) and [shared grammar](../../core/crates/inku-pipeline/src/prompts.rs). The reference version is v2.15.628 (Saijiki v5, DDL 40). “Accepted” below describes that version's grammar and implementation boundaries. The position, angle, proportion and size words of Saijiki v4 and earlier are no longer read ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). Executed counts also depend on resource limits, and actual colors depend on the work's color conditions.
 
 ## 1. Grammar principles
 
@@ -16,7 +16,7 @@ The ordinary English standalone form is:
 <action> [quantity] [modifiers] <shape> [line-up direction] [position] [relation].
 ```
 
-Square brackets indicate optional parts and do not belong in the DDL. In `place one red circle at center`, `place` is the action, `one` the count, `red` a modifier, `circle` the drawing head, and `at center` the position. Secure a head and an action first. A color, tool, width, or surface alone is not a drawing subject.
+Square brackets indicate optional parts and do not belong in the DDL. In `place one red circle at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3)`, `place` is the action, `one` the count, `red` a modifier, `circle` the drawing head, and `at "center" (…)` the position. Secure a head and an action first. A color, tool, width, or surface alone is not a drawing subject.
 
 Japanese usually puts the action last:
 
@@ -67,14 +67,14 @@ These forms follow existing successful shared-core examples. Enter an English bl
 ### 2.1 Place one circle
 
 ```ddl-en
-place one red circle at center.
+place one red circle at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
 ```
 
 ```ddl-ja
-赤い円を中心に置く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤い円を置く。
 ```
 
-The Japanese sentence omits count, which resolves to one for place. Named center is a central region. For exactly `(0.5, 0.5)`, use a numeric position.
+The Japanese sentence omits count, which resolves to one for place. A position puts words in quotes and the numeric range in parentheses; the numbers in the parentheses determine placement, and here they name a central region. For exactly `(0.5, 0.5)`, use a numeric position.
 
 ### 2.2 Specify size and position numerically
 
@@ -115,11 +115,11 @@ Five is the total count: red, gray, red, gray, red. It does not mean five of eac
 ### 2.5 Fill a circle with points
 
 ```ddl-en
-fill a circle diameter 0.5 at the bottom with 3 red points.
+fill a circle diameter 0.5 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1) with 3 red points.
 ```
 
 ```ddl-ja
-下に、直径0.5の円を三つの赤い点で埋める。
+「下」（横0〜1、縦2/3〜1）に、直径0.5の円を三つの赤い点で埋める。
 ```
 
 The circle is the target region and the points are its contents. Three points are placed and clipped to the circle. This differs from giving the circle a red flat fill.
@@ -158,15 +158,15 @@ A reliable Japanese skeleton is:
 <修飾句><図形>を<位置>に<動作>。
 ```
 
-Accepted ownership can also place a position after its shape. Color, tool, continuity, shape angle, surface, handling, fineness, underlayer, sway, proportion, relative size, width, regularity, and sides must each have a clear owner.
+Accepted ownership can also place a position after its shape. Color, tool, continuity, surface, handling, fineness, underlayer, sway, width, regularity, and sides must each have a clear owner. Position, angle, proportion and size are not Saijiki words; write them with numbers and quoted position phrases (3.7–3.10).
 
 Japanese accepts both `円を四つ置く` and `四つの円を置く`. Prenominal modifiers may appear before or after a complete count phrase.
 
 ```ddl-ja
-大きな四つの赤い円を置く。
+太い四本の赤い線を引く。
 ```
 
-This has the same ownership as `四つの大きな赤い円を置く。`, `赤い大きな四つの円を置く。`, and `大きな赤い円を四つ置く。` Do not add a second counter to a count phrase that already contains one.
+This has the same ownership as `四本の太い赤い線を引く。`, `赤い太い四本の線を引く。`, and `太い赤い線を四本引く。` Do not add a second counter to a count phrase that already contains one.
 
 Modifiers can also stand before a numeric dimension:
 
@@ -181,11 +181,11 @@ Color and tool can also be written as a phrase with `with` or `in`: an optional 
 ```ddl-en
 draw 100 green lines with chalk.
 draw a line in red chalk.
-place a circle in red at the center.
+place a circle in red.
 With chalk, draw a green line.
 ```
 
-These mean the same as `draw 100 green chalk lines.`, `draw a red chalk line.`, `place a red circle at the center.`, and `draw a green chalk line.` `with` is read only when the phrase contains a tool, so `with red` is not a color; `in` takes a color, a tool, or both. Japanese writes the same phrase with で (`チョークで`, `黒いペンで`), before the shape phrase or between を and the action. A phrase is associated only when its sentence (a line ended by a newline counts as one) has exactly one shape. These stay diagnostics as before:
+These mean the same as `draw 100 green chalk lines.`, `draw a red chalk line.`, `place a red circle.`, and `draw a green chalk line.` `with` is read only when the phrase contains a tool, so `with red` is not a color; `in` takes a color, a tool, or both. Japanese writes the same phrase with で (`チョークで`, `黒いペンで`), before the shape phrase or between を and the action. A phrase is associated only when its sentence (a line ended by a newline counts as one) has exactly one shape. These stay diagnostics as before:
 
 | Writing | Result |
 |---|---|
@@ -200,11 +200,11 @@ The recommended form remains the modifier before the noun, which the stages that
 ### 3.3 Subject continuation
 
 ```ddl-en
-place a circle at center. the circle red.
+place a circle. the circle red.
 ```
 
 ```ddl-ja
-円を中心に置く。円は赤い。
+円を置く。円は赤い。
 ```
 
 The second sentence makes the first circle red instead of introducing another circle. Japanese reintroduces a canonical head with `は` or `が`; English uses the corresponding definite noun-phrase topology. The predicate supplies accepted attributes or an action.
@@ -258,26 +258,17 @@ Ordinary drawing heads are circle, ellipse, triangle, square, line, arc, free li
 | `regular square` / 正方形, 正四角形 | A regular square; unequal explicit width and height are invalid |
 | `pentagon` through `octagon` / 五角形 through 八角形 | Regular polygons with five through eight sides |
 | `polygon` with `sides 5` / 辺数5の多角形 | Current side counts are five through eight; omitted sides resolve to five |
-| `tall` / 縦長, 縦に長い, 細長い | Tall triangle, square, ellipse, or cloudform |
-| `wide` / 横長, 横に長い | Wide variants of the same four forms |
 
-Without numeric dimensions, tall and wide have a 2:1 long-to-short ratio. With explicit width and height, those values remain and their ordering is checked. A tall form whose width is at least its height is invalid, as is combining aspect with regularity. Tall circle does not silently change primitive identity to ellipse.
+A tall or wide form is written with a width and a height in numbers (3.7), not with a Saijiki word. `tall` / 縦長 and `wide` / 横長 belong to Saijiki v4 and earlier and are not read in direct input ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). Giving a circle a width and a height does not turn it into an ellipse; mismatched dimensions are diagnosed.
 
 A free line has two ends like a line; performance decides the path between them. DDL does not provide arbitrary control points or an SVG path. The same conditions and seed reproduce its path. Use arc for a defined circular arc.
 
-### 3.6 Line width and relative size
+### 3.6 Line width and size
 
-Width and size are the Saijiki categories `widths` and `sizes`. Size multiplies normal geometry independently of count.
+Width is the Saijiki category `widths`: very thin, thin, thick and very thick.
 
-| English | Japanese | Factor |
-|---|---|---|
-| very small | ごく小さな | 3/8 |
-| small | 小さな | 1/2 |
-| normal-sized | 普通の大きさ | 1 |
-| large | 大きな | 3/2 |
-| very large | ごく大きな | 7/4 |
+A shape's size is written as numbers (3.7), not as a Saijiki word. The size words `small`, `large`, `normal-sized` and the like belong to Saijiki v4 and earlier and are not read in direct input ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). To choose a number relative to the normal geometry (the size used when dimensions are omitted), use the normal values in 3.7. Writing two or more numeric dimensions for one shape is diagnosed as `ConflictingSizeSpecifications` and uses the smaller candidate.
 
-Widths are very thin, thin, thick and very thick. Multiple numeric dimensions, sizes and full/half width are diagnosed as `ConflictingSizeSpecifications` and use the smaller candidate.
 ### 3.7 Numeric dimensions
 
 Dimensions use the canvas's short side as one unit. On a 1,000-pixel short side, radius 0.1 is equivalent to 100 pixels. The paper (canvas format) and output resolution are host choices. A DDL declares only the ratio it was laid out in, with `Aspect ratio W:H.` ([3.27](#327-aspect-ratio-declare-the-ratio-the-ddl-was-laid-out-in)).
@@ -291,8 +282,9 @@ Dimensions use the canvas's short side as one unit. On a 1,000-pixel short side,
 | Polygon | `radius N`, `diameter N` of its circumcircle | 半径N, 直径N |
 | Line, free line | `length N` | 長さN |
 | Ordinary arc | `chord C, sagitta S` | 弦長C、矢高S |
+| Crescent arc (DDL 39) | `width W` | 幅W |
 
-English may place dimensions after the head, as in `circle radius 0.1`. Japanese attaches them before it: `半径0.1の円`. Paired dimensions require both members; width alone, height alone, or chord alone is incomplete.
+English may place dimensions after the head, as in `circle radius 0.1`. Japanese attaches them before it: `半径0.1の円`. Paired dimensions require both members; width alone, height alone, or chord alone is incomplete. The crescent arc is the exception: a width alone, as in `crescent arc width 0.36`, is complete, and the height is the width divided by the crescent's reference aspect ratio.
 
 Arc sagitta is the bulge from its chord midpoint, positive and no larger than half the chord. A sagitta that exceeds half the chord slightly (by at most 0.000001) due to decimal rounding is read as half. A circle radius does not implicitly supply an arc chord.
 
@@ -307,17 +299,22 @@ Write coordinates and dimensions without signs and with at most six decimal plac
 | Arc | Chord 0.24, sagitta 0.06 |
 | Point | Diameter 3/250 = 0.012 |
 
-### 3.8 Named positions, numeric points, and numeric ranges
+### 3.8 Numeric points, ranges, two points, and quoted position phrases
+
+There are four ways to write a position.
 
 | Authority | Construction | Meaning |
 |---|---|---|
-| Named position | `at center`, `at top`, `at left-edge` | A defined region |
 | Numeric point | `at horizontal X, vertical Y` | An exact anchor |
 | Numeric range | `in the range horizontal a to b, vertical c to d` | A distribution or fill region |
+| Two points | `from horizontal x1, vertical y1 to horizontal x2, vertical y2` ([3.9](#39-two-points-row-ends-and-line-ends)) | The ends of a line, the start and end of a row, or a path of three or more points |
+| Quoted position phrase (DDL 33) | `at "below the moon" (horizontal 1/3, vertical 0.7)` | Words with numbers attached: a point, a range or two points |
 
 X runs left 0 to right 1; Y runs top 0 to bottom 1. Write both axes. Japanese uses `画面の横X、縦Yの位置に`. Position measures each canvas axis separately, unlike short-side dimensions.
 
-| Name | Horizontal range | Vertical range |
+Up to Saijiki v4, names such as `top`, `center` and `left-edge` pointed at a region. v5 does not read those names ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)), but the ranges below remain useful as a guide when you choose numbers for a range.
+
+| Word | Horizontal range | Vertical range |
 |---|---|---|
 | top / 上 | 0–1 | 0–1/3 |
 | bottom / 下 | 0–1 | 2/3–1 |
@@ -326,25 +323,25 @@ X runs left 0 to right 1; Y runs top 0 to bottom 1. Write both axes. Japanese us
 | right-edge / 右端 | 9/10–1 | 0–1 |
 | top-edge / 上端 | 0–1 | 0–1/10 |
 | bottom-edge / 下端 | 0–1 | 9/10–1 |
-| corner / 隅 | One corner, with each edge one fifth long | Composition seed selects the corner |
+| corner / 隅 | One corner, with each edge one fifth long (for example horizontal 0–1/5, vertical 0–1/5) | Same |
 
-For a placed shape, performance chooses inside the named range shrunk to two thirds about its center. Named center is not fixed at `(0.5,0.5)`. Omitted place/draw position likewise uses the shrunken center cell, `7/18–11/18` on both axes. Omitted position for line-up or scatter with at least two marks, and for tile, uses the whole canvas. A one-mark line-up or scatter is treated as place and uses the same shrunken center cell when position is omitted.
+For one shape placed in a range, performance chooses inside the range shrunk to two thirds about its center. It is not fixed at the range's center point. Omitted place/draw position likewise uses the shrunken center cell, `7/18–11/18` on both axes. Omitted position for line-up or scatter with at least two marks, and for tile, uses the whole canvas. A one-mark line-up or scatter is treated as place and uses the same shrunken center cell when position is omitted.
 
-An exact numeric anchor must lie in 0–1. As with named positions and ranges, the canvas clips overflow after rotation or relation handling. The shape keeps its size and is never shifted to fit.
+An exact numeric anchor must lie in 0–1. As with ranges, the canvas clips overflow after rotation or relation handling. The shape keeps its size and is never shifted to fit.
 
-For a numeric range, each start must be below its end, and all bounds must lie in 0–1. Decimals allow at most six digits after the decimal point; fraction denominators must be 1–1,000,000. Two-point coordinates have the same precision limits.
+For a numeric range, each start must be below its end, and all bounds must lie in 0–1. Decimals allow at most six digits after the decimal point; fraction denominators must be 1–1,000,000. Two-point coordinates have the same limits.
 
 ```ddl-en
-fill small red circles at the bottom (horizontal 0 to 1, vertical 2/3 to 1).
+fill red circles diameter 0.12 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 ```ddl-ja
-下（横0〜1、縦2/3〜1）に、赤い小さな円を埋める。
+「下」（横0〜1、縦2/3〜1）に、直径0.12の赤い円を埋める。
 ```
 
-Place wording absent from the named vocabulary, such as “bottom right,” may be retained immediately before a parenthesized range. Those words are preserved as an annotation; **the numeric bounds determine placement**. This does not add arbitrary natural-language position interpretation. If the annotation includes an accepted position word, keep the numeric range within that word's region.
+Putting the words before the parentheses in quotes is the current form (DDL 33, below). Unquoted words before a range (`in the left window (horizontal 0.1 to 0.35, vertical 0.2 to 0.8)`) are still read as the earlier form. In both, the words before the parentheses are preserved as an annotation; **the numeric bounds determine placement**. This does not add arbitrary natural-language position interpretation.
 
-Do not give one object separate numeric, range, and named position authorities. A numeric clause whose owner cannot be uniquely determined among several shapes receives a diagnostic.
+Do not give one object separate numeric point and range authorities. A numeric clause whose owner cannot be uniquely determined among several shapes receives a diagnostic.
 
 **Quoted position phrases (DDL 33).** Follow `at`, `in` or `on` with words in straight or curly double quotes and numbers in parentheses. Use 1–200 characters on one line. Commas and periods are fine. The numbers determine placement.
 
@@ -377,23 +374,29 @@ draw one gray pencil line from horizontal 0.118, vertical 0.118 to horizontal 0.
 画面の横0.118、縦0.118から横0.882、縦0.882まで、灰の鉛筆の線を1本引く。
 ```
 
-Points must differ and all four coordinates must lie in 0–1. As in 3.8, decimals allow at most six fractional digits and fraction denominators must be 1–1,000,000. This is not the construction for an arc, a one-mark row, scatter, tile, or fill. A two-point line already has length and direction: do not add length, full width, or angle. A two-point row already has its direction: do not add another row direction. Appending two points to a group or plugin call does not provide a general endpoint operation.
+Points must differ and all four coordinates must lie in 0–1. As in 3.8, decimals allow at most six fractional digits and fraction denominators must be 1–1,000,000. This is not the construction for an arc, a one-mark row, scatter, tile, or fill. A two-point line already has length and direction: do not add length or angle. Appending two points to a group or plugin call does not provide a general endpoint operation.
 
-### 3.10 Shape angle and row direction
+#### Paths of three or more points
 
-Shape angle precedes the head; line-up direction follows it. English distinguishes adjectives and adverbs, while Japanese places the two specifications on opposite sides of the head.
+Repeating `to` in the two-point construction gives a path through 3–16 points (a polyline, DDL 35). It applies only to a standalone row of two or more marks.
 
 ```ddl-en
-arrange three horizontal lines vertically at center.
+Line up 8 black points on "around the pond" (from horizontal 0.3, vertical 0.3 to horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.7 to horizontal 0.3, vertical 0.7 to horizontal 0.3, vertical 0.3).
 ```
 
 ```ddl-ja
-中心に、横線を縦に三本並べる。
+「池のまわり」（横0.3、縦0.3から横0.7、縦0.3から横0.7、縦0.7から横0.3、縦0.7から横0.3、縦0.3まで）に、黒い点を8つ並べる。
 ```
 
-These are three horizontal lines in a vertical row. Japanese 横 and 縦 also occur as numeric axes, so keep numeric axis clauses distinct from shape modifiers.
+- Adjacent points must differ. A path that repeats a point in a row is refused.
+- On an open path the marks are equally spaced along the path length, including both ends. A path that returns to its start (a loop) does not draw a second mark on the start. On square paper the example above puts a dot at each corner and halfway along each side.
+- A loop accepts only “fading outward from the center”. A directional fade such as “fading from left to right” cannot be given.
+- It is not available for a one-mark line-up, scatter, tile, or fill.
+- The Score becomes 0.26.0 (§18). In the screen's “Show placements”, grabbing the polyline moves the whole path.
 
-Angles include horizontal, vertical, diagonal, rising, falling, and rotated. Direct DDL additionally recognizes hidden left-rising and left-falling; ordinary vocabulary display and interpretation projections omit them. Qualitative angle words make finite seed-based choices. Use a numeric angle for exact degrees.
+### 3.10 Shape angle
+
+A shape's angle is written as a numeric rotation (`rotated N degrees`). The direction of a line or free line and the direction of a row are shown with two points ([3.9](#39-two-points-row-ends-and-line-ends)). `horizontal`, `vertical`, `diagonal`, `rising`, `falling`, bare `rotated`, and row-direction words such as 縦に並べる (“line up vertically”) belong to Saijiki v4 and earlier and are not read in direct input ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). Japanese 横 and 縦 also occur as numeric axes; a numeric axis clause is read as such.
 
 ```ddl-en
 Place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, vertical 0.5.
@@ -403,11 +406,11 @@ Place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, verti
 画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を1個置く。
 ```
 
-Numeric rotation is clockwise on the canvas, `0 <= angle < 360`, with up to six decimal places. Japanese also accepts full-width digits. English uses `1 degree` and otherwise `degrees`. Fractions such as `rotated 1/2 degrees` are valid. Negative angles and values of 360 or more are invalid. Bare `rotated` still selects a seeded angle. A numeric angle plus another angle word conflicts. A point does not accept an angle.
+Numeric rotation is clockwise on the canvas, `0 <= angle < 360`, with up to six decimal places. Japanese also accepts full-width digits. English uses `1 degree` and otherwise `degrees`. Fractions such as `rotated 1/2 degrees` are valid. Negative angles and values of 360 or more are invalid. A point does not accept an angle.
 
-Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
+Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Show a line's or free line's direction with its endpoints and do not add an angle to the same line.
 
-Omitted row direction is normally horizontal left to right, becoming vertical for a named or numeric region that is taller than it is wide. A multi-mark row over a range follows the segment cut across the canvas by a line through the range center in the row's direction; marks occupy equal cell centers. A narrow range therefore does not fix the first and last marks at its edges. Use §3.9 for explicit row endpoints.
+A row with no direction goes horizontally from left to right. A multi-mark row over a range follows the segment cut across the canvas by a line through the range center in the row's direction; marks occupy equal cell centers. A narrow range therefore does not fix the first and last marks at its edges. Use [3.9](#39-two-points-row-ends-and-line-ends) for explicit row endpoints.
 
 ### 3.11 Actions
 
@@ -447,7 +450,7 @@ Filling the background with a color is the separate background-color constructio
 Coordinate subjects with `and` or Japanese と, attaching each subject's modifiers to that subject.
 
 ```ddl-ja
-赤い円と青い四角を中心に並べて置く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤い円と青い四角を並べて置く。
 ```
 
 A coordinated place with no internal layout aligns member centers as an overlap. Japanese 重ねて置く makes overlap explicit; 並べて置く arranges a group horizontally in source order. Each member retains its own count.
@@ -472,11 +475,11 @@ A field sequence can alternate colors or tools from one attribute category. Do n
 **An ordered finite sequence** must be nonempty. Order and duplicate entries are preserved.
 
 ```ddl-en
-Line up eight, repeating a small red circle, a small blue line, and a small gray arc in order.
+Line up eight, repeating a red circle, a blue line, and a gray arc in order.
 ```
 
 ```ddl-ja
-赤い小さな円・青い小さな線・灰の小さな弧の順に繰り返して、八つ並べる。
+赤い円・青い線・灰の弧の順に繰り返して、八つ並べる。
 ```
 
 The eight units are circle, line, arc, circle, line, arc, circle, line. The same sequence structure applies to line-up, scatter, tile, and fill. List length does not multiply the total count.
@@ -491,16 +494,26 @@ Line up five, alternating a group of a red circle and a blue line with a gray ar
 
 This has three circle-and-line groups and two arcs: five outer units, containing three circles, three lines, and two arcs. Group and plugin internals also contribute to resource demand.
 
+A group or an alternating row can take a single leading range as the region of the whole row, and a numeric size can be written before each member (DDL 40).
+
+```ddl-en
+Line up 10 in the range horizontal 0.9 to 1, vertical 0 to 1, alternating a diameter 0.02 black point and a diameter 0.1 white circle.
+```
+
+```ddl-ja
+「右端」（横0.9〜1、縦0〜1）に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。
+```
+
 ### 3.14 Color shift and fading
 
 Repeating a color sequence cycles it; shifting through it assigns it once along the placement.
 
 ```ddl-en
-Line up 9 small circles in the range horizontal 0.1 to 0.9, vertical 0.45 to 0.55, shifting through yellow, orange, and red in order.
+Line up 9 circles diameter 0.12 in the range horizontal 0.1 to 0.9, vertical 0.45 to 0.55, shifting through yellow, orange, and red in order.
 ```
 
 ```ddl-ja
-画面の横0.1〜0.9、縦0.45〜0.55の範囲に、黄・橙・赤の順に段々に移して、小さな円を9個並べる。
+画面の横0.1〜0.9、縦0.45〜0.55の範囲に、黄・橙・赤の順に段々に移して、直径0.12の円を9個並べる。
 ```
 
 The result is three yellow, three orange, and three red marks. This is a finite color assignment, not continuous color interpolation. Ten marks would be four yellow, three orange, and three red. Shift supports line-up and tile, with at least as many marks as colors. It does not support scatter or shifting a sequence of shapes.
@@ -519,64 +532,33 @@ English appends `, fading …` to the command. Japanese puts `…薄れさせて
 
 Handling `faint` still sets each mark's base intensity and may accompany a fade across several marks.
 
-### 3.15 Relations to earlier subjects
+### 3.15 Relation: mirroring
 
-Use the **complete fixed literals** below. Recognition of a short relation word alone does not establish a drawable reference.
+In Saijiki v5, mirroring is the only relation DDL can write. Use this **complete fixed phrase**. A short word being recognized is not the same as a drawing relation with a target.
 
 | Relation | English fixed phrase | Japanese fixed phrase |
 |---|---|---|
-| Along | along the previous line | 前の線に沿って |
-| Not touching | not touching the previous shape | 前の形に触れない |
-| Touching | touching the previous line | 前の線に触れる |
-| Touching an arc at both ends | touching the previous arc at both ends | 前の弧に両端で触れる |
-| Cutting | cutting the previous line | 前の線を切る |
-| Between | between the previous two | 前の二つの間に |
-| Connected | connected to the previous shape | 前の形につながる |
-| Resting on | resting on the previous shape | 前の形に載る |
-| Inside | inside the previous shape | 前の形の中に |
-| Overlapping | overlapping the previous shape | 前の形に重なる |
-| Crossing | crossing the previous shape | 前の形を横切る |
-| Mirrored | mirrored with the previous shape | 前の形と鏡写し |
+| mirrored | mirrored with the previous shape | 前の形と鏡写し |
 
-References follow source order; between alone uses two prior subjects. DDL does not add arbitrary IDs or forward references. If a referenced subject is omitted, the relation is not silently rebound to a different earlier subject.
+The previous target is resolved by statement order. DDL adds no arbitrary IDs or forward references, and a missing target is never replaced by an earlier unrelated one.
 
-English can append the complete relation phrase to the same command. Japanese may attach it as a modifier or retain it as a following clause within that command.
+English puts the relation after the command.
 
 ```ddl-en
-Place a diagonal red arc at left-edge. Place a blue arc at right-edge, mirrored with the previous shape.
+Place a red arc at "left-edge" (horizontal 0 to 1/10, vertical 0 to 1). Place a blue arc at "right-edge" (horizontal 9/10 to 1, vertical 0 to 1), mirrored with the previous shape.
 ```
 
 ```ddl-ja
-左端に斜めの赤い弧を置く。右端に前の形と鏡写しの青い弧を置く。
+「左端」（横0〜1/10、縦0〜1）に、赤い弧を置く。「右端」（横9/10〜1、縦0〜1）に、前の形と鏡写しの青い弧を置く。
 ```
 
-Relations also constrain primitive combinations. Inside needs a closed target area and enough room. Touching matches endpoints of supported lines and arcs rather than saying arbitrary proximity. Explicit dimensions, direction, and numeric position are not freely changed to satisfy a relation. An unsuccessful relation is diagnosed and removed on its own, retaining the shape at its original placement.
+Mirroring returns the previous shape's geometry and keeps the color and tool written on the later shape. Explicit dimensions, angles, and numeric positions are not changed for a relation. An invalid relation drops only the relation, records the reason, and draws the shape at its original placement. A group's `overlapping` placement is the group's internal arrangement, separate from a relation.
 
-Cutting makes a visual interruption; crossing places the mark across the target from one edge past the other. Overlapping is a relation to an earlier subject, while a coordinated group's overlapping layout describes its own internal placement.
+`along`, `not touching`, `touching`, `touching … at both ends`, `cutting`, `between`, `connected`, `resting on`, `inside`, `overlapping` and `crossing` are relation words of Saijiki v4 and earlier. v5 does not read them in direct input ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). They remain as relations in saved Scores, and compositions and laws use them as joins written in numbers (points and two points). When you write new DDL, express positional relations with numeric ranges and two points ([3.8](#38-numeric-points-ranges-two-points-and-quoted-position-phrases), [3.9](#39-two-points-row-ends-and-line-ends)).
 
-### 3.16 Connecting to a start, end, or interior
+### 3.16 Connecting to a start, end, or interior (Saijiki v4 and earlier)
 
-Connected to the previous shape aligns the current canonical start with the previous end. Closed targets are limited to circle, ellipse, square, triangle, and polygon; these use a nearby contour point. Cloudform and crescent cannot be connection targets. For a prior line or arc, target-side location may be explicit:
-
-```text
-connected to the start of the previous line
-connected to the end of the previous arc
-connected partway along the previous line
-connected partway along the previous arc
-
-[前の]線の始点につながる
-[前の]線の終点につながる
-[前の]弧の始点につながる
-[前の]弧の終点につながる
-前の線の途中につながる
-前の弧の途中につながる
-```
-
-The current side stays its canonical start. Adding wording such as 終点を引く does not provide a general self-endpoint selector. An unrotated ordinary line or arc starts on the left and ends on the right; rotation and mirroring preserve those endpoint identities.
-
-Partway excludes both ends and is not fixed at the center. Performance chooses the interior point on the actual swayed centerline and carries outer transforms with it. Do not write Score fields such as `target_path_position` into ordinary DDL. Partway does not align tangents or correct dimensions.
-
-A current free line supports endpoint-connected and touching relationships. A complete touching phrase names a prior line or ordinary arc; ordinary DDL has no touching phrase naming a prior free line. To refer to a prior free line in ordinary DDL, use connected to the previous shape for its end. Connections to a free line's interior, along, not touching, cutting, between, resting on, inside, overlapping, crossing, and mirrored are diagnosed and removed as relations.
+Connection phrases such as `connected to the start of the previous line`, `connected to the end of the previous arc` and `connected partway along the previous line` belong to Saijiki v4 and earlier. v5 does not read them (`start`, `end` and `partway` have left the Saijiki). In new DDL, write the ends of lines and free lines as the same numeric point so that they meet ([3.9](#39-two-points-row-ends-and-line-ends)). A saved Score's connections are still performed as before. DDL of an old work is rewritten by migration in some cases and stays an unreadable phrase in others (SPEC §3.3).
 
 ### 3.17 Tools, continuity, surfaces, and handling
 
@@ -617,14 +599,14 @@ Fineness sets the size and packing of each texture mark, and the underpainting b
 | underpainted | 下塗り | The tool's fill beneath the texture |
 
 ```ddl-ja
-中心に、赤の太いガッシュの下塗りの密な交差線の薄い四角を1個置く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤の太いガッシュの下塗りの密な交差線の薄い四角を1個置く。
 ```
 
 These apply to the seven named textures of closed forms, including mezzotint. Other combinations omit the word with `unsupported_surface_fineness` or `unsupported_surface_underlayer`.
 
 A mark can take one word from each of three fields: size (fine-grained or coarse-grained), packing (packed or sparse), and underpainted. Fine-grained and packed work together. These cannot override Macro-emitted marks.
 
-Japanese 細かい is fineness, while 小さく is sway amplitude. 大きな is shape size, while 大きく is sway amplitude.
+Japanese 細かい is fineness, while 小さく and 大きく are sway amplitude. Shape size is written as numbers, not as a Saijiki word (3.7).
 
 ### 3.19 Sway and bleeding
 
@@ -643,22 +625,21 @@ Bleeding is independent of sway quality and can combine with it. Bleeding alone 
 
 Do not use retired words such as finely, slowly, trembling, blurring, ゆっくり, 震える, or 滲む in current DDL. Migrating older stored text to current words does not make the old spellings accepted in new DDL.
 
-### 3.20 Full width, half width, and arc forms
-
-Full-width and half-width size a form to the canvas width or half of it before rotation. Unlike relative size, they do not start from the normal 0.24-short-side geometry. Aspect is preserved; for line and free line the extent is length, and for an ordinary arc it is chord. They do not restore the rotated horizontal silhouette to a canvas-wide extent.
+### 3.20 Arc forms: semicircle and crescent
 
 Arc-form words modify an arc head:
 
 ```text
 semicircle arc / 半円の弧
 
-
 crescent arc / 三日月の弧
 ```
 
 Semicircle is an upper open 180-degree arc; its direction can be rotated. Explicit chord and sagitta for a semicircle form must have sagitta equal to half the chord.
 
-A crescent has a specific closed face between two curves, unlike an ordinary open arc. Tall, wide, regularity, and arbitrary chord/sagitta do not transfer to a crescent. Explicit width and height must match its defined aspect.
+A crescent has a specific closed face between two curves, unlike an ordinary open arc. Its size can be given by a width alone (`crescent arc width 0.36`, DDL 39); the height is the width divided by the crescent's reference aspect ratio. Regularity and arbitrary chord/sagitta do not transfer to a crescent. Explicit width and height must match its defined aspect.
+
+`full-width` and `half-width` (sizing a form to the canvas width or half of it before rotation) belong to Saijiki v4 and earlier and are not read in v5. Write a line or free line with a number, such as `length 1` or `length 0.5` ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)).
 
 ### 3.21 Ground and background color
 
@@ -734,6 +715,7 @@ Recognizing a word, assigning its meaning to an owner, and performing it are sep
 | Common issue | Resolution |
 |---|---|
 | Unknown adjective or action | Express the meaning with accepted Saijiki words and finite modifiers |
+| A word of Saijiki v4 and earlier (`at center`, `tall`, `large`, `diagonal`, `along the previous …` and the like) | Diagnosed as `unresolved_clause`; the word has no effect ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). Rewrite it with a numeric range, numeric dimensions or two points |
 | Two unordered colors on one shape | Choose one color or explicitly state alternation/order |
 | Several size specifications | Inspect recovery to the smaller extent and retain the intended size alone |
 | Numeric and named position together | Choose one position authority |
@@ -754,7 +736,7 @@ AI writing DDL must not conceal these diagnostics. Removing requested subjects, 
 3. Are shape angle and row direction in their separate grammatical positions?
 4. Does the intention need an exact point, a range, or two endpoints?
 5. Is each count one complete expression, without multiplying sequence or group internals?
-6. Does each relation use a complete literal and have its required prior targets?
+6. Is a relation the mirrored fixed phrase, with its required prior target? Are position, angle and size written as numbers?
 7. Can that form accept its surface, fineness, underlayer, and sway?
 8. Do plugin names and parameters exist in the current environment?
 9. Is explanatory prose, Score data, configuration, or metadata absent from the DDL?
@@ -814,7 +796,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 
 ## 4. Saijiki: complete vocabulary and accepted spellings
 
-Japanese is canonical. Spellings follow `inku.saijiki.v4` in `core/crates/inku-ddl/assets/saijiki-v4.json`: 109 rows in 17 categories (106 displayed and three marker-only) and 11 separate relation words.
+Japanese is canonical. Spellings follow `inku.saijiki.v5` in `core/crates/inku-ddl/assets/saijiki-v5.json`: 81 words in 13 categories and one separate relation word (mirrored). The position, angle, proportion and size words of Saijiki v4 and earlier are not read in new DDL ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)).
 
 ### Reading and writing the words
 
@@ -831,23 +813,21 @@ The `default=true` flags on pen, solid, empty, and black annotate the reference 
 | Key | Japanese | English | Asset rows | Status |
 |---|---|---|---:|---|
 | `katachi` | かたち | forms | 12 | Public |
-| `katamuki` | かたむき | angles | 8 | Public |
 | `tezawari` | てざわり | touches | 11 | Public |
 | `tsuranari` | つらなり | continuity | 3 | Public |
 | `omote` | おもて | surfaces | 9 | Public |
 | `sabaki` | さばき | handling | 4 | Public |
 | `kime` | きめ | fineness | 5 | Public |
 | `futosa` | ふとさ | widths | 4 | Public |
-| `ookisa` | おおきさ | sizes | 5 | Public |
 | `ji` | じ | grounds | 7 | Public |
 | `iro` | いろ | colors | 9 | Public |
 | `yuragi` | ゆらぎ | movements | 6 | Public |
-| `basho` | ばしょ | places | 11 | Eight public; start, end and partway are marker-only |
 | `ugoki` | うごき | motions | 6 | Public |
 | `jun` | じゅん | order | 2 | Public |
-| `wariai` | わりあい | proportions | 4 | Public |
 | `kotei` | こうてい | processes | 3 | Public |
-| `aida` | あいだ | relations | 11 | Displayed from the separate `relations` table |
+| `aida` | あいだ | relations | 1 | Displayed from the separate `relations` table (mirrored) |
+
+The 13 categories hold 81 words in total. The four categories of Saijiki v4 — angles, places, proportions, and sizes — and ten relation words are not in the v5 Saijiki ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)).
 
 ### 4.1. Forms — かたち
 
@@ -856,40 +836,46 @@ These are form nouns. A closed form below means circle, ellipse, triangle, squar
 | Japanese | English | Meaning and acceptance | Short usage |
 |---|---|---|---|
 | 円 | `circle` | A true circle; a closed form. Accepts a radius or diameter. | `赤い円を置く。` / `Place a red circle.` |
-| 楕円 | `ellipse` | A circle stretched along an axis; a closed form. Accepts tall, wide, width, and height. | `横長の楕円を置く。` / `Place a wide ellipse.` |
-| 三角 | `triangle` | A closed form with three vertices. Accepts tall, wide, width, and height. An equilateral triangle uses the separate shape constraint grammar. | `上に三角を置く。` / `Place a triangle at top.` |
-| 四角 | `square` | A closed rectangle. Accepts tall and wide. Its canonical English word is square; a rectangle is not a separate primitive. | `横長の四角を置く。` / `Place a wide square.` |
-| 線 | `line` | A straight line from its start to its end. Accepts draw, place, and the distribution actions. | `水平の線を引く。` / `Draw a horizontal line.` |
+| 楕円 | `ellipse` | A circle stretched along an axis; a closed form. Accepts width and height. | `幅0.4、高さ0.2の楕円を置く。` / `Place an ellipse width 0.4, height 0.2.` |
+| 三角 | `triangle` | A closed form with three vertices. Accepts width and height. An equilateral triangle uses the separate shape constraint grammar. | `三角を置く。` / `Place a triangle.` |
+| 四角 | `square` | A closed rectangle. Accepts width and height. Its canonical English word is square; a rectangle is not a separate primitive. | `幅0.4、高さ0.2の四角を置く。` / `Place a square width 0.4, height 0.2.` |
+| 線 | `line` | A straight line from its start to its end. Accepts draw, place, and the distribution actions. Its direction is written with two points. | `線を引く。` / `Draw a line.` |
 | 弧 | `arc` | A circular arc, normally open. Semicircle and crescent modify this noun. | `半円の弧を引く。` / `Draw a semicircle arc.` |
-| 自由線 | `free line` | A path between its ends, assembled for each performance from straight parts, arcs, and free bends. Accepts only connected and touching relations. | `右上がりの自由線を引く。` / `Draw a rising free line.` |
+| 自由線 | `free line` | A path between its ends, assembled for each performance from straight parts, arcs, and free bends. Its direction is written with two points. | `自由線を引く。` / `Draw a free line.` |
 | 点 | `point` | A small, round, filled mark with its own identity, separate from circle. Accepts no surface, mark angle, or sway. Bleeding is allowed. | `緑の点を置く。` / `Place a green point.` |
-| 雲形 | `cloudform` | A closed irregular form whose contour is decided for each performance. Accepts tall and wide. | `横長の雲形を置く。` / `Place a wide cloudform.` |
+| 雲形 | `cloudform` | A closed irregular form whose contour is decided for each performance. Accepts width and height. | `幅0.4、高さ0.2の雲形を置く。` / `Place a cloudform width 0.4, height 0.2.` |
 | 多角形 | `polygon` | Five to eight sides; five when omitted. | `多角形を置く。` / `Place a polygon.` |
 | 半円 | `semicircle` | Makes an arc's sagitta half its chord length, producing an open 180-degree arc. Only modifies arc. | `半円の弧を引く。` / `Draw a semicircle arc.` |
 | 三日月 | `crescent` | Turns an arc into a thin closed moon form. Accepts flat as its only surface, and accepts neither fineness nor underlayer. | `三日月の弧を引く。` / `Draw a crescent arc.` |
 
 Direct DDL also reads 三角形 as 三角, 四角形 and 長方形 as 四角, `rectangle` as `square`, and `lines` as `line`. These are parser spellings of the same rows. Registered English form nouns also accept regular plurals, such as `circles` and `free lines`; a plural alone does not establish a count.
 
-正三角形, 正方形, 正四角形, and 五角形 through 八角形 (`equilateral triangle`, `regular square`, and `pentagon` through `octagon`) belong to a finite grammar that adds regularity or a side count to a form identity. They are not additional Saijiki rows. Do not combine a regular form with tall or wide.
+正三角形, 正方形, 正四角形, and 五角形 through 八角形 (`equilateral triangle`, `regular square`, and `pentagon` through `octagon`) belong to a finite grammar that adds regularity or a side count to a form identity. They are not additional Saijiki rows.
 
-### 4.2. Angles — かたむき
+### 4.2. Positions, angles, proportions, and sizes through Saijiki v4
 
-An angle turns the mark itself. A point has no direction and cannot take an angle. The mark's direction and the row's direction can be separate: `水平の線を縦に並べる。` describes horizontal lines in a vertical row. The angles below are clockwise in canvas coordinates, with y increasing downward.
+Saijiki v5 (DDL 40, 2026-12-15) removed the four categories below and ten words of the relations. New DDL does not read these words. In v5, write position, angle and size with numbers and quoted phrases. Saved documents are rewritten by edition migration (SPEC §3.3).
 
-| Japanese | English | Meaning and acceptance | Short usage |
-|---|---|---|---|
-| 水平 | `horizontal` | 0 degrees. Also available as a row direction. | `水平の線を引く。` / `Draw a horizontal line.` |
-| 垂直 | `vertical` | 90 degrees. Also available as a row direction. A tall form is turned a further 90 degrees. | `垂直の線を引く。` / `Draw a vertical line.` |
-| 斜め | `diagonal` | Selects 45, 135, 225, or 315 degrees using the composition seed. For a row, selects one of two diagonal directions. | `斜めの四角を置く。` / `Place a diagonal square.` |
-| 右上がり | `rising` | From lower left toward upper right; selects an integer from −37 through −23 degrees. Also a row direction in direct DDL. | `右上がりの線を引く。` / `Draw a rising line.` |
-| 右下がり | `falling` | From upper left toward lower right; selects an integer from 23 through 37 degrees. Also a row direction in direct DDL. | `右下がりの線を引く。` / `Draw a falling line.` |
-| 左上がり | `left-rising` | Points from lower right to upper left. | `左上がりの線を引く。` / `Draw a left-rising line.` |
-| 左下がり | `left-falling` | Points from upper right to lower left. | `左下がりの線を引く。` / `Draw a left-falling line.` |
-| 回転 | `rotated` | Selects an integer angle more than five degrees from each 45-degree boundary. Not a row direction. | `回転の四角を置く。` / `Place a rotated square.` |
+| Category up to v4 | Words | How to write it in v5 |
+|---|---|---|
+| angles / かたむき (8) | 水平 `horizontal`, 垂直 `vertical`, 斜め `diagonal`, 右上がり `rising`, 右下がり `falling`, 左上がり, 左下がり, 回転 `rotated` | A numeric angle, `rotated N degrees` ([3.10](#310-shape-angle)). The direction of a line, free line or row is two points ([3.9](#39-two-points-row-ends-and-line-ends)) |
+| places / ばしょ (11) | top, bottom, center, left-edge, right-edge, top-edge, bottom-edge, corner; start, end, partway | A quoted position phrase, such as `at "top" (horizontal 0 to 1, vertical 0 to 1/3)` ([3.8](#38-numeric-points-ranges-two-points-and-quoted-position-phrases)). The table in 3.8 gives ranges as a guide. Start, end and partway become numeric two points |
+| proportions / わりあい (4) | 縦長 `tall`, 横長 `wide`, 全幅 `full-width`, 半幅 `half-width` | Numbers for width and height or length ([3.7](#37-numeric-dimensions)). Full width is `length 1` and half width is `length 0.5` |
+| sizes / おおきさ (5) | 大きな `large`, 小さな `small`, 普通の大きさ `normal-sized`, ごく小さな, ごく大きな | Numbers for radius, diameter, width and height, side or length (3.7). The old factors multiplied the normal dimensions by 3/8, 1/2, 1, 3/2 and 7/4 |
+| relations / あいだ (10) | along, not touching, touching, cutting, between, connected, resting on, inside, overlapping, crossing | Write positional relations with numeric ranges and two points (3.8, 3.9). They remain as relations in saved Scores. The only relation word left is mirrored ([4.16](#416-relations--あいだ)) |
 
-Left-rising and left-falling both have `prompt=false`, `display=false`, and `marker=true`; direct DDL and Macro references accept them. 横 for horizontal and 縦 for vertical are parser spellings. English also accepts `horizontally`, `vertically`, and `diagonally` as grammatical forms of their rows. This does not allow arbitrary adverbs or synonyms for rotated.
+**What direct input of a v4 word gives** (checked on v2.15.628: the core compiled through the resource path). A word it cannot read neither passes silently nor is read as another word. A sentence containing it receives `unresolved_clause` (an unreadable phrase; the phrase is omitted). The omission is a per-sentence diagnostic and the other sentences are still drawn. What remains of the affected sentence depends on the kind of word.
 
-`回転30度の四角` / `a square rotated 30 degrees` uses the separate numeric angle grammar. Keep it distinct from rotated without a number, and do not assign both an angle word and a numeric angle to one mark.
+| Word entered | Diagnostic | What is drawn |
+|---|---|---|
+| Position words (`中心に`, `上に`, `右下に`, `隅に`) | `unresolved_clause` | The word has no effect. The shape keeps its other words, such as color, and is drawn where it would be with no position |
+| Angle words (`斜めの`, `水平の`, `右上がりの`) and proportion words (`縦長の`, `全幅の`) | `unresolved_clause` | The word has no effect. The shape keeps its other words and is drawn as if the angle or proportion word were absent |
+| Size words (`大きな`, `小さな`, `ごく大きな`, `ごく小さな`) | `unresolved_clause` | The word has no effect, and the color word of the same phrase can be lost with it (`大きな赤い四角` becomes a black square). `普通の大きさの` keeps the color |
+| Relation phrases (`前の円に沿う`, `前の円に触れる`, `前の線の始点につながる` and the like) | `unresolved_clause`, plus a diagnostic on the action of that sentence (`MissingPlaceAction`) | The whole sentence is omitted, and only the shapes of earlier sentences remain |
+
+In English, a sentence containing `large`, `small`, `tall` or `diagonal` is omitted as a whole, and when nothing is left to draw the compile stops without a Score. `at center` and `at the top` behave as in Japanese: the word has no effect and the shape remains. What remains of each sentence is an observation for each word, not a guaranteed behavior. Rewrite a sentence that receives the diagnostic with numbers.
+
+The migration of saved works uses a table that turns these words into numbers: `中心に` becomes `「中心」（横1/3〜2/3、縦1/3〜2/3）に`, `小さな円` becomes `直径0.12の円`, `大きな円` becomes `直径0.36の円`, `縦長の四角` becomes `幅0.12、高さ0.24の四角`, and `全幅の線` becomes `長さ1の線`. A word that cannot be decided, such as `斜めの線`, becomes an empty parenthesis `「斜め」（）に`, and the placement helper places it when drawing (SPEC §12.17).
 
 ### 4.3. Touches — てざわり
 
@@ -1035,34 +1021,15 @@ Movements describe unevenness in a trace. One amplitude, one spacing, and one sw
 
 Narrowly or broadly without a sway quality is omitted alone with `fluctuation_amplitude_without_quality`. Loosely and tightly have no such restriction: when quality is omitted, they use irregular sway. Other omitted components of an explicit sway resolve to medium. This does not add an explicit sway to a mark with no movement words at all.
 
-English `sways` and `undulates` are permitted grammatical forms of their rows. `fine` and `large` are not amplitude aliases. Current `large` belongs to the separate size modifier grammar.
+English `sways` and `undulates` are permitted grammatical forms of their rows. `fine` and `large` are not amplitude aliases.
 
-### 4.12. Places — ばしょ
-
-A place can name a region, rather than a fixed point. Coordinates below run from the canvas's top left at (0,0) to its bottom right at (1,1). Place and draw select an anchor after shrinking the region to two thirds about its center. Line-up, scatter, and tile distribute marks using the region. Start, end and partway are marker-only words omitted from the displayed list; they are read in relation phrases, and their reading alone remains as in v3. They are not independent canvas placement regions.
-
-| Japanese | English | Meaning and acceptance | Short usage |
-|---|---|---|---|
-| 上 | `top` | The upper third: `[0,0,1,1/3]`. | `上に円を置く。` / `Place a circle at top.` |
-| 下 | `bottom` | The lower third: `[0,2/3,1,1]`. | `下に円を置く。` / `Place a circle at bottom.` |
-| 中心 | `center` | The middle cell: `[1/3,1/3,2/3,2/3]`, rather than one fixed point. | `中心に円を置く。` / `Place a circle at center.` |
-| 左端 | `left-edge` | The left tenth: `[0,0,1/10,1]`. | `左端に円を置く。` / `Place a circle at left-edge.` |
-| 右端 | `right-edge` | The right tenth: `[9/10,0,1,1]`. | `右端に円を置く。` / `Place a circle at right-edge.` |
-| 上端 | `top-edge` | The upper tenth: `[0,0,1,1/10]`. | `上端に線を引く。` / `Draw a line at top-edge.` |
-| 下端 | `bottom-edge` | The lower tenth: `[0,9/10,1,1]`. | `下端に線を引く。` / `Draw a line at bottom-edge.` |
-| 隅 | `corner` | Selects one of four corner regions, each one fifth of the canvas in width and height, using the composition seed. | `隅に円を置く。` / `Place a circle in a corner.` |
-
-English `left edge`, `right edge`, `top edge`, and `bottom edge` are parser spellings of the same rows. A named place conflicts with a numeric position, range, or pair of endpoints on the same mark. With no place, place and draw use the center region; line-up, scatter, tile, and fill use the whole canvas.
-
-Start, end and partway in relation phrases require a preceding target. For example, write `Draw a red line.` before `Draw an arc connected to the start of the previous line.` A relation phrase alone reports a missing preceding target.
-
-### 4.13. Motions — うごき
+### 4.12. Motions — うごき
 
 Motions describe placement in a still work, rather than animation. All five public words other than draw accept all ten primitives. Draw accepts only line, arc, and free line.
 
 | Japanese | English | Meaning and acceptance | Short usage |
 |---|---|---|---|
-| 置く | `place` | Places at one location. Omitted count is one. | `中心に円を置く。` / `Place a circle at center.` |
+| 置く | `place` | Places at one location. Omitted count is one. | `円を置く。` / `Place a circle.` |
 | 並べる | `line-up` | Lines up forms or groups in one row. Row direction is distinct from each form's angle. Omitted count is eight. | `円を五つ並べる。` / `Line up five circles.` |
 | 引く | `draw` | Places a line, arc, or free line. Not a general action for a closed form or point. | `線を三本引く。` / `Draw three lines.` |
 | 描く | None | **Retired row.** `prompt=false`, `display=false`, `marker=false`; not a current parser candidate. English draw belongs to 引く, rather than this row. | Use `円を置く。` / `Place a circle.` in current DDL. |
@@ -1072,9 +1039,9 @@ Motions describe placement in a still work, rather than animation. All five publ
 
 `line up` and `arrange` are parser spellings of line-up. The English closure marker retains `arrange` for compatibility; the canonical Saijiki word remains `line-up`.
 
-Fill targets can be the whole canvas, a named region, or one inline closed primitive. A target form is not an additional independent mark. An explicit count is retained; an omitted count is resolved from the target area and mark dimensions. Targets without area and unsupported geometry produce diagnostics. Resource limits apply to large counts, so a short example does not promise unlimited execution or delivery.
+Fill targets can be the whole canvas, a region given by a quoted position phrase or a numeric range, or one inline closed primitive. A target form is not an additional independent mark. An explicit count is retained; an omitted count is resolved from the target area and mark dimensions. Targets without area and unsupported geometry produce diagnostics. Resource limits apply to large counts, so a short example does not promise unlimited execution or delivery.
 
-### 4.14. Order — じゅん
+### 4.13. Order — じゅん
 
 Connect a finite sequence of one attribute, forms, or groups to line-up, scatter, tile, or fill. The count is the total number of placement units, rather than the sequence length. A group's internal form count is not multiplied into the outer count.
 
@@ -1085,70 +1052,44 @@ Connect a finite sequence of one attribute, forms, or groups to line-up, scatter
 
 繰り返して and 組 belong to grammar, rather than additional Saijiki rows. An in-order color sequence can also run once through its colors: `黄・橙・赤の順に段々に移して、円を九つ並べる。` This shift applies only to line-up and tile; it does not continuously morph a sequence of forms, groups, or tools.
 
-### 4.15. Proportions — わりあい
+### 4.14. Widths — ふとさ
 
-Proportions specify aspect, size relative to the canvas, or an arc form. These are separate dimensions. Full-width and half-width do not mean a horizontal direction.
+Widths describe how thick a mark is: very thin, thin, thick and very thick (ごく細い・細い・太い・ごく太い). A shape's size is not a Saijiki word; write it as numbers (3.7).
 
-| Japanese | English | Meaning and acceptance | Short usage |
+| Japanese | English | Meaning | Short usage |
 |---|---|---|---|
-| 縦長 | `tall` | Makes triangle, square, ellipse, or cloudform taller; the normal ratio is 2:1. Not combined with a regular form. | `縦長の四角を置く。` / `Place a tall square.` |
-| 横長 | `wide` | Makes the same four forms wider; the normal ratio is 2:1. Not combined with a regular form. | `横長の楕円を置く。` / `Place a wide ellipse.` |
-| 全幅 | `full-width` | Sets the mark's reference extent to the canvas width; for a free line, this is chord length. Does not prevent overflow after rotation or named placement. | `全幅の線を引く。` / `Draw a full-width line.` |
-| 半幅 | `half-width` | Sets the reference extent to half the canvas width. | `半幅の線を引く。` / `Draw a half-width line.` |
+| ごく細い | `very thin` | Makes lines and outlines about a third of the tool's normal width. | `ごく細い線を引く。` / `Draw a very thin line.` |
+| 細い | `thin` | Makes lines and outlines 0.6 of the tool's normal width. | `細い線を引く。` / `Draw a thin line.` |
+| 太い | `thick` | Makes lines and outlines the thick width set for each tool (about 1.8 times normal for the pen). | `太い線を引く。` / `Draw a thick line.` |
+| ごく太い | `very thick` | Makes lines and outlines the widest width set for each tool (three times normal for the pen). | `ごく太い線を引く。` / `Draw a very thick line.` |
 
-縦に長い and 細長い are parser spellings of tall; 横に長い is a spelling of wide. When numeric width and height are also written, those numbers are retained and checked: height must exceed width for tall, and width must exceed height for wide.
-
-Full-width and half-width apply to all ten ordinary primitives. Conflicting size candidates are diagnosed and the smaller is used. Semicircle and crescent are form words modifying arc.
-
-### 4.16. Widths and sizes
-
-Widths are very thin, thin, thick and very thick (ごく細い・細い・太い・ごく太い). Sizes are very small, small, normal-sized, large and very large (ごく小さな・小さな・普通の大きさ・大きな・ごく大きな). See 3.6 for their factors.
-
-### 4.17. Processes — こうてい
+### 4.15. Processes — こうてい
 
 These words say how a mark's making shows. One sentence takes at most one of them. They are recorded in the Score's `process` field (Score 0.25.0) as `scraped`, `reserved` and `restated`.
 
 | Japanese | English | Meaning and acceptance | Short usage |
 |---|---|---|---|
-| 削り跡 | `scraped` | Draws the thing, then scrapes its paint off with a knife. Accepted on any mark except the box of an object type. | `中心に、削り跡の赤の四角を1個置く。` / `Place one scraped red square at the center.` |
-| 塗り残し | `reserved` | Does not draw the thing; inside its shape the marks of other statements are left out and the ground shows. Accepted only on a closed form, a point or a crescent arc. On a line, an arc or a free line, `unsupported_process` omits only the word. | `中心に、塗り残しの楕円を1個置く。` / `Place one reserved ellipse at the center.` |
-| 重ね描き | `restated` | Draws the same thing three times, thinly, each shifted a little. Accepted on any mark except the box of an object type. | `中心に、重ね描きの赤の円を1個置く。` / `Place one restated red circle at the center.` |
+| 削り跡 | `scraped` | Draws the thing, then scrapes its paint off with a knife. Accepted on any mark except the box of an object type. | `削り跡の赤の四角を1個置く。` / `Place one scraped red square.` |
+| 塗り残し | `reserved` | Does not draw the thing; inside its shape the marks of other statements are left out and the ground shows. Accepted only on a closed form, a point or a crescent arc. On a line, an arc or a free line, `unsupported_process` omits only the word. | `塗り残しの楕円を1個置く。` / `Place one reserved ellipse.` |
+| 重ね描き | `restated` | Draws the same thing three times, thinly, each shifted a little. Accepted on any mark except the box of an object type. | `重ね描きの赤の円を1個置く。` / `Place one restated red circle.` |
 
 None of the three goes on the box of an object type or on a macro; the caller's word is turned away as unbound. Two or more of them in one sentence are all omitted with `conflicting_surface_processes`. They combine with the words of color, tool, handling and the like. On an arc of a pair whose two arcs close a fill, the word is dropped when drawing, and the pair is drawn as without it.
 
-### 4.18. Relations — あいだ
+### 4.16. Relations — あいだ
 
-A short word names a relation without establishing a preceding target. Use a full phrase from the table to write the relation. The current mark refers to the immediately preceding mark; between refers to the preceding two. An omitted target is never replaced by a different surviving mark. One instruction takes at most one relation.
+In Saijiki v5, mirrored is the only relation word DDL can write. A short word names a relation but does not select a target. Use the complete phrase in the table below, which refers to the previous mark. A relation never moves to another surviving shape when its target is omitted. A command has at most one relation.
 
-| Japanese | English short word | Full Japanese phrase | Full English phrase | Meaning and acceptance |
+| Japanese | English short word | Complete Japanese phrase | Complete English phrase | Meaning and acceptance |
 |---|---|---|---|---|
-| 沿う | `along` | `前の線に沿って` | `along the previous line` | Current and target must both be lines. Makes an unspecified direction parallel; retains dimensions and explicit direction. |
-| 触れない | `not touching` | `前の形に触れない` | `not touching the previous shape` | Leaves a gap from the preceding mark. Unavailable when a free line participates. |
-| 触れる | `touching` | `前の線に触れる` / `前の弧に両端で触れる` | `touching the previous line` / `touching the previous arc at both ends` | Matches both ends. Current may be a line, ordinary arc, or free line. The target must be the line or ordinary arc named by the complete phrase; no complete phrase names a prior free line. |
-| 切る | `cutting` | `前の線を切る` | `cutting the previous line` | Current and target must both be lines. Crosses them while retaining dimensions and explicit direction. |
-| 間に | `between` | `前の二つの間に` | `between the previous two` | Places between the bounding-box centers of the preceding two marks. Unavailable when a free line participates. |
-| つながる | `connected` | `前の形につながる` | `connected to the previous shape` | Joins the current start to the target end. Current: line, ordinary arc, free line, or point. Target: those forms, or the outline of a circle, ellipse, triangle, square, or polygon; excludes cloudform and crescent targets. |
-| 載る | `resting on` | `前の形に載る` | `resting on the previous shape` | Aligns the current bottom with the target top using bounding boxes. Excludes a prior point and a free line on either side. |
-| 中に | `inside` | `前の形の中に` | `inside the previous shape` | Fits the current mark inside a preceding circle, ellipse, triangle, square, polygon, or cloudform. An open mark, point, or crescent cannot be the container; a mark that does not fit fails the relation. Excludes free line. |
-| 重なる | `overlaps` | `前の形に重なる` | `overlapping the previous shape` | Partly overlaps bounding boxes. Excludes a prior point and a free line on either side. Retains the distinct spellings of the English short word and full phrase. |
-| 横切る | `crossing` | `前の形を横切る` | `crossing the previous shape` | Extends past opposite sides of the target. Fails if the current mark is too short. Excludes free line. |
-| 鏡写し | `mirrored` | `前の形と鏡写し` | `mirrored with the previous shape` | Reflects positions and orientations across an axis between two forms or groups. Does not copy color or tool. Incompatible bodies and free lines lose the relation. |
+| 鏡写し | `mirrored` | `前の形と鏡写し` | `mirrored with the previous shape` | Mirrors position and orientation across the axis between two shapes or groups. It does not copy color or tool. Incompatible shapes or a free line drop the relation. |
 
-A complete short example is `赤い線を引く。前の線に沿って青い線を引く。` / `Draw a red line. Draw a blue line along the previous line.` Writing only along does not select a nearby line automatically.
+A complete short example is `Place a red arc at "left-edge" (horizontal 0 to 1/10, vertical 0 to 1). Place a blue arc at "right-edge" (horizontal 9/10 to 1, vertical 0 to 1), mirrored with the previous shape.` Writing `mirrored` alone does not choose a nearby shape automatically.
 
-Connected also has the following finite phrases for a line or arc target.
+Numeric positions are not moved for a relation. If the required movement conflicts, only the relation is dropped with a diagnostic. Explicit dimensions and angles are fixed conditions and are not stretched or rotated for a relation. Mirroring a whole Macro or group is handled separately as an external relation of the body.
 
-| Selection | Japanese | English |
-|---|---|---|
-| Start connection | `[前の]線/弧の始点につながる` | `connected to the start of the previous line/arc` |
-| End connection | `[前の]線/弧の終点につながる` | `connected to the end of the previous line/arc` |
-| Interior connection | `[前の]線/弧の途中につながる` | `connected partway along the previous line/arc` |
+Mirroring succeeds when the primitive sequence, instance counts, arc forms and side counts match and one rigid pose maps the internal placement as well. It also fails when the two anchors coincide and give no axis. A single shape with omitted current-side dimensions may receive the previous geometry, while explicit dimensions, angles and the internal forms of groups and Macros are checked as fixed conditions.
 
-Brackets and slashes explain alternatives here; do not type them into the instructions. English also accepts `connects to` and `connects partway along` in this finite grammar, and permits omission of `the` and `previous`. The current side remains its start. For a preceding free line in ordinary DDL, use `前の形につながる` / `connected to the previous shape`; do not select its interior.
-
-A numeric position is never moved to satisfy a relation. If the required movement conflicts, only the relation is omitted with a diagnostic. Explicit dimensions, size words including normal, and angles also constrain Touching; the mark is not silently stretched or turned to touch. Macro Emits currently carry along, cutting, touching, connected, not touching, and between; resting on, inside, overlaps, and crossing do not extend to Emit internals. Mirroring a whole Macro or group is a separate external relation in the instructions.
-
-Mirroring requires matching primitive sequences and instance counts, arc forms, and side counts, with one rigid pose that also matches the internal composition. Coincident anchors cannot establish an axis and fail the relation. A single follower with omitted dimensions may take the target geometry. Explicit dimensions, size, proportions, angles, and the internal forms of a group or Macro remain fixed constraints.
+The ten words along, not touching, touching, cutting, between, connected, resting on, inside, overlapping and crossing are relation words of Saijiki v4 and earlier, and v5 does not read them in direct input ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)). They remain as relations and performance in saved Scores, and compositions and laws also use them as joins written in numbers (points and two points). Relations inside the definition of an object (Macro) remain in the form the definition holds ([PLUGIN.md](../../PLUGIN.md)). When you write new DDL, express positional relations with numeric ranges and two points ([3.8](#38-numeric-points-ranges-two-points-and-quoted-position-phrases), [3.9](#39-two-points-row-ends-and-line-ends)).
 
 ### Parser spellings, retired words, and internal values
 
@@ -1156,37 +1097,37 @@ Each canonical word appears in one row above. The current asset has no configure
 
 | Class | Words or examples | Treatment |
 |---|---|---|
-| Current parser spellings | 三角形, 四角形, 長方形, `rectangle`, `lines`, 横, 縦, the four English edge words with spaces, `arrange`, `line up`, 縦に長い, 細長い, 横に長い, `oil-pastel`, `painting-knife`, `watercolour` | The same identities as their canonical rows; public spellings remain those in the tables. |
-| Current grammatical forms | 白い, 赤色, regular English form plurals, `horizontally`, `vertically`, `diagonally`, `sways`, `undulates` | Permitted grammar changes, rather than additional words or counts. |
-| Displayed words | 多角形, 左上がり, 左下がり | Displayed in Saijiki and the reader's vocabulary. |
+| Current parser spellings | 三角形, 四角形, 長方形, `rectangle`, `lines`, 横, 縦, `arrange`, `line up`, `oil-pastel`, `painting-knife`, `watercolour` | The same identities as their canonical rows; public spellings remain those in the tables. |
+| Current grammatical forms | 白い, 赤色, regular English form plurals, `sways`, `undulates` | Permitted grammar changes, rather than additional words or counts. |
+| Words not displayed | 多角形 | Read in direct DDL, but not displayed in the Saijiki or offered to the reader. |
 | Retired words | 描く, dash-dot, waxing, waning | Not accepted as current words. |
+| Words used only up to v4 | The words of the angle, place, proportion and size categories, and the relation words other than mirrored (the table in 4.2) | Not read in new DDL (`unresolved_clause`). Only the edition migration of saved documents (`pipeline_migrate_saijiki_v4`) rewrites them into the number forms. |
 | Words used only in v1 migration | 薄墨 / `pale ink wash`, ゆっくり / `slowly`, 速く / `quickly`, 震える / `trembling`, `trembles`, 滲む / `blurring`, 中央 / `middle`, and 点 meaning stipple | Not aliases in current instructions. Saved documents migrate to the current words. The point form and ink wash ground remain distinct current words. |
 | Words used only in v2 migration | ロットリング / `rotring`, クレヨン / `crayon`, 細筆 / `fine-brush`, 太筆 / `thick-brush`, ビュラン / `burin`, ドライポイント / `drypoint` | Not aliases in current instructions. The edition migration of saved documents and plugin definitions rewrites them to pen, chalk, gouache, and etching, and corrects the width words (4.3). |
-| v1 amplitude spellings | `fine`, `finely`, `large`, `largely` | Migrate to `narrowly` and `broadly` when they mean amplitude. Current `large` has the separate grammatical role of form size. |
+| v1 amplitude spellings | `fine`, `finely`, `large`, `largely` | Migrate to `narrowly` and `broadly` when they mean amplitude. |
 | Internal values | `oil_pastel`, `painting_knife`, `oil_paint`, surface `none` and `solid`, `fine_grained`, `line_up`, `not_touching` | Score, typed meaning, or underdrawing identifiers. Keep them distinct from written DDL such as `oil pastel`, `flat`, `fine-grained`, and `line-up`. The retired tool values only saved Scores carry (`rotring`, `crayon`, `brush_thin`, `brush_thick`, `burin`, `drypoint`) cannot be reached from DDL. |
 | Word annotations | `（既定）`, `(default)`, and tool guidance sentences | Explanations for readers or the underdrawing, rather than the DDL words themselves. |
 
 ### Finite grammar outside the Saijiki
 
-The following constructions are available grammar, rather than new rows in the 15 categories or relations. Do not add them to the Saijiki word count.
+The following constructions are available grammar, rather than new rows in the 13 categories or relations. Do not add them to the Saijiki word count.
 
 | Grammar owner | Representative surfaces | Distinction |
 |---|---|---|
-| Line width | ごく細い, 細い, 太い, ごく太い / `very thin`, `thin`, `thick`, `very thick` | Saijiki widths. |
-| Relative size | ごく小さな, 小さな, 普通の大きさ, 大きな, ごく大きな / `very small`, `small`, `normal-sized`, `large`, `very large` | Saijiki sizes. |
+| Line width | ごく細い, 細い, 太い, ごく太い / `very thin`, `thin`, `thick`, `very thick` | Saijiki widths (4.14). |
 | Shape constraints | 正三角形, 正方形, 五角形 through 八角形, `regular` | Regularity and side count, without new Saijiki primitive identities. |
 | Counts and counters | Japanese つ counts one through nine; 十, 10, とお, 本, 個, 枚; English `one`, `five`, and other counts | Quantity belongs to grammar. 少し, 数個, いくつか, たくさん, 多数, 無数, `a few`, `several`, `many`, `numerous`, and `countless` are also parser quantity candidates, rather than Saijiki words or exact counts. |
-| Numeric geometry | Radius, diameter, length, side, width and height, chord and sagitta, numeric position, range, endpoints, and rotation in degrees | Finite constructions connecting numbers to dimensions and owners. Distinguish the rotated word from a numeric angle. |
+| Numeric geometry | Radius, diameter, length, side, width and height, chord and sagitta, numeric position, range, endpoints, and rotation in degrees | Finite constructions connecting numbers to dimensions and owners. Position, angle and size are written with this grammar, not with Saijiki words. |
 | Groups, repetition, fading, color shift | 組, 繰り返して, 左から右へ薄れさせて, 順に段々に移して | Instructions about structure and distribution; no additional category or word chip. |
 | Canvas formats | Host options such as `square`, `a4`, and `wide` | The paper, selected outside the DDL text; a format name is not written in DDL. What a DDL writes is the declaration of the ratio it was laid out in, `Aspect ratio W:H.` (3.27). Distinct from form and proportion words with the same spelling. |
 | Title lines | `"lighthouse"`, `""` / `「灯台」`, `「」` | A line of only a quoted name; it names the chunk of sentences up to the next title (3.1). It draws nothing and takes no sentence number, and its words are not read as drawing words. |
-| Vocabulary Macros | Bracketed names such as `｛若葉｝` / `{young leaves}` | Require a registered definition or one saved with the work; outside the core Saijiki's 101 rows. `Nature.YoungLeaves` identifies a definition; old qualified names are not read for drawing (3.22). |
+| Vocabulary Macros | Bracketed names such as `｛若葉｝` / `{young leaves}` | Require a registered definition or one saved with the work; not counted among the core Saijiki words. `Nature.YoungLeaves` identifies a definition; old qualified names are not read for drawing (3.22). |
 
 ### Sources and verification scope
 
-Spellings, flags, and order come from `core/crates/inku-ddl/assets/saijiki-v3.json`. `src/saijiki.rs` defines recognition eligibility and projections; `src/parser.rs` and `src/shape_constraint.rs` define parser spellings and grammar. Acceptance was compared with `src/score_lowering.rs`, `src/geometry.rs`, `src/score_angle.rs`, `src/fluctuation.rs`, `assets/work-plan-capabilities-v2.json`, and the relevant existing fixture and test source. The distinction between accepted surfaces and visible performance was checked in `inku-render/src/surfaces.rs`, `marks.rs`, and `support.rs`. Short interface explanations also informed the text: `web/src/routes/+page.svelte` and `web/src/lib/saijiki-surface.ts`.
+Spellings, flags, and order come from `core/crates/inku-ddl/assets/saijiki-v5.json`. `src/saijiki.rs` defines recognition eligibility and projections; `src/parser.rs` and `src/shape_constraint.rs` define parser spellings and grammar. Acceptance was compared with `src/score_lowering.rs`, `src/geometry.rs`, `src/score_angle.rs`, `src/fluctuation.rs`, `assets/work-plan-capabilities-v5.json`, and the relevant existing fixture and test source. The distinction between accepted surfaces and visible performance was checked in `inku-render/src/surfaces.rs`, `marks.rs`, and `support.rs`. Short interface explanations also informed the text: `web/src/routes/+page.svelte` and `web/src/lib/saijiki-surface.ts`.
 
-The initial investigation used commit `97b50a52367554a94e9f364b90dc538d0f6b68bc`. Since then, this reference has been updated for bracketed plugin names (3.22), Saijiki v3 touch words and row counts (4.3), and color and tool phrases (3.2). The examples' tool words were also brought to v3, and every example was compiled with the v3 core. Actual performance also requires the prior objects a relation names, the work's drawing conditions, and sufficient resources.
+The reference version is v2.15.628 (Saijiki v5, DDL 40). All 50 examples in chapter 5 were compiled with this version's core, using the example `compile-score` through the same resource path as production (`compile_ddl_to_score_with_resources`, which takes resource limits), in both Japanese and English, and each returned no diagnostics. The examples in chapters 2 and 3 were checked the same way. Actual performance also depends on the work's drawing conditions and sufficient resources.
 
 ## 5. Fifty complex DDL examples
 
@@ -1250,7 +1191,7 @@ English DDL:
 Paper.
 Draw one blue pen arc chord 0.4, sagitta 0.05 at horizontal 0.5, vertical 0.25.
 Draw one red pen arc chord 0.4, sagitta 0.15 at horizontal 0.5, vertical 0.5.
-Draw one black horizontal line length 0.4 at horizontal 0.5, vertical 0.75.
+Draw one black line from horizontal 0.3, vertical 0.75 to horizontal 0.7, vertical 0.75.
 ```
 
 Japanese DDL (reference):
@@ -1259,29 +1200,29 @@ Japanese DDL (reference):
 紙。
 画面の横0.5、縦0.25の位置に、弦長0.4、矢高0.05の青のペンの弧を1個引く。
 画面の横0.5、縦0.5の位置に、弦長0.4、矢高0.15の赤のペンの弧を1個引く。
-画面の横0.5、縦0.75の位置に、長さ0.4の黒の水平の線を1個引く。
+画面の横0.3、縦0.75から横0.7、縦0.75まで、黒の線を1個引く。
 ```
 
-### 5.04. Tall and wide forms
+### 5.04. Wide and tall forms
 
-Aim: Combine proportion words with size words instead of fixing dimensions in numbers.
+Aim: Set a wide ellipse and a tall ellipse by width and height in numbers.
 
 English DDL:
 
 ```text
 Washi.
-Place one large blue empty wide ellipse at the top.
-Line up 3 small red flat tall ellipses at the bottom.
-Draw one black gouache vertical line at left-edge.
+Place one blue empty ellipse width 0.4, height 0.2 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Line up 3 red flat ellipses width 0.12, height 0.24 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Draw one black gouache line from horizontal 0.05, vertical 0.1 to horizontal 0.05, vertical 0.9.
 ```
 
 Japanese DDL (reference):
 
 ```text
 和紙。
-上に、大きな青の空の横長の楕円を1個置く。
-下に、小さな赤の塗りの縦長の楕円を3個並べる。
-左端に、黒のガッシュの垂直の線を1個引く。
+「上」（横0〜1、縦0〜1/3）に、幅0.4、高さ0.2の青の空の楕円を1個置く。
+「下」（横0〜1、縦2/3〜1）に、幅0.12、高さ0.24の赤の塗りの楕円を3個並べる。
+画面の横0.05、縦0.1から横0.05、縦0.9まで、黒のガッシュの線を1個引く。
 ```
 
 ### 5.05. White marks on a dark ground
@@ -1293,9 +1234,9 @@ English DDL:
 ```text
 Charcoal ground.
 Fill the background with black.
-Place one large white chalk faint flat circle at the top.
-Line up 5 small white pencil triangles at the bottom.
-Draw one white gouache horizontal line at the center.
+Place one white chalk faint flat circle diameter 0.36 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Line up 5 white pencil triangles width 0.12, height 0.12 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Draw one white gouache line from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5.
 ```
 
 Japanese DDL (reference):
@@ -1303,9 +1244,9 @@ Japanese DDL (reference):
 ```text
 木炭地。
 背景を黒で埋める。
-上に、白のチョークの薄い塗りの大きな円を1個置く。
-下に、白の鉛筆の小さな三角を5個並べる。
-中心に、白のガッシュの水平の線を1個引く。
+「上」（横0〜1、縦0〜1/3）に、白のチョークの薄い塗りの直径0.36の円を1個置く。
+「下」（横0〜1、縦2/3〜1）に、白の鉛筆の幅0.12、高さ0.12の三角を5個並べる。
+画面の横0.2、縦0.5から横0.8、縦0.5まで、白のガッシュの線を1個引く。
 ```
 
 ### 5.06. An ink wash ground and bleeding contours
@@ -1317,9 +1258,9 @@ English DDL:
 ```text
 Ink wash ground.
 Fill the background with white.
-Place one blue thick gouache faint sweep wide ellipse at the top.
-Line up 3 red gouache bleeding empty circles at the bottom.
-Draw one black pen dotted horizontal line at the center.
+Place one blue thick gouache faint sweep ellipse width 0.36, height 0.18 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Line up 3 red gouache bleeding empty circles at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Draw one black pen dotted line from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5.
 ```
 
 Japanese DDL (reference):
@@ -1327,12 +1268,12 @@ Japanese DDL (reference):
 ```text
 薄墨地。
 背景を白で埋める。
-上に、青の太いガッシュの薄い刷きの横長の楕円を1個置く。
-下に、にじみの赤のガッシュの空の円を3個並べる。
-中心に、黒のペンの点線の水平の線を1個引く。
+「上」（横0〜1、縦0〜1/3）に、青の太いガッシュの薄い刷きの幅0.36、高さ0.18の楕円を1個置く。
+「下」（横0〜1、縦2/3〜1）に、にじみの赤のガッシュの空の円を3個並べる。
+画面の横0.2、縦0.5から横0.8、縦0.5まで、黒のペンの点線の線を1個引く。
 ```
 
-### 5.07. Four kinds of continuity
+### 5.07. Three kinds of continuity
 
 Aim: Keep the dimensions and tool of each line the same while writing solid, dashed and dotted.
 
@@ -1340,20 +1281,18 @@ English DDL:
 
 ```text
 Paper.
-Draw one black thin pen solid horizontal line length 0.6 at horizontal 0.5, vertical 0.2.
-Draw one black thin pen dashed horizontal line length 0.6 at horizontal 0.5, vertical 0.4.
-Draw one black thin pen dotted horizontal line length 0.6 at horizontal 0.5, vertical 0.6.
-
+Draw one black thin pen solid line from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2.
+Draw one black thin pen dashed line from horizontal 0.2, vertical 0.4 to horizontal 0.8, vertical 0.4.
+Draw one black thin pen dotted line from horizontal 0.2, vertical 0.6 to horizontal 0.8, vertical 0.6.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-画面の横0.5、縦0.2の位置に、長さ0.6の黒の細いペンの実線の水平の線を1個引く。
-画面の横0.5、縦0.4の位置に、長さ0.6の黒の細いペンの破線の水平の線を1個引く。
-画面の横0.5、縦0.6の位置に、長さ0.6の黒の細いペンの点線の水平の線を1個引く。
-
+画面の横0.2、縦0.2から横0.8、縦0.2まで、黒の細いペンの実線の線を1個引く。
+画面の横0.2、縦0.4から横0.8、縦0.4まで、黒の細いペンの破線の線を1個引く。
+画面の横0.2、縦0.6から横0.8、縦0.6まで、黒の細いペンの点線の線を1個引く。
 ```
 
 ### 5.08. Alternating tools and a mirror
@@ -1365,8 +1304,8 @@ English DDL:
 ```text
 Paper.
 Line up five black lines, alternating pencil and gouache.
-Place a diagonal red arc at left-edge.
-Place a blue arc at right-edge, mirrored with the previous shape.
+Place one red arc at "left-edge" (horizontal 0 to 1/10, vertical 0 to 1).
+Place one blue arc at "right-edge" (horizontal 9/10 to 1, vertical 0 to 1), mirrored with the previous shape.
 ```
 
 Japanese DDL (reference):
@@ -1374,8 +1313,8 @@ Japanese DDL (reference):
 ```text
 紙。
 鉛筆とガッシュを交互にして、黒い線を五本並べる。
-左端に斜めの赤い弧を置く。
-右端に前の形と鏡写しの青い弧を置く。
+「左端」（横0〜1/10、縦0〜1）に、赤い弧を置く。
+「右端」（横9/10〜1、縦0〜1）に、前の形と鏡写しの青い弧を置く。
 ```
 
 ### 5.09. Three fine tools
@@ -1386,18 +1325,18 @@ English DDL:
 
 ```text
 Drawing paper.
-Line up 3 gray silverpoint thin horizontal lines at the top.
-Line up 3 black thin pen empty circles at the center.
-Line up 5 small red etching semicircle arcs at the bottom.
+Line up 3 gray silverpoint thin lines at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Line up 3 black thin pen empty circles at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
+Line up 5 red etching semicircle arcs at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 画用紙。
-上に、灰の銀筆の細い水平の線を3個並べる。
-中心に、黒の細いペンの空の円を3個並べる。
-下に、赤のエッチングの小さな半円の弧を5個並べる。
+「上」（横0〜1、縦0〜1/3）に、灰の銀筆の細い線を3個並べる。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、黒の細いペンの空の円を3個並べる。
+「下」（横0〜1、縦2/3〜1）に、赤のエッチングの半円の弧を5個並べる。
 ```
 
 ### 5.10. The film of sweep and the strokes of brushmarks
@@ -1430,18 +1369,18 @@ English DDL:
 
 ```text
 Paper.
-Place one red pen fine-grained stipple circle at the top.
-Place one blue pen coarse-grained grain ellipse at the bottom.
-Draw one black thin pen horizontal line at the center.
+Place one red pen fine-grained stipple circle at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Place one blue pen coarse-grained grain ellipse at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Draw one black thin pen line from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-上に、赤のペンの細かい点描の円を1個置く。
-下に、青のペンの粗い粒の楕円を1個置く。
-中心に、黒の細いペンの水平の線を1個引く。
+「上」（横0〜1、縦0〜1/3）に、赤のペンの細かい点描の円を1個置く。
+「下」（横0〜1、縦2/3〜1）に、青のペンの粗い粒の楕円を1個置く。
+画面の横0.2、縦0.5から横0.8、縦0.5まで、黒の細いペンの線を1個引く。
 ```
 
 ### 5.12. Lines over an underpainted face
@@ -1452,18 +1391,18 @@ English DDL:
 
 ```text
 Canvas.
-Place one red thick gouache faint underpainted packed crosshatch square at the top.
-Place one blue pen underpainted sparse hatch ellipse at the bottom.
-Line up 3 small black gouache empty circles at the center.
+Place one red thick gouache faint underpainted packed crosshatch square at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Place one blue pen underpainted sparse hatch ellipse at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Line up 3 black gouache empty circles diameter 0.12 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
 ```
 
 Japanese DDL (reference):
 
 ```text
 カンバス。
-上に、赤の太いガッシュの下塗りの密な交差線の薄い四角を1個置く。
-下に、青のペンの下塗りの疎な平行線の楕円を1個置く。
-中心に、黒のガッシュの小さな空の円を3個並べる。
+「上」（横0〜1、縦0〜1/3）に、赤の太いガッシュの下塗りの密な交差線の薄い四角を1個置く。
+「下」（横0〜1、縦2/3〜1）に、青のペンの下塗りの疎な平行線の楕円を1個置く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、黒のガッシュの直径0.12の空の円を3個並べる。
 ```
 
 ### 5.13. Packed and sparse stipple
@@ -1476,7 +1415,7 @@ English DDL:
 Paper.
 Place one red pen packed stipple circle diameter 0.3 at horizontal 0.3, vertical 0.5.
 Place one red pen sparse stipple circle diameter 0.3 at horizontal 0.7, vertical 0.5.
-Line up 7 small black pen points at the bottom.
+Line up 7 black pen points diameter 0.02 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
@@ -1485,7 +1424,7 @@ Japanese DDL (reference):
 紙。
 画面の横0.3、縦0.5の位置に、直径0.3の赤のペンの密な点描の円を1個置く。
 画面の横0.7、縦0.5の位置に、直径0.3の赤のペンの疎な点描の円を1個置く。
-下に、黒のペンの小さな点を7個並べる。
+「下」（横0〜1、縦2/3〜1）に、黒のペンの直径0.02の点を7個並べる。
 ```
 
 ### 5.14. Aquatint and a cloudform
@@ -1497,8 +1436,8 @@ English DDL:
 ```text
 Mezzotint.
 Fill the background with white.
-Place one red pen sparse mezzotint cloudform at the top.
-Line up 3 yellow thick gouache underpainted fine-grained mezzotint triangles at the bottom.
+Place one red pen sparse mezzotint cloudform at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Line up 3 yellow thick gouache underpainted fine-grained mezzotint triangles at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
@@ -1506,8 +1445,8 @@ Japanese DDL (reference):
 ```text
 メゾチント。
 背景を白で埋める。
-上に、赤のペンの疎なメゾチントの雲形を1個置く。
-下に、黄の太いガッシュの下塗りの細かいメゾチントの三角を3個並べる。
+「上」（横0〜1、縦0〜1/3）に、赤のペンの疎なメゾチントの雲形を1個置く。
+「下」（横0〜1、縦2/3〜1）に、黄の太いガッシュの下塗りの細かいメゾチントの三角を3個並べる。
 ```
 
 ### 5.15. Different amplitudes of sway
@@ -1518,18 +1457,18 @@ English DDL:
 
 ```text
 Washi.
-Draw one blue gouache narrowly swaying horizontal line at the top.
-Draw one red gouache broadly swaying horizontal line at the bottom.
-Line up 5 small black thin pen empty circles at the center.
+Draw one blue gouache narrowly swaying line from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2.
+Draw one red gouache broadly swaying line from horizontal 0.2, vertical 0.8 to horizontal 0.8, vertical 0.8.
+Line up 5 black thin pen empty circles diameter 0.12 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
 ```
 
 Japanese DDL (reference):
 
 ```text
 和紙。
-上に、小さく揺れる青のガッシュの水平の線を1個引く。
-下に、大きく揺れる赤のガッシュの水平の線を1個引く。
-中心に、黒の細いペンの小さな空の円を5個並べる。
+画面の横0.2、縦0.2から横0.8、縦0.2まで、小さく揺れる青のガッシュの線を1個引く。
+画面の横0.2、縦0.8から横0.8、縦0.8まで、大きく揺れる赤のガッシュの線を1個引く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、黒の細いペンの直径0.12の空の円を5個並べる。
 ```
 
 ### 5.16. Change the spacing of waves
@@ -1540,40 +1479,40 @@ English DDL:
 
 ```text
 Drawing paper.
-Draw one blue pen narrowly loosely undulating horizontal line at the top.
-Draw one red pen narrowly tightly undulating horizontal line at the bottom.
-Place one gray thick gouache faint flat wide ellipse at the center.
+Draw one blue pen narrowly loosely undulating line from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2.
+Draw one red pen narrowly tightly undulating line from horizontal 0.2, vertical 0.8 to horizontal 0.8, vertical 0.8.
+Place one gray thick gouache faint flat ellipse width 0.36, height 0.18 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
 ```
 
 Japanese DDL (reference):
 
 ```text
 画用紙。
-上に、小さくゆるやかに波打つ青のペンの水平の線を1個引く。
-下に、小さく小刻みに波打つ赤のペンの水平の線を1個引く。
-中心に、灰の太いガッシュの薄い塗りの横長の楕円を1個置く。
+画面の横0.2、縦0.2から横0.8、縦0.2まで、小さくゆるやかに波打つ青のペンの線を1個引く。
+画面の横0.2、縦0.8から横0.8、縦0.8まで、小さく小刻みに波打つ赤のペンの線を1個引く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、灰の太いガッシュの薄い塗りの幅0.36、高さ0.18の楕円を1個置く。
 ```
 
 ### 5.17. Semicircle and crescent arcs
 
-Aim: Combine arc-form and width words, then add a row of small circles below.
+Aim: Write a semicircle by its chord and sagitta and a crescent by its width, then add a row of small circles below.
 
 English DDL:
 
 ```text
 Paper.
-Place one red pen half-width semicircle arc at the top.
-Place one blue gouache full-width crescent arc at the center.
-Line up 7 small gray pencil empty circles at the bottom.
+Place one red pen semicircle arc chord 0.5, sagitta 0.25 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Place one blue gouache crescent arc width 0.36 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
+Line up 7 gray pencil empty circles diameter 0.12 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-上に、赤のペンの半幅の半円の弧を1個置く。
-中心に、青のガッシュの全幅の三日月の弧を1個置く。
-下に、灰の鉛筆の小さな空の円を7個並べる。
+「上」（横0〜1、縦0〜1/3）に、赤のペンの弦長0.5、矢高0.25の半円の弧を1個置く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、青のガッシュの幅0.36の三日月の弧を1個置く。
+「下」（横0〜1、縦2/3〜1）に、灰の鉛筆の直径0.12の空の円を7個並べる。
 ```
 
 ### 5.18. A semicircle and crescent pair
@@ -1584,18 +1523,18 @@ English DDL:
 
 ```text
 Washi.
-Place one black gouache half-width semicircle arc at the top.
-Place one black gouache half-width crescent arc at the bottom.
-Line up 9 small red pen points at the center.
+Place one black gouache semicircle arc chord 0.5, sagitta 0.25 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Place one black gouache crescent arc width 0.5 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Line up 9 red pen points diameter 0.02 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
 ```
 
 Japanese DDL (reference):
 
 ```text
 和紙。
-上に、黒のガッシュの半幅の半円の弧を1個置く。
-下に、黒のガッシュの半幅の三日月の弧を1個置く。
-中心に、赤のペンの小さな点を9個並べる。
+「上」（横0〜1、縦0〜1/3）に、黒のガッシュの弦長0.5、矢高0.25の半円の弧を1個置く。
+「下」（横0〜1、縦2/3〜1）に、黒のガッシュの幅0.5の三日月の弧を1個置く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤のペンの直径0.02の点を9個並べる。
 ```
 
 ### 5.19. A free line between two points
@@ -1608,7 +1547,7 @@ English DDL:
 Paper.
 Draw one blue gouache free line from horizontal 0.15, vertical 0.2 to horizontal 0.85, vertical 0.7.
 Draw one gray pencil dashed line from horizontal 0.15, vertical 0.8 to horizontal 0.85, vertical 0.3.
-Line up 3 small red pen empty circles at the top.
+Line up 3 red pen empty circles diameter 0.12 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
 ```
 
 Japanese DDL (reference):
@@ -1617,166 +1556,164 @@ Japanese DDL (reference):
 紙。
 画面の横0.15、縦0.2から横0.85、縦0.7まで、青のガッシュの自由線を1個引く。
 画面の横0.15、縦0.8から横0.85、縦0.3まで、灰の鉛筆の破線の線を1個引く。
-上に、赤のペンの小さな空の円を3個並べる。
+「上」（横0〜1、縦0〜1/3）に、赤のペンの直径0.12の空の円を3個並べる。
 ```
 
 ### 5.20. From a closed shape to a free line
 
-Aim: Refer to the previous shape in sequence to connect a circle, a free line, and a line.
+Aim: Write a circle, the ends of a free line and the end of a line with the same numeric points, and join the three shapes.
 
 English DDL:
 
 ```text
 Washi.
-Place one black pen circle at the center.
-Draw one black gouache free line connected to the previous shape.
-Draw one red pen line connected to the previous shape.
+Place one black pen circle diameter 0.2 at horizontal 0.3, vertical 0.5.
+Draw one black gouache free line from horizontal 0.4, vertical 0.5 to horizontal 0.7, vertical 0.3.
+Draw one red pen line from horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.8.
 ```
 
 Japanese DDL (reference):
 
 ```text
 和紙。
-中心に、黒のペンの円を1個置く。
-前の形につながる黒のガッシュの自由線を1個引く。
-前の形につながる赤のペンの線を1個引く。
+画面の横0.3、縦0.5の位置に、直径0.2の黒のペンの円を1個置く。
+画面の横0.4、縦0.5から横0.7、縦0.3まで、黒のガッシュの自由線を1個引く。
+画面の横0.7、縦0.3から横0.7、縦0.8まで、赤のペンの線を1個引く。
 ```
 
-### 5.21. Choose the start or the end
+### 5.21. A polyline path
 
-Aim: Distinguish connection targets by naming the start of the previous line and the end of the previous arc.
+Aim: Line up points along a path through three or more points.
 
 English DDL:
 
 ```text
 Paper.
-Draw a red line.
-Draw a blue arc connected to the start of the previous line.
-Draw a black line connected to the end of the previous arc.
+Line up 9 red points on "polyline" (from horizontal 0.1, vertical 0.8 to horizontal 0.4, vertical 0.2 to horizontal 0.6, vertical 0.8 to horizontal 0.9, vertical 0.2).
+Draw a blue line from horizontal 0.1, vertical 0.9 to horizontal 0.9, vertical 0.9.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-赤い線を引く。
-青い弧を引く、前の線の始点につながる。
-黒い線を引く、前の弧の終点につながる。
+「折れ線」（横0.1、縦0.8から横0.4、縦0.2から横0.6、縦0.8から横0.9、縦0.2まで）に、赤い点を9つ並べる。
+画面の横0.1、縦0.9から横0.9、縦0.9まで、青い線を引く。
 ```
 
-### 5.22. Marks branching partway along
+### 5.22. Marks branching from one point
 
-Aim: Connect a different mark partway along an undulating line and the following arc.
+Aim: Branch other marks off one point of an undulating line, using two numeric points for each.
 
 English DDL:
 
 ```text
 Paper.
-Draw a red undulating line.
-Draw a small diagonal blue arc connected partway along the previous line.
-Draw a small black vertical line connected partway along the previous arc.
+Draw a red undulating line from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.
+Draw a blue narrowly swaying free line from horizontal 0.5, vertical 0.5 to horizontal 0.7, vertical 0.2.
+Draw a black line from horizontal 0.5, vertical 0.5 to horizontal 0.5, vertical 0.85.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-赤い波打つ線を引く。
-斜めの小さな青い弧を引く、前の線の途中につながる。
-小さな黒い垂直の線を引く、前の弧の途中につながる。
+画面の横0.1、縦0.5から横0.9、縦0.5まで、赤い波打つ線を引く。
+画面の横0.5、縦0.5から横0.7、縦0.2まで、青の小さく揺れる自由線を引く。
+画面の横0.5、縦0.5から横0.5、縦0.85まで、黒い線を引く。
 ```
 
-### 5.23. Make a line and an arc touch
+### 5.23. Meeting the ends of a line and an arc
 
-Aim: State touching explicitly as its own relation, then add independent shapes.
+Aim: Write the ends of two marks at the same numeric point so that they meet.
 
 English DDL:
 
 ```text
 Paper.
-Place one red horizontal line at the center.
-Place one blue arc at the center touching the previous line.
-Line up 3 green empty circles at the bottom.
+Draw one red line from horizontal 0.2, vertical 0.5 to horizontal 0.6, vertical 0.5.
+Line up 3 green empty circles diameter 0.12 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Draw one blue arc chord 0.3, sagitta 0.1 rotated 300 degrees at horizontal 0.6, vertical 0.5.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-中心に、赤の水平の線を1個置く。
-中心に、前の線に触れる青の弧を1個置く。
-下に、緑の空の円を3個並べる。
+画面の横0.2、縦0.5から横0.6、縦0.5まで、赤の線を1個引く。
+「下」（横0〜1、縦2/3〜1）に、直径0.12の緑の空の円を3個並べる。
+画面の横0.6、縦0.5の位置に、弦長0.3、矢高0.1の回転300度の青の弧を1個引く。
 ```
 
-### 5.24. Along the previous line
+### 5.24. Two lines in the same direction
 
-Aim: Place a line along the previous line, then add a row of circles without a relation.
+Aim: Write the ends of two lines with parallel pairs of points and draw them side by side.
 
 English DDL:
 
 ```text
 Drawing paper.
-Place one black pencil horizontal line at the center.
-Place one blue gouache line at the center along the previous line.
-Line up 5 small red empty circles at the bottom.
+Draw one black pencil line from horizontal 0.2, vertical 0.45 to horizontal 0.8, vertical 0.45.
+Draw one blue gouache line from horizontal 0.2, vertical 0.55 to horizontal 0.8, vertical 0.55.
+Line up 5 red empty circles diameter 0.12 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 画用紙。
-中心に、黒の鉛筆の水平の線を1個置く。
-中心に、前の線に沿って、青のガッシュの線を1個置く。
-下に、赤の小さな空の円を5個並べる。
+画面の横0.2、縦0.45から横0.8、縦0.45まで、黒の鉛筆の線を1個引く。
+画面の横0.2、縦0.55から横0.8、縦0.55まで、青のガッシュの線を1個引く。
+「下」（横0〜1、縦2/3〜1）に、赤の直径0.12の空の円を5個並べる。
 ```
 
-### 5.25. Cut the previous line
+### 5.25. Two crossing lines
 
-Aim: State a cutting relation and combine a numeric line length with a separate row of points.
+Aim: Write the ends of two lines as two crossing pairs of points, and add a separate row of points.
 
 English DDL:
 
 ```text
 Paper.
-Place one black horizontal line at the center.
-Place one red line length 0.2 at the center cutting the previous line.
-Line up 7 small blue points at the top.
+Draw one black line from horizontal 0.1, vertical 0.5 to horizontal 0.9, vertical 0.5.
+Draw one red line from horizontal 0.5, vertical 0.3 to horizontal 0.5, vertical 0.7.
+Line up 7 blue points diameter 0.02 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-中心に、黒の水平の線を1個置く。
-中心に、長さ0.2の赤の線を1個置く、前の線を切る。
-上に、青の小さな点を7個並べる。
+画面の横0.1、縦0.5から横0.9、縦0.5まで、黒の線を1個引く。
+画面の横0.5、縦0.3から横0.5、縦0.7まで、赤の線を1個引く。
+「上」（横0〜1、縦0〜1/3）に、青の直径0.02の点を7個並べる。
 ```
 
-### 5.26. Two shapes that do not touch
+### 5.26. Two shapes set apart
 
-Aim: Keep an explicit not-touching relation while giving both shapes the same center region.
+Aim: Even within one area, split the numeric ranges and set two shapes apart.
 
 English DDL:
 
 ```text
 Washi.
-Place one red flat circle at the center.
-Place one blue empty square at the center not touching the previous shape.
-Line up 3 small black gouache arcs at the bottom.
+Place one red flat circle in the range horizontal 0.2 to 0.4, vertical 0.4 to 0.6.
+Place one blue empty square in the range horizontal 0.6 to 0.8, vertical 0.4 to 0.6.
+Line up 3 black gouache arcs chord 0.12, sagitta 0.03 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 和紙。
-中心に、赤の塗りの円を1個置く。
-前の形に触れない青の空の四角を中心に1個置く。
-下に、黒のガッシュの小さな弧を3個並べる。
+画面の横0.2〜0.4、縦0.4〜0.6の範囲に、赤の塗りの円を1個置く。
+画面の横0.6〜0.8、縦0.4〜0.6の範囲に、青の空の四角を1個置く。
+「下」（横0〜1、縦2/3〜1）に、黒のガッシュの弦長0.12、矢高0.03の弧を3個並べる。
 ```
 
-### 5.27. Place a shape between the previous two
+### 5.27. Place a shape between two shapes
 
-Aim: Use the previous two instructions as the targets and place a small square between them.
+Aim: Write the positions of two shapes in numbers and place a small square in the range between them.
 
 English DDL:
 
@@ -1784,7 +1721,7 @@ English DDL:
 Paper.
 Place one red empty circle radius 0.1 at horizontal 0.25, vertical 0.4.
 Place one blue empty ellipse width 0.2, height 0.1 at horizontal 0.75, vertical 0.6.
-Place one small green flat square at the center between the previous two.
+Place one green flat square side length 0.12 in the range horizontal 0.4 to 0.6, vertical 0.4 to 0.6.
 ```
 
 Japanese DDL (reference):
@@ -1793,20 +1730,20 @@ Japanese DDL (reference):
 紙。
 画面の横0.25、縦0.4の位置に、半径0.1の赤の空の円を1個置く。
 画面の横0.75、縦0.6の位置に、幅0.2、高さ0.1の青の空の楕円を1個置く。
-前の二つの間に、小さな緑の塗りの四角を中心に1個置く。
+画面の横0.4〜0.6、縦0.4〜0.6の範囲に、一辺0.12の緑の塗りの四角を1個置く。
 ```
 
 ### 5.28. A group of points inside a shape
 
-Aim: Apply an inside relation to an entire scatter of points inside a closed shape.
+Aim: Scatter points over the same numeric range as a closed shape.
 
 English DDL:
 
 ```text
 Canvas.
 Fill the background with black.
-Place one large yellow thick gouache faint sweep square at the center.
-Scatter 40 very small white pencil points inside the previous shape.
+Place one yellow thick gouache faint sweep square side length 0.5 at "center" (horizontal 0.25 to 0.75, vertical 0.25 to 0.75).
+Scatter 40 white pencil points diameter 0.02 at "inside" (horizontal 0.25 to 0.75, vertical 0.25 to 0.75).
 ```
 
 Japanese DDL (reference):
@@ -1814,22 +1751,22 @@ Japanese DDL (reference):
 ```text
 カンバス。
 背景を黒で埋める。
-中心に、黄の太いガッシュの薄い刷きの大きな四角を1個置く。
-白の鉛筆のとても小さな点を40個散らす、前の形の中に。
+「中心」（横0.25〜0.75、縦0.25〜0.75）に、黄の太いガッシュの薄い刷きの一辺0.5の四角を1個置く。
+「内側」（横0.25〜0.75、縦0.25〜0.75）に、白の鉛筆の直径0.02の点を40個散らす。
 ```
 
-### 5.29. A group of circles resting on a face
+### 5.29. A group of circles over a face
 
-Aim: Draw a lower face first, then give the following scatter of circles a resting-on relation.
+Aim: Draw a lower face first, then scatter circles over the same range.
 
 English DDL:
 
 ```text
 Drawing paper.
 Fill the background with white.
-Place one large gray thick gouache faint flat wide square at the bottom.
-Scatter 12 small yellow chalk dense flat circles resting on the previous shape.
-Draw one black pen horizontal line at the top.
+Place one gray thick gouache faint flat square width 0.8, height 0.3 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Scatter 12 yellow chalk dense flat circles diameter 0.12 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
+Draw one black pen line from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2.
 ```
 
 Japanese DDL (reference):
@@ -1837,31 +1774,31 @@ Japanese DDL (reference):
 ```text
 画用紙。
 背景を白で埋める。
-下に、灰の太いガッシュの薄い塗りの大きな横長の四角を1個置く。
-黄のチョークの濃い塗りの小さな円を12個散らす、前の形に載る。
-上に、黒のペンの水平の線を1個引く。
+「下」（横0〜1、縦2/3〜1）に、灰の太いガッシュの薄い塗りの幅0.8、高さ0.3の四角を1個置く。
+「下」（横0〜1、縦2/3〜1）に、黄のチョークの濃い塗りの直径0.12の円を12個散らす。
+画面の横0.2、縦0.2から横0.8、縦0.2まで、黒のペンの線を1個引く。
 ```
 
 ### 5.30. An overlap and a crossing
 
-Aim: Give successive marks overlapping and crossing relations with different previous targets.
+Aim: Write an overlapping range in numbers, then draw a line over it with two points.
 
 English DDL:
 
 ```text
 Paper.
-Place one red thick gouache faint flat square at the center.
-Place one blue empty circle at the center overlapping the previous shape.
-Draw one black diagonal line length 0.5 at the center crossing the previous shape.
+Place one red thick gouache faint flat square at horizontal 0.5, vertical 0.5.
+Place one blue empty circle at horizontal 0.5, vertical 0.5.
+Draw one black line from horizontal 0.25, vertical 0.75 to horizontal 0.75, vertical 0.25.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-中心に、赤の太いガッシュの薄い塗りの四角を1個置く。
-前の形に重なる青の空の円を中心に1個置く。
-前の形を横切る長さ0.5の黒の斜めの線を中心に1個引く。
+画面の横0.5、縦0.5の位置に、赤の太いガッシュの薄い塗りの四角を1個置く。
+画面の横0.5、縦0.5の位置に、青の空の円を1個置く。
+画面の横0.25、縦0.75から横0.75、縦0.25まで、黒の線を1個引く。
 ```
 
 ### 5.31. A mirror with a different color
@@ -1872,18 +1809,18 @@ English DDL:
 
 ```text
 Washi.
-Place a diagonal red arc at left-edge.
-Place a blue arc at right-edge, mirrored with the previous shape.
-Line up 9 small black pencil points at the bottom.
+Place one red arc at "left-edge" (horizontal 0 to 1/10, vertical 0 to 1).
+Place one blue arc at "right-edge" (horizontal 9/10 to 1, vertical 0 to 1), mirrored with the previous shape.
+Line up 9 black pencil points diameter 0.02 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 和紙。
-左端に斜めの赤い弧を置く。
-右端に前の形と鏡写しの青い弧を置く。
-下に、黒の鉛筆の小さな点を9個並べる。
+「左端」（横0〜1/10、縦0〜1）に、赤い弧を置く。
+「右端」（横9/10〜1、縦0〜1）に、前の形と鏡写しの青い弧を置く。
+「下」（横0〜1、縦2/3〜1）に、黒の鉛筆の直径0.02の点を9個並べる。
 ```
 
 ### 5.32. Place two shapes together
@@ -1894,18 +1831,18 @@ English DDL:
 
 ```text
 Paper.
-Place a red circle and a blue square overlapping at the center.
-Line up 3 small yellow triangles at the top.
-Draw one black gouache half-width arc at the bottom.
+At "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3), place a red circle and a blue square overlapping.
+Line up 3 yellow triangles width 0.12, height 0.12 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Draw one black gouache arc at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-赤い円と青い四角を中心に重ねて置く。
-上に、黄の小さな三角を3個並べる。
-下に、黒のガッシュの半幅の弧を1個引く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤い円と青い四角を重ねて置く。
+「上」（横0〜1、縦0〜1/3）に、黄の幅0.12、高さ0.12の三角を3個並べる。
+「下」（横0〜1、縦2/3〜1）に、黒のガッシュの弧を1個引く。
 ```
 
 ### 5.33. Repeat three kinds of shapes
@@ -1916,18 +1853,18 @@ English DDL:
 
 ```text
 Drawing paper.
-Line up eight, repeating a small red circle, a small blue line, and a small gray arc in order.
-Draw one black pen horizontal line at the top.
-Scatter 5 small yellow points at the bottom.
+Line up eight, repeating a red circle, a blue line, and a gray arc in order.
+Draw one black pen line from horizontal 0.2, vertical 0.2 to horizontal 0.8, vertical 0.2.
+Scatter 5 yellow points diameter 0.02 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 画用紙。
-赤い小さな円・青い小さな線・灰の小さな弧の順に繰り返して、八つ並べる。
-上に、黒のペンの水平の線を1個引く。
-下に、黄の小さな点を5個散らす。
+赤い円・青い線・灰の弧の順に繰り返して、八つ並べる。
+画面の横0.2、縦0.2から横0.8、縦0.2まで、黒のペンの線を1個引く。
+「下」（横0〜1、縦2/3〜1）に、黄の直径0.02の点を5個散らす。
 ```
 
 ### 5.34. A pair of shapes alternating with an arc
@@ -1939,8 +1876,8 @@ English DDL:
 ```text
 Paper.
 Line up five, alternating a group of a red circle and a blue line with a gray arc.
-Line up 7 small black pencil points at the top.
-Place one green thick gouache faint flat square at the bottom.
+Line up 7 black pencil points diameter 0.02 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Place one green thick gouache faint flat square at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
@@ -1948,8 +1885,8 @@ Japanese DDL (reference):
 ```text
 紙。
 赤い円と青い線の組を、灰の弧と交互に5つ並べる。
-上に、黒の鉛筆の小さな点を7個並べる。
-下に、緑の太いガッシュの薄い塗りの四角を1個置く。
+「上」（横0〜1、縦0〜1/3）に、黒の鉛筆の直径0.02の点を7個並べる。
+「下」（横0〜1、縦2/3〜1）に、緑の太いガッシュの薄い塗りの四角を1個置く。
 ```
 
 ### 5.35. Two alternating-color rows
@@ -1960,18 +1897,18 @@ English DDL:
 
 ```text
 Paper.
-Line up 5 small empty circles at the top, alternating red and gray.
-Line up 7 small flat squares at the bottom, alternating blue and yellow.
-Draw one black thin pen horizontal line at the center.
+Line up 5 empty circles diameter 0.12 at "top" (horizontal 0 to 1, vertical 0 to 1/3), alternating red and gray.
+Line up 7 flat squares side length 0.12 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1), alternating blue and yellow.
+Draw one black thin pen line from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-上に、赤と灰を交互にして、小さな空の円を5個並べる。
-下に、青と黄を交互にして、小さな塗りの四角を7個並べる。
-中心に、黒の細いペンの水平の線を1個引く。
+「上」（横0〜1、縦0〜1/3）に、赤と灰を交互にして、直径0.12の空の円を5個並べる。
+「下」（横0〜1、縦2/3〜1）に、青と黄を交互にして、一辺0.12の塗りの四角を7個並べる。
+画面の横0.2、縦0.5から横0.8、縦0.5まで、黒の細いペンの線を1個引く。
 ```
 
 ### 5.36. Scatter a three-color cycle
@@ -1983,8 +1920,8 @@ English DDL:
 ```text
 Canvas.
 Fill the background with black.
-Scatter 30 very small points in the range horizontal 0.1 to 0.9, vertical 0.1 to 0.7, repeating red, orange, and yellow in order.
-Place one white pen empty wide ellipse at the bottom.
+Scatter 30 points diameter 0.02 in the range horizontal 0.1 to 0.9, vertical 0.1 to 0.7, repeating red, orange, and yellow in order.
+Place one white pen empty ellipse width 0.4, height 0.2 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
@@ -1992,8 +1929,8 @@ Japanese DDL (reference):
 ```text
 カンバス。
 背景を黒で埋める。
-画面の横0.1〜0.9、縦0.1〜0.7の範囲に、赤・橙・黄の順に繰り返して、とても小さな点を30個散らす。
-下に、白のペンの空の横長の楕円を1個置く。
+画面の横0.1〜0.9、縦0.1〜0.7の範囲に、赤・橙・黄の順に繰り返して、直径0.02の点を30個散らす。
+「下」（横0〜1、縦2/3〜1）に、白のペンの空の幅0.4、高さ0.2の楕円を1個置く。
 ```
 
 ### 5.37. A two-color grid and a foreground
@@ -2005,8 +1942,8 @@ English DDL:
 ```text
 Paper.
 Tile 49 flat squares side length 0.142857 in the range horizontal 0 to 1, vertical 0 to 1, alternating white and blue.
-Place one large red thick gouache empty circle at the center.
-Draw one black pen half-width horizontal line at the bottom.
+Place one red thick gouache empty circle diameter 0.36 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
+Draw one black pen line from horizontal 0.25, vertical 0.9 to horizontal 0.75, vertical 0.9.
 ```
 
 Japanese DDL (reference):
@@ -2014,8 +1951,8 @@ Japanese DDL (reference):
 ```text
 紙。
 画面の横0〜1、縦0〜1の範囲に、白と青を交互にして、一辺0.142857の塗りの四角を49個敷き詰める。
-中心に、赤の太いガッシュの空の大きな円を1個置く。
-下に、黒のペンの半幅の水平の線を1個引く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、赤の太いガッシュの空の直径0.36の円を1個置く。
+画面の横0.25、縦0.9から横0.75、縦0.9まで、黒のペンの線を1個引く。
 ```
 
 ### 5.38. Fill the inside of a circle with points
@@ -2027,8 +1964,8 @@ English DDL:
 ```text
 Paper.
 Fill a circle diameter 0.5 at horizontal 0.5, vertical 0.5 with 3 red points.
-Draw one blue pen half-width horizontal line at the top.
-Line up 3 black empty triangles at the bottom.
+Draw one blue pen line from horizontal 0.25, vertical 0.1 to horizontal 0.75, vertical 0.1.
+Line up 3 black empty triangles at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
@@ -2036,8 +1973,8 @@ Japanese DDL (reference):
 ```text
 紙。
 画面の横0.5、縦0.5の位置に、直径0.5の円を三つの赤い点で埋める。
-上に、青のペンの半幅の水平の線を1個引く。
-下に、黒の空の三角を3個並べる。
+画面の横0.25、縦0.1から横0.75、縦0.1まで、青のペンの線を1個引く。
+「下」（横0〜1、縦2/3〜1）に、黒の空の三角を3個並べる。
 ```
 
 ### 5.39. Fill a numeric range
@@ -2049,9 +1986,9 @@ English DDL:
 ```text
 Drawing paper.
 Fill the background with white.
-Fill small red circles at the bottom (horizontal 0 to 1, vertical 2/3 to 1).
-Scatter 12 small blue points at the top (horizontal 0 to 1, vertical 0 to 1/3).
-Draw one black pen horizontal line at the center.
+Fill red circles diameter 0.12 in the range horizontal 0 to 1, vertical 2/3 to 1.
+Scatter 12 blue points diameter 0.02 in the range horizontal 0 to 1, vertical 0 to 1/3.
+Draw one black pen line from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5.
 ```
 
 Japanese DDL (reference):
@@ -2059,38 +1996,40 @@ Japanese DDL (reference):
 ```text
 画用紙。
 背景を白で埋める。
-下（横0〜1、縦2/3〜1）に、小さな赤い円を埋める。
-上（横0〜1、縦0〜1/3）に、青の小さな点を12個散らす。
-中心に、黒のペンの水平の線を1個引く。
+画面の横0〜1、縦2/3〜1の範囲に、直径0.12の赤い円を埋める。
+画面の横0〜1、縦0〜1/3の範囲に、青の直径0.02の点を12個散らす。
+画面の横0.2、縦0.5から横0.8、縦0.5まで、黒のペンの線を1個引く。
 ```
 
 ### 5.40. Give a range a name of your own
 
-Aim: Use the words before the parentheses as a description and the numeric range inside them to determine placement.
+Aim: Use the quoted words as a description and the numeric range inside the parentheses to determine placement.
 
 English DDL:
 
 ```text
 Washi.
-Scatter 5 small red empty circles in the left window (horizontal 0.1 to 0.35, vertical 0.2 to 0.8).
-Tile 6 small blue flat squares in the right window (horizontal 0.65 to 0.9, vertical 0.2 to 0.8).
-Draw one black vertical line length 0.3 at horizontal 0.5, vertical 0.5.
+Scatter 5 red empty circles diameter 0.12 at "left window" (horizontal 0.1 to 0.35, vertical 0.2 to 0.8).
+Tile 6 blue flat squares side length 0.12 at "right window" (horizontal 0.65 to 0.9, vertical 0.2 to 0.8).
+Draw one black line from horizontal 0.5, vertical 0.35 to horizontal 0.5, vertical 0.65.
 ```
 
 Japanese DDL (reference):
 
 ```text
 和紙。
-左の小窓（横0.1〜0.35、縦0.2〜0.8）に、赤の小さな空の円を5個散らす。
-右の小窓（横0.65〜0.9、縦0.2〜0.8）に、青の小さな塗りの四角を6個敷き詰める。
-画面の横0.5、縦0.5の位置に、長さ0.3の黒の垂直の線を1個引く。
+「左の小窓」（横0.1〜0.35、縦0.2〜0.8）に、赤の直径0.12の空の円を5個散らす。
+「右の小窓」（横0.65〜0.9、縦0.2〜0.8）に、青の一辺0.12の塗りの四角を6個敷き詰める。
+画面の横0.5、縦0.35から横0.5、縦0.65まで、黒の線を1個引く。
 ```
 
 **Line up marks along a path**
 
+```text
 Line up 8 black points on "around the pond" (from horizontal 0.3, vertical 0.3 to horizontal 0.7, vertical 0.3 to horizontal 0.7, vertical 0.7 to horizontal 0.3, vertical 0.7 to horizontal 0.3, vertical 0.3).
+```
 
-Repeat `to` for 3–16 points in a standalone row of two or more marks. Adjacent points must differ. Marks are equally spaced along the path, including both ends on an open path. Returning to the start creates a loop with no duplicate mark at the join. On square paper this example puts a dot at each corner and halfway along each side. Loops allow outward fade only. Show placements and drag the polyline to move the whole path.
+The rules for a path are in “Paths of three or more points” in [3.9](#39-two-points-row-ends-and-line-ends). On square paper this example puts a dot at each corner and halfway along each side.
 
 ### 5.41. Write angles in numbers
 
@@ -2122,18 +2061,18 @@ English DDL:
 
 ```text
 Paper.
-Line up 4 small black ellipses rotated 337.5 degrees from horizontal 0.2, vertical 0.3 to horizontal 0.8, vertical 0.3.
+Line up 4 black ellipses width 0.12, height 0.06 rotated 337.5 degrees from horizontal 0.2, vertical 0.3 to horizontal 0.8, vertical 0.3.
 Line up 5 blue empty circles radius 0.03 from horizontal 0.8, vertical 0.8 to horizontal 0.2, vertical 0.5.
-Scatter 3 small red points at the top.
+Scatter 3 red points diameter 0.02 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-画面の横0.2、縦0.3から横0.8、縦0.3まで、回転337.5度の黒の小さな楕円を4個並べる。
+画面の横0.2、縦0.3から横0.8、縦0.3まで、回転337.5度の黒の幅0.12、高さ0.06の楕円を4個並べる。
 画面の横0.8、縦0.8から横0.2、縦0.5まで、半径0.03の青の空の円を5個並べる。
-上に、赤の小さな点を3個散らす。
+「上」（横0〜1、縦0〜1/3）に、赤の直径0.02の点を3個散らす。
 ```
 
 ### 5.43. Hexagons in a field and a row
@@ -2146,7 +2085,7 @@ English DDL:
 Paper.
 Tile 9 black empty hexagon radius 0.06 in the range horizontal 0.1 to 0.9, vertical 0.3 to 0.9.
 Line up 7 red flat hexagon radius 0.04 from horizontal 0.1, vertical 0.15 to horizontal 0.9, vertical 0.15.
-Place one small blue gouache empty circle at the center.
+Place one blue gouache empty circle diameter 0.12 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
 ```
 
 Japanese DDL (reference):
@@ -2155,29 +2094,29 @@ Japanese DDL (reference):
 紙。
 画面の横0.1〜0.9、縦0.3〜0.9の範囲に、半径0.06の黒の空の六角形を9個敷き詰める。
 画面の横0.1、縦0.15から横0.9、縦0.15まで、半径0.04の赤の塗りの六角形を7個並べる。
-中心に、青のガッシュの小さな空の円を1個置く。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、青のガッシュの直径0.12の空の円を1個置く。
 ```
 
-### 5.44. Small, normal, and large
+### 5.44. Small, middle, and large
 
-Aim: Use the finite size modifiers on several shapes without numeric dimensions.
+Aim: Set three sizes in numbers: a row of small circles, a middle-sized square, and a large ellipse.
 
 English DDL:
 
 ```text
 Drawing paper.
-Line up 7 very small red flat circles at the top.
-Place one normal-sized blue empty square at the center.
-Place one large gray faint sweep wide ellipse at the bottom.
+Line up 7 red flat circles diameter 0.09 at "top" (horizontal 0 to 1, vertical 0 to 1/3).
+Place one blue empty square side length 0.24 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
+Place one gray faint sweep ellipse width 0.7, height 0.3 at "bottom" (horizontal 0 to 1, vertical 2/3 to 1).
 ```
 
 Japanese DDL (reference):
 
 ```text
 画用紙。
-上に、とても小さな赤の塗りの円を7個並べる。
-中心に、普通の大きさの青の空の四角を1個置く。
-下に、大きな灰の薄い刷きの横長の楕円を1個置く。
+「上」（横0〜1、縦0〜1/3）に、赤の塗りの直径0.09の円を7個並べる。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、青の空の一辺0.24の四角を1個置く。
+「下」（横0〜1、縦2/3〜1）に、灰の薄い刷きの幅0.7、高さ0.3の楕円を1個置く。
 ```
 
 ### 5.45. Opposing horizontal fades
@@ -2190,7 +2129,7 @@ English DDL:
 Paper.
 Line up 9 red empty circles radius 0.03 from horizontal 0.1, vertical 0.3 to horizontal 0.9, vertical 0.3, fading from left to right.
 Line up 9 blue empty circles radius 0.03 from horizontal 0.1, vertical 0.7 to horizontal 0.9, vertical 0.7, fading from right to left.
-Draw one black pen horizontal line at the center.
+Draw one black pen line from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5.
 ```
 
 Japanese DDL (reference):
@@ -2199,7 +2138,7 @@ Japanese DDL (reference):
 紙。
 画面の横0.1、縦0.3から横0.9、縦0.3まで、左から右へ薄れさせて、半径0.03の赤の空の円を9個並べる。
 画面の横0.1、縦0.7から横0.9、縦0.7まで、右から左へ薄れさせて、半径0.03の青の空の円を9個並べる。
-中心に、黒のペンの水平の線を1個引く。
+画面の横0.2、縦0.5から横0.8、縦0.5まで、黒のペンの線を1個引く。
 ```
 
 ### 5.46. A vertical fade and a diagonal row
@@ -2211,8 +2150,8 @@ English DDL:
 ```text
 Washi.
 Line up 9 red empty circles radius 0.025 from horizontal 0.3, vertical 0.1 to horizontal 0.3, vertical 0.9, fading from top to bottom.
-Line up 7 small squares from horizontal 0.5, vertical 0.2 to horizontal 0.85, vertical 0.8, alternating blue and gray.
-Draw one black pen half-width horizontal line at the bottom.
+Line up 7 squares side length 0.12 from horizontal 0.5, vertical 0.2 to horizontal 0.85, vertical 0.8, alternating blue and gray.
+Draw one black pen line from horizontal 0.25, vertical 0.92 to horizontal 0.75, vertical 0.92.
 ```
 
 Japanese DDL (reference):
@@ -2220,8 +2159,8 @@ Japanese DDL (reference):
 ```text
 和紙。
 画面の横0.3、縦0.1から横0.3、縦0.9まで、上から下へ薄れさせて、半径0.025の赤の空の円を9個並べる。
-画面の横0.5、縦0.2から横0.85、縦0.8まで、青と灰を交互にして、小さな四角を7個並べる。
-下に、黒のペンの半幅の水平の線を1個引く。
+画面の横0.5、縦0.2から横0.85、縦0.8まで、青と灰を交互にして、一辺0.12の四角を7個並べる。
+画面の横0.25、縦0.92から横0.75、縦0.92まで、黒のペンの線を1個引く。
 ```
 
 ### 5.47. Points fading outward from the center
@@ -2233,8 +2172,8 @@ English DDL:
 ```text
 Canvas.
 Fill the background with black.
-Scatter 30 very small points in the whole canvas (horizontal 0 to 1, vertical 0 to 1), repeating red, orange, and yellow in order, fading outward from the center.
-Place one small white thin pen empty circle at the center.
+Scatter 30 points diameter 0.02 in the whole canvas (horizontal 0 to 1, vertical 0 to 1), repeating red, orange, and yellow in order, fading outward from the center.
+Place one white thin pen empty circle diameter 0.12 at "center" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).
 ```
 
 Japanese DDL (reference):
@@ -2242,8 +2181,8 @@ Japanese DDL (reference):
 ```text
 カンバス。
 背景を黒で埋める。
-画面全体（横0〜1、縦0〜1）に、赤・橙・黄の順に繰り返して、中心から外へ薄れさせて、とても小さな点を30個散らす。
-中心に、白の細いペンの空の小さな円を1個置く。
+画面全体（横0〜1、縦0〜1）に、赤・橙・黄の順に繰り返して、中心から外へ薄れさせて、直径0.02の点を30個散らす。
+「中心」（横1/3〜2/3、縦1/3〜2/3）に、白の細いペンの空の直径0.12の円を1個置く。
 ```
 
 ### 5.48. Colors that repeat and colors that shift once
@@ -2256,7 +2195,7 @@ English DDL:
 Paper.
 Line up 9 empty circles radius 0.03 from horizontal 0.1, vertical 0.3 to horizontal 0.9, vertical 0.3, repeating yellow, orange, and red in order.
 Line up 9 empty circles radius 0.03 from horizontal 0.1, vertical 0.7 to horizontal 0.9, vertical 0.7, shifting through yellow, orange, and red in order.
-Draw one black pencil horizontal line at the center.
+Draw one black pencil line from horizontal 0.2, vertical 0.5 to horizontal 0.8, vertical 0.5.
 ```
 
 Japanese DDL (reference):
@@ -2265,7 +2204,7 @@ Japanese DDL (reference):
 紙。
 画面の横0.1、縦0.3から横0.9、縦0.3まで、黄・橙・赤の順に繰り返して、半径0.03の空の円を9個並べる。
 画面の横0.1、縦0.7から横0.9、縦0.7まで、黄・橙・赤の順に段々に移して、半径0.03の空の円を9個並べる。
-中心に、黒の鉛筆の水平の線を1個引く。
+画面の横0.2、縦0.5から横0.8、縦0.5まで、黒の鉛筆の線を1個引く。
 ```
 
 ### 5.49. A color shift and a rotated grid
@@ -2276,18 +2215,18 @@ English DDL:
 
 ```text
 Paper.
-Tile 6 small squares in the upper band (horizontal 0.1 to 0.9, vertical 0.1 to 0.4), shifting through yellow, orange, and red in order.
-Tile 9 small blue empty squares rotated 45 degrees in the lower band (horizontal 0.1 to 0.9, vertical 0.6 to 0.9).
-Draw one black gouache half-width horizontal line at the center.
+Tile 6 squares side length 0.12 in the upper band (horizontal 0.1 to 0.9, vertical 0.1 to 0.4), shifting through yellow, orange, and red in order.
+Tile 9 blue empty squares side length 0.12 rotated 45 degrees in the lower band (horizontal 0.1 to 0.9, vertical 0.6 to 0.9).
+Draw one black gouache line from horizontal 0.25, vertical 0.5 to horizontal 0.75, vertical 0.5.
 ```
 
 Japanese DDL (reference):
 
 ```text
 紙。
-上の帯（横0.1〜0.9、縦0.1〜0.4）に、黄・橙・赤の順に段々に移して、小さな四角を6個敷き詰める。
-下の帯（横0.1〜0.9、縦0.6〜0.9）に、回転45度の青の空の小さな四角を9個敷き詰める。
-中心に、黒のガッシュの半幅の水平の線を1個引く。
+上の帯（横0.1〜0.9、縦0.1〜0.4）に、黄・橙・赤の順に段々に移して、一辺0.12の四角を6個敷き詰める。
+下の帯（横0.1〜0.9、縦0.6〜0.9）に、回転45度の青の空の一辺0.12の四角を9個敷き詰める。
+画面の横0.25、縦0.5から横0.75、縦0.5まで、黒のガッシュの線を1個引く。
 ```
 
 ### 5.50. Layer a ground, textures, a row, and a path
@@ -2299,7 +2238,7 @@ English DDL:
 ```text
 Washi.
 Fill the background with white.
-Place one large gray thick gouache faint sweep wide square in the lower band (horizontal 0 to 1, vertical 2/3 to 1).
+Place one gray thick gouache faint sweep square width 0.7, height 0.3 in the range horizontal 0 to 1, vertical 2/3 to 1.
 Place one red thick gouache underpainted fine-grained brushmarks cloudform width 0.35, height 0.2 at horizontal 0.5, vertical 0.35.
 Line up 9 empty circles radius 0.025 from horizontal 0.1, vertical 0.7 to horizontal 0.9, vertical 0.7, alternating blue and yellow.
 Draw one black gouache free line from horizontal 0.15, vertical 0.15 to horizontal 0.85, vertical 0.55.
@@ -2310,7 +2249,7 @@ Japanese DDL (reference):
 ```text
 和紙。
 背景を白で埋める。
-下の帯（横0〜1、縦2/3〜1）に、灰の太いガッシュの薄い刷きの横長の大きな四角を1個置く。
+画面の横0〜1、縦2/3〜1の範囲に、灰の太いガッシュの薄い刷きの幅0.7、高さ0.3の四角を1個置く。
 画面の横0.5、縦0.35の位置に、幅0.35、高さ0.2の赤の太いガッシュの下塗りの細かい刷毛目の雲形を1個置く。
 画面の横0.1、縦0.7から横0.9、縦0.7まで、青と黄を交互にして、半径0.025の空の円を9個並べる。
 画面の横0.15、縦0.15から横0.85、縦0.55まで、黒のガッシュの自由線を1個引く。

@@ -575,6 +575,57 @@ fn japanese_layers_never_double_the_particle_no() {
     );
 }
 
+/// Saijiki v5 has no position, angle, line-up direction or relative size words,
+/// so a layer that still holds one of those values (the composition step leaves
+/// an angle on a free line it did not place) prints as if it held none: no
+/// stray の, に、 or adverb from an empty word (S8, 01:D-8). The printer drops
+/// every attribute the vocabulary has no term for before it writes a layer
+/// (`print_work_plan_with_numbers`); this pins that, so the empty-word branches
+/// of `print_layer_ja`/`print_layer_en` can be removed (X3) without a stray word.
+#[test]
+fn values_without_a_v5_word_print_as_if_absent() {
+    for (slot, id) in [
+        (WorkPlanSlot::Angle, "rising"),
+        (WorkPlanSlot::Position, "bottom"),
+        (WorkPlanSlot::LineUpDirection, "right"),
+        (WorkPlanSlot::Size, "large"),
+    ] {
+        assert!(work_plan_vocabulary().term(slot, id).is_none(), "{slot:?}");
+    }
+    for language in [
+        ResolvedInstructionLanguage::Ja,
+        ResolvedInstructionLanguage::En,
+    ] {
+        for (shape, action) in [("free_line", "draw"), ("circle", "line_up")] {
+            let bare = WorkPlanLayer {
+                shape: shape.into(),
+                action: action.into(),
+                count: 3,
+                ..WorkPlanLayer::default()
+            };
+            let mut stale = bare.clone();
+            for (slot, id) in [
+                (WorkPlanSlot::Angle, "rising"),
+                (WorkPlanSlot::Position, "bottom"),
+                (WorkPlanSlot::LineUpDirection, "right"),
+                (WorkPlanSlot::Size, "large"),
+            ] {
+                stale.attributes.insert(slot, id.into());
+            }
+            let print = |layer: &WorkPlanLayer| {
+                print_work_plan(
+                    &WorkPlan {
+                        layers: vec![layer.clone()],
+                        ..WorkPlan::default()
+                    },
+                    language,
+                )
+            };
+            assert_eq!(print(&stale), print(&bare), "{language:?} {shape}");
+        }
+    }
+}
+
 /// A number the laws stage writes has six decimals at most and no trailing
 /// zeros, rounded from the binary value as the prototype's Python wrote it.
 #[test]

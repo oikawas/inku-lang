@@ -12,7 +12,7 @@
 
 本ドキュメントは、AIエージェントが `inku-server` をコマンドラインから操作し、自律的に作品の生成、評価、および「系譜（Lineage）」を駆使した「推敲（Refine/Vary）」の品質向上プロセスをテスト・実行するためのガイドラインです。
 
-対象はinku v2.15.410（Web Build 1486）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
+対象はinku v2.15.628（Web Build 1720）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
 
 今後の実providerテスト・比較では、次のモデルを使います（接続はChatGPT でサインインとGemini API（Cloud）の2系統）。NVIDIA NIMは候補・既定・fallback・Vision評価から外します。
 

@@ -5247,7 +5247,10 @@ treats the input text as already-normalized DDL, skips writing the instructions,
 the compose result through `POST /api/history` so the output appears in normal
 server history.  `/api/compose` returns the effective DDL after compile
 (plugin writing-down and the intermediate filter), and CLI output/history use that effective DDL for DDL-to-render
-benchmark parity.
+benchmark parity. This form of saving is intended: a CLI DDL input, and a
+child saved by `refine`, are saved without a link to a variation (the web
+"draw from DDL" draws through `POST /api/pipeline/variations` with
+`kind=direct_ddl`, and its work is linked to a variation).
 
 `inku-cli paint --image PATH` calls the same API, in the same order, as the web
 image tab. It sends the image bytes to `POST /api/pipeline/images`, starts

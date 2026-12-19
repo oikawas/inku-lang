@@ -12,7 +12,7 @@
 
 inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです。保存済みセッションを使い、`users`・`leaders`・`admins`のどの権限グループに属するかによる権限判定はサーバーが行います。
 
-対象はinku v2.15.410（Web Build 1486）です。
+対象はinku v2.15.628（Web Build 1720）です。
 
 ## 基本操作
 
@@ -43,8 +43,8 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | workpack | 作品パックの書き出し（export）、確認（plan）、取り込み（import） |
 | unread-words | 本人の未読語台帳。管理者は --all で全体集計 |
 | contact-sheet / analyze / ddl-compare | ローカル成果物の比較・解析（`analyze --replay` と `analyze --census --history` はサーバーのAPIを呼ぶ） |
-| rasterize | SVGのフォルダをPNGへ焼く。1ファイル1子プロセスで、`--workers` で同時に走らせる本数を決める |
-| measure-raster | PNGのフォルダの判定量（画素数・地の色・薄い痕と濃い痕の割合・地からの平均距離・彩度のある痕）を数える。**渡された画像をその幅のまま数え、幅や尺度の旗を持たない。**別の幅で読み直したいときは`rasterize --width`でその幅に焼いてから数える。サーバーには繋がない |
+| rasterize | SVGのフォルダ（`--in DIR`）をPNGのフォルダ（`--out DIR`）へ焼く。`--width PX` で幅を決め（省くと各SVGの宣言の幅）、1ファイル1子プロセスで、`--workers` で同時に走らせる本数を決める |
+| measure-raster | PNGのフォルダの判定量（画素数・地の色・薄い痕と濃い痕の割合・地からの平均距離・彩度のある痕）を数える。**渡された画像をその幅のまま数え、幅や尺度の旗を持たない。**別の幅で読み直したいときは`rasterize --width`でその幅に焼いてから数える。`--in DIR` が必須で、`--out PATH` を省くと INPUT_DIR/raster-metrics.json へ書く。サーバーには繋がない |
 | vision-review | 設定済みvision modelによる読み取り専用評価 |
 | plugin | 宣言的DDLプラグインの一覧、検証、導入せずに描いて確かめる（preview） |
 | reference | 実装内の語彙・定数テーブルの読み取り専用ダンプ |
@@ -89,7 +89,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 | `--prefix P` | 出力ファイル名の接頭辞 |
 | `--png` | `--out-dir` を指定したとき、PNGも書き出す |
 | `--svg-profile {display,editable,compat,live}` | 保存するSVGのプロファイル |
-| `--input-mode {paint,ddl}` | `paint` は記述から指示書を書く工程へ、`ddl` は可視DDLからcompile・必要な補完と演奏へ進む。各工程の意味はSPEC §12を参照 |
+| `--input-mode {paint,ddl}` | `paint` は記述から指示書を書く工程へ、`ddl` は可視DDLからcompile・必要な補完と演奏へ進む。各工程の意味はSPEC §12を参照。`ddl` で `--save-history` を付けた作品と、`refine` の子は、variation に結び付かない形で保存される（Web の「DDLから描画」は variation に結び付く。SPEC §23） |
 | `--ddl-text DDL` | **`render-score` 専用。**指示書をprovenance・hash metadataとして送る。DDLに基づく本数・関係の自動補修は行わない |
 | `--ddl-file PATH` | **`render-score` 専用。**指示書をファイルから読む。`-` は標準入力。`--ddl-text` とは併用できない |
 | `--save-history` | 描いた絵を作品としてサーバーの履歴のDBへ追加する。付けなければ作品は保存されず、ただし描画は生成回数に数えられます（`--image` も同じ）。 |
@@ -107,10 +107,10 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 | `--provenance-file PATH` | 来歴をUTF-8ファイルから読む。`-` は標準入力 |
 | `--vision-model MODEL` | DDLを書くVisionモデル。省略すると `models --vision-model` で保存したモデル |
 
-`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--wild`・`--stage1-provider` / `--stage1-model` は併用できない。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
+`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-provider` / `--stage1-model` は併用できない。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
 
 ```sh
-uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
+uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
 ```
 
 ### 写生
@@ -122,6 +122,8 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 | `--sketch-text TEXT` | 写生を頼まず、この写生文を使う（保存済みまたは手で直した写生の再演） |
 | `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。Server の既定）か `read_and_draw`（Web の「言葉で描く」。Web の新規の利用者の既定。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
 | `--composition {off,on}` | `--route read_and_draw` のときだけ。`on` は記述（と読み）から先に構図と法則を決め、それに向けて指示書を書き、測って合わせ、直し、確定の前に配色を選ぶ。`off`（Server の既定。Web の新規の利用者の既定は `on`）は構図と法則を通さずに書く。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
+| `--placement {numbers,words}` | `--route read_and_draw` のとき、位置を言葉と座標で書く（`words`。省くとこちら）か数だけで書く（`numbers`）。`words` は `--route stages` では Server が断り、CLI も送る前に断る。DDL 入力では効かない（警告して送る） |
+| `--kotei {off,on}` | `--route read_and_draw` のときだけ。`on` は書き手に、ものの作り方の三つの言葉（削り跡・塗り残し・重ね描き）と使う場面を渡す。`off`（Server の既定。Web の新規の利用者の既定も `off`）は渡さない。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
 
 変奏は廃止しました。旧強度・seedの旗は受け付けません。保存済みの変奏情報はDBに保持し、新しい描画要求へ渡しません。
 
@@ -150,7 +152,7 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 
 | 旗 | 内容 |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6-luna`）。両段に使います。`--stage1-provider` は実行の要約に表示されるだけで、送信されません |
+| `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6.2-sol`）。両段に使います。`--stage1-provider` は実行の要約に表示されるだけで、送信されません |
 | `--instruction-lang {auto,ja,en}` | 記述から書く指示書（DDL）の言語。`auto` は記述の言語に従います |
 | `--ui-lang LANG` | UI言語として記録する値 |
 
@@ -159,7 +161,7 @@ batchはさらに `--continue-on-error`、`--summary-json PATH`、`--composition
 DDL入力へ筆致と今回の上限を指定する例です。
 
 ```sh
-uv run inku-cli paint --input-mode ddl --file work.ddl --stage1-model chatgpt:gpt-6-luna --wild --limits max_expanded_primitives=200
+uv run inku-cli paint --input-mode ddl --file work.ddl --stage1-model chatgpt:gpt-6.2-sol --wild --limits max_expanded_primitives=200
 ```
 
 ### batch の旗
@@ -212,6 +214,7 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 | `analyze --census` | 頻出する機械的な動機の署名を、サムネイルの例つきで報告します。INPUT_DIR/motif-census.json へ書きます（`-o` で変更） |
 | `analyze --census --history` | INPUT_DIR の代わりに、ログイン中の利用者の履歴を対象にします。INPUT_DIR とは併用できません。`--history` は `--census` と併用します。JSON は `-o` を付けたときだけ書きます |
 | `analyze --replay N` | `--diversity` と併用します。Nが2以上のとき、対象のScoreを1件あたり2N回描き直します。composition seed をN通り（render seed は固定）と、render seed をN通り（composition seed は固定）で描きます。描き直しの紙は `--canvas-aspect` で選び（既定は square）、サーバーのAPIを呼びます。Nが1以下なら描き直しません |
+| `analyze --canvas-aspect ID` | `--replay` で描き直す紙の比（既定 `square`） |
 | `analyze --replay-limit M` | 描き直すScoreの数の上限（既定5、最小1）。読み込んだ作品の先頭から選びます |
 | `contact-sheet --order {name,similarity}` | 並べる順序。`name`（既定）はファイル名順です。`similarity` は、直前の画に配置が近いものから順に並べます。フォルダ内のScore JSONを読みます |
 | `contact-sheet -o PATH` | 出力するPNGのパス。既定は INPUT_DIR/contact-sheet.png です |
@@ -258,6 +261,8 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 | `ddl-export WORK_ID --output` / `-o` | 書き出し先。省略すると標準出力へ出ます。出力は `inku.ddl-export.v2` で、作品の DDL と保存した lock が選ぶ定義・note を含みます |
 | `export-card HASH --out` / `-o` | 保存先のPNGパス。末尾が `/` のパス、または既存のディレクトリを指定すると、その中に `inku-card-<作品の短いhash>.png` の名前で書きます。それ以外のパスは、そのままPNGファイルとして書きます。必須です。紙は幅1080で、高さは絵の形と詞書で決まります |
 | `export-card --no-seal` | 紙に小さく入る `inku` の印を入れません。省略時は入ります |
+| `export-card --include-title` / `--include-date` / `--include-model` | 題（詞書の上）、日付、モデル名（紙の下の欄）を入れます。どれも省略時は入りません |
+| `export-card` と `history png` の透かしの旗 | `--no-watermark`（電子透かしのメタデータを付けない）、`--watermark-visible`（画の隅に控えめな署名も描く）、`--watermark-author NAME`（署名に入れる作者名）、`--watermark-include-work-id`・`--watermark-include-created-at`・`--watermark-include-export-kind`（作品ID・保存日時・書き出しの種類を透かしに入れる。どれも省略時は入りません） |
 | `workpack export WORK_ID [WORK_ID ...] -o PATH` | ID または一意な ID の頭で選んだ作品を、指定したファイルまたはディレクトリへ作品パックとして書き出す |
 | `workpack plan FILE` | パックの取り込み件数や題を表示する。作品は保存しない |
 | `workpack import FILE` | パックの作品を取り込む。確認画面は出さない |
@@ -450,7 +455,7 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
 今後の実providerテスト・比較はPrimaryをChatGPT でサインイン / GPT-6-Luna、SecondaryをGemini API（Cloud）/ Gemma 4 31B ITとし、NVIDIA NIMを対象・対照・fallback・Vision評価へ含めません。[AI向けテスト手順](cli-reference-for-ai.md)に従い、接続失敗時は止めます。
 
 ```sh
-uv run inku-cli inspect "青い線を引く" --models "chatgpt:gpt-6-luna,gemini:gemma-4-31b-it" -o ./inspection --png
+uv run inku-cli inspect "青い線を引く" --models "chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it" -o ./inspection --png
 ```
 
 ### 4. 視覚的評価とフィードバック (review)

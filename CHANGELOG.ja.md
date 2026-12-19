@@ -1118,6 +1118,7 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+- inku-cli の手引きを今のコマンドに合わせて直しました（コマンドは変わりません）。版の表記を v2.15.628 に（v2.15.410 のままでした）、`rasterize`・`measure-raster` の `--in`・`--out` の記述、`--placement`・`--kotei` の行と `paint --image` が断る旗の一覧への追記、`export-card`・`history png` の `--include-*` と透かしの旗、例のモデルを `chatgpt:gpt-6.2-sol` に、日本語の頁に `analyze --canvas-aspect` を足しました。`cli/README.md` は、実在しない `export-card --layout` を消し、`paint --image` は `--instruction-lang` の言語で DDL を書くこと、九つの制限値のうち通常の pipeline で効くのは四つだけであることを書き直し、help 節を作り直しました。`--kotei` の help に、Web の新規の利用者の既定も off と書きました。SPEC §23 と手引きに、DDL 入力と `refine` の子は variation に結び付かない形で保存すること（意図した形）を書きました。
 
 ## v2.15.628 (2026-12-19 / Build 1720)
 

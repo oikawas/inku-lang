@@ -75,20 +75,22 @@ inku-cli paint "白い背景に黒い線を一本引く。" --input-mode ddl --s
 
 `paint --image PATH` draws from an image the way the web image tab does. The
 Vision model (`--vision-model`, or the one saved with `models --vision-model`)
-writes the DDL in Japanese, and the paper follows the image unless
-`--canvas-aspect` names one. The server keeps the image in memory for the run
+writes the DDL in the language of `--instruction-lang` (default `auto`, which
+uses `--ui-lang`, or Japanese when that is not given), and the paper follows
+the image unless `--canvas-aspect` names one. The server keeps the image in memory for the run
 and never saves it. `--provenance TEXT` (or `--provenance-file PATH`) gives the
 image's source note: it is kept with the work apart from the description and
 is never sent to the models. Add `--save-history` to add the work to the
 server's history database; without it nothing is saved.
 
 ```sh
-inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.1-sol --save-history -o ./out --png
+inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
 ```
 
 An image run takes no description, `--input-mode`, sketch (`--sketch`,
-`--sketch-grain`, `--sketch-text`), `--route`, `--composition`, `--wild`,
-`--stage1-provider` or `--stage1-model`, and refuses them.
+`--sketch-grain`, `--sketch-text`), `--route`, `--composition`,
+`--placement`, `--kotei`, `--wild`, `--stage1-provider` or `--stage1-model`,
+and refuses them.
 
 ## List history, with or without the drawings
 
@@ -202,12 +204,18 @@ the PNG:
 
 ```sh
 inku-cli export-card F3DE --out cli/out/cards/
-inku-cli export-card F3DE --out one-sheet.png --layout portrait --no-seal
+inku-cli export-card F3DE --out one-sheet.png --no-seal --include-title --include-date
 ```
 
-`--layout square` (the default) writes 1080×1080; `--layout portrait` writes
-1080×1350. `--no-seal` leaves the `inku` mark off — the sheet is otherwise
+The sheet is 1080 wide and as tall as the picture's own shape and the headnote
+make it. `--no-seal` leaves the `inku` mark off — the sheet is otherwise
 unchanged, so the picture and the headnote sit where they always do.
+`--include-title`, `--include-date` and `--include-model` add the work's title
+(above the headnote), its date and the model name (in the footer); each is left
+out by default. The watermark flags (`--no-watermark`, `--watermark-visible`,
+`--watermark-author`, `--watermark-include-work-id`,
+`--watermark-include-created-at`, `--watermark-include-export-kind`) work as they
+do for `history png`.
 
 The typesetting happens on the server, with a font that ships beside it, so the
 same work becomes the same sheet from the CLI, the web export, and any other
@@ -218,13 +226,13 @@ Hash suffixes resolve the same way as `history-export`.
 
 ## Adjust the render limits
 
-Nine numbers decide how many marks a work may carry. They are not performance
+Nine numbers can be saved, and four of them decide how many marks a work may carry. They are not performance
 tuning — they decide how many lines get drawn, so they change the picture. They
 are stored on the server, so `config` reads and writes them:
 
 ```sh
 inku-cli config show
-inku-cli config update --limit-literal-count-threshold 480
+inku-cli config update --limit-schema-count-max 1500
 inku-cli config update --limit-max-expanded-primitives 900 --limit-max-expanded-per-instruction 480
 inku-cli config update --limits-reset
 ```
@@ -242,15 +250,17 @@ The table lists each limit flag and what it changes:
 | `--limit-max-expanded-primitives` | marks per work; past it the largest groups are drawn represented |
 | `--limit-max-expanded-per-instruction` | marks one instruction may expand to |
 | `--limit-max-instructions` | instructions per work; the list is cut past it |
-| `--limit-literal-count-threshold` | legacy; caps the top of the represented band and does not decide literal versus band |
-| `--limit-represented-count-min` / `-max` | legacy; the two ends of the represented band, kept for saved works |
-| `--limit-ddl-count-max` | legacy; shown to Stage 2 as the typical range, not enforced |
+| `--limit-literal-count-threshold` | legacy; kept for saved works, does not replace counts with bands in the current pipeline |
+| `--limit-represented-count-min` / `-max` | legacy; the two ends of the represented band, kept for saved works; `-max` is normalized against the literal threshold |
+| `--limit-ddl-count-max` | legacy; not a count-rewriting rule in the current pipeline |
 | `--limit-ddl-count-max-grid` | legacy; kept for saved works, does not rewrite counts |
-| `--limit-schema-count-max` | the ceiling on the count Stage 2 declares for one arrangement |
+| `--limit-schema-count-max` | the ceiling on the count one arrangement may declare; a larger declared count is clamped down to it (default 2000) |
 
-The effective values are written into the Stage 2 prompt and into the count field
-description the model receives, so the model is told the rule the pipeline will
-actually apply, and `stage2_prompt_digest` moves with them. They are also recorded on every work in `history.render_limits`,
+In the normal pipeline only the four current ceilings (the first, second, third
+and last rows) are applied, to the compiler's resource policy; the other five
+are not injected into the prompts and do not rewrite counts (see
+[Server Configuration §5.1](../manual/en/server-configuration.md#51-limits)).
+The values are recorded on every work in `history.render_limits`,
 so a drawing made under one configuration can still be told apart from the same
 description drawn under another. A work saved before this column existed carries
 no value at all, which is not the same as carrying the defaults.
@@ -552,7 +562,8 @@ options:
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
-                        (the server default) draws as before
+                        (the Server's default; the Web UI's default for a new
+                        user is also off) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing
                         further
@@ -693,7 +704,8 @@ options:
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
-                        (the server default) draws as before
+                        (the Server's default; the Web UI's default for a new
+                        user is also off) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing
                         further

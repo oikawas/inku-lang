@@ -12,7 +12,7 @@
 
 inku-cli controls the same public HTTP API as the Web UI. It uses the stored session, while the server enforces the permissions that follow from the `users`, `leaders`, and `admins` groups.
 
-It covers inku v2.15.410 (Web Build 1486).
+It covers inku v2.15.628 (Web Build 1720).
 
 ## Basics
 
@@ -43,7 +43,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | workpack | Export (`export`), preview (`plan`) and import (`import`) a work pack |
 | unread-words | Show the user's ledger; administrators may use --all |
 | contact-sheet / analyze / ddl-compare | Compare and analyze local artifacts (`analyze --replay` and `analyze --census --history` call the server's API) |
-| rasterize | Burn a folder of SVGs to PNG, one child process per file; `--workers` sets how many run at once |
+| rasterize | Burn a folder of SVGs (`--in DIR`) to PNGs in another folder (`--out DIR`). `--width PX` sets the width (omitted, each SVG's declared width); one child process per file; `--workers` sets how many run at once |
 | measure-raster | Count the raster measurements of a folder of PNGs (pixel count, ground color, the share of faint and strong marks, mean distance from the ground, saturated marks). **It counts the image it was handed, at the width it was handed, and declares no width or scale flag.** To read a record at another width, burn at that width with `rasterize --width` and count the result. It never contacts a server |
 | vision-review | Run the configured vision model as a read-only mirror |
 | plugin | List and validate declarative DDL plugins, and draw a plugin file's words without installing it (preview) |
@@ -89,7 +89,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 | `--prefix P` | Output filename prefix |
 | `--png` | Also write PNG when `--out-dir` is set |
 | `--svg-profile {display,editable,compat,live}` | SVG profile for saved files |
-| `--input-mode {paint,ddl}` | `paint` sends the description to the stages that write the instructions; `ddl` starts from visible DDL and proceeds to compilation, any required completion, and performance. See SPEC §12 for each stage's meaning |
+| `--input-mode {paint,ddl}` | `paint` sends the description to the stages that write the instructions; `ddl` starts from visible DDL and proceeds to compilation, any required completion, and performance. See SPEC §12 for each stage's meaning. A work saved with `ddl` and `--save-history`, and a child saved by `refine`, is saved without a link to a variation (the web "draw from DDL" links its work to one; SPEC §23) |
 | `--ddl-text DDL` | **`render-score` only.** Sends the instructions as provenance / hash metadata; it does not automatically repair counts or relations from DDL |
 | `--ddl-file PATH` | **`render-score` only.** Reads the instructions from a file; `-` means stdin. Cannot be combined with `--ddl-text` |
 | `--save-history` | Add the drawing to the server's history database as a work. Without it no work is saved, though the drawing still counts toward the generation count. This holds for `--image` too |
@@ -107,10 +107,10 @@ For limits they record the values used in `render_limits` and their origin in `r
 | `--provenance-file PATH` | Read the source note from a UTF-8 file; `-` means stdin |
 | `--vision-model MODEL` | The Vision model that writes the DDL. Defaults to the one saved with `models --vision-model` |
 
-With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--wild`, `--stage1-provider` / `--stage1-model` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png` and `--save-history` work as for a description.
+With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-provider` / `--stage1-model` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png` and `--save-history` work as for a description.
 
 ```sh
-uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, Kyoto, October 2026" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
+uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, Kyoto, October 2026" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
 ```
 
 ### Sketch from life
@@ -122,6 +122,8 @@ uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, K
 | `--sketch-text TEXT` | Use this sketch text instead of asking for a sketch from life, replaying a saved or hand-edited sketch |
 | `--route {stages,read_and_draw}` | How the description is drawn: `stages` (the current stages, the server default) or `read_and_draw` (the Web UI default for a new user; read from the speaker's eye, written as DDL and corrected once beside its drawing). With read and draw, `--sketch` passes through the reading and `--sketch-text` is an edited reading |
 | `--composition {off,on}` | With `--route read_and_draw` only: `on` first decides a composition and laws from the description (and its reading), then writes, measures, and corrects the DDL toward them, and chooses its colors before the commit; `off` (the server default; the Web UI default for a new user is `on`) draws read and draw as before. Writing `on` without `--route read_and_draw` is ignored by the server, so the CLI warns and sends |
+| `--placement {numbers,words}` | With `--route read_and_draw`: write positions as words with coordinates (`words`; the default when omitted) or as numbers alone (`numbers`). `words` is refused by the Server on `--route stages`, so the CLI refuses it before sending. With DDL input it has no effect (the CLI warns and sends) |
+| `--kotei {off,on}` | With `--route read_and_draw` only: `on` gives the writer three words for how a thing is made (削り跡 scraped, 塗り残し reserved, 重ね描き restated) and says when to use them; `off` (the Server default; the Web UI default for a new user is also `off`) does not. Writing `on` without `--route read_and_draw` is ignored by the Server, so the CLI warns and sends |
 
 Variation is retired. The old amplitude and seed flags are rejected. Saved variation metadata stays in the database and is never sent in a new drawing request.
 
@@ -150,7 +152,7 @@ In the output of `paint` and `batch` (the JSON on standard output), `requested_c
 
 | Flag | Contents |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6-luna`), used for both stages. `--stage1-provider` is only shown in the run summary and is not sent |
+| `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. `--stage1-provider` is only shown in the run summary and is not sent |
 | `--instruction-lang {auto,ja,en}` | The language of the instructions (DDL) written from the description; `auto` follows the description's language |
 | `--ui-lang LANG` | The value recorded as the UI language |
 
@@ -159,7 +161,7 @@ batch additionally takes `--continue-on-error`, `--summary-json PATH`, and `--co
 For example, set the performance mode and request ceiling for DDL input:
 
 ```sh
-uv run inku-cli paint --input-mode ddl --file work.ddl --stage1-model chatgpt:gpt-6-luna --wild --limits max_expanded_primitives=200
+uv run inku-cli paint --input-mode ddl --file work.ddl --stage1-model chatgpt:gpt-6.2-sol --wild --limits max_expanded_primitives=200
 ```
 
 ### batch flags
@@ -258,6 +260,8 @@ somebody else's.
 | `ddl-export WORK_ID --output` / `-o` | Output file; without `-o` the JSON goes to standard output. The `inku.ddl-export.v2` JSON contains the work's DDL and definitions and notes selected by saved locks |
 | `export-card HASH --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>.png`. Any other path is written as the PNG file itself. Required. The sheet is 1080 wide and as tall as the drawing's shape and the headnote need |
 | `export-card --no-seal` | Leave off the small `inku` mark printed on the sheet. By default it is printed |
+| `export-card --include-title` / `--include-date` / `--include-model` | Add the work's title (above the headnote), its date, or the model name (in the footer). Each is left out by default |
+| Watermark flags of `export-card` and `history png` | `--no-watermark` (omit the electronic watermark metadata), `--watermark-visible` (also draw a subtle signature in a corner of the picture), `--watermark-author NAME` (an author name for the watermark), `--watermark-include-work-id`, `--watermark-include-created-at`, `--watermark-include-export-kind` (put the work ID, the saved time, or the export kind in the watermark; each is left out by default) |
 | `workpack export WORK_ID [WORK_ID ...] -o PATH` | Export works selected by ID or unique ID prefix to a file or directory |
 | `workpack plan FILE` | Preview import counts and titles without saving works |
 | `workpack import FILE` | Import works from a pack without an interactive confirmation |
@@ -451,7 +455,7 @@ Runs several models on the same description one after another and compares how e
 Future real-provider tests and comparisons use Sign in with ChatGPT / GPT-6-Luna as Primary and Gemini API (Cloud) / Gemma 4 31B IT as Secondary. Exclude NVIDIA NIM from targets, controls, fallbacks, and Vision evaluation. Follow the [AI testing procedure](cli-reference-for-ai.md) and stop on connection failure.
 
 ```sh
-uv run inku-cli inspect "draw a blue line" --models "chatgpt:gpt-6-luna,gemini:gemma-4-31b-it" -o ./inspection --png
+uv run inku-cli inspect "draw a blue line" --models "chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it" -o ./inspection --png
 ```
 
 ### 4. Visual evaluation and feedback (review)

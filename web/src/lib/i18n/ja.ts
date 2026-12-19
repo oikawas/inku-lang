@@ -316,8 +316,18 @@ export const ja: LangPack = {
 			default: return `プラグイン ${name} はこの環境に登録されていないため、この文は描かれていません。`;
 		}
 	},
+	pipelineRenderNotice: (kind) => {
+		switch (kind) {
+			case 'newer_score_version': return 'このアプリより新しい版の作品です。一部を省いて描きました。アプリを更新してください。';
+			case 'unsupported_score_version': return 'このアプリが知らない版の作品です。読めた部分だけで描きました。';
+			default: return '';
+		}
+	},
 	pipelineRenderWarning: (kind, name) => {
 		switch (kind) {
+			case 'newer_score_version': return `この作品は、このアプリが読める最新より新しい版（Score ${name}）で保存されています。読めない部分は省いて描いたため、元の絵と違って見えることがあります。アプリを更新すると正しく描けます。`;
+			case 'unsupported_score_version': return `この作品の Score の版（${name}）は、このアプリが知らない版です。読めた部分だけで描いたため、元の絵と違って見えることがあります。`;
+			case 'score_version_mismatch': return `この作品は、記された Score の版（${name}）より新しい欄を使っています。そのまま描きました。`;
 			case 'invalid_color': return `色表の「${name ?? '?'}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。`;
 			case 'process_scrape_residue_small': return '削り跡をつけた物が、ほとんど残らずに消えて見えます。描画は続けました。';
 			case 'process_reserve_unused': return '塗り残しの形に重なる痕がないため、何も欠けていません。描画は続けました。';

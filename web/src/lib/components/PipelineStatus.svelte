@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import type { PipelinePhase } from '$lib/features/pipeline/api';
-	import { formatPipelineDiagnostic, type PipelineDiagnostic } from '$lib/features/pipeline/diagnostics';
+	import { formatPipelineDiagnostic, renderNotices, type PipelineDiagnostic } from '$lib/features/pipeline/diagnostics';
 	import { pipelineAttentionText, type PipelineProviderFailure } from '$lib/features/pipeline/attention';
 	import type { HoleCompletionIssue } from '$lib/features/pipeline/hole-completion';
 	import type { PluginNameEntry } from '$lib/plugin-names';
@@ -86,6 +86,10 @@
 		</ul>
 	</section>
 {/if}
+
+{#each renderNotices(diagnostics) as notice}
+	<p class="pipeline-attention" role="status">{t().pipelineRenderNotice(notice.kind, notice.name)}</p>
+{/each}
 
 {#if diagnostics.length > 0}
 	<details class="pipeline-notice">

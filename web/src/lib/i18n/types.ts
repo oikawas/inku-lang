@@ -170,6 +170,7 @@ export interface LangPack {
 	pipelinePluginDiagnostic: (reason: string, name: string, suggestion: string | null) => string;
 	/** What the render core drew around without stopping, such as an unusable color value. */
 	pipelineRenderWarning: (kind: string, name: string | null) => string;
+	pipelineRenderNotice: (kind: string, name: string | null) => string;
 	code: string;
 	label: string;
 

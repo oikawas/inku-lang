@@ -44,6 +44,17 @@ function kind(value: unknown): string | null {
 	return typeof item?.kind === 'string' ? item.kind : null;
 }
 
+export const RENDER_NOTICE_KINDS = ['newer_score_version', 'unsupported_score_version'] as const;
+
+export function renderNotices(diagnostics: PipelineDiagnostic[]): { kind: string; name: string | null }[] {
+	return diagnostics.flatMap((diagnostic) => {
+		const value = object(diagnostic.value);
+		const warningKind = kind(value);
+		if (diagnostic.channel !== 'warning' || !warningKind || !(RENDER_NOTICE_KINDS as readonly string[]).includes(warningKind)) return [];
+		return [{ kind: warningKind, name: typeof value?.name === 'string' ? value.name : null }];
+	});
+}
+
 function typeTag(value: unknown): string | null {
 	const item = object(value);
 	return typeof item?.type === 'string' ? item.type : null;

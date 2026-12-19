@@ -8969,6 +8969,10 @@ private fun PipelineStatusPanel(state: InkuUiState, viewModel: InkuViewModel) {
             RenderWarning.listFrom(state.selectedHistory?.renderMetadataJson?.let(::JSONObject))
         }.getOrDefault(emptyList())
     }.takeIf { view == null || savedCurrentRevision }.orEmpty()
+    renderWarnings.filter { it.kind in app.inku.mobile.pipeline.renderNoticeKinds }
+        .mapNotNull { S.pipelineRenderNotice(it.kind) }.distinct().forEach { notice ->
+        Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
     var diagnosticsHeadingShown = false
     if (diagnostics != null) {
         val issueKeys = listOf("upstream_diagnostics", "downstream_diagnostics", "resource_omissions", "relation_omissions")

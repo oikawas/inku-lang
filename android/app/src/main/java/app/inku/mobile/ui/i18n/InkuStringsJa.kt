@@ -324,6 +324,9 @@ object InkuStringsJa : InkuStrings {
         else -> "プラグイン $name はこの環境に登録されていないため、この文は描かれていません。"
     }
     override fun pipelineRenderWarning(kind: String, name: String?) = when (kind) {
+        "newer_score_version" -> "この作品は、このアプリが読める最新より新しい版（Score ${name ?: "?"}）で保存されています。読めない部分は省いて描いたため、元の絵と違って見えることがあります。アプリを更新すると正しく描けます。"
+        "unsupported_score_version" -> "この作品の Score の版（${name ?: "?"}）は、このアプリが知らない版です。読めた部分だけで描いたため、元の絵と違って見えることがあります。"
+        "score_version_mismatch" -> "この作品は、記された Score の版（${name ?: "?"}）より新しい欄を使っています。そのまま描きました。"
         "invalid_color" -> "色表の「${name ?: "?"}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。"
         "process_scrape_residue_small" -> "削り跡をつけた物が、ほとんど残らずに消えて見えます。描画は続けました。"
         "process_reserve_unused" -> "塗り残しの形に重なる痕がないため、何も欠けていません。描画は続けました。"
@@ -333,6 +336,11 @@ object InkuStringsJa : InkuStrings {
         "process_scrape_kept" -> "書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。"
         "process_reserve_kept" -> "書き出しが重すぎるため、塗り残しの穴を開けずに物を描きました。"
         else -> "描画の警告があります（$kind）。描画は続けました。"
+    }
+    override fun pipelineRenderNotice(kind: String) = when (kind) {
+        "newer_score_version" -> "このアプリより新しい版の作品です。一部を省いて描きました。アプリを更新してください。"
+        "unsupported_score_version" -> "このアプリが知らない版の作品です。読めた部分だけで描きました。"
+        else -> null
     }
     override val descriptionOnlyLabels = "記述が通し番号と［　］の注記だけで、描くところが残っていません。描きたいことを書いてください。"
     override fun inputTooLong(kind: String, length: Int, limit: Int) =

@@ -47,6 +47,10 @@ class PipelineStatusPlacementTest {
         assertFalse(pipelineStatusPresentation(completed, InkuStringsJa).canResume)
         assertFalse(composeScreenLayout(completed).showPipelineStatus)
         assertFalse(composeScreenLayout(showingWork.copy(pipelineView = null)).showPipelineStatus)
+        val noticeWork = work.copy(renderMetadataJson = """{"render_warnings":[{"kind":"newer_score_version","name":"0.27.0"}]}""")
+        assertTrue(composeScreenLayout(showingWork.copy(selectedHistory = noticeWork, pipelineView = null)).showPipelineStatus)
+        val mismatchWork = work.copy(renderMetadataJson = """{"render_warnings":[{"kind":"score_version_mismatch","name":"0.1.0"}]}""")
+        assertTrue(composeScreenLayout(showingWork.copy(selectedHistory = mismatchWork, pipelineView = null)).showPipelineStatus)
         assertTrue(composeScreenLayout(completed.copy(canvasPresentationMode = true)).presentationOnly)
         assertTrue(pipelineStatusPresentation(completed.copy(selectedHistory = null, pipelineView = completed.pipelineView!!.copy(coreCanResume = true)), InkuStringsJa).canResume)
     }

@@ -1,9 +1,10 @@
 //! Source-preserving relation/reference candidate evidence over accepted attachment evidence.
 
+use crate::shared_run::ClauseAtomRuns;
 use crate::{
     AttachmentEvidenceResult, AttachmentMarkerKind, CanonicalRelationIdentity, ClauseAtom,
-    ClauseSegment, ClauseStreamError, NeutralDiagnosticKind, NormalizedDdlDocument, SourceSpan,
-    attachment::marker_from_id, collect_attachment_evidence,
+    ClauseSegment, ClauseStreamError, NeutralDiagnosticKind, NormalizedDdlDocument, SharedRun,
+    SourceSpan, attachment::marker_from_id, collect_attachment_evidence,
     saijiki::canonical_relation_identity_is_valid,
 };
 
@@ -53,9 +54,9 @@ pub struct RelationReferenceCandidateEnvelope {
     pub occurrence_atom_index: usize,
     pub left_context_span: Option<SourceSpan>,
     pub right_context_span: Option<SourceSpan>,
-    pub left_context_atom_indices: Vec<usize>,
-    pub right_context_atom_indices: Vec<usize>,
-    pub candidate_atom_indices: Vec<usize>,
+    pub left_context_atom_indices: SharedRun<usize>,
+    pub right_context_atom_indices: SharedRun<usize>,
+    pub candidate_atom_indices: SharedRun<usize>,
     pub availability: RelationReferenceEvidenceAvailability,
 }
 
@@ -116,6 +117,10 @@ fn build_evidence(
 ) -> RelationReferenceEvidenceResult {
     let stream = &attachment_evidence.noun_phrase.clause_stream;
     let mut pending = Vec::new();
+    // The per-clause lists the envelopes of one clause share, built when a clause first needs them.
+    let mut contexts: Vec<Option<ClauseContext<'_>>> = std::iter::repeat_with(|| None)
+        .take(stream.clauses.len())
+        .collect();
 
     for (clause_index, clause) in stream.clauses.iter().enumerate() {
         for (atom_index, atom) in clause.atoms.iter().enumerate() {
@@ -148,10 +153,10 @@ fn build_evidence(
 
     for (attachment_evidence_index, marker) in attachment_evidence.evidence.iter().enumerate() {
         let occurrence_atom_index = stream.clauses.get(marker.clause_index).and_then(|clause| {
-            clause
-                .atoms
-                .iter()
-                .position(|atom| atom.span() == marker.span)
+            contexts[marker.clause_index]
+                .get_or_insert_with(|| ClauseContext::new(clause))
+                .runs
+                .position_of_span(marker.span)
         });
         pending.push(PendingOccurrence {
             occurrence: RelationReferenceOccurrence {
@@ -177,17 +182,22 @@ fn build_evidence(
 
     let mut evidence = Vec::new();
     let mut diagnostics = Vec::new();
-    for item in &pending {
-        let duplicate = pending
-            .iter()
-            .filter(|candidate| candidate.occurrence.span == item.occurrence.span)
-            .count()
-            > 1;
-        match build_envelope(source, &attachment_evidence, item, duplicate) {
+    // `pending` is sorted by span, so occurrences of one span are adjacent: an occurrence is a
+    // duplicate when a neighbour shares its span (a scan of every other occurrence per item
+    // made this stage quadratic in the occurrences of one sentence).
+    for (position, item) in pending.iter().enumerate() {
+        let same_span_as =
+            |other: &PendingOccurrence| other.occurrence.span == item.occurrence.span;
+        let duplicate = position
+            .checked_sub(1)
+            .is_some_and(|before| same_span_as(&pending[before]))
+            || pending.get(position + 1).is_some_and(same_span_as);
+        match build_envelope(source, &attachment_evidence, item, duplicate, &mut contexts) {
             Ok(envelope) => evidence.push(envelope),
             Err(diagnostic) => diagnostics.push(*diagnostic),
         }
     }
+    drop(contexts);
 
     RelationReferenceEvidenceResult {
         attachment_evidence,
@@ -196,11 +206,35 @@ fn build_evidence(
     }
 }
 
-fn build_envelope(
+/// What every envelope of one clause shares: the atoms before and after a span, and the clause's
+/// reference candidates.
+struct ClauseContext<'a> {
+    runs: ClauseAtomRuns<'a>,
+    candidates: SharedRun<usize>,
+}
+
+impl<'a> ClauseContext<'a> {
+    fn new(clause: &'a ClauseSegment) -> Self {
+        Self {
+            runs: ClauseAtomRuns::new(clause),
+            candidates: clause
+                .atoms
+                .iter()
+                .enumerate()
+                .filter(|(_, atom)| is_reference_candidate(atom))
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>()
+                .into(),
+        }
+    }
+}
+
+fn build_envelope<'a>(
     source: &str,
-    attachment_evidence: &AttachmentEvidenceResult,
+    attachment_evidence: &'a AttachmentEvidenceResult,
     pending: &PendingOccurrence,
     duplicate: bool,
+    contexts: &mut [Option<ClauseContext<'a>>],
 ) -> Result<RelationReferenceCandidateEnvelope, Box<RelationReferenceEvidenceDiagnostic>> {
     if duplicate {
         return Err(diagnostic(
@@ -287,20 +321,9 @@ fn build_envelope(
         start_byte: span.end_byte,
         end_byte: clause.span.end_byte,
     });
-    let left_context_atom_indices = clause
-        .atoms
-        .iter()
-        .enumerate()
-        .filter(|(_, atom)| atom.span().end_byte <= span.start_byte)
-        .map(|(index, _)| index)
-        .collect::<Vec<_>>();
-    let right_context_atom_indices = clause
-        .atoms
-        .iter()
-        .enumerate()
-        .filter(|(_, atom)| span.end_byte <= atom.span().start_byte)
-        .map(|(index, _)| index)
-        .collect::<Vec<_>>();
+    let context = contexts[clause_index].get_or_insert_with(|| ClauseContext::new(clause));
+    let left_context_atom_indices = context.runs.indices_before(span);
+    let right_context_atom_indices = context.runs.indices_after(span);
 
     if let Some(attachment_evidence_index) = pending.attachment_evidence_index {
         let Some(marker) = attachment_evidence.evidence.get(attachment_evidence_index) else {
@@ -309,14 +332,20 @@ fn build_envelope(
                 RelationReferenceEvidenceDiagnosticKind::OrphanOccurrence,
             ));
         };
-        let left_atom_spans = project_atom_spans(clause, &left_context_atom_indices);
-        let right_atom_spans = project_atom_spans(clause, &right_context_atom_indices);
         if marker.clause_index != clause_index
             || marker.clause_span != clause.span
             || marker.left_context_span != left_context_span
             || marker.right_context_span != right_context_span
-            || marker.left_atom_spans != left_atom_spans
-            || marker.right_atom_spans != right_atom_spans
+            || !marker
+                .left_atom_spans
+                .iter()
+                .copied()
+                .eq(project_atom_spans(clause, &left_context_atom_indices))
+            || !marker
+                .right_atom_spans
+                .iter()
+                .copied()
+                .eq(project_atom_spans(clause, &right_context_atom_indices))
         {
             return Err(diagnostic(
                 pending,
@@ -337,19 +366,14 @@ fn build_envelope(
         ));
     }
 
-    let candidate_atom_indices = clause
-        .atoms
-        .iter()
-        .enumerate()
-        .filter(|(_, atom)| is_reference_candidate(atom))
-        .map(|(index, _)| index)
-        .collect::<Vec<_>>();
+    let candidate_atom_indices = context.candidates.clone();
     if !valid_candidate_membership(
         clause,
         occurrence_atom_index,
         &left_context_atom_indices,
         &right_context_atom_indices,
         &candidate_atom_indices,
+        &context.candidates,
     ) {
         return Err(diagnostic(
             pending,
@@ -422,6 +446,7 @@ fn valid_candidate_membership(
     left_context_atom_indices: &[usize],
     right_context_atom_indices: &[usize],
     candidate_atom_indices: &[usize],
+    expected_candidates: &[usize],
 ) -> bool {
     let context_count = left_context_atom_indices.len() + right_context_atom_indices.len();
     if context_count + 1 != clause.atoms.len()
@@ -436,24 +461,32 @@ fn valid_candidate_membership(
         return false;
     }
 
-    let expected_candidates = clause
-        .atoms
-        .iter()
-        .enumerate()
-        .filter(|(_, atom)| is_reference_candidate(atom))
-        .map(|(index, _)| index)
-        .collect::<Vec<_>>();
+    // All three lists are strictly increasing (checked above), so one pass over each finds
+    // whether every candidate lies in one of the two context lists.
+    let (mut left, mut right) = (0, 0);
     candidate_atom_indices == expected_candidates
-        && candidate_atom_indices.iter().all(|index| {
-            left_context_atom_indices.contains(index) || right_context_atom_indices.contains(index)
+        && candidate_atom_indices.iter().all(|&index| {
+            while left < left_context_atom_indices.len() && left_context_atom_indices[left] < index
+            {
+                left += 1;
+            }
+            while right < right_context_atom_indices.len()
+                && right_context_atom_indices[right] < index
+            {
+                right += 1;
+            }
+            left_context_atom_indices.get(left) == Some(&index)
+                || right_context_atom_indices.get(right) == Some(&index)
         })
 }
 
-fn project_atom_spans(clause: &ClauseSegment, indices: &[usize]) -> Vec<SourceSpan> {
+fn project_atom_spans<'a>(
+    clause: &'a ClauseSegment,
+    indices: &'a [usize],
+) -> impl Iterator<Item = SourceSpan> + 'a {
     indices
         .iter()
         .filter_map(|&index| clause.atoms.get(index).map(ClauseAtom::span))
-        .collect()
 }
 
 const fn availability(candidate_count: usize) -> RelationReferenceEvidenceAvailability {
@@ -546,7 +579,7 @@ mod tests {
         );
 
         let mut candidate_membership = attachment(source);
-        candidate_membership.evidence[0].left_atom_spans.clear();
+        candidate_membership.evidence[0].left_atom_spans = Vec::new().into();
         let result = build_evidence(source, candidate_membership);
         assert!(result.evidence.is_empty());
         assert_eq!(

@@ -256,9 +256,9 @@ fn project_nodes(result: &RelationReferenceEvidenceResult) -> Vec<ExpectedNode> 
             kind: occurrence_name(&node.occurrence.kind),
             clause_index: node.clause_index,
             occurrence_atom_index: node.occurrence_atom_index,
-            left_context_atom_indices: node.left_context_atom_indices.clone(),
-            right_context_atom_indices: node.right_context_atom_indices.clone(),
-            candidate_atom_indices: node.candidate_atom_indices.clone(),
+            left_context_atom_indices: node.left_context_atom_indices.to_vec(),
+            right_context_atom_indices: node.right_context_atom_indices.to_vec(),
+            candidate_atom_indices: node.candidate_atom_indices.to_vec(),
             availability: availability_name(node.availability).to_owned(),
         })
         .collect()

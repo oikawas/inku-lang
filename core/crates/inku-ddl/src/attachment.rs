@@ -2,9 +2,10 @@
 
 use std::collections::BTreeMap;
 
+use crate::shared_run::ClauseAtomRuns;
 use crate::{
     ClauseAtom, ClauseStreamError, EnglishNounPhraseEvidenceResult, MarkerCapability, MarkerId,
-    NormalizedDdlDocument, ResolvedInstructionLanguage, SourceSpan,
+    NormalizedDdlDocument, ResolvedInstructionLanguage, SharedRun, SourceSpan,
     collect_english_noun_phrase_evidence,
 };
 
@@ -24,8 +25,8 @@ pub struct CoordinationMarkerEvidence {
     pub source: SourceSpan,
     pub clause_index: usize,
     pub clause_span: SourceSpan,
-    pub left_atom_spans: Vec<SourceSpan>,
-    pub right_atom_spans: Vec<SourceSpan>,
+    pub left_atom_spans: SharedRun<SourceSpan>,
+    pub right_atom_spans: SharedRun<SourceSpan>,
 }
 
 impl CoordinationMarkerKind {
@@ -111,8 +112,8 @@ pub struct AttachmentMarkerEvidence {
     pub clause_span: SourceSpan,
     pub left_context_span: Option<SourceSpan>,
     pub right_context_span: Option<SourceSpan>,
-    pub left_atom_spans: Vec<SourceSpan>,
-    pub right_atom_spans: Vec<SourceSpan>,
+    pub left_atom_spans: SharedRun<SourceSpan>,
+    pub right_atom_spans: SharedRun<SourceSpan>,
     pub left_noun_phrase_evidence_indices: Vec<usize>,
     pub right_noun_phrase_evidence_indices: Vec<usize>,
     pub left_noun_phrase_diagnostic_indices: Vec<usize>,
@@ -176,6 +177,7 @@ pub fn collect_attachment_evidence(
         let clause_diagnostics = diagnostics_by_clause
             .get(&clause_index)
             .unwrap_or(&no_indices);
+        let mut runs = None;
         for atom in &clause.atoms {
             let ClauseAtom::GrammarMarker { marker_id, span } = atom else {
                 continue;
@@ -197,18 +199,9 @@ pub fn collect_attachment_evidence(
                 start_byte: span.end_byte,
                 end_byte: clause.span.end_byte,
             });
-            let left_atom_spans = clause
-                .atoms
-                .iter()
-                .filter(|candidate| candidate.span().end_byte <= span.start_byte)
-                .map(ClauseAtom::span)
-                .collect::<Vec<_>>();
-            let right_atom_spans = clause
-                .atoms
-                .iter()
-                .filter(|candidate| span.end_byte <= candidate.span().start_byte)
-                .map(ClauseAtom::span)
-                .collect::<Vec<_>>();
+            let runs = runs.get_or_insert_with(|| ClauseAtomRuns::new(clause));
+            let left_atom_spans = runs.spans_before(*span);
+            let right_atom_spans = runs.spans_after(*span);
 
             let evidence_index = evidence.len();
             if left_atom_spans.is_empty() {
@@ -275,6 +268,7 @@ pub(crate) fn collect_coordination_marker_evidence(
 ) -> Vec<CoordinationMarkerEvidence> {
     let mut evidence = Vec::new();
     for (clause_index, clause) in clause_stream.clauses.iter().enumerate() {
+        let mut runs = None;
         for atom in &clause.atoms {
             let ClauseAtom::GrammarMarker { marker_id, span } = atom else {
                 continue;
@@ -282,23 +276,14 @@ pub(crate) fn collect_coordination_marker_evidence(
             if !marker_id.has_capability(MarkerCapability::Coordination) {
                 continue;
             }
+            let runs = runs.get_or_insert_with(|| ClauseAtomRuns::new(clause));
             evidence.push(CoordinationMarkerEvidence {
                 kind: CoordinationMarkerKind::HeadConjunction,
                 source: *span,
                 clause_index,
                 clause_span: clause.span,
-                left_atom_spans: clause
-                    .atoms
-                    .iter()
-                    .filter(|candidate| candidate.span().end_byte <= span.start_byte)
-                    .map(ClauseAtom::span)
-                    .collect(),
-                right_atom_spans: clause
-                    .atoms
-                    .iter()
-                    .filter(|candidate| span.end_byte <= candidate.span().start_byte)
-                    .map(ClauseAtom::span)
-                    .collect(),
+                left_atom_spans: runs.spans_before(*span),
+                right_atom_spans: runs.spans_after(*span),
             });
         }
     }

@@ -8,6 +8,12 @@
 
 ## 未リリース
 
+- inku-cli の `render-score` は、`--canvas-aspect` を省くと Score 自身の紙を保つようになります（`--from-work` なら作品が描かれた紙）。これまでは省いても `square` を送り、横長・縦長の Score も正方形の紙に描き直していたので、そうした Score の出力が変わります。1 版の間は、旗を省いた時に標準エラーへ予告を出します。以前と同じにするには `--canvas-aspect square` を付けます。`analyze --replay` は変わりません。
+- inku-cli は `paint`・`batch` の送る前に旗の組み合わせを調べます。`--placement words` を `--route read_and_draw` なしで書くと、Server も断る組なので送る前に断ります。DDL 入力で route 系の旗（`--route`・`--composition`・`--kotei`・`--sketch*`・`--catalog-mode`・`--placement`）を書いた時と、`--route read_and_draw` でないのに `--composition on`・`--kotei on` を書いた時は、標準エラーに警告して今までどおり送ります。これらの旗を書かない要求は 1 バイトも変わりません。
+- inku-cli の `--sketch`・`--route`・`--composition` の help に、Server の既定（off・`stages`・off）と Web の新規利用者の既定（on・`read_and_draw`・on）が違うことを書きました。`--catalog-mode random` は推敲向きと書きました。
+- inku-cli は、メタデータだけが要る所で履歴を絵なしで読みます。`analyze --census --history`、`export-card`・`history-export` の hash の照合（`history-export` は選んだ作品だけ絵付きで読み直す）、`refine perform`（100 件の一覧でなく 1 件を id で読む）です。
+- inku-cli は `--save-history` の時だけ `paint`・`batch` に `Idempotency-Key` を付けます（`paint` は uuid、`batch` は `<batch_run_id>-<行>-<composition seed か 0>`。Server の時間切れの最後の再送も同じ鍵）。再送しても同じ記述の作品を二重に保存せず、保存済みの作品が返ります。
+
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。

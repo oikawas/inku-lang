@@ -2,7 +2,7 @@
 
 ## 言葉で位置を書く
 
-`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます。引用の言葉を直して描くと、その句の位置や向きを読み直します。
+`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement words` は `--route read_and_draw` が要り、`--route stages`（既定）では Server が断るので CLI も送る前に断ります。DDL 入力（`--input-mode ddl`）では `--placement` は効かず、警告して送ります。`--route read_and_draw` で `--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます（`stages` でも通ります）。引用の言葉を直して描くと、その句の位置や向きを読み直します。
 
 `inku-cli reposition WORK_ID --index 0 --index 2` は先頭と三番目の句の数字を伏せて置き直し、子の作品を保存します。句の番号は 0 から始まります。`--index` を省くと全ての対象を置き直します。`--model` で置き手を指定できます。送信失敗か全て不採用なら子を作りません。
 
@@ -117,11 +117,11 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 
 | 旗 | 内容 |
 |---|---|
-| `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。サーバー・Web UIとも既定はなし（off） |
+| `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。Server の既定はなし（off）。Web UI は設定の既定で、新規の利用者は on。同じ絵にするなら旗を書く |
 | `--sketch-grain {fine,coarse}` | 旧作品との互換用の旗。現行写生には使わない |
 | `--sketch-text TEXT` | 写生を頼まず、この写生文を使う（保存済みまたは手で直した写生の再演） |
-| `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。既定）か `read_and_draw`（Web の「言葉で描く」。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
-| `--composition {off,on}` | `--route read_and_draw` のときだけ。`on` は記述（と読み）から先に構図と法則を決め、それに向けて指示書を書き、測って合わせ、直し、確定の前に配色を選ぶ。`off`（既定）は構図と法則を通さずに書く |
+| `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。Server の既定）か `read_and_draw`（Web の「言葉で描く」。Web の新規の利用者の既定。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
+| `--composition {off,on}` | `--route read_and_draw` のときだけ。`on` は記述（と読み）から先に構図と法則を決め、それに向けて指示書を書き、測って合わせ、直し、確定の前に配色を選ぶ。`off`（Server の既定。Web の新規の利用者の既定は `on`）は構図と法則を通さずに書く。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
 
 変奏は廃止しました。旧強度・seedの旗は受け付けません。保存済みの変奏情報はDBに保持し、新しい描画要求へ渡しません。
 
@@ -132,9 +132,9 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 | `--wild` | 筆致の振幅の天井を外す。`paint`／`batch`のDDL入力でも有効 |
 | `--color-catalog ID` | サーバーの色カタログID |
 | `--catalog-id ID` | `--color-catalog` の旧名 |
-| `--catalog-mode {fixed,auto,random}` | `fixed` は `--color-catalog` を使う、`auto` はサーバーが記述を読んで選ぶ、`random` は `--color-catalog` 以外から引く |
+| `--catalog-mode {fixed,auto,random}` | `fixed` は `--color-catalog` を使う、`auto` はサーバーが記述を読んで選ぶ、`random` は `--color-catalog` 以外から引く（推敲向きで、通常の paint では使わない） |
 | `--from-work WORK_ID` | `render-score` 専用。**その作品が描かれた当時の色と制限値で描く**（カタログの今日の定義でも今日の設定でもなく、作品の行に記録された値を使う）。**改名・引退したカタログの作品も描ける。**`--color-catalog` / `--catalog-id` とは併用できない |
-| `--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}` | キャンバスの比率 |
+| `--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}` | キャンバスの比率。`render-score` で省くと Score の紙（`--from-work` なら作品が描かれた紙）。以前は省くと `square` を送っていた（予告：この版から送らない） |
 
 `paint`・`batch` の出力（標準出力のJSON）の `requested_color_catalog` は送った色カタログです。`resolved_color_catalog`・`color_catalog_name`・`color_map` と `color_trace` の `resolved_color_catalog`・`resolved_palette` は、サーバーが描いたと返した色カタログ（`render_color_catalog_id`）のものです。`--catalog-mode auto` は記述から選び、選べなければ `default` で描くので、`--color-catalog` と違うことがあります（`random` も違うカタログを引きます）。描いた色カタログを返さない古いサーバーでは送った色カタログを出し、そのとき `render_color_catalog_id` は `null` です。batchの集計の欄は送った色カタログのままです（各作品の欄は描いた色カタログです）。標準エラーには、送る前に `Requested color catalog:` を、paintでは描いた色カタログが送った物と違えば描いた後に `Drawn in color catalog:` を出します。`--catalog-mode auto` と `--color-catalog` を一緒に指定すると、`--color-catalog` を使わないことを標準エラーに出します（送りは止めません）。
 

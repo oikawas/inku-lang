@@ -2,7 +2,7 @@
 
 ## 言葉で位置を書く
 
-`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます。引用の言葉を直して描くと、その句の位置や向きを読み直します。
+`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement words` は `--route read_and_draw` が要り、`stages`（既定）では Server が断るので CLI も送る前に断ります。DDL 入力では効かず警告して送ります。`--route read_and_draw` で `--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます。引用の言葉を直して描くと、その句の位置や向きを読み直します。
 
 `inku-cli reposition WORK_ID --index 0 --index 2` は先頭と三番目の句の数字を伏せて置き直し、子の作品を保存します。句の番号は 0 から始まります。`--index` を省くと全ての対象を置き直します。`--model` で置き手を指定できます。送信失敗か全て不採用なら子を作りません。
 
@@ -113,11 +113,13 @@ uv run inku-cli lineage show PARENT_ID
 
 ### 0.7 沈黙する送り手に注意する
 
-**`paint` / `batch` は、書かなかった旗についてサーバーの既定で描きます。**そしてサーバーの既定はWeb UIの既定と同じとは限りません。自律運転の結果をWeb UIの結果と比べる場合は、次の三つを明示してください。
+**`paint` / `batch` は、書かなかった旗についてサーバーの既定で描きます。**そしてサーバーの既定はWeb UIの既定と同じとは限りません。自律運転の結果をWeb UIの結果と比べる場合は、次の五つを明示してください。
 
 | 旗 | サーバー既定 | Web UI既定 |
 |---|---|---|
-| `--sketch` | 切 | 切 |
+| `--sketch` | 切 | ユーザー設定（新規は入） |
+| `--route` | `stages` | ユーザー設定（新規は `read_and_draw`） |
+| `--composition` | 切 | ユーザー設定（新規は入） |
 | `--wild` | 切 | ユーザー設定（既定は切） |
 | `--catalog-mode` | `fixed` | ユーザー設定 |
 

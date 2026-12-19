@@ -521,8 +521,9 @@ options:
                         placement follows --render-seed
   --sketch              run the sketch before Stage 1: it supplements the
                         extent of place and the seasonal or time-of-day light
-                        beside the description; server default is off, and so
-                        is the web UI default
+                        beside the description; the Server default is off. The
+                        Web UI uses the user's saved settings, which are on
+                        for a new user, so pass --sketch to draw the same way
   --sketch-grain {fine,coarse}
                         the retired Stage 0.5 grain; kept for replaying saved
                         works and unused by the current sketch
@@ -530,21 +531,24 @@ options:
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
   --route {stages,read_and_draw}
-                        how a description is drawn: stages (the server
+                        how a description is drawn: stages (the Server's
                         default) or read_and_draw (read from the speaker's
                         eye, written as DDL and corrected once beside its
-                        drawing); with read_and_draw, --sketch reads the
-                        description first and --sketch-text is an edited
-                        reading
+                        drawing; the Web UI's default for a new user); with
+                        read_and_draw, --sketch reads the description first
+                        and --sketch-text is an edited reading
   --composition {off,on}
                         with --route read_and_draw only: on first decides a
                         composition and laws from the description (and its
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
-                        off (the server default) draws read and draw as before
+                        off (the Server's default) draws read and draw as
+                        before. The Web UI's default for a new user is on
   --placement {numbers,words}
-                        with --route read_and_draw: write positions as numbers
-                        (default) or words with coordinates
+                        with --route read_and_draw: write positions as words
+                        with coordinates (default) or numbers alone; words is
+                        refused with --route stages (and has no effect with
+                        --input-mode ddl), numbers is accepted on both
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
@@ -561,7 +565,8 @@ options:
   --catalog-mode {fixed,auto,random}
                         how the color catalog is chosen: fixed (use --color-
                         catalog), auto (the server reads the description and
-                        picks), random (draw one other than --color-catalog)
+                        picks), random (draw one other than --color-catalog;
+                        it belongs to refinement, not to an ordinary paint)
   --instruction-lang {auto,ja,en}
                         language of the instructions (normalized DDL); auto
                         follows the language of the description
@@ -657,8 +662,9 @@ options:
                         placement follows --render-seed
   --sketch              run the sketch before Stage 1: it supplements the
                         extent of place and the seasonal or time-of-day light
-                        beside the description; server default is off, and so
-                        is the web UI default
+                        beside the description; the Server default is off. The
+                        Web UI uses the user's saved settings, which are on
+                        for a new user, so pass --sketch to draw the same way
   --sketch-grain {fine,coarse}
                         the retired Stage 0.5 grain; kept for replaying saved
                         works and unused by the current sketch
@@ -666,21 +672,24 @@ options:
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
   --route {stages,read_and_draw}
-                        how a description is drawn: stages (the server
+                        how a description is drawn: stages (the Server's
                         default) or read_and_draw (read from the speaker's
                         eye, written as DDL and corrected once beside its
-                        drawing); with read_and_draw, --sketch reads the
-                        description first and --sketch-text is an edited
-                        reading
+                        drawing; the Web UI's default for a new user); with
+                        read_and_draw, --sketch reads the description first
+                        and --sketch-text is an edited reading
   --composition {off,on}
                         with --route read_and_draw only: on first decides a
                         composition and laws from the description (and its
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
-                        off (the server default) draws read and draw as before
+                        off (the Server's default) draws read and draw as
+                        before. The Web UI's default for a new user is on
   --placement {numbers,words}
-                        with --route read_and_draw: write positions as numbers
-                        (default) or words with coordinates
+                        with --route read_and_draw: write positions as words
+                        with coordinates (default) or numbers alone; words is
+                        refused with --route stages (and has no effect with
+                        --input-mode ddl), numbers is accepted on both
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
@@ -697,7 +706,8 @@ options:
   --catalog-mode {fixed,auto,random}
                         how the color catalog is chosen: fixed (use --color-
                         catalog), auto (the server reads the description and
-                        picks), random (draw one other than --color-catalog)
+                        picks), random (draw one other than --color-catalog;
+                        it belongs to refinement, not to an ordinary paint)
   --instruction-lang {auto,ja,en}
                         language of the instructions (normalized DDL); auto
                         follows the language of the description
@@ -960,7 +970,8 @@ options:
                         display appearance for performing the work in time
   --canvas-aspect CANVAS_ASPECT
                         canvas shape id, such as square, a4 or wide (default:
-                        square)
+                        the Score's own paper; with --from-work, the paper the
+                        work was drawn on)
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED

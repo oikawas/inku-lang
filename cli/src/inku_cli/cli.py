@@ -2623,6 +2623,79 @@ def _image_flag_conflicts(args: argparse.Namespace) -> list[str]:
     return conflicts
 
 
+def _paint_idempotency_headers(args: argparse.Namespace, *, batch: bool) -> dict[str, str] | None:
+    """The `Idempotency-Key` for one /api/paint send, or None when nothing is saved.
+
+    The server stores a key only for a run that saves history, and answers a
+    resend of the same key with the work it saved, so a run that is sent again
+    (the batch's final retry after a server timeout) cannot save the same
+    description twice. A run without --save-history stores nothing, so it
+    carries no key and its request stays as it was.
+    """
+    if not getattr(args, "save_history", False):
+        return None
+    if batch:
+        seed = getattr(args, "composition_seed", None)
+        key = f"{args.batch_run_id}-{args.batch_line_number}-{seed if seed is not None else 0}"
+    else:
+        key = str(uuid.uuid4())
+    return {"Idempotency-Key": key}
+
+
+def _flag_conflicts(args: argparse.Namespace) -> list[str]:
+    """Check paint/batch flag combinations before anything is sent.
+
+    Only the combination the server also refuses is refused here (a description
+    run with `--placement words` outside `--route read_and_draw`, which the
+    server answers with `invalid_authoring_options`), so the author learns it
+    before the wait. Combinations that run today with some flags silently unused
+    are not refused -- that would stop existing bench scripts -- but each is
+    named on standard error. The request bodies are not touched either way.
+    """
+    ddl_input = getattr(args, "input_mode", "paint") == "ddl"
+    route = getattr(args, "route", None)
+    if not ddl_input and getattr(args, "placement", None) == "words" and route != "read_and_draw":
+        raise CliError(
+            "--placement words needs --route read_and_draw: the server refuses words placement on the stages route "
+            "(--placement numbers works on both)"
+        )
+    warnings: list[str] = []
+    if ddl_input:
+        ignored = [
+            flag
+            for flag, value in (
+                ("--route", route),
+                ("--composition", getattr(args, "composition", None)),
+                ("--kotei", getattr(args, "kotei", None)),
+                ("--sketch", getattr(args, "sketch", False)),
+                ("--sketch-grain", getattr(args, "sketch_grain", None)),
+                ("--sketch-text", getattr(args, "sketch_text", None)),
+                ("--catalog-mode", getattr(args, "catalog_mode", None)),
+                ("--placement", getattr(args, "placement", None)),
+            )
+            if value
+        ]
+        if ignored:
+            warnings.append(
+                f"{', '.join(ignored)} {'has' if len(ignored) == 1 else 'have'} no effect with --input-mode ddl "
+                "(the DDL is compiled as written); sending without it"
+            )
+    elif route != "read_and_draw":
+        ignored = [
+            flag
+            for flag in ("--composition", "--kotei")
+            if getattr(args, flag[2:], None) == "on"
+        ]
+        if ignored:
+            warnings.append(
+                f"{', '.join(ignored)} on {'has' if len(ignored) == 1 else 'have'} no effect without --route read_and_draw; "
+                "the server ignores it"
+            )
+    for message in warnings:
+        print(f"warning: {message}", file=sys.stderr)
+    return warnings
+
+
 def _image_pipeline_options(
     args: argparse.Namespace,
     *,
@@ -2821,6 +2894,7 @@ def command_paint(args: argparse.Namespace) -> int:
         return _command_paint_image(args)
     if args.provenance is not None or args.provenance_file or args.vision_model:
         raise CliError("--provenance, --provenance-file and --vision-model are for --image")
+    _flag_conflicts(args)
     config = load_config()
     timeout_seconds = _resolved_timeout_seconds(args, config)
     client = _configured_client(args, config)
@@ -2874,6 +2948,7 @@ def command_paint(args: argparse.Namespace) -> int:
                 color_catalog=color_catalog,
             )
     else:
+        paint_headers = _paint_idempotency_headers(args, batch=False)
         result, _ = _run_with_progress(
             "drawing",
             lambda: client.request("POST", "/api/paint", data=_paint_payload(
@@ -2882,7 +2957,7 @@ def command_paint(args: argparse.Namespace) -> int:
                 stage1_model=stage1_model,
                 stage2_model=stage2_model,
                 color_catalog=color_catalog,
-            )),
+            ), headers=paint_headers),
             enabled=not args.no_progress,
         )
     _print_drawn_color_catalog(color_catalog, catalog_data, result)
@@ -3005,6 +3080,7 @@ def command_batch(args: argparse.Namespace) -> int:
 
 
 def _command_batch(args: argparse.Namespace) -> int:
+    _flag_conflicts(args)
     config = load_config()
     timeout_seconds = _resolved_timeout_seconds(args, config)
     client = _configured_client(args, config)
@@ -3084,6 +3160,9 @@ def _command_batch(args: argparse.Namespace) -> int:
                     color_catalog=color_catalog,
                 )
         else:
+            # Fixed before the send, so the final retry of this line and
+            # composition seed carries the same key as its first send.
+            paint_headers = _paint_idempotency_headers(args, batch=True)
             result, _ = _run_with_progress(
                 progress_label,
                 lambda line=line: client.request("POST", "/api/paint", data=_paint_payload(
@@ -3092,7 +3171,7 @@ def _command_batch(args: argparse.Namespace) -> int:
                     stage1_model=stage1_model,
                     stage2_model=stage2_model,
                     color_catalog=color_catalog,
-                )),
+                ), headers=paint_headers),
                 enabled=not args.no_progress,
             )
         current_composition_seed = getattr(args, "composition_seed", None)
@@ -3438,7 +3517,8 @@ def command_analyze(args: argparse.Namespace) -> int:
         config = load_config()
         client = _configured_client(args, config)
         summary = _motif_census_from_history(
-            _fetch_all_history(client),
+            # The census reads Scores, which the listing keeps without the pictures.
+            _fetch_all_history(client, include_svg=False),
             base_url=client.base_url,
         )
         if args.output:
@@ -3547,13 +3627,24 @@ def command_render_score(args: argparse.Namespace) -> int:
         "work_id": from_work,
         "limits": _limits_argument(getattr(args, "limits", None)),
         "catalog_id": color_catalog,
-        "canvas_aspect": args.canvas_aspect,
         "svg_profile": args.svg_profile,
         "render_seed": args.render_seed,
         # Since render engine 23 this seed decides placement, so the request and
         # the metadata returned by the server must name the same value.
         "composition_seed": args.composition_seed,
     }
+    if args.canvas_aspect:
+        request_data["canvas_aspect"] = args.canvas_aspect
+    else:
+        # Left out, so the server keeps the Score's own paper. The CLI used to
+        # send `square` here, which redrew every Score on a square; the notice
+        # is for one release only.
+        print(
+            "note: --canvas-aspect was not given, so the Score's own paper is kept "
+            "(for --from-work, the paper the work was drawn on). Earlier versions sent "
+            "`square` when it was omitted; pass --canvas-aspect square to keep that.",
+            file=sys.stderr,
+        )
     if ddl is not None:
         request_data["ddl"] = ddl
     try:
@@ -3820,16 +3911,21 @@ def command_unread_words(args: argparse.Namespace) -> int:
 def command_history_export(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
+    # The hashes are matched without the pictures; only the chosen works are
+    # then read whole, one by one, because the contact sheet needs their SVG.
     items = _fetch_all_history(
         client, starred=args.starred, for_revision=args.for_revision,
-        for_share=args.for_share, query=args.query,
+        for_share=args.for_share, query=args.query, include_svg=False,
     )
-    selected = _select_history_items(
-        items,
-        hashes=args.hashes or [],
-        from_hash=args.from_hash,
-        to_hash=args.to_hash,
-    )
+    selected = [
+        _fetch_history_item_by_id(client, str(item["id"]))
+        for item in _select_history_items(
+            items,
+            hashes=args.hashes or [],
+            from_hash=args.from_hash,
+            to_hash=args.to_hash,
+        )
+    ]
     summary = _write_history_export(
         selected,
         out_dir=Path(args.out_dir),
@@ -3848,7 +3944,8 @@ def command_export_card(args: argparse.Namespace) -> int:
     """
     config = load_config()
     client = _configured_client(args, config)
-    items = _fetch_all_history(client)
+    # Only the work's id goes to the server, so the listing needs no pictures.
+    items = _fetch_all_history(client, include_svg=False)
     item = _resolve_history_hash(items, args.hash)
     payload = {
         "id": item["id"],
@@ -4296,20 +4393,14 @@ def command_refine(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
     if args.refine_cmd in {"perform", "generate"}:
-        history_data, _ = client.request("GET", "/api/history", query={"limit": 100})
-        items = history_data.get("items", [])
-        target = next((item for item in items if item["id"] == args.item_id), None)
-        if not target:
-            target_list = client.request("GET", "/api/history", query={"q": args.item_id})[0].get("items", [])
-            target = next((item for item in target_list if item["id"] == args.item_id), None)
-        if not target:
-            # Both lookups above go through the caller's own listing, which is
-            # where a work shared BY someone else does not appear -- the listing
-            # is paged and the search matches text, and neither is a way to name
-            # one id. Ask the lineage route instead, which resolves exactly one
-            # work and answers for anything the caller may read. Without this a
-            # lineage could never cross owners from the command line, and the
-            # server-side rule would have no way to be exercised.
+        # One work by its id (the listing keeps the Score without the picture,
+        # which is all a refinement reads). A work shared BY someone else is not
+        # in the caller's listing, so the lineage route answers for it: it
+        # resolves exactly one work and answers for anything the caller may read,
+        # without which a lineage could never cross owners from the command line.
+        try:
+            target = _fetch_history_item_by_id(client, args.item_id, include_svg=False)
+        except CliError:
             lineage, _ = client.request(
                 "GET", f"/api/history/{args.item_id}/lineage", query={"descendant_depth": 0}
             )
@@ -5047,7 +5138,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     parser.add_argument(
         "--sketch",
         action="store_true",
-        help="run the sketch before Stage 1: it supplements the extent of place and the seasonal or time-of-day light beside the description; server default is off, and so is the web UI default",
+        help="run the sketch before Stage 1: it supplements the extent of place and the seasonal or time-of-day light beside the description; the Server default is off. The Web UI uses the user's saved settings, which are on for a new user, so pass --sketch to draw the same way",
     )
     parser.add_argument(
         "--sketch-grain",
@@ -5061,16 +5152,16 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     parser.add_argument(
         "--route",
         choices=["stages", "read_and_draw"],
-        help="how a description is drawn: stages (the server default) or read_and_draw (read from the speaker's eye, written as DDL and corrected once beside its drawing); with read_and_draw, --sketch reads the description first and --sketch-text is an edited reading",
+        help="how a description is drawn: stages (the Server's default) or read_and_draw (read from the speaker's eye, written as DDL and corrected once beside its drawing; the Web UI's default for a new user); with read_and_draw, --sketch reads the description first and --sketch-text is an edited reading",
     )
     parser.add_argument(
         "--composition",
         choices=["off", "on"],
-        help="with --route read_and_draw only: on first decides a composition and laws from the description (and its reading), then writes, measures and corrects the DDL toward them, and chooses its colors before the commit; off (the server default) draws read and draw as before",
+        help="with --route read_and_draw only: on first decides a composition and laws from the description (and its reading), then writes, measures and corrects the DDL toward them, and chooses its colors before the commit; off (the Server's default) draws read and draw as before. The Web UI's default for a new user is on",
     )
     parser.add_argument(
         "--placement", choices=["numbers", "words"],
-        help="with --route read_and_draw: write positions as words with coordinates (default) or numbers alone",
+        help="with --route read_and_draw: write positions as words with coordinates (default) or numbers alone; words is refused with --route stages (and has no effect with --input-mode ddl), numbers is accepted on both",
     )
     parser.add_argument(
         "--kotei",
@@ -5095,7 +5186,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     parser.add_argument(
         "--catalog-mode",
         choices=["fixed", "auto", "random"],
-        help="how the color catalog is chosen: fixed (use --color-catalog), auto (the server reads the description and picks), random (draw one other than --color-catalog)",
+        help="how the color catalog is chosen: fixed (use --color-catalog), auto (the server reads the description and picks), random (draw one other than --color-catalog; it belongs to refinement, not to an ordinary paint)",
     )
     parser.add_argument(
         "--instruction-lang",
@@ -5281,7 +5372,7 @@ def build_parser() -> argparse.ArgumentParser:
     render_score.add_argument("--prefix", help="output filename prefix")
     render_score.add_argument("--png", action="store_true", help="also render PNG output when --out-dir is set")
     render_score.add_argument("--svg-profile", choices=SVG_PROFILES, default="display", help="SVG output profile for saved files; editable targets SVG-native editors, compat is a filter-free flat vector fallback, live keeps editable's groups with the display appearance for performing the work in time")
-    render_score.add_argument("--canvas-aspect", default="square", help="canvas shape id, such as square, a4 or wide (default: square)")
+    render_score.add_argument("--canvas-aspect", help="canvas shape id, such as square, a4 or wide (default: the Score's own paper; with --from-work, the paper the work was drawn on)")
     render_score.add_argument("--render-seed", type=int, help="renderer performance seed for reproducible replay")
     render_score.add_argument("--composition-seed", type=int, help="seed for where the marks are placed; without it the placement follows --render-seed")
     render_score.add_argument("--catalog-id", help="color catalog id (legacy alias)")

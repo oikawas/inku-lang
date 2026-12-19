@@ -2382,6 +2382,8 @@ def test_the_sketch_help_says_whose_default_it_is():
     help_text = (action.help or "").lower()
     assert "server default is off" in help_text
     assert "web" in help_text
+    # The Web's default for a new user is on (release-defaults.json, describe tab).
+    assert "new user" in help_text
 
 
 def test_sketch_fields_reach_the_artifact_summary():

@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- inku-cli `render-score` now keeps the Score's own paper when `--canvas-aspect` is omitted (for `--from-work`, the paper the work was drawn on). Until now an omitted flag sent `square` and redrew every Score on a square paper, so output for a wide or tall Score changes. For one release the command prints a note on standard error when the flag is omitted; pass `--canvas-aspect square` to keep the old result. `analyze --replay` is unchanged.
+- inku-cli checks flag combinations before sending `paint` and `batch`. `--placement words` without `--route read_and_draw` is refused up front, as the server already refuses it. With DDL input, route flags (`--route`, `--composition`, `--kotei`, `--sketch*`, `--catalog-mode`, `--placement`), and `--composition on` or `--kotei on` without `--route read_and_draw`, now print a warning on standard error and are sent as before. A request without these flags is unchanged byte for byte.
+- inku-cli help for `--sketch`, `--route` and `--composition` now says the Server defaults (off, `stages`, off) differ from the Web UI defaults for a new user (on, `read_and_draw`, on), and that `--catalog-mode random` is meant for refinement.
+- inku-cli reads history without the pictures where only metadata is needed: `analyze --census --history`, matching the hash in `export-card` and `history-export` (which then reads only the chosen works whole), and `refine perform` (one work by its id instead of a listing of one hundred).
+- inku-cli sends an `Idempotency-Key` with `paint` and `batch` only when `--save-history` is given (a uuid for `paint`; `<batch_run_id>-<line>-<composition seed or 0>` for `batch`, repeated on the final retry after a server timeout), so a resend returns the saved work instead of saving the description twice.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

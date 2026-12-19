@@ -2,7 +2,7 @@
 
 ## Writing positions in words
 
-`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. Omitting `--placement` selects `words` independently of your settings. Use `--placement numbers` for coordinates alone. Drawing after editing the quoted words asks for that position or orientation again.
+`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. `--placement words` needs `--route read_and_draw`: the server refuses it on `stages` (the default), so the CLI refuses it before sending. With DDL input it has no effect and the CLI warns and sends. With `--route read_and_draw`, omitting `--placement` selects `words` independently of your settings. Use `--placement numbers` for coordinates alone. Drawing after editing the quoted words asks for that position or orientation again.
 
 `inku-cli reposition WORK_ID --index 0 --index 2` hides the coordinates of the first and third phrases and saves the new placement as a child. Indices start at zero. Omit `--index` to select all eligible phrases. Use `--model` to choose the placer. A failed request or a wholly rejected answer creates no child.
 
@@ -113,11 +113,13 @@ Compare the exported PNGs under the same viewing conditions. Check the descripti
 
 ### 0.7 Beware the silent sender
 
-**`paint` and `batch` paint under the server default for every flag you omit**, and the server default is not always the Web UI default. When comparing autonomous runs against Web UI results, state these three explicitly.
+**`paint` and `batch` paint under the server default for every flag you omit**, and the server default is not always the Web UI default. When comparing autonomous runs against Web UI results, state these five explicitly.
 
 | Flag | Server default | Web UI default |
 |---|---|---|
-| `--sketch` | off | off |
+| `--sketch` | off | user setting, on for a new user |
+| `--route` | `stages` | user setting, `read_and_draw` for a new user |
+| `--composition` | off | user setting, on for a new user |
 | `--wild` | off | user setting, off by default |
 | `--catalog-mode` | `fixed` | user setting |
 

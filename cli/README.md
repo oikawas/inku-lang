@@ -543,8 +543,8 @@ options:
                         toward them, and chooses its colors before the commit;
                         off (the server default) draws read and draw as before
   --placement {numbers,words}
-                        with --route read_and_draw: write positions as numbers
-                        (default) or words with coordinates
+                        with --route read_and_draw: write positions as words
+                        with coordinates (default) or numbers alone
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
@@ -679,8 +679,8 @@ options:
                         toward them, and chooses its colors before the commit;
                         off (the server default) draws read and draw as before
   --placement {numbers,words}
-                        with --route read_and_draw: write positions as numbers
-                        (default) or words with coordinates
+                        with --route read_and_draw: write positions as words
+                        with coordinates (default) or numbers alone
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off

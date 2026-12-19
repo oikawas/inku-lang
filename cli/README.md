@@ -274,13 +274,13 @@ no value at all, which is not the same as carrying the defaults.
 
 ```
 usage: inku-cli [-h]
-                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
                 ...
 
 Control an inku API server from the command line
 
 positional arguments:
-  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
     logout              log out and clear the stored session
     me                  show the current logged-in user
@@ -327,6 +327,8 @@ positional arguments:
     lineage             show or control the lineage of a work
     colophon            recite one root-to-target lineage branch as an append-
                         only reading
+    execution           continue a run that stopped for a patch approval or
+                        the author's DDL (the 409 of paint and batch)
     refine              refine an existing work
     inspect             run several models one after another on the same
                         description and compare their DDL and drawings
@@ -468,8 +470,12 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
                       [--save-history]
-                      [--save-artifacts | --no-save-artifacts] [--no-progress]
-                      [--full-json]
+                      [--save-artifacts | --no-save-artifacts]
+                      [--defaults {none,web}] [--like WORK_ID] [--auto-title]
+                      [--no-count-generation] [--display-label TEXT]
+                      [--note TEXT] [--parent WORK_ID]
+                      [--derivation-kind {description_edit,model_comparison,language_comparison,canvas_aspect_change}]
+                      [--no-progress] [--full-json]
                       [text]
 
 positional arguments:
@@ -539,7 +545,8 @@ options:
                         extent of place and the seasonal or time-of-day light
                         beside the description; the Server default is off. The
                         Web UI uses the user's saved settings, which are on
-                        for a new user, so pass --sketch to draw the same way
+                        for a new user, so pass --defaults web (or --sketch)
+                        to draw the same way
   --sketch-grain {fine,coarse}
                         (deprecated; has no effect) the retired Stage 0.5
                         grain; kept for replaying saved works and unused by
@@ -551,16 +558,18 @@ options:
                         how a description is drawn: stages (the Server's
                         default) or read_and_draw (read from the speaker's
                         eye, written as DDL and corrected once beside its
-                        drawing; the Web UI's default for a new user); with
-                        read_and_draw, --sketch reads the description first
-                        and --sketch-text is an edited reading
+                        drawing; the Web UI's default for a new user, which
+                        --defaults web takes); with read_and_draw, --sketch
+                        reads the description first and --sketch-text is an
+                        edited reading
   --composition {off,on}
                         with --route read_and_draw only: on first decides a
                         composition and laws from the description (and its
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
                         off (the Server's default) draws read and draw as
-                        before. The Web UI's default for a new user is on
+                        before. The Web UI's default for a new user is on,
+                        which --defaults web takes
   --placement {numbers,words}
                         with --route read_and_draw: write positions as words
                         with coordinates (default) or numbers alone; words is
@@ -599,6 +608,40 @@ options:
                         storage when the work is saved; --no-save-artifacts
                         writes none. Omitted, the server's default (to write
                         them) applies
+  --defaults {none,web}
+                        none (default): send only the flags you write; web:
+                        fill every flag you did not write from your Web
+                        drawing defaults (Settings, per input tab; read from
+                        GET /api/auth/me), so the work is drawn as the Web
+                        would draw it. A flag you write always wins; --route
+                        stages gets no --placement, and a child (--parent)
+                        gets no --kotei. An older Server that does not return
+                        the defaults is refused
+  --like WORK_ID        fill the flags you did not write from the drawing
+                        choices recorded on this saved work, as the Web does
+                        when a work is opened (cannot be combined with
+                        --defaults web). `inku-cli history show WORK_ID --part
+                        draw-options` prints them
+  --auto-title          give a new saved work a title written from its
+                        description (your Web setting auto_title); with
+                        --save-history and no --parent. Not sent unless
+                        written
+  --no-count-generation
+                        do not add this drawing to your generation counter.
+                        Not sent unless written (the Server counts)
+  --display-label TEXT  a label shown for the saved work in the history, such
+                        as a batch number or demo. Not sent unless written
+  --note TEXT           write this note on the saved work after it is saved
+                        (needs --save-history); the star is left as it is. For
+                        runs an AI drives from start to finish, such as the
+                        `test data` note
+  --parent WORK_ID      draw the work as a child of this saved work (needs
+                        --save-history); a parent whose DDL holds the work is
+                        refused with 409 description_locked, which is shown as
+                        the Server says it
+  --derivation-kind {description_edit,model_comparison,language_comparison,canvas_aspect_change}
+                        with --parent: how the child derives from the parent.
+                        Omitted, the Server records description_edit
   --no-progress         disable elapsed-time progress animation
   --full-json           print the full paint response
 
@@ -629,8 +672,11 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
                       [--save-history]
-                      [--save-artifacts | --no-save-artifacts] [--no-progress]
-                      [--continue-on-error] [--summary-json SUMMARY_JSON]
+                      [--save-artifacts | --no-save-artifacts]
+                      [--defaults {none,web}] [--like WORK_ID] [--auto-title]
+                      [--no-count-generation] [--display-label TEXT]
+                      [--note TEXT] [--no-progress] [--continue-on-error]
+                      [--summary-json SUMMARY_JSON]
                       [--composition-count COMPOSITION_COUNT]
 
 options:
@@ -683,7 +729,8 @@ options:
                         extent of place and the seasonal or time-of-day light
                         beside the description; the Server default is off. The
                         Web UI uses the user's saved settings, which are on
-                        for a new user, so pass --sketch to draw the same way
+                        for a new user, so pass --defaults web (or --sketch)
+                        to draw the same way
   --sketch-grain {fine,coarse}
                         (deprecated; has no effect) the retired Stage 0.5
                         grain; kept for replaying saved works and unused by
@@ -695,16 +742,18 @@ options:
                         how a description is drawn: stages (the Server's
                         default) or read_and_draw (read from the speaker's
                         eye, written as DDL and corrected once beside its
-                        drawing; the Web UI's default for a new user); with
-                        read_and_draw, --sketch reads the description first
-                        and --sketch-text is an edited reading
+                        drawing; the Web UI's default for a new user, which
+                        --defaults web takes); with read_and_draw, --sketch
+                        reads the description first and --sketch-text is an
+                        edited reading
   --composition {off,on}
                         with --route read_and_draw only: on first decides a
                         composition and laws from the description (and its
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
                         off (the Server's default) draws read and draw as
-                        before. The Web UI's default for a new user is on
+                        before. The Web UI's default for a new user is on,
+                        which --defaults web takes
   --placement {numbers,words}
                         with --route read_and_draw: write positions as words
                         with coordinates (default) or numbers alone; words is
@@ -743,6 +792,33 @@ options:
                         storage when the work is saved; --no-save-artifacts
                         writes none. Omitted, the server's default (to write
                         them) applies
+  --defaults {none,web}
+                        none (default): send only the flags you write; web:
+                        fill every flag you did not write from your Web
+                        drawing defaults (Settings, per input tab; read from
+                        GET /api/auth/me), so the work is drawn as the Web
+                        would draw it. A flag you write always wins; --route
+                        stages gets no --placement, and a child (--parent)
+                        gets no --kotei. An older Server that does not return
+                        the defaults is refused
+  --like WORK_ID        fill the flags you did not write from the drawing
+                        choices recorded on this saved work, as the Web does
+                        when a work is opened (cannot be combined with
+                        --defaults web). `inku-cli history show WORK_ID --part
+                        draw-options` prints them
+  --auto-title          give a new saved work a title written from its
+                        description (your Web setting auto_title); with
+                        --save-history and no --parent. Not sent unless
+                        written
+  --no-count-generation
+                        do not add this drawing to your generation counter.
+                        Not sent unless written (the Server counts)
+  --display-label TEXT  a label shown for the saved work in the history, such
+                        as a batch number or demo. Not sent unless written
+  --note TEXT           write this note on the saved work after it is saved
+                        (needs --save-history); the star is left as it is. For
+                        runs an AI drives from start to finish, such as the
+                        `test data` note
   --no-progress         disable elapsed-time progress animation
   --continue-on-error   keep going when a line fails and list the failures in
                         the summary; without it, the batch stops at the first
@@ -1142,10 +1218,11 @@ usage: inku-cli history [-h] [--base-url BASE_URL]
                         [--timeout-seconds TIMEOUT_SECONDS] [--offset OFFSET]
                         [--limit LIMIT] [--query QUERY] [--starred]
                         [--for-revision] [--for-share] [--no-svg]
-                        {share,unshare,acl,peers,state,show,png} ...
+                        {share,unshare,acl,peers,state,show,mark,trash,restore,png}
+                        ...
 
 positional arguments:
-  {share,unshare,acl,peers,state,show,png}
+  {share,unshare,acl,peers,state,show,mark,trash,restore,png}
     share               let another member see or change one work
     unshare             take one member's access to a work away again
     acl                 show who else may see or change one work
@@ -1155,6 +1232,11 @@ positional arguments:
                         sending any of them
     show                print one work's description, DDL and JSON Score,
                         named by its UUID
+    mark                star, note, mark for revision, title or share one
+                        work, named by its UUID
+    trash               move works to the trash, named by their full UUIDs
+    restore             move trashed works back to the history, named by their
+                        full UUIDs
     png                 write one work's drawing alone as a PNG to look at,
                         named by its UUID
 
@@ -1250,7 +1332,9 @@ options:
 ### `inku-cli history show`
 
 ```
-usage: inku-cli history show [-h] [--part {all,description,ddl,score}] item_id
+usage: inku-cli history show [-h]
+                             [--part {all,description,ddl,score,draw-options}]
+                             item_id
 
 positional arguments:
   item_id               the work's UUID, or its first characters (the first 8
@@ -1259,10 +1343,75 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --part {all,description,ddl,score}
+  --part {all,description,ddl,score,draw-options}
                         all prints one JSON object with id, at, description,
-                        ddl and score (default); description and ddl print
-                        that text alone; score prints the JSON Score alone
+                        ddl, score and draw_options (default); description and
+                        ddl print that text alone; score prints the JSON Score
+                        alone; draw-options prints the drawing choices
+                        recorded on the work (null for a choice it did not
+                        record)
+
+```
+
+### `inku-cli history mark`
+
+```
+usage: inku-cli history mark [-h] [--star | --no-star] [--note NOTE]
+                             [--for-revision | --no-for-revision]
+                             [--title TITLE] [--for-share | --no-for-share]
+                             [--share-group-id SHARE_GROUP_ID]
+                             item_id
+
+positional arguments:
+  item_id               the work's UUID, or its first characters; an ambiguous
+                        prefix is refused
+
+options:
+  -h, --help            show this help message and exit
+  --star, --no-star     star the work (--no-star removes the star). Omitted,
+                        the star is left as it is, also when --note is given
+  --note NOTE           the work's note, up to 240 characters; an empty string
+                        clears it. For works an AI drew from start to finish,
+                        such as the `test data` note
+  --for-revision, --no-for-revision
+                        mark the work for revision (--no-for-revision clears
+                        it)
+  --title TITLE         the work's title, one line of up to 100 characters; an
+                        empty string removes it
+  --for-share, --no-for-share
+                        open the work to a user group (--no-for-share closes
+                        it)
+  --share-group-id SHARE_GROUP_ID
+                        with --for-share: the user group to open it to
+                        (default: the one the work has, or your own)
+
+```
+
+### `inku-cli history trash`
+
+```
+usage: inku-cli history trash [-h] WORK_ID [WORK_ID ...]
+
+positional arguments:
+  WORK_ID     full UUIDs; ids the Server does not find for you are skipped and
+              not counted. Deleting for good stays with `api`
+
+options:
+  -h, --help  show this help message and exit
+
+```
+
+### `inku-cli history restore`
+
+```
+usage: inku-cli history restore [-h] WORK_ID [WORK_ID ...]
+
+positional arguments:
+  WORK_ID     full UUIDs; ids the Server does not find for you are skipped and
+              not counted. Deleting for good stays with `api`
+
+options:
+  -h, --help  show this help message and exit
 
 ```
 
@@ -1720,6 +1869,131 @@ options:
 
 ```
 
+### `inku-cli execution`
+
+```
+usage: inku-cli execution [-h] [--base-url BASE_URL]
+                          [--timeout-seconds TIMEOUT_SECONDS]
+                          {show,approve,decline,edit,perform,cancel} ...
+
+positional arguments:
+  {show,approve,decline,edit,perform,cancel}
+    show                print the run's view: phase, authority.revision, the
+                        proposal and its proposal_digest, the result
+    approve             adopt the proposed patch
+    decline             decline the proposed patch and keep the DDL as it is
+    edit                commit a DDL you edited; a changed run may start a new
+                        variation, which the printed view names
+    perform             draw the saved score (when the view is score_ready
+                        with a delivery)
+    cancel              cancel the run
+
+options:
+  -h, --help            show this help message and exit
+  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --timeout-seconds TIMEOUT_SECONDS
+                        HTTP timeout in seconds (default: 600)
+
+```
+
+### `inku-cli execution show`
+
+```
+usage: inku-cli execution show [-h] [--wait] variation_id
+
+positional arguments:
+  variation_id  the run's variation_id (printed with the 409)
+
+options:
+  -h, --help    show this help message and exit
+  --wait        after the command, poll until the run is no longer busy and
+                print that view
+
+```
+
+### `inku-cli execution approve`
+
+```
+usage: inku-cli execution approve [-h] [--wait] --revision REVISION --digest
+                                  DIGEST
+                                  execution_id
+
+positional arguments:
+  execution_id         the run's execution_id (printed with the 409)
+
+options:
+  -h, --help           show this help message and exit
+  --wait               after the command, poll until the run is no longer busy
+                       and print that view
+  --revision REVISION  authority.revision you read, kept as the decimal string
+  --digest DIGEST      the proposal's proposal_digest you read
+
+```
+
+### `inku-cli execution decline`
+
+```
+usage: inku-cli execution decline [-h] [--wait] --digest DIGEST execution_id
+
+positional arguments:
+  execution_id     the run's execution_id (printed with the 409)
+
+options:
+  -h, --help       show this help message and exit
+  --wait           after the command, poll until the run is no longer busy and
+                   print that view
+  --digest DIGEST  the proposal's proposal_digest you read
+
+```
+
+### `inku-cli execution edit`
+
+```
+usage: inku-cli execution edit [-h] [--wait] --revision REVISION --file FILE
+                               execution_id
+
+positional arguments:
+  execution_id         the run's execution_id (printed with the 409)
+
+options:
+  -h, --help           show this help message and exit
+  --wait               after the command, poll until the run is no longer busy
+                       and print that view
+  --revision REVISION  authority.revision you read, kept as the decimal string
+  --file FILE          the whole DDL as UTF-8 text, or '-'
+
+```
+
+### `inku-cli execution perform`
+
+```
+usage: inku-cli execution perform [-h] [--wait] execution_id
+
+positional arguments:
+  execution_id  the run's execution_id (printed with the 409)
+
+options:
+  -h, --help    show this help message and exit
+  --wait        after the command, poll until the run is no longer busy and
+                print that view
+
+```
+
+### `inku-cli execution cancel`
+
+```
+usage: inku-cli execution cancel [-h] [--wait] execution_id
+
+positional arguments:
+  execution_id  the run's execution_id (printed with the 409)
+
+options:
+  -h, --help    show this help message and exit
+  --wait        after the command, poll until the run is no longer busy and
+                print that view
+
+```
+
 ### `inku-cli refine`
 
 ```
@@ -1744,8 +2018,13 @@ options:
 ### `inku-cli refine perform`
 
 ```
-usage: inku-cli refine perform [-h] --kind {layout,color} [--save-history]
-                               [--no-save] [-o OUT_DIR] [--png]
+usage: inku-cli refine perform [-h] --kind
+                               {layout,color,arrangement,ground,tool,fit}
+                               [--index INDEX] [--list] [--material MATERIAL]
+                               [--mode {uniform,per_sentence}]
+                               [--tool IDX=WORD] [--canvas-aspect ID] [--wild]
+                               [--save-history] [--no-save] [-o OUT_DIR]
+                               [--png]
                                item_id
 
 positional arguments:
@@ -1753,8 +2032,33 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --kind {layout,color}
-                        refinement element type
+  --kind {layout,color,arrangement,ground,tool,fit}
+                        what to change: layout (placement seed), color
+                        (another catalog), arrangement (another arrangement of
+                        the work's colors; --index, --list), ground (another
+                        ground; --material, --list), tool (the tools of the
+                        sentences; --mode, --tool, --index, --list), fit (fit
+                        the work onto another paper; --canvas-aspect). The
+                        last four are drawn by the Server from the saved work
+                        and saved with the derivation record it returns
+  --index INDEX         with --kind arrangement: the arrangement's index in
+                        the plan (default: the first); with --kind tool: which
+                        of the plan's tool changes (default: the first)
+  --list                with --kind arrangement, ground or tool: print the
+                        Server's plan and draw nothing
+  --material MATERIAL   with --kind ground: the ground to draw on, as --list
+                        names it
+  --mode {uniform,per_sentence}
+                        with --kind tool: uniform (one tool for every
+                        sentence, default) or per_sentence
+  --tool IDX=WORD       with --kind tool: the tool word for the sentence at
+                        instruction index IDX, repeatable; without it the
+                        plan's change is used
+  --canvas-aspect ID    with --kind fit: the paper to fit the work into
+  --wild                with --kind arrangement, ground or tool: remove the
+                        amplitude ceiling of the stroke performance. Not sent
+                        unless written (the Server's default is off, also for
+                        a work drawn wild)
   --save-history        automatically save the result to history
   --no-save             do not save the result to history
   -o OUT_DIR, --out-dir OUT_DIR
@@ -1766,8 +2070,13 @@ options:
 ### `inku-cli refine generate`
 
 ```
-usage: inku-cli refine generate [-h] --kind {layout,color} [--save-history]
-                                [--no-save] [-o OUT_DIR] [--png]
+usage: inku-cli refine generate [-h] --kind
+                                {layout,color,arrangement,ground,tool,fit}
+                                [--index INDEX] [--list] [--material MATERIAL]
+                                [--mode {uniform,per_sentence}]
+                                [--tool IDX=WORD] [--canvas-aspect ID]
+                                [--wild] [--save-history] [--no-save]
+                                [-o OUT_DIR] [--png]
                                 item_id
 
 positional arguments:
@@ -1775,8 +2084,33 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --kind {layout,color}
-                        refinement element type
+  --kind {layout,color,arrangement,ground,tool,fit}
+                        what to change: layout (placement seed), color
+                        (another catalog), arrangement (another arrangement of
+                        the work's colors; --index, --list), ground (another
+                        ground; --material, --list), tool (the tools of the
+                        sentences; --mode, --tool, --index, --list), fit (fit
+                        the work onto another paper; --canvas-aspect). The
+                        last four are drawn by the Server from the saved work
+                        and saved with the derivation record it returns
+  --index INDEX         with --kind arrangement: the arrangement's index in
+                        the plan (default: the first); with --kind tool: which
+                        of the plan's tool changes (default: the first)
+  --list                with --kind arrangement, ground or tool: print the
+                        Server's plan and draw nothing
+  --material MATERIAL   with --kind ground: the ground to draw on, as --list
+                        names it
+  --mode {uniform,per_sentence}
+                        with --kind tool: uniform (one tool for every
+                        sentence, default) or per_sentence
+  --tool IDX=WORD       with --kind tool: the tool word for the sentence at
+                        instruction index IDX, repeatable; without it the
+                        plan's change is used
+  --canvas-aspect ID    with --kind fit: the paper to fit the work into
+  --wild                with --kind arrangement, ground or tool: remove the
+                        amplitude ceiling of the stroke performance. Not sent
+                        unless written (the Server's default is off, also for
+                        a work drawn wild)
   --save-history        automatically save the result to history
   --no-save             do not save the result to history
   -o OUT_DIR, --out-dir OUT_DIR
@@ -1788,8 +2122,9 @@ options:
 ### `inku-cli refine save`
 
 ```
-usage: inku-cli refine save [-h] --kind {layout,color} --file FILE
-                            [--svg-file SVG_FILE] --input-text INPUT_TEXT
+usage: inku-cli refine save [-h] --kind
+                            {layout,color,arrangement,ground,tool,fit} --file
+                            FILE [--svg-file SVG_FILE] --input-text INPUT_TEXT
                             [--ddl-text DDL_TEXT]
                             parent_node_id
 
@@ -1798,8 +2133,9 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --kind {layout,color}
-                        derivation kind
+  --kind {layout,color,arrangement,ground,tool,fit}
+                        derivation kind: layout, color, arrangement, ground,
+                        tool or fit
   --file FILE           path to Score JSON file
   --svg-file SVG_FILE   path to SVG file
   --input-text INPUT_TEXT

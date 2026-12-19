@@ -2192,6 +2192,11 @@ SENDER_PARITY_FLAGS = [
     (["--sketch-text", "a wet black line"], "sketch_text", "a wet black line"),
     (["--wild"], "wild", True),
     (["--catalog-mode", "auto"], "catalog_mode", "auto"),
+    # Opt-in marks of one drawing (review C4, 2026-12-19). --parent and --derivation-kind are
+    # paint-only (a batch has no parent) and checked in test_follow_the_web.py.
+    (["--auto-title"], "auto_title", True),
+    (["--no-count-generation"], "count_generation", False),
+    (["--display-label", "No. 7"], "history_display_label", "No. 7"),
 ]
 
 # What a bare `paint TEXT` puts on the wire today. Frozen deliberately: the whole
@@ -2267,7 +2272,10 @@ def test_paint_payload_without_the_new_flags_is_byte_for_byte_the_old_request():
 
 
 def test_paint_payload_grows_by_exactly_the_four_keys():
-    """13 keys before, 17 after -- and the 13 are the same 13.
+    """13 keys before, 20 after -- and the 13 are the same 13.
+
+    It was 17 until the three opt-in marks of C4 (`auto_title`, `count_generation`,
+    `history_display_label`) joined the list (2026-12-19).
 
     It was 18 until `--sketch-grain` left this list as deprecated (2026-12-19;
     it still reaches the body, see test_deprecation_notices.py).
@@ -2289,7 +2297,7 @@ def test_paint_payload_grows_by_exactly_the_four_keys():
 
     new_flags = [item for argv_fragment, _, _ in SENDER_PARITY_FLAGS for item in argv_fragment]
     everything = cli._paint_payload(parser.parse_args([*argv, *new_flags]), "一滴の墨")
-    assert len(everything) == 17
+    assert len(everything) == 20
     assert set(everything) - PAYLOAD_KEYS_BEFORE == {key for _, key, _ in SENDER_PARITY_FLAGS}
 
 

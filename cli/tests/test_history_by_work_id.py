@@ -99,6 +99,7 @@ def test_a_full_uuid_is_one_page_of_one_by_anchor(server):
         "description": "赤い丸",
         "ddl": "赤い丸を置く。",
         "score": {"canvas": "square", "instructions": []},
+        "draw_options": {},
     }]
 
 

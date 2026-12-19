@@ -505,6 +505,24 @@ fn a_reader_reads_a_history_line_with_a_field_it_does_not_know() {
     );
 }
 
+/// Into a destination that already holds works, the file is first checked
+/// against an empty one (a destination duplicate must not hide a cycle in the
+/// file), but only the plan for the real destination is built as JSON.
+#[test]
+fn a_destination_with_works_builds_the_plan_once() {
+    let mut request = fixture_plan();
+    PLANS_BUILT.with(|built| built.set(0));
+    let empty = decide(&request);
+    assert_eq!(empty["outcome"], "ok", "{empty}");
+    assert_eq!(PLANS_BUILT.with(std::cell::Cell::get), 1);
+
+    request["existing"] = json!({"works":["work-0"],"node_roots":{},"parents":{}});
+    PLANS_BUILT.with(|built| built.set(0));
+    let kept = decide(&request);
+    assert_eq!(kept["outcome"], "ok", "{kept}");
+    assert_eq!(PLANS_BUILT.with(std::cell::Cell::get), 1);
+}
+
 /// A history row may carry the Saijiki v5 migration marker, which the shared
 /// contract names as a pack-only field (no host column maps it, so it is not
 /// one of the common fields): the reader and the writer take it from the

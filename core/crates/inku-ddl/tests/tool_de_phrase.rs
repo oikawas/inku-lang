@@ -365,3 +365,53 @@ fn accepted_phrase_has_canonical_compiler_lock() {
     assert!(lock.canonical_pre_expansion_digest.is_some());
     eprintln!("phrase full lock digest: {}", lock.full_digest);
 }
+
+/// A color or tool phrase that follows the object particle keeps its words
+/// when a quoted position phrase follows it: the quoted words and their
+/// parenthesized numbers are not the author's place annotation of the color.
+#[test]
+fn instrument_phrase_before_a_quoted_position_keeps_its_color() {
+    use Language::{En, Ja};
+    for (language, source, reference) in [
+        (
+            Ja,
+            "円を赤で「中心」（横1/3〜2/3、縦1/3〜2/3）に置く。",
+            "赤い円を「中心」（横1/3〜2/3、縦1/3〜2/3）に置く。",
+        ),
+        (
+            Ja,
+            "チョークの円を赤で「中心」（横1/3〜2/3、縦1/3〜2/3）に置く。",
+            "赤いチョークの円を「中心」（横1/3〜2/3、縦1/3〜2/3）に置く。",
+        ),
+        (
+            Ja,
+            "円を赤で「中心」（横1/3〜2/3、縦1/3〜2/3）に置く。",
+            "「中心」（横1/3〜2/3、縦1/3〜2/3）に、円を赤で置く。",
+        ),
+        (
+            En,
+            "Place one circle in red at \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).",
+            "Place one red circle at \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).",
+        ),
+        (
+            En,
+            "Place one circle in red at \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3).",
+            "At \"center\" (horizontal 1/3 to 2/3, vertical 1/3 to 2/3), place one circle in red.",
+        ),
+    ] {
+        let actual = compile(source, language);
+        let expected = compile(reference, language);
+        assert_eq!(
+            actual.outcome(),
+            ScoreLoweringOutcome::Complete,
+            "{source}: {:?} {:?}",
+            actual.upstream_diagnostics(),
+            actual.downstream_diagnostics()
+        );
+        let [instruction] = actual.score().expect(source).instructions.as_slice() else {
+            panic!("{source}: not one instruction");
+        };
+        assert_eq!(instruction.color, Color::Red, "{source}");
+        assert_eq!(actual.score(), expected.score(), "{source}");
+    }
+}

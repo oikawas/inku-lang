@@ -198,7 +198,7 @@ Stage 10 では行数ではなく変更理由に沿って5つの高変更面を�
 - `SharedPipelineHost` は1実行の呼出しを直列化し、コアが返した effect を実行する。プロバイダー effect は `SingleAttemptModelEffectProvider` が1回だけ送り、再試行・フォールバック・応答の判定は Rust に残す。可視 DDL と authority の CAS 保存、アクション ACK、実行スナップショットは `RoomSharedPipelineStore` が持つ。
 - `RoutingModelProvider` は端末内 LiteRT-LM（Gemma 系、「型で描く」専用）、Gemini、Anthropic、OpenAI 互換の外部プロバイダーを選ぶ。OpenAI 互換・Anthropic・Gemini の要求本文と応答の読み方（temperature、thinking 量、スキーマ変換、出力上限）は JNI の `providerWire` から共有コアの `provider_wire`（`inku.provider-wire.v1`）を呼ぶ。ホストはコアの本文バイト列へ鍵を指定ヘッダーに足して送り、受けた本文をコアへ返す。鍵・HTTP・流量・観測はホスト、LiteRT-LM はホストに残る。ChatGPT でサインインの本文、SSE の流れの読み、失敗の分類、本人のモデル一覧の読みも、2026-10-17 から同じ `provider_wire` を使う（2026-11-15 から名は `service: "chatgpt"` を付けた `sign_in_request` 等。古い `chatgpt_*` の名はコアが断る）。
 - 端末内の Vision モデルでは構図を読まない（作者の決定 2026-10-17）。`composition.read` は `!isLocalVisionModel(modelId)` で、外部プロバイダーでは true を保つ。サーバーの常に true という設定との意図的な差であり、プロバイダー解決はサーバーに揃えたままとする。
-- 保存済み Score の再演は復元した資源ポリシーの下で `renderSaved` を使う。端末専用の旧 9:5 形式だけ `AndroidRenderHost`（JNI の `render`）を使う。
+- 保存済み Score の再演は復元した資源ポリシーの下で `renderSaved` を使う。端末専用の旧 9:5 形式だけ `AndroidRenderHost`（JNI の `renderWithSvgLimit`）を使う。
 - エンジン同一性とレンダラー参照は同梱 Rust コアから取得し、Kotlin に版リテラルを持たない。
 - 通常の画面表示は共有 `inku-display` の Skia（`AndroidDisplayRenderer`、`NativeDisplayBridge`）で、Web の Chrome と同じ見え方にする。サムネイル、推敲、PNG 書き出しは保存済み／現行 SVG を `inku-svg-raster` でピクセル化する。AndroidSVG と Kotlin レンダラーフォールバックは無い。
 - 記述からの実行は、サーバーと同じく構図の読みの後に法則の段（`choose_laws`）と配色の段（`choose_colors`）を通す（2026-10-21 から）。AI 自動推敲と取り合わせは 2026-11-13 に全アプリから外した。古い作品の記録は読む。

@@ -6,5 +6,6 @@
   {"svg":"<SVG><DESC lang=\"en\">original\nSVG note</DESC><path/></SVG>","description":"new description","expected":"<SVG><desc>new description</desc><path/></SVG>"},
   {"svg":"<svg><desc>old</desc><desc>second</desc></svg>","description":"$& \\\\1","expected":"<svg><desc>$&amp; \\\\1</desc><desc>second</desc></svg>"},
   {"svg":"<svg><description>keep</description></svg>","description":"\ufeff","expected":"<svg><desc>\ufeff</desc><description>keep</description></svg>"},
-  {"svg":"not svg","description":"desc","expected":"not svg"}
+  {"svg":"not svg","description":"desc","expected":"not svg"},
+  {"svg":"<svg><desc>old</desc></svg>","description":"\u0085\ufeffdescription\ufeff\u0085","expected":"<svg><desc>\ufeffdescription\ufeff</desc></svg>"}
 ]

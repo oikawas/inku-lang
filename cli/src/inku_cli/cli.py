@@ -2593,8 +2593,9 @@ def _offered_model_rows(catalogs: dict[str, Any], purpose: str) -> list[dict[str
 def _check_model_is_offered(client: ApiClient, ref: str, purpose: str) -> None:
     """Check a model before it is saved (`--stage1-model`, `--vision-model`).
 
-    Only a reference the Server cannot read at all (`POST /api/model-references`
-    cannot resolve it: a malformed ref, an unknown provider) is refused. A model
+    A reference the Server cannot read (`POST /api/model-references` cannot
+    resolve it), or whose provider it does not know (it leaves `prov:model`
+    unsplit and the whole ref is not a listed model name), is refused. A model
     that is not in `GET /api/models`, or listed as unusable now, is saved with a
     warning: that list is narrowed by the Server's developer mode, but the gate
     that draws does not look at it, so such a model may still draw. A Server
@@ -2621,6 +2622,15 @@ def _check_model_is_offered(client: ApiClient, ref: str, purpose: str) -> None:
         raise
     if not isinstance(catalogs, dict):
         return
+    prefix = ref.partition(":")[0]
+    if prefix and ":" in ref and model == ref:
+        # The Server splits `provider:model` only when it knows that provider (developer-only,
+        # custom and sign-in providers included), so an unsplit ref has a prefix it does not know.
+        # It may still be a bare model name that holds a `:` (`llama3.2:3b`) and is listed.
+        listed = {m.get("id") for key in _MODEL_PURPOSE_CATALOGS.values() for group in catalogs.get(key) or []
+                  for m in group.get("models") or []}
+        if ref not in listed:
+            raise CliError(f"{ref}: this Server does not know the provider {prefix}; nothing was saved (see `inku-cli models --list`)")
     for row in _offered_model_rows(catalogs, purpose):
         if row["ref"] == f"{provider}:{model}":
             if not row["available"]:

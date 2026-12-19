@@ -180,6 +180,53 @@ def test_a_listed_model_saves_quietly_an_unlisted_or_unusable_one_saves_with_a_w
     assert "cannot be used" in err and "plan" in err
 
 
+def _real_reference_server(known=("chatgpt", "nvidia", "ollama"), catalogs=CATALOGS_OFFERED):
+    def reference(body):
+        ref = body["queries"][0]["ref"]
+        head, _, rest = ref.partition(":")
+        if head in known and rest:
+            return {"results": [{"provider": head, "model": rest}]}
+        return {"results": [{"provider": "nvidia", "model": ref, "outcome": "ok"}]}
+    return FakeServer(**{"GET /api/models": catalogs, "POST /api/model-references": reference})
+
+
+def test_an_unknown_provider_is_refused_and_not_saved(monkeypatch, capsys):
+    saved = []
+    monkeypatch.setattr(cli, "save_config", lambda config: saved.append(config))
+    server = _real_reference_server()
+    assert run(monkeypatch, server, ["models", "--stage1-model", "nosuchprovider:xyz"]) == 2
+    err = capsys.readouterr().err
+    assert "does not know the provider nosuchprovider" in err
+    assert saved == []
+    # developer-only providers are known: a warning, saved
+    for ref in ("ollama:xxx", "nvidia:xxx"):
+        assert run(monkeypatch, server, ["models", "--stage1-model", ref]) == 0
+        assert "not in the models this Server lists" in capsys.readouterr().err
+    assert [c.stage1_model for c in saved] == ["ollama:xxx", "nvidia:xxx"]
+
+
+def test_a_listed_bare_name_holding_a_colon_is_saved(monkeypatch, capsys):
+    saved = []
+    monkeypatch.setattr(cli, "save_config", lambda config: saved.append(config))
+    catalogs = {"drawing_catalog": [{"id": "ollama-cloud", "models": [{"id": "llama3.2:3b"}]}], "vision_catalog": []}
+    server = _real_reference_server(catalogs=catalogs)
+    assert run(monkeypatch, server, ["models", "--stage1-model", "llama3.2:3b"]) == 0
+    assert saved[0].stage1_model == "llama3.2:3b"
+    assert "does not know" not in capsys.readouterr().err
+
+
+def test_without_the_catalog_an_unknown_provider_is_saved_as_before(monkeypatch, capsys):
+    saved = []
+    monkeypatch.setattr(cli, "save_config", lambda config: saved.append(config))
+
+    def missing(body):
+        raise cli.CliError("HTTP 404: not found")
+    routes = _real_reference_server().routes
+    server = FakeServer(**{"GET /api/models": missing, "POST /api/model-references": routes[("POST", "/api/model-references")]})
+    assert run(monkeypatch, server, ["models", "--stage1-model", "nosuchprovider:xyz"]) == 0
+    assert saved[0].stage1_model == "nosuchprovider:xyz"
+
+
 def test_a_reference_the_server_cannot_resolve_is_refused_and_not_saved(monkeypatch, capsys):
     saved = []
     monkeypatch.setattr(cli, "save_config", lambda config: saved.append(config))

@@ -69,9 +69,9 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
 | `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。この版では今までどおり読み書きします。**送る要求には効きません**が、設定ファイルに保存した値は表示には出ます（`models` の要約と、`paint`・`batch` の標準エラーと要約の `stage1_provider`）。旗を消す版から書かなくなります |
-| `models --stage1-model` | 既定の描画モデルを保存します。**効くのはpaintとbatchです**（`inspect` は `--models` で名指しし、ほかのコマンドは旗かServerの既定に従います）。保存の前にServerに確かめます。`POST /api/model-references` で読めない参照（形が壊れている・知らないprovider）だけを保存せず断ります。Serverの一覧（`GET /api/models`）に出ていないモデルや今は使えないモデルは、**警告を標準エラーに出して保存します**（一覧は開発者モードなどで絞られ、描く時の門は絞らないので、描けるモデルを断らないため。描く時にServerが断ることがあります）。確かめの口が無い古いServerでは今までどおり保存します |
+| `models --stage1-model` | 既定の描画モデルを保存します。**効くのはpaintとbatchです**（`inspect` は `--models` で名指しし、ほかのコマンドは旗かServerの既定に従います）。保存の前にServerに確かめます。`POST /api/model-references` で読めない参照（形が壊れている）と、Serverが知らないproviderの名前（`nosuchprovider:xyz` など。開発者専用・追加されたproviderは知っている側）を保存せず断ります（名前に `:` を含むだけで一覧に載るモデル名、たとえば `llama3.2:3b` は断りません）。Serverの一覧（`GET /api/models`）に出ていないモデルや今は使えないモデルは、**警告を標準エラーに出して保存します**（一覧は開発者モードなどで絞られ、描く時の門は絞らないので、描けるモデルを断らないため。描く時にServerが断ることがあります）。確かめの口が無い古いServerでは今までどおり保存します |
 | `models --vision-provider` | 廃止予定（次の版で消す。効かない）。providerは `--vision-model provider:model` の形で書きます。`--stage1-provider` と同じく、この版では今までどおり設定ファイルに保存され、`models` の要約に出ます（送る要求には効きません）。旗を消す版から書かなくなります |
-| `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` に効きます。`--stage1-model` と同じく保存の前にServerに確かめ、読めない参照だけを断り、一覧に無いモデルは警告して保存します） |
+| `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` に効きます。`--stage1-model` と同じく保存の前にServerに確かめ、読めない参照とServerが知らないproviderだけを断り、一覧に無いモデルは警告して保存します） |
 | `models --list [--purpose {drawing,vision}]` | Serverが今あなたに出しているモデルを `provider:model` と、今使えるか（`available`、使えない理由は `reason`）で、要約の `offered_models` に表示します。`--purpose` で描画（drawing）かVisionだけに絞ります。`--stage1-model` にはここに出た `provider:model` を書きます |
 | `models --color-catalog` | paintとbatchに使う既定のサーバー色カタログを保存します |
 

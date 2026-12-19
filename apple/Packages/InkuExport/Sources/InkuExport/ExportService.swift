@@ -26,14 +26,25 @@ public struct ExportSource: Sendable {
     public func svg(profile: String) throws -> String {
         if profile == "canonical" { return work.svg }
         if profile == "display" {
-            guard let opening = work.svg.range(of: "(<svg[^>]*>)", options: .regularExpression) else { return work.svg }
-            let description = (work.sourceText ?? work.input)
+            // Match Server's _inject_svg_desc: strip XML-invalid controls, then Python str.strip whitespace.
+            let raw = String(String.UnicodeScalarView((work.sourceText ?? work.input).unicodeScalars.filter {
+                !((0...8).contains($0.value) || $0.value == 11 || $0.value == 12 ||
+                  (14...31).contains($0.value) || $0.value == 0xfffe || $0.value == 0xffff)
+            }))
+            let whitespace = CharacterSet(charactersIn: "\u{0009}\u{000a}\u{000b}\u{000c}\u{000d}\u{0020}\u{0085}\u{00a0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}")
+            let cleaned = raw.trimmingCharacters(in: whitespace)
+            guard !cleaned.isEmpty else { return work.svg }
+            let description = cleaned
                 .replacingOccurrences(of: "&", with: "&amp;")
                 .replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;")
-                .replacingOccurrences(of: "\"", with: "&quot;")
             var svg = work.svg
-            svg.insert(contentsOf: "<desc>" + description + "</desc>", at: opening.upperBound)
+            let replacement = "<desc>" + description + "</desc>"
+            if let existing = svg.range(of: #"<desc\b[^>]*>[\s\S]*?</desc>"#, options: [.regularExpression, .caseInsensitive]) {
+                svg.replaceSubrange(existing, with: replacement)
+            } else if let opening = svg.range(of: #"<svg\b[^>]*>"#, options: [.regularExpression, .caseInsensitive]) {
+                svg.insert(contentsOf: replacement, at: opening.upperBound)
+            }
             return svg
         }
         guard let svg = profiles[profile], !svg.isEmpty else { throw ExportFailure("保存時の条件から \(profile) SVG を準備できませんでした。") }

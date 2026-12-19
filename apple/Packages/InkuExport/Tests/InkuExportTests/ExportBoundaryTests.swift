@@ -136,27 +136,48 @@ final class ExportBoundaryTests: XCTestCase, @unchecked Sendable {
             return (artifact, decoded)
         }
 
+        let expectedDisplay = "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\"><desc>保存した &amp; &lt; &gt; \" ' 説明\n二行目</desc><rect width=\"64\" height=\"64\" fill=\"red\"/></svg>"
+        let expectedStamped = expectedDisplay.replacingOccurrences(of: "</svg>", with: #"<metadata id="inku_watermark">{"digest":"3ab6564ba534411daa7487a11c59588fd5fa7525cb611604f7e2baceb8e7c0e8","generator":"inku","render_hash":"saved-render-hash","v":1}</metadata></svg>"#)
         let (artifact, decoded) = try display(saved)
-        XCTAssertEqual(decoded.descriptions, [description, "original SVG note"])
-        XCTAssertEqual(decoded.rootChildren, ["desc", "desc", "rect"])
-        var displayedSVG = String(decoding: artifact.data, as: UTF8.self)
-        XCTAssertTrue(displayedSVG.contains("保存した &amp; &lt; &gt; &quot; ' 説明\n二行目"))
-        let descriptionStart = try XCTUnwrap(displayedSVG.range(of: "<desc>"))
-        let descriptionEnd = try XCTUnwrap(displayedSVG.range(of: "</desc>", range: descriptionStart.upperBound..<displayedSVG.endIndex))
-        displayedSVG.removeSubrange(descriptionStart.lowerBound..<descriptionEnd.upperBound)
-        XCTAssertEqual(Data(displayedSVG.utf8), Data(canonical.utf8))
+        XCTAssertEqual(decoded.descriptions, [description])
+        XCTAssertEqual(decoded.rootChildren, ["desc", "rect", "metadata"])
+        XCTAssertEqual(artifact.data, Data(expectedStamped.utf8))
+        XCTAssertEqual(try WatermarkCore.read(svg: String(decoding: artifact.data, as: UTF8.self))["valid"].bool, true)
         XCTAssertEqual(artifact.name, "inku-saved-display.svg")
         XCTAssertEqual(saved.work, work)
         XCTAssertEqual(try saved.svg(profile: "canonical"), canonical)
+        options.watermark.enabled = false
+        let (plain, plainDecoded) = try display(saved)
+        XCTAssertEqual(plainDecoded.descriptions, [description])
+        XCTAssertEqual(plainDecoded.rootChildren, ["desc", "rect"])
+        XCTAssertEqual(plain.data, Data(expectedDisplay.utf8))
+        XCTAssertEqual(try WatermarkCore.read(svg: String(decoding: plain.data, as: UTF8.self))["found"].bool, false)
         options.svgProfile = "canonical"
         XCTAssertEqual(try ExportService.render(sources: [saved], options: options)[0].data, Data(canonical.utf8))
+        options.watermark.enabled = true
+        let stampedCanonical = try ExportService.render(sources: [saved], options: options)[0].data
+        XCTAssertNotEqual(stampedCanonical, Data(canonical.utf8))
+        XCTAssertEqual(try WatermarkCore.read(svg: String(decoding: stampedCanonical, as: UTF8.self))["valid"].bool, true)
         XCTAssertEqual(saved.work, work)
 
-        options.svgProfile = "display"
+        options.svgProfile = "display"; options.watermark.enabled = false
         var fallback = work; fallback.sourceText = nil
-        XCTAssertEqual(try display(ExportSource(work: fallback)).1.descriptions, [work.input, "original SVG note"])
+        XCTAssertEqual(try display(ExportSource(work: fallback)).1.descriptions, [work.input])
         var empty = work; empty.sourceText = ""
-        XCTAssertEqual(try display(ExportSource(work: empty)).1.descriptions, ["", "original SVG note"])
+        XCTAssertEqual(try display(ExportSource(work: empty)).0.data, Data(canonical.utf8))
+    }
+
+    func testDisplayDescriptionFollowsServerFirstMatchAndCleaning() throws {
+        var work = source().work
+        work.sourceText = " \u{0} A & < > \" ' \u{b}B \n"
+        work.svg = "<SVG><g><DESC lang=\"en\">old\nfirst</DESC><desc>second</desc></g></SVG>"
+        XCTAssertEqual(try ExportSource(work: work).svg(profile: "display"),
+                       "<SVG><g><desc>A &amp; &lt; &gt; \" ' B</desc><desc>second</desc></g></SVG>")
+        work.svg = "<SVG width=\"1\"><rect/></SVG>"
+        XCTAssertEqual(try ExportSource(work: work).svg(profile: "display"),
+                       "<SVG width=\"1\"><desc>A &amp; &lt; &gt; \" ' B</desc><rect/></SVG>")
+        work.sourceText = "\u{0}\u{fffe} \n"
+        XCTAssertEqual(try ExportSource(work: work).svg(profile: "display"), work.svg)
     }
 
     // Failure: the DDL envelope loses aliases, includes unused plugins, or rounds a u64 definition value.
@@ -168,14 +189,20 @@ final class ExportBoundaryTests: XCTestCase, @unchecked Sendable {
         let lock: ExactJSON = .object(["qualified_name": .string("Nature.leaves"), "version": .string("1.0.0")])
         let exported = try ExactJSON(data: ExportService.ddl(ExportSource(work: work, pluginDefinitions: [definition, unused, definition], pluginSummaries: ["saved definition"], pluginLocks: [lock])))
         XCTAssertEqual(exported["schema"].string, "inku.ddl-export.v2")
-        XCTAssertEqual(exported["saijiki"].string, "inku.saijiki.v4")
+        XCTAssertEqual(exported["saijiki"].string, "inku.saijiki.v5")
         XCTAssertEqual(exported["ddl"].string, work.ddl)
         let plugins = try XCTUnwrap(exported["plugins"].array)
         XCTAssertEqual(plugins.count, 1)
         XCTAssertEqual(plugins[0]["definition"], definition)
         XCTAssertEqual(plugins[0]["note"].string, "saved definition")
         var options = ExportOptions(); options.format = .svg; options.svgProfile = "canonical"
+        options.watermark.enabled = false
         XCTAssertEqual(try ExportService.render(sources: [ExportSource(work: work)], options: options)[0].data, Data(originalSVG.utf8))
+        options.watermark.enabled = true
+        let stamped = try ExportService.render(sources: [ExportSource(work: work)], options: options)[0].data
+        XCTAssertNotEqual(stamped, Data(originalSVG.utf8))
+        XCTAssertEqual(try WatermarkCore.read(svg: String(decoding: stamped, as: UTF8.self))["valid"].bool, true)
+        XCTAssertEqual(work.svg, originalSVG)
         options.svgProfile = "compat"
         XCTAssertThrowsError(try ExportService.render(sources: [ExportSource(work: work)], options: options))
     }

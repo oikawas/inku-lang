@@ -5238,6 +5238,8 @@ It does not save or change history, or change the render engine version.
 
 Choose the drawing model with `--stage1-model` (in `provider:model` form); the CLI sends the same value for every send (`--stage1-provider` is deprecated and removed in the next release; it has no effect and is not sent to the API, and the summary's provider is split out of `provider:model`. `--vision-provider`, `--sketch-grain`, `vision-review`, `review evaluate` and `refine generate` are deprecated too). `--stage2-provider` / `--stage2-model` are retired, and the completion-model keys (`stage2_*`) in the configuration file are neither read nor written.
 
+A `paint` or `batch` that writes no flag for a drawing choice sends none: the Server draws under its own defaults, which are not the Web UI's. `--defaults web` makes the CLI read the signed-in user's drawing defaults for the run's input tab (`model_settings.draw_defaults` of `GET /api/auth/me`; tab `describe` for `paint`, `batch_text` for `batch`, `image` for `--image`) and fill only the flags the author did not write (a written flag wins; `--route stages` gets no `--placement`; a child gets no `--kotei`). A Server that does not return the defaults is refused. `--like WORK_ID` fills the same way from the choices a saved work recorded, through `POST /api/auth/me/draw-options/for-tab`. A request that names neither is unchanged byte for byte.
+
 `inku-cli paint` and `inku-cli batch` support `--input-mode paint|ddl`.
 The default `paint` mode sends natural-language input to `/api/paint` and runs
 the full pipeline: writing the instructions -> completion when holes remain ->

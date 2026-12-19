@@ -70,9 +70,10 @@ uv run inku-cli refine perform PARENT_ID --kind layout -o ./test_output --png
 * **Choosing the `--kind` parameter**:
   * `layout`: Reconstruct coordinates and size balance. It sets a new `composition_seed` and chooses again the ranges and angles written as numbers in the instructions (no model; completion runs only when holes remain).
   * `color`: Apply a different color catalog (very fast; no LLM call).
+  * `arrangement`: another arrangement of colors within the same catalog (`--index N`; `--list` shows the plan). `ground`: another ground (`--material NAME`; `--list`). `tool`: other tools (`--mode`, `--tool IDX=WORD`, `--index`; `--list`). `fit`: fit onto another paper (`--canvas-aspect ID`). These four are drawn by the Server from the saved work and saved with the `derivation_metadata` it returned, as it came.
 * **Expected Output**: Without `-o`, a JSON object with the refined child work's metadata. With `-o DIR`, the command writes `refine-<kind>-<render_hash_short>.json` and `.svg` (and `.png` with `--png`) to DIR and prints a `Saved:` line instead of JSON.
 
-`--kind` is recorded on the server as `derivation_kind`, in the same order: `layout_change` and `catalog_change`. Read that value when verifying a lineage edge. The touch (`touch`) and reading (`reading`) refinements were removed on 2026-10-14; edges made before then stay `touch_change` and `reinterpretation`.
+`--kind` is recorded on the server as `derivation_kind`: `layout` / `color` / `arrangement` / `ground` / `tool` / `fit` become `layout_change` / `catalog_change` / `color_arrangement_change` / `ground_change` / `tool_change` / `canvas_fit`. Read that value when verifying a lineage edge. The touch (`touch`) and reading (`reading`) refinements were removed on 2026-10-14; edges made before then stay `touch_change` and `reinterpretation`.
 
 ### Step 4: Traverse and Verify the Lineage Tree
 Verify that the newly generated child node is correctly connected to the parent node.
@@ -113,7 +114,7 @@ Compare the exported PNGs under the same viewing conditions. Check the descripti
 
 ### 0.7 Beware the silent sender
 
-**`paint` and `batch` paint under the server default for every flag you omit**, and the server default is not always the Web UI default. When comparing autonomous runs against Web UI results, state these five explicitly.
+**`paint` and `batch` paint under the server default for every flag you omit**, and the server default is not always the Web UI default. When comparing autonomous runs against Web UI results, **make `--defaults web` the first answer**: it reads your Settings "drawing defaults" (`GET /api/auth/me`) and fills only the flags you did not write with the Web UI's values (a flag you write wins; an older Server that does not return `draw_defaults` is refused). To draw with the choices of a saved work, use `--like WORK_ID` (not together with `--defaults web`). To pin the flags one by one instead, state these five explicitly.
 
 | Flag | Server default | Web UI default |
 |---|---|---|
@@ -124,10 +125,14 @@ Compare the exported PNGs under the same viewing conditions. Check the descripti
 | `--catalog-mode` | `fixed` | user setting |
 
 ```sh
+uv run inku-cli paint "TEXT" --defaults web -o ./out --png
+# pinning the flags instead
 uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catalog-mode auto -o ./out --png
 ```
 
-Variation is retired. Do not use the old amplitude or seed flags. Refinement has two operations: placement and color catalog (touch and reading were removed on 2026-10-14). Saved variation metadata remains a historical record and is never sent in new requests or saves. Pipeline work IDs and Score variation are separate contracts and are unchanged.
+A test work drawn entirely by an AI can take its note as it is saved: `--save-history --note "test data"` (`--note` leaves the star as it is).
+
+Variation is retired. Do not use the old amplitude or seed flags. Refinement covers placement, color catalog, color arrangement, ground, tools and paper fit (the old touch and reading refinements were removed on 2026-10-14). Saved variation metadata remains a historical record and is never sent in new requests or saves. Pipeline work IDs and Score variation are separate contracts and are unchanged.
 
 ### 1. `lineage`
 * **`lineage show <ITEM_ID> [--depth D] [--limit L] [--json]`**
@@ -135,8 +140,8 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement has
   * Use `--json` to print the raw response, including all nodes and edges (each edge carries `parent_node_id` and `child_node_id`).
 
 ### 2. `refine`
-* **`refine perform <ITEM_ID> --kind {layout|color} [-o DIR] [--png] [--no-save]`**
-  * Draws an option from the target work's saved instructions (DDL), connects it to the parent, and saves it to history unless `--no-save` is given. The description is not read again (`layout` changes only the composition seed, `color` only the color catalog).
+* **`refine perform <ITEM_ID> --kind {layout|color|arrangement|ground|tool|fit} [-o DIR] [--png] [--no-save]`**
+  * Draws an option from the target work's saved instructions (DDL), connects it to the parent, and saves it to history unless `--no-save` is given. The description is not read again (`layout` changes only the composition seed, `color` only the color catalog). The flags of `arrangement`, `ground`, `tool` and `fit` are in the main reference's refinement section.
 * **`refine save <PARENT_NODE_ID> --kind K --file SCORE_JSON --input-text T`**
   * Manually imports a Score JSON as a child node connected to a parent.
 
@@ -146,6 +151,15 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement has
   * Reads one root-to-target branch sequentially through a vision-capable model and writes a first-person recitation.
   * By default it appends a signed record. `--dry-run` prints without saving.
   * This is an observational mirror, not an evaluation or selection command, and must not feed generation, refinement, or branch choice.
+
+### 2.6 `execution`
+* **`execution show <VARIATION_ID>`**, **`execution approve|decline|edit|perform|cancel <EXECUTION_ID>`**
+  * When `paint` / `batch` stops on a 409 for a patch approval or the author's DDL, continue the run instead of sending the generation again. The end of the 409 message names `variation_id`, `execution_id` and `revision`. `approve` takes `--revision R --digest D`, `decline` takes `--digest D`, `edit` takes `--revision R --file DDL`, and every one takes `--wait` (poll until busy is false). Use the revision and digest you read with `execution show`; reread after a 409 `authority_conflict` / `stale_result`.
+
+### 2.7 `history mark`, `history trash`, `history restore`
+* **`history mark <ITEM_ID> [--star|--no-star] [--note T] [--for-revision|--no-for-revision] [--title T] [--for-share|--no-for-share]`**
+  * With `--note` alone it reads the present star and sends it with the note (the Server's `/star` takes `starred` with a default of false, so a note alone would take the star off).
+* **`history trash|restore <WORK_ID>...`** (full UUIDs)
 
 ### 3. `inspect`
 * **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**

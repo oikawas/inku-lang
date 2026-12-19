@@ -70,9 +70,10 @@ uv run inku-cli refine perform PARENT_ID --kind layout -o ./test_output --png
 * **パラメータ `--kind` の選択基準**:
   * `layout`: 線の位置や大きさを再構築したいとき。新しい `composition_seed` を置き、指示書の数で書いた範囲と角度を選び直す（モデルを使わない。指示書に穴が残るときだけ補完を通る）
   * `color`: 他の色カタログを適用したいとき（LLM呼び出しなし）
+  * `arrangement`: 同じ色カタログの中で色の取り合わせを替えたい（`--index N`、`--list` でplan）。`ground`: 地を替えたい（`--material NAME`、`--list`）。`tool`: 道具を替えたい（`--mode`・`--tool IDX=WORD`・`--index`、`--list`）。`fit`: 別の紙へはめ込みたい（`--canvas-aspect ID`）。この4種はServerが保存済みの作品から描き、返った `derivation_metadata` をそのまま載せて保存します
 * **期待される出力**: `-o`を省くと派生作品のメタデータを JSON で表示します。`-o DIR` を付けると DIR に `refine-<kind>-<render_hash_short>.json` と `.svg`（`--png` を付けると `.png` も）を書き、JSON の代わりに `Saved:` の行を表示します。
 
-`--kind` はサーバーへ `derivation_kind` として記録されます（順に `layout_change` / `catalog_change`）。系譜のedgeを検証するときはこの値を読みます。タッチ（`touch`）と読み取り（`reading`）の推敲は2026-10-14に削除しました。前に作った作品の辺は `touch_change`・`reinterpretation` のまま残ります。
+`--kind` はサーバーへ `derivation_kind` として記録されます（`layout` / `color` / `arrangement` / `ground` / `tool` / `fit` の順に `layout_change` / `catalog_change` / `color_arrangement_change` / `ground_change` / `tool_change` / `canvas_fit`）。系譜のedgeを検証するときはこの値を読みます。タッチ（`touch`）と読み取り（`reading`）の推敲は2026-10-14に削除しました。前に作った作品の辺は `touch_change`・`reinterpretation` のまま残ります。
 
 ### ステップ 4: 作品系譜の探索と状態確認
 追加した派生作品が、親作品のツリーに対して正しくエッジ（派生タイプ）で連結されているかをコンソール上で探索します。
@@ -113,7 +114,7 @@ uv run inku-cli lineage show PARENT_ID
 
 ### 0.7 沈黙する送り手に注意する
 
-**`paint` / `batch` は、書かなかった旗についてサーバーの既定で描きます。**そしてサーバーの既定はWeb UIの既定と同じとは限りません。自律運転の結果をWeb UIの結果と比べる場合は、次の五つを明示してください。
+**`paint` / `batch` は、書かなかった旗についてサーバーの既定で描きます。**そしてサーバーの既定はWeb UIの既定と同じとは限りません。自律運転の結果をWeb UIの結果と比べる場合は、**`--defaults web` を第一の解にしてください**。設定の「描くときのデフォルト」（`GET /api/auth/me`）を読み、書かなかった旗だけをWeb UIと同じ値で埋めます（書いた旗が勝ちます。`draw_defaults` を返さない旧Serverは断って止まります）。ある保存作品と同じ選択で描くなら `--like WORK_ID`（`--defaults web` とは併用できません）。旗を一つずつ固定して比べる場合は、次の五つを明示してください。
 
 | 旗 | サーバー既定 | Web UI既定 |
 |---|---|---|
@@ -124,10 +125,13 @@ uv run inku-cli lineage show PARENT_ID
 | `--catalog-mode` | `fixed` | ユーザー設定 |
 
 ```sh
+uv run inku-cli paint "TEXT" --defaults web -o ./out --png
+# 旗で固定する場合
 uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catalog-mode auto -o ./out --png
 ```
 
-変奏は廃止しました。旧強度・seedの旗を使わないでください。推敲は配置・色カタログの2操作です（タッチと読み取りは2026-10-14に削除）。保存済みの変奏情報は旧作品の記録として保持し、新規要求や保存には渡しません。pipelineの作品IDとScoreの揺らぎは別の契約で、変更しません。
+全自動で描いた試験作品には、保存と同時に `--save-history --note "test data"` でコメントを付けられます（`--note` は星を変えません）。
+変奏は廃止しました。旧強度・seedの旗を使わないでください。推敲は配置・色カタログ・色の取り合わせ・地・道具・はめ込みです（タッチと読み取りの旧い推敲は2026-10-14に削除）。保存済みの変奏情報は旧作品の記録として保持し、新規要求や保存には渡しません。pipelineの作品IDとScoreの揺らぎは別の契約で、変更しません。
 
 ### 1. `lineage`
 * **`lineage show <ITEM_ID> [--depth D] [--limit L] [--json]`**
@@ -135,8 +139,8 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
   * `--json` を指定すると、ツリーに含まれる全ノードとエッジの接続情報（`parent_node_id`, `child_node_id`）を取得できます。
 
 ### 2. `refine`
-* **`refine perform <ITEM_ID> --kind {layout|color} [-o DIR] [--png] [--no-save]`**
-  * 対象作品の保存した指示書（DDL）から局所的な別案を描き、系譜を繋いで履歴に保存します。記述は読み直しません（`layout` は配置の seed、`color` は色カタログだけを替える）。
+* **`refine perform <ITEM_ID> --kind {layout|color|arrangement|ground|tool|fit} [-o DIR] [--png] [--no-save]`**
+  * 対象作品の保存した指示書（DDL）から局所的な別案を描き、系譜を繋いで履歴に保存します。記述は読み直しません（`layout` は配置の seed、`color` は色カタログだけを替える）。`arrangement`・`ground`・`tool`・`fit` の旗と使い分けは基本リファレンスの「推敲と派生生成」にあります。
 * **`refine save <PARENT_NODE_ID> --kind K --file SCORE_JSON --input-text T`**
   * ローカルで編集・生成した Score JSON を、任意の親ノードに接続する子ノードとして直接インポートします。
 
@@ -146,6 +150,15 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
   * rootから対象作品までの一本の枝を、vision対応モデルが世代順に一人称で読みます。
   * 通常は署名付き奥書を追記保存します。`--dry-run`は保存せず標準出力だけを行います。
   * 奥書は評価・選別コマンドではなく、生成、推敲、枝選択へ接続してはいけません。
+
+### 2.6 `execution`
+* **`execution show <VARIATION_ID>`**・**`execution approve|decline|edit|perform|cancel <EXECUTION_ID>`**
+  * `paint`／`batch` が承認待ち・作者編集待ちの409で止まったとき、同じ生成を再送せずに続けます。409のメッセージの末尾に `variation_id`・`execution_id`・`revision` が出ます。`approve` は `--revision R --digest D`、`decline` は `--digest D`、`edit` は `--revision R --file DDL`、全てに `--wait`（busy が false になるまで待つ）。revision と digest は `execution show` で読んだ値を使い、`authority_conflict`／`stale_result` の409では読み直します。
+
+### 2.7 `history mark`・`history trash`・`history restore`
+* **`history mark <ITEM_ID> [--star|--no-star] [--note T] [--for-revision|--no-for-revision] [--title T] [--for-share|--no-for-share]`**
+  * `--note` だけのときは今の星を読み直して一緒に送ります（Serverの `/star` は `starred` の既定が false で、コメントだけだと星が外れるため）。
+* **`history trash|restore <WORK_ID>...`**（UUIDの全文）
 
 ### 3. `inspect`
 * **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**

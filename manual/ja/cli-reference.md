@@ -30,7 +30,8 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | activity | 実行中の描画と登録されたバッチを確認。管理者は `--all` で全利用者と描画枠も表示 |
 | models | CLI既定の描画モデル（指示書を書く工程と補完に共通）・Visionモデルと色カタログの設定 |
 | paint / batch | 記述または指示書から単体・一括描画 |
-| refine | 既存作品から要素（構図・色）を推敲し派生を生成・保存 |
+| refine | 既存作品から要素（構図・色・色の取り合わせ・地・道具・はめ込み）を推敲し派生を生成・保存 |
+| execution | 承認待ち・作者編集待ち（`paint`／`batch` の409）で止まった実行の続き（show・approve・decline・edit・perform・cancel） |
 | lineage | 作品の系譜（親・子・兄弟）ツリーの探索表示 |
 | colophon | 起点から対象作品までの一本の枝を、追記専用の読みとして朗読 |
 | inspect | 同一記述に対する複数モデルの解釈・描画を順に実行して比較 |
@@ -39,7 +40,7 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | replay | 保存済み作品を現行engineで描き直して保存済みSVGと比較し、必要なら子として保存（Webの`再演`） |
 | render-local | 指定checkoutのcoreでScoreをoffline描画・比較。サーバー接続・DB保存なし |
 | demo-instruction | デモ用記述の生成 |
-| history / history-export | 履歴一覧とhash指定の書き出し。`history show` / `history png` はUUID（先頭数文字でも可）で1作品を読み出す |
+| history / history-export | 履歴一覧とhash指定の書き出し。`history show` / `history png` はUUID（先頭数文字でも可）で1作品を読み出す。`history mark`（星・コメント・題・推敲・共有の印）と `history trash` / `history restore`（ごみ箱）で印を付ける |
 | workpack | 作品パックの書き出し（export）、確認（plan）、取り込み（import） |
 | unread-words | 本人の未読語台帳。管理者は --all で全体集計 |
 | contact-sheet / analyze / ddl-compare | ローカル成果物の比較・解析（`analyze --replay` と `analyze --census --history` はサーバーのAPIを呼ぶ） |
@@ -75,7 +76,14 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 
 ## paint と batch の旗
 
-paintとbatchは同じ旗を受け取ります（画像から描く旗と `--full-json` はpaintだけ）。batchだけが `--continue-on-error`、`--summary-json PATH`（既定は `--out-dir` を指定したときだけ OUT_DIR/analysis-summary.json。指定しなければファイルは書かれず、JSONは標準出力に出ます）、`--composition-count N` を持ちます。**旗を書かなければサーバーの既定が使われ、サーバーの既定はWeb UIの既定と同じとは限りません。**
+paintとbatchは同じ旗を受け取ります（画像から描く旗と `--full-json` はpaintだけ）。batchだけが `--continue-on-error`、`--summary-json PATH`（既定は `--out-dir` を指定したときだけ OUT_DIR/analysis-summary.json。指定しなければファイルは書かれず、JSONは標準出力に出ます）、`--composition-count N` を持ちます。**旗を書かなければサーバーの既定が使われ、サーバーの既定はWeb UIの既定と同じとは限りません。**Web UIと同じ絵にしたいときは `--defaults web`（下記）を使います。
+
+### Webの既定と記録された選択を使う
+
+| 旗 | 内容 |
+|---|---|
+| `--defaults {none,web}` | `none`（既定）は書いた旗だけを送ります。`web` は設定の「描くときのデフォルト」（入力タブごと。paintは `describe`、batchは `batch_text`、`--image` は `image`）を `GET /api/auth/me` で読み、**書かなかった旗だけ**を埋めます。埋めるのは `route`・`composition`・`sketch`・`kotei`・`placement`・`wild`・色カタログ（idとmode）・`canvas_aspect`・モデル（保存したCLIのモデルより優先）です。書いた旗は常に勝ちます。`--route stages` なら `--placement`・`--composition`・`--kotei` は埋めず、親（`--parent`）があれば `--kotei` を埋めません。`draw_defaults` を返さない旧Serverは、黙って `none` にせず断って止めます。`--input-mode ddl` とは併用できません |
+| `--like WORK_ID` | `--defaults` と同じ埋め方で、保存済み作品に記録された選択を使います（Webで作品を開くときと同じ）。`POST /api/auth/me/draw-options/for-tab` が返す値に従い、`wild` と `kotei` は作品の記録でなくタブの既定になります。`--defaults web` とは併用できません。記録は `history show WORK_ID --part draw-options` で読めます |
 
 ### 入力と出力
 
@@ -107,21 +115,34 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 | `--provenance-file PATH` | 来歴をUTF-8ファイルから読む。`-` は標準入力 |
 | `--vision-model MODEL` | DDLを書くVisionモデル。省略すると `models --vision-model` で保存したモデル |
 
-`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-provider` / `--stage1-model` は併用できない。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
+`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-provider` / `--stage1-model`・`--parent`・`--derivation-kind`・`--auto-title`・`--no-count-generation`・`--display-label` は併用できない。`--defaults web` は `image` タブの色カタログ・用紙・Visionモデルを、`--like` は同じ項目を作品の記録から埋める。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
 ```
 
+### 保存する作品の印と、子として描く
+
+| 旗 | 内容 |
+|---|---|
+| `--auto-title` | 親のない新しい保存作品に、記述から書いた題を付けます（設定の `auto_title` と同じ）。`--save-history` が要ります。書かなければ送りません |
+| `--no-count-generation` | この描画を生成回数に数えません。書かなければ送らず、Serverは数えます |
+| `--display-label TEXT` | 履歴に出す表示ラベル（バッチ番号・demoなど）。書かなければ送りません |
+| `--note TEXT` | 保存の後に、その作品へコメントを書きます（`--save-history` が要る）。星はそのままです。AIが最初から最後まで自動で動かす作品に付ける旗で、`test data` の印はこれで付けます |
+| `--parent WORK_ID`（paintのみ） | 保存済み作品の子として描きます（`--save-history` が要る）。親の系譜ノードを `lineage_parent_node_id` に送り、親があると `--defaults web` / `--like` は `kotei` を埋めません（`--kotei` を書けば送ります）。親の記述をDDLが握っている作品には409 `description_locked` で断られ、メッセージはServerの言うままに出ます |
+| `--derivation-kind {description_edit,model_comparison,language_comparison,canvas_aspect_change}`（paintのみ） | `--parent` と使い、子が親からどう派生したかを記録します。書かなければServerが `description_edit` を記録します |
+
+`--image` はこれらのうち `--note` だけを受け取ります。DDL入力（`--input-mode ddl`）では `--defaults`・`--like`・`--parent`・`--derivation-kind` を断り、`--auto-title`・`--no-count-generation`・`--display-label` は警告して送りません。
+
 ### 写生
 
 | 旗 | 内容 |
 |---|---|
-| `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。Server の既定はなし（off）。Web UI は設定の既定で、新規の利用者は on。同じ絵にするなら旗を書く |
+| `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。Server の既定はなし（off）。Web UI は設定の既定で、新規の利用者は on。同じ絵にするなら `--defaults web`（または旗を書く） |
 | `--sketch-grain {fine,coarse}` | 廃止予定（次の版で消す）。効かない旗で、使うと標準エラーに警告が出ます。保存済み作品の `sketch_grain` の読み書きは残ります |
 | `--sketch-text TEXT` | 写生を頼まず、この写生文を使う（保存済みまたは手で直した写生の再演） |
-| `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。Server の既定）か `read_and_draw`（Web の「言葉で描く」。Web の新規の利用者の既定。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
-| `--composition {off,on}` | `--route read_and_draw` のときだけ。`on` は記述（と読み）から先に構図と法則を決め、それに向けて指示書を書き、測って合わせ、直し、確定の前に配色を選ぶ。`off`（Server の既定。Web の新規の利用者の既定は `on`）は構図と法則を通さずに書く。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
+| `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。Server の既定）か `read_and_draw`（Web の「言葉で描く」。Web の新規の利用者の既定。`--defaults web` で埋まる。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
+| `--composition {off,on}` | `--route read_and_draw` のときだけ。`on` は記述（と読み）から先に構図と法則を決め、それに向けて指示書を書き、測って合わせ、直し、確定の前に配色を選ぶ。`off`（Server の既定。Web の新規の利用者の既定は `on`で、`--defaults web` で埋まる）は構図と法則を通さずに書く。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
 | `--placement {numbers,words}` | `--route read_and_draw` のとき、位置を言葉と座標で書く（`words`。省くとこちら）か数だけで書く（`numbers`）。`words` は `--route stages` では Server が断り、CLI も送る前に断る。DDL 入力では効かない（警告して送る） |
 | `--kotei {off,on}` | `--route read_and_draw` のときだけ。`on` は書き手に、ものの作り方の三つの言葉（削り跡・塗り残し・重ね描き）と使う場面を渡す。`off`（Server の既定。Web の新規の利用者の既定も `off`）は渡さない。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
 
@@ -233,7 +254,9 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 | `history acl` | （引数は作品IDのみ）いま誰がその作品を見られる／変えられるかを表示します |
 | `history peers` | （旗なし）自分と同じ組織グループの利用者をIDつきで一覧します |
 | `history state` | `--bytes`（応答が届いた実バイト数を添えます）。作品の総数と、最新の作品の時刻とIDだけを返します。**作品の絵は1バイトも読みません**ので、一覧を取り直す前に「変わったかどうか」だけを安く確かめられます |
-| `history show WORK_ID` | `--part {all,description,ddl,score}`。作品の記述（作者が書いた文）・DDL・JSON Scoreを表示します。既定の `all` は `id`・`at`・`description`・`ddl`・`score` を1つのJSONで、`description`・`ddl` はその文だけを、`score` はJSON Scoreだけを出します |
+| `history show WORK_ID` | `--part {all,description,ddl,score,draw-options}`。作品の記述（作者が書いた文）・DDL・JSON Score・記録された描画の選択を表示します。既定の `all` は `id`・`at`・`description`・`ddl`・`score`・`draw_options` を1つのJSONで、`description`・`ddl` はその文だけを、`score` はJSON Scoreだけを、`draw-options` は作品に記録された選択（route・placement・sketch・composition・kotei・wild・catalog・canvas_aspect・models。記録の無い項目は null）だけを出します |
+| `history mark WORK_ID` | `--star` / `--no-star`・`--note TEXT`（240字まで。空文字で消す）・`--for-revision` / `--no-for-revision`・`--title TEXT`（空文字で消す）・`--for-share` / `--no-for-share`（`--share-group-id ID`）。**`--note` だけを書いたときは今の星を読み直して一緒に送ります**（Serverの `/star` は `starred` の既定が false で、コメントだけ送ると星が外れるため）。一つも書かなければ断ります |
+| `history trash WORK_ID...` / `history restore WORK_ID...` | ごみ箱へ移す／戻す。**UUIDの全文**で指定します（ごみ箱の作品は一覧に出ないので先頭数文字は使えません）。見つからないIDは数えず飛ばされます。永久削除は専用コマンドにせず `api` のままです |
 | `history png WORK_ID` | `--out` / `-o`（必須。末尾が `/` のパスか既存のディレクトリなら、その中に `<UUID>.png`）/ `--size`（長い辺の画素数、64以上、既定1024）。保存された表示用のSVGを、画だけのPNGに焼きます。AIに作品を見せる時に使います |
 
 `WORK_ID` は作品のUUIDです。WebのキャンバスやライブラリーのUUIDのコピーボタン（`#`）でコピーでき、履歴のプレビューには先頭8文字が出ます。先頭の数文字だけでも指定できますが、2つ以上の作品に当てはまる時は候補を示して止まります。hashと違い、別の作品が同じUUIDになることはなく、保存の後に変わることもありません。
@@ -388,38 +411,32 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 
 ### 409の承認・作者編集待ちから続ける
 
-`paint`／`batch`が`pipeline_patch_approval_required`または`pipeline_author_action_required`で409になったら、同じ生成を再送せず、応答の`detail.current_view`を確認します。`pipeline_variation_id`／`pipeline_execution_id`が対象です。以下の`VARIATION_ID`／`EXECUTION_ID`と`REVISION`は、その応答または最新viewの`variation_id`／`execution_id`／`authority.revision`へ置き換えます。revisionは10進文字列のまま使います。
+`paint`／`batch`が`pipeline_patch_approval_required`または`pipeline_author_action_required`で409になったら、同じ生成を再送せず、止まった実行を `execution` で続けます。409のメッセージの末尾に、対象の `variation_id`・`execution_id`・`revision` と `inku-cli execution show VARIATION_ID` の案内が出ます（`detail.current_view` と `pipeline_variation_id`／`pipeline_execution_id` からの写しです）。以下の`VARIATION_ID`／`EXECUTION_ID`と`REVISION`は、それらまたは最新viewの`variation_id`／`execution_id`／`authority.revision`へ置き換えます。revisionは10進文字列のまま使います。`execution` の各コマンドは、Web の同じボタンが送る pipeline の呼び出しを一つずつ送るだけで、CLIは何も足しません。
 
 ```sh
-uv run inku-cli api GET /api/pipeline/variations/VARIATION_ID
+uv run inku-cli execution show VARIATION_ID
 ```
 
-`busy`がfalseになってから操作します。`phase.tag=awaiting_patch_approval`なら、現在の`document.source`と`phase.candidate.source`／`phase.patch`を読み、採用する場合だけ`phase.proposal_digest`を`DIGEST`へ写して送ります。
+`busy`がfalseになってから操作します（`--wait` を付けると、busy が false になるまで待ってから表示します。`execution` の全コマンドが持ちます）。`phase.tag=awaiting_patch_approval`なら、現在の`document.source`と`phase.candidate.source`／`phase.patch`を読み、採用する場合だけ`phase.proposal_digest`を`DIGEST`へ写して送ります。
 
 ```sh
-uv run inku-cli api POST /api/pipeline/executions/EXECUTION_ID/commands \
-  --data '{"tag":"approve_patch","expected_revision":"REVISION","proposal_digest":"DIGEST"}'
+uv run inku-cli execution approve EXECUTION_ID --revision REVISION --digest DIGEST
 ```
 
-採用せず自分で直す場合は、同じendpointへ`{"tag":"decline_patch","proposal_digest":"DIGEST"}`を送り、最新viewを読みます。`needs_user_edit`などで編集する場合も、`document`があれば`document.source`を元にDDL全文を直し、なければ作者がDDL全文を書きます。次の内容をUTF-8の`author-ddl.json`へ保存して送ります。
-
-```json
-{"expected_revision":"REVISION","source":"修正したDDL全文"}
-```
+採用せず自分で直す場合は `execution decline EXECUTION_ID --digest DIGEST` を送り、最新viewを読みます。`needs_user_edit`などで編集する場合も、`document`があれば`document.source`を元にDDL全文を直し、なければ作者がDDL全文を書きます。全文をUTF-8のファイル（`-` で標準入力）へ保存して送ります。
 
 ```sh
-uv run inku-cli api POST /api/pipeline/executions/EXECUTION_ID/author-ddl --file author-ddl.json
-uv run inku-cli api GET /api/pipeline/variations/VARIATION_ID
+uv run inku-cli execution edit EXECUTION_ID --revision REVISION --file author.ddl
+uv run inku-cli execution show VARIATION_ID
 ```
 
-編集応答が新しいvariation／executionを返した場合は以後そのIDを使います。GETを間隔を空けて繰り返し、`busy=false`かつ`phase.tag=score_ready`で`delivery`があることを確認して演奏します。承認後にも同じ確認が必要です。
+編集応答が新しいvariation／executionを返した場合は以後そのIDを使います。`show` を間隔を空けて繰り返す（または `--wait`）で、`busy=false`かつ`phase.tag=score_ready`で`delivery`があることを確認して演奏します。承認後にも同じ確認が必要です。
 
 ```sh
-uv run inku-cli api POST /api/pipeline/executions/EXECUTION_ID/commands --data '{"tag":"perform"}'
-uv run inku-cli api GET /api/pipeline/variations/VARIATION_ID
+uv run inku-cli execution perform EXECUTION_ID --wait
 ```
 
-`busy=false`で`result`が出るまでpollし、完成結果を確認します。再び承認・編集待ちなら該当手順へ戻り、`failed`／`cancelled`なら止めます。`authority_conflict`／`stale_result`の409では`current_view`を読み直し、古いrevisionやdigestを再送しません。承認・編集・演奏は同じログイン利用者のexecutionに対して行います。
+`busy=false`で`result`が出るまで待ち、完成結果を確認します。再び承認・編集待ちなら該当手順へ戻り、`failed`／`cancelled`なら止めます（途中で止めるときは `execution cancel EXECUTION_ID`）。`authority_conflict`／`stale_result`の409では`execution show`で最新viewを読み直し、古いrevisionやdigestを再送しません。承認・編集・演奏は同じログイン利用者のexecutionに対して行います。
 
 
 ## AI自律および作品品質向上のためのコマンド
@@ -442,7 +459,16 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
   ```sh
   uv run inku-cli refine perform WORK_ID --kind layout -o ./refinements --png
   ```
-  `--kind` に `layout` (構図), `color` (配色カタログ) のいずれかを指定し、別案を生成してサーバーに保存します。`-o` が指定された場合はローカルファイルとしても書き出します。どちらも Web の推敲と同じく、元の作品の保存した指示書（DDL）から描き、記述を読み直しません。`layout` は指示書の範囲を新しい配置の seed で選び直し、`color` は保存した Score を別の色カタログで描きます。DDLを編集した作品も同じように推敲できます。写生は元の作品の写生文をそのまま引き継ぎ、写生を呼び直しません。`--no-save` を付けると保存しません。`refine generate` は `refine perform` と同じ引数・同じ処理の別名で、互換のために残しています。`refine --help` には表示されません。
+  `--kind` に `layout` (構図), `color` (配色カタログ), `arrangement` (色の取り合わせ), `ground` (地), `tool` (道具), `fit` (別の紙へのはめ込み) のいずれかを指定し、別案を生成してサーバーに保存します。`-o` が指定された場合はローカルファイルとしても書き出します。どちらも Web の推敲と同じく、元の作品の保存した指示書（DDL）から描き、記述を読み直しません。`layout` は指示書の範囲を新しい配置の seed で選び直し、`color` は保存した Score を別の色カタログで描きます。DDLを編集した作品も同じように推敲できます。写生は元の作品の写生文をそのまま引き継ぎ、写生を呼び直しません。`--no-save` を付けると保存しません。新しい4種は、Serverが保存済みの作品から描き直します（plan → render の順）。保存は `POST /api/history` に、Serverが返した `derivation_metadata`（法則の記録を含む）をそのまま載せます（CLIは記録の鍵を自分では書きません）。`derivation_kind` は順に `color_arrangement_change`・`ground_change`・`tool_change`・`canvas_fit` です。`wild` は `--wild` を書いたときだけ送り、Serverの既定（作品が wild でも off）に従います。
+
+  | `--kind` | 旗 |
+  |---|---|
+  | `arrangement` | `--index N`（省くとplanの先頭）・`--list`（planを表示して描かない） |
+  | `ground` | `--material NAME`（必須）・`--list` |
+  | `tool` | `--mode {uniform,per_sentence}`（既定 `uniform`）・`--tool IDX=WORD`（繰り返せる。省くとplanの変更の `--index` 番目、既定は先頭）・`--list` |
+  | `fit` | `--canvas-aspect ID`（必須） |
+
+  別の種類の旗を書くと、送る前に断ります。`refine generate` は `refine perform` と同じ引数・同じ処理の別名で、互換のために残しています。`refine --help` には表示されません。
 * **手動候補の系譜保存**:
   ```sh
   uv run inku-cli refine save PARENT_NODE_ID --kind layout --file score.json --input-text "入力記述"

@@ -161,3 +161,14 @@ def test_image_flags_without_an_image_are_refused(monkeypatch, capsys):
     assert _run(monkeypatch, server, ["paint", "描いて", "--provenance", "どこか"]) == 2
     assert "are for --image" in capsys.readouterr().err
     assert server.calls == []
+
+
+@pytest.mark.parametrize("argv,said", [
+    (["--note", "test data"], "--note needs --save-history"),
+    (["--defaults", "web", "--like", "w1"], "cannot be combined"),
+])
+def test_an_image_run_makes_the_same_refusals_as_a_description_run(monkeypatch, capsys, image_file, argv, said):
+    server = FakePipeline()
+    assert _run(monkeypatch, server, ["paint", "--image", str(image_file), *argv]) == 2
+    assert said in capsys.readouterr().err
+    assert server.calls == []

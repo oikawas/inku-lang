@@ -70,7 +70,7 @@ uv run inku-cli refine perform PARENT_ID --kind layout -o ./test_output --png
 * **パラメータ `--kind` の選択基準**:
   * `layout`: 線の位置や大きさを再構築したいとき。新しい `composition_seed` を置き、指示書の数で書いた範囲と角度を選び直す（モデルを使わない。指示書に穴が残るときだけ補完を通る）
   * `color`: 他の色カタログを適用したいとき（LLM呼び出しなし）
-  * `arrangement`: 同じ色カタログの中で色の取り合わせを替えたい（`--index N`、`--list` でplan）。`ground`: 地を替えたい（`--material NAME`、`--list`）。`tool`: 道具を替えたい（`--mode`・`--tool IDX=WORD`・`--index`、`--list`）。`fit`: 別の紙へはめ込みたい（`--canvas-aspect ID`）。この4種はServerが保存済みの作品から描き、返った `derivation_metadata` をそのまま載せて保存します
+  * `arrangement`: 同じ色カタログの中で色の取り合わせを替えたい（`--index N`、`--list` でplan）。`ground`: 地を替えたい（`--material NAME`、`--list`）。`tool`: 道具を替えたい（`--mode`・`--tool IDX=WORD`・`--index`、`--list`。`tool` の `--index` は呼ぶたびに別の候補になるので、`--list` で見た tools を `--tool IDX=WORD` で渡す。`arrangement` の `--index` は安定）。`fit`: 別の紙へはめ込みたい（`--canvas-aspect ID`）。この4種はServerが保存済みの作品から描き、返った `derivation_metadata` をそのまま載せて保存します（wild は `--wild` を書いたときだけ。保存の側も同じで、親が wild でも書かなければ wild にしません）
 * **期待される出力**: `-o`を省くと派生作品のメタデータを JSON で表示します。`-o DIR` を付けると DIR に `refine-<kind>-<render_hash_short>.json` と `.svg`（`--png` を付けると `.png` も）を書き、JSON の代わりに `Saved:` の行を表示します。
 
 `--kind` はサーバーへ `derivation_kind` として記録されます（`layout` / `color` / `arrangement` / `ground` / `tool` / `fit` の順に `layout_change` / `catalog_change` / `color_arrangement_change` / `ground_change` / `tool_change` / `canvas_fit`）。系譜のedgeを検証するときはこの値を読みます。タッチ（`touch`）と読み取り（`reading`）の推敲は2026-10-14に削除しました。前に作った作品の辺は `touch_change`・`reinterpretation` のまま残ります。
@@ -141,7 +141,7 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
 ### 2. `refine`
 * **`refine perform <ITEM_ID> --kind {layout|color|arrangement|ground|tool|fit} [-o DIR] [--png] [--no-save]`**
   * 対象作品の保存した指示書（DDL）から局所的な別案を描き、系譜を繋いで履歴に保存します。記述は読み直しません（`layout` は配置の seed、`color` は色カタログだけを替える）。`arrangement`・`ground`・`tool`・`fit` の旗と使い分けは基本リファレンスの「推敲と派生生成」にあります。
-* **`refine save <PARENT_NODE_ID> --kind K --file SCORE_JSON --input-text T`**
+* **`refine save <PARENT_NODE_ID> --kind layout|color --file SCORE_JSON --input-text T`**（`arrangement`・`ground`・`tool`・`fit` は `refine perform --kind` で保存する。`refine save` では必ず422）
   * ローカルで編集・生成した Score JSON を、任意の親ノードに接続する子ノードとして直接インポートします。
 
 ### 2.5 `colophon`

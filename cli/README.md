@@ -2088,8 +2088,12 @@ options:
                         last four are drawn by the Server from the saved work
                         and saved with the derivation record it returns
   --index INDEX         with --kind arrangement: the arrangement's index in
-                        the plan (default: the first); with --kind tool: which
-                        of the plan's tool changes (default: the first)
+                        the plan (default: the first; stable between calls).
+                        With --kind tool: which of the plan's tool changes
+                        (default: the first) -- but the Server plans tool
+                        changes with a new seed at every call, so the same
+                        --index is another change each time; look with --list
+                        and pass the tools you saw with --tool IDX=WORD
   --list                with --kind arrangement, ground or tool: print the
                         Server's plan and draw nothing
   --material MATERIAL   with --kind ground: the ground to draw on, as --list
@@ -2104,7 +2108,8 @@ options:
   --wild                with --kind arrangement, ground or tool: remove the
                         amplitude ceiling of the stroke performance. Not sent
                         unless written (the Server's default is off, also for
-                        a work drawn wild)
+                        a work drawn wild); the saved child is drawn again
+                        with the same choice
   --save-history        automatically save the result to history
   --no-save             do not save the result to history
   -o OUT_DIR, --out-dir OUT_DIR
@@ -2140,8 +2145,12 @@ options:
                         last four are drawn by the Server from the saved work
                         and saved with the derivation record it returns
   --index INDEX         with --kind arrangement: the arrangement's index in
-                        the plan (default: the first); with --kind tool: which
-                        of the plan's tool changes (default: the first)
+                        the plan (default: the first; stable between calls).
+                        With --kind tool: which of the plan's tool changes
+                        (default: the first) -- but the Server plans tool
+                        changes with a new seed at every call, so the same
+                        --index is another change each time; look with --list
+                        and pass the tools you saw with --tool IDX=WORD
   --list                with --kind arrangement, ground or tool: print the
                         Server's plan and draw nothing
   --material MATERIAL   with --kind ground: the ground to draw on, as --list
@@ -2156,7 +2165,8 @@ options:
   --wild                with --kind arrangement, ground or tool: remove the
                         amplitude ceiling of the stroke performance. Not sent
                         unless written (the Server's default is off, also for
-                        a work drawn wild)
+                        a work drawn wild); the saved child is drawn again
+                        with the same choice
   --save-history        automatically save the result to history
   --no-save             do not save the result to history
   -o OUT_DIR, --out-dir OUT_DIR
@@ -2168,9 +2178,8 @@ options:
 ### `inku-cli refine save`
 
 ```
-usage: inku-cli refine save [-h] --kind
-                            {layout,color,arrangement,ground,tool,fit} --file
-                            FILE [--svg-file SVG_FILE] --input-text INPUT_TEXT
+usage: inku-cli refine save [-h] --kind {layout,color} --file FILE
+                            [--svg-file SVG_FILE] --input-text INPUT_TEXT
                             [--ddl-text DDL_TEXT]
                             parent_node_id
 
@@ -2179,9 +2188,11 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --kind {layout,color,arrangement,ground,tool,fit}
-                        derivation kind: layout, color, arrangement, ground,
-                        tool or fit
+  --kind {layout,color}
+                        derivation kind: layout or color. arrangement, ground,
+                        tool and fit need the derivation record the Server
+                        returns when it draws them, so `refine perform --kind`
+                        saves those
   --file FILE           path to Score JSON file
   --svg-file SVG_FILE   path to SVG file
   --input-text INPUT_TEXT

@@ -68,9 +68,9 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 |---|---|
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
-| `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。この版では今までどおり読み書きします（効くのは `models` の要約の表示だけ）。旗を消す版から書かなくなります |
+| `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。この版では今までどおり読み書きします。**送る要求には効きません**が、設定ファイルに保存した値は表示には出ます（`models` の要約と、`paint`・`batch` の標準エラーと要約の `stage1_provider`）。旗を消す版から書かなくなります |
 | `models --stage1-model` | 既定の描画モデルを保存します。**効くのはpaintとbatchです**（`inspect` は `--models` で名指しし、ほかのコマンドは旗かServerの既定に従います）。保存の前にServerの一覧（`GET /api/models`）で確かめ、出していないモデルや今は使えないモデルは保存せず断ります。この確かめの口が無い古いServerでは今までどおり保存します |
-| `models --vision-provider` | 廃止予定（次の版で消す。効かない）。providerは `--vision-model provider:model` の形で書きます |
+| `models --vision-provider` | 廃止予定（次の版で消す。効かない）。providerは `--vision-model provider:model` の形で書きます。`--stage1-provider` と同じく、この版では今までどおり設定ファイルに保存され、`models` の要約に出ます（送る要求には効きません）。旗を消す版から書かなくなります |
 | `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` に効きます。`--stage1-model` と同じく保存の前にServerの一覧で確かめます） |
 | `models --list [--purpose {drawing,vision}]` | Serverが今あなたに出しているモデルを `provider:model` と、今使えるか（`available`、使えない理由は `reason`）で、要約の `offered_models` に表示します。`--purpose` で描画（drawing）かVisionだけに絞ります。`--stage1-model` にはここに出た `provider:model` を書きます |
 | `models --color-catalog` | paintとbatchに使う既定のサーバー色カタログを保存します |
@@ -118,7 +118,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 
 **Visionモデルが無いときの動き：**CLIは断らず、モデルの指定を付けずに送ります。Serverは利用者のVisionモデルを使い、それも無いときだけ `image_model_not_vision` で断ります（メッセージはServerの言うままに出ます）。標準エラーとJSONの `vision_model` は `server default`／`null` と出ます。
 
-`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-provider` / `--stage1-model`・`--parent`・`--derivation-kind`・`--auto-title`・`--no-count-generation`・`--display-label` は併用できない。`--defaults web` は `image` タブの色カタログ・用紙・Visionモデルを、`--like` は同じ項目を作品の記録から埋める。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
+`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-provider` / `--stage1-model`・`--parent`・`--derivation-kind`・`--auto-title`・`--no-count-generation`・`--display-label` は併用できない。`--defaults web` は `image` タブの色カタログ・用紙・Visionモデルを、`--like` は同じ項目を作品の記録から埋める。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history`・`--note` は記述からの描画と同じく使える（`--note` は `--save-history` が要る）。
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
@@ -128,7 +128,7 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 
 | 旗 | 内容 |
 |---|---|
-| `--auto-title` | 親のない新しい保存作品に、記述から書いた題を付けます（設定の `auto_title` と同じ）。`--save-history` が要ります。書かなければ送りません |
+| `--auto-title` | 親のない新しい保存作品に、記述から書いた題を付けます（設定の `auto_title` と同じ）。`--save-history` を付けないとき、また `--parent` と併せたとき（子は親の題を引き継ぐ）は効かず、警告して送ります。書かなければ送りません |
 | `--no-count-generation` | この描画を生成回数に数えません。書かなければ送らず、Serverは数えます |
 | `--display-label TEXT` | 履歴に出す表示ラベル（バッチ番号・demoなど）。書かなければ送りません |
 | `--note TEXT` | 保存の後に、その作品へコメントを書きます（`--save-history` が要る）。星はそのままです。AIが最初から最後まで自動で動かす作品に付ける旗で、`test data` の印はこれで付けます |
@@ -188,7 +188,7 @@ Webの「構図と法則を変える」と同じ指定です。`/api/paint` に�
 
 | 旗 | 内容 |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6.2-sol`）。両段に使います。`--stage1-provider` は廃止予定（次の版で消す）で、効かず、送信もされません。要約の `stage1_provider` は `provider:model` から切り出して表示します |
+| `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6.2-sol`）。両段に使います。`--stage1-provider` は廃止予定（次の版で消す）で、効かず、送信もされません。要約の `stage1_provider` は、設定ファイルに provider が無いときに `provider:model` から切り出して表示します |
 | `--instruction-lang {auto,ja,en}` | 記述から書く指示書（DDL）の言語。`auto` は記述の言語に従います |
 | `--ui-lang LANG` | UI言語として記録する値 |
 
@@ -475,13 +475,13 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
   ```sh
   uv run inku-cli refine perform WORK_ID --kind layout -o ./refinements --png
   ```
-  `--kind` に `layout` (構図), `color` (配色カタログ), `arrangement` (色の取り合わせ), `ground` (地), `tool` (道具), `fit` (別の紙へのはめ込み) のいずれかを指定し、別案を生成してサーバーに保存します。`-o` が指定された場合はローカルファイルとしても書き出します。どちらも Web の推敲と同じく、元の作品の保存した指示書（DDL）から描き、記述を読み直しません。`layout` は指示書の範囲を新しい配置の seed で選び直し、`color` は保存した Score を別の色カタログで描きます。DDLを編集した作品も同じように推敲できます。写生は元の作品の写生文をそのまま引き継ぎ、写生を呼び直しません。`--no-save` を付けると保存しません。新しい4種は、Serverが保存済みの作品から描き直します（plan → render の順）。保存は `POST /api/history` に、Serverが返した `derivation_metadata`（法則の記録を含む）をそのまま載せます（CLIは記録の鍵を自分では書きません）。`derivation_kind` は順に `color_arrangement_change`・`ground_change`・`tool_change`・`canvas_fit` です。`wild` は `--wild` を書いたときだけ送り、Serverの既定（作品が wild でも off）に従います。
+  `--kind` に `layout` (構図), `color` (配色カタログ), `arrangement` (色の取り合わせ), `ground` (地), `tool` (道具), `fit` (別の紙へのはめ込み) のいずれかを指定し、別案を生成してサーバーに保存します。`-o` が指定された場合はローカルファイルとしても書き出します。どちらも Web の推敲と同じく、元の作品の保存した指示書（DDL）から描き、記述を読み直しません。`layout` は指示書の範囲を新しい配置の seed で選び直し、`color` は保存した Score を別の色カタログで描きます。DDLを編集した作品も同じように推敲できます。写生は元の作品の写生文をそのまま引き継ぎ、写生を呼び直しません。`--no-save` を付けると保存しません。新しい4種は、Serverが保存済みの作品から描き直します（plan → render の順）。保存は `POST /api/history` に、Serverが返した `derivation_metadata`（法則の記録を含む）をそのまま載せます（CLIは記録の鍵を自分では書きません）。`derivation_kind` は順に `color_arrangement_change`・`ground_change`・`tool_change`・`canvas_fit` です。`wild` は `--wild` を書いたときだけ送り、Serverの既定（作品が wild でも off）に従います。保存の側も同じです：`arrangement`・`ground`・`tool` の子は保存のときにServerが描き直すので、保存の本文の `render_wild` も `--wild` を書いたときだけ true にします（親が wild でも、書かなければ wild にしません）。`fit` はServerが親の値を使います。
 
   | `--kind` | 旗 |
   |---|---|
   | `arrangement` | `--index N`（省くとplanの先頭）・`--list`（planを表示して描かない） |
   | `ground` | `--material NAME`（必須）・`--list` |
-  | `tool` | `--mode {uniform,per_sentence}`（既定 `uniform`）・`--tool IDX=WORD`（繰り返せる。省くとplanの変更の `--index` 番目、既定は先頭）・`--list` |
+  | `tool` | `--mode {uniform,per_sentence}`（既定 `uniform`）・`--tool IDX=WORD`（繰り返せる。省くとplanの変更の `--index` 番目、既定は先頭）・`--list`。**`tool` の `--index` は呼ぶたびに変わります**（Serverが道具のplanを呼ぶたびに新しい seed で作るため、同じ番号でも別の候補になります）。`--list` で見た `tools` を `--tool IDX=WORD` で渡してください。`arrangement` の `--index` は安定です |
   | `fit` | `--canvas-aspect ID`（必須） |
 
   別の種類の旗を書くと、送る前に断ります。`refine generate` は `refine perform` と同じ引数・同じ処理の別名で、互換のために残しています。`refine --help` には表示されません。
@@ -489,7 +489,7 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
   ```sh
   uv run inku-cli refine save PARENT_NODE_ID --kind layout --file score.json --input-text "入力記述"
   ```
-  ローカルで調整したScore JSONを、親ノードに接続した派生（子）としてサーバー履歴へ直接インポートします。`--svg-file` でSVGを添えられます（省略するとSVGは空で保存されます）。
+  `--kind` は `layout` か `color` だけです。`arrangement`・`ground`・`tool`・`fit` はServerが描き直すときの派生の記録（`derivation_metadata`）が要り、`refine save` では必ず422になるので、`refine perform --kind` で保存します。ローカルで調整したScore JSONを、親ノードに接続した派生（子）としてサーバー履歴へ直接インポートします。`--svg-file` でSVGを添えられます（省略するとSVGは空で保存されます）。
 
 ### 3. 多モデル比較 (inspect)
 同一の記述に対して、複数のモデルがどのように解釈（DDL）および描画するかを順に実行し、比較します。

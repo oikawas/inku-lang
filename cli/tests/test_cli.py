@@ -3436,7 +3436,7 @@ def test_refine_save_translates_the_kind_the_flag_offers(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "ApiClient", FakeClient)
     monkeypatch.setattr(cli, "_print_json", lambda data: None)
 
-    for flag_kind, server_kind in cli._DERIVATION_KIND_BY_REFINE_KIND.items():
+    for flag_kind, server_kind in {"layout": "layout_change", "color": "catalog_change"}.items():
         calls.clear()
         args = cli.build_parser().parse_args([
             "refine", "save", "node-1", "--kind", flag_kind,
@@ -3446,6 +3446,15 @@ def test_refine_save_translates_the_kind_the_flag_offers(monkeypatch, tmp_path):
         posted = [data for method, path, data in calls if path == "/api/history"][0]
         assert posted["derivation_kind"] == server_kind
         assert posted["lineage_parent_node_id"] == "node-1"
+
+
+@pytest.mark.parametrize("kind", ["arrangement", "ground", "tool", "fit"])
+def test_refine_save_does_not_offer_the_kinds_that_need_the_servers_record(kind, capsys):
+    """The Server draws these four again from the saved work and needs the derivation record it
+    returned; a body from `refine save` has none and is always refused with 422."""
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["refine", "save", "node-1", "--kind", kind, "--file", "s.json", "--input-text", "t"])
+    assert "invalid choice" in capsys.readouterr().err
 
 
 def test_refine_perform_resolves_a_parent_the_listing_cannot_reach(monkeypatch):

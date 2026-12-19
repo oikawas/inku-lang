@@ -68,8 +68,8 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 |---|---|
 | `login --username` / `-u` | The user name to log in with. Required |
 | `login --password` / `-p` | The password. If omitted, you are asked for it interactively |
-| `models --vision-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--vision-model provider:model` |
-| `models --stage1-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--stage1-model provider:model`. In this release it is still read and written as before (it only affects the `models` summary's display); it stops being written in the release that removes the flag |
+| `models --vision-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--vision-model provider:model`. As with `--stage1-provider`, in this release it is still saved in the config file and shown in the `models` summary (it does not affect any request); it stops being written in the release that removes the flag |
+| `models --stage1-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--stage1-model provider:model`. In this release it is still read and written as before. **It does not affect the request that is sent**, but the value saved in the config file is shown (in the `models` summary, and in the standard error and the `stage1_provider` of the `paint` and `batch` summary). It stops being written in the release that removes the flag |
 | `models --stage1-model` | Save the default drawing model. **It takes effect in paint and batch** (`inspect` names its models with `--models`; other commands follow a flag or the Server's default). Before saving, the value is checked against the Server's list (`GET /api/models`): a model the Server does not offer, or cannot use now, is refused and not saved. A Server without that route saves it as before |
 | `models --vision-model` | Save the default Vision model for reading an image (it takes effect in `paint --image`; checked against the Server's list before saving, like `--stage1-model`) |
 | `models --list [--purpose {drawing,vision}]` | Show the models the Server offers you now as `provider:model`, with whether each can be used now (`available`, and `reason` when it cannot), in the summary's `offered_models`. `--purpose` narrows it to drawing or Vision. Write one of these `provider:model` values in `--stage1-model` |
@@ -128,7 +128,7 @@ uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, K
 
 | Flag | Meaning |
 |---|---|
-| `--auto-title` | Give a new saved work with no parent a title written from its description (your setting `auto_title`). Needs `--save-history`. Not sent unless written |
+| `--auto-title` | Give a new saved work with no parent a title written from its description (your setting `auto_title`). It has no effect without `--save-history`, or with `--parent` (a child takes its parent's title); the CLI warns and sends it anyway. Not sent unless written |
 | `--no-count-generation` | Do not add this drawing to the generation count. Not sent unless written; the Server counts |
 | `--display-label TEXT` | A label shown for the saved work in the history, such as a batch number or demo. Not sent unless written |
 | `--note TEXT` | After the save, write this note on the work (needs `--save-history`); the star is left as it is. For works an AI drives from start to finish; the `test data` mark is written with it |
@@ -188,7 +188,7 @@ In the output of `paint` and `batch` (the JSON on standard output), `requested_c
 
 | Flag | Contents |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. `--stage1-provider` is deprecated (removed in the next release), has no effect and is not sent. The summary's `stage1_provider` is split out of `provider:model` |
+| `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. `--stage1-provider` is deprecated (removed in the next release), has no effect and is not sent. The summary's `stage1_provider` is split out of `provider:model` when the config file holds no provider |
 | `--instruction-lang {auto,ja,en}` | The language of the instructions (DDL) written from the description; `auto` follows the description's language |
 | `--ui-lang LANG` | The value recorded as the UI language |
 
@@ -474,13 +474,13 @@ Attach an existing work as the parent node and produce a local option, saved int
   ```sh
   uv run inku-cli refine perform WORK_ID --kind layout -o ./refinements --png
   ```
-  `--kind` takes `layout` (composition), `color` (color catalog), `arrangement` (color arrangement), `ground`, `tool` or `fit` (fit onto another paper); the option is painted and stored on the server. With `-o` it is also written locally. As in the web refinements, both draw from the work's saved instructions (DDL) and do not read the description again: `layout` chooses the instructions' ranges again under a new composition seed, and `color` draws the saved Score in another color catalog. A work whose DDL was edited is refined the same way. The work's `Sketch from life` prose is carried over as it is, without running the layer again. `--no-save` leaves the option unsaved. The four new kinds are drawn by the Server from the saved work (plan, then render); the save is `POST /api/history` carrying the `derivation_metadata` (laws record included) the Server returned, as it came: the CLI writes none of its keys. `derivation_kind` is, in order, `color_arrangement_change`, `ground_change`, `tool_change` and `canvas_fit`. `wild` is sent only when `--wild` is written; the Server's default is off, also for a work drawn wild.
+  `--kind` takes `layout` (composition), `color` (color catalog), `arrangement` (color arrangement), `ground`, `tool` or `fit` (fit onto another paper); the option is painted and stored on the server. With `-o` it is also written locally. As in the web refinements, both draw from the work's saved instructions (DDL) and do not read the description again: `layout` chooses the instructions' ranges again under a new composition seed, and `color` draws the saved Score in another color catalog. A work whose DDL was edited is refined the same way. The work's `Sketch from life` prose is carried over as it is, without running the layer again. `--no-save` leaves the option unsaved. The four new kinds are drawn by the Server from the saved work (plan, then render); the save is `POST /api/history` carrying the `derivation_metadata` (laws record included) the Server returned, as it came: the CLI writes none of its keys. `derivation_kind` is, in order, `color_arrangement_change`, `ground_change`, `tool_change` and `canvas_fit`. `wild` is sent only when `--wild` is written; the Server's default is off, also for a work drawn wild. The save is the same: the child of `arrangement`, `ground` and `tool` is drawn again by the Server when it is saved, so the `render_wild` of the saved body is true only when `--wild` is written (a parent drawn wild does not make the child wild). `fit` takes the parent's value at the Server.
 
   | `--kind` | Flags |
   |---|---|
   | `arrangement` | `--index N` (default: the plan's first), `--list` (print the plan and draw nothing) |
   | `ground` | `--material NAME` (required), `--list` |
-  | `tool` | `--mode {uniform,per_sentence}` (default `uniform`), `--tool IDX=WORD` (repeatable; without it the plan's change at `--index`, default the first), `--list` |
+  | `tool` | `--mode {uniform,per_sentence}` (default `uniform`), `--tool IDX=WORD` (repeatable; without it the plan's change at `--index`, default the first), `--list`. **The `--index` of `tool` changes at every call**: the Server makes the tool plan with a new seed each time, so the same number is another candidate. Pass the tools you saw with `--list` through `--tool IDX=WORD`. The `--index` of `arrangement` is stable |
   | `fit` | `--canvas-aspect ID` (required) |
 
   A flag of another kind is refused before anything is sent. `refine generate` is an alias of `refine perform` with the same arguments and behavior, kept for compatibility; `refine --help` does not list it.
@@ -488,7 +488,7 @@ Attach an existing work as the parent node and produce a local option, saved int
   ```sh
   uv run inku-cli refine save PARENT_NODE_ID --kind layout --file score.json --input-text "the description"
   ```
-  Imports a locally adjusted Score JSON straight into the server's history as a child attached to the given parent node. `--svg-file` attaches an SVG (omitted, the SVG is saved empty).
+  `--kind` is `layout` or `color` only. `arrangement`, `ground`, `tool` and `fit` need the derivation record (`derivation_metadata`) the Server returns when it draws them, which `refine save` cannot give (it is always refused with 422); save those with `refine perform --kind`. Imports a locally adjusted Score JSON straight into the server's history as a child attached to the given parent node. `--svg-file` attaches an SVG (omitted, the SVG is saved empty).
 
 ### 3. Model comparison (inspect)
 

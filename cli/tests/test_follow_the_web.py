@@ -296,6 +296,26 @@ def test_each_new_refinement_asks_the_server_and_saves_what_it_answered(monkeypa
     assert saved["lineage_parent_node_id"] == PARENT_NODE
 
 
+@pytest.mark.parametrize("kind,written,expected", [
+    ("arrangement", [], False), ("arrangement", ["--wild"], True),
+    ("ground", ["--material", "silk"], False), ("ground", ["--material", "silk", "--wild"], True),
+    ("tool", [], False), ("tool", ["--wild"], True),
+])
+def test_the_saved_child_is_drawn_wild_only_when_the_flag_was_written(monkeypatch, capsys, kind, written, expected):
+    """The Server draws these children again at save, from the body's render_wild; a parent drawn
+    wild must not make the child wild unless --wild was written."""
+    server = _refine_server(**{"GET /api/history": {"items": [{**WORK_ROW, "render_wild": True}]}})
+    assert run(monkeypatch, server, ["refine", "perform", WORK, "--kind", kind, *written]) == 0
+    saved = server.sent("POST", "/api/history")[0]
+    assert saved.get("render_wild", False) is expected
+
+
+def test_a_fit_takes_the_parents_wild_at_the_server_so_the_cli_sends_the_parents_record(monkeypatch, capsys):
+    server = _refine_server(**{"GET /api/history": {"items": [{**WORK_ROW, "render_wild": True}]}})
+    assert run(monkeypatch, server, ["refine", "perform", WORK, "--kind", "fit", "--canvas-aspect", "golden"]) == 0
+    assert server.sent("POST", "/api/history")[0]["render_wild"] is True
+
+
 def test_list_prints_the_plan_and_draws_nothing(monkeypatch, capsys):
     server = _refine_server()
     assert run(monkeypatch, server, ["refine", "perform", WORK, "--kind", "ground", "--list"]) == 0

@@ -3198,6 +3198,9 @@ def _command_paint_image(args: argparse.Namespace) -> int:
     conflicts = _image_flag_conflicts(args)
     if conflicts:
         raise CliError(f"--image cannot be combined with {', '.join(conflicts)}")
+    # The same refusals as a description run for the opt-in flags (--note without --save-history,
+    # --defaults with --like, ...).
+    _check_new_flags(args)
     if args.provenance is not None and args.provenance_file:
         raise CliError("give the provenance with --provenance or --provenance-file, not both")
     config = load_config()
@@ -4944,8 +4947,16 @@ def _catalog_change_metadata(catalog_id_from: Any, catalog_id_to: str) -> dict[s
     return {"catalog_id_from": catalog_id_from, "catalog_id_to": catalog_id_to}
 
 
-def _refinement_history_body(target: dict[str, Any], data: dict[str, Any], kind: str, metadata: dict[str, Any]) -> dict[str, Any]:
-    """The child as the web saves it: the parent's words, the drawn DDL and Score."""
+def _refinement_history_body(
+    target: dict[str, Any], data: dict[str, Any], kind: str, metadata: dict[str, Any], *, wild: bool = False,
+) -> dict[str, Any]:
+    """The child as the web saves it: the parent's words, the drawn DDL and Score.
+
+    `wild` is this run's `--wild`. For arrangement, ground and tool the Server draws the child
+    again from the saved work when it is saved, and it takes `render_wild` from this body, so it
+    is exactly what the author wrote (the drawing and the saved child then agree). A fit takes
+    the parent's value at the Server; layout and color keep the parent's, as before.
+    """
     source = str(target.get("source_text") or target.get("input") or "")
     aspect = data.get("render_canvas_aspect_id") or target.get("render_canvas_aspect_id") or target.get("render_canvas_aspect")
     body = {
@@ -4976,7 +4987,10 @@ def _refinement_history_body(target: dict[str, Any], data: dict[str, Any], kind:
                 "render_color_profile", "render_canvas_aspect_ratio"):
         if data.get(key) is not None:
             body[key] = data[key]
-    if target.get("render_wild") is True:
+    if kind in ("arrangement", "ground", "tool"):
+        if wild:
+            body["render_wild"] = True
+    elif target.get("render_wild") is True:
         body["render_wild"] = True
     return body
 
@@ -5021,7 +5035,7 @@ def command_refine(args: argparse.Namespace) -> int:
             data, metadata = _refine_from_saved_instructions(client, target, args.kind)
         if args.save_history:
             saved, _ = client.request(
-                "POST", "/api/history", data=_refinement_history_body(target, data, args.kind, metadata)
+                "POST", "/api/history", data=_refinement_history_body(target, data, args.kind, metadata, wild=bool(getattr(args, "wild", False)))
             )
             data = {**data, "history_id": saved.get("id"), "lineage_node_id": saved.get("lineage_node_id")}
         
@@ -6521,13 +6535,13 @@ def build_parser() -> argparse.ArgumentParser:
             required=True,
             help="what to change: layout (placement seed), color (another catalog), arrangement (another arrangement of the work's colors; --index, --list), ground (another ground; --material, --list), tool (the tools of the sentences; --mode, --tool, --index, --list), fit (fit the work onto another paper; --canvas-aspect). The last four are drawn by the Server from the saved work and saved with the derivation record it returns",
         )
-        command.add_argument("--index", type=int, help="with --kind arrangement: the arrangement's index in the plan (default: the first); with --kind tool: which of the plan's tool changes (default: the first)")
+        command.add_argument("--index", type=int, help="with --kind arrangement: the arrangement's index in the plan (default: the first; stable between calls). With --kind tool: which of the plan's tool changes (default: the first) -- but the Server plans tool changes with a new seed at every call, so the same --index is another change each time; look with --list and pass the tools you saw with --tool IDX=WORD")
         command.add_argument("--list", action="store_true", help="with --kind arrangement, ground or tool: print the Server's plan and draw nothing")
         command.add_argument("--material", help="with --kind ground: the ground to draw on, as --list names it")
         command.add_argument("--mode", choices=("uniform", "per_sentence"), help="with --kind tool: uniform (one tool for every sentence, default) or per_sentence")
         command.add_argument("--tool", action="append", metavar="IDX=WORD", help="with --kind tool: the tool word for the sentence at instruction index IDX, repeatable; without it the plan's change is used")
         command.add_argument("--canvas-aspect", metavar="ID", help="with --kind fit: the paper to fit the work into")
-        command.add_argument("--wild", action="store_true", help="with --kind arrangement, ground or tool: remove the amplitude ceiling of the stroke performance. Not sent unless written (the Server's default is off, also for a work drawn wild)")
+        command.add_argument("--wild", action="store_true", help="with --kind arrangement, ground or tool: remove the amplitude ceiling of the stroke performance. Not sent unless written (the Server's default is off, also for a work drawn wild); the saved child is drawn again with the same choice")
         command.add_argument("--save-history", action="store_true", default=True, help="automatically save the result to history")
         command.add_argument("--no-save", dest="save_history", action="store_false", help="do not save the result to history")
         command.add_argument("-o", "--out-dir", help="save outputs (svg/json) to this directory")
@@ -6543,7 +6557,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     refine_save = refine_sub.add_parser("save", help="save a candidate score into history connected to a parent")
     refine_save.add_argument("parent_node_id", help="parent lineage node ID")
-    refine_save.add_argument("--kind", choices=tuple(_DERIVATION_KIND_BY_REFINE_KIND), required=True, help="derivation kind: layout, color, arrangement, ground, tool or fit")
+    refine_save.add_argument("--kind", choices=("layout", "color"), required=True, help="derivation kind: layout or color. arrangement, ground, tool and fit need the derivation record the Server returns when it draws them, so `refine perform --kind` saves those")
     refine_save.add_argument("--file", required=True, help="path to Score JSON file")
     refine_save.add_argument("--svg-file", help="path to SVG file")
     refine_save.add_argument("--input-text", required=True, help="original user text")

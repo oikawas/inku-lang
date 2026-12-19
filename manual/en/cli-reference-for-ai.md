@@ -70,7 +70,7 @@ uv run inku-cli refine perform PARENT_ID --kind layout -o ./test_output --png
 * **Choosing the `--kind` parameter**:
   * `layout`: Reconstruct coordinates and size balance. It sets a new `composition_seed` and chooses again the ranges and angles written as numbers in the instructions (no model; completion runs only when holes remain).
   * `color`: Apply a different color catalog (very fast; no LLM call).
-  * `arrangement`: another arrangement of colors within the same catalog (`--index N`; `--list` shows the plan). `ground`: another ground (`--material NAME`; `--list`). `tool`: other tools (`--mode`, `--tool IDX=WORD`, `--index`; `--list`). `fit`: fit onto another paper (`--canvas-aspect ID`). These four are drawn by the Server from the saved work and saved with the `derivation_metadata` it returned, as it came.
+  * `arrangement`: another arrangement of colors within the same catalog (`--index N`; `--list` shows the plan). `ground`: another ground (`--material NAME`; `--list`). `tool`: other tools (`--mode`, `--tool IDX=WORD`, `--index`; `--list`; the `--index` of `tool` is another candidate at every call, so pass the tools you saw with `--list` through `--tool IDX=WORD`; the `--index` of `arrangement` is stable). `fit`: fit onto another paper (`--canvas-aspect ID`). These four are drawn by the Server from the saved work and saved with the `derivation_metadata` it returned, as it came (wild only when `--wild` is written, on the save too: a parent drawn wild does not make the child wild).
 * **Expected Output**: Without `-o`, a JSON object with the refined child work's metadata. With `-o DIR`, the command writes `refine-<kind>-<render_hash_short>.json` and `.svg` (and `.png` with `--png`) to DIR and prints a `Saved:` line instead of JSON.
 
 `--kind` is recorded on the server as `derivation_kind`: `layout` / `color` / `arrangement` / `ground` / `tool` / `fit` become `layout_change` / `catalog_change` / `color_arrangement_change` / `ground_change` / `tool_change` / `canvas_fit`. Read that value when verifying a lineage edge. The touch (`touch`) and reading (`reading`) refinements were removed on 2026-10-14; edges made before then stay `touch_change` and `reinterpretation`.
@@ -142,7 +142,7 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement cov
 ### 2. `refine`
 * **`refine perform <ITEM_ID> --kind {layout|color|arrangement|ground|tool|fit} [-o DIR] [--png] [--no-save]`**
   * Draws an option from the target work's saved instructions (DDL), connects it to the parent, and saves it to history unless `--no-save` is given. The description is not read again (`layout` changes only the composition seed, `color` only the color catalog). The flags of `arrangement`, `ground`, `tool` and `fit` are in the main reference's refinement section.
-* **`refine save <PARENT_NODE_ID> --kind K --file SCORE_JSON --input-text T`**
+* **`refine save <PARENT_NODE_ID> --kind layout|color --file SCORE_JSON --input-text T`** (`arrangement`, `ground`, `tool` and `fit` are saved by `refine perform --kind`; `refine save` is always refused with 422 for them)
   * Manually imports a Score JSON as a child node connected to a parent.
 
 ### 2.5 `colophon`

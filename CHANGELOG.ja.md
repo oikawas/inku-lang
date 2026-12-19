@@ -21,6 +21,8 @@
 - inku-cli は、Server と Web に残りの分も追いつきます。旗は全て書いたときだけ効き、旗を書かない `paint` の本文は変わりません。`paint --composition-form`・`--main-law`・`--thesis` は、Web の「構図と法則を変える」と同じ構図の指定です（`--route read_and_draw --composition on` が要り、pipeline の実行として送ります）。`history` に `--batch-run-id`・`--trashed`・`--model` を足し、`batch` の要約JSONに `batch_run_id` を出します。`models --list [--purpose drawing|vision]` は Server が今あなたに出しているモデルを表示し、`models --stage1-model`・`--vision-model` で保存するモデルは、先にその一覧で確かめます（出していないモデルは保存せず断ります。一覧の口が無い Server は今までどおり保存します）。`render-score --wild`、`config update --limit-max-generated-svg-mib`（1〜32）、`inspect` に paint の旗（`--route`・`--composition`・`--placement`・`--sketch`・`--catalog-mode`・`--color-catalog`・`--canvas-aspect`・`--instruction-lang`・`--ui-lang`・`--defaults`・`--render-seed`・`--composition-seed`）も足しました。
 - inku-cli の `paint --image` は、Vision モデルを書かず保存もしていなくても断らなくなりました。モデルを送らず、Server が Web の設定の Vision モデルを使います（無いときは `image_model_not_vision` で断ります）。`paint`・`batch` の `--canvas-aspect` は旗に id の一覧を持たなくなり、`GET /api/pipeline/canvas-formats` の id を書きます（知らない id は Server が断ります）。保存したモデル（`models`）が効くのは `paint`・`batch` で、ほかのコマンドは旗か Server の既定に従います（help と手引きに書きました）。
 
+- inku-cli の直しです。`refine perform --kind arrangement|ground|tool` は、`--wild` を書いたときだけ wild の子を保存します（保存のときに Server が本文の `render_wild` から子を描き直すので、親が wild でも子は wild になりません）。`refine save --kind` は `layout`・`color` だけにしました（ほかの 4 種は必ず 422 で断られていました。`refine perform --kind` で保存します）。`paint --image` も、旗の組み合わせの断り（`--save-history` の無い `--note` など）を記述の道と同じく通します。手引きに、`refine --kind tool` の `--index` は呼ぶたびに別の候補になること、`--auto-title` は断らず警告すること、`--stage1-provider`・`--vision-provider` が今も出す表示を書きました。
+
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。

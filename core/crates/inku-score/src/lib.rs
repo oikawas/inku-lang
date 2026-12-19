@@ -23,7 +23,9 @@ pub use canvas_format::{
     canvas_format_registry_canonical_json_bytes, canvas_format_registry_digest,
     lookup_canvas_format, validate_canvas_format_id, validate_canvas_format_registry,
 };
-pub use compatibility::read_saved_score_json;
+pub use compatibility::{
+    OmittedInstruction, SavedScoreRead, read_saved_score_json, read_saved_score_value,
+};
 pub use error_policy::{ScoreErrorPolicy, is_stop};
 pub use execution_diagnostics::{
     ScoreExecutionDiagnostic, ScoreExecutionDisposition, ScoreExecutionReason,

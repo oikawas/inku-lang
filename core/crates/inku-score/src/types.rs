@@ -785,6 +785,21 @@ impl ScoreEdition {
             .find(|edition| edition.as_str() == version)
     }
 
+    /// How a version string stands to the editions this core reads.
+    #[must_use]
+    pub fn classify(version: &str) -> ScoreVersionClass {
+        if let Some(edition) = Self::parse(version) {
+            return ScoreVersionClass::Known(edition);
+        }
+        match (
+            parse_version_triple(version),
+            parse_version_triple(Self::LATEST.as_str()),
+        ) {
+            (Some(own), Some(latest)) if own > latest => ScoreVersionClass::Newer,
+            _ => ScoreVersionClass::Unsupported,
+        }
+    }
+
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -816,6 +831,31 @@ impl ScoreEdition {
             Self::V0_25 => "0.25.0",
         }
     }
+}
+
+/// How a Score's `version` string stands to the editions this core reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScoreVersionClass {
+    /// Names an edition this core reads.
+    Known(ScoreEdition),
+    /// `MAJOR.MINOR.PATCH` past [`ScoreEdition::LATEST`]: a Score a newer
+    /// inku wrote. It is read as that latest edition.
+    Newer,
+    /// Any other string (`0.9.5`, `x`, empty): no edition has it.
+    Unsupported,
+}
+
+fn parse_version_triple(version: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = version.split('.');
+    let mut next = || {
+        let part = parts.next()?;
+        if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        part.parse::<u64>().ok()
+    };
+    let triple = (next()?, next()?, next()?);
+    parts.next().is_none().then_some(triple)
 }
 
 fn default_score_version() -> String {
@@ -1891,10 +1931,16 @@ pub struct Score {
 }
 
 impl Score {
-    /// The edition `version` names, or `None` for a version no edition has.
+    /// The edition the Score is read as: the one `version` names, the latest
+    /// for a version newer than any this core knows, or `None` for a version
+    /// no edition has.
     #[must_use]
     pub fn edition(&self) -> Option<ScoreEdition> {
-        ScoreEdition::parse(&self.version)
+        match ScoreEdition::classify(&self.version) {
+            ScoreVersionClass::Known(edition) => Some(edition),
+            ScoreVersionClass::Newer => Some(ScoreEdition::LATEST),
+            ScoreVersionClass::Unsupported => None,
+        }
     }
 
     /// Whether `version` names `edition` or a later one.

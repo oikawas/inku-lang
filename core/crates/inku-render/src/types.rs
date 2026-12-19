@@ -149,6 +149,35 @@ pub enum RenderWarning {
     /// its default; a catalog entry (`palette:…`) or other key was left out.
     /// Only the name is kept, never the value.
     InvalidColor { name: String },
+    /// The Score's version is newer than this core reads (a newer inku wrote
+    /// it). It was drawn by the latest edition this core knows, so it may not
+    /// look as it did. `name` is the version. `ignored_fields` are the fields
+    /// of the Score this core did not read (an instruction's as
+    /// `instructions.<name>`). `omitted_instructions` are the instructions it
+    /// drew nothing for, because they name a value this core does not know,
+    /// and `reason` is what it could not read in the first of them.
+    NewerScoreVersion {
+        name: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ignored_fields: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        omitted_instructions: Vec<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    /// The Score's version is one no edition has (`0.9.5`, `x`, empty) and is
+    /// not newer than the latest. It was drawn from the parts that could be
+    /// read. `name` is the version; `ignored_fields` are as in
+    /// [`RenderWarning::NewerScoreVersion`].
+    UnsupportedScoreVersion {
+        name: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ignored_fields: Vec<String>,
+    },
+    /// The Score uses a field newer than its own version (a saved Score with no
+    /// version, read as 0.1.0, is the usual one). It was drawn as it is.
+    /// `name` is the version and `reason` the core's words for the field.
+    ScoreVersionMismatch { name: String, reason: String },
     /// A scraped mark (削り跡) kept less than 5% of its box as paint and
     /// residue, so it reads as gone rather than scraped. The mark was drawn.
     ProcessScrapeResidueSmall { instruction_index: usize },
@@ -174,6 +203,23 @@ pub enum RenderWarning {
         instruction_index: usize,
         reason: CutKeptReason,
     },
+}
+
+/// The kinds of [`RenderWarning`] a host shows as a note beside the drawing, and
+/// not only among the diagnostics: the work was drawn by a newer or an unknown
+/// version of the Score. `fixtures/render-notice-kinds.json` holds the same list
+/// for the Web, Android and Swift tests.
+pub const RENDER_NOTICE_KINDS: [&str; 2] = ["newer_score_version", "unsupported_score_version"];
+
+impl RenderWarning {
+    /// Whether a host shows this warning as a note beside the drawing.
+    #[must_use]
+    pub fn is_notice(&self) -> bool {
+        matches!(
+            self,
+            Self::NewerScoreVersion { .. } | Self::UnsupportedScoreVersion { .. }
+        )
+    }
 }
 
 /// Which limit kept a mark whole in a Compat export: uncut by its scraping

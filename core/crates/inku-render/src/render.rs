@@ -162,6 +162,36 @@ fn owns_surface(primitive: Primitive) -> bool {
     )
 }
 
+/// The longest version string a warning carries; a Score names any text.
+const WARNED_VERSION_CHARS: usize = 32;
+
+/// What to tell a host about the Score's `version`, when the render drew it as it
+/// could: a version newer than this core reads (drawn by the latest edition), a
+/// version no edition has, or a Score with fields newer than its version.
+fn version_warning(score: &Score) -> Option<crate::types::RenderWarning> {
+    use crate::types::RenderWarning;
+    use inku_score::{ScoreEdition, ScoreVersionClass};
+    let name: String = score.version.chars().take(WARNED_VERSION_CHARS).collect();
+    match ScoreEdition::classify(&score.version) {
+        ScoreVersionClass::Newer => Some(RenderWarning::NewerScoreVersion {
+            name,
+            ignored_fields: Vec::new(),
+            omitted_instructions: Vec::new(),
+            reason: None,
+        }),
+        ScoreVersionClass::Unsupported => Some(RenderWarning::UnsupportedScoreVersion {
+            name,
+            ignored_fields: Vec::new(),
+        }),
+        ScoreVersionClass::Known(_) => score.validate_schema_edition().err().map(|reason| {
+            RenderWarning::ScoreVersionMismatch {
+                name,
+                reason: reason.to_owned(),
+            }
+        }),
+    }
+}
+
 /// Build the JSON-compatible render metadata carried beside the SVG.
 #[must_use]
 pub fn build_render_metadata(score: &Score, profile: SvgProfile) -> RenderMetadata {
@@ -920,7 +950,10 @@ fn paint_object_body(
             &mut definitions,
             clip_policy,
             &performed.performed,
-            None,
+            Reveal {
+                limit: None,
+                hidden: &[],
+            },
         );
         if !diagnostics.is_empty() {
             return Err(RenderError::InvalidScore(
@@ -1223,6 +1256,7 @@ pub fn render_with_resources(
         clip_policy,
         OutputAllowance::default(),
         None,
+        &[],
     )
 }
 
@@ -1242,6 +1276,37 @@ pub fn render_with_resources_and_svg_limit(
         clip_policy,
         OutputAllowance::default().with_minimum_base(max_svg_bytes),
         None,
+        &[],
+    )
+}
+
+/// Render a saved Score, drawing nothing for the instructions in `hidden`.
+///
+/// The hidden instructions are performed with the rest, so every group, anchor
+/// and relation that names one still holds; only their marks are left out. A
+/// reader that could not read an instruction leaves a placeholder in its place
+/// and hides it here. `max_svg_bytes` is the host's SVG ceiling, as in
+/// [`render_with_resources_and_svg_limit`].
+pub fn render_with_resources_hiding(
+    request: RenderRequest,
+    hard_policy: &inku_score::HardResourcePolicy,
+    operational_budget: inku_score::OperationalResourceBudget,
+    clip_policy: CompatFillClipPolicy,
+    max_svg_bytes: Option<usize>,
+    hidden: &[usize],
+) -> Result<RenderOutput, RenderError> {
+    let allowance = match max_svg_bytes {
+        Some(maximum) => OutputAllowance::default().with_minimum_base(maximum),
+        None => OutputAllowance::default(),
+    };
+    render_with_resources_and_allowance(
+        request,
+        hard_policy,
+        operational_budget,
+        clip_policy,
+        allowance,
+        None,
+        hidden,
     )
 }
 
@@ -1260,6 +1325,7 @@ pub fn render_instruction_prefix_with_resources(
         clip_policy,
         OutputAllowance::default(),
         Some(instruction_limit),
+        &[],
     )
 }
 
@@ -1270,6 +1336,7 @@ fn render_with_resources_and_allowance(
     clip_policy: CompatFillClipPolicy,
     allowance: OutputAllowance,
     instruction_limit: Option<usize>,
+    hidden: &[usize],
 ) -> Result<RenderOutput, RenderError> {
     validate_request(&request)?;
     let mut omitted = std::collections::BTreeMap::new();
@@ -1284,6 +1351,7 @@ fn render_with_resources_and_allowance(
             &excluded,
             allowance,
             instruction_limit,
+            hidden,
             &mut digests,
         )?;
         let mut changed = false;
@@ -1338,8 +1406,25 @@ fn render_impl(
         omitted_instructions,
         allowance,
         instruction_limit,
+        &[],
         &mut ScoreDigests::default(),
     )
+}
+
+/// Which instructions a render shows: those before `limit`, and not the ones in
+/// `hidden`. The others are performed all the same.
+#[derive(Clone, Copy)]
+pub(crate) struct Reveal<'a> {
+    pub(crate) limit: Option<usize>,
+    pub(crate) hidden: &'a [usize],
+}
+
+impl Reveal<'_> {
+    pub(crate) fn shows(self, original_instruction_index: usize) -> bool {
+        self.limit
+            .is_none_or(|limit| original_instruction_index < limit)
+            && !self.hidden.contains(&original_instruction_index)
+    }
 }
 
 /// What the attempts of one render compute from the Score alone: the canonical
@@ -1362,8 +1447,13 @@ fn render_attempt(
     omitted_instructions: &[usize],
     mut allowance: OutputAllowance,
     instruction_limit: Option<usize>,
+    hidden: &[usize],
     digests: &mut ScoreDigests,
 ) -> Result<RenderOutput, RenderError> {
+    let reveal = Reveal {
+        limit: instruction_limit,
+        hidden,
+    };
     let invalid_colors =
         crate::palette::sanitize_color_map(&mut request.options.resolved_color_map);
     // The paper keeps the document, background and ground; a fitted Score's
@@ -1423,7 +1513,7 @@ fn render_attempt(
         pair_dropped.insert(leader);
         pair_dropped.insert(follower);
         let performed = &performance.performed[leader];
-        if instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit) {
+        if reveal.shows(performed.original_instruction_index) {
             let named = if performance.score.instructions[leader].process.is_some() {
                 performed.original_instruction_index
             } else {
@@ -1606,8 +1696,7 @@ fn render_attempt(
         let mut owners = Vec::new();
         for (performed_index, (instruction, performed)) in ordered.iter() {
             if process_of(*performed_index, instruction) != Some(Process::Reserved)
-                || instruction_limit
-                    .is_some_and(|limit| performed.original_instruction_index >= limit)
+                || !reveal.shows(performed.original_instruction_index)
             {
                 continue;
             }
@@ -1699,8 +1788,7 @@ fn render_attempt(
     // A mark had the reserves cut out of its plain shape (tier 2).
     let mut reserve_plain_used = false;
     for (performed_index, (instruction, performed)) in ordered {
-        let visible =
-            instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit);
+        let visible = reveal.shows(performed.original_instruction_index);
         let instruction_index = performed.instruction_index;
         if process_of(performed_index, instruction) == Some(Process::Reserved)
             && !object_templates.contains_key(&performed.original_instruction_index)
@@ -2310,7 +2398,7 @@ fn render_attempt(
             &mut definitions,
             clip_policy,
             &performance.performed,
-            instruction_limit,
+            reveal,
         );
         material_definitions.extend(definitions);
         for element in paint {
@@ -2459,9 +2547,13 @@ fn render_attempt(
     let mut metadata = build_render_metadata(&request.score, profile);
     // A mark drawn in its plain shape to cut the reserves out lost its grain.
     metadata.texture_degraded |= reserve_plain_used;
-    metadata.render_warnings = invalid_colors
+    metadata.render_warnings = version_warning(&request.score)
         .into_iter()
-        .map(|name| crate::types::RenderWarning::InvalidColor { name })
+        .chain(
+            invalid_colors
+                .into_iter()
+                .map(|name| crate::types::RenderWarning::InvalidColor { name }),
+        )
         .chain(process_warnings)
         .collect();
     let rendered_instruction_indices = performance.original_instruction_indices();

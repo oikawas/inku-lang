@@ -868,6 +868,29 @@ pub fn render_saved_score_with_svg_limit(
     )
 }
 
+/// Replay a saved Score without drawing the instructions in `hidden` (the ones
+/// its reader could not read and left as placeholders), under the same host
+/// policies. `max_svg_bytes` is the host's SVG ceiling, when it has one.
+pub fn render_saved_score_hiding(
+    request: RenderRequest,
+    hard_policy: &HardResourcePolicy,
+    operational_budget: OperationalResourceBudget,
+    clip: ClipPolicy,
+    max_svg_bytes: Option<usize>,
+    hidden: &[usize],
+) -> Result<RenderOutput, BoundaryError> {
+    let clip = clip.resolved()?;
+    inku_render::render::render_with_resources_hiding(
+        request,
+        hard_policy,
+        operational_budget,
+        clip,
+        max_svg_bytes,
+        hidden,
+    )
+    .map_err(BoundaryError::Render)
+}
+
 fn render_saved_score_impl(
     request: RenderRequest,
     hard_policy: &HardResourcePolicy,

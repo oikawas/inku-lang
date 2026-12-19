@@ -54,17 +54,12 @@ EXCUSED: dict[str, str] = {
     "color_map": "deprecated; ignored server-side in favour of catalog_id",
     # History and lineage. These decide how a drawing is filed, not how it looks.
     # The CLI files its own history through /api/history when --save-history is set.
-    "count_generation": "history bookkeeping; does not change the drawing",
+    # (The CLI now sends count_generation, history_display_label, lineage_parent_node_id,
+    # derivation_kind and auto_title itself, so they are no longer excused.)
     "history_at": "history bookkeeping; the server stamps the time",
     "history_source_text": "history bookkeeping; does not change the drawing",
-    "history_display_label": "history bookkeeping; does not change the drawing",
-    "lineage_parent_node_id": "lineage; `refine perform` sends it on its own path",
-    "derivation_kind": "lineage; `refine perform` sends it on its own path",
     "derivation_metadata": "lineage; `refine perform` sends it on its own path",
     "auto_repair": "deprecated compatibility field; ignored server-side",
-    # The work title (2026-11-28) is the Web's account setting; the CLI has no
-    # title screen yet, and a title does not change the drawing.
-    "auto_title": "history bookkeeping; names the saved work, does not change the drawing",
 }
 
 
@@ -131,6 +126,7 @@ def test_the_excuse_table_does_not_rot():
 
     # history_visibility was removed from the API with hidden history.
     # auto_title joined it with the work title (2026-11-28).
-    assert len(EXCUSED) == 10, f"除外表が {len(EXCUSED)} 件（数を動かしたなら理由も書く）"
+    # 2026-12-19: the CLI revision (f4e065e9b) made the CLI send 5 more fields, so they left this table.
+    assert len(EXCUSED) == 5, f"除外表が {len(EXCUSED)} 件（数を動かしたなら理由も書く）"
     for name, reason in EXCUSED.items():
         assert reason.strip(), f"{name} の除外理由が空"

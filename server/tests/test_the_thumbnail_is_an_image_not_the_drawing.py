@@ -552,12 +552,25 @@ cli_tree_only = pytest.mark.skipif(
 )
 
 
+def _may_be_none(value: ast.expr) -> bool:
+    """True for a literal None, or a conditional with a literal None branch."""
+    if isinstance(value, ast.Constant):
+        return value.value is None
+    if isinstance(value, ast.IfExp):
+        return _may_be_none(value.body) or _may_be_none(value.orelse)
+    return False
+
+
 def _history_senders() -> list[set[str]]:
     """The literal query keys of every `GET /api/history` call in the CLI.
 
     Read as text and parsed with `ast` rather than imported: the CLI lives in
     its own virtualenv, and what is being checked is which literal keys each
     sender names.
+
+    A key whose value can be a literal `None` is not counted: ApiClient drops
+    None-valued query entries, so such a key never reaches the wire and is the
+    same as not sending it.
     """
     tree = ast.parse(CLI_SOURCE.read_text(encoding="utf-8"))
     senders: list[set[str]] = []
@@ -576,7 +589,11 @@ def _history_senders() -> list[set[str]]:
         )
         keys: set[str] = set()
         if isinstance(query, ast.Dict):
-            keys = {k.value for k in query.keys if isinstance(k, ast.Constant)}
+            keys = {
+                k.value
+                for k, v in zip(query.keys, query.values)
+                if isinstance(k, ast.Constant) and not _may_be_none(v)
+            }
         senders.append(keys)
     return senders
 
@@ -588,6 +605,8 @@ def test_the_command_line_still_receives_the_drawings_it_never_asks_for(owner):
 
     senders = _history_senders()
     assert senders, "found no GET /api/history sender in the CLI; the parse is wrong"
+    # A None value is dropped by ApiClient, so it is the same as not sending the key;
+    # _history_senders already leaves such keys out.
     quiet = [keys for keys in senders if "include_svg" not in keys]
     # If this ever becomes empty the gate has stopped measuring anything, and the
     # census below is where the change has to be argued instead.

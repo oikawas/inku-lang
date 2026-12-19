@@ -44,9 +44,9 @@ pub mod parser;
 mod plan_reference_extent;
 pub mod plan_resources;
 pub use plan_resources::{
-    AdmittedCompositionPlan, CompositionPlanSelection, PlanResourceError, PlanResourceFailure,
-    PlanResourceOmission, PlanResourceOwner, PlanResourcePartialExecution, SelectedCompositionPlan,
-    preflight_composition_plan, select_composition_plan_resources,
+    CompositionPlanSelection, PlanResourceError, PlanResourceFailure, PlanResourceOmission,
+    PlanResourceOwner, PlanResourcePartialExecution, SelectedCompositionPlan,
+    select_composition_plan_resources,
 };
 pub mod relation_reference;
 pub mod saijiki;

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- A saved Score that stores a resource policy is now drawn, with its version warning, when its version names no edition or is behind the fields it uses; the replay used to stop it ("hit its limit"). A saved Score of a newer version that names a value the app does not know now leaves out only that instruction even when it is a compact Score (the replay used to refuse it as unable to confirm the resource policy). Works of a known version draw exactly as before.
-
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.
@@ -1114,6 +1112,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.639 (2026-12-19 / Build 1731)
+
+- A saved Score that stores a resource policy is now drawn, with its version warning, when its version names no edition or is behind the fields it uses; the replay used to stop it ("hit its limit"). A saved Score of a newer version that names a value the app does not know now leaves out only that instruction even when it is a compact Score (the replay used to refuse it as unable to confirm the resource policy). Works of a known version draw exactly as before.
 
 ## v2.15.638 (2026-12-19 / Build 1730)
 

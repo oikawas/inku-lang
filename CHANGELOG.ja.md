@@ -8,10 +8,6 @@
 
 ## 未リリース
 
-- macOS：表示の GPU ヘルパーが、描画の失敗の後で GPU の文脈と記録器を作り直すようにしました。一つの窓の失敗で、アプリを再起動するまで後の窓が全て失敗する、ということがなくなります。使える Metal の装置がない Mac は、これまでどおり一度だけ知らせてその答えを保ちます。名指せる問題がないまま止まった compile は、その理由に止めた検査の名を書きます（`execution_projection_integrity: <検査>`）。作品パックの契約は、歳時記 v5 への移行の印（`migration_placement`）を、パックだけの history の欄として載せます（契約の版は 2 のまま、パックのバイトは変わりません）。Android と Python の束ねのフォントの cache は、同じフォントの組の最新の 1 件だけを残します。作品計画からは、歳時記 v5 に無くなった語のための code と、使われない受理行列 2 つ（v3・v4）を除きました。画・render engine・DDL・DDL engine の版は変わらず、楽譜も変わりません。
-- Server の API から `POST /api/pipeline/completion-range-states` を消しました。Web・Apple・Android のどの画面も呼んでおらず、補完の範囲の状態は `placement_record` から読みます。共有 core からも、呼び手の無い入口（てざわりの書き換えの JSON 入口・補完の範囲の状態・上限の無い保存 Score の描画・UniFFI の記述の組の鍵）を消し、Python の native module は `pipeline_retouch`・`pipeline_completion_range_states`・`pipeline_render_saved`・`render_with_resources` を出さなくなりました。描画の結果は変わりません。
-- API（`/docs` および `GET /api/reference`）と `inku-cli` のリファレンス（`cli/README.md`・`manual/*/cli-reference*.md`・CLI ヘルプ）を現行実装に合わせて更新した。未読語 API・互換フィールド・DB 書き込みロック除外経路・認証/エラー応答の説明、`reference --md` の出力項目、`review`/`models`/`logout`/`--limit-schema-count-max` 等の記述を修正した。
-
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。
@@ -1116,6 +1112,12 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.640 (2026-12-20 / Build 1732)
+
+- macOS：表示の GPU ヘルパーが、描画の失敗の後で GPU の文脈と記録器を作り直すようにしました。一つの窓の失敗で、アプリを再起動するまで後の窓が全て失敗する、ということがなくなります。使える Metal の装置がない Mac は、これまでどおり一度だけ知らせてその答えを保ちます。名指せる問題がないまま止まった compile は、その理由に止めた検査の名を書きます（`execution_projection_integrity: <検査>`）。作品パックの契約は、歳時記 v5 への移行の印（`migration_placement`）を、パックだけの history の欄として載せます（契約の版は 2 のまま、パックのバイトは変わりません）。Android と Python の束ねのフォントの cache は、同じフォントの組の最新の 1 件だけを残します。作品計画からは、歳時記 v5 に無くなった語のための code と、使われない受理行列 2 つ（v3・v4）を除きました。画・render engine・DDL・DDL engine の版は変わらず、楽譜も変わりません。
+- Server の API から `POST /api/pipeline/completion-range-states` を消しました。Web・Apple・Android のどの画面も呼んでおらず、補完の範囲の状態は `placement_record` から読みます。共有 core からも、呼び手の無い入口（てざわりの書き換えの JSON 入口・補完の範囲の状態・上限の無い保存 Score の描画・UniFFI の記述の組の鍵）を消し、Python の native module は `pipeline_retouch`・`pipeline_completion_range_states`・`pipeline_render_saved`・`render_with_resources` を出さなくなりました。描画の結果は変わりません。
+- API（`/docs` および `GET /api/reference`）と `inku-cli` のリファレンス（`cli/README.md`・`manual/*/cli-reference*.md`・CLI ヘルプ）を現行実装に合わせて更新した。未読語 API・互換フィールド・DB 書き込みロック除外経路・認証/エラー応答の説明、`reference --md` の出力項目、`review`/`models`/`logout`/`--limit-schema-count-max` 等の記述を修正した。
 
 ## v2.15.639 (2026-12-19 / Build 1731)
 

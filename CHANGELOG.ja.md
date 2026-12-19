@@ -18,6 +18,9 @@
 - inku-cli は、旗を足して Web に追いつきます（旗を書かない `paint` の本文は変わりません）。`--defaults web` は書かなかった旗を Web の「描くときのデフォルト」（`GET /api/auth/me`）で埋めます（書いた旗が勝ち、既定を返さない Server は断ります）。`--like WORK_ID` は保存作品に記録された選択で埋め、`history show --part draw-options` はその選択を表示します。`paint`・`batch` に `--auto-title`・`--no-count-generation`・`--display-label TEXT`・`--note TEXT` を、`paint` に子を描く `--parent WORK_ID`・`--derivation-kind` を足しました。
 - inku-cli に `history mark`（星・コメント・題・推敲・共有の印。コメントだけなら星はそのまま）と `history trash` / `history restore`（ごみ箱）、承認待ち・作者編集待ちの実行を続ける `execution show|approve|decline|edit|perform|cancel` を足しました（409 のメッセージが続ける実行を示します）。`refine perform --kind` に `arrangement`・`ground`・`tool`・`fit` を足し、Server が返す派生の記録のまま保存します。
 
+- inku-cli は、Server と Web に残りの分も追いつきます。旗は全て書いたときだけ効き、旗を書かない `paint` の本文は変わりません。`paint --composition-form`・`--main-law`・`--thesis` は、Web の「構図と法則を変える」と同じ構図の指定です（`--route read_and_draw --composition on` が要り、pipeline の実行として送ります）。`history` に `--batch-run-id`・`--trashed`・`--model` を足し、`batch` の要約JSONに `batch_run_id` を出します。`models --list [--purpose drawing|vision]` は Server が今あなたに出しているモデルを表示し、`models --stage1-model`・`--vision-model` で保存するモデルは、先にその一覧で確かめます（出していないモデルは保存せず断ります。一覧の口が無い Server は今までどおり保存します）。`render-score --wild`、`config update --limit-max-generated-svg-mib`（1〜32）、`inspect` に paint の旗（`--route`・`--composition`・`--placement`・`--sketch`・`--catalog-mode`・`--color-catalog`・`--canvas-aspect`・`--instruction-lang`・`--ui-lang`・`--defaults`・`--render-seed`・`--composition-seed`）も足しました。
+- inku-cli の `paint --image` は、Vision モデルを書かず保存もしていなくても断らなくなりました。モデルを送らず、Server が Web の設定の Vision モデルを使います（無いときは `image_model_not_vision` で断ります）。`paint`・`batch` の `--canvas-aspect` は旗に id の一覧を持たなくなり、`GET /api/pipeline/canvas-formats` の id を書きます（知らない id は Server が断ります）。保存したモデル（`models`）が効くのは `paint`・`batch` で、ほかのコマンドは旗か Server の既定に従います（help と手引きに書きました）。
+
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。

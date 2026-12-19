@@ -160,8 +160,16 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
   * `--note` だけのときは今の星を読み直して一緒に送ります（Serverの `/star` は `starred` の既定が false で、コメントだけだと星が外れるため）。
 * **`history trash|restore <WORK_ID>...`**（UUIDの全文）
 
+### 2.8 追随の旗（`history`・`models`・`paint`・`render-score`・`config`）
+* **`history [--batch-run-id ID] [--trashed] [--model M ...]`**：自分の batch の作品だけ（`batch` の要約JSONの `batch_run_id`）・ごみ箱・使ったモデルで絞ります。
+* **`models --list [--purpose drawing|vision]`**：Serverが今出しているモデルと、今使えるか。`--stage1-model` と `--vision-model` は保存の前にこの一覧で確かめます（出していなければ保存せず断る）。保存モデルが効くのは `paint`・`batch`（`paint --image` は Vision）で、ほかは旗かServerの既定です。
+* **`paint --composition-form F --main-law L | --thesis T`**：`--route read_and_draw --composition on` が要ります（`--defaults web` でも可）。書いたときだけ pipeline の実行として送り、結果は `/api/paint` と同じ形です。
+* **`paint --image`**：Visionモデルの指定も保存も無ければ送らず、ServerがWebのVision設定を使います。
+* **`render-score --wild`**：書いたときだけ送ります。
+* **`config update --limit-max-generated-svg-mib N`**（1〜32）：SVGの安全上限。作品の上限ではないので `--limits` には使えません。
+
 ### 3. `inspect`
-* **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**
+* **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**（`--route`・`--composition`・`--placement`・`--sketch`・`--catalog-mode`・`--color-catalog`・`--canvas-aspect`・`--instruction-lang`・`--ui-lang`・`--defaults`・`--render-seed`・`--composition-seed` も受け取ります。書かなければ今までと同じ要求です）
   * 同一の入力テキストに対して、指定した複数の LLM モデルを順に（並行ではなく）実行し、それぞれの DDL 解釈と描画ファイルをローカルに一括保存します。各モデルを、指示書を書く工程と補完の全てに使います。
   * どの LLM モデルが最も表現力に富む出力を生み出せるかを AI が検証・比較する際に使用します。
   * 今後の比較対象は`--models chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it`です。NIMは含めません。

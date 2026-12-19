@@ -5260,7 +5260,9 @@ image tab. It sends the image bytes to `POST /api/pipeline/images`, starts
 (`--provenance` / `--provenance-file`, empty by default) as `text`, waits for
 the run, and asks for `perform` once the Score arrives. The options are the
 image tab's too: the Vision model (`--vision-model`, defaulting to the CLI
-Vision setting) for both stages, no sketch, no wild, the `--instruction-lang` value and
+Vision setting; with neither, no model is sent and the Server uses the
+user's own Vision model, refusing with `image_model_not_vision` when there is
+none) for both stages, no sketch, no wild, the `--instruction-lang` value and
 `canvas_fit=contain`. Without `--canvas-aspect` the paper is
 `canvas_format_id=image`, the paper nearest the image's ratio. The pipeline
 saves by default, so the CLI always sends `save_history`, as `false` unless

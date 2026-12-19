@@ -359,7 +359,7 @@ Set the six additional structural resource ceilings in the manifest (§2.4). Tog
 
 Compatibility paths that drop marks under a limit, such as old-Score rendering, name it in `render_limit_notes`. Normal pipeline resource checks do not promise to reduce marks until every request succeeds.
 
-**The `SVG limit` (`max_generated_svg_mib`) is a safety ceiling applied when newly generated SVG is saved** (2026-10-12). The default and recommended value is 12 MiB, and 1–32 MiB can be saved. Normal drawing, redrawing and streaming share it, using the server setting at the start of drawing. A work above it is neither saved nor returned, and the message reads "The SVG exceeded the configured limit (n MiB), so this work was not saved." It is not part of any prompt, is not recorded on works, and does not affect viewing saved works. `inku-cli config update` has no flag for it; change it in the admin UI.
+**The `SVG limit` (`max_generated_svg_mib`) is a safety ceiling applied when newly generated SVG is saved** (2026-10-12). The default and recommended value is 12 MiB, and 1–32 MiB can be saved. Normal drawing, redrawing and streaming share it, using the server setting at the start of drawing. A work above it is neither saved nor returned, and the message reads "The SVG exceeded the configured limit (n MiB), so this work was not saved." It is not part of any prompt, is not recorded on works, and does not affect viewing saved works. Change it in the admin UI or with `inku-cli config update --limit-max-generated-svg-mib N` (1–32).
 
 **The limits are constant guards for stability, data size, and device performance.** They exist neither to add what the description does not ask for nor to remove what it does.
 

@@ -161,8 +161,16 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement cov
   * With `--note` alone it reads the present star and sends it with the note (the Server's `/star` takes `starred` with a default of false, so a note alone would take the star off).
 * **`history trash|restore <WORK_ID>...`** (full UUIDs)
 
+### 2.8 Catch-up flags (`history`, `models`, `paint`, `render-score`, `config`)
+* **`history [--batch-run-id ID] [--trashed] [--model M ...]`**: narrow to your works of one batch (the `batch_run_id` in the `batch` summary JSON), to the trash, or to the models used.
+* **`models --list [--purpose drawing|vision]`**: the models the Server offers now, and whether each can be used. `--stage1-model` and `--vision-model` are checked against this list before saving (a model not offered is refused, not saved). The saved model takes effect in `paint` and `batch` (the Vision one in `paint --image`); other commands take a flag or the Server's default.
+* **`paint --composition-form F --main-law L | --thesis T`**: needs `--route read_and_draw --composition on` (`--defaults web` works too). Sent as a pipeline run only when written; the result has the shape of `/api/paint`.
+* **`paint --image`**: with no Vision model written or saved, none is sent and the Server uses the Vision setting of the Web.
+* **`render-score --wild`**: sent only when written.
+* **`config update --limit-max-generated-svg-mib N`** (1 to 32): the SVG safety ceiling. It is not a work limit, so `--limits` does not take it.
+
 ### 3. `inspect`
-* **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**
+* **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`** (also takes `--route`, `--composition`, `--placement`, `--sketch`, `--catalog-mode`, `--color-catalog`, `--canvas-aspect`, `--instruction-lang`, `--ui-lang`, `--defaults`, `--render-seed` and `--composition-seed`; without them the request is what it always was)
   * Runs the LLM backends one after another (not in parallel) to inspect and compare DDL interpretations and drawings for the same input text. Each model serves every stage that writes the instructions and completion.
   * Use it to compare which LLM model produces the most expressive output.
   * Future comparisons use `--models chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it`. Do not include NIM.

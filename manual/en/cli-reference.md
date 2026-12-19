@@ -28,7 +28,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 |---|---|
 | login / logout / me | Start, discard, and inspect a session |
 | activity | Inspect live drawings and registered batches; administrators may use `--all` for all users and render slots |
-| models | Configure the default drawing model (shared by writing the instructions and completion), Vision model and color catalog |
+| models | Configure the default drawing model (shared by writing the instructions and completion), Vision model and color catalog; `--list` shows the models the Server offers you now |
 | paint / batch | Paint one or many works from descriptions or instructions |
 | refine | Refine an existing work's composition, color, color arrangement, ground, tools or paper fit |
 | execution | Continue a run that stopped for a patch approval or the author's DDL (the 409 of `paint` / `batch`): show, approve, decline, edit, perform, cancel |
@@ -70,8 +70,9 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 | `login --password` / `-p` | The password. If omitted, you are asked for it interactively |
 | `models --vision-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--vision-model provider:model` |
 | `models --stage1-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--stage1-model provider:model`. In this release it is still read and written as before (it only affects the `models` summary's display); it stops being written in the release that removes the flag |
-| `models --stage1-model` | Save the default drawing model for paint and batch |
-| `models --vision-model` | Save the default Vision model for reading an image |
+| `models --stage1-model` | Save the default drawing model. **It takes effect in paint and batch** (`inspect` names its models with `--models`; other commands follow a flag or the Server's default). Before saving, the value is checked against the Server's list (`GET /api/models`): a model the Server does not offer, or cannot use now, is refused and not saved. A Server without that route saves it as before |
+| `models --vision-model` | Save the default Vision model for reading an image (it takes effect in `paint --image`; checked against the Server's list before saving, like `--stage1-model`) |
+| `models --list [--purpose {drawing,vision}]` | Show the models the Server offers you now as `provider:model`, with whether each can be used now (`available`, and `reason` when it cannot), in the summary's `offered_models`. `--purpose` narrows it to drawing or Vision. Write one of these `provider:model` values in `--stage1-model` |
 | `models --color-catalog` | Save the default server color catalog for paint and batch |
 
 ## Flags for paint and batch
@@ -113,7 +114,9 @@ For limits they record the values used in `render_limits` and their origin in `r
 | `--image PATH` | Draw from this image instead of a description, as the web image tab does. The Vision model writes DDL in `--instruction-lang` (default `auto` uses the UI language, or Japanese if absent), and the paper follows the image unless `--canvas-aspect` names one. The server keeps the image in memory for the run and never saves it |
 | `--provenance TEXT` | The image's source note. It is kept with the work apart from the description and never sent to the models |
 | `--provenance-file PATH` | Read the source note from a UTF-8 file; `-` means stdin |
-| `--vision-model MODEL` | The Vision model that writes the DDL. Defaults to the one saved with `models --vision-model` |
+| `--vision-model MODEL` | The Vision model that writes the DDL. Defaults to the one saved with `models --vision-model`; with neither, no model is sent and **the Server uses your Vision model from the Web settings (`vision_model`)** |
+
+**When there is no Vision model:** the CLI does not refuse; it sends the run without a model. The Server uses your Vision model, and only if you have none does it refuse with `image_model_not_vision` (shown as the Server says it). The standard error line and the JSON `vision_model` read `server default` / `null`.
 
 With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-provider` / `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`, `--no-count-generation` and `--display-label` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png`, `--save-history` and `--note` work as for a description. `--defaults web` fills the `image` tab's color catalog, paper and Vision model, and `--like` fills the same from a work's record.
 
@@ -134,6 +137,18 @@ uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, K
 
 `--image` takes only `--note` of these. With DDL input (`--input-mode ddl`), `--defaults`, `--like`, `--parent` and `--derivation-kind` are refused, and `--auto-title`, `--no-count-generation` and `--display-label` warn and are not sent.
 
+### Naming a composition (paint only)
+
+The same choices as the Web's "change the composition and laws". `/api/paint` has no key for them, so when you write one the description is sent as a pipeline run (`POST /api/pipeline/variations`), carried through to the performance, and the result is printed in the shape `/api/paint` answers with. A `paint` that writes none of the flags is still the `/api/paint` it was.
+
+| Flag | Meaning |
+|---|---|
+| `--composition-form {one_corner,all_over,bands,dividing_line,grid,flock_and_stray,unequal_triangle}` | The composition form |
+| `--main-law {B1…B10,B12,B15,C1…C6}` | The main law; may be combined with `--composition-form` |
+| `--thesis TEXT` | A thesis you write (1 to 400 characters). Cannot be combined with `--composition-form` or `--main-law` |
+
+All three need `--route read_and_draw` and `--composition on` (`--defaults web` may supply them); without them the CLI refuses before sending (the Server also refuses, with `invalid_authoring_options`). They cannot be used with `--input-mode ddl` or `--image`. A run that stops for a patch approval or for your DDL is taken up from the `inku-cli execution show VARIATION_ID` named in the message. Proposing theses (`proposed_theses`) is work of the Web screen and is not in the CLI.
+
 ### Sketch from life
 
 | Flag | Contents |
@@ -152,12 +167,12 @@ Variation is retired. The old amplitude and seed flags are rejected. Saved varia
 
 | Flag | Contents |
 |---|---|
-| `--wild` | Remove the stroke-amplitude ceiling; also effective with DDL input to `paint` / `batch` |
+| `--wild` | Remove the stroke-amplitude ceiling; also effective with DDL input to `paint` / `batch`. `render-score` has it too and sends it only when written (the Server's default is off); with `--from-work`, this choice wins even if the work was drawn wild |
 | `--color-catalog ID` | Server color catalog id |
 | `--catalog-id ID` | Legacy alias for `--color-catalog` |
 | `--catalog-mode {fixed,auto,random}` | `fixed` uses `--color-catalog`, `auto` lets the server read the description and pick, `random` draws one other than `--color-catalog` (meant for refinement, not for an ordinary paint) |
 | `--from-work WORK_ID` | `render-score` only. **Draws in the colors and under the limits that work was drawn in** — the values recorded on the work's own row, not today's definition of its catalog and not today's settings. **A work whose catalog was renamed or retired still draws.** Cannot be combined with `--color-catalog` / `--catalog-id` |
-| `--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}` | Canvas aspect ratio. Omitted on `render-score`, the Score's own paper is kept (for `--from-work`, the paper the work was drawn on). Earlier versions sent `square` when it was omitted (announced: it is no longer sent from this version) |
+| `--canvas-aspect ID` | Canvas aspect ratio. On `paint` and `batch` the flag does not fix a list: write an id that `GET /api/pipeline/canvas-formats` returns (today `square`, `golden`, `a4`, `b4`, `pillar`, `oban`, `wide`, `byobu`, `vertical`, `sd_monitor`, `hd_monitor`); the Server refuses an unknown id with `unknown_canvas_format`. Omitted on `render-score`, the Score's own paper is kept (for `--from-work`, the paper the work was drawn on). Earlier versions sent `square` when it was omitted (announced: it is no longer sent from this version) |
 
 In the output of `paint` and `batch` (the JSON on standard output), `requested_color_catalog` is the color catalog that was sent. `resolved_color_catalog`, `color_catalog_name`, `color_map`, and the `resolved_color_catalog` and `resolved_palette` of `color_trace` belong to the color catalog the server says it drew in (`render_color_catalog_id`). `--catalog-mode auto` picks from the description and draws in `default` when it cannot pick, so this may differ from `--color-catalog` (`random` draws another catalog too). With an older server that does not say which catalog it drew in, these fields name the catalog that was sent, and `render_color_catalog_id` is `null`. The totals of a batch keep the catalog that was sent (each work's fields name the catalog it was drawn in). On standard error, `Requested color catalog:` is printed before sending, and, for `paint`, `Drawn in color catalog:` after drawing when the work was drawn in another catalog. Giving `--catalog-mode auto` with `--color-catalog` prints on standard error that `--color-catalog` is not used (the request is still sent).
 
@@ -246,7 +261,7 @@ The JSON on standard output records the engine versions at saving and now (`reco
 
 | Command | Main flags |
 |---|---|
-| `history` | `--limit` (default 20, 1 to 100) / `--offset` (default 0) / `--query` / `--starred` / `--for-revision` / `--for-share` / `--no-svg` (leaves each work's drawing out of the listing; `svg` comes back empty) |
+| `history` | `--limit` (default 20, 1 to 100) / `--offset` (default 0) / `--query` / `--starred` / `--for-revision` / `--for-share` / `--no-svg` (leaves each work's drawing out of the listing; `svg` comes back empty) / `--batch-run-id ID` (only your works of that batch; the `batch_run_id` of the `batch` summary JSON) / `--trashed` (list the works in the trash) / `--model MODEL` (only works whose instruction or drawing step used that model, written as the work recorded it, `provider:model`; repeat it to list works that used any of them) |
 | `history-export` | `hashes` (positional; the last characters of render hashes, narrowed first by `--query`) / `--from` / `--to` (a range of hash suffixes) / `--query` (`-q`) / `--out-dir` (receives a contact sheet PNG and JSON; the PNG needs the core wheel, `inku_render`) / `--columns` / `--thumb-size` / `--starred` / `--for-revision` / `--for-share` |
 | `unread-words` | `--all` (administrator-only aggregate) / `--limit` (default 100, 1 to 500; up to 2000 with `--all`) / `--all-pages` (fetch all pages for the current user; requires a compatible server) |
 | `history share` | `--to-user` / `--to-group` (one or the other) / `--permission {read,write}` |
@@ -382,6 +397,7 @@ Of the nine render limits, the four current ones (`max_expanded_primitives`, `ma
 | `--limit-represented-count-max N` | A legacy value. It is normalized against the literal count threshold |
 | `--limit-ddl-count-max N` | A legacy value. The current pipeline does not rewrite counts with it |
 | `--limit-ddl-count-max-grid N` | A legacy value, kept for saved works |
+| `--limit-max-generated-svg-mib N` | The safety ceiling, in MiB, for saving newly generated SVG. 1 to 32; outside that the CLI refuses before sending (the Server's default is 12). It is not a mark budget and is not recorded on works, so `paint --limits` does not take it |
 | `--limit-schema-count-max N` | The maximum resolved count in the compiler resource policy. It does not clamp numbers the author wrote |
 | `--limits-reset` | Put every render limit back to its default. Other `--limit-*` flags are ignored |
 
@@ -391,8 +407,8 @@ APIs without a dedicated command are reached through api. It accepts only relati
 
     uv run inku-cli api GET /api/color-catalogs
     uv run inku-cli api GET /api/history --query limit=20 --query starred=true
-    # Read only your works from the specified batch
-    uv run inku-cli api GET /api/history --query batch_run_id=RUN_ID
+    # Read only your works from the specified batch (there is a flag for it)
+    uv run inku-cli history --batch-run-id RUN_ID
     uv run inku-cli api PATCH /api/auth/me/settings --data '{"ui_theme":"dark"}'
     uv run inku-cli api POST /api/history/trash --file ids.json
     uv run inku-cli api DELETE /api/history --header X-Inku-Confirm=permanent-delete-trash
@@ -479,6 +495,8 @@ Attach an existing work as the parent node and produce a local option, saved int
 Runs several models on the same description one after another and compares how each interprets it as DDL and performs it.
 
 Future real-provider tests and comparisons use Sign in with ChatGPT / GPT-6.2-Sol as Primary and Gemini API (Cloud) / Gemma 4 31B IT as Secondary. Exclude NVIDIA NIM from targets, controls, fallbacks, and Vision evaluation. Follow the [AI testing procedure](cli-reference-for-ai.md) and stop on connection failure.
+
+`inspect` takes these flags of `paint`: `--route`, `--composition`, `--placement`, `--sketch`, `--catalog-mode`, `--color-catalog`, `--canvas-aspect`, `--instruction-lang`, `--ui-lang`, `--defaults`, `--render-seed` and `--composition-seed` (with none of them the request is what it always was). Only the model changes, through `--models`; nothing is saved or counted. Use `--defaults web` to compare under the Web's own conditions. The saved default model (`models --stage1-model`) does not apply to `inspect`; `--models` is required.
 
 ```sh
 uv run inku-cli inspect "draw a blue line" --models "chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it" -o ./inspection --png

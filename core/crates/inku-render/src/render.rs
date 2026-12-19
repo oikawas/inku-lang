@@ -2088,19 +2088,17 @@ fn render_attempt(
                 let (mask, share) = process::scrape_mask(&id, bbox, seed, reserve_region, unit);
                 if compat {
                     // The mask is only measured; the bands cut the paint.
-                    if visible && !process::probe_passthrough() {
-                        let (outlines, bands) = process::compat_scrape_outlines(bbox, seed, unit);
+                    if visible {
+                        let outlines = process::compat_scrape_outlines(bbox, seed, unit);
                         let cutter = Cutter::new(outlines);
                         let budget = scrape_budgets
                             .entry(performed.original_instruction_index)
                             .or_insert_with(|| CutBudget::new(cut_policy.limits));
-                        let before = budget.limits;
                         let definitions = material_definitions
                             .iter()
                             .chain(surface_definitions.iter())
                             .collect::<Vec<_>>();
-                        // Tier 1: the mark as drawn.
-                        let mut tier = 1_u8;
+                        // The mark as drawn, else its plain outline in its colour.
                         let mut result = try_cut(
                             &mark,
                             &cutter,
@@ -2113,7 +2111,6 @@ fn render_attempt(
                         );
                         // Tier 2: its plain outline, in its colour.
                         if result.is_err() {
-                            tier = 2;
                             result = match plain_mark(geometry, single, context, &mark) {
                                 Some(plain) => try_cut(
                                     &plain,
@@ -2129,17 +2126,6 @@ fn render_attempt(
                             };
                         }
                         drop(definitions);
-                        process::probe_mark(
-                            "scrape",
-                            performed.original_instruction_index,
-                            mark_index,
-                            bands,
-                            tier,
-                            before,
-                            budget.limits,
-                            result.as_ref().ok().map(Element::unescaped_len),
-                            mark.unescaped_len(),
-                        );
                         match result {
                             Ok(cut) => {
                                 allowance.spend(std::iter::once(&cut))?;
@@ -2249,7 +2235,6 @@ fn render_attempt(
                             .iter()
                             .chain(surface_definitions.iter())
                             .collect::<Vec<_>>();
-                        let before = budget.limits;
                         // Tier 1: the mark as drawn.
                         let mut tier = 1_u8;
                         let mut result = try_cut(
@@ -2297,17 +2282,6 @@ fn render_attempt(
                             );
                         }
                         drop(definitions);
-                        process::probe_mark(
-                            "reserve",
-                            original,
-                            cut_children.len(),
-                            process::CompatBands { met: 0, allowed: 0 },
-                            tier,
-                            before,
-                            budget.limits,
-                            result.as_ref().ok().map(Element::unescaped_len),
-                            child.unescaped_len(),
-                        );
                         match result {
                             Ok(cut) => {
                                 allowance.spend(std::iter::once(&cut))?;

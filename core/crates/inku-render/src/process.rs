@@ -260,17 +260,6 @@ fn compat_band_budget(long: f64) -> (usize, bool) {
     }
 }
 
-/// What the Compat bands of one mark came to, for the measure and the tests.
-#[derive(Clone, Copy, Debug)]
-// Read by the measure (`compat-probe`) only.
-#[allow(dead_code)]
-pub(crate) struct CompatBands {
-    /// The bands of the shared list that meet the mark.
-    pub(crate) met: usize,
-    /// The most bands the mark's size allows.
-    pub(crate) allowed: usize,
-}
-
 /// The outlines a Compat export cuts a scraped mark with: the shared list of
 /// bands (`scrape_bands`) kept to those that meet the mark's box, and when
 /// more of them remain than the mark's size allows, bundled in runs whose
@@ -281,7 +270,7 @@ pub(crate) fn compat_scrape_outlines(
     bbox: (f64, f64, f64, f64),
     seed: Seed,
     unit: f64,
-) -> (Vec<Vec<Point>>, CompatBands) {
+) -> Vec<Vec<Point>> {
     let list = scrape_bands(bbox, seed, unit);
     let (x, y, width, height) = bbox;
     let (allowed, with_middle) = compat_band_budget(width.max(height) / unit * 1000.0);
@@ -320,11 +309,7 @@ pub(crate) fn compat_scrape_outlines(
         .copied()
         .collect::<Vec<_>>();
     let count = met.len();
-    let info = CompatBands {
-        met: count,
-        allowed,
-    };
-    let outlines = if count <= allowed {
+    if count <= allowed {
         met.iter()
             .map(|band| coarse_outline(&list, band, band, band.across, seed, with_middle))
             .collect()
@@ -371,8 +356,7 @@ pub(crate) fn compat_scrape_outlines(
                 ))
             })
             .collect()
-    };
-    (outlines, info)
+    }
 }
 
 /// One band as a Compat export cuts it: where it starts and stops, and the
@@ -812,107 +796,6 @@ impl ReserveUnion {
         }
         covered as f64 / (grid * grid) as f64
     }
-}
-
-/// What the P4b measure reads of a Compat cut. Without the feature these are
-/// empty and a render pays nothing.
-#[cfg(feature = "compat-probe")]
-pub mod probe {
-    use std::cell::{Cell, RefCell};
-
-    /// One mark's cut: of its scraping, or of the reserves over it.
-    #[derive(Clone, Debug)]
-    pub struct MarkRecord {
-        /// `scrape` or `reserve`.
-        pub cut: &'static str,
-        pub instruction: usize,
-        /// The mark's number in its instruction (a scraping), or its child's
-        /// number in its instruction group (the reserves).
-        pub mark: usize,
-        /// 1 the mark as drawn, 2 its plain outline, 3 not cut (a failure).
-        pub tier: u8,
-        pub bands_met: usize,
-        pub bands_allowed: usize,
-        pub work_used: usize,
-        pub vertices_used: usize,
-        pub bytes_before: usize,
-        /// `None` when the cut failed.
-        pub bytes_after: Option<usize>,
-    }
-
-    thread_local! {
-        static PASSTHROUGH: Cell<bool> = const { Cell::new(false) };
-        pub(crate) static MARKS: RefCell<Vec<MarkRecord>> = const { RefCell::new(Vec::new()) };
-    }
-
-    /// Cut no scraped mark (the measure's baseline: Compat with the scraping
-    /// passed through).
-    pub fn set_passthrough(on: bool) {
-        PASSTHROUGH.with(|cell| cell.set(on));
-    }
-
-    pub(crate) fn passthrough() -> bool {
-        PASSTHROUGH.with(Cell::get)
-    }
-
-    /// Take what the renders since the last call recorded.
-    pub fn take() -> Vec<MarkRecord> {
-        MARKS.with(|cell| std::mem::take(&mut *cell.borrow_mut()))
-    }
-}
-
-#[cfg(feature = "compat-probe")]
-pub(crate) fn probe_passthrough() -> bool {
-    probe::passthrough()
-}
-#[cfg(not(feature = "compat-probe"))]
-#[inline(always)]
-pub(crate) fn probe_passthrough() -> bool {
-    false
-}
-
-#[cfg(feature = "compat-probe")]
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn probe_mark(
-    cut: &'static str,
-    instruction: usize,
-    mark: usize,
-    bands: CompatBands,
-    tier: u8,
-    before: crate::compat_clip::ClipLimits,
-    after: crate::compat_clip::ClipLimits,
-    bytes_after: Option<usize>,
-    bytes_before: usize,
-) {
-    probe::MARKS.with(|cell| {
-        cell.borrow_mut().push(probe::MarkRecord {
-            cut,
-            instruction,
-            mark,
-            tier: if bytes_after.is_some() { tier } else { 3 },
-            bands_met: bands.met,
-            bands_allowed: bands.allowed,
-            work_used: before.max_work - after.max_work,
-            vertices_used: before.max_output_vertices - after.max_output_vertices,
-            bytes_before,
-            bytes_after,
-        });
-    });
-}
-#[cfg(not(feature = "compat-probe"))]
-#[inline(always)]
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn probe_mark(
-    _cut: &'static str,
-    _instruction: usize,
-    _mark: usize,
-    _bands: CompatBands,
-    _tier: u8,
-    _before: crate::compat_clip::ClipLimits,
-    _after: crate::compat_clip::ClipLimits,
-    _bytes_after: Option<usize>,
-    _bytes_before: usize,
-) {
 }
 
 #[cfg(test)]

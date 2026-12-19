@@ -12,8 +12,6 @@ path = "src/lib.rs"
 
 [features]
 geometry-export = []
-# Records what a Compat cut of scraped marks costs, for the P4b measure only.
-compat-probe = []
 
 [dependencies]
 inku-score.workspace = true
@@ -22,7 +20,3 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 svgtypes = "=0.16.2"
-
-[[example]]
-name = "p4b_measure"
-required-features = ["compat-probe"]

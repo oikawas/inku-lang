@@ -482,6 +482,7 @@ pub type InstructionLineRanges = Vec<Vec<(usize, usize)>>;
 /// Line ranges for the owners of the compiled Score's instructions.
 /// Line numbers are one-based and inclusive. Continuation predicates belong
 /// to the same instruction as the head they modify.
+#[doc(hidden)] // observed by tests/tools_v3_contract.rs only
 pub fn instruction_line_ranges(
     document: NormalizedDdlDocument,
     definitions: &[MacroDefinition],

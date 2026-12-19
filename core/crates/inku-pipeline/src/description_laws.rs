@@ -35,11 +35,11 @@ use crate::laws::{ComposedPlan, LawsContext, apply_cards, count_of, layers};
 /// A place within this of its target is right (short-edge units).
 pub const OK_PLACE: f64 = 0.02;
 /// A ratio of size within this of its target is right.
-pub const OK_RATIO: f64 = 0.05;
+pub(crate) const OK_RATIO: f64 = 0.05;
 /// A move beyond this is far: asked again, not fitted.
 pub const FAR_MOVE: f64 = 0.15;
 /// A change of size beyond this factor is far.
-pub const FAR_SCALE: f64 = 1.5;
+pub(crate) const FAR_SCALE: f64 = 1.5;
 /// A moved center stays this far inside the edges (the laws stage's).
 const EDGE: f64 = 0.06;
 
@@ -2019,35 +2019,6 @@ fn card_value(
         }
     }
     Some((Value::Object(out), kept))
-}
-
-/// Build each card of a composed work as the laws stage builds it, one card
-/// after another on the DDL the one before left: the DDL is read as the laws
-/// stage's composed plan, the card's value names its things' layers, and the
-/// layers the card changed are printed in numbers in place of the things'
-/// sentences. `head` is the paper's ratio sentence; `compile` gives the Score
-/// of a source as the run compiles it. A card the tool cannot build leaves its
-/// sentences as written, with the reason.
-pub fn build_cards(
-    sentences: &[ThingSentence],
-    head: &str,
-    answer: &CompositionAnswer,
-    ground: &CardGround<'_>,
-    language: ResolvedInstructionLanguage,
-    definitions: &[MacroDefinition],
-    compile: &dyn Fn(&str) -> Option<Score>,
-) -> (Vec<ThingSentence>, Vec<CardRecord>) {
-    let locks = locks_of(definitions);
-    build_cards_with_locks(
-        sentences,
-        head,
-        answer,
-        ground,
-        language,
-        definitions,
-        locks.as_deref(),
-        compile,
-    )
 }
 
 #[expect(

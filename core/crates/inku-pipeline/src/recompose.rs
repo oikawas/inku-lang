@@ -567,6 +567,7 @@ fn read_layers(
 /// the composition writes is its layer), with the place the instructions keep (a
 /// stated place, or a corner as a named corner); moving ranges have no place.
 /// `Err` names why the work cannot be recomposed.
+#[doc(hidden)] // observed by tests only
 pub fn composition_layers(
     source: &str,
     language: ResolvedInstructionLanguage,

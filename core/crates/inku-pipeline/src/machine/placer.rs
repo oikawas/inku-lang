@@ -670,6 +670,6 @@ impl PipelineSnapshot {
                 .propose_committed_user_ddl_mutation(self.authority.revision(), true),
         )?
         .ok_or(ProtocolError::InternalInvariant)?;
-        self.commit_document(new, next, "words_placed", events)
+        self.commit_document(new, next, CommitReason::WordsPlaced, events)
     }
 }

@@ -240,7 +240,7 @@ class ImageDdlPipelineTest {
         assertEquals("read_and_draw", restored.history.drawRoute)
         fixture.parent = ManagedHistoryRead(parent.history, "legacy_unknown")
         assertEquals("numbers", mode(fixture.pipeline.paint(child).managedHistoryLink!!.snapshotJson))
-        assertEquals(listOf(true, false, false), fixture.requests.map { "位置の句（こちらを優先）" in it.systemInstruction.orEmpty() })
+        assertEquals(listOf(true, false, false), fixture.requests.map { "13. 位置は言葉と半角小数を一緒に書く。" in it.systemInstruction.orEmpty() })
         assertEquals(listOf("write_description_ddl", "write_description_ddl", "write_description_ddl"),
             fixture.requests.map { it.pipelineAction })
     }

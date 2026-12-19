@@ -77,7 +77,7 @@ pub fn draw_flow(
     if sketch {
         steps.push(("sketch", "switch"));
     }
-    if route == "stages" {
+    if route == draw_options::ROUTE_STAGES {
         steps.extend([
             ("fill", "fixed"),
             ("composition", "fixed"),

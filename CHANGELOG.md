@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- For a run whose position writing is words and numbers, the writing, review and feedback requests now replace the numbers-only position and rotation rules (13 and 17) with the words-and-numbers ones, where they used to add a "this one first" section after them. One request no longer holds two rules for a position. The text sent changes, so its `prompt_digest` changes; the answer's shape does not, so the `prompt_id` stays. A numbers run's requests are unchanged byte for byte. The SPEC now says that a prompt id is raised only when the answer's shape or the reading of an earlier answer changes, and that a change of text alone is told by the digest. The commit reason is an enum, `CommitReason` (the strings sent are the same); the constants of the earlier prompt editions still read, the lists of routes, position writings and catalog modes, and the `PROTOCOL_VERSION` copy are each in one place (no output changes).
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

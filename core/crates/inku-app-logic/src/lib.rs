@@ -5,7 +5,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use inku_pipeline::protocol::{ProtocolError, error_bytes};
+use inku_pipeline::protocol::{PROTOCOL_VERSION, ProtocolError, error_bytes};
 
 mod authority_commit;
 mod batch_lines;
@@ -57,7 +57,6 @@ pub use standalone::{
 };
 
 const BINDING_VERSION: &str = "1.1.0";
-const PROTOCOL_VERSION: &str = "1.0.0";
 
 /// An internal panic at the shared core boundary.
 #[derive(Debug)]

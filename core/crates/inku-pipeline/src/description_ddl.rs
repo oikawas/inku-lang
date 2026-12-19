@@ -168,6 +168,10 @@ pub struct DescriptionDdlContext<'a> {
     /// Whether the author chose the kotei reader (the gate of the aspect
     /// tool): rule 9 names three words and a section says what they mean.
     pub kotei: bool,
+    /// Whether the run writes its positions in words and numbers (A20): rules
+    /// 13 and 17 of the writing request say how, in place of the numbers-only
+    /// rules.
+    pub placement_words: bool,
 }
 
 /// Build the `read_description` request. The source labels go with the
@@ -869,32 +873,48 @@ fn writing_system(
 }
 
 /// The writing request's header: the text of its language, with or without a
-/// reading. With the kotei gate on, rule 9 is replaced.
+/// reading. With the kotei gate on, rule 9 is replaced; for a run that writes
+/// its positions in words, rules 13 and 17 are.
 fn writing_header(
     context: &DescriptionDdlContext<'_>,
     language: ResolvedInstructionLanguage,
 ) -> String {
     let read = context.reading.is_some();
-    let header = match (language, read) {
+    let mut header = match (language, read) {
         (ResolvedInstructionLanguage::Ja, true) => WRITING_JA,
         (ResolvedInstructionLanguage::Ja, false) => WRITING_UNREAD_JA,
         (ResolvedInstructionLanguage::En, true) => WRITING_EN,
         (ResolvedInstructionLanguage::En, false) => WRITING_UNREAD_EN,
-    };
-    if !context.kotei {
-        return header.to_owned();
     }
-    let (old, new) = match (language, read) {
-        (ResolvedInstructionLanguage::Ja, true) => (RULE9_HEAD_JA, KOTEI_RULE9_HEAD_JA),
-        (ResolvedInstructionLanguage::Ja, false) => {
-            (RULE9_HEAD_UNREAD_JA, KOTEI_RULE9_HEAD_UNREAD_JA)
+    .to_owned();
+    if context.kotei {
+        let (old, new) = match (language, read) {
+            (ResolvedInstructionLanguage::Ja, true) => (RULE9_HEAD_JA, KOTEI_RULE9_HEAD_JA),
+            (ResolvedInstructionLanguage::Ja, false) => {
+                (RULE9_HEAD_UNREAD_JA, KOTEI_RULE9_HEAD_UNREAD_JA)
+            }
+            (ResolvedInstructionLanguage::En, true) => (RULE9_HEAD_EN, KOTEI_RULE9_HEAD_EN),
+            (ResolvedInstructionLanguage::En, false) => {
+                (RULE9_HEAD_UNREAD_EN, KOTEI_RULE9_HEAD_UNREAD_EN)
+            }
+        };
+        header = header.replace(old, new);
+    }
+    if context.placement_words {
+        for (old, new) in match language {
+            ResolvedInstructionLanguage::Ja => [
+                (POSITION_RULE_JA, WORDS_POSITION_RULE_JA),
+                (ROTATION_RULE_JA, WORDS_ROTATION_RULE_JA),
+            ],
+            ResolvedInstructionLanguage::En => [
+                (POSITION_RULE_EN, WORDS_POSITION_RULE_EN),
+                (ROTATION_RULE_EN, WORDS_ROTATION_RULE_EN),
+            ],
+        } {
+            header = header.replace(old, new);
         }
-        (ResolvedInstructionLanguage::En, true) => (RULE9_HEAD_EN, KOTEI_RULE9_HEAD_EN),
-        (ResolvedInstructionLanguage::En, false) => {
-            (RULE9_HEAD_UNREAD_EN, KOTEI_RULE9_HEAD_UNREAD_EN)
-        }
-    };
-    header.replace(old, new)
+    }
+    header
 }
 
 /// The numeric examples, the guide and the word meanings, and with the kotei
@@ -1648,6 +1668,20 @@ const KOTEI_RULE9_HEAD_UNREAD_JA: &str = "9. 記述が「もう無い」と言�
 const KOTEI_RULE9_HEAD_EN: &str = "9. Draw a thing the description says is no longer there (gone, fading, only its trace left) with the word \"scraped\" in its statement. Draw a thing the description says is not there (missing from where it should be) with the word \"reserved\" in the statement of its shape. A thing the description says is not there yet (still to come or still to be made) is not a missing thing: give it no word and draw it as the absence below. Draw a thing the description says may be there (uncertain, hard to make out) with the word \"restated\" in its statement. Give a word only to the thing whose state the description tells, never to its details or the things around it. A thing the description says is there (a trace that remains, an opening; for example a tan line or the empty seat of a chair) gets no word and is drawn as there. When the description says something else is in the place of the missing thing, do not use \"reserved\" for the missing thing; draw only what is there. Otherwise, neither leave absence items empty";
 const KOTEI_RULE9_HEAD_UNREAD_EN: &str = "9. Draw a thing the description says is no longer there (gone, fading, only its trace left) with the word \"scraped\" in its statement. Draw a thing the description says is not there (missing from where it should be) with the word \"reserved\" in the statement of its shape. A thing the description says is not there yet (still to come or still to be made) is not a missing thing: give it no word and draw it as the absence below. Draw a thing the description says may be there (uncertain, hard to make out) with the word \"restated\" in its statement. Give a word only to the thing whose state the description tells, never to its details or the things around it. A thing the description says is there (a trace that remains, an opening; for example a tan line or the empty seat of a chair) gets no word and is drawn as there. When the description says something else is in the place of the missing thing, do not use \"reserved\" for the missing thing; draw only what is there. Otherwise, neither leave what is not written and what is absent empty";
 
+/// The rules the position writing "words and numbers" (A20) takes the place of
+/// in a writing request's text: how a position is written (13) and how a
+/// rotation is (17). A run that writes its positions in words has its request
+/// say these in their place, so the request says one thing about them.
+const POSITION_RULE_JA: &str = "13. 位置は「画面の横X、縦Yの位置に」と書く。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。範囲は「画面の横a〜b、縦c〜dの範囲に」、二点は「画面の横X1、縦Y1から横X2、縦Y2まで、」と書く。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。";
+const ROTATION_RULE_JA: &str =
+    "17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。";
+const POSITION_RULE_EN: &str = "13. Write a position as \"at horizontal X, vertical Y\". Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. A range is \"in the range horizontal a to b, vertical c to d\", and two points are \"from horizontal X1, vertical Y1 to horizontal X2, vertical Y2\". Two points are only the ends of one line or free line, or of a line-up.";
+const ROTATION_RULE_EN: &str = "17. Write a rotation as \"rotated N degrees\" after the size: clockwise on the screen, at least 0 and below 360.";
+const WORDS_POSITION_RULE_JA: &str = "13. 位置は言葉と半角小数を一緒に書く。点は「月の下」（横0.5、縦0.7）に、範囲は「空」（横0〜1、縦0〜0.3）に、二点は「斜め」（横0.1、縦0.1から横0.9、縦0.9まで）に。横は左端 0.0 から右端 1.0、縦は上端 0.0 から下端 1.0 で、横と縦を別々に測る。二点は、1 本の線・自由線の両端か、並べる列の端にだけ使う。言葉は改行なしの1〜200字。空の括弧を返さない。カードの物にも位置の言葉と数を書く。単独で2個以上並べるときだけ「川沿い」（横0.1、縦0.3から横0.4、縦0.6から横0.8、縦0.5まで）に、のように3〜16点の道も使える。隣接点は別にする。始終点が同じなら輪。輪には方向の薄れを使わない。カードには使わない。直す行も同じ決まりに従い、変えない句を保つ。";
+const WORDS_ROTATION_RULE_JA: &str = "17. 回転は「回転N度の」と書く。画面上の時計回りで、0 以上 360 未満。傾きは記述から読む。丸い点は回さず、線・自由線は始点と終点を書く。";
+const WORDS_POSITION_RULE_EN: &str = "13. Give both words and ASCII decimals for a position. Use at \"below the moon\" (horizontal 0.5, vertical 0.7), in \"sky\" (horizontal 0 to 1, vertical 0 to 0.3), or on \"diagonal\" (from horizontal 0.1, vertical 0.1 to horizontal 0.9, vertical 0.9). Horizontal runs from 0.0 at the left edge to 1.0 at the right, vertical from 0.0 at the top to 1.0 at the bottom; each axis is measured on its own. Two points are only the ends of one line or free line, or of a line-up. Use 1–200 characters on one line. Never leave parentheses empty. Keep words and coordinates together for card motifs too. Only for standalone rows of at least two marks, allow 3–16 points as in on \"river\" (from horizontal 0.1, vertical 0.3 to horizontal 0.4, vertical 0.6 to horizontal 0.8, vertical 0.5). Adjacent points differ. Matching endpoints form a loop without directional fade. Do not use paths for cards. Apply this rule to edited lines too and retain unchanged phrases.";
+const WORDS_ROTATION_RULE_EN: &str = "17. Write a rotation as \"rotated N degrees\" after the size: clockwise on the screen, at least 0 and below 360. Read a tilt from the description. Do not rotate points. Give both endpoints for a line or free line.";
+
 const KOTEI_SECTION_JA: &str = "# こうてい（描き方の工程）
 削り跡: その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。面を持つ形か太い線に添え、「薄い」を重ねない。細い線・薄い線では削った跡が見えない。
 塗り残し: その物は描かない。物の形の中では、ほかの文の痕が欠け、背景を埋めた色がそのまま見える。その色が、欠ける痕の色と明暗で違い、周りの物の色と紛れない時だけ使う。形は欠けさせる痕と重なる位置に置き、記述のほかの物の半分を超えて覆わない。
@@ -1851,6 +1885,7 @@ mod tests {
                     palette: &palette,
                     limits: ImageDdlLimits::of(&a4_compiler()),
                     kotei: false,
+                    placement_words: false,
                 };
                 let write = build_description_ddl_prompt(&context, language, limits()).unwrap();
                 assert!(write.system.contains(&writing_tail(language).unwrap()));
@@ -1905,6 +1940,7 @@ mod tests {
                     palette: &palette,
                     limits: ImageDdlLimits::of(&a4_compiler()),
                     kotei: false,
+                    placement_words: false,
                 };
                 let prompt = build_description_ddl_prompt(&context, language, limits()).unwrap();
                 assert_eq!(prompt.system.matches(&guide).count(), 1);
@@ -1943,6 +1979,7 @@ mod tests {
                 palette: &palette,
                 limits: ImageDdlLimits::of(&a4_compiler()),
                 kotei: false,
+                placement_words: false,
             };
             let baseline = build_description_ddl_prompt(&context, language, limits()).unwrap();
             let catalog = [crate::prompts::MacroPromptEntry {
@@ -2041,6 +2078,7 @@ mod tests {
                     palette: &palette,
                     limits: ImageDdlLimits::of(&a4_compiler()),
                     kotei,
+                    placement_words: false,
                 };
                 let name = format!("{language:?}/read={read}");
                 let write = build_description_ddl_prompt(&context, language, limits()).unwrap();
@@ -2224,6 +2262,111 @@ mod tests {
         ),
     ];
 
+    /// The rules the words writing takes the place of are in each writing
+    /// text exactly once, so that taking their place leaves one thing said
+    /// about a position and a rotation.
+    #[test]
+    fn the_rules_the_words_writing_replaces_are_in_each_writing_text_once() {
+        for (header, position, rotation) in [
+            (WRITING_JA, POSITION_RULE_JA, ROTATION_RULE_JA),
+            (WRITING_UNREAD_JA, POSITION_RULE_JA, ROTATION_RULE_JA),
+            (WRITING_EN, POSITION_RULE_EN, ROTATION_RULE_EN),
+            (WRITING_UNREAD_EN, POSITION_RULE_EN, ROTATION_RULE_EN),
+        ] {
+            assert_eq!(header.matches(position).count(), 1, "{position}");
+            assert_eq!(header.matches(rotation).count(), 1, "{rotation}");
+            assert!(header.lines().any(|line| line == position));
+            assert!(header.lines().any(|line| line == rotation));
+        }
+    }
+
+    /// A run that writes its positions in words has the same writing request
+    /// but for rules 13 and 17, which say how a position and a rotation are
+    /// written in place of the numbers-only rules: no section follows that
+    /// puts itself before them, and the request has no rule twice.
+    #[test]
+    fn the_words_writing_takes_the_place_of_the_numbers_rules() {
+        let palette = palette();
+        let reading = sample();
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ] {
+            for read in [true, false] {
+                for kotei in [false, true] {
+                    let context = |placement_words| DescriptionDdlContext {
+                        description: POEM,
+                        reading: read.then_some(&reading),
+                        canvas: CanvasRatio::reduced(3, 4).unwrap(),
+                        palette: &palette,
+                        limits: ImageDdlLimits::of(&a4_compiler()),
+                        kotei,
+                        placement_words,
+                    };
+                    let numbers =
+                        build_description_ddl_prompt(&context(false), language, limits()).unwrap();
+                    let words =
+                        build_description_ddl_prompt(&context(true), language, limits()).unwrap();
+                    let (position, rotation, words_position, words_rotation) = match language {
+                        ResolvedInstructionLanguage::Ja => (
+                            POSITION_RULE_JA,
+                            ROTATION_RULE_JA,
+                            WORDS_POSITION_RULE_JA,
+                            WORDS_ROTATION_RULE_JA,
+                        ),
+                        ResolvedInstructionLanguage::En => (
+                            POSITION_RULE_EN,
+                            ROTATION_RULE_EN,
+                            WORDS_POSITION_RULE_EN,
+                            WORDS_ROTATION_RULE_EN,
+                        ),
+                    };
+                    let name = format!("{language:?}/read={read}/kotei={kotei}");
+                    assert_eq!(
+                        words.system,
+                        numbers
+                            .system
+                            .replace(position, words_position)
+                            .replace(rotation, words_rotation),
+                        "{name}"
+                    );
+                    assert_eq!(words.message, numbers.message, "{name}");
+                    assert_ne!(words.prompt_digest, numbers.prompt_digest, "{name}");
+                    assert_eq!(words.prompt_id, DESCRIPTION_DDL_PROMPT_ID);
+                    assert_eq!(words.prompt_id, numbers.prompt_id);
+                    // The numbers rule of a position is gone; the rotation rule's
+                    // first words stay at the head of the words one.
+                    assert!(!words.system.contains(position), "{name}");
+                    assert!(words_rotation.starts_with(rotation), "{name}");
+                    for once in [words_position, words_rotation] {
+                        assert_eq!(words.system.matches(once).count(), 1, "{name}");
+                    }
+                    // No line says it comes before the rules above it.
+                    for said in ["こちらを優先", "より優先", "override"] {
+                        assert!(!words.system.contains(said), "{name}: {said}");
+                    }
+                    // Its review and its request asked again carry the same.
+                    let review = build_description_ddl_review_prompt(
+                        &context(true),
+                        &crate::prompts::PromptImage {
+                            media_type: "image/png".into(),
+                            width: 724,
+                            height: 1024,
+                            sha256: "d".repeat(64),
+                            byte_len: 90_000,
+                        },
+                        "背景を白で埋める。",
+                        language,
+                        limits(),
+                    )
+                    .unwrap();
+                    assert!(review.system.contains(words_position), "{name}");
+                    assert!(review.system.contains(words_rotation), "{name}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn with_the_gate_off_every_request_of_the_three_stages_is_main_s() {
         let now = stage_digests(false);
@@ -2308,6 +2451,7 @@ mod tests {
                 palette: &palette,
                 limits: ImageDdlLimits::of(&a4_compiler()),
                 kotei: false,
+                placement_words: false,
             };
             let catalog = [crate::prompts::MacroPromptEntry {
                 definition: &definition,
@@ -2422,6 +2566,7 @@ mod tests {
                 palette: &palette,
                 limits: ImageDdlLimits::of(&a4_compiler()),
                 kotei,
+                placement_words: false,
             };
             let (off, on) = (make(false), make(true));
             let plain = |context: &DescriptionDdlContext<'_>| {
@@ -2519,6 +2664,7 @@ mod tests {
                 palette: &palette,
                 limits: ImageDdlLimits::of(&a4_compiler()),
                 kotei: false,
+                placement_words: false,
             };
             let write = build_description_ddl_prompt(&context, language, limits()).unwrap();
             let composed_write =
@@ -2623,6 +2769,7 @@ mod tests {
                     palette: &palette,
                     limits: ImageDdlLimits::of(&a4_compiler()),
                     kotei: false,
+                    placement_words: false,
                 };
                 let write = build_description_ddl_prompt(&context, language, limits()).unwrap();
                 let image = drawing();
@@ -2782,6 +2929,7 @@ mod tests {
             palette: &palette,
             limits: ImageDdlLimits::of(&a4_compiler()),
             kotei: false,
+            placement_words: false,
         };
         let write =
             build_description_ddl_prompt(&context, ResolvedInstructionLanguage::Ja, limits())
@@ -2870,6 +3018,7 @@ mod tests {
             palette: &palette,
             limits: ImageDdlLimits::of(&a4_compiler()),
             kotei: false,
+            placement_words: false,
         };
         let write =
             build_description_ddl_prompt(&context, ResolvedInstructionLanguage::Ja, limits())
@@ -2994,6 +3143,7 @@ mod tests {
                     palette: &palette,
                     limits: ImageDdlLimits::of(&a4_compiler()),
                     kotei: false,
+                    placement_words: false,
                 };
                 let write = build_description_ddl_prompt(&context, language, limits()).unwrap();
                 let review = build_description_ddl_review_prompt(

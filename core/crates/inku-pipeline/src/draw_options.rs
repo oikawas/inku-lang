@@ -17,6 +17,21 @@ pub const DRAW_OPTIONS: &[(&str, bool)] = &[
 ];
 const TABS: &[&str] = &["describe", "image", "batch_text", "batch_image"];
 
+/// The route that writes a work's DDL from a reading of its description.
+pub const ROUTE_READ_AND_DRAW: &str = "read_and_draw";
+/// The route through the stages: the work plan, its composition, the laws and
+/// the colors.
+pub const ROUTE_STAGES: &str = "stages";
+/// The routes a work is drawn by.
+pub const DRAW_ROUTES: [&str; 2] = [ROUTE_READ_AND_DRAW, ROUTE_STAGES];
+/// The ways a run writes positions (A20): words with numbers, or numbers.
+pub const PLACEMENT_MODES: [&str; 2] = ["words", "numbers"];
+/// The ways a work's colors are chosen, as a saved work records them.
+pub const CATALOG_MODES: [&str; 3] = ["fixed", "auto", "random"];
+/// The ways the draw options choose a catalog: a work chosen at random is a
+/// saved work's record, never an option.
+pub const OPTION_CATALOG_MODES: [&str; 2] = ["auto", "fixed"];
+
 /// The first drawing options a new user gets. The release decides them: the
 /// release procedure shows this file to the author and records the version
 /// it was reviewed for (`scripts/release-defaults.py`).
@@ -106,13 +121,13 @@ pub fn options_of_work(record: &Value) -> Value {
         "route".into(),
         record["draw_route"]
             .as_str()
-            .filter(|s| ["read_and_draw", "stages"].contains(s))
+            .filter(|s| DRAW_ROUTES.contains(s))
             .map_or(Value::Null, |s| json!(s)),
     );
-    if out["route"] == "read_and_draw" {
+    if out["route"] == ROUTE_READ_AND_DRAW {
         out.insert(
             "placement".into(),
-            json!(valid_string(&record["placement"], &["words", "numbers"])),
+            json!(valid_string(&record["placement"], &PLACEMENT_MODES)),
         );
     }
     for (key, source) in [
@@ -305,12 +320,12 @@ pub fn normalize_draw_defaults(
             } else {
                 match key {
                     "placement" => {
-                        if let Some(v) = valid_string(value, &["words", "numbers"]) {
+                        if let Some(v) = valid_string(value, &PLACEMENT_MODES) {
                             result[tab][key] = json!(v);
                         }
                     }
                     "route" => {
-                        if let Some(v) = valid_string(value, &["read_and_draw", "stages"]) {
+                        if let Some(v) = valid_string(value, &DRAW_ROUTES) {
                             result[tab][key] = json!(v);
                         }
                     }
@@ -328,7 +343,7 @@ pub fn normalize_draw_defaults(
                                     .as_array()
                                     .is_none_or(|ids| ids.iter().any(|v| v.as_str() == Some(id)))
                         });
-                        let mode = valid_string(&value["mode"], &["auto", "fixed"]);
+                        let mode = valid_string(&value["mode"], &OPTION_CATALOG_MODES);
                         if let (Some(id), Some(mode)) = (id, mode) {
                             result[tab][key] = json!({"id":id,"mode":mode});
                         }
@@ -382,7 +397,7 @@ pub fn options_for_recorded(work: &Value, tab: &str, defaults: &Value) -> Option
         if key == "placement" {
             result.insert(
                 key.into(),
-                json!(valid_string(&defaults[key], &["words", "numbers"]).unwrap_or("words")),
+                json!(valid_string(&defaults[key], &PLACEMENT_MODES).unwrap_or("words")),
             );
             continue;
         }

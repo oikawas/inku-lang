@@ -316,8 +316,18 @@ export const en: LangPack = {
 			default: return `The plugin ${name} is not installed here, so this sentence was not drawn.`;
 		}
 	},
+	pipelineRenderNotice: (kind) => {
+		switch (kind) {
+			case 'newer_score_version': return 'A newer version of this work than this app reads. Some parts were left out. Update the app.';
+			case 'unsupported_score_version': return 'A version of this work this app does not know. Only the readable parts were drawn.';
+			default: return '';
+		}
+	},
 	pipelineRenderWarning: (kind, name) => {
 		switch (kind) {
+			case 'newer_score_version': return `This work was saved in a newer Score version (${name}) than this app reads. Parts it cannot read were left out, so it may look different from the original. Update the app to draw it correctly.`;
+			case 'unsupported_score_version': return `This work's Score version (${name}) is not one this app knows. It was drawn from the parts that could be read, so it may look different from the original.`;
+			case 'score_version_mismatch': return `This work uses fields newer than its stated Score version (${name}). It was drawn as is.`;
 			case 'invalid_color': return `The color table's value for "${name ?? '?'}" is not #rrggbb, so it was not used. A named color was drawn in its default.`;
 			case 'process_scrape_residue_small': return 'A scraped mark keeps so little paint that it reads as gone. It was drawn, and the performance went on drawing.';
 			case 'process_reserve_unused': return 'No mark lies over the shape of a reserve, so nothing is left bare. The performance went on drawing.';

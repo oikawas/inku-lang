@@ -9,6 +9,9 @@ KINDS = (
     "process_reserve_too_complex",
     "process_scrape_kept",
     "process_reserve_kept",
+    "newer_score_version",
+    "unsupported_score_version",
+    "score_version_mismatch",
 )
 
 

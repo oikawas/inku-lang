@@ -2615,15 +2615,16 @@ def _offered_model_rows(catalogs: dict[str, Any], purpose: str) -> list[dict[str
 
 
 def _check_model_is_offered(client: ApiClient, ref: str, purpose: str) -> None:
-    """Refuse to save a model this Server does not offer (`--stage1-model`, `--vision-model`).
+    """Check a model before it is saved (`--stage1-model`, `--vision-model`).
 
-    The Server's own catalog (`GET /api/models`) says what is offered, and
-    `POST /api/model-references` reads `ref` the way every other client does (a
-    bare id is qualified by the provider that owns it). A Server that has no
-    such route is not asked: the value is saved as it always was.
+    Only a reference the Server cannot read at all (`POST /api/model-references`
+    cannot resolve it: a malformed ref, an unknown provider) is refused. A model
+    that is not in `GET /api/models`, or listed as unusable now, is saved with a
+    warning: that list is narrowed by the Server's developer mode, but the gate
+    that draws does not look at it, so such a model may still draw. A Server
+    without either route is not asked and the value is saved as it always was.
     """
     try:
-        catalogs, _ = client.request("GET", "/api/models")
         answered, _ = client.request("POST", "/api/model-references", data={"queries": [{"action": "resolve_ref", "ref": ref}]})
     except CliError as exc:
         if str(exc).startswith(("HTTP 404", "HTTP 405", "HTTP 501")):
@@ -2631,19 +2632,26 @@ def _check_model_is_offered(client: ApiClient, ref: str, purpose: str) -> None:
         raise
     results = answered.get("results") if isinstance(answered, dict) else None
     resolved = results[0] if isinstance(results, list) and results and isinstance(results[0], dict) else {}
+    if resolved.get("outcome") == "refused":
+        raise CliError(f"{ref} is not a model reference this Server can read; nothing was saved (see `inku-cli models --list`)")
     provider, model = resolved.get("provider"), resolved.get("model")
-    if not isinstance(catalogs, dict) or not provider or not model:
+    if not provider or not model:
+        raise CliError(f"{ref} is not a model reference this Server can read; nothing was saved (see `inku-cli models --list`)")
+    try:
+        catalogs, _ = client.request("GET", "/api/models")
+    except CliError as exc:
+        if str(exc).startswith(("HTTP 404", "HTTP 405", "HTTP 501")):
+            return
+        raise
+    if not isinstance(catalogs, dict):
         return
     for row in _offered_model_rows(catalogs, purpose):
         if row["ref"] == f"{provider}:{model}":
             if not row["available"]:
-                reason = f": {row['reason']}" if row.get("reason") else ""
-                raise CliError(f"{ref} is listed but this Server cannot use it for {purpose} now{reason}; nothing was saved")
+                reason = f" ({row['reason']})" if row.get("reason") else ""
+                print(f"warning: {ref} is listed but cannot be used for {purpose} now{reason}; saved anyway, and the Server may refuse it when drawing", file=sys.stderr)
             return
-    raise CliError(
-        f"{ref} is not offered for {purpose} by this Server; nothing was saved "
-        f"(see `inku-cli models --list --purpose {purpose}`)"
-    )
+    print(f"warning: {ref} is not in the models this Server lists for {purpose}; saved anyway, and the Server may refuse it when drawing", file=sys.stderr)
 
 
 def command_models(args: argparse.Namespace) -> int:
@@ -2846,6 +2854,11 @@ def _check_new_flags(args: argparse.Namespace) -> None:
                 raise CliError("--thesis cannot be combined with --composition-form or --main-law: a thesis stands for the whole composition")
             if not 1 <= len(thesis.strip()) <= COMPOSITION_THESIS_MAX:
                 raise CliError(f"--thesis must be one sentence of 1 to {COMPOSITION_THESIS_MAX} characters")
+    if parent and (form or law or thesis is not None):
+        raise CliError(
+            "--composition-form, --main-law and --thesis go without --parent: the pipeline run they use has no "
+            "guard for a parent whose DDL holds the work. To draw a child of a work, use `paint --parent` without them"
+        )
     if kind and not parent:
         raise CliError("--derivation-kind needs --parent")
     if parent and not args.save_history:
@@ -5956,7 +5969,7 @@ def build_parser() -> argparse.ArgumentParser:
     activity.add_argument("--all", action="store_true", help="show all users and render-slot count (administrator only)")
     activity.set_defaults(func=command_activity)
 
-    models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models (the saved model is used by paint, batch and inspect; other commands take a flag or the Server's default)")
+    models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models (the saved model is used by paint and batch, and its Vision model by paint --image; other commands take a flag or the Server's default)")
     _add_common_server_args(models)
     models.add_argument("--stage1-provider", help="(deprecated; has no effect) saved only; name the provider inside --stage1-model as provider:model. To be removed in the next release")
     models.add_argument("--stage1-model", help="save the default model, used for Stage 1 and Stage 2 by paint and batch (inspect names its models with --models; other commands take a flag or the Server's default)")

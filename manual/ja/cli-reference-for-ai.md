@@ -162,7 +162,7 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
 
 ### 2.8 追随の旗（`history`・`models`・`paint`・`render-score`・`config`）
 * **`history [--batch-run-id ID] [--trashed] [--model M ...]`**：自分の batch の作品だけ（`batch` の要約JSONの `batch_run_id`）・ごみ箱・使ったモデルで絞ります。
-* **`models --list [--purpose drawing|vision]`**：Serverが今出しているモデルと、今使えるか。`--stage1-model` と `--vision-model` は保存の前にこの一覧で確かめます（出していなければ保存せず断る）。保存モデルが効くのは `paint`・`batch`（`paint --image` は Vision）で、ほかは旗かServerの既定です。
+* **`models --list [--purpose drawing|vision]`**：Serverが今出しているモデルと、今使えるか。`--stage1-model` と `--vision-model` は保存の前にServerに確かめます（読めない参照だけ断り、一覧に出ていない・今は使えないモデルは警告して保存。一覧は開発者モードなどで絞られるため）。保存モデルが効くのは `paint`・`batch`（`paint --image` は Vision）で、ほかは旗かServerの既定です。
 * **`paint --composition-form F --main-law L | --thesis T`**：`--route read_and_draw --composition on` が要ります（`--defaults web` でも可）。書いたときだけ pipeline の実行として送り、結果は `/api/paint` と同じ形です。
 * **`paint --image`**：Visionモデルの指定も保存も無ければ送らず、ServerがWebのVision設定を使います。
 * **`render-score --wild`**：書いたときだけ送ります。

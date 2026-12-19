@@ -286,8 +286,9 @@ positional arguments:
     me                  show the current logged-in user
     activity            show pipeline executions, batches and render slots
     models              show or set CLI default LLM and Vision models (the
-                        saved model is used by paint, batch and inspect; other
-                        commands take a flag or the Server's default)
+                        saved model is used by paint and batch, and its Vision
+                        model by paint --image; other commands take a flag or
+                        the Server's default)
     paint               generate one drawing
     batch               generate drawings from a prompt list
     contact-sheet       create a contact sheet from PNG files in a directory

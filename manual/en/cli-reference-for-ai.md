@@ -163,7 +163,7 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement cov
 
 ### 2.8 Catch-up flags (`history`, `models`, `paint`, `render-score`, `config`)
 * **`history [--batch-run-id ID] [--trashed] [--model M ...]`**: narrow to your works of one batch (the `batch_run_id` in the `batch` summary JSON), to the trash, or to the models used.
-* **`models --list [--purpose drawing|vision]`**: the models the Server offers now, and whether each can be used. `--stage1-model` and `--vision-model` are checked against this list before saving (a model not offered is refused, not saved). The saved model takes effect in `paint` and `batch` (the Vision one in `paint --image`); other commands take a flag or the Server's default.
+* **`models --list [--purpose drawing|vision]`**: the models the Server offers now, and whether each can be used. `--stage1-model` and `--vision-model` are checked with the Server before saving (only an unreadable reference is refused; a model missing from this list or unusable now is saved with a warning, because the list is narrowed by developer mode and the like). The saved model takes effect in `paint` and `batch` (the Vision one in `paint --image`); other commands take a flag or the Server's default.
 * **`paint --composition-form F --main-law L | --thesis T`**: needs `--route read_and_draw --composition on` (`--defaults web` works too). Sent as a pipeline run only when written; the result has the shape of `/api/paint`.
 * **`paint --image`**: with no Vision model written or saved, none is sent and the Server uses the Vision setting of the Web.
 * **`render-score --wild`**: sent only when written.

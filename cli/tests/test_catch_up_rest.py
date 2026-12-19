@@ -163,18 +163,29 @@ def test_models_list_prints_the_offered_models_by_purpose(monkeypatch, capsys):
     ]
 
 
-def test_a_saved_model_is_checked_against_the_offered_list_first(monkeypatch, capsys):
+def test_a_listed_model_saves_quietly_an_unlisted_or_unusable_one_saves_with_a_warning(monkeypatch, capsys):
     saved = []
     monkeypatch.setattr(cli, "save_config", lambda config: saved.append(config))
     server = _models_server()
     assert run(monkeypatch, server, ["models", "--stage1-model", "chatgpt:gpt-6.2-sol"]) == 0
-    assert saved and saved[0].stage1_model == "chatgpt:gpt-6.2-sol"
-    saved.clear()
-    capsys.readouterr()
-    assert run(monkeypatch, server, ["models", "--stage1-model", "chatgpt:gpt-9"]) == 2
-    assert "not offered for drawing" in capsys.readouterr().err
-    assert run(monkeypatch, server, ["models", "--stage1-model", "chatgpt:gpt-6-luna"]) == 2
-    assert "plan" in capsys.readouterr().err
+    assert saved[0].stage1_model == "chatgpt:gpt-6.2-sol"
+    assert "warning" not in capsys.readouterr().err
+    # a developer-only provider is not in the list, yet the gate that draws accepts it
+    assert run(monkeypatch, server, ["models", "--stage1-model", "ollama:llama"]) == 0
+    assert saved[1].stage1_model == "ollama:llama"
+    assert "not in the models this Server lists" in capsys.readouterr().err
+    assert run(monkeypatch, server, ["models", "--stage1-model", "chatgpt:gpt-6-luna"]) == 0
+    assert saved[2].stage1_model == "chatgpt:gpt-6-luna"
+    err = capsys.readouterr().err
+    assert "cannot be used" in err and "plan" in err
+
+
+def test_a_reference_the_server_cannot_resolve_is_refused_and_not_saved(monkeypatch, capsys):
+    saved = []
+    monkeypatch.setattr(cli, "save_config", lambda config: saved.append(config))
+    server = _models_server(**{"POST /api/model-references": {"results": [{"outcome": "refused", "reason": "unknown_action"}]}})
+    assert run(monkeypatch, server, ["models", "--stage1-model", ":::"]) == 2
+    assert "can read" in capsys.readouterr().err
     assert saved == []
 
 
@@ -184,7 +195,7 @@ def test_a_server_without_the_catalog_route_saves_as_before(monkeypatch, capsys)
 
     def missing(body):
         raise cli.CliError("HTTP 404: not found")
-    server = FakeServer(**{"GET /api/models": missing})
+    server = FakeServer(**{"GET /api/models": missing, "POST /api/model-references": missing})
     assert run(monkeypatch, server, ["models", "--vision-model", "whatever:model"]) == 0
     assert saved[0].vision_model == "whatever:model"
 
@@ -258,3 +269,14 @@ def test_a_canvas_id_the_cli_does_not_list_goes_to_the_server(monkeypatch, capsy
     assert run(monkeypatch, server, ["paint", "円", "--canvas-aspect", "future_paper"]) == 0
     assert server.sent("POST", "/api/paint")[0]["canvas_aspect"] == "future_paper"
     assert "future_paper" not in cli.CANVAS_ASPECTS
+
+
+# --- a composition choice and a parent ------------------------------------------------------------
+
+def test_composition_flags_are_refused_with_a_parent(monkeypatch, capsys):
+    server = FakePipeline()
+    argv = ["paint", "円", *READ_AND_DRAW, "--save-history", "--parent", "w1", "--thesis", "余白"]
+    assert run(monkeypatch, server, argv) == 2
+    err = capsys.readouterr().err
+    assert "without --parent" in err and "paint --parent" in err
+    assert server.calls == []

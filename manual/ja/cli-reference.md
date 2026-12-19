@@ -69,9 +69,9 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
 | `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。この版では今までどおり読み書きします。**送る要求には効きません**が、設定ファイルに保存した値は表示には出ます（`models` の要約と、`paint`・`batch` の標準エラーと要約の `stage1_provider`）。旗を消す版から書かなくなります |
-| `models --stage1-model` | 既定の描画モデルを保存します。**効くのはpaintとbatchです**（`inspect` は `--models` で名指しし、ほかのコマンドは旗かServerの既定に従います）。保存の前にServerの一覧（`GET /api/models`）で確かめ、出していないモデルや今は使えないモデルは保存せず断ります。この確かめの口が無い古いServerでは今までどおり保存します |
+| `models --stage1-model` | 既定の描画モデルを保存します。**効くのはpaintとbatchです**（`inspect` は `--models` で名指しし、ほかのコマンドは旗かServerの既定に従います）。保存の前にServerに確かめます。`POST /api/model-references` で読めない参照（形が壊れている・知らないprovider）だけを保存せず断ります。Serverの一覧（`GET /api/models`）に出ていないモデルや今は使えないモデルは、**警告を標準エラーに出して保存します**（一覧は開発者モードなどで絞られ、描く時の門は絞らないので、描けるモデルを断らないため。描く時にServerが断ることがあります）。確かめの口が無い古いServerでは今までどおり保存します |
 | `models --vision-provider` | 廃止予定（次の版で消す。効かない）。providerは `--vision-model provider:model` の形で書きます。`--stage1-provider` と同じく、この版では今までどおり設定ファイルに保存され、`models` の要約に出ます（送る要求には効きません）。旗を消す版から書かなくなります |
-| `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` に効きます。`--stage1-model` と同じく保存の前にServerの一覧で確かめます） |
+| `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` に効きます。`--stage1-model` と同じく保存の前にServerに確かめ、読めない参照だけを断り、一覧に無いモデルは警告して保存します） |
 | `models --list [--purpose {drawing,vision}]` | Serverが今あなたに出しているモデルを `provider:model` と、今使えるか（`available`、使えない理由は `reason`）で、要約の `offered_models` に表示します。`--purpose` で描画（drawing）かVisionだけに絞ります。`--stage1-model` にはここに出た `provider:model` を書きます |
 | `models --color-catalog` | paintとbatchに使う既定のサーバー色カタログを保存します |
 
@@ -147,7 +147,7 @@ Webの「構図と法則を変える」と同じ指定です。`/api/paint` に�
 | `--main-law {B1…B10,B12,B15,C1…C6}` | 主法則。`--composition-form` と併せられます |
 | `--thesis TEXT` | 作者が書く命題（1〜400字）。`--composition-form`・`--main-law` とは併用できません |
 
-三つとも `--route read_and_draw` と `--composition on` が要ります（`--defaults web` で埋まっていてもよい）。足りなければ送る前に断ります（Serverも `invalid_authoring_options` で断ります）。DDL入力（`--input-mode ddl`）と `--image` では使えません。承認待ち・作者編集待ちで止まったときは、メッセージの `inku-cli execution show VARIATION_ID` から続けます。命題の提案（`proposed_theses`）はWebの画面の仕事で、CLIには入れていません。
+三つとも `--route read_and_draw` と `--composition on` が要ります（`--defaults web` で埋まっていてもよい）。足りなければ送る前に断ります（Serverも `invalid_authoring_options` で断ります）。DDL入力（`--input-mode ddl`）・`--image`・`--parent` では使えません（構図の旗は親なしで描く時のものです。親の子として描くには、旗なしの `paint --parent`。pipeline の口には、親の記述をDDLが握っている作品を断る `description_locked` の門が無いためです）。承認待ち・作者編集待ちで止まったときは、メッセージの `inku-cli execution show VARIATION_ID` から続けます。命題の提案（`proposed_theses`）はWebの画面の仕事で、CLIには入れていません。
 
 ### 写生
 

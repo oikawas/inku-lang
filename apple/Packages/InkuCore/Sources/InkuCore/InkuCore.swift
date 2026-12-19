@@ -410,11 +410,6 @@ public enum InkuCore {
         InkuCoreBindings.placementRewrite(inputBytes: input)
     }
 
-    /// Completion-written ranges with their edit state and UTF-16 source positions.
-    public static func completionRangeStates(_ input: Data) -> Data {
-        InkuCoreBindings.completionRangeStates(inputBytes: input)
-    }
-
     public static func compile(_ input: Data) -> Data {
         InkuCoreBindings.compileDocument(inputBytes: input)
     }

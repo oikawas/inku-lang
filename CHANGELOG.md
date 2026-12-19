@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A saved Score that stores a resource policy is now drawn, with its version warning, when its version names no edition or is behind the fields it uses; the replay used to stop it ("hit its limit"). A saved Score of a newer version that names a value the app does not know now leaves out only that instruction even when it is a compact Score (the replay used to refuse it as unable to confirm the resource policy). Works of a known version draw exactly as before.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

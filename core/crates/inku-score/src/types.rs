@@ -1943,6 +1943,32 @@ impl Score {
         }
     }
 
+    /// The edition a Score that stores a resource policy is drawn by when its
+    /// `version` cannot be read as it stands: it names no edition, or one older
+    /// than the fields the Score uses. It is the earliest edition (from 0.10.0,
+    /// the first of the compact contract, on) whose rules accept the Score as it
+    /// is, so that the Score is performed by the recorded policy and not by a
+    /// legacy path that cannot read its stored groups. `None` when the version
+    /// reads, is newer than this core (already read as the latest), the Score
+    /// stores no policy, or no edition accepts it.
+    #[must_use]
+    pub fn edition_to_draw_by(&self) -> Option<ScoreEdition> {
+        self.resource_policy.as_ref()?;
+        let from = match ScoreEdition::classify(&self.version) {
+            ScoreVersionClass::Newer => return None,
+            ScoreVersionClass::Unsupported => ScoreEdition::V0_10,
+            ScoreVersionClass::Known(edition) => edition.max(ScoreEdition::V0_10),
+        };
+        let mut probe = self.clone();
+        ScoreEdition::ALL
+            .into_iter()
+            .filter(|edition| *edition >= from)
+            .find(|edition| {
+                edition.as_str().clone_into(&mut probe.version);
+                probe.validate_schema_edition().is_ok()
+            })
+    }
+
     /// Whether `version` names `edition` or a later one.
     #[must_use]
     pub fn edition_at_least(&self, edition: ScoreEdition) -> bool {

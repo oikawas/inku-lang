@@ -17,7 +17,7 @@ mod description_labels;
 mod description_meter;
 mod edit_decision;
 mod image_provenance;
-pub mod input_whitespace;
+mod input_whitespace;
 mod lineage_window;
 mod macro_catalog;
 mod pipeline_manifest;
@@ -36,7 +36,7 @@ mod settings_rules;
 mod share_card;
 pub mod shipping_defaults;
 mod standalone;
-pub mod watermark;
+mod watermark;
 mod zip_reader;
 
 pub use saved_work::{SAVED_WORK_CONTEXT_SCHEMA, saved_work, saved_work_bytes};

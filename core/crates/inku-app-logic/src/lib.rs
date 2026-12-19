@@ -669,10 +669,72 @@ pub fn resolve_palette(input_bytes: Vec<u8>) -> Vec<u8> {
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SavedRenderInput {
-    request: inku_render::types::RenderRequest,
+    request: SavedRenderRequest,
     hard_policy: inku_score::HardResourcePolicy,
     operational_budget: inku_score::OperationalResourceBudget,
     clip: inku_pipeline::core_boundary::ClipPolicy,
+}
+
+/// The request of a saved render. The Score stays JSON until
+/// [`read_saved_score_value`] has read it: a saved Score is read through the
+/// compatibility changes, and one of a newer version loses only the
+/// instructions that name a value this core does not know.
+#[derive(serde::Deserialize)]
+struct SavedRenderRequest {
+    score: serde_json::Value,
+    options: inku_render::types::RenderOptions,
+}
+
+/// What reading a saved Score left out, to say in the render's warning.
+struct SavedReadNotes {
+    ignored_fields: Vec<String>,
+    omitted: Vec<inku_score::OmittedInstruction>,
+}
+
+impl SavedRenderInput {
+    /// The request with its Score read, and what the read left out.
+    fn read(self) -> Result<(inku_render::types::RenderRequest, SavedReadNotes), String> {
+        let read = inku_score::read_saved_score_value(self.request.score)
+            .map_err(|error| error.to_string())?;
+        let notes = SavedReadNotes {
+            ignored_fields: read.ignored_fields,
+            omitted: read.omitted_instructions,
+        };
+        let request = inku_render::types::RenderRequest {
+            score: read.score,
+            options: self.request.options,
+        };
+        Ok((request, notes))
+    }
+}
+
+impl SavedReadNotes {
+    fn hidden(&self) -> Vec<usize> {
+        self.omitted.iter().map(|omitted| omitted.index).collect()
+    }
+
+    /// Put what the read left out into the version warning the render wrote.
+    fn add_to(&self, output: &mut inku_render::types::RenderOutput) {
+        use inku_render::types::RenderWarning;
+        for warning in &mut output.metadata.render_warnings {
+            match warning {
+                RenderWarning::NewerScoreVersion {
+                    ignored_fields,
+                    omitted_instructions,
+                    reason,
+                    ..
+                } => {
+                    ignored_fields.clone_from(&self.ignored_fields);
+                    *omitted_instructions = self.hidden();
+                    *reason = self.omitted.first().map(|omitted| omitted.reason.clone());
+                }
+                RenderWarning::UnsupportedScoreVersion { ignored_fields, .. } => {
+                    ignored_fields.clone_from(&self.ignored_fields);
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 const MAX_SAVED_RENDER_INPUT_BYTES: usize = 16 * 1024 * 1024;
@@ -736,14 +798,29 @@ pub fn render_saved(input_bytes: Vec<u8>) -> Vec<u8> {
             Ok(input) => input,
             Err(error) => return refusal("invalid_saved_performance", &error.to_string()),
         };
-        match inku_pipeline::core_boundary::render_saved_score(
-            input.request,
-            &input.hard_policy,
+        let (hard_policy, operational_budget, clip) = (
+            input.hard_policy.clone(),
             input.operational_budget,
             input.clip,
+        );
+        let (request, notes) = match input.read() {
+            Ok(read) => read,
+            Err(error) => return refusal("invalid_saved_performance", &error),
+        };
+        match inku_pipeline::core_boundary::render_saved_score_hiding(
+            request,
+            &hard_policy,
+            operational_budget,
+            clip,
+            None,
+            &notes.hidden(),
         ) {
-            Ok(output) => serde_json::to_vec(&output)
-                .unwrap_or_else(|error| refusal("invalid_saved_performance", &error.to_string())),
+            Ok(mut output) => {
+                notes.add_to(&mut output);
+                serde_json::to_vec(&output).unwrap_or_else(|error| {
+                    refusal("invalid_saved_performance", &error.to_string())
+                })
+            }
             Err(error) => refusal(saved_render_error_code(&error), &error.to_string()),
         }
     }
@@ -813,15 +890,33 @@ pub fn render_saved_with_svg_limit(
                 );
             }
         };
-        let output = inku_pipeline::core_boundary::render_saved_score_with_svg_limit(
-            input.request,
-            &input.hard_policy,
+        let (hard_policy, operational_budget, clip) = (
+            input.hard_policy.clone(),
             input.operational_budget,
             input.clip,
-            max_svg_bytes,
+        );
+        let (request, notes) = match input.read() {
+            Ok(read) => read,
+            Err(error) => {
+                return (
+                    saved_render_refusal("invalid_saved_performance", &error),
+                    None,
+                );
+            }
+        };
+        let output = inku_pipeline::core_boundary::render_saved_score_hiding(
+            request,
+            &hard_policy,
+            operational_budget,
+            clip,
+            Some(max_svg_bytes),
+            &notes.hidden(),
         );
         match inku_pipeline::core_boundary::finish_limited_render(output, max_svg_bytes) {
-            Ok(output) => separated_saved_output(output, MAX_SAVED_RENDER_METADATA_BYTES),
+            Ok(mut output) => {
+                notes.add_to(&mut output);
+                separated_saved_output(output, MAX_SAVED_RENDER_METADATA_BYTES)
+            }
             Err(error) => (limited_render_refusal(&error), None),
         }
     }))

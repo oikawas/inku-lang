@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - When exporting a display SVG with a description, macOS and iOS replace its first existing `desc` in the same form as Server. The saved SVG is unchanged.
 
+- Web SVG export replaces an existing `<desc>` with the description, matching Server behavior.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

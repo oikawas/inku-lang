@@ -1,4 +1,5 @@
 import type { RGB } from './museumColor';
+import type { Link } from './museumLight';
 
 export const skies = ['auto','water','mist','stars','silk','leaves','plain'] as const;
 export type Sky = typeof skies[number];
@@ -23,6 +24,14 @@ export function skyPhase(frame:number,length:number,rate:number){
 	return ((frame%length)*periods/length)%1;
 }
 
+const palette:Record<Sky,RGB>={
+	auto:[.46,.62,.8],water:[.31,.72,.82],mist:[.69,.82,.94],
+	stars:[.39,.43,.8],silk:[.95,.38,.22],leaves:[.47,.75,.35],plain:[0,0,0]
+};
+export function skyAir(choice:Sky,ground:RGB){
+	return choice==='plain'?ground:palette[skyChoice(choice,skyTone(ground))];
+}
+
 const vertex = `#version 300 es
 void main(){
 	vec2 corner=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
@@ -33,6 +42,9 @@ const fragment = `#version 300 es
 precision highp float;
 uniform vec2 resolution;
 uniform float phase, tone;
+uniform float season,progress;
+uniform vec4 path,beam;
+uniform vec3 ground;
 uniform int style;
 out vec4 color;
 const float tau=6.283185307;
@@ -120,9 +132,26 @@ void main(){
 	else if(style==2) c=mist(p,t);
 	else if(style==3) c=night(p,t);
 	else if(style==4) c=silk(p,t);
-	else c=leaves(p,t);
+	else if(style==5) c=leaves(p,t);
+	else c=ground;
 	vec2 edge=gl_FragCoord.xy/resolution-.5;
-	color=vec4(c*(1.-.34*dot(edge,edge)),1.);
+	if(style!=6){
+		float hour=season*tau;
+		float sun=.5-.5*cos(hour);
+		float ray=pow(max(0.,cos(11.*(p.x-.35*p.y)+sin(hour)*2.+.4*sin(t))),8.);
+		vec3 amber=style==3?vec3(.08,.02,.12):style==5?vec3(.14,.10,.01):vec3(.17,.06,.01);
+		c=c*mix(vec3(1.),vec3(.96,.86,.8),sun)+amber*sun*(.32+ray*(.58+p.y*.2));
+		c*=1.-.34*dot(edge,edge);
+	}
+	if(beam.a>0.){
+		vec2 v=path.zw-path.xy;
+		float along=clamp(dot(p-path.xy,v)/max(.00001,dot(v,v)),0.,1.);
+		float d=length(p-path.xy-along*v);
+		float front=exp(-12.*abs(progress-along));
+		vec3 fire=mix(beam.rgb,vec3(1.,.94,.77),.42);
+		c+=fire*beam.a*(.19+front)*(.63*exp(-d*430.)+.26*exp(-d*72.));
+	}
+	color=vec4(c,1.);
 }`;
 
 export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
@@ -141,10 +170,16 @@ export function makeSky(gl:WebGL2RenderingContext,ground:RGB){
 	const loc=(name:string)=>gl.getUniformLocation(program,name);
 	const resolution=loc('resolution'), phase=loc('phase'), style=loc('style'), light=loc('tone');
 	const tone=skyTone(ground);
+	const season=loc('season'),path=loc('path'),beam=loc('beam'),progress=loc('progress'),plain=loc('ground');
 	return {
-		draw(choice:Sky,time:number,width:number,height:number){
-			if(choice==='plain') return;
+		draw(choice:Sky,time:number,width:number,height:number,cycle:number,link:Link){
+			if(choice==='plain' && !link.power) return;
 			gl.useProgram(program);
+			gl.uniform3fv(plain,ground);
+			gl.uniform1f(season,cycle);
+			gl.uniform4fv(path,link.path);
+			gl.uniform4f(beam,...link.color,link.power);
+			gl.uniform1f(progress,link.progress);
 			gl.uniform2f(resolution,width,height);
 			gl.uniform1f(phase,time);
 			gl.uniform1f(light,tone);

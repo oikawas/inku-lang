@@ -94,6 +94,8 @@ interface ABI {
 	museum_frame(frame:number,p:number):void;
 	museum_motion(frame:number,p:number,count:number):void;
 	museum_brush(frame:number,p:number,count:number):void;
+	museum_finish(source:number,p:number):void;
+	museum_light(frame:number,p:number,count:number):void;
 }
 
 async function choreography(text: string, score: string, signal: AbortSignal) {
@@ -112,16 +114,32 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 	api.onpu_dealloc(...music);
 	api.onpu_dealloc(...drawing);
 	return (sources:number[]) => {
-		const out = Math.ceil(api.onpu_alloc(4*(10+2*sources.length))/4)*4;
-		return (frame:number) => {
+		const n=sources.length;
+		const extended=n<=1024 && typeof api.museum_finish==='function' && typeof api.museum_light==='function';
+		const out = Math.ceil(api.onpu_alloc(4*(18+6*n))/4)*4;
+		const extra=out+4*(9+2*n);
+		const lights=new Float32Array(api.memory.buffer,extra,8+4*n);
+		const finishes=sources.map(id=>{
+			if(!extended) return new Float32Array(8);
+			api.museum_finish(id,extra);
+			return lights.slice(0,8);
+		});
+		lights.fill(0);
+		const light=lights.subarray(0,8);
+		const notes=sources.map((_,i)=>lights.subarray(8+i*4,12+i*4));
+		return {finishes,light,notes,pose(frame:number) {
 			const data = new Float32Array(api.memory.buffer, out, 9+2*sources.length);
 			data.set(sources,9);
 			data.set(sources,9+sources.length);
 			api.museum_frame(frame, out);
 			api.museum_motion(frame, out+24, sources.length);
 			api.museum_brush(frame, out+4*(9+sources.length), sources.length);
+			if(extended){
+				for(let i=0;i<n;i++) notes[i][0]=sources[i];
+				api.museum_light(frame,extra,n);
+			}
 			return data;
-		};
+		}};
 	};
 }
 

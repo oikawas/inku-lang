@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- `inku-cli models --stage1-model`・`--vision-model` は、Serverが知らないproviderのモデル（`nosuchprovider:xyz` など）を断り、何も保存しません。以前は、Serverが全体を既定のproviderのモデル名と読むため、警告つきで保存されていました。開発者専用のprovider、一覧に無いモデル、`llama3.2:3b` のように `:` を含む一覧のモデル名は今までどおりです。
+
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。

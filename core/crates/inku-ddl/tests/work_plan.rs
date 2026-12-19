@@ -213,7 +213,7 @@ impl SplitMix {
 }
 
 fn random_layer(rng: &mut SplitMix) -> WorkPlanLayer {
-    let capabilities = inku_ddl::work_plan::legacy_work_plan_capabilities();
+    let capabilities = work_plan_capabilities();
     let forms: Vec<&String> = capabilities.forms.keys().collect();
     let form = (*rng.pick(&forms).unwrap()).clone();
     let slots = &capabilities.forms[&form];
@@ -229,14 +229,11 @@ fn random_layer(rng: &mut SplitMix) -> WorkPlanLayer {
         ..WorkPlanLayer::default()
     };
     for slot in [
-        WorkPlanSlot::Position,
-        WorkPlanSlot::Size,
         WorkPlanSlot::Color,
         WorkPlanSlot::Tool,
         WorkPlanSlot::Thinness,
         WorkPlanSlot::Continuity,
         WorkPlanSlot::Surface,
-        WorkPlanSlot::Angle,
         WorkPlanSlot::Bleeding,
     ] {
         if rng.chance(50)
@@ -265,14 +262,6 @@ fn random_layer(rng: &mut SplitMix) -> WorkPlanLayer {
         layer
             .attributes
             .insert(WorkPlanSlot::Handling, value.clone());
-    }
-    if layer.action == "line_up"
-        && rng.chance(50)
-        && let Some(value) = rng.pick(&slots[&WorkPlanSlot::LineUpDirection])
-    {
-        layer
-            .attributes
-            .insert(WorkPlanSlot::LineUpDirection, value.clone());
     }
     layer
 }

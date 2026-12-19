@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use inku_ddl::ResolvedInstructionLanguage;
 use inku_ddl::work_plan::{
-    WorkPlan, WorkPlanLayer, WorkPlanSlot, print_work_plan_composed_with_joints,
+    WorkPlan, WorkPlanLayer, print_work_plan_composed_with_joints,
     work_plan_source_compiles_cleanly,
 };
 use inku_pipeline::composition::{
@@ -31,11 +31,7 @@ fn drawn(shape: &str, angle: Option<&str>) -> WorkPlanLayer {
         json!({"action": "draw", "shape": shape, "count": 1, "proportion": null,
         "attributes": {"color": "black", "tool": "pen"}}),
     );
-    if let Some(angle) = angle {
-        drawn
-            .attributes
-            .insert(WorkPlanSlot::Angle, angle.to_owned());
-    }
+    drawn.free_line_direction = angle.map(str::to_owned);
     drawn
 }
 
@@ -86,7 +82,7 @@ fn print(
         ..WorkPlan::default()
     };
     print_plan(
-        &composition::with_free_line_angles(&plan, reading),
+        &composition::with_free_line_directions(&plan, reading),
         jointed,
         language,
     )
@@ -108,10 +104,7 @@ fn free_line_sentence_count(source: &str, name: &str, word: &str) -> usize {
 }
 
 fn angle_of(plan: &WorkPlan, index: usize) -> Option<&str> {
-    plan.layers[index]
-        .attributes
-        .get(&WorkPlanSlot::Angle)
-        .map(String::as_str)
+    plan.layers[index].free_line_direction.as_deref()
 }
 
 #[test]
@@ -132,7 +125,7 @@ fn a_reading_direction_is_not_printed_as_a_retired_angle_word() {
             ..WorkPlan::default()
         };
         assert_eq!(
-            angle_of(&composition::with_free_line_angles(&plan, &reading), 1),
+            angle_of(&composition::with_free_line_directions(&plan, &reading), 1),
             Some(angle)
         );
         let jointed = place(&layers, &reading);
@@ -187,7 +180,7 @@ fn a_stated_direction_another_shape_and_a_still_free_line_are_left_alone() {
         layers,
         ..WorkPlan::default()
     };
-    let written = composition::with_free_line_angles(&plan, &reading);
+    let written = composition::with_free_line_directions(&plan, &reading);
     assert_eq!(angle_of(&written, 1), Some("vertical"));
     assert_eq!(angle_of(&written, 2), None);
     assert_eq!(angle_of(&written, 3), None);
@@ -209,7 +202,7 @@ fn the_direction_does_not_move_the_placement() {
         layers: layers.clone(),
         ..WorkPlan::default()
     };
-    let angled = composition::with_free_line_angles(&plan, &reading).layers;
+    let angled = composition::with_free_line_directions(&plan, &reading).layers;
     assert_ne!(angled, layers);
     let before = place(&layers, &reading);
     let after = place(&angled, &reading);

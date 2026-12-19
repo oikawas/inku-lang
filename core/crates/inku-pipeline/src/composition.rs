@@ -19,9 +19,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::{Add, Mul, Sub};
 use std::sync::OnceLock;
 
-use inku_ddl::work_plan::{
-    ComposedRange, WorkPlan, WorkPlanLayer, WorkPlanSlot, legacy_work_plan_capabilities,
-};
+use inku_ddl::work_plan::{ComposedRange, WorkPlan, WorkPlanLayer, WorkPlanSlot};
 use inku_score::math::DetFloat;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -4296,12 +4294,12 @@ fn print_order(count: usize, attached: &BTreeMap<usize, Joint>) -> Vec<usize> {
 /// The plan with a direction on each free line the reading moves (I-715 B2):
 /// rising for a layer that rises, falling for one that falls, horizontal for one
 /// that flows. A free line has no set shape, so the way it moves is said by its
-/// direction. Only a layer whose plan gave no direction is written, and only a
-/// direction the capability table accepts for its form; the first motion the
-/// reading names for a layer is the one written. The solver never reads a
-/// direction, so the placement is the same before and after.
+/// direction. Only a layer with no direction yet is written; the first motion
+/// the reading names for a layer is the one written. The direction is carried
+/// in [`WorkPlanLayer::free_line_direction`] (Saijiki v5 has no angle word), and
+/// the solver never reads it, so the placement is the same before and after.
 #[must_use]
-pub fn with_free_line_angles(plan: &WorkPlan, reading: &CheckedReading) -> WorkPlan {
+pub fn with_free_line_directions(plan: &WorkPlan, reading: &CheckedReading) -> WorkPlan {
     let mut plan = plan.clone();
     for relation in &reading.relations {
         let angle = match relation.kind {
@@ -4313,13 +4311,8 @@ pub fn with_free_line_angles(plan: &WorkPlan, reading: &CheckedReading) -> WorkP
         let Some(layer) = plan.layers.get_mut(relation.a) else {
             continue;
         };
-        if layer.shape == "free_line"
-            && !layer.attributes.contains_key(&WorkPlanSlot::Angle)
-            && legacy_work_plan_capabilities().accepts(&layer.form(), WorkPlanSlot::Angle, angle)
-        {
-            layer
-                .attributes
-                .insert(WorkPlanSlot::Angle, angle.to_owned());
+        if layer.shape == "free_line" && layer.free_line_direction.is_none() {
+            layer.free_line_direction = Some(angle.to_owned());
         }
     }
     plan

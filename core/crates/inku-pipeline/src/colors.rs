@@ -5745,8 +5745,6 @@ fn copy_place(
 ) -> Option<NumericPlace> {
     let count = count_of(copy);
     if laws::is_line(copy.primitive) && count == 1 {
-        layer.attributes.remove(&WorkPlanSlot::Angle);
-        layer.attributes.remove(&WorkPlanSlot::Size);
         layer.proportion = None;
         return laws::line_ends(copy, units);
     }
@@ -5756,12 +5754,10 @@ fn copy_place(
         }),
         inku_score::ResolvedPlacementRecipe::Grid { .. } => {
             layer.action = "tile".to_owned();
-            layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
             laws::moved_range(copy, units)
         }
         _ if laws::is_row(copy) => {
             layer.action = "line_up".to_owned();
-            layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
             laws::row_ends(copy, units)
         }
         _ => None,
@@ -5865,7 +5861,6 @@ fn print_colors(context: &ColorsContext, painted: &Painted) -> Option<ColorsPrin
         }
         if painted.resized.contains(&layer) {
             numeric.size = Some(laws::numeric_size(top, units)?);
-            edited.attributes.remove(&WorkPlanSlot::Size);
             edited.proportion = None;
         }
         if painted.filled.contains(&layer) && !before_mark.filled {

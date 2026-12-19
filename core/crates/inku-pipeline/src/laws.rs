@@ -5612,18 +5612,14 @@ fn edit_layer(
         numeric.place = Some(if paired {
             // The pair's marks are the two ends of a row of two.
             layer.action = "line_up".to_owned();
-            layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
             NumericPlace::Segment {
                 from: center_of(after),
                 to: center_of(marks[1]),
             }
         } else if is_row_recipe(after) && count >= 2 {
             layer.action = "line_up".to_owned();
-            layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
             row_ends(after, units)?
         } else if single_line {
-            layer.attributes.remove(&WorkPlanSlot::Angle);
-            layer.attributes.remove(&WorkPlanSlot::Size);
             layer.proportion = None;
             line_ends(after, units)?
         } else {
@@ -5635,7 +5631,6 @@ fn edit_layer(
                 ResolvedPlacementRecipe::Grid { .. } => {
                     // A grid is a tile over its range (B9 lays one over any layer).
                     layer.action = "tile".to_owned();
-                    layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
                     moved_range(after, units)?
                 }
                 ResolvedPlacementRecipe::ScatterUniformWithCentroidTranslation => {
@@ -5647,7 +5642,6 @@ fn edit_layer(
     }
     if let Some(size) = resized(before, after, units, moved && single_line) {
         numeric.size = Some(size?);
-        layer.attributes.remove(&WorkPlanSlot::Size);
         layer.proportion = None;
     }
     retouch(&mut layer, before, after, hand);
@@ -5729,11 +5723,8 @@ fn edit_opened(
     if !matches!(layer.action.as_str(), "place" | "draw") {
         layer.action = "place".to_owned();
     }
-    layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
     let line = is_line(mark.primitive);
     let place = if line {
-        layer.attributes.remove(&WorkPlanSlot::Angle);
-        layer.attributes.remove(&WorkPlanSlot::Size);
         layer.proportion = None;
         line_ends(mark, units)?
     } else {
@@ -5747,7 +5738,6 @@ fn edit_opened(
     };
     if let Some(size) = resized(before, mark, units, line) {
         numeric.size = Some(size?);
-        layer.attributes.remove(&WorkPlanSlot::Size);
         layer.proportion = None;
     }
     retouch(&mut layer, before, mark, hand);
@@ -5844,7 +5834,6 @@ fn edit_rebuilt(
     object: bool,
 ) -> Option<Edit> {
     let mut layer = layer.clone();
-    layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
     let count = count_of(mark);
     layer.count = count;
     let line = is_line(mark.primitive) && count == 1;
@@ -5894,8 +5883,6 @@ fn edit_rebuilt(
         numeric.sides = mark.sides;
     }
     if line {
-        layer.attributes.remove(&WorkPlanSlot::Angle);
-        layer.attributes.remove(&WorkPlanSlot::Size);
         layer.proportion = None;
     } else {
         let was = largest_extent(before, units);
@@ -5910,12 +5897,10 @@ fn edit_rebuilt(
         // in numbers.
         if numbers || reshaped || (factor - 1.0).abs() > 1e-9 || arc_turned {
             numeric.size = Some(numeric_size(mark, units)?);
-            layer.attributes.remove(&WorkPlanSlot::Size);
             layer.proportion = None;
         }
         if turned || (numbers && turn_of(mark.rotation).is_some()) {
             layer.turn = None;
-            layer.attributes.remove(&WorkPlanSlot::Angle);
             numeric.turn = turn_of(mark.rotation);
         }
     }
@@ -5967,16 +5952,12 @@ fn edit_pair_mark(
     if !matches!(layer.action.as_str(), "place" | "draw") {
         layer.action = "place".to_owned();
     }
-    layer.attributes.remove(&WorkPlanSlot::LineUpDirection);
     let line = is_line(mark.primitive);
     let mut numeric = NumericWriting::default();
     if line {
-        layer.attributes.remove(&WorkPlanSlot::Angle);
-        layer.attributes.remove(&WorkPlanSlot::Size);
         layer.proportion = None;
         numeric.place = Some(line_ends(mark, units)?);
     } else {
-        layer.attributes.remove(&WorkPlanSlot::Angle);
         numeric.place = Some(NumericPlace::Point {
             at: center_of(mark),
         });
@@ -5984,7 +5965,6 @@ fn edit_pair_mark(
     }
     if let Some(size) = resized(before, mark, units, line) {
         numeric.size = Some(size?);
-        layer.attributes.remove(&WorkPlanSlot::Size);
         layer.proportion = None;
     }
     retouch(&mut layer, before, mark, hand);

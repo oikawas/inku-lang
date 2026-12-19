@@ -1,0 +1,10 @@
+[
+  {"svg":"<svg><desc>original SVG note</desc><rect/></svg>","description":"new description","expected":"<svg><desc>new description</desc><rect/></svg>"},
+  {"svg":"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect/></svg>","description":"new description","expected":"<svg xmlns=\"http://www.w3.org/2000/svg\"><desc>new description</desc><rect/></svg>"},
+  {"svg":"<svg><desc>old</desc></svg>","description":" \u0001&<>\"\u000bX\ufffe ","expected":"<svg><desc>&amp;&lt;&gt;\"X</desc></svg>"},
+  {"svg":"<svg><desc>old</desc></svg>","description":" \t\n ","expected":"<svg><desc>old</desc></svg>"},
+  {"svg":"<SVG><DESC lang=\"en\">original\nSVG note</DESC><path/></SVG>","description":"new description","expected":"<SVG><desc>new description</desc><path/></SVG>"},
+  {"svg":"<svg><desc>old</desc><desc>second</desc></svg>","description":"$& \\\\1","expected":"<svg><desc>$&amp; \\\\1</desc><desc>second</desc></svg>"},
+  {"svg":"<svg><description>keep</description></svg>","description":"\ufeff","expected":"<svg><desc>\ufeff</desc><description>keep</description></svg>"},
+  {"svg":"not svg","description":"desc","expected":"not svg"}
+]

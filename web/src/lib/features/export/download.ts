@@ -4,6 +4,7 @@ import { fetchWatermarkedSvg, stampPngWithWatermark } from '$lib/watermarkExport
 import { exportSettings } from './settings.svelte';
 import { downloadFolderSettings } from './download-folder.svelte';
 import { saveBlob, type SaveOutcome } from './save-target';
+import { injectSvgDesc } from './svg-desc';
 
 export type SvgProfile = 'display' | 'editable' | 'compat' | 'live';
 
@@ -82,8 +83,12 @@ export function createExportActions(deps: ExportDeps) {
 		const displayedHistoryItem = deps.displayedHistoryItem();
 		let svg = result.svg;
 		if (profile === 'display') {
-			const desc = `<desc>${escapeXml(deps.input())}</desc>`;
-			svg = result.svg.replace(/(<svg[^>]*>)/, `$1${desc}`);
+			if (exportSettings.watermark?.enabled) {
+				const desc = `<desc>${escapeXml(deps.input())}</desc>`;
+				svg = result.svg.replace(/(<svg[^>]*>)/, `$1${desc}`);
+			} else {
+				svg = injectSvgDesc(result.svg, deps.input());
+			}
 		} else {
 			// Only a saved work is exported, so a profile that redraws asks the
 			// server for the work's own record.

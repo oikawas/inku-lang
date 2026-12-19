@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 
 use regex::Regex;
 use sudachi::analysis::{Mode, Tokenize, stateless_tokenizer::StatelessTokenizer};
@@ -29,11 +29,20 @@ static ENGLISH_FINAL_LE: LazyLock<Regex> = LazyLock::new(|| regex(r"[^aeiouy]le$
 static ENGLISH_VOWELS: LazyLock<Regex> = LazyLock::new(|| regex(r"[aeiouy]+"));
 static ENGLISH_WORDS: LazyLock<Regex> = LazyLock::new(|| regex(r"[A-Za-z]+(?:'[A-Za-z]+)*"));
 
+/// The cache behind `cell`. A panic while it was held poisons the Mutex; the
+/// cache is dropped then, so the next call reads its dictionary again.
+fn cache<T>(cell: &'static OnceLock<Mutex<Option<T>>>) -> MutexGuard<'static, Option<T>> {
+    let mutex = cell.get_or_init(|| Mutex::new(None));
+    mutex.lock().unwrap_or_else(|poisoned| {
+        let mut guard = poisoned.into_inner();
+        *guard = None;
+        mutex.clear_poison();
+        guard
+    })
+}
+
 fn japanese_dictionary(directory: &str) -> Result<Arc<JapaneseDictionary>, String> {
-    let mut cache = JAPANESE
-        .get_or_init(|| Mutex::new(None))
-        .lock()
-        .map_err(|_| "meter_internal_invariant")?;
+    let mut cache = cache(&JAPANESE);
     if let Some((path, dictionary)) = cache.as_ref()
         && path == directory
     {
@@ -113,10 +122,7 @@ fn japanese(source: &str, directory: &str) -> Result<serde_json::Value, String> 
 }
 
 fn english_dictionary(directory: &str) -> Result<Arc<HashMap<String, usize>>, String> {
-    let mut cache = ENGLISH
-        .get_or_init(|| Mutex::new(None))
-        .lock()
-        .map_err(|_| "meter_internal_invariant")?;
+    let mut cache = cache(&ENGLISH);
     if let Some((path, dictionary)) = cache.as_ref()
         && path == directory
     {
@@ -202,12 +208,56 @@ pub fn count_description_meter(
 mod tests {
     use super::*;
 
+    fn poison<T: Send + 'static>(cell: &'static OnceLock<Mutex<Option<T>>>) {
+        let mutex = cell.get_or_init(|| Mutex::new(None));
+        let _ = std::thread::spawn(move || {
+            let _guard = mutex
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            panic!("poison the cache");
+        })
+        .join();
+        assert!(mutex.is_poisoned());
+    }
+
+    // A panic while a dictionary cache is held poisons its Mutex. The next
+    // call must read the dictionary again, not answer `meter_internal_invariant`
+    // until the process restarts.
+    #[test]
+    fn a_poisoned_dictionary_cache_is_read_again() {
+        poison(&ENGLISH);
+        poison(&JAPANESE);
+        let missing = |language: &str| {
+            serde_json::from_slice::<serde_json::Value>(&count_description_meter(
+                "古池や hello".to_owned(),
+                language.to_owned(),
+                "/missing-inku-meter-resource".to_owned(),
+            ))
+            .unwrap()
+        };
+        assert_eq!(
+            missing("en")["error"],
+            "meter_english_dictionary_unavailable"
+        );
+        assert_eq!(
+            missing("ja")["error"],
+            "meter_dictionary_configuration_unavailable"
+        );
+    }
+
     // Concrete failure: character counts misname a kanji haiku, and vowel-group
     // estimates miss CMU's pronunciation. One fixture checks both native dictionaries.
     #[test]
     fn counts_match_server_dictionary_readings() {
-        let directory = std::env::var("INKU_METER_TEST_RESOURCES")
-            .expect("explicit prepared dictionary fixture");
+        // CI points at the prepared dictionaries; by default use the copy the
+        // Apple package ships, which is the same place CI points at.
+        let directory = std::env::var("INKU_METER_TEST_RESOURCES").unwrap_or_else(|_| {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../apple/Packages/InkuHost/Sources/InkuHost/Resources/description-meter"
+            )
+            .to_owned()
+        });
         let count = |text: &str, language: &str| {
             serde_json::from_slice::<serde_json::Value>(&count_description_meter(
                 text.to_owned(),

@@ -2826,8 +2826,9 @@ fn lower_verified_stage15_shared<'a>(
                     },
                 )
             });
-            if let (Some(counts), Some(bounds), Some(layout)) = (counts, bounds, layout) {
-                let region = group_anchor_region(layout, bounds);
+            if let (Some(counts), Some(bounds), Some(layout)) = (counts, bounds, layout)
+                && let Some(region) = group_anchor_region(layout, bounds)
+            {
                 for (&member, count) in group.member_instruction_indices.iter().zip(counts) {
                     group_members.insert(member, (region, count));
                 }
@@ -2991,7 +2992,9 @@ fn lower_verified_stage15_shared<'a>(
             PlacementAction::Tile => inku_score::GroupLayout::Tile,
             PlacementAction::Fill => inku_score::GroupLayout::Overlap,
         };
-        let region = bounds.map_or([0.5; 4], |bounds| group_anchor_region(layout, bounds));
+        let region = bounds
+            .and_then(|bounds| group_anchor_region(layout, bounds))
+            .unwrap_or([0.5; 4]);
         match &members {
             SupportedCycleMembers::Field {
                 owner_projected_index,
@@ -3152,7 +3155,9 @@ fn lower_verified_stage15_shared<'a>(
             ) else {
                 continue;
             };
-            let region = group_anchor_region(layout, bounds);
+            let Some(region) = group_anchor_region(layout, bounds) else {
+                continue;
+            };
             group_members.insert(projected_index, (region, count));
             supported_groups.push((
                 document.coordinated_head_groups.len() + projected_index,
@@ -6635,6 +6640,11 @@ pub(crate) fn placement_recipe(
     line_axis: [i8; 2],
     translate_to_numeric_anchor: bool,
 ) -> Result<PlacementRecipe, ScoreFieldGap> {
+    // A count of 0 stops earlier (`ExactCountZero`); a row or grid of none
+    // has no cell to divide by, so it is refused here too.
+    if n == 0 && matches!(action, PlacementAction::LineUp | PlacementAction::Tile) {
+        return Err(ScoreFieldGap::GeometryRepresentationLimit);
+    }
     Ok(match action {
         PlacementAction::Place => PlacementRecipe::Place,
         PlacementAction::LineUp => match line_axis {
@@ -7364,15 +7374,15 @@ fn group_range_use(layout: inku_score::GroupLayout) -> crate::geometry::RangeUse
 fn group_anchor_region(
     layout: inku_score::GroupLayout,
     range: crate::geometry::RationalRange,
-) -> [f64; 4] {
+) -> Option<[f64; 4]> {
     let as_f64 = |bounds: crate::geometry::RationalRange| bounds.map(|(n, d)| n as f64 / d as f64);
-    match layout {
-        inku_score::GroupLayout::Overlap => as_f64(crate::geometry::place_anchor_bounds(range)),
+    Some(match layout {
+        inku_score::GroupLayout::Overlap => as_f64(crate::geometry::place_anchor_bounds(range)?),
         inku_score::GroupLayout::Tile | inku_score::GroupLayout::Cells => as_f64(range),
         inku_score::GroupLayout::HorizontalSourceOrder | inku_score::GroupLayout::Scatter => {
             distribution_anchor(PlacementAction::Scatter, as_f64(range))
         }
-    }
+    })
 }
 
 /// How a placement uses the range of its position. A tile always fills its
@@ -7578,6 +7588,9 @@ pub(crate) fn segment_row_recipe(
     span: [Rational; 2],
     n: u64,
 ) -> Result<PlacementRecipe, ScoreFieldGap> {
+    if n == 0 {
+        return Err(ScoreFieldGap::GeometryRepresentationLimit);
+    }
     let intervals = i128::from(n.max(2) - 1);
     let x = reduced_ratio(span[0].div_i128(intervals)?);
     let y = reduced_ratio(span[1].div_i128(intervals)?);
@@ -8937,7 +8950,7 @@ impl Rational {
         numerator: i128,
         denominator: i128,
     ) -> Result<Self, ScoreFieldGap> {
-        Ok(Self {
+        let product = Self {
             numerator: self
                 .numerator
                 .checked_mul(numerator)
@@ -8946,7 +8959,9 @@ impl Rational {
                 .denominator
                 .checked_mul(denominator)
                 .ok_or(ScoreFieldGap::GeometryRepresentationLimit)?,
-        })
+        };
+        // A zero or negative denominator is no ratio; `from_ratio` refuses it too.
+        Self::from_ratio(product.numerator, product.denominator)
     }
 
     pub(crate) fn mul_i128(self, value: i128) -> Result<Self, ScoreFieldGap> {
@@ -8954,16 +8969,7 @@ impl Rational {
     }
 
     pub(crate) fn mul(self, other: Self) -> Result<Self, ScoreFieldGap> {
-        Ok(Self {
-            numerator: self
-                .numerator
-                .checked_mul(other.numerator)
-                .ok_or(ScoreFieldGap::GeometryRepresentationLimit)?,
-            denominator: self
-                .denominator
-                .checked_mul(other.denominator)
-                .ok_or(ScoreFieldGap::GeometryRepresentationLimit)?,
-        })
+        self.mul_ratio(other.numerator, other.denominator)
     }
 
     pub(crate) fn div(self, other: Self) -> Result<Self, ScoreFieldGap> {
@@ -9140,6 +9146,33 @@ fn lower_source_instruction(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A count of 0 never reaches a recipe today (`ExactCountZero` stops it).
+    /// If a caller ever lets it through, a portrait Tile used to divide by a
+    /// column count of 0; the recipe refuses instead.
+    #[test]
+    fn a_zero_count_is_refused_by_the_recipes_and_a_zero_divisor_by_the_arithmetic() {
+        let half = Rational::from_ratio(1, 2).unwrap();
+        let one = Rational::from_ratio(1, 1).unwrap();
+        for action in [PlacementAction::LineUp, PlacementAction::Tile] {
+            for domain in [[half, one], [one, half]] {
+                let outcome =
+                    std::panic::catch_unwind(|| placement_recipe(action, 0, domain, [1, 0], false))
+                        .unwrap_or_else(|_| panic!("{action:?} panicked on a count of 0"));
+                assert!(outcome.is_err(), "{action:?}");
+            }
+        }
+        assert!(
+            std::panic::catch_unwind(|| segment_row_recipe([half, one], 0))
+                .expect("segment_row_recipe must not panic")
+                .is_err()
+        );
+        assert!(one.div_i128(0).is_err());
+        assert!(one.div_i128(-2).is_err());
+        assert!(one.mul_ratio(1, 0).is_err());
+        assert!(one.mul_ratio(1, -3).is_err());
+        assert!(one.mul(Rational::from_ratio(1, 1).unwrap()).is_ok());
+    }
 
     #[test]
     fn composition_plan_recovery_preserves_original_source_slot_and_integrity() {

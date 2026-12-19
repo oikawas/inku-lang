@@ -1036,3 +1036,42 @@ fn a_retry_after_a_fill_clip_refusal_reports_the_same_input_digest() {
     assert_eq!(plain_execution.input_score_digest, expected);
     assert_eq!(retried_execution.input_score_digest, expected);
 }
+
+/// A Score that never passed the edition gate (version 0.1.0 with Anchors)
+/// reaches the checked performance. When a diagnostic is produced, the digest
+/// of the input Score is needed, and canonicalization refuses the edition.
+/// That must be a refusal of the Score, not a panic at the binding boundary.
+#[test]
+fn ungated_score_with_anchor_diagnostics_is_refused_not_panicked() {
+    let input = score(
+        r#"{"version":"0.1.0","instructions":[
+      {"primitive":"point","center":[0.1,0.1],"radius":0.01},
+      {"primitive":"line","from":[0.6,0.6],"to":[0.7,0.6],
+       "relation":{"type":"along","target_anchor_index":0}}
+    ],"anchors":[{"position":[0.2,0.2]}]}"#,
+    );
+    let outcome = std::panic::catch_unwind(|| {
+        render(RenderRequest {
+            score: input,
+            options: RenderOptions {
+                resolved_color_map: BTreeMap::new(),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000.0, 1000.0),
+                canvas_aspect_id: "square".to_owned(),
+                svg_profile: SvgProfile::Display,
+                render_seed: Some(31),
+                composition_seed: Some(17),
+                wild: false,
+                error_policy: Default::default(),
+            },
+        })
+    });
+    let result = outcome.expect("render must not panic on a Score the edition gate would refuse");
+    assert!(
+        matches!(
+            result,
+            Err(inku_render::render::RenderError::InvalidScore(_))
+        ),
+        "expected InvalidScore, got {result:?}"
+    );
+}

@@ -127,7 +127,7 @@ pub fn provider_attempt_bytes(snapshot_bytes: &[u8]) -> Vec<u8> {
     catch_unwind(AssertUnwindSafe(|| {
         inku_pipeline::byte_envelope::provider_attempt_owned(snapshot_bytes)
     }))
-    .unwrap_or_else(|_| br#"{"error":"invalid_snapshot"}"#.to_vec())
+    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
 }
 
 /// Read structured run progress from the sealed snapshot.
@@ -140,7 +140,7 @@ pub fn run_progress_bytes(snapshot_bytes: &[u8]) -> Vec<u8> {
     catch_unwind(AssertUnwindSafe(|| {
         inku_pipeline::byte_envelope::run_progress_owned(snapshot_bytes)
     }))
-    .unwrap_or_else(|_| br#"{"error":"invalid_snapshot"}"#.to_vec())
+    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
 }
 
 /// Another composition read from a work's visible instructions (draw-system05):
@@ -660,10 +660,10 @@ pub fn resolve_palette(input_bytes: Vec<u8>) -> Vec<u8> {
         })
         .ok()
     }
-    catch_unwind(AssertUnwindSafe(|| resolve(&input_bytes)))
-        .ok()
-        .flatten()
-        .unwrap_or_else(|| br#"{"error":"invalid_palette_input"}"#.to_vec())
+    match catch_unwind(AssertUnwindSafe(|| resolve(&input_bytes))) {
+        Ok(answer) => answer.unwrap_or_else(|| br#"{"error":"invalid_palette_input"}"#.to_vec()),
+        Err(_) => br#"{"error":"internal_invariant"}"#.to_vec(),
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -792,6 +792,11 @@ pub fn render_saved_with_svg_limit(
     input_bytes: Vec<u8>,
     max_svg_bytes: usize,
 ) -> (Vec<u8>, Option<String>) {
+    // Every entry that reaches this function gets the same range, whatever
+    // host called it: the allowance also sets the intermediate budgets.
+    if let Err(refusal) = native_svg_limit(max_svg_bytes as u64) {
+        return (refusal.json_bytes, None);
+    }
     catch_unwind(AssertUnwindSafe(|| {
         if input_bytes.len() > MAX_SAVED_RENDER_INPUT_BYTES {
             return (

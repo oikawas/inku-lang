@@ -80,6 +80,22 @@ pub enum RenderError {
     },
 }
 
+impl RenderError {
+    /// A checked performance that stopped, or the refusal of a Score whose
+    /// digest cannot be named (it never passed the edition gate).
+    fn from_checked_performance(error: CheckedPerformanceError) -> Self {
+        if error
+            .diagnostics
+            .iter()
+            .any(|d| d.reason == inku_score::ScoreExecutionReason::NonCanonicalScore)
+        {
+            Self::InvalidScore("non-canonical Score")
+        } else {
+            Self::CheckedPerformance(error)
+        }
+    }
+}
+
 impl fmt::Display for RenderError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -655,7 +671,7 @@ fn paint_object_body(
                 RenderError::ResourceAuthority(error)
             }
             CheckedPerformanceWithResourcesError::Performance(error) => {
-                RenderError::CheckedPerformance(error)
+                RenderError::from_checked_performance(error)
             }
         })
     } else {
@@ -664,7 +680,7 @@ fn paint_object_body(
             request.options.error_policy,
             request.options.wild,
         )
-        .map_err(RenderError::CheckedPerformance)
+        .map_err(RenderError::from_checked_performance)
     };
     let performed = match performed {
         Ok(performed) => performed,
@@ -1384,7 +1400,7 @@ fn render_attempt(
                 RenderError::ResourceAuthority(error)
             }
             CheckedPerformanceWithResourcesError::Performance(error) => {
-                RenderError::CheckedPerformance(error)
+                RenderError::from_checked_performance(error)
             }
         }),
         None => resolve_checked_performance_with_wild(
@@ -1392,7 +1408,7 @@ fn render_attempt(
             request.options.error_policy,
             request.options.wild,
         )
-        .map_err(RenderError::CheckedPerformance),
+        .map_err(RenderError::from_checked_performance),
     }?;
     let ground = canvas_ground(&performance.score);
     let support = ground.as_ref().map_or(DEFAULT_SUPPORT, |ground| {
@@ -2490,15 +2506,15 @@ fn render_attempt(
         });
     }
     if !object_diagnostics.is_empty() {
-        let execution =
-            performance
-                .execution
-                .get_or_insert_with(|| inku_score::ScoreExecutionSummary {
-                    input_score_digest: inku_score::canonical_score_digest(&request.score)
-                        .expect("validated Score canonicalization"),
-                    diagnostics: Vec::new(),
-                    rendered_instruction_indices,
-                });
+        let execution = match &mut performance.execution {
+            Some(execution) => execution,
+            slot @ None => slot.insert(inku_score::ScoreExecutionSummary {
+                input_score_digest: inku_score::canonical_score_digest(&request.score)
+                    .map_err(|_| RenderError::InvalidScore("non-canonical Score"))?,
+                diagnostics: Vec::new(),
+                rendered_instruction_indices,
+            }),
+        };
         execution.diagnostics.extend(object_diagnostics);
     }
     metadata.execution = performance.execution;

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A Score the edition gate would refuse (for example version 0.1.0 with anchors) that also produced a relation diagnostic stopped the drawing core with a panic. It is now refused as `invalid_score`. A panic caught at the binding boundary now answers `internal_invariant` everywhere (run progress, provider attempt, palette, saijiki migration, saved work), so a host can tell a core fault from an unreadable input. A model catalog request whose settings hold a model row that is not an object is refused as `invalid_settings`, and the side entries (recompose, retouch, completion ranges, placement) refuse a source longer than the run's `max_source_bytes`. Pictures do not change.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

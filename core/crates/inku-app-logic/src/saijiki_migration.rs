@@ -405,17 +405,17 @@ fn migrate(retired: Retired, input_bytes: &[u8]) -> Option<Value> {
 }
 
 fn migrate_bytes(retired: Retired, input_bytes: &[u8]) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| migrate(retired, input_bytes)))
-        .ok()
-        .flatten()
+    let answer = |error: &str| {
+        format!(r#"{{"schema":"{}","error":"{error}"}}"#, retired.schema()).into_bytes()
+    };
+    // A panic is a core fault, which a host must tell from an unreadable input.
+    let output = match catch_unwind(AssertUnwindSafe(|| migrate(retired, input_bytes))) {
+        Ok(output) => output,
+        Err(_) => return answer("internal_invariant"),
+    };
+    output
         .and_then(|output| serde_json::to_vec(&output).ok())
-        .unwrap_or_else(|| {
-            format!(
-                r#"{{"schema":"{}","error":"invalid_saijiki_migration_input"}}"#,
-                retired.schema()
-            )
-            .into_bytes()
-        })
+        .unwrap_or_else(|| answer("invalid_saijiki_migration_input"))
 }
 
 /// Migrate one saved Saijiki v1 unit (a document and its definitions) to the current edition.

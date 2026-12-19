@@ -80,16 +80,16 @@ class StepOutputReportsTest {
     }
 
     companion object {
-        private fun layer(action: String, shape: String, count: Int, position: String, size: String, color: String) =
-            JSONObject().put("action", action).put("angle", "unspecified").put("bleeding", "unspecified").put("color", color)
-                .put("continuity", "unspecified").put("count", count).put("handling", "dense").put("line_up_direction", "unspecified")
-                .put("motion_amplitude", "unspecified").put("motion_quality", "unspecified").put("position", position)
+        private fun layer(action: String, shape: String, count: Int, size: String, color: String) =
+            JSONObject().put("action", action).put("bleeding", "unspecified").put("color", color)
+                .put("continuity", "unspecified").put("count", count).put("handling", "dense")
+                .put("motion_amplitude", "unspecified").put("motion_quality", "unspecified")
                 .put("proportion", "unspecified").put("shape", shape).put("size", size)
                 .put("surface", if (shape == "point") "empty" else "flat").put("thinness", "unspecified").put("tool", "pen")
         private val PLAN = JSONObject().put("ground", "paper").put("background", "white").put("plugins", org.json.JSONArray())
-            .put("layers", org.json.JSONArray().put(layer("fill", "square", 1, "unspecified", "large", "gray"))
-                .put(layer("place", "circle", 1, "center", "small", "red"))
-                .put(layer("scatter", "point", 12, "bottom", "very_small", "black"))).toString()
+            .put("layers", org.json.JSONArray().put(layer("fill", "square", 1, "large", "gray"))
+                .put(layer("place", "circle", 1, "small", "red"))
+                .put(layer("scatter", "point", 12, "very_small", "black"))).toString()
         private const val READING = """{"thesis":"ひとつの円が点の床の上に浮かぶ","roles":["field","focal","scattered"],"relations":[{"type":"above","layers":[1,2],"side":"unspecified","toward":"unspecified"}],"tension":{"motion":"still","focus":"unspecified","vertical":"unspecified","balance":"unspecified","symmetry":"unspecified","void":"unspecified"},"stated_places":[{"layer":2,"words":"下に","place":"bottom"}]}"""
         private const val LAWS = """{"main_law":"B1","description_counts":[{"layer":1,"words":"円がひとつ"}],"laws":{"B1":{"targets":[{"layer":1,"at":"point_ul"}]},"B21":{"targets":[{"layer":2,"hand":"still"}]}},"reason":"円を黄金分割の左上へ置く。"}"""
     }

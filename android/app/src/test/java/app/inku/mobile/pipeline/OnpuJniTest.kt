@@ -16,7 +16,10 @@ import org.junit.Test
 class OnpuJniTest {
     @Test
     fun savedRowPreservesPerformanceInputs() {
-        CanvasAspects.installRegistry(NativePipelineBridge.canvasRegistry())
+        val actualRegistry = JSONObject(NativePipelineBridge.canvasRegistry())
+        val testRegistry = JSONObject(app.inku.mobile.data.model.CANVAS_REGISTRY_TEST_JSON)
+        assertEquals(CoreIdentityJson.canonical(testRegistry), CoreIdentityJson.canonical(actualRegistry))
+        CanvasAspects.installRegistry(actualRegistry.toString())
         val fixture = JSONObject(File("../../core/crates/inku-onpu-compose/tests/fixtures/works/w12_english_arcs.json").readText())
         val options = fixture.getJSONObject("request").getJSONObject("options")
         val colors = options.getJSONObject("resolved_color_map")

@@ -75,7 +75,7 @@ class SharedSavedVariantsJniTest {
             .put(JSONObject().put("arrangement", JSONObject()
                 .put("resolved", JSONObject().put("owner", JSONObject()
                     .put("kind", "source_instruction").put("instruction_index", 1))))))
-        val source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の大きな円を1個置く。"
+        val source = "背景を白で埋める。\n青のガッシュの線を3個引く。\n赤の直径0.36の円を1個置く。"
         val count = cases.getJSONObject("conditions").getInt("count")
         assertEquals(4, count)
         for (mode in listOf("uniform", "per_sentence")) {

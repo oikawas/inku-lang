@@ -22,7 +22,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun compositionNames(): String
     external override fun resolvePalette(inputBytes: ByteArray): ByteArray
     external override fun resolveMacroCatalog(inputBytes: ByteArray): ByteArray
-    external override fun renderSaved(inputBytes: ByteArray): ByteArray
     external override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput
     external override fun explainPluginDiagnostics(inputBytes: ByteArray): ByteArray
     external override fun recompose(inputBytes: ByteArray): ByteArray
@@ -36,7 +35,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun imageInputPolicy(): String
     external override fun imageCanvas(inputBytes: ByteArray): ByteArray
     external override fun imageReviewSvg(snapshotBytes: ByteArray, requestBytes: ByteArray): ByteArray
-    external override fun completionRangeStates(inputBytes: ByteArray): ByteArray
     external override fun placementStates(inputBytes: ByteArray): ByteArray
     external override fun placementRewrite(inputBytes: ByteArray): ByteArray
     external override fun providerAttempt(snapshotBytes: ByteArray): ByteArray

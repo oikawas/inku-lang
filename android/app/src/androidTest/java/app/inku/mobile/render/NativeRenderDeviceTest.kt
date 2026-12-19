@@ -31,7 +31,7 @@ class NativeRenderDeviceTest {
         assertEquals(engineVersion, NativeRenderBridge.renderEngineVersion())
 
         CASE_NAMES.forEach { name ->
-            val output = NativeRenderBridge.render(assetText("render-parity/$name.request.json"))
+            val output = NativeRenderBridge.renderWithSvgLimit(assetText("render-parity/$name.request.json"), SvgOutputLimit.CONSUMER_BYTES)
             val metadata = JSONObject(output.metadataJson)
 
             assertEquals("SVG mismatch for $name", assetText("render-parity/$name.svg"), output.svg)

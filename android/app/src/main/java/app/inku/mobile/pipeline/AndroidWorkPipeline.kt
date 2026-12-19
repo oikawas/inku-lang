@@ -143,19 +143,6 @@ class AndroidWorkPipeline(
         return PlacementEditor(input, binding)
     }
 
-    /** The edited work's own configuration and opaque record go to the shared core. */
-    suspend fun completionRangeStates(source: String, executionId: String?, historyId: String?): List<CompletionRangeState> {
-        if (executionId != null) {
-            val execution = host.executionContext(OWNER_ID, executionId)
-            val record = JSONObject(execution.snapshotJson).optJSONObject("completion_ranges")?.toString()
-            return completionRangeStates(binding, execution.configJson, source, record)
-        }
-        val history = historyId?.let { readHistory(it) } ?: return emptyList()
-        val config = history.forkContextJson?.let(::JSONObject)?.optJSONObject("config") ?: return emptyList()
-        val record = history.forkContextJson?.let(::JSONObject)?.optJSONObject("completion_ranges")?.toString()
-        return completionRangeStates(binding, config.toString(), source, record)
-    }
-
     suspend fun pluginEditorAnalysis(source: String, language: String, executionId: String?, historyId: String?, imported: List<ImportedPluginDefinition>): JSONObject {
         val execution = executionId?.let { host.pluginSnapshotBytes(OWNER_ID, it) }
         val history = if (execution == null) historyId?.let { readHistory(it) } else null

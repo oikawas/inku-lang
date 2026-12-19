@@ -203,7 +203,6 @@ class DdlRangesTest {
             override fun canvasRegistry() = "{}"
             override fun resolvePalette(inputBytes: ByteArray) = byteArrayOf()
             override fun resolveMacroCatalog(inputBytes: ByteArray) = byteArrayOf()
-            override fun renderSaved(inputBytes: ByteArray) = byteArrayOf()
         }
         val source = "右下（横2/3〜1、縦2/3〜1）に、円を置く。"
         assertEquals(source, displayDdlRanges(source, CompositionRangeTable.load(binding::compositionRanges)).text)

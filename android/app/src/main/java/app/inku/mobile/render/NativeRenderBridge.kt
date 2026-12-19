@@ -22,8 +22,7 @@ interface RenderBridge {
     fun renderEngineId(): String
     fun renderEngineVersion(): String
     fun rendererReferenceJson(): String
-    fun render(requestJson: String): NativeRenderOutput
-    fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput = render(requestJson)
+    fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput
     fun rasterize(svg: String, rasterOptionsJson: String): NativeRasterOutput
     /** Text is drawn from the named font files only; the files are read once per path set. */
     fun rasterizeWithFonts(svg: String, rasterOptionsJson: String, fontPaths: Array<String>): NativeRasterOutput =
@@ -47,7 +46,6 @@ object NativeRenderBridge : RenderBridge {
     external override fun renderEngineVersion(): String
     external fun onpuEngineVersion(): String
     external override fun rendererReferenceJson(): String
-    external override fun render(requestJson: String): NativeRenderOutput
     external override fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput
     external override fun rasterize(svg: String, rasterOptionsJson: String): NativeRasterOutput
     external override fun rasterizeWithFonts(svg: String, rasterOptionsJson: String, fontPaths: Array<String>): NativeRasterOutput

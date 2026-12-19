@@ -508,10 +508,8 @@ class SharedPipelineHostTest {
         )
         val saved = ManagedHistoryRead(parent, "ddl_authoritative", variationId = link.variationId, forkContextJson = savedContext.toString())
         val replayBinding = object : SharedPipelineBinding by binding {
-            override fun renderSaved(inputBytes: ByteArray) =
-                """{"svg":"<svg/>","metadata":{}}""".encodeToByteArray()
             override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long) =
-                NativeSvgOutput(renderSaved(inputBytes), null)
+                NativeSvgOutput("""{"svg":"<svg/>","metadata":{}}""".encodeToByteArray(), null)
         }
         val replay = androidPipeline(replayBinding) { saved }
             .renderFromScore(initial.scoreJson, describe("").copy(parentHistoryId = "parent"))
@@ -524,9 +522,6 @@ class SharedPipelineHostTest {
         assertFalse(JSONObject(safe.single().renderMetadataJson).has("completion_ranges"))
         binding.completionRecord = null
         val pipeline = androidPipeline(binding) { saved }
-        pipeline.completionRangeStates(source, null, "parent")
-        assertEquals(record.toString(), binding.completionStatesRequests.single().getJSONObject("completion_ranges").toString())
-        assertEquals(savedContext.getJSONObject("config").toString(), binding.completionStatesRequests.single().getJSONObject("config").toString())
         val fork = pipeline.composeFromDdl(source, describe("").copy(parentHistoryId = "parent"))
         assertEquals(record.toString(), binding.inputs.last { it.optString("tag") == "start" }
             .getJSONObject("authoring").getJSONObject("completion_ranges").toString())
@@ -549,33 +544,6 @@ class SharedPipelineHostTest {
         val older = saved.copy(forkContextJson = JSONObject(savedContext.toString()).apply { remove("completion_ranges") }.toString())
         androidPipeline(binding) { older }.composeFromDdl(source, describe("").copy(parentHistoryId = "parent"))
         assertFalse(binding.inputs.last { it.optString("tag") == "start" }.getJSONObject("authoring").has("completion_ranges"))
-    }
-
-    @Test
-    fun completionRangeStatesPassTheWorksConfigAndOpaqueRecordWithCoreUtf16Positions() = runBlocking {
-        val record = JSONObject("""{"schema":"inku.completion-ranges.v1","ranges":[],"future":"keep"}""")
-        val binding = ScriptedBinding(uniqueExecutions = true).apply { completionRecord = record }
-        val pipeline = androidPipeline(binding)
-        val work = pipeline.composeFromDdl("place one red circle.", describe(""))
-        val source = "🖼 completed range, numbers range, words range"
-        binding.completionStatesResponse = """{"schema":"inku.completion-range-states.v1","ranges":[
-            {"utf16_start":3,"utf16_end":18,"state":"completed"},
-            {"utf16_start":20,"utf16_end":33,"state":"numbers_changed"},
-            {"utf16_start":35,"utf16_end":46,"state":"words_changed"}
-        ]}"""
-        val answer = pipeline.completionRangeStates(source, work.pipelineView!!.executionId, null)
-        assertEquals(listOf(CompletionRangeState(3, 18, "completed"), CompletionRangeState(20, 33, "numbers_changed"),
-            CompletionRangeState(35, 46, "words_changed")), answer)
-        val input = binding.completionStatesRequests.single()
-        assertEquals(source, input.getString("source"))
-        assertEquals(record.toString(), input.getJSONObject("completion_ranges").toString())
-        assertEquals(JSONObject(work.managedHistoryLink!!.snapshotJson).getJSONObject("config").toString(), input.getJSONObject("config").toString())
-        assertTrue(completionRangeStates(binding, "{}", source, null).isEmpty())
-        assertEquals(1, binding.completionStatesRequests.size)
-        binding.completionStatesResponse = null
-        assertTrue(pipeline.completionRangeStates(source, work.pipelineView!!.executionId, null).isEmpty())
-        binding.completionStatesResponse = """{"error":"invalid_request"}"""
-        assertTrue(pipeline.completionRangeStates(source, work.pipelineView!!.executionId, null).isEmpty())
     }
 
     @Test
@@ -803,12 +771,10 @@ class SharedPipelineHostTest {
         val delegate = ScriptedBinding()
         val renderInputs = mutableListOf<JSONObject>()
         val binding = object : SharedPipelineBinding by delegate {
-            override fun renderSaved(inputBytes: ByteArray): ByteArray {
+            override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
                 renderInputs += JSONObject(inputBytes.toString(Charsets.UTF_8))
-                return """{"svg":"<svg/>","metadata":{"render_engine_id":"","render_engine_version":""}}""".encodeToByteArray()
+                return NativeSvgOutput("""{"svg":"<svg/>","metadata":{"render_engine_id":"","render_engine_version":""}}""".encodeToByteArray(), null)
             }
-            override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long) =
-                NativeSvgOutput(renderSaved(inputBytes), null)
         }
         val initial = androidPipeline(binding).composeFromDdl("place one red circle.", describe("").copy(renderSeed = 9L))
         val link = initial.managedHistoryLink!!
@@ -1662,12 +1628,6 @@ class SharedPipelineHostTest {
         var holeCompletionCheck: JSONObject? = null
         var unreadWordsNotKept: JSONArray? = null
         var completionRecord: JSONObject? = null
-        val completionStatesRequests = mutableListOf<JSONObject>()
-        var completionStatesResponse: String? = null
-        override fun completionRangeStates(inputBytes: ByteArray): ByteArray {
-            completionStatesRequests += JSONObject(inputBytes.toString(Charsets.UTF_8))
-            return completionStatesResponse?.encodeToByteArray() ?: super.completionRangeStates(inputBytes)
-        }
         override fun pipelineDescription(text: String) = labelCut(text)
         val recompositionRequests = mutableListOf<JSONObject>()
         var recompositionResponse: JSONObject? = null
@@ -1935,7 +1895,6 @@ class SharedPipelineHostTest {
             recompositionRequests += JSONObject(inputBytes.toString(Charsets.UTF_8))
             return recompositionResponse?.toString()?.encodeToByteArray() ?: super.recompose(inputBytes)
         }
-        override fun renderSaved(inputBytes: ByteArray) = error("not used")
 
         private enum class State { Sketch, Stage1, Composition, FirstCommit, Hole, AwaitingPatch, SecondCommit, Ready, Completed, Cancelled }
     }

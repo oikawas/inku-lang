@@ -29,7 +29,7 @@ private class CapturingRasterBridge : RenderBridge {
     override fun renderEngineId(): String = "default"
     override fun renderEngineVersion(): String = "41"
     override fun rendererReferenceJson(): String = "{}"
-    override fun render(requestJson: String): NativeRenderOutput = error("not used")
+    override fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput = error("not used")
 
     override fun rasterize(svg: String, rasterOptionsJson: String): NativeRasterOutput {
         lastOptionsJson = rasterOptionsJson

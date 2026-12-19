@@ -6,6 +6,8 @@ import InkuHost
     static let indices = [("source_instruction_index", "source_instruction"), ("instruction_index", "instruction"), ("target_instruction_index", "target_instruction"), ("anchor_index", "anchor"), ("target_anchor_index", "target_anchor"), ("placement_group_index", "placement_group"), ("group_index", "group")]
     /// The render warnings of the making processes (相の筆), each with a text of its own.
     private static let processWarningKinds: Set<String> = ["process_scrape_residue_small", "process_reserve_unused", "process_reserve_covers", "process_dropped_on_arc_pair", "process_reserve_too_complex", "process_scrape_kept", "process_reserve_kept"]
+    private static let scoreWarningKinds: Set<String> = ["newer_score_version", "unsupported_score_version", "score_version_mismatch"]
+    static let renderNoticeKinds: Set<String> = ["newer_score_version", "unsupported_score_version"]
     private static func kind(_ value: ExactJSON) -> String? { value.string ?? value["kind"].string }
     private static func index(_ value: ExactJSON, depth: Int = 0) -> (String, Int)? {
         guard value.object != nil, depth < 30 else { return nil }
@@ -41,6 +43,7 @@ import InkuHost
         if channel == "warning" {
             let code = kind(value) ?? "warning"
             if processWarningKinds.contains(code) { return display.webCopy("diagnosticWarning." + code, code) }
+            if scoreWarningKinds.contains(code) { return copiedTemplate("diagnosticWarning." + code, "%@", [value["name"].string ?? "null"], display) }
             return copiedTemplate(code == "invalid_color" ? "diagnosticWarning.invalid_color" : "diagnosticWarning.other", "%@", [code == "invalid_color" ? (value["name"].string ?? "?") : code], display)
         }
         let name = reason(value)
@@ -86,6 +89,12 @@ import InkuHost
     static func formatDocument(_ raw: String, display: DisplaySettings, pluginWords: [PluginWord] = []) -> String {
         let lines = entries(raw).map { format($0.value, channel: $0.channel, display: display, pluginWords: pluginWords) }
         return lines.isEmpty ? display.webCopy("pipelineDiagnosticUnknown", "詳しい診断情報があります。") : lines.joined(separator: "\n")
+    }
+    static func renderNotices(_ entries: [(channel: String, value: ExactJSON)]) -> [String] {
+        entries.compactMap { entry in
+            guard entry.channel == "warning", let code = kind(entry.value), renderNoticeKinds.contains(code) else { return nil }
+            return code
+        }
     }
     static func entries(_ raw: String) -> [(channel: String, value: ExactJSON)] {
         guard let data = raw.data(using: .utf8), let json = try? ExactJSON(data: data) else { return [] }

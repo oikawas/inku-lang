@@ -19,6 +19,8 @@ async function sourceFile(name) {
 }
 
 const PROCESS_WARNING_KINDS = ['process_scrape_residue_small', 'process_reserve_unused', 'process_reserve_covers', 'process_dropped_on_arc_pair', 'process_reserve_too_complex', 'process_scrape_kept', 'process_reserve_kept'];
+const SCORE_WARNING_KINDS = ['newer_score_version', 'unsupported_score_version', 'score_version_mismatch'];
+const RENDER_NOTICE_KINDS = ['newer_score_version', 'unsupported_score_version'];
 
 function script(source) {
   return stripTypeScriptTypes(source, { mode: 'strip' })
@@ -54,6 +56,8 @@ async function copyFor(language) {
   texts['diagnosticWarning.invalid_color'] = pack.pipelineRenderWarning('invalid_color', '%@');
   texts['diagnosticWarning.other'] = pack.pipelineRenderWarning('%@', null);
   for (const kind of PROCESS_WARNING_KINDS) texts['diagnosticWarning.' + kind] = pack.pipelineRenderWarning(kind, null);
+  for (const kind of SCORE_WARNING_KINDS) texts['diagnosticWarning.' + kind] = pack.pipelineRenderWarning(kind, '%@');
+  for (const kind of RENDER_NOTICE_KINDS) texts['diagnosticNotice.' + kind] = pack.pipelineRenderNotice(kind);
   texts['diagnosticOmitted.noIndex'] = pack.pipelineDiagnosticOmitted('%@', null);
   for (const move of ['omit', 'simplify', 'place', 'break', 'repeat', 'merge']) texts['chunkMove.' + move] = pack.aiRefineChunkMoveName(move);
   const dynamicTexts = {};

@@ -21,6 +21,46 @@ static WAV: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
 // One private instance per exhibition, separate from the audio Worker.
 static SHOW: Mutex<Option<inku_onpu::museum::Exhibition>> = Mutex::new(None);
+static FINISHES: Mutex<Vec<[f32; 8]>> = Mutex::new(Vec::new());
+
+fn finish(mark: &inku_score::Instruction) -> [f32; 8] {
+    use inku_score::{SurfaceDirection as D, SurfaceIntensity as I};
+    let [kind, rough, metal, transmit] = inku_onpu::museum::material(mark.weight.as_str());
+    let mut values = [
+        kind,
+        rough,
+        metal,
+        transmit,
+        0.,
+        0.,
+        48.,
+        match mark.surface_intensity {
+            I::Normal => 1.,
+            I::Dense => 1.2,
+            I::Faint => 0.55,
+        },
+    ];
+    if let Some(s) = &mark.surface {
+        values[4] = match s.texture.as_str() {
+            "stipple" | "grain" | "aquatint" | "paper_grain" => 1.,
+            "hatch" => 2.,
+            "crosshatch" => 3.,
+            "sweep" | "brushmarks" => 4.,
+            "wash" | "bleed" => 5.,
+            _ => 0.,
+        };
+        values[5] = match s.direction {
+            D::Vertical => std::f32::consts::FRAC_PI_2,
+            D::DiagonalRising => std::f32::consts::FRAC_PI_4,
+            D::DiagonalFalling => -std::f32::consts::FRAC_PI_4,
+            _ => 0.,
+        };
+        values[6] =
+            (16. + 64. * s.density.clamp(0., 1.) + 32. * (1. - s.scale.clamp(0., 1.))) as f32;
+        values[7] *= (0.6 + s.opacity.clamp(0., 1.) * 0.65) as f32;
+    }
+    values
+}
 
 /// # Safety
 /// Both buffers must be live allocations of the given byte lengths.
@@ -54,6 +94,10 @@ pub unsafe extern "C" fn museum_prepare(
         return 0;
     }
     let Ok(mut show) = SHOW.lock() else { return 0 };
+    let Ok(mut finishes) = FINISHES.lock() else {
+        return 0;
+    };
+    *finishes = score.instructions.iter().map(finish).collect();
     *show = inku_onpu::museum::Exhibition::prepare(&onpu);
     u32::from(show.is_some())
 }
@@ -109,6 +153,38 @@ pub unsafe extern "C" fn museum_brush(time: u32, buffer: *mut f32, count: u32) {
     {
         for value in unsafe { std::slice::from_raw_parts_mut(buffer, count as usize) } {
             *value = show.withdrawal(u64::from(time), *value as u32);
+        }
+    }
+}
+
+/// # Safety
+/// Eight writable floats at output, aligned to four bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_finish(source: u32, output: *mut f32) {
+    let values = FINISHES
+        .lock()
+        .ok()
+        .and_then(|m| m.get(source as usize).copied())
+        .unwrap_or_default();
+    unsafe { std::ptr::copy_nonoverlapping(values.as_ptr(), output, 8) };
+}
+
+/// # Safety
+/// Eight header floats then count four-float records. The first slot in each
+/// record holds its source on input. All slots must be initialized and aligned.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_light(time: u32, output: *mut f32, count: u32) {
+    if count > 1024 {
+        return;
+    }
+    if let Ok(show) = SHOW.lock()
+        && let Some(show) = show.as_ref()
+    {
+        let data = unsafe { std::slice::from_raw_parts_mut(output, 8 + 4 * count as usize) };
+        data[..8].copy_from_slice(&show.illumination(time.into()));
+        for item in data[8..].as_chunks_mut::<4>().0 {
+            let id = item[0] as u32;
+            item.copy_from_slice(&show.resonance(time.into(), id));
         }
     }
 }

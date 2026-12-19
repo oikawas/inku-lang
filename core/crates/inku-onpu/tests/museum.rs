@@ -115,3 +115,87 @@ fn orbit_visits_the_reverse_and_overhead_without_pumping() {
     assert!(rear && high);
     assert!((last / 360. - (last / 360.).round()).abs() < 0.001);
 }
+
+#[test]
+fn tool_names_and_legacy_finishes() {
+    use inku_onpu::museum::material;
+    for (i, name) in [
+        "silverpoint",
+        "pencil",
+        "pen",
+        "chalk",
+        "oil_pastel",
+        "gouache",
+        "watercolor",
+        "oil_paint",
+        "painting_knife",
+        "etching",
+        "computer",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let m = material(name);
+        assert_eq!(m[0], (i + 1) as f32);
+        assert!(m[1..].iter().all(|x| (0.0..=1.).contains(x)));
+    }
+    for (old, current) in [
+        ("rotring", "pen"),
+        ("crayon", "oil_pastel"),
+        ("brush_thin", "watercolor"),
+        ("brush_thick", "oil_paint"),
+        ("burin", "etching"),
+        ("drypoint", "etching"),
+        ("hair", "silverpoint"),
+    ] {
+        assert_eq!(material(old), material(current));
+    }
+    assert_eq!(material("unknown"), [0.; 4]);
+}
+
+#[test]
+fn sustained_register_relay_and_transformation_are_seekable() {
+    const S: u64 = 48000;
+    let mut work = score();
+    let length = 60 * S;
+    work.cycle.length_samples = length;
+    work.layers = vec![work.layers[1].clone(); 2];
+    for (i, l) in work.layers.iter_mut().enumerate() {
+        l.window = [0, length];
+        l.window_fade_samples = 0;
+        l.gain_cdb = 0;
+        l.origin.instruction_index = Some(i as u32);
+        l.events = vec![Event {
+            at: (10 + i as u64) * S,
+            dur: 4 * S,
+            degree: if i == 0 { -7 } else { 7 },
+            velocity_milli: 900,
+            detune_cents_x100: 10,
+        }];
+    }
+    let mut feature = work.layers[1].events[0].clone();
+    feature.at = 30 * S;
+    work.layers[1].events.push(feature);
+    let show = Exhibition::prepare(&work).unwrap();
+    let light = show.illumination(10 * S + S / 2);
+    assert_eq!(&light[1..3], &[0., 1.]);
+    assert!(light[4] > 0.);
+    assert_eq!(light, show.illumination(length + 10 * S + S / 2));
+    assert!(show.illumination(32 * S)[6] > 0.);
+    assert_eq!(show.illumination(36 * S)[6], 0.);
+    assert_eq!(show.illumination(0)[4], 0.);
+    let bass = show.resonance(13 * S, 0);
+    assert!(bass[0] < 0.5 && bass[1] > 0. && show.resonance(13 * S, 1)[0] > 0.5);
+    assert_eq!(bass, show.resonance(length + 13 * S, 0));
+    assert!(show.resonance(14 * S + S / 2, 0)[2] > 0.);
+    assert_eq!(show.resonance(15 * S, 0)[2], 0.);
+    for layer in &mut work.layers {
+        layer.gain_cdb = -2554;
+    }
+    let quiet = Exhibition::prepare(&work).unwrap();
+    assert!(quiet.illumination(10 * S + S / 2)[4] > 0.2);
+    assert!(quiet.illumination(32 * S)[6] > 0.2);
+    work.layers[1].events[0].at = 10 * S;
+    let show = Exhibition::prepare(&work).unwrap();
+    assert_eq!(show.illumination(10 * S + S / 2)[4], 0.);
+}

@@ -58,7 +58,14 @@
 		if(ready && pos!==null) {
 			const length=player.snapshot.cycleLength;
 			const sample=Math.floor(pos*length);
-			scene.draw(sample,background,skyPhase(sample,length,SYNTH_RATE));
+			try {
+				scene.draw(sample,background,skyPhase(sample,length,SYNTH_RATE));
+			} catch {
+				scene.dispose();
+				scene=undefined;
+				ready=false; unavailable=true;
+				return;
+			}
 		}
 		frame=requestAnimationFrame(draw);
 	}

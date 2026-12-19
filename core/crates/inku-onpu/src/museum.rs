@@ -1,6 +1,8 @@
 //! Deterministic relief choreography. Times are heard frames, never wall time.
 use crate::{LayerRole, MAX_EVENTS, MAX_LAYERS, Onpu, SAMPLE_RATE};
 use std::collections::BTreeMap;
+mod light;
+pub use light::material;
 
 const SECOND: u64 = SAMPLE_RATE as u64;
 #[derive(Clone, Copy, Debug)]
@@ -10,6 +12,8 @@ struct Cue {
     strength: f32,
     length: u64,
     brush_span: u64,
+    duration: u64,
+    pitch: f32,
     lead: bool,
 }
 
@@ -21,6 +25,7 @@ pub struct Exhibition {
     holds: Vec<(u64, u64)>,
     views: Vec<(u64, Option<u32>)>,
     voices: BTreeMap<u32, Vec<Cue>>,
+    passages: light::Passages,
     beat: u64,
 }
 
@@ -97,13 +102,18 @@ impl Exhibition {
                 if strength < 0.015 {
                     continue;
                 }
-                let note = notes.entry(e.at).or_insert((e.degree, 0f32, 0u64));
+                let note = notes.entry(e.at).or_insert((e.degree, 0f32, 0u64, 0));
                 if strength > note.1 {
-                    *note = (e.degree, strength, e.dur.min(span - age))
+                    *note = (
+                        e.degree,
+                        strength,
+                        e.dur.min(span - age),
+                        e.detune_cents_x100,
+                    )
                 }
             }
             let mut line: Vec<(u64, i16, u64)> = Vec::new();
-            for (at, (degree, strength, dur)) in notes {
+            for (at, (degree, strength, dur, detune)) in notes {
                 // Retain simultaneous voices and repeated attacks independently
                 // of the sparser camera and lighting score.
                 let cue = Cue {
@@ -112,6 +122,8 @@ impl Exhibition {
                     strength,
                     length: dur.clamp(SECOND / 4, SECOND * 3 / 4),
                     brush_span: dur.clamp(SECOND / 2, SECOND * 2),
+                    duration: dur,
+                    pitch: light::register(&score.tuning.degrees_cents_x100, degree, detune),
                     lead: matches!(layer.role, LayerRole::Melody | LayerRole::Vocal),
                 };
                 voices.entry(source).or_default().push(cue);
@@ -196,6 +208,7 @@ impl Exhibition {
             views.push((at, Some(cue.source)));
         }
         Some(Self {
+            passages: light::Passages::prepare(&selected, length, beat, &holds),
             voices,
             beat,
             views,

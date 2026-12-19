@@ -1,6 +1,8 @@
 import { exhibitionGround, type RGB } from './museumColor';
 import { makeSky, type Sky } from './museumSky';
 import { paintBounds, strokeTip } from './museumBrush';
+import { backplate, composition, illumination, type Link } from './museumLight';
+import { skyAir } from './museumSky';
 
 // The same object coordinates drive paint on every face. No longitude cut,
 // per-face UV islands or discontinuous normals enter the texture lookup.
@@ -53,7 +55,7 @@ void main(){
 	float distanceToEye=max(.65,1.-depth*.27);
 	gl_Position=vec4(vec2(p.x,-p.y)*2./viewport,-.23*depth,distanceToEye);
 }`;
-const fragment = `#version 300 es
+const fragment = (enhanced:boolean) => `#version 300 es
 precision highp float;
 uniform sampler2D paint;
 uniform vec4 pigment;
@@ -64,6 +66,7 @@ in vec2 paintXY;
 in vec3 brush, eyeNormal;
 in float glow;
 out vec4 color;
+${enhanced?illumination:''}
 void main(){
 	vec4 ink=texture(paint,brush.xy);
 	if(!solid){
@@ -100,7 +103,9 @@ void main(){
 	float amount=smoothstep(0.,.12,wash.x);
 	float dry=(1.-wet)*amount;
 	body+=warm*.28*amount*4.*wet*(1.-wet);
-	color=vec4(body,pigment.a*(1.-dry*(.84-.52*rim)));
+	vec4 lit=vec4(body,1.);
+	${enhanced?'vec4 surface=illuminate(body,base,n,rim); if(finishInfo.x!=0.) lit=surface;':''}
+	color=vec4(lit.rgb,pigment.a*lit.a*(1.-dry*(.84-.52*rim)));
 }`;
 
 export type Solid = {
@@ -109,18 +114,23 @@ export type Solid = {
 	color:string; opacity:number; layerZ:number;
 };
 type Sheet = {tile:HTMLCanvasElement; mesh:Solid|null; source:number; x:number; y:number; w:number; h:number};
-type Motion = (sources:number[]) => (frame:number) => Float32Array;
+type Motion = (sources:number[]) => {
+	pose:(frame:number)=>Float32Array;
+	finishes:Float32Array[]; notes:Float32Array[]; light:Float32Array;
+};
 
 export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 	background:string, [w,h]:number[], sheets:Sheet[], prepare:Motion) {
 	const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 	if (!gl) throw Error('WebGL2 unavailable');
-	const program=gl.createProgram()!;
+	let program=gl.createProgram()!;
 	let sky:ReturnType<typeof makeSky>;
+	let plate:ReturnType<typeof backplate>|undefined;
 	const textures:WebGLTexture[]=[];
 	const buffers:WebGLBuffer[]=[];
 	const arrays:WebGLVertexArrayObject[]=[];
 	function dispose(){
+		plate?.dispose();
 		sky?.dispose();
 		gl!.bindVertexArray(null);
 		for(const array of arrays) gl!.deleteVertexArray(array);
@@ -163,15 +173,20 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		return texture;
 	}
 	try {
-		for(const [kind,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
-			const shader=gl.createShader(kind)!;
-			gl.shaderSource(shader,src);
-			gl.compileShader(shader);
-			gl.attachShader(program,shader);
-			gl.deleteShader(shader);
+		for(const enhanced of [true,false]){
+			for(const [kind,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment(enhanced)]] as const){
+				const shader=gl.createShader(kind)!;
+				gl.shaderSource(shader,src);
+				gl.compileShader(shader);
+				gl.attachShader(program,shader);
+				gl.deleteShader(shader);
+			}
+			gl.linkProgram(program);
+			if(gl.getProgramParameter(program,gl.LINK_STATUS)) break;
+			if(!enhanced) throw Error('link');
+			gl.deleteProgram(program);
+			program=gl.createProgram()!;
 		}
-		gl.linkProgram(program);
-		if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('link');
 		gl.useProgram(program);
 		const loc=(key:string)=>gl.getUniformLocation(program,key);
 		const camera=loc('camera'), viewport=loc('viewport'), rect=loc('rect');
@@ -202,13 +217,19 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 		gl.clearColor(...ground,1);
 		sky=makeSky(gl,ground);
 		const flat=upload(original);
+		if(loc('behind')) plate=backplate(gl,flat);
+		gl.uniform1i(loc('behind'),1);
+		const refraction=loc('refractScene'), air=loc('air'), moment=loc('moment');
+		const finishInfo=loc('finishInfo'), grain=loc('grain'), note=loc('note'), borrowed=loc('borrowed');
 		const sources=[...new Set(sheets.map(m=>m.source).filter(id=>id>=0))];
-		const pose=prepare(sources);
+		const {pose,finishes,notes,light}=prepare(sources);
+		const empty=new Float32Array(8);
 		const short=Math.min(w,h);
 		const layers=sheets.map(({tile,source,x,y,w,h,mesh},i)=>{
 			const texture=upload(tile);
 			tile.width=tile.height=0;
-			return {texture,source,x,y,w,h,index:sources.indexOf(source),
+			const index=sources.indexOf(source);
+			return {texture,source,x,y,w,h,index,finish:finishes[index]??empty,
 				stroke:mesh?strokeTip(mesh.positions,mesh.axis,mesh.indices):null,
 				fill:mesh?.filled && !mesh.axis?paintBounds(mesh.positions):null,
 				round:mesh?.primitive==='circle'||mesh?.primitive==='ellipse',
@@ -220,20 +241,26 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				direction:(i+1)*2.39996};
 		});
 		if(gl.getError()!==gl.NO_ERROR) throw Error('texture');
+		const {cast,glass,tilt}=composition(layers);
+		const link:Link={path:new Float32Array(4),color:[0,0,0],power:0,progress:0};
+		let lastFrame=-1, lastSky:Sky|undefined;
 		return {
 			draw(frame:number,background:Sky,time:number,output?:readonly [number,number]) {
-				const data=pose(frame);
-				const [open,yaw,pitch,,solo,power]=data;
 				const density=Math.min(devicePixelRatio,2,2560/Math.max(1,canvas.clientWidth,canvas.clientHeight));
 				const [width,height]=output??[Math.round(canvas.clientWidth*density),Math.round(canvas.clientHeight*density)];
 				if(!width || !height) return;
+				if(!output && frame===lastFrame && background===lastSky && canvas.width===width && canvas.height===height) return;
+				lastFrame=frame; lastSky=background;
+				const data=pose(frame);
+				const [open,yaw,elevation,,solo,power]=data;
+				const pitch=tilt(yaw,elevation);
 				if(canvas.width!==width || canvas.height!==height){canvas.width=width; canvas.height=height;}
 				if(output && (gl.isContextLost() || gl.drawingBufferWidth!==width || gl.drawingBufferHeight!==height))
 					throw Error('video surface unavailable');
 				gl.viewport(0,0,width,height);
 				gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-				sky?.draw(background,time,width,height);
 				gl.useProgram(program);
+				gl.uniform3fv(air,skyAir(background,ground));
 				const span=Math.min(width,height), vw=width/span, vh=height/span;
 				const fit=Math.min(vw/w,vh/h), sw=w*fit, sh=h*fit;
 				gl.uniform2f(viewport,vw,vh);
@@ -257,6 +284,25 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 				// the current eye, including the return behind the work.
 				layers.sort((a,b)=>Number(b.source<0)-Number(a.source<0) ||
 					a.forward-b.forward || a.order-b.order);
+				const from=cast.get(light[1]), to=cast.get(light[2]);
+				link.power=0;
+				if(from && to && from!==to && light[4]>0){
+					const u=light[3], strength=light[4]*open;
+					const dx=to.sx-from.sx,dy=to.sy-from.sy;
+					const pull=.035*strength*Math.sin(Math.PI*u);
+					from.sx+=dx*pull; from.sy+=dy*pull;
+					to.sx-=dx*pull; to.sy-=dy*pull;
+					for(const [i,m] of [from,to].entries()){
+						const d=Math.max(.65,1.-m.forward*.27);
+						link.path[2*i]=(m.sx+Math.cos(m.direction)*.05*m.energy)/d;
+						link.path[2*i+1]=-(m.sy+(-.06+.025*Math.sin(m.direction))*m.energy)/d;
+					}
+					for(let i=0;i<3;i++) link.color[i]=from.color[i]*(1-u)+to.color[i]*u;
+					link.progress=u;
+					if(Math.hypot(dx,dy)>.04 && link.path.every((v,i)=>Math.abs(v)<.5*(i%2?vh:vw))) link.power=strength;
+				}
+				sky?.draw(background,time,width,height,light[0],link);
+				gl.useProgram(program);
 				gl.uniform1f(opacity,1);
 				for(const m of layers){
 					if(m.alpha<=0) continue;
@@ -268,6 +314,14 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					gl.bindVertexArray(m.vao);
 					gl.uniform1i(solid,m.vao?1:0);
 					if(m.vao){
+						const peer=m===from?to:m===to?from:undefined;
+						const share=peer?light[4]*open*(m===from?1-light[3]:light[3]):0;
+						gl.uniform4f(borrowed,...(peer?.color??ground),share);
+						gl.uniform4fv(finishInfo,m.finish,0,4);
+						gl.uniform4fv(grain,m.finish,4,4);
+						gl.uniform4fv(note,notes[m.index]??empty,0,4);
+						gl.uniform2f(moment,light[0]*Math.PI*2,m===cast.get(light[5])?light[6]*open:0);
+						gl.uniform1i(refraction,m===glass && open>0 && plate?.copy(width,height)?1:0);
 						const amount=m.index<0?0:open*data[9+sources.length+m.index];
 						const end=amount>0 && m.stroke?m.stroke(1-.86*amount):null;
 						gl.uniform2i(cut,end?.ring??-1,end?.cap??-1);
@@ -301,6 +355,7 @@ export function relief(canvas: HTMLCanvasElement, original: HTMLImageElement,
 					gl.uniform1f(opacity,1-open);
 					gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 				}
+				if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error('exhibit draw');
 			},
 			dispose
 		};

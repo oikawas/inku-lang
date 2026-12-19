@@ -457,7 +457,8 @@
 # 84: Lower ranges on scene calls and exact nonterminating coordinates and dimensions.
 # 85: Keep geometry beyond the canvas when the declared point is valid.
 # 86: Saijiki v5. Preserve the vocabulary of locked Macro definitions.
-DDL_ENGINE_VERSION = "86"
+# 87: A color or tool phrase before a quoted position (`円を赤で「中心」（…）に`) keeps its color.
+DDL_ENGINE_VERSION = "87"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write

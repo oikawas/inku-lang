@@ -150,7 +150,7 @@ The core vocabulary consists of thirteen Saijiki categories plus relations. The 
 | relations | あいだ | mirrored |
 | colors | いろ | white, black, blue, red, green, gray, yellow, orange, purple |
 
-Saijiki v5 has 82 words (DDL 40, DDL engine 86, Render 110). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
+Saijiki v5 has 82 words (DDL 40, DDL engine 87, Render 110). Write positions as coordinates or quoted placement phrases, dimensions and counts as numbers, and rotations in degrees. Two endpoints set the direction of a line or row. Mirroring is the remaining relation under “How it's placed”. Saved Scores retain their relation sounds. New drawings keep sounds from mirroring and relations inside Macro definitions.
 
 Only a crescent arc accepts a width alone (for example, “crescent arc width 0.36”). Its height equals the width divided by the reference aspect ratio.
 

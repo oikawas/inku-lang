@@ -403,6 +403,64 @@ pub(crate) fn is_reserved_english_non_asset_surface(surface: &str) -> bool {
         || english_cardinal_at(surface, 0).is_some_and(|(end_byte, _)| end_byte == surface.len())
 }
 
+/// Whether a color or touch word of the reading edition spans exactly
+/// `start..end`.
+fn instrument_word_between(source: &str, start: usize, end: usize) -> bool {
+    candidates_at(
+        crate::saijiki::reader(),
+        source,
+        start,
+        ResolvedInstructionLanguage::Ja,
+        false,
+    )
+    .iter()
+    .any(|candidate| {
+        candidate.end_byte == end
+            && (candidate.identity.starts_with("word:iro:")
+                || candidate.identity.starts_with("word:tezawari:"))
+    })
+}
+
+/// Whether Japanese color or touch words, joined as `赤いチョークの`, run from
+/// `start` up to the particle `で` (`赤で`, `チョークの赤で`). Such a phrase is read
+/// as words of its own, so a place annotation never starts inside it.
+pub(crate) fn japanese_instrument_phrase_then_de(source: &str, start: usize) -> bool {
+    fn from(source: &str, start: usize, depth: u8) -> bool {
+        if depth == 0 || start >= source.len() {
+            return false;
+        }
+        for end in source[start..]
+            .char_indices()
+            .map(|(offset, character)| start + offset + character.len_utf8())
+            .take(16)
+        {
+            if !instrument_word_between(source, start, end) {
+                continue;
+            }
+            let rest = &source[end..];
+            if rest.starts_with('で') {
+                return true;
+            }
+            let next = end + rest.strip_prefix('の').map_or(0, |_| 'の'.len_utf8());
+            if from(source, next, depth - 1) {
+                return true;
+            }
+        }
+        false
+    }
+    from(source, start, 3)
+}
+
+/// Whether a Japanese color or touch word ends exactly at `end`, where the
+/// particle `で` starts.
+pub(crate) fn japanese_instrument_word_ends_at(source: &str, end: usize) -> bool {
+    source[..end]
+        .char_indices()
+        .rev()
+        .take(16)
+        .any(|(start, _)| instrument_word_between(source, start, end))
+}
+
 /// Recognize source lexemes without rewriting source or completing their meaning.
 pub fn parse_neutral_lexemes(document: &NormalizedDdlDocument) -> NeutralParseResult {
     parse_neutral_lexemes_in(crate::saijiki::reader(), document)

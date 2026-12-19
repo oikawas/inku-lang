@@ -1113,6 +1113,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.634 (2026-12-19 / Build 1726)
+
+- Reduced processing time and memory use for instructions containing a long Japanese sentence. Interpretation and drawing results remain unchanged.
+
 ## v2.15.633 (2026-12-19 / Build 1725)
 
 - A Score the edition gate would refuse (for example version 0.1.0 with anchors) that also produced a relation diagnostic stopped the drawing core with a panic. It is now refused as `invalid_score`. A panic caught at the binding boundary now answers `internal_invariant` everywhere (run progress, provider attempt, palette, saijiki migration, saved work), so a host can tell a core fault from an unreadable input. A model catalog request whose settings hold a model row that is not an object is refused as `invalid_settings`, and the side entries (recompose, retouch, completion ranges, placement) refuse a source longer than the run's `max_source_bytes`. Pictures do not change.

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS: the display's GPU helper now starts its GPU context and recorder afresh after a failed draw, so one failed window no longer fails every later window until the app restarts; a Mac with no usable Metal device still reports it once and keeps that answer. A compile that stops with no issue to name now says which check stopped it in its reason (`execution_projection_integrity: <check>`). The work pack contract lists the Saijiki v5 migration marker (`migration_placement`) as a pack-only history field (contract version 2, the pack bytes do not change), and the font caches of the Android and Python bindings keep only the newest database of a font-file set. The work plan drops the code and the two unused capability matrices (v3, v4) for words Saijiki v5 no longer has. No picture, render engine, DDL, or DDL engine version changes, and no Score changes.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

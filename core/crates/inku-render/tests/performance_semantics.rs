@@ -228,7 +228,13 @@ fn checked_touching_allows_clipping_and_never_drops_partial_metadata() {
         performance_seed: Some(23),
         canvas: None,
     };
-    let own_bounds = inku_render::planning::instruction_bounds(&input.instructions[1]).unwrap();
+    let own_bounds = inku_render::planning::performed_instruction_bounds_on_canvas(
+        &input.instructions[1],
+        None,
+        0,
+        None,
+    )
+    .unwrap();
     assert!(own_bounds.min.y >= 0.0);
     assert!(
         resolve_checked_performance(request(&input), ScoreErrorPolicy::Stop)

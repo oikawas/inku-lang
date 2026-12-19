@@ -73,6 +73,7 @@ pub fn arc_from_endpoints_and_sagitta(
     })
 }
 
+#[doc(hidden)] // observed by tests/arc_semantics.rs only
 pub fn signed_arc_sagitta(arc: MinorArc) -> Result<f64, ArcError> {
     let delta = minor_arc_delta(arc.angle_start, arc.angle_end);
     let start = arc_point(arc.center, arc.radius, arc.angle_start);

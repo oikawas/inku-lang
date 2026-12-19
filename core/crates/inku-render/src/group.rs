@@ -238,16 +238,6 @@ pub(crate) fn finish_members_in_place(
 
 /// Apply group color, fade, size, and rotation in their canonical order.
 #[must_use]
-pub fn finish_group(
-    items: Vec<Instruction>,
-    arrangement: &Arrangement,
-    layout_center: Option<Point>,
-    member_seed: Option<Seed>,
-) -> FinishedGroup {
-    finish_group_on_canvas(items, arrangement, layout_center, member_seed, None)
-}
-
-#[must_use]
 pub fn finish_group_on_canvas(
     mut items: Vec<Instruction>,
     arrangement: &Arrangement,

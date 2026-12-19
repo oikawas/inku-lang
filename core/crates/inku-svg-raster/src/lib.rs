@@ -141,6 +141,9 @@ impl PreparedScene {
         rasterize_tree(&self.tree, options)
     }
 
+    /// Render a tile from the original tree rather than wrapping or clipping its SVG.
+    /// Each output tile obeys the display raster budget; the full export canvas is
+    /// limited to 144 million pixels and 120,000 pixels on either side.
     pub fn region(&self, region: RasterRegionOptions) -> Result<RasterOutput, RasterError> {
         rasterize_tree_region(&self.tree, region)
     }
@@ -433,18 +436,6 @@ fn rasterize_tree(tree: &usvg::Tree, options: RasterOptions) -> Result<RasterOut
         pixel_format: PIXEL_FORMAT_RGBA8_PREMULTIPLIED,
         pixels,
     })
-}
-
-/// Render a tile from the original tree rather than wrapping or clipping its SVG.
-/// Each output tile obeys the display raster budget; the full export canvas is
-/// limited to 144 million pixels and 120,000 pixels on either side.
-pub fn rasterize_region(
-    svg: &str,
-    region: RasterRegionOptions,
-) -> Result<RasterOutput, RasterError> {
-    validate_svg(svg)?;
-    validate_region(region)?;
-    rasterize_tree_region(&parse_tree(svg)?, region)
 }
 
 fn validate_region(region: RasterRegionOptions) -> Result<(), RasterError> {

@@ -1,9 +1,7 @@
 //! Bounded native release comparison for repeated sizes and export tiles.
 //! Usage: prepared-scene-profile <public-filter-fixture.svg> [iterations=3] [--pencil-tiles-only]
 
-use inku_svg_raster::{
-    RasterOptions, RasterRegionOptions, prepare_scene, rasterize, rasterize_region,
-};
+use inku_svg_raster::{RasterOptions, RasterRegionOptions, prepare_scene, rasterize};
 use sha2::{Digest, Sha256};
 use std::{env, fs, time::Instant};
 
@@ -73,7 +71,10 @@ fn profile(svg: &str, label: &str, iterations: usize, tile_height: u32, tile_sid
                     height: tile_side.min(tile_height - y),
                 };
                 let started = Instant::now();
-                let once = rasterize_region(svg, region).expect("one-shot tile");
+                let once = prepare_scene(svg)
+                    .expect("one-shot scene")
+                    .region(region)
+                    .expect("one-shot tile");
                 once_ms += started.elapsed().as_secs_f64() * 1000.0;
                 let started = Instant::now();
                 let prepared = scene.region(region).expect("reused tile");

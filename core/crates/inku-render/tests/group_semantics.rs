@@ -1,4 +1,4 @@
-use inku_render::group::{fade_levels, finish_group};
+use inku_render::group::{fade_levels, finish_group_on_canvas};
 use inku_render::planning::instruction_anchor;
 use inku_render::types::{Arrangement, Fade, Instruction, Point, Score};
 
@@ -16,7 +16,7 @@ fn member_size_and_rotation_keep_each_anchor_fixed() {
         serde_json::from_str(r#"{"count":3,"layout":"scatter","fade":"directional"}"#).unwrap();
     let items = vec![item.clone(), item.clone(), item];
     let anchors: Vec<Point> = items.iter().map(instruction_anchor).collect();
-    let finished = finish_group(items, &arrangement, None, Some(431));
+    let finished = finish_group_on_canvas(items, &arrangement, None, Some(431), None);
     assert_eq!(finished.members.len(), 3);
     assert_eq!(
         finished

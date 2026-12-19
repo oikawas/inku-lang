@@ -238,7 +238,7 @@ pub fn whole(
     })
 }
 
-/// A window on a full canvas, as `inku_svg_raster::rasterize_region` takes it.
+/// A window on a full canvas, as `inku_svg_raster::PreparedScene::region` takes it.
 pub fn region(intrinsic: (f64, f64), region: RasterRegionOptions) -> Result<Window, DisplayError> {
     if region.full_width == 0
         || region.full_height == 0

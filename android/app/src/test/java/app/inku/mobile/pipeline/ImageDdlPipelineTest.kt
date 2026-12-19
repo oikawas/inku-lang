@@ -91,7 +91,7 @@ class ImageDdlPipelineTest {
 
     @Test
     fun editedReadingIsSuppliedWithoutCallingTheReader() = runBlocking {
-        val fixture = Fixture(mapOf("write_description_ddl" to """{"ddl":"中心に赤の円を1個置く。","figures":[]}"""))
+        val fixture = Fixture(mapOf("write_description_ddl" to """{"ddl":"「中心」（横0.5、縦0.5）に、赤の円を1個置く。","figures":[]}"""))
         val result = fixture.pipeline.paint(PaintRequest(
             description = "赤い円", stage1Model = "anthropic:claude-opus-5-5", stage2Model = "anthropic:claude-opus-5-5",
             colorCatalogId = "default", canvasAspect = "square", autoRepair = true, renderSeed = 7,
@@ -123,8 +123,8 @@ class ImageDdlPipelineTest {
     fun readAndDrawReadsWritesReviewsAndKeepsItsRecord() = runBlocking {
         val fixture = Fixture(mapOf(
             "read_description" to """{"viewpoint":{"speaker":"我","speaker_quote":"我","eye":"女を見ている","addressee_quote":"妹","speaker_seen_quote":""},"core":["紫の女"],"items":[{"kind":"scene","quote":"紫の妹","image":"紫の女"}],"reading":"紫の姿を見ている。"}""",
-            "write_description_ddl" to """{"ddl":"背景を黄で埋める。\n中心に赤の円を1個置く。","figures":[{"who":"addressee","what":"妹"}]}""",
-            "review_description_ddl" to """{"ddl":"背景を黄で埋める。\n中心に赤の円を1個置く。","figures":[{"who":"addressee","what":"妹"}]}""",
+            "write_description_ddl" to """{"ddl":"背景を黄で埋める。\n「中心」（横0.5、縦0.5）に、赤の円を1個置く。","figures":[{"who":"addressee","what":"妹"}]}""",
+            "review_description_ddl" to """{"ddl":"背景を黄で埋める。\n「中心」（横0.5、縦0.5）に、赤の円を1個置く。","figures":[{"who":"addressee","what":"妹"}]}""",
         ))
         val result = try { fixture.pipeline.paint(PaintRequest(
             description = "紫の妹を我は見る [大海人皇子]", stage1Model = "anthropic:claude-opus-5-5",

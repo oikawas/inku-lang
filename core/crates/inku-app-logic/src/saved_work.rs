@@ -22,6 +22,14 @@
 //! | `card_headnote_lines` | the share card's headnote lines: `text`, `max_em` and `max_lines` (default 6) in, `{lines,truncated}` out; a character is a grapheme cluster (width of its first scalar), a cut text ends its last line with an ellipsis in place of that line's last cluster |
 //! | `card_svg` | compose `work_svg`, `headnote`, `seal`, and optional `title`, `date`, `model` into `{svg,width,height}` |
 //! | `history_id_search` | whether a search term is matched against work IDs |
+//! | `library_search_plan` | how a library search query is matched: the case rule, the fields and the rule version (`query` in) |
+//! | `library_search_text` | the text of one work (`history`, `annotation`) a library search matches a query against |
+//! | `lineage_window` | the part of a lineage tree a window shows around a node, with its depth and child counts |
+//! | `step_svg_limited_v2` | one pipeline step with a byte limit on the SVG it may return (`snapshot`, `input`, `max_svg_bytes`): `{envelope, svg}` |
+//! | `edit_decision` | whether an edit of a work is kept as a variation or replaces it (the shared decision rule) |
+//! | `watermark_defaults`, `watermark_svg`, `watermark_png`, `watermark_png_chunks`, `watermark_read` | the watermark's defaults, the mark added to an SVG or a PNG (or only its PNG chunks), and the mark read back |
+//! | `pipeline_view` | what a run's screen shows and what it may do next, from a pipeline snapshot and the host's facts |
+//! | `work_plugin_context`, `ddl_export`, `ddl_import` | the plugin definitions a work carries, and the DDL plus plugin package a host exports or imports |
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
 //! | `normalize_svg_limit` | the generated SVG limit in MiB, rounded or refused |

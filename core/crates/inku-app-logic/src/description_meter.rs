@@ -266,35 +266,27 @@ mod tests {
             ))
             .unwrap()
         };
-        assert_eq!(
-            count("１．古池や[季語は蛙]\n蛙飛び込む\n水の音", "ja"),
-            serde_json::json!({"mora":17,"phrases":[5,7,5],"unread":[]})
-        );
-        assert_eq!(count("今日は東京で雨", "ja")["mora"], 10);
-        assert_eq!(
-            count("濡", "ja"),
-            serde_json::json!({"mora":2,"phrases":[2],"unread":["濡"]})
-        );
-        assert_eq!(
-            count(
-                "1. An old silent pond[not read]\nA frog jumps into the pond\nSplash! Silence again.",
-                "en"
-            ),
-            serde_json::json!({"syllables":17,"lines":[5,7,5],"unknown":[]})
-        );
-        assert_eq!(
-            count("zzqvblat", "en"),
-            serde_json::json!({"syllables":1,"lines":[1],"unknown":["zzqvblat"]})
-        );
+        // The cases the Server's Python (`mora.py`, `syllables.py`) answers too:
+        // `server/tests/test_description_meter_cases.py` reads the same table.
+        let table: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../server/tests/data/description-meter-cases.json"
+        ))
+        .expect("shared description meter cases");
+        let cases = table["cases"].as_array().expect("cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            assert_eq!(
+                count(
+                    case["text"].as_str().unwrap(),
+                    case["language"].as_str().unwrap()
+                ),
+                case["expected"],
+                "{} {}",
+                case["language"],
+                case["name"]
+            );
+        }
         assert_eq!(count("\u{feff}古池や\u{feff}", "ja"), count("古池や", "ja"));
-        assert_eq!(
-            count("hello\n\u{feff}\nhello", "en"),
-            serde_json::json!({"syllables":4,"lines":[2,2],"unknown":[]})
-        );
-        assert_eq!(
-            count("\u{1c}\u{1d}\nhello\n\u{1e}\u{1f}", "en"),
-            serde_json::json!({"syllables":2,"lines":[0,2,0],"unknown":[]})
-        );
         assert_eq!(kana_mora(&katakana("きゃっとラーメン")), 7);
         let missing = count_description_meter(
             "古池や".to_owned(),

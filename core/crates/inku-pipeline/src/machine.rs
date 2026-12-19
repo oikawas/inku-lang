@@ -309,10 +309,9 @@ pub struct DescriptionDdlConfig {
     pub kotei: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlacementMode {
-    #[default]
     Numbers,
     Words,
 }
@@ -4617,15 +4616,7 @@ pub fn advance(
 }
 
 /// A Server's allowance travels with this call, never with the sealed snapshot.
-pub fn advance_with_svg_limit(
-    snapshot: Option<PipelineSnapshot>,
-    input: Envelope<PipelineInput>,
-    max_svg_bytes: usize,
-) -> Result<StepOutput, ProtocolError> {
-    advance_impl(snapshot, input, Some(max_svg_bytes), None)
-}
-
-/// Version 2 treats only an SVG output allowance as a transient refusal.
+/// Only an SVG output allowance is a transient refusal.
 pub fn advance_with_svg_limit_v2(
     snapshot: Option<PipelineSnapshot>,
     input: Envelope<PipelineInput>,

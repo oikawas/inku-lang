@@ -344,7 +344,8 @@ pub fn match_completion_ranges(
 
 /// The record kept with instructions just committed: a recorded range no range
 /// matches is gone, and a matched one keeps its words and numbers with the
-/// sentence it is in now, in record order.
+/// sentence it is in now, in record order. Public as a test observation point
+/// (`tests/completion_record.rs`); no product code calls it.
 pub fn settle_completion_record(
     compilation: &TypedDdlCompilation,
     record: &CompletionRangeRecord,

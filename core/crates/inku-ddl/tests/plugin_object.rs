@@ -1,4 +1,6 @@
 //! Test-only object words: their body coordinates belong to one local box.
+
+mod common;
 use inku_ddl::work_plan::{composition_layer, plan_layer};
 use inku_ddl::{
     MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument,
@@ -951,7 +953,7 @@ fn overridden_box_aspect_is_used_to_lower_internal_geometry() {
             json!([arc("hull", "0.5", "0")]),
         );
         let lock = lock(&object);
-        inku_ddl::compile_ddl_to_score(
+        common::compile_ddl_to_score(
             NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, vec![lock])
                 .unwrap(),
             &[object],

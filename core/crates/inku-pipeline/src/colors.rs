@@ -6057,6 +6057,7 @@ fn painted(
 /// The Score an answer value paints, before it is printed, and the tool's
 /// notes (the recorded answers' replay compares it with the prototype's
 /// Score).
+#[doc(hidden)] // observed by tests/color_replay.rs only
 pub fn paint_colors(
     answer: &Value,
     context: &ColorsContext,

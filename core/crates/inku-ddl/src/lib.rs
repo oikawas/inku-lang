@@ -44,9 +44,9 @@ pub mod parser;
 mod plan_reference_extent;
 pub mod plan_resources;
 pub use plan_resources::{
-    AdmittedCompositionPlan, CompositionPlanSelection, PlanResourceError, PlanResourceFailure,
-    PlanResourceOmission, PlanResourceOwner, PlanResourcePartialExecution, SelectedCompositionPlan,
-    preflight_composition_plan, select_composition_plan_resources,
+    CompositionPlanSelection, PlanResourceError, PlanResourceFailure, PlanResourceOmission,
+    PlanResourceOwner, PlanResourcePartialExecution, SelectedCompositionPlan,
+    select_composition_plan_resources,
 };
 pub mod relation_reference;
 pub mod saijiki;
@@ -110,9 +110,8 @@ pub use clause::{
 };
 
 pub use compiler_execution::{
-    COMPILER_EXECUTION_SCHEMA_ID, CompilerExecutionResult, CompilerResourceExecutionFailure,
-    CompilerResourceExecutionResult, RESOURCE_COMPILER_EXECUTION_SCHEMA_ID, compile_ddl_to_score,
-    compile_ddl_to_score_with_resources,
+    CompilerResourceExecutionFailure, CompilerResourceExecutionResult,
+    RESOURCE_COMPILER_EXECUTION_SCHEMA_ID, compile_ddl_to_score_with_resources,
 };
 pub use compiler_lock::{
     CANONICAL_SEMANTIC_DDL_SCHEMA_ID, COMPILER_LOCK_DIGEST_DOMAIN, CompilerBlockingDiagnostic,

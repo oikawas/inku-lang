@@ -346,7 +346,6 @@ def test_async_refusal_is_422_after_cache_eviction_and_restore(tmp_path):
 @pytest.mark.parametrize("measured", ["final", "intermediate"])
 def test_compact_replay_checks_before_hash_or_result_projection(monkeypatch, measured):
     binding = SimpleNamespace(
-        render_saved=lambda _: b"unused old binding",
         canvas_registry={"registry": {"formats": [{"id": "square", "width_units": 1, "height_units": 1}]}},
     )
     seen = []

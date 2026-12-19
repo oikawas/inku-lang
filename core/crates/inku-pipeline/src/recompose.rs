@@ -567,6 +567,7 @@ fn read_layers(
 /// the composition writes is its layer), with the place the instructions keep (a
 /// stated place, or a corner as a named corner); moving ranges have no place.
 /// `Err` names why the work cannot be recomposed.
+#[doc(hidden)] // observed by tests only
 pub fn composition_layers(
     source: &str,
     language: ResolvedInstructionLanguage,
@@ -1038,19 +1039,12 @@ mod tests {
     #[test]
     fn a_source_over_the_configured_limit_is_not_read_by_the_side_entries() {
         let source = "黒い背景に、白い四角を中心に置く。赤い円を1個置く。";
-        let record = json!({"schema": "inku.completion-ranges.v1", "ranges": []});
         type Entry = fn(&[u8]) -> Vec<u8>;
-        let entries: [(&str, Entry, Value); 4] = [
+        let entries: [(&str, Entry, Value); 2] = [
             (
                 "recompose",
                 super::recompose_json,
                 json!({"mode": "principled", "seed": "1", "work_id": "w"}),
-            ),
-            ("retouch", crate::retouch::retouch_json, json!({})),
-            (
-                "completion_ranges",
-                crate::completion_ranges::completion_range_states_json,
-                json!({"completion_ranges": record}),
             ),
             (
                 "placement",

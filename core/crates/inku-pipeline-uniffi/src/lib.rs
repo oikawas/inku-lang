@@ -10,12 +10,12 @@ pub use display::{
     display_tiles, prepare_display_scene,
 };
 pub use inku_app_logic::{
-    SAVED_WORK_CONTEXT_SCHEMA, ddl_title_lines, description_group_key, description_hash,
-    description_label_spans, description_rewords, description_source_labels,
-    description_without_labels, image_review_svg_bytes, line_animation_bytes, pipeline_description,
-    provider_attempt_bytes, render_saved_with_svg_limit, run_progress_bytes, saved_work_bytes,
-    step_bytes, without_ddl_title_lines, work_title, workpack_encode_line_bytes,
-    workpack_encode_line_json, workpack_read_line_bytes,
+    SAVED_WORK_CONTEXT_SCHEMA, ddl_title_lines, description_hash, description_label_spans,
+    description_rewords, description_source_labels, description_without_labels,
+    image_review_svg_bytes, line_animation_bytes, pipeline_description, provider_attempt_bytes,
+    render_saved_with_svg_limit, run_progress_bytes, saved_work_bytes, step_bytes,
+    without_ddl_title_lines, work_title, workpack_encode_line_bytes, workpack_encode_line_json,
+    workpack_read_line_bytes,
 };
 pub use onpu::OnpuSynth;
 pub use raster::{
@@ -78,14 +78,6 @@ pub fn run_progress(snapshot_bytes: Vec<u8>) -> Vec<u8> {
 #[uniffi::export]
 pub fn recompose(input_bytes: Vec<u8>) -> Vec<u8> {
     inku_app_logic::recompose(input_bytes)
-}
-#[uniffi::export]
-pub fn retouch(input_bytes: Vec<u8>) -> Vec<u8> {
-    inku_app_logic::retouch(input_bytes)
-}
-#[uniffi::export]
-pub fn completion_range_states(input_bytes: Vec<u8>) -> Vec<u8> {
-    inku_app_logic::completion_range_states(input_bytes)
 }
 #[uniffi::export]
 pub fn placement_states(input_bytes: Vec<u8>) -> Vec<u8> {
@@ -208,11 +200,6 @@ pub fn description_label_spans_export(text: String) -> Result<String, CoreCallFa
     inku_app_logic::description_label_spans_export(text)
         .map_err(|_| CoreCallFailure::InternalInvariant)
 }
-#[uniffi::export(name = "description_group_key")]
-pub fn description_group_key_export(text: String) -> Result<String, CoreCallFailure> {
-    inku_app_logic::description_group_key_export(text)
-        .map_err(|_| CoreCallFailure::InternalInvariant)
-}
 #[uniffi::export(name = "ddl_title_lines")]
 pub fn ddl_title_lines_export(source: String) -> Result<String, CoreCallFailure> {
     inku_app_logic::ddl_title_lines_export(source).map_err(|_| CoreCallFailure::InternalInvariant)
@@ -254,10 +241,6 @@ pub fn canvas_registry() -> String {
 #[uniffi::export]
 pub fn resolve_palette(input_bytes: Vec<u8>) -> Vec<u8> {
     inku_app_logic::resolve_palette(input_bytes)
-}
-#[uniffi::export]
-pub fn render_saved(input_bytes: Vec<u8>) -> Vec<u8> {
-    inku_app_logic::render_saved(input_bytes)
 }
 #[uniffi::export]
 pub fn render_saved_svg_limited(input_bytes: Vec<u8>, max_svg_bytes: u64) -> NativeSvgOutput {

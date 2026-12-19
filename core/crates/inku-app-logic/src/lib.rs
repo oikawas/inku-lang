@@ -17,7 +17,7 @@ mod description_labels;
 mod description_meter;
 mod edit_decision;
 mod image_provenance;
-pub mod input_whitespace;
+mod input_whitespace;
 mod lineage_window;
 mod macro_catalog;
 mod pipeline_manifest;
@@ -36,7 +36,7 @@ mod settings_rules;
 mod share_card;
 pub mod shipping_defaults;
 mod standalone;
-pub mod watermark;
+mod watermark;
 mod zip_reader;
 
 pub use saved_work::{SAVED_WORK_CONTEXT_SCHEMA, saved_work, saved_work_bytes};
@@ -171,35 +171,6 @@ pub fn onpu_from_work(input_bytes: Vec<u8>) -> Vec<u8> {
     .unwrap_or_else(|_| br#"{"error":"internal_invariant","message":"panic"}"#.to_vec())
 }
 
-/// Another touch written into a work's visible instructions (the author,
-/// 2026-10-14): the request names the pipeline configuration, the source and the
-/// tool asked for each sentence by its instruction index. The answer carries the
-/// schema `inku.touch-change.v1`, the sentences whose tool can change, the tools,
-/// and the rewritten source or the reason the work stays as it is; an unreadable
-/// request is `{"error": "invalid_request"}` and a panic
-/// `{"error": "internal_invariant"}`. The binding version is unchanged: this only
-/// adds a call.
-pub fn retouch(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::retouch::retouch_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
-}
-
-/// The states of a work's completion ranges for the instruction editors (A3):
-/// the request names the pipeline configuration, the editor's source and the
-/// work's record (`completion_ranges`, schema `inku.completion-ranges.v1`). The
-/// answer carries the schema `inku.completion-range-states.v1` and, for each
-/// range the record knows, its place in UTF-8 and UTF-16 offsets and its state
-/// (`completed`, `numbers_changed` or `words_changed`); an unreadable request is
-/// `{"error": "invalid_request"}` and a panic `{"error": "internal_invariant"}`.
-/// The binding version is unchanged: this only adds a call.
-pub fn completion_range_states(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::completion_ranges::completion_range_states_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
-}
 pub fn placement_states(input_bytes: Vec<u8>) -> Vec<u8> {
     catch_unwind(AssertUnwindSafe(|| {
         inku_pipeline::placement::placement_states_json(&input_bytes)
@@ -505,10 +476,6 @@ pub fn description_group_key(text: String) -> String {
     description_labels::description_group_key(&text)
 }
 
-pub fn description_group_key_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| description_group_key(text))
-}
-
 /// Title lines in Unicode scalar offsets, as JSON.
 pub fn ddl_title_lines(source: String) -> String {
     let mut byte_cursor = 0;
@@ -784,6 +751,10 @@ fn saved_render_error_code(error: &inku_pipeline::core_boundary::BoundaryError) 
 /// A refusal is `{"error": code, "message": reason}`: the code is stable, and
 /// the message is the core's own reason, for logs. A panic becomes
 /// `internal_invariant`. The binding version is unchanged: this only adds codes.
+///
+/// No host binding exports this unlimited form any more (UniFFI, JNI and Python
+/// removed theirs on 2026-12-19; hosts call [`render_saved_svg_limited`]). It stays
+/// as the baseline the SVG-limited forms are tested against.
 pub fn render_saved(input_bytes: Vec<u8>) -> Vec<u8> {
     fn refusal(code: &str, message: &str) -> Vec<u8> {
         serde_json::to_vec(&serde_json::json!({ "error": code, "message": message }))

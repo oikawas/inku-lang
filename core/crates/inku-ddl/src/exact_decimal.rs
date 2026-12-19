@@ -156,11 +156,6 @@ impl ExactDecimal {
         self.coefficient > 0
     }
 
-    pub fn is_unit_interval(self) -> Result<bool, ExactDecimalError> {
-        let denominator = self.denominator()?;
-        Ok(0 <= self.coefficient && self.coefficient <= denominator)
-    }
-
     /// Convert at the one final Score boundary.
     pub fn to_f64(self) -> Result<f64, ExactDecimalError> {
         let denominator = self.denominator()?;

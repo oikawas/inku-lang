@@ -6,6 +6,8 @@
 //! lowers as it does without it. Two words on one mark conflict, and both are
 //! left out. A score with no process word is written as before.
 
+mod common;
+
 use inku_ddl::{
     MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreErrorPolicy,
     ScoreFieldGap, ScoreLoweringContext, ScoreLoweringOutcome, compile_ddl_to_score_with_resources,
@@ -546,9 +548,7 @@ fn a_score_with_a_process_word_validates_as_0_25() {
 /// the one the sentence writes without it.
 #[test]
 fn an_object_type_takes_no_process_word() {
-    use inku_ddl::{
-        MacroDefinition, MacroLock, compile_ddl_to_score, migrate_macro_definition_from_saijiki_v1,
-    };
+    use inku_ddl::{MacroDefinition, MacroLock, migrate_macro_definition_from_saijiki_v1};
     use serde_json::{Value, json};
 
     let package: Value =
@@ -575,7 +575,7 @@ fn an_object_type_takes_no_process_word() {
     )
     .unwrap();
     let run = |source: &str| {
-        compile_ddl_to_score(
+        common::compile_ddl_to_score(
             NormalizedDdlDocument::new(source, JA, vec![lock.clone()]).unwrap(),
             std::slice::from_ref(&object),
             Some(37),

@@ -234,14 +234,7 @@ pub(super) fn segment(
     let start = p.body.start_byte;
     let ja = lang == ResolvedInstructionLanguage::Ja;
     let (mut cursor, from) = if ja {
-        japanese_point(
-            source,
-            if source[start..].starts_with("画面の") {
-                start + "画面の".len()
-            } else {
-                start
-            },
-        )?
+        japanese_point(source, start)?
     } else {
         english_point(
             source,

@@ -4,8 +4,6 @@ use inku_score::math::DetFloat;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-pub const FLAGS: [&str; 4] = ["law_fitted", "off_law", "reference_moved", "clamped"];
-
 pub(crate) mod ranges;
 
 #[derive(Deserialize)]

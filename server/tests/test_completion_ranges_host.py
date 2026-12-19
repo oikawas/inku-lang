@@ -153,51 +153,6 @@ def test_only_saved_and_settings_changed_starts_receive_the_record(saved_work, m
     service.close()
 
 
-def test_authenticated_states_use_saved_or_run_inputs_and_pass_core_response_through(saved_work, monkeypatch):
-    store, snapshot = saved_work
-    requests = []
-    answer = {"schema": "inku.completion-range-states.v1", "ranges": [
-        {"utf16_start": 7, "utf16_end": 27, "state": "words_changed", "future_field": "kept"}]}
-
-    def states(encoded):
-        requests.append(json.loads(encoded))
-        return json.dumps(answer).encode()
-
-    binding = SimpleNamespace(completion_range_states=states)
-    service = make_service(store, binding)
-    monkeypatch.setattr(service, "execution", lambda *_: pytest.fail("state lookup must not resume"))
-    store.create_execution("owner", "run", "variation-1", "0", json.dumps({"snapshot": snapshot, "context": {}, "rendered": None}).encode())
-    service._runs[("owner", "active")] = SimpleNamespace(snapshot=lambda: snapshot, view=lambda: {"busy": False}, image_data={})
-    app = FastAPI()
-    app.include_router(pipeline_router(service, actor))
-    edited = "  🌙\r\n月のそば（横2/3〜1、縦2/3〜1）に、円。  "
-    empty = {"schema": "inku.completion-range-states.v1", "ranges": []}
-    with TestClient(app) as client:
-        for work in ({"history_id": "work"}, {"execution_id": "run"}, {"execution_id": "active"}):
-            body = {**work, "source": edited}
-            assert client.post("/api/pipeline/completion-range-states", json=body).status_code == 422
-            response = client.post("/api/pipeline/completion-range-states", headers={"x-owner": "owner"}, json=body)
-            assert response.status_code == 200
-            assert response.json() == answer
-            expected_config = deepcopy(CONFIG)
-            if "history_id" in work:
-                expected_config["catalogs"] = []
-            assert requests[-1] == {"config": expected_config, "source": edited, "completion_ranges": RECORD}
-            assert client.post("/api/pipeline/completion-range-states", headers={"x-owner": "other"}, json=body).status_code == 404
-        del binding.completion_range_states
-        assert client.post("/api/pipeline/completion-range-states", headers={"x-owner": "owner"},
-                           json={"history_id": "work", "source": edited}).json() == empty
-        binding.completion_range_states = states
-        snapshot.pop("completion_ranges")
-        before = len(requests)
-        assert client.post("/api/pipeline/completion-range-states", headers={"x-owner": "owner"},
-                           json={"execution_id": "active", "source": edited}).json() == empty
-        assert len(requests) == before
-        assert client.post("/api/pipeline/completion-range-states", headers={"x-owner": "owner"},
-                           json={"history_id": "work", "execution_id": "active", "source": edited}).status_code == 422
-    service.close()
-
-
 def test_plugin_calls_read_work_or_current_catalog_without_starting_a_run(saved_work, monkeypatch):
     from inku_server import macro_catalog
 

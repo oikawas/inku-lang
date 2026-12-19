@@ -251,25 +251,6 @@ class LinkedHistoryForkBody(BaseModel):
     )
 
 
-class CompletionRangeStatesBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    source: str = Field(description="DDL source whose completion range states are read.")
-    history_id: str | None = Field(
-        default=None,
-        description="ID of a saved work whose completion ranges are read. Give exactly one of history_id and execution_id.",
-    )
-    execution_id: str | None = Field(
-        default=None,
-        description="ID of an execution whose completion ranges are read. Give exactly one of history_id and execution_id.",
-    )
-
-    @model_validator(mode="after")
-    def one_work(self):
-        if bool(self.history_id) == bool(self.execution_id):
-            raise ValueError("choose one saved work or execution")
-        return self
-
-
 class RepositionBody(BaseModel):
     interactive: bool = Field(default=False, description="Return the execution for progress, perform and cancel commands.")
     source: str | None = Field(default=None, max_length=100_000, description="Edited instructions to place on the child.")
@@ -1020,33 +1001,6 @@ class PipelineService:
                 self._schedule(key, run)
         return run
 
-    def completion_range_states(self, owner: str, body: CompletionRangeStatesBody) -> dict:
-        """Read this owner's trusted inputs without starting or resuming work."""
-        if body.history_id:
-            linked = self.store.read_linked_history(owner, body.history_id)
-            if linked is None:
-                if self.store.read_legacy_history(owner, body.history_id) is None:
-                    raise HTTPException(404, "history_not_found")
-                config, record = None, None
-            else:
-                config, record = linked.saved_config, linked.completion_ranges
-        else:
-            with self._lock:
-                run = self._runs.get((owner, body.execution_id))
-            if run is not None:
-                snapshot = run.snapshot()
-            else:
-                saved = self.store.read_execution(owner, body.execution_id)
-                if saved is None:
-                    raise HTTPException(404, "variation_not_found")
-                snapshot = json.loads(saved.state_bytes)["snapshot"]
-            config, record = snapshot["config"], snapshot.get("completion_ranges")
-        states = getattr(self.binding, "completion_range_states", None)
-        if record is None or states is None:
-            return {"schema": "inku.completion-range-states.v1", "ranges": []}
-        request = {"config": config, "source": body.source, "completion_ranges": record}
-        return json.loads(states(json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8")))
-
     @staticmethod
     def _draft(owner: str, token: str) -> dict:
         import hmac
@@ -1166,20 +1120,6 @@ class PipelineService:
         if result.get("error"):
             raise HTTPException(422, result["error"])
         return result
-
-    def retouch(self, owner: str, history_id: str, source: str, tools: dict[int, str]) -> dict:
-        """Ask the shared core to write other tools into a saved work's instructions.
-
-        A work the shared pipeline drew reads with its saved config; an older work
-        with the config a drawing of it would take, less the drawing's checks.
-        Nothing is started. An empty `tools` reads the sentences whose tool can change.
-        """
-        native = getattr(self.binding, "retouch", None)
-        config = self.retouch_config(owner, history_id, source) if native is not None else None
-        if config is None:
-            return {"outcome": "unchanged", "reason": "binding_unavailable"}
-        request = {"config": config, "source": source, "tools": {str(index): tool for index, tool in tools.items()}}
-        return json.loads(native(json.dumps(request, ensure_ascii=False, allow_nan=False).encode("utf-8")))
 
     def retouch_config(self, owner: str, history_id: str, source: str) -> dict | None:
         """The config a saved work's instructions are read with for a touch change.
@@ -1620,11 +1560,6 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
     def canvas_formats(actor: dict = Depends(actor_dependency)):
         """List the canvas formats (paper sizes and aspect ratios) the pipeline offers, as the registry of the shared pipeline binding reports them. Requires a signed-in user."""
         return (binding_for() if binding_for else current_service().binding).canvas_registry
-
-    @router.post("/completion-range-states", summary="Read completion range states")
-    def completion_range_states(body: CompletionRangeStatesBody, actor: dict = Depends(actor_dependency)):
-        """Read the states of the completion ranges of a DDL source, taken from a saved work or an execution. Nothing is started or resumed; the result has an empty ranges list when the work has no completion ranges. Requires a signed-in user; returns 404 (variation_not_found or history_not_found) when the work or execution is not found."""
-        return current_service().completion_range_states(actor["id"], body)
 
     @router.post("/history/{history_id}/reposition", summary="Place selected phrases again")
     def reposition(history_id: str, body: RepositionBody, actor: dict = Depends(actor_dependency)):

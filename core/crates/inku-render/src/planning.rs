@@ -112,15 +112,6 @@ pub fn instruction_anchor_on_canvas(
 }
 
 #[must_use]
-pub fn move_anchor_to(
-    instruction: &Instruction,
-    target: Point,
-    keep_relation: bool,
-) -> Instruction {
-    move_anchor_to_on_canvas(instruction, target, keep_relation, None)
-}
-
-#[must_use]
 pub fn move_anchor_to_on_canvas(
     instruction: &Instruction,
     target: Point,
@@ -277,11 +268,6 @@ fn bounds_for_points(points: &[Point]) -> Option<Bounds> {
             bounds
         },
     ))
-}
-
-#[must_use]
-pub fn instruction_bounds(instruction: &Instruction) -> Option<Bounds> {
-    performed_instruction_bounds(instruction, None, 0)
 }
 
 #[must_use]
@@ -769,16 +755,6 @@ pub(crate) fn touching_candidate_with_transform(
         ));
     }
     Ok(resolved)
-}
-
-#[must_use]
-pub fn resolve_relation(
-    instruction: &Instruction,
-    previous: &[Instruction],
-    seed: Seed,
-    index: usize,
-) -> RelationResolution {
-    resolve_relation_on_canvas(instruction, previous, seed, index, None)
 }
 
 #[must_use]

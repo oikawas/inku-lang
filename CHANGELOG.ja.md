@@ -9,6 +9,7 @@
 ## 未リリース
 
 - macOS：表示の GPU ヘルパーが、描画の失敗の後で GPU の文脈と記録器を作り直すようにしました。一つの窓の失敗で、アプリを再起動するまで後の窓が全て失敗する、ということがなくなります。使える Metal の装置がない Mac は、これまでどおり一度だけ知らせてその答えを保ちます。名指せる問題がないまま止まった compile は、その理由に止めた検査の名を書きます（`execution_projection_integrity: <検査>`）。作品パックの契約は、歳時記 v5 への移行の印（`migration_placement`）を、パックだけの history の欄として載せます（契約の版は 2 のまま、パックのバイトは変わりません）。Android と Python の束ねのフォントの cache は、同じフォントの組の最新の 1 件だけを残します。作品計画からは、歳時記 v5 に無くなった語のための code と、使われない受理行列 2 つ（v3・v4）を除きました。画・render engine・DDL・DDL engine の版は変わらず、楽譜も変わりません。
+- Server の API から `POST /api/pipeline/completion-range-states` を消しました。Web・Apple・Android のどの画面も呼んでおらず、補完の範囲の状態は `placement_record` から読みます。共有 core からも、呼び手の無い入口（てざわりの書き換えの JSON 入口・補完の範囲の状態・上限の無い保存 Score の描画・UniFFI の記述の組の鍵）を消し、Python の native module は `pipeline_retouch`・`pipeline_completion_range_states`・`pipeline_render_saved`・`render_with_resources` を出さなくなりました。描画の結果は変わりません。
 
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 

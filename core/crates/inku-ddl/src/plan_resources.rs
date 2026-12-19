@@ -47,13 +47,14 @@ pub struct PlanResourceError {
 
 /// Only preflight can construct this borrowing admission token. The immutable
 /// borrow prevents mutation of the plan after its demand has been checked.
-pub struct AdmittedCompositionPlan<'plan, 'source> {
+#[cfg(test)]
+pub(crate) struct AdmittedCompositionPlan<'plan, 'source> {
     plan: &'plan CompositionPlanResult<'source>,
     demand: ResourceDemand,
     hard_policy: HardResourcePolicy,
-    operational_budget: OperationalResourceBudget,
 }
 
+#[cfg(test)]
 impl<'plan, 'source> AdmittedCompositionPlan<'plan, 'source> {
     pub fn plan(&self) -> &'plan CompositionPlanResult<'source> {
         self.plan
@@ -63,12 +64,6 @@ impl<'plan, 'source> AdmittedCompositionPlan<'plan, 'source> {
     }
     pub const fn hard_policy(&self) -> &HardResourcePolicy {
         &self.hard_policy
-    }
-    pub const fn operational_budget(&self) -> OperationalResourceBudget {
-        self.operational_budget
-    }
-    pub const fn accounting_id(&self) -> &'static str {
-        RESOURCE_ACCOUNTING_ID
     }
 }
 
@@ -681,7 +676,8 @@ fn account_composition_plan(
 
 /// Strict admission for callers that require every unit in this plan. Runtime
 /// callers that continue after local resource failures use selection instead.
-pub fn preflight_composition_plan<'plan, 'source>(
+#[cfg(test)]
+pub(crate) fn preflight_composition_plan<'plan, 'source>(
     plan: &'plan CompositionPlanResult<'source>,
     hard_policy: HardResourcePolicy,
     operational_budget: OperationalResourceBudget,
@@ -692,7 +688,6 @@ pub fn preflight_composition_plan<'plan, 'source>(
         plan,
         demand: accounting.demand,
         hard_policy,
-        operational_budget,
     })
 }
 

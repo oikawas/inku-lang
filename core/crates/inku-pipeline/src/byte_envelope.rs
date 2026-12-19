@@ -3,9 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::machine::{
-    PipelineInput, PipelineSnapshot, StepOutput, advance, advance_with_svg_limit,
-};
+use crate::machine::{PipelineInput, PipelineSnapshot, StepOutput, advance};
 use crate::protocol::{Envelope, PROTOCOL_NAME, PROTOCOL_VERSION, ProtocolError};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -57,18 +55,6 @@ pub fn step_owned(snapshot_bytes: &[u8], input_bytes: &[u8]) -> Vec<u8> {
         }
         Err(error) => crate::protocol::error_bytes(error),
     }
-}
-
-/// Server-only transport: render SVG bytes do not consume the JSON envelope cap.
-/// A refusal returns no SVG; the host validates any returned SVG before saving.
-pub fn step_owned_with_svg_limit(
-    snapshot_bytes: &[u8],
-    input_bytes: &[u8],
-    max_svg_bytes: usize,
-) -> (Vec<u8>, Option<String>) {
-    limits_for(snapshot_bytes, input_bytes)
-        .and_then(|limits| step_with_svg_limit(snapshot_bytes, input_bytes, limits, max_svg_bytes))
-        .unwrap_or_else(|error| (crate::protocol::error_bytes(error), None))
 }
 
 fn limits_for(snapshot_bytes: &[u8], input_bytes: &[u8]) -> Result<EnvelopeLimits, ProtocolError> {
@@ -162,41 +148,22 @@ pub fn step(
     input_bytes: &[u8],
     limits: EnvelopeLimits,
 ) -> Result<Vec<u8>, ProtocolError> {
-    step_impl(snapshot_bytes, input_bytes, limits, None, false).map(|(bytes, _)| bytes)
+    step_impl(snapshot_bytes, input_bytes, limits, None).map(|(bytes, _)| bytes)
 }
 
 /// Keep input/snapshot limits and separate only a newly produced render SVG.
-pub fn step_with_svg_limit(
-    snapshot_bytes: &[u8],
-    input_bytes: &[u8],
-    limits: EnvelopeLimits,
-    max_svg_bytes: usize,
-) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
-    step_impl(
-        snapshot_bytes,
-        input_bytes,
-        limits,
-        Some(max_svg_bytes),
-        false,
-    )
-}
-
-/// Version 2 reports SVG allowance exhaustion as a transient step result.
+/// SVG allowance exhaustion is reported as a transient step result.
 pub fn step_with_svg_limit_v2(
     snapshot_bytes: &[u8],
     input_bytes: &[u8],
     limits: EnvelopeLimits,
     max_svg_bytes: usize,
 ) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
-    step_impl(
-        snapshot_bytes,
-        input_bytes,
-        limits,
-        Some(max_svg_bytes),
-        true,
-    )
+    step_impl(snapshot_bytes, input_bytes, limits, Some(max_svg_bytes))
 }
 
+/// Server-only transport: render SVG bytes do not consume the JSON envelope cap.
+/// A refusal returns no SVG; the host validates any returned SVG before saving.
 pub fn step_owned_with_svg_limit_v2(
     snapshot_bytes: &[u8],
     input_bytes: &[u8],
@@ -214,7 +181,6 @@ fn step_impl(
     input_bytes: &[u8],
     limits: EnvelopeLimits,
     max_svg_bytes: Option<usize>,
-    v2: bool,
 ) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
     limits.validate()?;
     if input_bytes.len() > limits.max_input_bytes
@@ -253,8 +219,7 @@ fn step_impl(
                 .map(|stage| (stage, action.identity.attempt))
         });
     let (output, refusal) = match max_svg_bytes {
-        Some(maximum) if v2 => crate::machine::advance_with_svg_limit_v2(snapshot, input, maximum)?,
-        Some(maximum) => (advance_with_svg_limit(snapshot, input, maximum)?, None),
+        Some(maximum) => crate::machine::advance_with_svg_limit_v2(snapshot, input, maximum)?,
         None => (advance(snapshot, input)?, None),
     };
     let invalidated = refusal.is_some()
@@ -290,7 +255,7 @@ fn step_impl(
         max_svg_bytes.is_some(),
         invalidated,
         &facts,
-        v2,
+        max_svg_bytes.is_some(),
     )
 }
 
@@ -447,8 +412,17 @@ mod tests {
     fn svg_limit_no_render_keeps_the_old_envelope_bytes_and_identity() {
         let input = start_input();
         let old = step_owned(&[], &input);
-        let (separated, svg) = step_owned_with_svg_limit(&[], &input, 32 << 20);
-        assert_eq!(separated, old);
+        let (separated, svg) = step_owned_with_svg_limit_v2(&[], &input, 32 << 20);
+        let mut separated: serde_json::Value = serde_json::from_slice(&separated).unwrap();
+        assert!(
+            separated["payload"]
+                .as_object_mut()
+                .unwrap()
+                .remove("svg_refusal")
+                .unwrap()
+                .is_null()
+        );
+        assert_eq!(serde_json::to_vec(&separated).unwrap(), old);
         assert_eq!(svg, None);
     }
 
@@ -519,7 +493,7 @@ mod tests {
         let mut limits = output.snapshot.config.envelope_limits;
         limits.max_input_bytes = input.len() - 1;
         assert!(matches!(
-            step_with_svg_limit(&[], &input, limits, 32 << 20),
+            step_with_svg_limit_v2(&[], &input, limits, 32 << 20),
             Err(ProtocolError::SchemaViolation)
         ));
         limits = output.snapshot.config.envelope_limits;
@@ -535,7 +509,7 @@ mod tests {
             encode_output(output, "start".into(), limits, true),
             Err(ProtocolError::SchemaViolation)
         ));
-        let (error, svg) = step_owned_with_svg_limit(&[], b"{", 32 << 20);
+        let (error, svg) = step_owned_with_svg_limit_v2(&[], b"{", 32 << 20);
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&error).unwrap()["kind"],
             "error"

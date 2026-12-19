@@ -253,8 +253,7 @@ class PipelineBinding:
             self.saved_work = module.pipeline_saved_work
             self.canvas_registry = json.loads(module.pipeline_canvas_registry())
             self.resolve_palette = module.pipeline_resolve_palette
-            self.render_saved = module.pipeline_render_saved
-            self.render_saved_with_svg_limit = getattr(module, "pipeline_render_saved_with_svg_limit", None)
+            self.render_saved_with_svg_limit = module.pipeline_render_saved_with_svg_limit
             self.resolve_macro_catalog = module.pipeline_resolve_macro_catalog
             # Optional so an older native wheel keeps working without the explanations.
             self.explain_plugin_diagnostics = getattr(module, "pipeline_explain_plugin_diagnostics", None)
@@ -270,9 +269,6 @@ class PipelineBinding:
             self.composition_ranges = getattr(module, "pipeline_composition_ranges", None)
             self.placement_states = getattr(module, "pipeline_placement_states", None)
             self.placement_rewrite = getattr(module, "pipeline_placement_rewrite", None)
-            self.completion_range_states = getattr(module, "pipeline_completion_range_states", None)
-            # Older compatible wheels offer no touch change.
-            self.retouch = getattr(module, "pipeline_retouch", None)
             self.image_input_policy = getattr(module, "pipeline_image_input_policy", None)
             self.image_canvas = getattr(module, "pipeline_image_canvas", None)
             self.image_review_svg = getattr(module, "pipeline_image_review_svg", None)

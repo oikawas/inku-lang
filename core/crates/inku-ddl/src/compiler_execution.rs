@@ -12,79 +12,14 @@ use crate::{
     execution_projection::{
         ExecutionProjectionResult, project_compilation_for_execution, stopped_diagnostics,
     },
-    lower_verified_stage15_score_with_policy, materialize_selected_composition,
-    plan_verified_stage15_with_policy, select_composition_plan_resources,
+    materialize_selected_composition, plan_verified_stage15_with_policy,
+    select_composition_plan_resources,
     stage15_transform::stage15_execution_projection_input,
     stage15_transformation_input, transform_stage15,
 };
 
-/// Stable identity for the compile-once execution envelope.
-pub const COMPILER_EXECUTION_SCHEMA_ID: &str = "inku.compiler-execution.v1";
-
 /// Stable identity for compact Score 0.10 compilation with explicit resource authority.
 pub const RESOURCE_COMPILER_EXECUTION_SCHEMA_ID: &str = "inku.compiler-resource-execution.v1";
-
-/// Original compilation evidence plus the selected execution result.
-#[derive(Clone, Debug)]
-pub struct CompilerExecutionResult {
-    compilation: TypedDdlCompilation,
-    error_policy: ScoreErrorPolicy,
-    outcome: ScoreLoweringOutcome,
-    score: Option<Score>,
-    anchor_origins: Vec<ScoreAnchorOrigin>,
-    instruction_origins: Vec<ScoreInstructionOrigin>,
-    upstream_diagnostics: Vec<CompilerExecutionDiagnostic>,
-    downstream_diagnostics: Vec<ScoreLoweringDiagnostic>,
-    execution_pre_expansion_digest: Option<String>,
-    effective_stage15_digest: Option<String>,
-}
-
-impl CompilerExecutionResult {
-    pub const fn schema_id(&self) -> &'static str {
-        COMPILER_EXECUTION_SCHEMA_ID
-    }
-
-    pub const fn compilation(&self) -> &TypedDdlCompilation {
-        &self.compilation
-    }
-
-    pub const fn error_policy(&self) -> ScoreErrorPolicy {
-        self.error_policy
-    }
-
-    pub const fn outcome(&self) -> ScoreLoweringOutcome {
-        self.outcome
-    }
-
-    pub const fn score(&self) -> Option<&Score> {
-        self.score.as_ref()
-    }
-
-    pub fn instruction_origins(&self) -> &[ScoreInstructionOrigin] {
-        &self.instruction_origins
-    }
-
-    /// Provenance for each non-drawing Anchor in the retained Score.
-    pub fn anchor_origins(&self) -> &[ScoreAnchorOrigin] {
-        &self.anchor_origins
-    }
-
-    pub fn upstream_diagnostics(&self) -> &[CompilerExecutionDiagnostic] {
-        &self.upstream_diagnostics
-    }
-
-    pub fn downstream_diagnostics(&self) -> &[ScoreLoweringDiagnostic] {
-        &self.downstream_diagnostics
-    }
-
-    pub fn execution_pre_expansion_digest(&self) -> Option<&str> {
-        self.execution_pre_expansion_digest.as_deref()
-    }
-
-    pub fn effective_stage15_digest(&self) -> Option<&str> {
-        self.effective_stage15_digest.as_deref()
-    }
-}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
@@ -174,31 +109,6 @@ impl CompilerResourceExecutionResult {
     }
 }
 
-/// Compile the original document exactly once and apply the selected shared Score policy.
-pub fn compile_ddl_to_score(
-    document: NormalizedDdlDocument,
-    definitions: &[MacroDefinition],
-    composition_seed: Option<u64>,
-    limits: MacroExpansionLimits,
-    context: ScoreLoweringContext,
-    error_policy: ScoreErrorPolicy,
-) -> CompilerExecutionResult {
-    let compilation = compile_typed_ddl(document, definitions, composition_seed, limits);
-    let mut result = execute_compilation(
-        compilation,
-        definitions,
-        composition_seed,
-        limits,
-        context,
-        error_policy,
-    );
-    append_unplaced(
-        &result.compilation.document,
-        &mut result.upstream_diagnostics,
-    );
-    result
-}
-
 /// Compile exactly once and materialize a compact Score under two caller-owned authorities.
 #[allow(clippy::too_many_arguments)]
 pub fn compile_ddl_to_score_with_resources(
@@ -277,71 +187,6 @@ fn prepare_stage15_execution(
             input: stage15_execution_projection_input(ready.projection),
             upstream_diagnostics: ready.diagnostics,
         }),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn execute_compilation(
-    compilation: TypedDdlCompilation,
-    definitions: &[MacroDefinition],
-    composition_seed: Option<u64>,
-    limits: MacroExpansionLimits,
-    context: ScoreLoweringContext,
-    error_policy: ScoreErrorPolicy,
-) -> CompilerExecutionResult {
-    let prepared =
-        match prepare_stage15_execution(&compilation, definitions, composition_seed, limits) {
-            Ok(prepared) => prepared,
-            Err(upstream_diagnostics) => {
-                return stopped_with_diagnostics(compilation, error_policy, upstream_diagnostics);
-            }
-        };
-    let execution_pre_expansion_digest = Some(prepared.input.pre_expansion_digest().to_owned());
-    let transformed = match transform_stage15(prepared.input) {
-        Ok(value) => value,
-        Err(error) => return stopped(compilation, error_policy, format!("{error:?}")),
-    };
-    let effective_stage15_digest = Some(transformed.effective_canonical_digest().to_owned());
-    let lowered = lower_verified_stage15_score_with_policy(
-        transformed.verified_effective_view(),
-        context,
-        error_policy,
-    );
-    let upstream_omitted = !prepared.upstream_diagnostics.is_empty();
-    let score_has_drawable_content = lowered.score().is_some_and(|score| {
-        !score.instructions.is_empty()
-            || matches!(&score.canvas, Canvas::Spec(spec) if spec.ground.is_some())
-    });
-    let has_omissions =
-        upstream_omitted || lowered.outcome() == ScoreLoweringOutcome::CompleteWithOmissions;
-    let outcome = if lowered.outcome() == ScoreLoweringOutcome::Stopped
-        || (has_omissions && !score_has_drawable_content)
-    {
-        ScoreLoweringOutcome::Stopped
-    } else if has_omissions {
-        ScoreLoweringOutcome::CompleteWithOmissions
-    } else {
-        ScoreLoweringOutcome::Complete
-    };
-    // Nothing else of `lowered` is read, so its parts are moved, not copied.
-    let stopped = outcome == ScoreLoweringOutcome::Stopped;
-    let (score, anchor_origins, instruction_origins, downstream_diagnostics) =
-        lowered.into_score_parts();
-    CompilerExecutionResult {
-        compilation,
-        error_policy,
-        outcome,
-        score: if stopped { None } else { score },
-        anchor_origins: if stopped { Vec::new() } else { anchor_origins },
-        instruction_origins: if stopped {
-            Vec::new()
-        } else {
-            instruction_origins
-        },
-        upstream_diagnostics: prepared.upstream_diagnostics,
-        downstream_diagnostics,
-        execution_pre_expansion_digest,
-        effective_stage15_digest,
     }
 }
 
@@ -480,34 +325,6 @@ fn execute_compilation_with_resources(
     }
 }
 
-fn stopped(
-    compilation: TypedDdlCompilation,
-    error_policy: ScoreErrorPolicy,
-    cause: impl std::fmt::Display,
-) -> CompilerExecutionResult {
-    let upstream_diagnostics = stopped_diagnostics(&compilation, cause);
-    stopped_with_diagnostics(compilation, error_policy, upstream_diagnostics)
-}
-
-fn stopped_with_diagnostics(
-    compilation: TypedDdlCompilation,
-    error_policy: ScoreErrorPolicy,
-    upstream_diagnostics: Vec<CompilerExecutionDiagnostic>,
-) -> CompilerExecutionResult {
-    CompilerExecutionResult {
-        compilation,
-        error_policy,
-        outcome: ScoreLoweringOutcome::Stopped,
-        score: None,
-        anchor_origins: Vec::new(),
-        instruction_origins: Vec::new(),
-        upstream_diagnostics,
-        downstream_diagnostics: Vec::new(),
-        execution_pre_expansion_digest: None,
-        effective_stage15_digest: None,
-    }
-}
-
 fn stopped_resource(
     compilation: TypedDdlCompilation,
     error_policy: ScoreErrorPolicy,
@@ -576,13 +393,32 @@ mod tests {
             .collect();
 
         for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-            let result = execute_compilation(
+            let budget = inku_score::ResourceBudget {
+                maximum: ResourceDemand {
+                    logical_objects: 64,
+                    primitive_marks: 64,
+                    object_templates: 8,
+                    maximum_per_template_primitive_marks: 64,
+                    maximum_resolved_count: 64,
+                    template_nodes: 8,
+                    anchor_instances: 64,
+                    transform_instances: 64,
+                    placement_instances: 8,
+                    fill_instances: 8,
+                },
+            };
+            let result = execute_compilation_with_resources(
                 compilation.clone(),
                 std::slice::from_ref(&definition),
                 Some(5),
                 LIMITS,
                 ScoreLoweringContext::resolve("square", Color::White).unwrap(),
                 policy,
+                HardResourcePolicy {
+                    identity: "unit-test.v1".into(),
+                    budget,
+                },
+                OperationalResourceBudget(budget),
             );
             assert_eq!(result.outcome(), ScoreLoweringOutcome::Stopped);
             assert!(result.score().is_none());

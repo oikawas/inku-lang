@@ -273,6 +273,7 @@ pub fn sample_closed_catmull_rom(points: &[Point], samples_per_segment: usize) -
 }
 
 #[must_use]
+#[doc(hidden)] // observed by tests/cloudform_semantics.rs only
 pub fn polygon_self_intersects(points: &[Point]) -> bool {
     let orientation =
         |a: Point, b: Point, c: Point| (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);

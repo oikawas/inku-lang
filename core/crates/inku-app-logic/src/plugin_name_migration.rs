@@ -181,9 +181,13 @@ fn run(input: &[u8]) -> Option<Value> {
 mod tests {
     use super::*;
     use inku_ddl::{
-        MacroExpansionLimits, ScoreErrorPolicy, ScoreLoweringContext, compile_ddl_to_score,
+        MacroExpansionLimits, ScoreErrorPolicy, ScoreLoweringContext,
+        compile_ddl_to_score_with_resources,
     };
-    use inku_score::Color;
+    use inku_score::{
+        Color, HardResourcePolicy, Instruction, OperationalResourceBudget, ResourceBudget,
+        ResourceDemand,
+    };
 
     #[test]
     fn definitions_only_migrate_and_missing_lock_is_reported() {
@@ -284,7 +288,23 @@ mod tests {
                 max_nodes_per_invocation: 128,
                 max_total_nodes: 128,
             };
-            compile_ddl_to_score(
+            const UNBOUNDED: u64 = 1 << 40;
+            let budget = ResourceBudget {
+                maximum: ResourceDemand {
+                    logical_objects: UNBOUNDED,
+                    primitive_marks: UNBOUNDED,
+                    object_templates: UNBOUNDED,
+                    maximum_per_template_primitive_marks: UNBOUNDED,
+                    maximum_resolved_count: UNBOUNDED,
+                    template_nodes: UNBOUNDED,
+                    anchor_instances: UNBOUNDED,
+                    transform_instances: UNBOUNDED,
+                    placement_instances: UNBOUNDED,
+                    fill_instances: UNBOUNDED,
+                },
+            };
+            // The marks only: the compact Score also records which call made each.
+            compile_ddl_to_score_with_resources(
                 NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, vec![lock])
                     .unwrap()
                     .with_legacy_names_for_migration(),
@@ -293,9 +313,26 @@ mod tests {
                 limits,
                 ScoreLoweringContext::resolve("square", Color::White).unwrap(),
                 ScoreErrorPolicy::OmitAndContinue,
+                HardResourcePolicy {
+                    identity: "test-unbounded.v1".into(),
+                    budget,
+                },
+                OperationalResourceBudget(budget),
             )
             .score()
-            .cloned()
+            .map(|score| {
+                score
+                    .instructions
+                    .iter()
+                    .cloned()
+                    .map(|mut instruction: Instruction| {
+                        if let Some(arrangement) = instruction.arrangement.as_mut() {
+                            arrangement.resolved = None;
+                        }
+                        instruction
+                    })
+                    .collect::<Vec<_>>()
+            })
         };
         let old = MacroDefinition::from_json(&input["definitions"][0].to_string()).unwrap();
         let new = MacroDefinition::from_json(&output["definitions"][0]["definition"].to_string())
@@ -311,7 +348,7 @@ mod tests {
         let migrated = run(&serde_json::to_vec(&input).unwrap()).unwrap();
         assert_eq!(migrated["document"]["source"], "｛若葉｝()を置く。");
         let before = score(input["document"]["source"].as_str().unwrap(), &old);
-        assert!(before.as_ref().is_some_and(|s| !s.instructions.is_empty()));
+        assert!(before.as_ref().is_some_and(|marks| !marks.is_empty()));
         for source in [
             "｛若葉｝()を置く。",
             "{若葉}()を置く。",

@@ -181,7 +181,7 @@ def test_svg_limit_pipeline_native_returns_raw_svg_and_unchanged_state():
             assert refusal is None and answer["svg"] == svg
 
 
-def test_svg_limit_saved_native_matches_old_metadata():
+def test_svg_limit_saved_native_separates_the_svg_from_the_metadata():
     snapshot = _ready_snapshot()
     compiler = snapshot["config"]["compiler"]
     input_bytes = _bytes({
@@ -189,13 +189,10 @@ def test_svg_limit_saved_native_matches_old_metadata():
         "hard_policy": compiler["hard_resource_policy"], "operational_budget": compiler["operational_resource_budget"],
         "clip": _clip(),
     })
-    expected = json.loads(native.pipeline_render_saved(input_bytes))
-    assert "error" not in expected, expected
     result_bytes, svg = native.pipeline_render_saved_with_svg_limit(input_bytes, 32 << 20)
     result = json.loads(result_bytes)
-    assert result["svg"] == "" and svg == expected["svg"]
-    result["svg"] = svg
-    assert result == expected
+    assert "error" not in result, result
+    assert result["svg"] == "" and svg.startswith("<svg")
     error_bytes, svg = native.pipeline_render_saved_with_svg_limit(b"{", 32 << 20)
     assert json.loads(error_bytes)["error"] == "invalid_saved_performance" and svg is None
 

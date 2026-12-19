@@ -1,8 +1,7 @@
 use inku_render::geometry::point_to_short_side_units;
 use inku_render::planning::{
-    ensure_line_coordinates, instruction_anchor, move_anchor_to,
-    performed_instruction_bounds_on_canvas, resolve_at_region, resolve_relation,
-    resolve_relation_on_canvas,
+    ensure_line_coordinates, instruction_anchor, move_anchor_to_on_canvas,
+    performed_instruction_bounds_on_canvas, resolve_at_region, resolve_relation_on_canvas,
 };
 use inku_render::types::{CanvasSize, Instruction, Point, Score};
 use inku_score::math::DetFloat;
@@ -129,7 +128,7 @@ fn named_region_then_direct_relation_resolves_lowerer_shaped_instructions() {
         assert!(region_resolved.at.is_none());
         assert!(region_resolved.relation.is_some());
 
-        let related = resolve_relation(&region_resolved, &priors, 37, index);
+        let related = resolve_relation_on_canvas(&region_resolved, &priors, 37, index, None);
         assert!(related.warning.is_none());
         assert!(related.instruction.center.is_some());
         assert_eq!(related.instruction.radius, Some(0.06));
@@ -142,12 +141,12 @@ fn named_region_then_direct_relation_resolves_lowerer_shaped_instructions() {
 fn touching_line_reuses_the_rotated_prior_endpoints() {
     let mut prior =
         instruction(r#"{"primitive":"line","from":[0.2,0.5],"to":[0.8,0.5],"rotation":90}"#);
-    prior = move_anchor_to(&prior, Point::new(0.5, 0.5), false);
+    prior = move_anchor_to_on_canvas(&prior, Point::new(0.5, 0.5), false, None);
     let current = instruction(
         r#"{"primitive":"line","from":[0.1,0.1],"to":[0.2,0.2],
         "relation":{"type":"touching"}}"#,
     );
-    let result = resolve_relation(&current, &[prior], 17, 1);
+    let result = resolve_relation_on_canvas(&current, &[prior], 17, 1, None);
     assert!(result.warning.is_none());
     assert!((result.instruction.from_.unwrap().x - 0.5).abs() < 1.0e-12);
     assert!((result.instruction.to.unwrap().x - 0.5).abs() < 1.0e-12);
@@ -162,7 +161,7 @@ fn endpoint_family_anchor_adapter_preserves_old_arc_and_independent_point_semant
         "angle_end":36.86989764584402,"rotation":30}"#,
     );
     assert_eq!(instruction_anchor(&typed_arc), Point::new(0.5, 0.5));
-    let moved = move_anchor_to(&typed_arc, Point::new(0.7, 0.6), false);
+    let moved = move_anchor_to_on_canvas(&typed_arc, Point::new(0.7, 0.6), false, None);
     assert_eq!(moved.position, Some(Point::new(0.7, 0.6)));
     assert_eq!(moved.center, Some(Point::new(0.7, 0.69)));
 
@@ -172,7 +171,7 @@ fn endpoint_family_anchor_adapter_preserves_old_arc_and_independent_point_semant
         "rotation":30}"#,
     );
     assert_eq!(instruction_anchor(&legacy_arc), Point::new(0.5, 0.59));
-    let legacy_moved = move_anchor_to(&legacy_arc, Point::new(0.7, 0.6), false);
+    let legacy_moved = move_anchor_to_on_canvas(&legacy_arc, Point::new(0.7, 0.6), false, None);
     assert_eq!(legacy_moved.center, Some(Point::new(0.7, 0.6)));
     assert_eq!(legacy_moved.position, None);
 
@@ -196,7 +195,7 @@ fn unresolved_relation_is_dropped_with_structured_warning() {
         r#"{"primitive":"circle","center":[0.5,0.5],"radius":0.1,
         "relation":{"type":"between"}}"#,
     );
-    let result = resolve_relation(&current, &[], 17, 0);
+    let result = resolve_relation_on_canvas(&current, &[], 17, 0, None);
     assert!(result.instruction.relation.is_none());
     assert_eq!(
         result.warning.unwrap().reason,
@@ -212,7 +211,13 @@ fn canonically_silent_relation_fallbacks_do_not_create_warnings() {
     );
     let no_bounds = instruction(r#"{"primitive":"line"}"#);
     let valid_prior = instruction(r#"{"primitive":"circle","center":[0.5,0.5],"radius":0.1}"#);
-    let between = resolve_relation(&missing_second_bounds, &[no_bounds, valid_prior], 17, 2);
+    let between = resolve_relation_on_canvas(
+        &missing_second_bounds,
+        &[no_bounds, valid_prior],
+        17,
+        2,
+        None,
+    );
     assert!(between.instruction.relation.is_none());
     assert!(between.warning.is_none());
 
@@ -221,7 +226,7 @@ fn canonically_silent_relation_fallbacks_do_not_create_warnings() {
         "relation":{"type":"along"}}"#,
     );
     let degenerate_line = instruction(r#"{"primitive":"line","from":[0.5,0.5],"to":[0.5,0.5]}"#);
-    let along_result = resolve_relation(&along, &[degenerate_line], 17, 1);
+    let along_result = resolve_relation_on_canvas(&along, &[degenerate_line], 17, 1, None);
     assert!(along_result.instruction.relation.is_none());
     assert!(along_result.warning.is_none());
 }
@@ -236,7 +241,7 @@ fn along_cloudform_uses_the_performed_contour() {
         r#"{"primitive":"circle","center":[0.5,0.5],"radius":0.03,
         "relation":{"type":"along","gap":"narrow"}}"#,
     );
-    let result = resolve_relation(&current, &[prior], 431, 1);
+    let result = resolve_relation_on_canvas(&current, &[prior], 431, 1, None);
     assert!(result.warning.is_none());
     let center = result.instruction.center.unwrap();
     assert!((center.x - 0.5).abs() > 0.1 || (center.y - 0.5).abs() > 0.05);

@@ -1717,6 +1717,7 @@ pub fn parse_sketch_response(
 /// visible DDL is the only thing that crosses into the compiler. A saved
 /// response that already carries `normalized_ddl` is read unchanged so recorded
 /// executions replay with their original bytes.
+#[cfg(test)]
 pub fn parse_stage1_response(
     response_text: &str,
     limits: PromptLimits,

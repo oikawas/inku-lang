@@ -2413,24 +2413,6 @@ impl<'a> ExplicitScoreLoweringResult<'a> {
         self.score.as_ref()
     }
 
-    /// The Score, its anchor and instruction origins and the diagnostics,
-    /// moved out for a caller that keeps nothing else of the result.
-    pub(crate) fn into_score_parts(
-        self,
-    ) -> (
-        Option<Score>,
-        Vec<ScoreAnchorOrigin>,
-        Vec<ScoreInstructionOrigin>,
-        Vec<ScoreLoweringDiagnostic>,
-    ) {
-        (
-            self.score,
-            self.anchor_origins,
-            self.instruction_origins,
-            self.diagnostics,
-        )
-    }
-
     pub fn instruction_origins(&self) -> &[ScoreInstructionOrigin] {
         &self.instruction_origins
     }

@@ -1,7 +1,5 @@
 //! Failure: immutable scene reuse changes filtered/clip pixels or outlives its owners.
-use inku_svg_raster::{
-    RasterError, RasterOptions, RasterRegionOptions, prepare_scene, rasterize, rasterize_region,
-};
+use inku_svg_raster::{RasterError, RasterOptions, RasterRegionOptions, prepare_scene, rasterize};
 use std::sync::Arc;
 
 const FILTER_CLIP: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64"><defs><filter id="ink" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence baseFrequency="0.06" numOctaves="2" seed="9" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="3"/><feGaussianBlur stdDeviation="0.5"/></filter><clipPath id="page"><rect x="4" y="3" width="86" height="57"/></clipPath></defs><g clip-path="url(#page)"><path d="M3 5h90v50H3z" fill="#e65932" filter="url(#ink)"/></g></svg>"##;
@@ -33,7 +31,10 @@ fn immutable_scene_preserves_pixels_bounds_and_reference_lifetime() {
     };
     assert_eq!(
         scene.region(region).expect("region"),
-        rasterize_region(FILTER_CLIP, region).expect("one-shot region")
+        prepare_scene(FILTER_CLIP)
+            .expect("fresh scene")
+            .region(region)
+            .expect("fresh scene region")
     );
     let invalid = RasterOptions {
         target_width: Some(0),
@@ -51,7 +52,9 @@ fn immutable_scene_preserves_pixels_bounds_and_reference_lifetime() {
     let invalid_region = RasterRegionOptions { x: 191, ..region };
     assert_eq!(
         scene.region(invalid_region),
-        rasterize_region(FILTER_CLIP, invalid_region)
+        prepare_scene(FILTER_CLIP)
+            .expect("fresh scene")
+            .region(invalid_region)
     );
     assert_eq!(
         scene.region(invalid_region),

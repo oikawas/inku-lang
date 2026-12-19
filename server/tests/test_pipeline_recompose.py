@@ -175,7 +175,7 @@ def test_unchanged_errors_and_older_bindings_keep_the_saved_ddl(monkeypatch):
     module = SimpleNamespace(
         pipeline_version_report=lambda: b'{"binding_version":"1.1.0","protocol_version":"1.0.0"}',
         pipeline_canvas_registry=lambda: b"{}", pipeline_step=None, pipeline_resolve_palette=None,
-        pipeline_render_saved=None, pipeline_resolve_macro_catalog=None, pipeline_saved_work=None,
+        pipeline_render_saved_with_svg_limit=None, pipeline_resolve_macro_catalog=None, pipeline_saved_work=None,
     )
     monkeypatch.setattr(pipeline_candidate, "importlib", SimpleNamespace(import_module=lambda _name: module))
     service = ComposeService(None)

@@ -19,7 +19,7 @@ use inku_ddl::{
     MacroDefinition, MacroExpansionLimits, ResolvedInstructionLanguage, SaijikiAsset, SemanticHead,
     SemanticInstruction, saijiki_asset, saijiki_v2_asset,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::laws_record::{LawsLayerRecord, applying};
 use crate::recompose::canonical;
@@ -352,67 +352,37 @@ fn retouch_with_edits_over(
     )
 }
 
-/// The host request: the pipeline configuration the host draws the work with, the
-/// visible source, and the tool asked for each sentence by its instruction index
-/// (none to read the sentences only).
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RetouchRequest {
-    pub config: crate::machine::PipelineConfig,
-    pub source: String,
-    #[serde(default)]
-    pub tools: BTreeMap<usize, String>,
-}
-
-#[derive(Serialize)]
-struct RetouchResponse<'a> {
-    schema: &'static str,
-    #[serde(flatten)]
-    result: &'a Retouch,
-    tools: Vec<Tool>,
-}
-
-/// JSON in, JSON out, for the hosts' bindings. A request that cannot be read
-/// answers `{"error": "invalid_request"}`.
-#[must_use]
-pub fn retouch_json(input: &[u8]) -> Vec<u8> {
-    let Ok(request) = serde_json::from_slice::<RetouchRequest>(input) else {
-        return br#"{"error":"invalid_request"}"#.to_vec();
-    };
-    let Ok(limits) = request.config.compiler.macro_limits() else {
-        return br#"{"error":"invalid_request"}"#.to_vec();
-    };
-    if !crate::recompose::source_within_limit(&request.config, &request.source) {
-        return br#"{"error":"invalid_request"}"#.to_vec();
-    }
-    let result = retouch(
-        &request.source,
-        request.config.language,
-        &request.config.definitions,
-        limits,
-        &request.tools,
-    );
-    serde_json::to_vec(&RetouchResponse {
-        schema: RETOUCH_SCHEMA_ID,
-        result: &result,
-        tools: tools(),
-    })
-    .unwrap_or_else(|_| br#"{"error":"internal"}"#.to_vec())
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{RETOUCH_SCHEMA_ID, retouch_json};
+    use super::{RETOUCH_SCHEMA_ID, retouch, tools};
 
-    fn answer(source: &str, language: &str, tools: Value) -> Value {
+    fn answer(source: &str, language: &str, asked: Value) -> Value {
         let mut config = crate::focused_flow::config();
         config.language = serde_json::from_value(json!(language)).expect("a language");
-        let request =
-            serde_json::to_vec(&json!({"config": config, "source": source, "tools": tools}))
-                .expect("a request");
-        serde_json::from_slice(&retouch_json(&request)).expect("JSON")
+        let asked = asked
+            .as_object()
+            .expect("an object")
+            .iter()
+            .map(|(index, tool)| {
+                (
+                    index.parse().expect("an index"),
+                    tool.as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        let result = retouch(
+            source,
+            config.language,
+            &config.definitions,
+            config.compiler.macro_limits().expect("limits"),
+            &asked,
+        );
+        let mut answer = serde_json::to_value(&result).expect("JSON");
+        answer["schema"] = json!(RETOUCH_SCHEMA_ID);
+        answer["tools"] = serde_json::to_value(tools()).expect("JSON");
+        answer
     }
 
     #[test]
@@ -472,6 +442,5 @@ mod tests {
             answer(source, "ja", json!({"0": "crayons"}))["reason"],
             "unknown_tool"
         );
-        assert_eq!(retouch_json(b"{}"), br#"{"error":"invalid_request"}"#);
     }
 }

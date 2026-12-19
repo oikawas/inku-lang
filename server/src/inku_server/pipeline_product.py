@@ -1000,7 +1000,7 @@ class ProductPipelineEffects:
         from .api_core.state import _render_capacity
         from .layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
 
-        if self.binding.render_saved is None:
+        if self.binding.render_saved_with_svg_limit is None:
             raise CandidateHostError("binding_saved_performance_unavailable")
         seed = request.get("render_seed")
         seed = new_render_seed() if seed is None else seed

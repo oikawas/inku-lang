@@ -1,8 +1,9 @@
+mod common;
+
 use inku_ddl::{
     MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage,
     SaijikiMigrationError, ScoreErrorPolicy, ScoreLoweringContext, ScoreLoweringOutcome,
-    SourceSpan, compile_ddl_to_score, migrate_document_from_saijiki_v1,
-    migrate_macro_definition_from_saijiki_v1,
+    SourceSpan, migrate_document_from_saijiki_v1, migrate_macro_definition_from_saijiki_v1,
 };
 use inku_score::{Color, SurfaceIntensity, SurfaceTexture};
 use serde_json::json;
@@ -132,7 +133,7 @@ fn a_migrated_pale_ink_wash_draws_as_a_faint_sweep() {
         (EN, "place one red dense pale ink wash circle at center."),
     ] {
         let migrated = migrate(v1, language);
-        let execution = compile_ddl_to_score(
+        let execution = common::compile_ddl_to_score(
             NormalizedDdlDocument::new(
                 inku_ddl::migrate_document_from_saijiki_v4(
                     &NormalizedDdlDocument::new(migrated.as_str(), language, Vec::new()).unwrap(),

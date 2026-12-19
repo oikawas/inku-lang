@@ -22,7 +22,7 @@ The editor reads badges and counts from JNI `placement_states`. Editing just the
 
 Only matching names and numbers fold and receive dotted underlines. The core supplies marker spans, fold positions and name changes following numeric edits. Keep tags out of the source, clipboard, selection and IME input.
 
-Prefer a readable `placement_record`. Keep `completion_ranges` for legacy input. Avoid dual writes in new snapshots, saved contexts, derivatives and work packs. Preserve Room tables and original packs. Keep JNI `completion_range_states` for compatibility and display `range_words_not_kept` only in historical records.
+Prefer a readable `placement_record`. Keep `completion_ranges` for legacy input. Avoid dual writes in new snapshots, saved contexts, derivatives and work packs. Preserve Room tables and original packs. The JNI `completion_range_states` export was removed (no host called it); display `range_words_not_kept` only in historical records.
 
 ## 2026-12-12 Onpu S8 and publication
 

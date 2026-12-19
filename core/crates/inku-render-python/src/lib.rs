@@ -9,7 +9,6 @@
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
-use serde::Deserialize;
 
 fn catch_python_panic<T>(action: impl FnOnce() -> PyResult<T>) -> PyResult<T> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(action)).unwrap_or_else(|_| {
@@ -17,45 +16,6 @@ fn catch_python_panic<T>(action: impl FnOnce() -> PyResult<T>) -> PyResult<T> {
             "native Rust panic at Python boundary",
         ))
     })
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RenderResources {
-    hard_policy: inku_score::HardResourcePolicy,
-    operational_budget: inku_score::OperationalResourceBudget,
-    clip_policy: ClipPolicy,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ClipPolicy {
-    tolerance_pixels: f64,
-    max_nodes: usize,
-    max_path_elements: usize,
-    max_flattened_points: usize,
-    max_work: usize,
-    max_output_vertices: usize,
-}
-
-impl ClipPolicy {
-    fn resolve(self) -> PyResult<inku_render::render::CompatFillClipPolicy> {
-        if !self.tolerance_pixels.is_finite() || self.tolerance_pixels <= 0.0 {
-            return Err(PyValueError::new_err(
-                "invalid render resources: clip_policy tolerance_pixels must be finite and positive",
-            ));
-        }
-        Ok(inku_render::render::CompatFillClipPolicy {
-            tolerance_pixels: self.tolerance_pixels,
-            limits: inku_render::compat_clip::ClipLimits {
-                max_nodes: self.max_nodes,
-                max_path_elements: self.max_path_elements,
-                max_flattened_points: self.max_flattened_points,
-                max_work: self.max_work,
-                max_output_vertices: self.max_output_vertices,
-            },
-        })
-    }
 }
 
 #[pyfunction]
@@ -142,38 +102,6 @@ fn render_with_svg_limit(
                             .unwrap_or_else(|| format!("render failed: {error}")),
                     )
                 })?;
-            let metadata = serde_json::to_string(&output.metadata).map_err(|error| {
-                PyValueError::new_err(format!("metadata serialization failed: {error}"))
-            })?;
-            Ok((output.svg, metadata))
-        })
-    })
-}
-
-/// Render one canonical coarse request under independent caller-owned resource authority.
-#[pyfunction]
-fn render_with_resources(
-    py: Python<'_>,
-    request_json: &str,
-    resources_json: &str,
-) -> PyResult<(String, String)> {
-    catch_python_panic(|| {
-        py.detach(|| {
-            let request = serde_json::from_str(request_json).map_err(|error| {
-                PyValueError::new_err(format!("invalid render request: {error}"))
-            })?;
-            let resources: RenderResources =
-                serde_json::from_str(resources_json).map_err(|error| {
-                    PyValueError::new_err(format!("invalid render resources: {error}"))
-                })?;
-            let clip_policy = resources.clip_policy.resolve()?;
-            let output = inku_render::render::render_with_resources(
-                request,
-                &resources.hard_policy,
-                resources.operational_budget,
-                clip_policy,
-            )
-            .map_err(|error| PyValueError::new_err(format!("render failed: {error}")))?;
             let metadata = serde_json::to_string(&output.metadata).map_err(|error| {
                 PyValueError::new_err(format!("metadata serialization failed: {error}"))
             })?;
@@ -327,20 +255,6 @@ fn pipeline_plugin_calls<'py>(
 }
 
 #[pyfunction]
-fn pipeline_render_saved<'py>(
-    py: Python<'py>,
-    input_bytes: &Bound<'py, PyBytes>,
-) -> PyResult<Bound<'py, PyBytes>> {
-    catch_python_panic(|| {
-        Ok({
-            let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_app_logic::render_saved(input));
-            PyBytes::new(py, &output)
-        })
-    })
-}
-
-#[pyfunction]
 fn pipeline_render_saved_with_svg_limit<'py>(
     py: Python<'py>,
     input_bytes: &Bound<'py, PyBytes>,
@@ -449,41 +363,12 @@ fn pipeline_recompose<'py>(
     })
 }
 
-/// Another touch written into a work's visible instructions (the author, 2026-10-14).
-#[pyfunction]
-fn pipeline_retouch<'py>(
-    py: Python<'py>,
-    input_bytes: &Bound<'py, PyBytes>,
-) -> PyResult<Bound<'py, PyBytes>> {
-    catch_python_panic(|| {
-        Ok({
-            let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_app_logic::retouch(input));
-            PyBytes::new(py, &output)
-        })
-    })
-}
-
 /// The ranges the composition writes by name, for the host's display (draw-system05).
 #[pyfunction]
 fn pipeline_composition_ranges() -> PyResult<String> {
     catch_python_panic(|| Ok(inku_app_logic::composition_ranges()))
 }
 
-/// The states of a work's completion ranges, for the instruction editor (A3).
-#[pyfunction]
-fn pipeline_completion_range_states<'py>(
-    py: Python<'py>,
-    input_bytes: &Bound<'py, PyBytes>,
-) -> PyResult<Bound<'py, PyBytes>> {
-    catch_python_panic(|| {
-        Ok({
-            let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_app_logic::completion_range_states(input));
-            PyBytes::new(py, &output)
-        })
-    })
-}
 #[pyfunction]
 fn pipeline_placement_states<'py>(
     py: Python<'py>,
@@ -1065,7 +950,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(renderer_reference_json, module)?)?;
     module.add_function(wrap_pyfunction!(render, module)?)?;
     module.add_function(wrap_pyfunction!(render_with_svg_limit, module)?)?;
-    module.add_function(wrap_pyfunction!(render_with_resources, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_version_report, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_line_animation, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_canvas_registry, module)?)?;
@@ -1080,7 +964,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         pipeline_explain_plugin_diagnostics,
         module
     )?)?;
-    module.add_function(wrap_pyfunction!(pipeline_render_saved, module)?)?;
     module.add_function(wrap_pyfunction!(
         pipeline_render_saved_with_svg_limit,
         module
@@ -1091,9 +974,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v3, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v4, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_recompose, module)?)?;
-    module.add_function(wrap_pyfunction!(pipeline_retouch, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_composition_ranges, module)?)?;
-    module.add_function(wrap_pyfunction!(pipeline_completion_range_states, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_placement_states, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_placement_rewrite, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_canonical_json, module)?)?;

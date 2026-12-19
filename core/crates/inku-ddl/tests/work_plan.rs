@@ -90,7 +90,7 @@ fn offered_scene_and_object_words_are_normalized_and_printed() {
         ("3枚の｛若葉｝。", ResolvedInstructionLanguage::Ja),
         ("3 {young leaves}.", ResolvedInstructionLanguage::En),
     ] {
-        let result = inku_ddl::compile_ddl_to_score(
+        let result = common::compile_ddl_to_score(
             inku_ddl::NormalizedDdlDocument::new(source, language, vec![lock.clone()]).unwrap(),
             std::slice::from_ref(&scene),
             Some(37),

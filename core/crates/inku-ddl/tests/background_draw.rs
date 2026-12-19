@@ -1,12 +1,13 @@
+mod common;
+
 use std::collections::BTreeMap;
 
 use inku_ddl::{
     CompilerExecutionDisposition, CompilerExecutionOmissionUnit, CompilerLockState,
     MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument, PlacementMemberKind,
     ResolvedInstructionLanguage as Language, ScoreErrorPolicy, ScoreFieldGap, ScoreLoweringContext,
-    ScoreLoweringOutcome, SemanticDeliveryOwner, compile_ddl_to_score,
-    compile_ddl_to_score_with_resources, compile_typed_ddl, plan_verified_stage15,
-    stage15_transformation_input, transform_stage15,
+    ScoreLoweringOutcome, SemanticDeliveryOwner, compile_ddl_to_score_with_resources,
+    compile_typed_ddl, plan_verified_stage15, stage15_transformation_input, transform_stage15,
 };
 use inku_render::palette::work_palette_context;
 use inku_score::{
@@ -187,33 +188,23 @@ fn fill_target_roles_keep_bilingual_canonical_meaning_and_original_operand_indic
     // The accepted head of the unresolved clause stays in the projection
     // (and is omitted downstream for its missing action), so the projected
     // digest differs from the clean source. The fill still reaches lowering
-    // as the same instruction with the same reason, owned by its original
-    // index.
-    let fill_owner = |result: &inku_ddl::CompilerExecutionResult| {
+    // as the same instruction, owned by its original index.
+    let fill_owner = |result: &inku_ddl::CompilerResourceExecutionResult| {
         result
-            .downstream_diagnostics()
-            .iter()
-            .find(|diagnostic| {
-                diagnostic.reason == inku_ddl::ScoreFieldGap::FillRequiresRegionMaterialization
-            })
-            .map(|diagnostic| diagnostic.disposition.clone())
+            .score()
+            .and_then(|score| score.fill_groups.first())
+            .map(|group| group.owner.clone())
     };
     assert_eq!(
         fill_owner(&clean),
-        Some(inku_ddl::ScoreDiagnosticDisposition::Omitted {
-            unit: inku_ddl::ScoreOmissionUnit::SourceInstruction {
-                instruction_index: 1
-            },
-            appearance_resolution: None,
+        Some(inku_score::FillGroupOwner::Instruction {
+            source_instruction_index: 1
         })
     );
     assert_eq!(
         fill_owner(&recovered),
-        Some(inku_ddl::ScoreDiagnosticDisposition::Omitted {
-            unit: inku_ddl::ScoreOmissionUnit::SourceInstruction {
-                instruction_index: 2
-            },
-            appearance_resolution: None,
+        Some(inku_score::FillGroupOwner::Instruction {
+            source_instruction_index: 2
         }),
         "the fill keeps its original operand after an earlier unresolved clause"
     );
@@ -370,8 +361,8 @@ fn execute(
     language: Language,
     definitions: &[MacroDefinition],
     context: ScoreLoweringContext,
-) -> inku_ddl::CompilerExecutionResult {
-    compile_ddl_to_score(
+) -> inku_ddl::CompilerResourceExecutionResult {
+    common::compile_ddl_to_score(
         document(source, language, definitions),
         definitions,
         Some(23),
@@ -720,8 +711,8 @@ fn direct_and_macro_draw_share_geometry_and_repeated_plan() {
         direct.downstream_diagnostics()
     );
     assert_eq!(
-        direct.score(),
-        macro_result.score(),
+        common::geometry(direct.score()),
+        common::geometry(macro_result.score()),
         "{:?} {:?}",
         macro_result.upstream_diagnostics(),
         macro_result.downstream_diagnostics()
@@ -779,7 +770,10 @@ fn omitted_position_is_a_shared_execution_default_with_explicit_position_priorit
         std::slice::from_ref(&definition),
         context(),
     );
-    assert_eq!(result.score(), macro_result.score());
+    assert_eq!(
+        common::geometry(result.score()),
+        common::geometry(macro_result.score())
+    );
     let explicit = execute(
         "place a red circle at horizontal 0.3 vertical 0.6.",
         Language::En,

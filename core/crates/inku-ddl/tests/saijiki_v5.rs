@@ -1,3 +1,5 @@
+mod common;
+
 use inku_ddl::*;
 fn migrate(source: &str, language: ResolvedInstructionLanguage) -> saijiki_v5::PlacementMigration {
     let doc = NormalizedDdlDocument::new(source, language, vec![]).unwrap();
@@ -152,7 +154,7 @@ fn crescent_width_is_a_dimension_in_both_languages() {
         ),
     ] {
         let doc = NormalizedDdlDocument::new(s, lang, vec![]).unwrap();
-        let result = compile_ddl_to_score(
+        let result = common::compile_ddl_to_score(
             doc,
             &[],
             Some(23),

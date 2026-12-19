@@ -1,7 +1,9 @@
+mod common;
+
 use inku_ddl::{
     MacroDefinition, MacroExpansionLimits, MacroInvocationResolutionDiagnosticKind, MacroLock,
     NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreErrorPolicy, ScoreLoweringContext,
-    compile_ddl_to_score, resolve_macro_invocations,
+    resolve_macro_invocations,
 };
 use inku_score::Color;
 use serde_json::Value;
@@ -61,7 +63,7 @@ fn old_notation_is_omitted_and_the_braced_v1_word_still_draws() {
         );
         assert_eq!(resolved.resolved.len(), 1);
         let compile = |doc| {
-            compile_ddl_to_score(
+            common::compile_ddl_to_score(
                 doc,
                 std::slice::from_ref(&definition),
                 Some(37),
@@ -84,7 +86,11 @@ fn old_notation_is_omitted_and_the_braced_v1_word_still_draws() {
         );
         let only_new =
             compile(NormalizedDdlDocument::new(braced, language, vec![lock.clone()]).unwrap());
-        assert_eq!(with_old.score(), only_new.score(), "{source}");
+        assert_eq!(
+            common::geometry(with_old.score()),
+            common::geometry(only_new.score()),
+            "{source}"
+        );
     }
 }
 

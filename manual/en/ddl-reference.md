@@ -765,7 +765,7 @@ Save only the DDL text as UTF-8 in `example.ddl` and use the CLI's existing conn
 
 ```sh
 inku-cli paint --file example.ddl --input-mode ddl \
-  --stage1-model chatgpt:gpt-6-luna --instruction-lang ja \
+  --stage1-model chatgpt:gpt-6.2-sol --instruction-lang ja \
   --no-save-artifacts -o ./out
 ```
 

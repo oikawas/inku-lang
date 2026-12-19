@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use inku_ddl::{MacroDefinition, SAIJIKI_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID};
+use inku_ddl::{MacroDefinition, SAIJIKI_ASSET_ID, SAIJIKI_V2_ASSET_ID};
 use serde_json::{Map, Value, json};
 
 use crate::shipping_defaults::{Refused, refused};
@@ -215,12 +215,10 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
     let mut approximated_words = json!([]);
     let mut approximated_definition_reference_count = 0usize;
     if edition != SAIJIKI_ASSET_ID {
-        let migrate: fn(Vec<u8>) -> Vec<u8> = match edition {
-            SAIJIKI_V2_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v2,
-            SAIJIKI_V3_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v3,
-            inku_ddl::SAIJIKI_V4_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v4,
-            _ => return Err("edition_unknown".into()),
-        };
+        // A Macro export is never written with the first edition.
+        let migrate = crate::saijiki_migration::migrator_for_edition(edition)
+            .filter(|_| edition != inku_ddl::SAIJIKI_V1_ASSET_ID)
+            .ok_or("edition_unknown")?;
         let definitions: Vec<Value> = plugins
             .iter()
             .map(|item| item["definition"].clone())
@@ -721,12 +719,9 @@ fn migrate_ddl_v2_export(request: &Map<String, Value>) -> ResultValue {
     let source = required(request, "source")?;
     let language = required(request, "language")?;
     let edition = required(request, "saijiki")?;
-    let migrate = match edition {
-        "inku.saijiki.v2" => crate::saijiki_migration::migrate_saijiki_v2,
-        "inku.saijiki.v3" => crate::saijiki_migration::migrate_saijiki_v3,
-        "inku.saijiki.v4" => crate::saijiki_migration::migrate_saijiki_v4,
-        _ => return Err("invalid_saijiki_edition".into()),
-    };
+    let migrate = crate::saijiki_migration::migrator_for_edition(edition)
+        .filter(|_| edition != inku_ddl::SAIJIKI_V1_ASSET_ID)
+        .ok_or("invalid_saijiki_edition")?;
     let plugins = array(&json!(request), "plugins")?;
     let definitions: Vec<Value> = plugins.iter().map(|p| p["definition"].clone()).collect();
     let call = |value: &Value| -> Value {

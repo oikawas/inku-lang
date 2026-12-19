@@ -772,7 +772,7 @@ AI が DDL を書くときも、この診断を隠して成功としない。対
 
 ```sh
 inku-cli paint --file example.ddl --input-mode ddl \
-  --stage1-model chatgpt:gpt-6-luna --instruction-lang ja \
+  --stage1-model chatgpt:gpt-6.2-sol --instruction-lang ja \
   --no-save-artifacts -o ./out
 ```
 

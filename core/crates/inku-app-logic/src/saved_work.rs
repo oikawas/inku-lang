@@ -179,7 +179,7 @@ pub fn saved_work(input_bytes: Vec<u8>) -> Vec<u8> {
 
 pub fn saved_work_bytes(input_bytes: &[u8]) -> Vec<u8> {
     let answer = catch_unwind(AssertUnwindSafe(|| dispatch(input_bytes)))
-        .unwrap_or_else(|_| Err(refuse("internal", "panic")));
+        .unwrap_or_else(|_| Err(refuse("internal_invariant", "panic")));
     let value = answer.unwrap_or_else(|failure| {
         let mut result = json!({"outcome":"refused","code":failure.code,"reason":failure.reason});
         if let Some(needed) = failure.need_bodies {

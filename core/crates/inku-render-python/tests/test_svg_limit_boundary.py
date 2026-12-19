@@ -198,3 +198,13 @@ def test_svg_limit_saved_native_matches_old_metadata():
     assert result == expected
     error_bytes, svg = native.pipeline_render_saved_with_svg_limit(b"{", 32 << 20)
     assert json.loads(error_bytes)["error"] == "invalid_saved_performance" and svg is None
+
+
+def test_svg_limit_native_entries_refuse_an_allowance_outside_the_range():
+    payload = _bytes({"score": {"version": "0.9.0", "instructions": []}, "options": _options()}).decode()
+    maximum = 64 << 20
+    for limit in (0, maximum + 1):
+        with pytest.raises(ValueError, match="invalid SVG byte allowance"):
+            native.render_with_svg_limit(payload, limit)
+        result_bytes, svg = native.pipeline_render_saved_with_svg_limit(b"{", limit)
+        assert json.loads(result_bytes)["error"] == "invalid_svg_limit" and svg is None

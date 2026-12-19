@@ -214,3 +214,17 @@ fn a_third_binds_and_moves_without_decimal_rounding() {
     assert_eq!(moved, text.replace("1/3", "2/3"));
     assert_eq!(state(&moved, &record), "numbers_changed");
 }
+
+/// `record` is public, so a caller can break its shape after `resolve`. A
+/// settle of such a record answers nothing instead of panicking.
+#[test]
+fn settle_of_a_record_whose_shape_was_broken_answers_nothing() {
+    let source = "「月」（横0.5、縦1）に、赤い円を1個置く。";
+    for broken in [json!(null), json!({"schema": "x"}), json!([1, 2])] {
+        let mut record = PlacementRecord::resolve(&doc(source), None, None);
+        record.record = broken.clone();
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| record.settle()))
+            .unwrap_or_else(|_| panic!("settle panicked on {broken}"));
+        assert_eq!(outcome, None, "{broken}");
+    }
+}

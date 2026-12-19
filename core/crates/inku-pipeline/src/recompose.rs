@@ -243,6 +243,12 @@ pub(crate) fn pinned_box(
 
 /// The visible source as a document, with the locks of the definitions the
 /// pipeline configuration carries.
+/// Whether `source` is no longer than the run's configured source limit. The
+/// side entries compile what they are given, so each asks this first.
+pub(crate) fn source_within_limit(config: &crate::machine::PipelineConfig, source: &str) -> bool {
+    source.len() <= config.prompt_limits.max_source_bytes
+}
+
 pub(crate) fn document(
     source: &str,
     language: ResolvedInstructionLanguage,
@@ -826,6 +832,9 @@ pub fn recompose_json(input: &[u8]) -> Vec<u8> {
     let Ok(limits) = request.config.compiler.macro_limits() else {
         return br#"{"error":"invalid_request"}"#.to_vec();
     };
+    if !source_within_limit(&request.config, &request.source) {
+        return br#"{"error":"invalid_request"}"#.to_vec();
+    }
     let (result, placement_record) = phrases::route(&request, limits).unwrap_or_else(|| {
         (
             recompose_with_laws(
@@ -1021,6 +1030,53 @@ mod tests {
             .expect("written");
             assert_eq!(range["words"]["ja"], written.words_ja.as_str(), "{index}");
             assert_eq!(range["words"]["en"], written.words_en.as_str(), "{index}");
+        }
+    }
+
+    /// The side entries compile the source they are given, so a source longer
+    /// than the run's `prompt_limits.max_source_bytes` is not read at all.
+    #[test]
+    fn a_source_over_the_configured_limit_is_not_read_by_the_side_entries() {
+        let source = "黒い背景に、白い四角を中心に置く。赤い円を1個置く。";
+        let record = json!({"schema": "inku.completion-ranges.v1", "ranges": []});
+        type Entry = fn(&[u8]) -> Vec<u8>;
+        let entries: [(&str, Entry, Value); 4] = [
+            (
+                "recompose",
+                super::recompose_json,
+                json!({"mode": "principled", "seed": "1", "work_id": "w"}),
+            ),
+            ("retouch", crate::retouch::retouch_json, json!({})),
+            (
+                "completion_ranges",
+                crate::completion_ranges::completion_range_states_json,
+                json!({"completion_ranges": record}),
+            ),
+            (
+                "placement",
+                crate::placement::placement_states_json,
+                json!({}),
+            ),
+        ];
+        for (name, entry, extra) in entries {
+            let ask = |limit: Option<usize>| {
+                let mut config = crate::focused_flow::config();
+                config.language = inku_ddl::ResolvedInstructionLanguage::Ja;
+                if let Some(limit) = limit {
+                    config.prompt_limits.max_source_bytes = limit;
+                }
+                let mut request = json!({"config": config, "source": source});
+                for (key, value) in extra.as_object().unwrap() {
+                    request[key] = value.clone();
+                }
+                serde_json::from_slice::<Value>(&entry(&serde_json::to_vec(&request).unwrap()))
+                    .unwrap()
+            };
+            let within = ask(None);
+            assert!(within.get("error").is_none(), "{name}: {within}");
+            let over = ask(Some(source.len() - 1));
+            assert_eq!(over, json!({"error": "invalid_request"}), "{name}");
+            assert!(ask(Some(source.len())).get("error").is_none(), "{name}");
         }
     }
 }

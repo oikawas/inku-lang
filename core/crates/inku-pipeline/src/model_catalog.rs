@@ -973,6 +973,16 @@ fn normalize_models(models: &Value) -> Vec<Value> {
     result
 }
 
+/// Every model row of every provider in `settings` is an object, the form
+/// `provider_catalog` writes its labels into.
+fn model_rows_are_objects(settings: &Value) -> bool {
+    settings["providers"].as_object().is_none_or(|providers| {
+        providers
+            .values()
+            .all(|provider| array(provider.get("models")).iter().all(Value::is_object))
+    })
+}
+
 fn provider_catalog(
     settings: &Value,
     order: &Value,
@@ -1289,6 +1299,11 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
             | "access_targets" | "access_apply",
         ) => model_refresh::run(request),
         Some("normalize_models") => json!({"models":normalize_models(&request["models"])}),
+        Some("provider_catalog" | "model_offered")
+            if !model_rows_are_objects(&request["settings"]) =>
+        {
+            json!({"outcome":"refused","reason":"invalid_settings"})
+        }
         Some("provider_catalog") => {
             json!({"providers":provider_catalog(&request["settings"], &request["order"],
             request["include_disabled"].as_bool().unwrap_or(true), request["include_developer"].as_bool().unwrap_or(true),
@@ -2045,5 +2060,24 @@ mod tests {
                     "subscription_sharing_user_unavailable"],
                 "failure_actions":["usage","retry","consent","settings","models","edit","reconnect","diagnose"]})
         );
+    }
+
+    /// A settings row that is not an object used to panic inside the catalog;
+    /// the host is told the settings are invalid instead.
+    #[test]
+    fn a_model_row_that_is_not_an_object_is_refused_not_panicked() {
+        for action in ["provider_catalog", "model_offered"] {
+            let request = json!({
+                "schema": "inku.model-catalog-request.v1", "action": action,
+                "order": ["openai"], "provider": "openai", "model": "x",
+                "settings": {"providers": {"openai": {"id": "openai", "models": ["not-an-object"]}}},
+            });
+            let bytes = serde_json::to_vec(&request).unwrap();
+            let answer = std::panic::catch_unwind(|| model_catalog_json(&bytes))
+                .unwrap_or_else(|_| panic!("{action} panicked on a model row that is a string"));
+            let answer: Value = serde_json::from_slice(&answer).unwrap();
+            assert_eq!(answer["outcome"], "refused", "{action}: {answer}");
+            assert_eq!(answer["reason"], "invalid_settings", "{action}: {answer}");
+        }
     }
 }

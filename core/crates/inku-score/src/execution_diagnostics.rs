@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum ScoreExecutionReason {
     InvalidCompactPerformance,
+    /// The input Score cannot be canonicalized, so its digest cannot be named.
+    NonCanonicalScore,
     InvalidFillTarget,
     MissingNotTouchingReference,
     NotTouchingReferenceOmitted,

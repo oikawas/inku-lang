@@ -148,7 +148,10 @@ pub fn value_noise_1d(x: f64, seed: Seed) -> f64 {
 /// Value noise whose lattice closes after `period` cells.
 #[must_use]
 pub fn periodic_value_noise_1d(x: f64, seed: Seed, period: i64) -> f64 {
-    assert!(period > 0, "periodic noise requires a positive period");
+    // A lattice without a cell has no value; a public caller gets 0, not a panic.
+    if period <= 0 {
+        return 0.0;
+    }
     let xi = x.floor() as i64;
     let xf = x - xi as f64;
     let lower = hash_to_unit(xi.rem_euclid(period), seed);

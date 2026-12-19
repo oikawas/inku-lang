@@ -103,7 +103,9 @@ pub(crate) enum RangeUse {
 /// The anchor region of a mark placed with its position omitted: the middle
 /// cell shrunk to two thirds, 7/18..11/18 on both axes.
 pub(crate) fn omitted_position_bounds() -> [f64; 4] {
-    rational_bounds_as_f64(place_anchor_bounds(widen(CENTER_RANGE)))
+    rational_bounds_as_f64(
+        place_anchor_bounds(widen(CENTER_RANGE)).expect("the middle cell shrinks within u64"),
+    )
 }
 
 pub(crate) const NORMAL_SHORT_EDGE_RATIO: (i128, i128) = (6, 25);
@@ -204,9 +206,9 @@ pub(crate) fn anchor_rational_bounds(
     range_use: RangeUse,
     context: crate::score_angle::ScoreAngleContext<'_>,
 ) -> Option<RationalRange> {
-    position_range(source, range_use, context).map(|range| match range_use {
+    position_range(source, range_use, context).and_then(|range| match range_use {
         RangeUse::Place => place_anchor_bounds(range),
-        RangeUse::Distribute => range,
+        RangeUse::Distribute => Some(range),
     })
 }
 
@@ -221,35 +223,36 @@ pub(crate) fn anchor_bounds(
 /// Shrink a range to two thirds about its center on both axes, exactly. A mark
 /// anchored in a corner cell then stays mostly on the canvas, and the middle
 /// cell gives 7/18..11/18, close to the earlier center region 0.39..0.61.
-pub(crate) fn place_anchor_bounds(range: RationalRange) -> RationalRange {
-    let (x0, x1) = shrink_two_thirds(range[0], range[2]);
-    let (y0, y1) = shrink_two_thirds(range[1], range[3]);
-    [x0, y0, x1, y1]
+/// A range whose shrunk fractions do not fit u64 has no such region.
+pub(crate) fn place_anchor_bounds(range: RationalRange) -> Option<RationalRange> {
+    let (x0, x1) = shrink_two_thirds(range[0], range[2])?;
+    let (y0, y1) = shrink_two_thirds(range[1], range[3])?;
+    Some([x0, y0, x1, y1])
 }
 
 // start + (end - start) / 6 and end - (end - start) / 6, reduced. A range
 // written in numbers has denominators of at most one million, so the shrunk
 // denominator stays below 6e12 and fits u64 exactly.
-fn shrink_two_thirds(start: (u64, u64), end: (u64, u64)) -> ((u64, u64), (u64, u64)) {
+fn shrink_two_thirds(start: (u64, u64), end: (u64, u64)) -> Option<((u64, u64), (u64, u64))> {
     let (a, b) = (i128::from(start.0), i128::from(start.1));
     let (c, d) = (i128::from(end.0), i128::from(end.1));
     let denominator = 6 * b * d;
     let width = c * b - a * d;
-    (
-        reduced(6 * a * d + width, denominator),
-        reduced(6 * c * b - width, denominator),
-    )
+    Some((
+        reduced(6 * a * d + width, denominator)?,
+        reduced(6 * c * b - width, denominator)?,
+    ))
 }
 
-fn reduced(numerator: i128, denominator: i128) -> (u64, u64) {
+fn reduced(numerator: i128, denominator: i128) -> Option<(u64, u64)> {
     fn gcd(a: i128, b: i128) -> i128 {
         if b == 0 { a.abs() } else { gcd(b, a % b) }
     }
     let divisor = gcd(numerator, denominator).max(1);
-    (
-        u64::try_from(numerator / divisor).expect("a shrunk range is non-negative and fits u64"),
-        u64::try_from(denominator / divisor).expect("a shrunk range denominator fits u64"),
-    )
+    Some((
+        u64::try_from(numerator / divisor).ok()?,
+        u64::try_from(denominator / divisor).ok()?,
+    ))
 }
 
 fn rational_bounds_as_f64(bounds: RationalRange) -> [f64; 4] {
@@ -1415,11 +1418,11 @@ mod tests {
         );
         assert_eq!(
             place_anchor_bounds(widen(CENTER_RANGE)),
-            [(7, 18), (7, 18), (11, 18), (11, 18)]
+            Some([(7, 18), (7, 18), (11, 18), (11, 18)])
         );
         assert_eq!(
             anchor_rational_bounds(RangeSource::Omitted, RangeUse::Place, context),
-            Some(place_anchor_bounds(widen(CENTER_RANGE)))
+            place_anchor_bounds(widen(CENTER_RANGE))
         );
         assert_eq!(
             anchor_rational_bounds(RangeSource::Omitted, RangeUse::Distribute, context),
@@ -1429,16 +1432,21 @@ mod tests {
         // the corners, whose denominators are the largest.
         assert_eq!(
             place_anchor_bounds(widen([(9, 10), (0, 1), (1, 1), (1, 1)])),
-            [(11, 12), (1, 6), (59, 60), (5, 6)]
+            Some([(11, 12), (1, 6), (59, 60), (5, 6)])
         );
         // A range written in numbers shrinks the same way, beyond u8.
+        // A range whose shrunk denominator would not fit u64 has no region.
+        assert_eq!(
+            place_anchor_bounds([(1, u64::MAX), (0, 1), (1, 1), (1, 1)]),
+            None
+        );
         assert_eq!(
             place_anchor_bounds([(67, 100), (67, 100), (1, 1), (1, 1)]),
-            [(29, 40), (29, 40), (189, 200), (189, 200)]
+            Some([(29, 40), (29, 40), (189, 200), (189, 200)])
         );
         assert_eq!(
             place_anchor_bounds(widen(CORNER_REGIONS[0])),
-            [(1, 30), (1, 30), (1, 6), (1, 6)]
+            Some([(1, 30), (1, 30), (1, 6), (1, 6)])
         );
         assert_eq!(
             payload["author_resolved_omission"]["position"]["place_region"],

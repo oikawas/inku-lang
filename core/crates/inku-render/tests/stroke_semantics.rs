@@ -220,3 +220,40 @@ fn closed_contour_corrects_the_seam_without_opening_the_band() {
     assert!(result.left.iter().all(|point| point.x.is_finite()));
     assert!(result.right.iter().all(|point| point.x.is_finite()));
 }
+
+/// The stroke synthesizers are public: a request they cannot perform answers
+/// an empty stroke instead of panicking.
+#[test]
+fn a_request_below_the_minimum_is_an_empty_stroke_not_a_panic() {
+    let request = StrokeRequest {
+        start: Point::new(0.0, 0.0),
+        end: Point::new(800.0, 0.0),
+        base_width: 150.0,
+        weight: Weight::BrushThick,
+        seed: 41,
+        sample_count: 1,
+        wild: false,
+        grid_step: 0.0,
+        support: DEFAULT_SUPPORT,
+    };
+    let single = std::panic::catch_unwind(|| synthesize_stroke(request))
+        .expect("a one-sample stroke must not panic");
+    assert!(single.samples.is_empty() && single.outline.is_empty());
+    let anchors = std::collections::BTreeSet::new();
+    let none = std::panic::catch_unwind(|| {
+        inku_render::stroke::synthesize_contour(inku_render::stroke::ContourStrokeRequest {
+            centerline: &[],
+            base_width: 24.0,
+            weight: Weight::BrushThick,
+            seed: 1,
+            closed: false,
+            anchors: &anchors,
+            grid_step: 0.0,
+            wild: false,
+            support: DEFAULT_SUPPORT,
+            terminal: inku_render::stroke::StrokeTerminal::Taper,
+        })
+    })
+    .expect("a contour without points must not panic");
+    assert!(none.samples.is_empty() && none.left.is_empty() && none.right.is_empty());
+}

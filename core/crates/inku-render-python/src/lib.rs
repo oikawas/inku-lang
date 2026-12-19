@@ -126,6 +126,9 @@ fn render_with_svg_limit(
     request_json: &str,
     max_svg_bytes: usize,
 ) -> PyResult<(String, String)> {
+    if max_svg_bytes == 0 || max_svg_bytes > inku_svg_raster::MAX_SVG_BYTES {
+        return Err(PyValueError::new_err("invalid SVG byte allowance"));
+    }
     catch_python_panic(|| {
         py.detach(|| {
             let request = serde_json::from_str(request_json).map_err(|error| {

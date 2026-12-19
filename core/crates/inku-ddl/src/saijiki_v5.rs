@@ -21,7 +21,7 @@ fn number(x: Rational) -> ResultOf<String> {
         .numerator()
         .checked_mul(1_000_000)
         .ok_or("dimension_precision")?;
-    if n % x.denominator() != 0 {
+    if x.denominator() <= 0 || n % x.denominator() != 0 {
         return Err("dimension_precision");
     }
     let value = n / x.denominator();

@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - A solid face of watercolor, oil pastel, painting knife or etching no longer writes a filter that nothing uses, so those works stay inside what the Mac, iPhone and Android screens draw directly (render engine 111). Pictures do not change.
 
+- An object template's body now draws as the same instruction does outside it (render engine 111): a free line in a body turns away from the other marks of the body and the marks outside, a closed arc pair's ink spread goes on its fill once and not again on each arc, and the colours of a body mix into the media outside and inside it. A body that names a process (`scraped`, `reserved`, `restated`) is refused as the body's placement groups are; only the API and hand-written Scores could reach it. The drypoint's and etching's texture filter and the painting knife's tooth filter are written only when a mark refers to them (the pictures do not change). No saved work of the 2026-12-17 snapshot holds any of these cases.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

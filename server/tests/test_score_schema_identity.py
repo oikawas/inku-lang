@@ -191,6 +191,18 @@ def test_score25_process_needs_its_edition_and_is_left_out_when_absent() -> None
                                                 "body": {"version": "0.25.0", "instructions": []}}]})
 
 
+def test_object_template_body_cannot_name_a_process() -> None:
+    for process in ("scraped", "reserved", "restated"):
+        data = {"version": "0.25.0", "instructions": [{"primitive": "square"}],
+                "object_templates": [{"instruction_index": 0, "aspect": [1, 1],
+                                      "body": {"version": "0.25.0",
+                                               "instructions": [{"primitive": "circle", "process": process}]}}]}
+        with pytest.raises(ValueError, match="object template body cannot contain process"):
+            Score.model_validate(data)
+        # The same instruction outside the body is accepted.
+        Score.model_validate({"version": "0.25.0", "instructions": [{"primitive": "circle", "process": process}]})
+
+
 def _canonical_score_schema_bytes() -> bytes:
     return json.dumps(
         Score.model_json_schema(),

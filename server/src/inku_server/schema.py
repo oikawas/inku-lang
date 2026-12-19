@@ -1982,4 +1982,6 @@ class Score(ScoreBody):
                 raise ValueError("object template body cannot contain placement groups")
             if any(group.member.symbolic is None or group.member.symbolic.instance_count != 1 for group in body.repetition_groups):
                 raise ValueError("object template body repetition must have one instance")
+            if any(instruction.process is not None for instruction in body.instructions):
+                raise ValueError("object template body cannot contain process")
         return self

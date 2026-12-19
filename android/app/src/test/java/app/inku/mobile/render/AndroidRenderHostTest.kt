@@ -208,7 +208,7 @@ private class CapturingRenderBridge : RenderBridge {
     override fun renderEngineVersion(): String = "41"
     override fun rendererReferenceJson(): String = "{}"
 
-    override fun render(requestJson: String): NativeRenderOutput {
+    override fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput {
         renderFailure?.let { throw it }
         lastRenderRequestJson = requestJson
         return NativeRenderOutput(

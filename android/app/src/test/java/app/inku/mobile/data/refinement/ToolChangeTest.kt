@@ -62,5 +62,4 @@ internal class RecordingVariantsBinding(private val answer: (String) -> String) 
     override fun canvasRegistry(): String = error("unexpected")
     override fun resolvePalette(inputBytes: ByteArray): ByteArray = error("unexpected")
     override fun resolveMacroCatalog(inputBytes: ByteArray): ByteArray = error("unexpected")
-    override fun renderSaved(inputBytes: ByteArray): ByteArray = error("unexpected")
 }

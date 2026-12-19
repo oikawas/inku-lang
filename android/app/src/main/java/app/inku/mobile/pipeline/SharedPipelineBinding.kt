@@ -19,7 +19,6 @@ interface SharedPipelineBinding {
         """{"schema":"inku.composition-names.v1","forms":[]}"""
     fun resolvePalette(inputBytes: ByteArray): ByteArray
     fun resolveMacroCatalog(inputBytes: ByteArray): ByteArray
-    fun renderSaved(inputBytes: ByteArray): ByteArray
     fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
         val request = JSONObject().put("action", "step_svg_limited_v2")
             .put("snapshot", if (snapshotBytes.isEmpty()) JSONObject.NULL else snapshotBytes.decodeToString())
@@ -31,7 +30,7 @@ interface SharedPipelineBinding {
     }
     fun savedWork(inputBytes: ByteArray): ByteArray = NativePipelineBridge.savedWork(inputBytes)
     fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput =
-        NativeSvgOutput(renderSaved(inputBytes), null)
+        throw PipelineHostException("binding_render_saved_svg_limited_unavailable")
 
     /** Selects other composition ranges without a model; an older binding leaves them alone. */
     fun recompose(inputBytes: ByteArray): ByteArray =
@@ -60,10 +59,6 @@ interface SharedPipelineBinding {
     /** The `draw_image_review` SVG for a snapshot waiting on it: `{"svg"}` or `{"error"}`. */
     fun imageReviewSvg(snapshotBytes: ByteArray, requestBytes: ByteArray): ByteArray =
         """{"error":"unavailable"}""".encodeToByteArray()
-
-    /** The shared record's three states; an older binding reports no recorded ranges. */
-    fun completionRangeStates(inputBytes: ByteArray): ByteArray =
-        """{"schema":"inku.completion-range-states.v1","ranges":[]}""".encodeToByteArray()
 
     /** Author-facing reasons for withheld plugin sentences; a host without it has none. */
     fun explainPluginDiagnostics(inputBytes: ByteArray): ByteArray =

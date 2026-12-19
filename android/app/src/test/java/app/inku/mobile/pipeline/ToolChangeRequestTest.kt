@@ -24,11 +24,10 @@ class ToolChangeRequestTest {
                 assertEquals("tool_render", asked.getString("action"))
                 return """{"schema":"inku.saved-variants.v1","outcome":"ok","ddl":"place one chalk circle.","score":{"instructions":[{"weight":"chalk","arrangement":{"resolved":{"owner":{"kind":"source_instruction","instruction_index":0}}}}]},"derivation_metadata":{"tool_mode":"uniform","tools":{"0":"chalk"},"changes":[{"index":0,"from":"pen","to":"chalk"}]}}""".encodeToByteArray()
             }
-            override fun renderSaved(inputBytes: ByteArray): ByteArray {
+            override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
                 rendered += JSONObject(inputBytes.toString(Charsets.UTF_8))
-                return """{"svg":"<svg/>","metadata":{}}""".encodeToByteArray()
+                return NativeSvgOutput("""{"svg":"<svg/>","metadata":{}}""".encodeToByteArray(), null)
             }
-            override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long) = NativeSvgOutput(renderSaved(inputBytes), null)
         }
         val config = SharedPipelineConfigBuilder(binding).build(SharedPipelineConfigRequest(
             resolvedLanguage = "en", canvasFormatId = "square", catalogSelectionId = "default",

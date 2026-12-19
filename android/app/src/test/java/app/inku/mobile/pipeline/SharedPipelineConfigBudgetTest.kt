@@ -41,7 +41,6 @@ class SharedPipelineConfigBudgetTest {
             macroInputs += inputBytes.toString(Charsets.UTF_8)
             return """{"schema":"inku.macro-catalog-resolution.v1","entries":[],"locks":[],"diagnostics":[]}""".encodeToByteArray()
         }
-        override fun renderSaved(inputBytes: ByteArray): ByteArray = error("not used")
     }
 
     /** A JSON value as sorted maps and lists, so two objects compare by content. */

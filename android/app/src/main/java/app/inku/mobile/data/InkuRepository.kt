@@ -1333,6 +1333,7 @@ class InkuRepository(
      */
     suspend fun exportSvg(item: HistoryItemEntity, profile: String): String {
         if (profile == "display") return withDescription(item.displaySvg, item.sourceText ?: item.originalInput)
+        app.inku.mobile.data.model.canvasAspectForRender(item.canvasAspect)
         val seeds = PaintSeeds.of(item)
         val description = item.sourceText ?: item.originalInput
         return pipeline.renderExportSvg(
@@ -1437,8 +1438,11 @@ class InkuRepository(
         return plan to renderRefinementCandidate(savedParent, plan)
     }
 
-    private suspend fun savedVariantParent(historyId: String): HistoryItemEntity =
-        getHistoryById(historyId)?.takeUnless { it.trashed } ?: error("saved variant parent was not found")
+    private suspend fun savedVariantParent(historyId: String): HistoryItemEntity {
+        val item = getHistoryById(historyId)?.takeUnless { it.trashed } ?: error("saved variant parent was not found")
+        app.inku.mobile.data.model.canvasAspectForRender(item.canvasAspect)
+        return item
+    }
 
     suspend fun fitSavedWork(historyId: String, paper: String): HistoryItemEntity {
         val parent = savedVariantParent(historyId)

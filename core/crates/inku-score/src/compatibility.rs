@@ -133,6 +133,11 @@ pub fn read_saved_score_value(mut value: Value) -> serde_json::Result<SavedScore
     // What the Score said, to find what the core did not read.
     let input_fields = (!known).then(|| object.clone());
 
+    // A Score that stores a resource policy is a compact one: its instructions
+    // each carry an arrangement, and a placeholder has to as well.
+    let compact = object
+        .get("resource_policy")
+        .is_some_and(|policy| !policy.is_null());
     let mut omitted_instructions = Vec::new();
     let score = if class == crate::ScoreVersionClass::Newer
         && matches!(object.get("instructions"), Some(Value::Array(_)))
@@ -144,6 +149,8 @@ pub fn read_saved_score_value(mut value: Value) -> serde_json::Result<SavedScore
         };
         let mut score: Score = serde_json::from_value(value)?;
         for (index, instruction) in instructions.into_iter().enumerate() {
+            let arrangement = instruction.get("arrangement").cloned();
+            let square = instruction.get("primitive").and_then(Value::as_str) == Some("square");
             match serde_json::from_value::<Instruction>(instruction) {
                 Ok(instruction) => score.instructions.push(instruction),
                 Err(error) => {
@@ -151,7 +158,12 @@ pub fn read_saved_score_value(mut value: Value) -> serde_json::Result<SavedScore
                         index,
                         reason: shortened(&error.to_string(), MAX_REASON_CHARS),
                     });
-                    score.instructions.push(placeholder_instruction());
+                    score.instructions.push(placeholder_instruction(
+                        index,
+                        arrangement,
+                        compact,
+                        square,
+                    ));
                 }
             }
         }
@@ -173,11 +185,41 @@ pub fn read_saved_score_value(mut value: Value) -> serde_json::Result<SavedScore
 /// The instruction kept in place of one the core could not read. It is hidden
 /// from the drawing; it only holds the place so that the indices of the groups,
 /// anchors and relations of the Score stay what they say.
-fn placeholder_instruction() -> Instruction {
-    serde_json::from_value(
-        serde_json::json!({"primitive": "circle", "center": [0.5, 0.5], "radius": 0.01}),
-    )
-    .expect("the placeholder instruction is a valid instruction")
+///
+/// In a compact Score (one that stores a resource policy) every instruction
+/// carries an arrangement, which the other fields' accounting and ordinals
+/// rest on. The placeholder keeps the one the instruction had when that reads
+/// on its own, and otherwise takes a single placement of its own.
+///
+/// A square stays a square: an object template needs a square for its owner.
+fn placeholder_instruction(
+    index: usize,
+    arrangement: Option<Value>,
+    compact: bool,
+    square: bool,
+) -> Instruction {
+    let mut placeholder = if square {
+        serde_json::json!({"primitive": "square", "position": [0.5, 0.5], "size": [0.01, 0.01]})
+    } else {
+        serde_json::json!({"primitive": "circle", "center": [0.5, 0.5], "radius": 0.01})
+    };
+    let kept = arrangement.filter(|arrangement| {
+        serde_json::from_value::<crate::Arrangement>(arrangement.clone()).is_ok()
+    });
+    if let Some(arrangement) = kept {
+        placeholder["arrangement"] = arrangement;
+    } else if compact {
+        placeholder["arrangement"] = serde_json::json!({"resolved": {
+            "anchor": {"kind": "named", "region": [0.5, 0.5, 0.5, 0.5]},
+            "count_origin": {"kind": "explicit"},
+            "domain": [1.0, 1.0],
+            "first_instance_ordinal": 0,
+            "ordinal_scheme": "source_member_then_instance_v1",
+            "owner": {"instruction_index": index, "kind": "source_instruction"},
+            "recipe": {"kind": "place"}
+        }});
+    }
+    serde_json::from_value(placeholder).expect("the placeholder instruction is a valid instruction")
 }
 
 fn shortened(text: &str, limit: usize) -> String {

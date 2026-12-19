@@ -12,16 +12,22 @@ import app.inku.mobile.data.db.WorkAnnotationEntity
 import app.inku.mobile.data.db.SavedContextStorage
 import app.inku.mobile.data.db.insert
 import app.inku.mobile.data.db.normalizeAnnotationNote
+import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.pipeline.AndroidWorkPipeline
 import app.inku.mobile.pipeline.SavedWorkCore
+import app.inku.mobile.ui.i18n.InkuFailure
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
 internal class WorkPackImport(private val database: InkuDatabase) {
-    suspend fun preview(pack: WorkPack): JSONObject = pack.planFor(database.openHelper.writableDatabase)
+    suspend fun preview(pack: WorkPack): JSONObject {
+        validateWorkPackCanvases(pack)
+        return pack.planFor(database.openHelper.writableDatabase)
+    }
 
     suspend fun apply(pack: WorkPack): List<HistoryItemEntity> = database.withTransaction {
+        validateWorkPackCanvases(pack)
         applyWorkPack(pack, pack.planFor(database.openHelper.writableDatabase), object : WorkPackSink {
             override suspend fun discardStaleLinks(historyIds: List<String>) =
                 SavedContextStorage.deleteHistoryLinks(database.openHelper.writableDatabase, historyIds)
@@ -38,6 +44,21 @@ internal class WorkPackImport(private val database: InkuDatabase) {
                 restoreEdgeMetadata(database.openHelper.writableDatabase, parentNodeId, childNodeId, metadataJson)
             override suspend fun annotation(item: WorkAnnotationEntity) = database.workAnnotationDao().upsert(item)
         })
+    }
+}
+
+/** Check all history records, including those the plan would skip. */
+internal fun validateWorkPackCanvases(pack: WorkPack) {
+    for (index in 0 until pack.entries.length()) {
+        val entry = pack.entries.getJSONObject(index)
+        if (entry.getString("kind") != "history") continue
+        val row = pack.row("history", entry.getString("key"))
+        try {
+            CanvasAspects.normalize(row.text("render_canvas_aspect"))
+        } catch (error: IllegalArgumentException) {
+            if (error.message != "unknown_canvas_format") throw error
+            throw InkuFailure("unknown_canvas_format") { it.historyWorkPackInvalidCanvas }
+        }
     }
 }
 

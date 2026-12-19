@@ -1,12 +1,22 @@
 package app.inku.mobile.ui.viewer
 
 import app.inku.mobile.ui.CaptionPosition
+import app.inku.mobile.data.model.installCanvasRegistryForJvmTest
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkViewerTest {
+
+    @Test
+    fun viewerRefusesMissingAndUnknownCanvasWithoutGuessing() {
+        installCanvasRegistryForJvmTest()
+        assertEquals(null, workViewerCanvasRatio(null))
+        assertEquals(null, workViewerCanvasRatio("unknown-format"))
+        assertEquals(2f / 3f, workViewerCanvasRatio("oban")!!, 0.0001f)
+        assertEquals(9f / 5f, workViewerCanvasRatio("pixel9_landscape_safe")!!, 0.0001f)
+    }
 
     private fun viewerSource(): String {
         var file = File("src/main/java/app/inku/mobile/ui/viewer/WorkViewer.kt")

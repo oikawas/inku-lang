@@ -1,6 +1,7 @@
 package app.inku.mobile.render
 
 import app.inku.mobile.data.model.CanvasAspects
+import app.inku.mobile.data.model.canvasAspectForRender
 import app.inku.mobile.data.model.ColorCatalog
 import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.pipeline.RenderRequest
@@ -111,7 +112,7 @@ class AndroidRenderHost(
             is String -> value.takeIf(String::isNotBlank)
             else -> null
         }
-        return CanvasAspects.normalize(requested ?: scoreCanvas)
+        return canvasAspectForRender(requested ?: scoreCanvas)
     }
 
     private fun resolvedSeed(explicit: Long?, score: JSONObject, key: String): BigInteger? {

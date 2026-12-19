@@ -39,7 +39,7 @@ class DescriptionMoraResponse(BaseModel):
 
 @router.post("/api/description/mora", response_model=DescriptionMoraResponse, summary="Count the mora of a description")
 def api_description_mora(body: DescriptionMoraBody) -> DescriptionMoraResponse:
-    """記述の音数を数える。記述欄の詩型の目安（俳句 5-7-5 など）に使う。"""
+    """記述の音数を数える。記述欄の詩型の目安（俳句 5-7-5 など）に使う。要ログイン。日本語の記述メーターが無効な場合は 409 を返す。"""
     _require_meter("japanese")
     counted = count_mora(body.text)
     return DescriptionMoraResponse(mora=counted.total, phrases=counted.phrases, unread=counted.unread)
@@ -57,7 +57,7 @@ class DescriptionSyllablesResponse(BaseModel):
 
 @router.post("/api/description/syllables", response_model=DescriptionSyllablesResponse, summary="Count the syllables of a description")
 def api_description_syllables(body: DescriptionSyllablesBody) -> DescriptionSyllablesResponse:
-    """英語の記述の音節を行ごとに数える（CMU Pronouncing Dictionary）。記述欄の形式の目安に使う。"""
+    """英語の記述の音節を行ごとに数える（CMU Pronouncing Dictionary）。記述欄の形式の目安に使う。要ログイン。英語の記述メーターが無効な場合は 409 を返す。"""
     _require_meter("english")
     counted = count_syllables(body.text)
     return DescriptionSyllablesResponse(syllables=counted.total, lines=counted.lines, unknown=counted.unknown)

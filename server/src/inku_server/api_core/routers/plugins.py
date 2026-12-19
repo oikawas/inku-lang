@@ -237,7 +237,7 @@ def api_plugin_word_preview(
     plugin_id: Annotated[str, Path(description="Identifier of the plugin package, as the id field of GET /api/plugins.")],
     heading: Annotated[str, Path(description="The word's heading, as in its definition (not an alias).")],
 ) -> Response:
-    """Read a word picture using the package and word identifiers."""
+    """Read a word picture (image/png) using the package and word identifiers. Requires a signed-in user. Returns 404 when the package, word or picture is not found."""
     bundled, _ = PLUGIN_PACKAGE_MANAGER.bundled()
     package = bundled if plugin_id == bundled.id else PLUGIN_PACKAGE_MANAGER.get(plugin_id)
     word = package.word(heading) if package is not None else None

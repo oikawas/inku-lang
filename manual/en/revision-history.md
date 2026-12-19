@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-19 — Aligning API and inku-cli references with current implementation
+
+Updated the [CLI reference](cli-reference.md) and [AI guide](cli-reference-for-ai.md) for v2.15.639 (Build 1731). Moved the introduction above the feature sections, added `reposition`, `onpu`, and `watermark-inspect` to the command table, and removed the retired Vision evaluation note from `review`. Aligned `models --vision-model` (also used by `colophon`), `models --color-catalog`, `logout` config removal, exit codes, `paint --image` flag conflicts, `--placement` behavior under `--defaults web`, and `refine save` CLI argument validation with the implementation.
+
 ## 2026-12-19 — Following Saijiki v5
 
 The word tables and grammar of the [DDL reference](ddl-reference.md) now follow Saijiki v5 (81 words in 13 categories). The angle, place, proportion and size words and the relation words other than mirrored are gathered in a short section on the words of v4 and earlier, with the diagnostic (`unresolved_clause`) a direct input receives. Positions are written as quoted position phrases, and sizes and directions as numbers and two points; paths of three or more points, the width of a crescent and the range of a group were added. The 50 examples in chapter 5 were rebuilt in the v5 grammar and every one was compiled and passed. [Creating Images](image-creation.md) fixes the joint phrases, the word table, the direction of a free line, the position gaps of completion and the rounding of the rotation handle. The baseline of each page is now v2.15.628.

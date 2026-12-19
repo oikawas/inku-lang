@@ -5723,7 +5723,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
         "--defaults",
         choices=["none", "web"],
         default="none",
-        help="none (default): send only the flags you write; web: fill every flag you did not write from your Web drawing defaults (Settings, per input tab; read from GET /api/auth/me), so the work is drawn as the Web would draw it. A flag you write always wins; --route stages gets no --placement, and a child (--parent) gets no --kotei. An older Server that does not return the defaults is refused",
+        help="none (default): send only the flags you write; web: fill every flag you did not write from your Web drawing defaults (Settings, per input tab; read from GET /api/auth/me), so the work is drawn as the Web would draw it. A flag you write always wins; --route stages gets no --placement, --composition or --kotei, and a child (--parent) gets no --kotei. An older Server that does not return the defaults is refused",
     )
     parser.add_argument(
         "--like",
@@ -5767,7 +5767,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
             action="store_true",
             help="keep going when a line fails and list the failures in the summary; without it, the batch stops at the first failure",
         )
-        parser.add_argument("--summary-json", help="write batch summary JSON to this path (default: OUT_DIR/analysis-summary.json)")
+        parser.add_argument("--summary-json", help="write batch summary JSON to this path (default: OUT_DIR/analysis-summary.json when --out-dir is given)")
         parser.add_argument("--composition-count", type=int, default=1, help="draw N works per description with placement seeds 0 to N-1; overrides --composition-seed when N > 1")
     else:
         parser.add_argument("--full-json", action="store_true", help="print the full paint response")
@@ -5790,7 +5790,7 @@ def build_parser() -> argparse.ArgumentParser:
     login.add_argument("--password", "-p", help="account password; if omitted, it is asked for without echoing")
     login.set_defaults(func=command_login)
 
-    logout = subparsers.add_parser("logout", help="log out and clear the stored session")
+    logout = subparsers.add_parser("logout", help="log out and remove the stored config file (session and saved CLI settings)")
     _add_common_server_args(logout)
     logout.set_defaults(func=command_logout)
 
@@ -5803,11 +5803,11 @@ def build_parser() -> argparse.ArgumentParser:
     activity.add_argument("--all", action="store_true", help="show all users and render-slot count (administrator only)")
     activity.set_defaults(func=command_activity)
 
-    models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models (the saved model is used by paint and batch, and its Vision model by paint --image; other commands take a flag or the Server's default)")
+    models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models (the saved model is used by paint and batch, and its Vision model by paint --image and colophon; other commands take a flag or the Server's default)")
     _add_common_server_args(models)
     models.add_argument("--stage1-model", help="save the default model, used for Stage 1 and Stage 2 by paint and batch (inspect names its models with --models; other commands take a flag or the Server's default)")
-    models.add_argument("--vision-model", help="save the default Vision model, used by paint --image when --vision-model is not written (without one, the Server uses your Vision model from the Web settings)")
-    models.add_argument("--color-catalog", help="save the default server color catalog for paint and batch")
+    models.add_argument("--vision-model", help="save the default Vision model, used by paint --image and colophon when --vision-model is not written (without one, the Server uses your Vision model from the Web settings)")
+    models.add_argument("--color-catalog", help="save the default server color catalog (used by paint, batch, render-score without --from-work, analyze --replay, and inspect with paint flags)")
     models.add_argument("--list", action="store_true", help="also print the models this Server offers you (provider:model, and whether it can be used now), from GET /api/models; a --stage1-model or --vision-model you save is checked against the same list first")
     models.add_argument("--purpose", choices=sorted(_MODEL_PURPOSE_CATALOGS), help="with --list: only the drawing or only the vision models")
     models.set_defaults(func=command_models)
@@ -6411,7 +6411,7 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_cmd.set_defaults(func=command_inspect)
 
     # review
-    review = subparsers.add_parser("review", help="evaluate drawings and submit feedback")
+    review = subparsers.add_parser("review", help="submit unread-word feedback")
     _add_common_server_args(review)
     review_sub = review.add_subparsers(dest="review_cmd", required=True)
     
@@ -6569,7 +6569,7 @@ def build_parser() -> argparse.ArgumentParser:
     limits_group.add_argument(
         "--limit-schema-count-max",
         type=int,
-        help="ceiling on the count one arrangement may declare; a larger declared count is clamped down to it (default 2000)",
+        help="compiler resource ceiling on maximum resolved count per arrangement (default 2000; does not clamp numbers the author wrote)",
     )
     limits_group.add_argument(
         "--limit-max-generated-svg-mib",

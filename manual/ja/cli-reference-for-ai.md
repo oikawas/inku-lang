@@ -1,18 +1,18 @@
 # inku-cli AI自律運転・テスト用リファレンス
 
+本ドキュメントは、AIエージェントが `inku-server` をコマンドラインから操作し、自律的に作品の生成、評価、および「系譜（Lineage）」を駆使した「推敲（Refine/Vary）」の品質向上プロセスをテスト・実行するためのガイドラインです。
+
+対象はinku v2.15.639（Web Build 1731）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
+
 ## 言葉で位置を書く
 
-`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement words` は `--route read_and_draw` が要り、`stages`（既定）では Server が断るので CLI も送る前に断ります。DDL 入力では効かず警告して送ります。`--route read_and_draw` で `--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます。引用の言葉を直して描くと、その句の位置や向きを読み直します。
+`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement words` は `--route read_and_draw` が要り、`stages`（既定）では Server が断るので CLI も送る前に断ります。DDL 入力では効かず警告して送ります。`--route read_and_draw` で `--placement` を省くと、`--defaults none`（既定）では設定にかかわらず `words` になります（`--defaults web` では Web の既定を使います）。`--placement numbers` で数だけを書きます。引用の言葉を直して描くと、その句の位置や向きを読み直します。
 
 `inku-cli reposition WORK_ID --index 0 --index 2` は先頭と三番目の句の数字を伏せて置き直し、子の作品を保存します。句の番号は 0 から始まります。`--index` を省くと全ての対象を置き直します。`--model` で置き手を指定できます。送信失敗か全て不採用なら子を作りません。
 
 ## 音譜の取得
 
 `inku-cli onpu --work <作品ID> --out onpu.json` は Server の音譜 JSON をそのまま保存します。404・422・429 は別の HTTP 状態として報告し、429 の `Retry-After` を示して終了します。
-
-本ドキュメントは、AIエージェントが `inku-server` をコマンドラインから操作し、自律的に作品の生成、評価、および「系譜（Lineage）」を駆使した「推敲（Refine/Vary）」の品質向上プロセスをテスト・実行するためのガイドラインです。
-
-対象はinku v2.15.628（Web Build 1720）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
 
 今後の実providerテスト・比較では、次のモデルを使います（接続はChatGPT でサインインとGemini API（Cloud）の2系統）。NVIDIA NIMは候補・既定・fallback・Vision評価から外します。
 
@@ -140,13 +140,13 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
 
 ### 2. `refine`
 * **`refine perform <ITEM_ID> --kind {layout|color|arrangement|ground|tool|fit} [-o DIR] [--png] [--no-save]`**
-  * 対象作品の保存した指示書（DDL）から局所的な別案を描き、系譜を繋いで履歴に保存します。記述は読み直しません（`layout` は配置の seed、`color` は色カタログだけを替える）。`arrangement`・`ground`・`tool`・`fit` の旗と使い分けは基本リファレンスの「推敲と派生生成」にあります。
-* **`refine save <PARENT_NODE_ID> --kind layout|color --file SCORE_JSON --input-text T`**（`arrangement`・`ground`・`tool`・`fit` は `refine perform --kind` で保存する。`refine save` では必ず422）
+  * 対象作品の保存した指示書（DDL）から局所的な別案を描き、系譜を繋いで履歴に保存します（`--no-save` を付けると保存しません）。記述は読み直しません（`layout` は配置の seed、`color` は色カタログだけを替える）。`arrangement`・`ground`・`tool`・`fit` の旗と使い分けは基本リファレンスの「推敲と派生生成」にあります。
+* **`refine save <PARENT_NODE_ID> --kind layout|color --file SCORE_JSON --input-text T`**（`arrangement`・`ground`・`tool`・`fit` は `refine perform --kind` で保存する。`refine save` は `layout`・`color` のみ受理）
   * ローカルで編集・生成した Score JSON を、任意の親ノードに接続する子ノードとして直接インポートします。
 
 ### 2.5 `colophon`
 
-* **`colophon <ITEM_ID|NODE_ID> [--model M] [--language ja|en] [--dry-run] [--json] [-o FILE]`**
+* **`colophon <ITEM_ID|NODE_ID> [--vision-model M] [--language ja|en] [--dry-run] [--json] [-o FILE]`**
   * rootから対象作品までの一本の枝を、vision対応モデルが世代順に一人称で読みます。
   * 通常は署名付き奥書を追記保存します。`--dry-run`は保存せず標準出力だけを行います。
   * 奥書は評価・選別コマンドではなく、生成、推敲、枝選択へ接続してはいけません。
@@ -156,13 +156,13 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
   * `paint`／`batch` が承認待ち・作者編集待ちの409で止まったとき、同じ生成を再送せずに続けます。409のメッセージの末尾に `variation_id`・`execution_id`・`revision` が出ます。`approve` は `--revision R --digest D`、`decline` は `--digest D`、`edit` は `--revision R --file DDL`、全てに `--wait`（busy が false になるまで待つ）。revision と digest は `execution show` で読んだ値を使い、`authority_conflict`／`stale_result` の409では読み直します。
 
 ### 2.7 `history mark`・`history trash`・`history restore`
-* **`history mark <ITEM_ID> [--star|--no-star] [--note T] [--for-revision|--no-for-revision] [--title T] [--for-share|--no-for-share]`**
+* **`history mark <ITEM_ID> [--star|--no-star] [--note T] [--for-revision|--no-for-revision] [--title T] [--for-share|--no-for-share] [--share-group-id ID]`**
   * `--note` だけのときは今の星を読み直して一緒に送ります（Serverの `/star` は `starred` の既定が false で、コメントだけだと星が外れるため）。
 * **`history trash|restore <WORK_ID>...`**（UUIDの全文）
 
 ### 2.8 追随の旗（`history`・`models`・`paint`・`render-score`・`config`）
 * **`history [--batch-run-id ID] [--trashed] [--model M ...]`**：自分の batch の作品だけ（`batch` の要約JSONの `batch_run_id`）・ごみ箱・使ったモデルで絞ります。
-* **`models --list [--purpose drawing|vision]`**：Serverが今出しているモデルと、今使えるか。`--stage1-model` と `--vision-model` は保存の前にServerに確かめます（読めない参照とServerが知らないproviderだけ断り、一覧に出ていない・今は使えないモデルは警告して保存。一覧は開発者モードなどで絞られるため）。保存モデルが効くのは `paint`・`batch`（`paint --image` は Vision）で、ほかは旗かServerの既定です。
+* **`models --list [--purpose drawing|vision]`**：Serverが今出しているモデルと、今使えるか。`--stage1-model` と `--vision-model` は保存の前にServerに確かめます（読めない参照とServerが知らないproviderだけ断り、一覧に出ていない・今は使えないモデルは警告して保存。一覧は開発者モードなどで絞られるため）。保存モデルが効くのは `paint`・`batch`（Vision は `paint --image` と `colophon`）で、ほかは旗かServerの既定です。
 * **`paint --composition-form F --main-law L | --thesis T`**：`--route read_and_draw --composition on` が要ります（`--defaults web` でも可）。書いたときだけ pipeline の実行として送り、結果は `/api/paint` と同じ形です。
 * **`paint --image`**：Visionモデルの指定も保存も無ければ送らず、ServerがWebのVision設定を使います。
 * **`render-score --wild`**：書いたときだけ送ります。

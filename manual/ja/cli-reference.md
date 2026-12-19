@@ -1,18 +1,18 @@
 # inku-cli リファレンス
 
+inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです。保存済みセッションを使い、`users`・`leaders`・`admins`のどの権限グループに属するかによる権限判定はサーバーが行います。
+
+対象はinku v2.15.639（Web Build 1731）です。
+
 ## 言葉で位置を書く
 
-`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement words` は `--route read_and_draw` が要り、`--route stages`（既定）では Server が断るので CLI も送る前に断ります。DDL 入力（`--input-mode ddl`）では `--placement` は効かず、警告して送ります。`--route read_and_draw` で `--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます（`stages` でも通ります）。引用の言葉を直して描くと、その句の位置や向きを読み直します。
+`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement words` は `--route read_and_draw` が要り、`--route stages`（既定）では Server が断るので CLI も送る前に断ります。DDL 入力（`--input-mode ddl`）では `--placement` は効かず、警告して送ります。`--route read_and_draw` で `--placement` を省くと、`--defaults none`（既定）では設定にかかわらず `words` になります（`--defaults web` では Web の既定を使います）。`--placement numbers` で数だけを書きます（`stages` でも通ります）。引用の言葉を直して描くと、その句の位置や向きを読み直します。
 
 `inku-cli reposition WORK_ID --index 0 --index 2` は先頭と三番目の句の数字を伏せて置き直し、子の作品を保存します。句の番号は 0 から始まります。`--index` を省くと全ての対象を置き直します。`--model` で置き手を指定できます。送信失敗か全て不採用なら子を作りません。
 
 ## 音譜の取得
 
 `inku-cli onpu --work <作品ID> --out onpu.json` は、保存作品の音譜 JSON を Server の応答のまま保存します。404 は作品を読めない場合、422 は音譜を作れない場合、429 は Server が混雑している場合です。429 では `Retry-After` を示して終了します。
-
-inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです。保存済みセッションを使い、`users`・`leaders`・`admins`のどの権限グループに属するかによる権限判定はサーバーが行います。
-
-対象はinku v2.15.628（Web Build 1720）です。
 
 ## 基本操作
 
@@ -30,12 +30,13 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | activity | 実行中の描画と登録されたバッチを確認。管理者は `--all` で全利用者と描画枠も表示 |
 | models | CLI既定の描画モデル（指示書を書く工程と補完に共通）・Visionモデルと色カタログの設定。`--list` でServerが今あなたに出しているモデルを表示 |
 | paint / batch | 記述または指示書から単体・一括描画 |
+| reposition | 保存作品の指定した句の位置・向きを読み直して子として保存 |
 | refine | 既存作品から要素（構図・色・色の取り合わせ・地・道具・はめ込み）を推敲し派生を生成・保存 |
 | execution | 承認待ち・作者編集待ち（`paint`／`batch` の409）で止まった実行の続き（show・approve・decline・edit・perform・cancel） |
 | lineage | 作品の系譜（親・子・兄弟）ツリーの探索表示 |
 | colophon | 起点から対象作品までの一本の枝を、追記専用の読みとして朗読 |
 | inspect | 同一記述に対する複数モデルの解釈・描画を順に実行して比較 |
-| review | Vision による視覚的評価、および未読語フィードバック |
+| review | 未読語フィードバックの登録（`review unread`） |
 | render-score | モデルを通さずScore JSONを描画 |
 | replay | 保存済み作品を現行engineで描き直して保存済みSVGと比較し、必要なら子として保存（Webの`再演`） |
 | render-local | 指定checkoutのcoreでScoreをoffline描画・比較。サーバー接続・DB保存なし |
@@ -53,11 +54,13 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | config | サーバーのシステム設定の表示と更新 |
 | api | 任意の公開APIをHTTP method指定で操作 |
 | ddl-export / export-card | 保存済み作品のDDLの書き出し、共有用カード（PNG）の書き出し |
+| watermark-inspect | SVG／PNG ファイル（64 MiB まで）の電子透かしをローカルの core で読み取り・検証 |
+| onpu | 保存作品の音譜 JSON を Server から取得して保存 |
 | version | CLIと接続先serverのversion/build表示 |
 
 サーバーへ接続するコマンドは共通に `--base-url`（既定 http://127.0.0.1:8100）と `--timeout-seconds`（HTTP のタイムアウト秒。既定 600）を受け付けます。
 
-設定は`~/.config/inku-cli/config.json`（`INKU_CLI_CONFIG`で別のパス、`XDG_CONFIG_HOME`で場所を変更）に、接続先、ログインのtoken、既定のモデル・色カタログ、タイムアウト、TLS 検証用の CA ファイル（`ca_file`）を保存します。ファイルが無い時は`INKU_BASE_URL`・`INKU_CLI_TIMEOUT_SECONDS`・`INKU_COLOR_CATALOG`を読みます（設定値が無い場合は`INKU_BASE_URL`と`INKU_CA_FILE`にフォールバックします）。接続先のServerごとに設定を分けたい時は`INKU_CLI_CONFIG`を変えてください（tokenは接続先の`--base-url`に関わらず設定ファイルのものが送られます）。
+設定は`~/.config/inku-cli/config.json`（`INKU_CLI_CONFIG`で別のパス、`XDG_CONFIG_HOME`で場所を変更）に、接続先、ログインのtoken、既定のモデル・色カタログ、タイムアウト、TLS 検証用の CA ファイル（`ca_file`）を保存します。ファイルが無い時は`INKU_BASE_URL`・`INKU_CLI_TIMEOUT_SECONDS`・`INKU_COLOR_CATALOG`を読みます（設定値が無い場合は`INKU_BASE_URL`と`INKU_CA_FILE`にフォールバックします）。接続先のServerごとに設定を分けたい時は`INKU_CLI_CONFIG`を変えてください（tokenは接続先の`--base-url`に関わらず設定ファイルのものが送られます）。なお `logout` はセッション破棄時に設定ファイル自体を削除するため、保存した接続先や既定モデル等も消去されます。終了コードは成功が `0`、引数エラー・API/実行エラーが `2`、`batch`・`rasterize`・`measure-raster`・`plugin preview` の一部失敗が `1` です。
 
 `inku-cli activity` は実行状態をJSONで返します。バッチには予定数・完了数・状態・最後の生存通知を示します。実行権の期限切れはクライアントが停止した証明ではありません。描画の一覧は応答したServer process内に限り、未登録の古いバッチや他processの描画は分かりません。
 
@@ -68,9 +71,9 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
 | `models --stage1-model` | 既定の描画モデルを保存します。**効くのはpaintとbatchです**（`inspect` は `--models` で名指しし、ほかのコマンドは旗かServerの既定に従います）。保存の前にServerに確かめます。`POST /api/model-references` で読めない参照（形が壊れている）と、Serverが知らないproviderの名前（`nosuchprovider:xyz` など。開発者専用・追加されたproviderは知っている側）を保存せず断ります（名前に `:` を含むだけで一覧に載るモデル名、たとえば `llama3.2:3b` は断りません）。Serverの一覧（`GET /api/models`）に出ていないモデルや今は使えないモデルは、**警告を標準エラーに出して保存します**（一覧は開発者モードなどで絞られ、描く時の門は絞らないので、描けるモデルを断らないため。描く時にServerが断ることがあります）。確かめの口が無い古いServerでは今までどおり保存します |
-| `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` に効きます。`--stage1-model` と同じく保存の前にServerに確かめ、読めない参照とServerが知らないproviderだけを断り、一覧に無いモデルは警告して保存します） |
+| `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` と `colophon` に効きます。`--stage1-model` と同じく保存の前にServerに確かめ、読めない参照とServerが知らないproviderだけを断り、一覧に無いモデルは警告して保存します） |
 | `models --list [--purpose {drawing,vision}]` | Serverが今あなたに出しているモデルを `provider:model` と、今使えるか（`available`、使えない理由は `reason`）で、要約の `offered_models` に表示します。`--purpose` で描画（drawing）かVisionだけに絞ります。`--stage1-model` にはここに出た `provider:model` を書きます |
-| `models --color-catalog` | paintとbatchに使う既定のサーバー色カタログを保存します |
+| `models --color-catalog` | 既定のサーバー色カタログを保存します（`paint`・`batch`・`--from-work` なしの `render-score`・`analyze --replay`・描画旗付きの `inspect` で使います） |
 
 ## paint と batch の旗
 
@@ -115,7 +118,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 
 **Visionモデルが無いときの動き：**CLIは断らず、モデルの指定を付けずに送ります。Serverは利用者のVisionモデルを使い、それも無いときだけ `image_model_not_vision` で断ります（メッセージはServerの言うままに出ます）。標準エラーとJSONの `vision_model` は `server default`／`null` と出ます。
 
-`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-model`・`--parent`・`--derivation-kind`・`--auto-title`・`--no-count-generation`・`--display-label` は併用できない。`--defaults web` は `image` タブの色カタログ・用紙・Visionモデルを、`--like` は同じ項目を作品の記録から埋める。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history`・`--note` は記述からの描画と同じく使える（`--note` は `--save-history` が要る）。
+`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-model`・`--parent`・`--derivation-kind`・`--auto-title`・`--no-count-generation`・`--display-label`・`--composition-form`・`--main-law`・`--thesis` は併用できない。`--defaults web` は `image` タブの色カタログ・用紙・Visionモデルを、`--like` は同じ項目を作品の記録から埋める。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history`・`--note` は記述からの描画と同じく使える（`--note` は `--save-history` が要る）。
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
@@ -485,7 +488,7 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
   ```sh
   uv run inku-cli refine save PARENT_NODE_ID --kind layout --file score.json --input-text "入力記述"
   ```
-  `--kind` は `layout` か `color` だけです。`arrangement`・`ground`・`tool`・`fit` はServerが描き直すときの派生の記録（`derivation_metadata`）が要り、`refine save` では必ず422になるので、`refine perform --kind` で保存します。ローカルで調整したScore JSONを、親ノードに接続した派生（子）としてサーバー履歴へ直接インポートします。`--svg-file` でSVGを添えられます（省略するとSVGは空で保存されます）。
+  `--kind` は `layout` か `color` だけです（CLI がこれら以外を引数エラーで断ります。`arrangement`・`ground`・`tool`・`fit` はServerが描き直すときの派生の記録 `derivation_metadata` が要り、API でも422になるため `refine perform --kind` で保存します）。ローカルで調整したScore JSONを、親ノードに接続した派生（子）としてサーバー履歴へ直接インポートします。`--svg-file` でSVGを添えられます（省略するとSVGは空で保存されます）。
 
 ### 3. 多モデル比較 (inspect)
 同一の記述に対して、複数のモデルがどのように解釈（DDL）および描画するかを順に実行し、比較します。

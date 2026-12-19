@@ -64,12 +64,13 @@ class DdlExportMigrationRequest(BaseModel):
 
 
 class DdlImportRequest(BaseModel):
-    text: str = Field(max_length=4 * 1024 * 1024)
-    language: Literal["ja", "en"] | None = None
+    text: str = Field(max_length=4 * 1024 * 1024, description="Raw DDL text or exported DDL JSON (inku.ddl-export.v2) to validate and import, up to 4 MiB.")
+    language: Literal["ja", "en"] | None = Field(default=None, description="Preferred DDL language (ja or en). Omitted lets the importer infer from the input.")
 
 
 @router.post("/api/ddl-export/import", summary="Validate and import a DDL file")
 def import_ddl_file(request: DdlImportRequest) -> dict:
+    """Validate and import a DDL text or DDL export file (including bundled plugin definitions). Requires a signed-in user. Returns 422 when the input is invalid or cannot be imported."""
     from ...ddl_export import import_ddl
     try:
         return import_ddl(request.text, request.language)
@@ -176,7 +177,7 @@ class ComposeRequest(BaseModel):
     # This endpoint does not run a sketch. Supplied text is retained as context
     # beside the description; it does not replace the authored DDL or description.
     sketch_text: str | None = Field(default=None, max_length=100_000, description="保存済みの写生文。記述を置換せず補足する。この入口では写生を呼ばない")
-    sketch_grain: str | None = Field(default=None, pattern="^(fine|coarse)$", description="写生の区切り fine / coarse (記録・再現用。この経路では 0.5 を呼ばない)")
+    sketch_grain: str | None = Field(default=None, pattern="^(fine|coarse)$", description="旧写生層の区切り（互換性のため受理するが現行パイプラインでは無視される）")
     work_id: str | None = Field(
         default=None,
         description="Id of the saved work being drawn again; the run forks from it with its saved settings and seeds",
@@ -261,10 +262,10 @@ class ComposeResponse(BaseModel):
 
 class InterpretRequest(BaseModel):
     description: str = Field(..., min_length=1, max_length=100_000, description="作者が書いた記述")
-    stage1_input: str | None = Field(default=None, max_length=100_000, description="Stage 1 が実際に読む文字列 (記述に文脈を注入したもの)。省略時は description")
+    stage1_input: str | None = Field(default=None, max_length=100_000, description="互換性のため受理するが現行パイプラインでは無視される（description が使われる）")
     sketch: bool = Field(default=False, description="写生層 (Stage 0.5) を通すか")
     sketch_text: str | None = Field(default=None, max_length=100_000, description="既にある写生文。与えられたら 0.5 を呼び直さずこれを使う")
-    sketch_grain: str | None = Field(default=None, pattern="^(fine|coarse)$", description="写生の区切り fine (既定・細かく区切る) / coarse (大きく区切る)")
+    sketch_grain: str | None = Field(default=None, pattern="^(fine|coarse)$", description="旧写生層の区切り（互換性のため受理するが現行パイプラインでは無視される）")
     model: str | None = Field(
         default=None, description="Stage 1 モデル名 (未指定時は利用者の Stage 1 既定)"
     )
@@ -289,7 +290,7 @@ class PaintRequest(BaseModel):
         if not trim_description_whitespace(v):
             raise ValueError("description cannot be blank")
         return v
-    stage1_input: str | None = Field(default=None, max_length=100_000, description="Stage 1 が実際に読む文字列 (記述に文脈を注入したもの)。省略時は description")
+    stage1_input: str | None = Field(default=None, max_length=100_000, description="互換性のため受理するが現行パイプラインでは無視される（description が使われる）")
     stage1_model: str | None = Field(default=None, description="Stage 1 モデル名")
     stage2_model: str | None = Field(default=None, description="Stage 2 モデル名")
     instruction_lang: str = Field(default="auto", description="指示文言語 (auto / ja / en)")
@@ -311,7 +312,7 @@ class PaintRequest(BaseModel):
     derivation_kind: str | None = Field(default=None, description="How this drawing derives from its parent, recorded on the lineage edge when save_history is true (for example ddl_edit or description_edit). With a lineage parent and no kind given, the server records ddl_edit or description_edit; without a parent, no kind is recorded.")
     derivation_metadata: dict[str, object] = Field(default_factory=dict, description="Extra values stored with the lineage edge for this derivation when save_history is true. Defaults to an empty object.")
     catalog_id: str | None = Field(default=None, description="使用する色カタログID。auto では失敗時の落とし先、random では除外する直前ID")
-    catalog_mode: Literal["fixed", "auto", "random"] = Field(default="fixed", description="色カタログの決め方。fixed=catalog_id をそのまま使う / auto=記述を読んでサーバーが選ぶ / random=catalog_id 以外から抽選 (推敲専用)")
+    catalog_mode: Literal["fixed", "auto", "random"] = Field(default="fixed", description="色カタログの決め方。fixed=catalog_id をそのまま使う / auto=記述を読んでサーバーが選ぶ / random=catalog_id 以外から抽選")
     auto_repair: bool = Field(default=True, description="Deprecated compatibility field; ignored")
     render_seed: int | None = Field(default=None, description="Renderer performance seed for reproducible replay")
     wild: bool = Field(default=False, description="Unleash the stroke performance (removes the amplitude ceiling); recorded and replayed like the seed")

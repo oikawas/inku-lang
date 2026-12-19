@@ -192,6 +192,29 @@ fn version_warning(score: &Score) -> Option<crate::types::RenderWarning> {
     }
 }
 
+/// Set the `version` of a Score that stores a resource policy to the edition it
+/// is drawn by, when its own cannot be read as it stands (it names no edition,
+/// or one older than the fields the Score uses), and give back what to warn of
+/// the version it said. The warning is made from the Score as it was sent.
+///
+/// A Score of this kind is performed by its recorded policy (the compact
+/// contract), which a legacy edition does not read: it would stop, and a work
+/// that a host can draw and warn of would be refused.
+fn settle_version(score: &mut Score) -> Option<crate::types::RenderWarning> {
+    let warning = version_warning(score);
+    if matches!(
+        warning,
+        Some(
+            crate::types::RenderWarning::UnsupportedScoreVersion { .. }
+                | crate::types::RenderWarning::ScoreVersionMismatch { .. }
+        )
+    ) && let Some(edition) = score.edition_to_draw_by()
+    {
+        edition.as_str().clone_into(&mut score.version);
+    }
+    warning
+}
+
 /// Build the JSON-compatible render metadata carried beside the SVG.
 #[must_use]
 pub fn build_render_metadata(score: &Score, profile: SvgProfile) -> RenderMetadata {
@@ -1338,11 +1361,16 @@ fn render_with_resources_and_allowance(
     instruction_limit: Option<usize>,
     hidden: &[usize],
 ) -> Result<RenderOutput, RenderError> {
+    let mut request = request;
+    let version_warning = settle_version(&mut request.score);
     validate_request(&request)?;
     let mut omitted = std::collections::BTreeMap::new();
     // The Score does not change between attempts, so what is computed from it
     // alone (its digest, its templates' finalized bodies) is kept for a retry.
-    let mut digests = ScoreDigests::default();
+    let mut digests = ScoreDigests {
+        version_warning: Some(version_warning),
+        ..ScoreDigests::default()
+    };
     loop {
         let excluded = omitted.keys().copied().collect::<Vec<_>>();
         let mut output = render_attempt(
@@ -1433,6 +1461,9 @@ impl Reveal<'_> {
 /// decides it).
 #[derive(Default)]
 struct ScoreDigests {
+    /// What to warn of the Score's version, when the render settled it before
+    /// the attempts (`Some`); `None` reads it from the Score being drawn.
+    version_warning: Option<Option<crate::types::RenderWarning>>,
     input: Option<String>,
     templates: std::collections::BTreeMap<usize, (inku_score::FinalizedScore, String)>,
 }
@@ -2521,7 +2552,11 @@ fn render_attempt(
     let mut metadata = build_render_metadata(&request.score, profile);
     // A mark drawn in its plain shape to cut the reserves out lost its grain.
     metadata.texture_degraded |= reserve_plain_used;
-    metadata.render_warnings = version_warning(&request.score)
+    let version = match &digests.version_warning {
+        Some(settled) => settled.clone(),
+        None => version_warning(&request.score),
+    };
+    metadata.render_warnings = version
         .into_iter()
         .chain(
             invalid_colors

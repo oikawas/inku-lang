@@ -807,6 +807,10 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                         ReplayComparisonDialog(
                             originalSvg = comparison.originalSvg, replayedSvg = comparison.replayedSvg,
                             recordedVersion = comparison.recordedVersion, currentVersion = comparison.currentVersion,
+                            renderWarnings = remember(comparison.result.renderMetadataJson) {
+                                runCatching { RenderWarning.listFrom(JSONObject(comparison.result.renderMetadataJson)) }
+                                    .getOrDefault(emptyList())
+                            },
                             provisionalSeed = if (comparison.provisionalSeed) "0" else null,
                             saving = state.replaySaving, saved = state.replaySavedHistoryId != null,
                             error = state.replayError, language = state.uiLanguage,
@@ -3048,6 +3052,10 @@ private fun CanvasHeroCard(
     deviceRotation: DeviceRotation = DeviceRotation.Portrait,
 ) {
     val item = if (state.canvasPresentationMode) state.presentationHistory ?: state.selectedHistory else state.selectedHistory
+    if (item != null && app.inku.mobile.ui.viewer.workViewerCanvasRatio(item.canvasAspect) == null) {
+        app.inku.mobile.ui.viewer.InvalidWorkCanvasMessage(modifier)
+        return
+    }
     val canvasAspectId = canvasAspectOverride
         ?: item?.renderingCanvasAspect ?: state.selectedCanvasAspect
     val context = LocalContext.current
@@ -8658,7 +8666,7 @@ internal fun buildHistoryPngPayload(
 ): SharePayload {
     // Refused before drawing: a height out of range, or a paper too wide for
     // the raster crate, says so instead of coming out at another size.
-    val size = PngExportSize.of(targetHeight, CanvasAspects.ratioFor(item.canvasAspect))
+    val size = PngExportSize.of(targetHeight, app.inku.mobile.data.model.canvasRatioForExport(item.canvasAspect))
     val wmContext = WatermarkContext.fromItem(item, exportKind)
     val sourceSvg = if (watermarkSettings.enabled && watermarkSettings.visible) {
         WatermarkCore.applySvg(
@@ -8969,8 +8977,8 @@ private fun PipelineStatusPanel(state: InkuUiState, viewModel: InkuViewModel) {
             RenderWarning.listFrom(state.selectedHistory?.renderMetadataJson?.let(::JSONObject))
         }.getOrDefault(emptyList())
     }.takeIf { view == null || savedCurrentRevision }.orEmpty()
-    renderWarnings.filter { it.kind in app.inku.mobile.pipeline.renderNoticeKinds }
-        .mapNotNull { S.pipelineRenderNotice(it.kind) }.distinct().forEach { notice ->
+    app.inku.mobile.pipeline.renderNoticeKindsFor(renderWarnings)
+        .mapNotNull { S.pipelineRenderNotice(it) }.forEach { notice ->
         Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
     var diagnosticsHeadingShown = false

@@ -6,16 +6,20 @@ Command line client for controlling an inku API server.
 
 ## Connection settings
 
-The default config is `~/.config/inku-cli/config.json`. Use a separate file
+The default config is `~/.config/inku-cli/config.json` (the base directory follows `XDG_CONFIG_HOME` when set). Use a separate file
 per server by setting `INKU_CLI_CONFIG`.
 
 | Setting | Environment fallback | Purpose |
 |---|---|---|
 | `base_url` | `INKU_BASE_URL` | Server URL, including the scheme and port, with no trailing `/api` |
 | `ca_file` | `INKU_CA_FILE` | PEM CA file used to verify the server certificate. A leading `~` is expanded |
+| `timeout_seconds` | `INKU_CLI_TIMEOUT_SECONDS` | HTTP timeout in seconds when the config file does not exist (default `600`) |
+| `color_catalog` | `INKU_COLOR_CATALOG` | Default server color catalog when the config file does not exist |
 
 The config file takes precedence. Without a CA setting, Python uses its
-normal certificate verification, including `SSL_CERT_FILE` if set.
+normal certificate verification, including `SSL_CERT_FILE` if set. Note that
+`inku-cli logout` deletes the entire config file (both the stored session token
+and saved CLI settings).
 
 ## Observe current drawing activity
 
@@ -87,9 +91,10 @@ inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で�
 ```
 
 An image run takes no description, `--input-mode`, sketch (`--sketch`,
-`--sketch-text`), `--route`, `--composition`,
-`--placement`, `--kotei`, `--wild` or `--stage1-model`,
-and refuses them.
+`--sketch-text`), `--route`, `--composition`, `--placement`, `--kotei`,
+`--wild`, `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`,
+`--no-count-generation`, `--display-label`, `--composition-form`, `--main-law`
+or `--thesis`, and refuses them.
 
 ## List history, with or without the drawings
 
@@ -225,7 +230,7 @@ Hash suffixes resolve the same way as `history-export`.
 
 ## Adjust the render limits
 
-Nine numbers can be saved, and four of them decide how many marks a work may carry. They are not performance
+Nine render-limit numbers plus the generated-SVG ceiling can be saved, and four of the render limits decide how many marks a work may carry. They are not performance
 tuning — they decide how many lines get drawn, so they change the picture. They
 are stored on the server, so `config` reads and writes them:
 
@@ -248,15 +253,17 @@ The table lists each limit flag and what it changes:
 |---|---|
 | `--limit-max-expanded-primitives` | marks per work; past it the largest groups are drawn represented |
 | `--limit-max-expanded-per-instruction` | marks one instruction may expand to |
-| `--limit-max-instructions` | instructions per work; the list is cut past it |
+| `--limit-max-instructions` | maximum object templates per work; a compiler resource ceiling |
 | `--limit-literal-count-threshold` | legacy; kept for saved works, does not replace counts with bands in the current pipeline |
 | `--limit-represented-count-min` / `-max` | legacy; the two ends of the represented band, kept for saved works; `-max` is normalized against the literal threshold |
 | `--limit-ddl-count-max` | legacy; not a count-rewriting rule in the current pipeline |
 | `--limit-ddl-count-max-grid` | legacy; kept for saved works, does not rewrite counts |
-| `--limit-schema-count-max` | the ceiling on the count one arrangement may declare; a larger declared count is clamped down to it (default 2000) |
+| `--limit-schema-count-max` | compiler resource ceiling on maximum resolved count per arrangement (default 2000; does not clamp numbers the author wrote) |
+| `--limit-max-generated-svg-mib` | largest SVG a fresh render may produce, in MiB (1 to 32, default 12); safety ceiling for saving new works, not recorded on works and not accepted by `paint --limits` |
 
-In the normal pipeline only the four current ceilings (the first, second, third
-and last rows) are applied, to the compiler's resource policy; the other five
+In the normal pipeline only the four current ceilings (`--limit-max-expanded-primitives`,
+`--limit-max-expanded-per-instruction`, `--limit-max-instructions` and
+`--limit-schema-count-max`) are applied, to the compiler's resource policy; the other five
 are not injected into the prompts and do not rewrite counts (see
 [Server Configuration §5.1](../manual/en/server-configuration.md#51-limits)).
 The values are recorded on every work in `history.render_limits`,
@@ -280,13 +287,14 @@ Control an inku API server from the command line
 positional arguments:
   {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
-    logout              log out and clear the stored session
+    logout              log out and remove the stored config file (session and
+                        saved CLI settings)
     me                  show the current logged-in user
     activity            show pipeline executions, batches and render slots
     models              show or set CLI default LLM and Vision models (the
                         saved model is used by paint and batch, and its Vision
-                        model by paint --image; other commands take a flag or
-                        the Server's default)
+                        model by paint --image and colophon; other commands
+                        take a flag or the Server's default)
     paint               generate one drawing
     batch               generate drawings from a prompt list
     contact-sheet       create a contact sheet from PNG files in a directory
@@ -330,7 +338,7 @@ positional arguments:
     refine              refine an existing work
     inspect             run several models one after another on the same
                         description and compare their DDL and drawings
-    review              evaluate drawings and submit feedback
+    review              submit unread-word feedback
     user                manage user accounts
     single-user         show or move the account this server opens as
     group               manage user groups
@@ -427,11 +435,13 @@ options:
                         default)
   --vision-model VISION_MODEL
                         save the default Vision model, used by paint --image
-                        when --vision-model is not written (without one, the
-                        Server uses your Vision model from the Web settings)
+                        and colophon when --vision-model is not written
+                        (without one, the Server uses your Vision model from
+                        the Web settings)
   --color-catalog COLOR_CATALOG
-                        save the default server color catalog for paint and
-                        batch
+                        save the default server color catalog (used by paint,
+                        batch, render-score without --from-work, analyze
+                        --replay, and inspect with paint flags)
   --list                also print the models this Server offers you
                         (provider:model, and whether it can be used now), from
                         GET /api/models; a --stage1-model or --vision-model
@@ -606,9 +616,9 @@ options:
                         drawing defaults (Settings, per input tab; read from
                         GET /api/auth/me), so the work is drawn as the Web
                         would draw it. A flag you write always wins; --route
-                        stages gets no --placement, and a child (--parent)
-                        gets no --kotei. An older Server that does not return
-                        the defaults is refused
+                        stages gets no --placement, --composition or --kotei,
+                        and a child (--parent) gets no --kotei. An older
+                        Server that does not return the defaults is refused
   --like WORK_ID        fill the flags you did not write from the drawing
                         choices recorded on this saved work, as the Web does
                         when a work is opened (cannot be combined with
@@ -794,9 +804,9 @@ options:
                         drawing defaults (Settings, per input tab; read from
                         GET /api/auth/me), so the work is drawn as the Web
                         would draw it. A flag you write always wins; --route
-                        stages gets no --placement, and a child (--parent)
-                        gets no --kotei. An older Server that does not return
-                        the defaults is refused
+                        stages gets no --placement, --composition or --kotei,
+                        and a child (--parent) gets no --kotei. An older
+                        Server that does not return the defaults is refused
   --like WORK_ID        fill the flags you did not write from the drawing
                         choices recorded on this saved work, as the Web does
                         when a work is opened (cannot be combined with
@@ -821,7 +831,7 @@ options:
                         failure
   --summary-json SUMMARY_JSON
                         write batch summary JSON to this path (default:
-                        OUT_DIR/analysis-summary.json)
+                        OUT_DIR/analysis-summary.json when --out-dir is given)
   --composition-count COMPOSITION_COUNT
                         draw N works per description with placement seeds 0 to
                         N-1; overrides --composition-seed when N > 1
@@ -2169,9 +2179,9 @@ options:
                         drawing defaults (Settings, per input tab; read from
                         GET /api/auth/me), so the work is drawn as the Web
                         would draw it. A flag you write always wins; --route
-                        stages gets no --placement, and a child (--parent)
-                        gets no --kotei. An older Server that does not return
-                        the defaults is refused
+                        stages gets no --placement, --composition or --kotei,
+                        and a child (--parent) gets no --kotei. An older
+                        Server that does not return the defaults is refused
 
 ```
 
@@ -2514,9 +2524,9 @@ render limits:
                         legacy grid-count bound, retained for saved-work
                         compatibility
   --limit-schema-count-max LIMIT_SCHEMA_COUNT_MAX
-                        ceiling on the count one arrangement may declare; a
-                        larger declared count is clamped down to it (default
-                        2000)
+                        compiler resource ceiling on maximum resolved count
+                        per arrangement (default 2000; does not clamp numbers
+                        the author wrote)
   --limit-max-generated-svg-mib LIMIT_MAX_GENERATED_SVG_MIB
                         largest SVG a fresh render may produce, in MiB, from 1
                         to 32 (default 12). A safety ceiling for saving new

@@ -440,9 +440,9 @@ def api_okugaki_delete(
     colophon_id: Annotated[str, Path(description="Id of the colophon entry to delete.")],
     actor: dict = Depends(_current_user),
 ) -> dict[str, bool]:
-    """Delete one colophon entry. Its owner and administrators may delete it. Returns 404 when the entry is not found or the caller may not change it.
+    """Delete one colophon entry. Its owner and administrators may delete it.
 
-    Returns {"ok": true}. Returns 404 when the entry is not found for the caller.
+    Returns {"ok": true}. Returns 404 when the entry is not found or the caller may not change it.
     """
     if not _db.delete_okugaki(actor["id"], colophon_id):
         raise HTTPException(status_code=404, detail="colophon not found")

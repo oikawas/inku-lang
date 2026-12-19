@@ -1,5 +1,9 @@
 # マニュアル改訂履歴
 
+## 2026-12-19 — API と inku-cli リファレンスの現行実装への整合
+
+[CLI](cli-reference.md) と [AI 用の手引き](cli-reference-for-ai.md) を v2.15.639（Build 1731）の実装に合わせて更新しました。冒頭の配置を整理し、コマンド一覧へ `reposition`・`onpu`・`watermark-inspect` を補い、`review` から削除済みの Vision 評価記述を外しました。`models --vision-model`（`colophon` にも適用）・`models --color-catalog`・`logout` の設定ファイル削除・終了コード・`paint --image` の併用不可旗・`--defaults web` 時の `--placement` 挙動・`refine save` の CLI 引数検証を実装に揃えました。
+
 ## 2026-12-19 — 歳時記 v5 への追随
 
 [指示書の書き方](ddl-reference.md)の語の一覧と文法を、歳時記 v5（13類81語）に合わせました。かたむき・ばしょ・わりあい・おおきさの語と鏡写し以外のあいだの語は、v4 までの語の短い節にまとめ、直接打ったときの診断（`unresolved_clause`）を記しました。位置は引用つきの位置の句、大きさと向きは数と二点で書く形にし、3点以上の道・三日月の幅・組の範囲を足しました。5章の50例は v5 の文法で作り直し、全て compile して通ることを確かめました。[画像の作成方法](image-creation.md)は、継ぎ目の句、語の表、自由線の向き、補完の位置の穴、回転の取っ手の丸めを直しました。各頁の基準の版は v2.15.628 に揃えました。

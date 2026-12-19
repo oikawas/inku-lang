@@ -910,7 +910,7 @@ def api_settings_update_thumbnails(
     Turning it off deletes the scale-2 rows and nothing else: scale 1 is what
     the listing draws from, and losing it would blank every thumbnail. The
     confirmation for the deletion belongs to the client, which is where the
-    person is.
+    person is. Only an administrator may call it.
     """
     was_hidpi = bool(_db.get_thumbnail_settings()["hidpi"])
     settings = _db.update_thumbnail_settings(body.hidpi, body.workers)
@@ -934,7 +934,8 @@ def api_settings_thumbnail_rebuild() -> "ThumbnailStatus":
     """Bake what is missing or stale, in the background, while serving.
 
     Works that already have a thumbnail keep serving the one they have until
-    their new one is written, so running this does not blank the listing.
+    their new one is written, so running this does not blank the listing. Only
+    an administrator may call it.
     """
     _thumbnails.start_rebuild()
     return _thumbnail_status()
@@ -1100,7 +1101,7 @@ def api_settings_update_image_upload_notice(body: ImageUploadNoticeBody) -> Imag
 
 class DbWriteLockBody(BaseModel):
     locked: bool = Field(
-        description="True refuses every POST, PUT, PATCH and DELETE request with 503, whether or not it writes; this switch, sign-in and sign-out still pass",
+        description="True refuses every POST, PUT, PATCH and DELETE request with 503, whether or not it writes; this switch, sign-in, sign-out, /api/history/export-svg, /api/history/watermark-chunks and /api/history/watermark-read still pass",
     )
 
 
@@ -1108,7 +1109,7 @@ class DbWriteLockBody(BaseModel):
 def api_settings_update_db_write_lock(body: DbWriteLockBody) -> DbWriteLockStatus:
     """Lock or unlock writes to the database and return the new state.
 
-    While locked, every POST, PUT, PATCH and DELETE request is refused with 503, whether or not it writes; this switch, sign-in and sign-out still pass.
+    While locked, every POST, PUT, PATCH and DELETE request is refused with 503, whether or not it writes; this switch, sign-in, sign-out, /api/history/export-svg, /api/history/watermark-chunks and /api/history/watermark-read still pass.
     Only an administrator may call it.
     """
     return DbWriteLockStatus(**_db.update_db_write_lock(body.locked))
@@ -1120,7 +1121,7 @@ def api_settings_update_log_retention(
 ) -> LogRetentionStatus:
     """Save the log retention policy, apply it to the running server at once, and return the log status.
 
-    Returns 400 for an out-of-range value or an unsupported rotation. Only an administrator may call it.
+    Returns 422 for an out-of-range retention_days or unsupported rotate value (400 if rejected by storage validation). Only an administrator may call it.
     """
     try:
         log_settings = _db.update_log_retention_settings(
@@ -1255,7 +1256,7 @@ def api_settings_set_single_user(
     """Hand the server to a different account, from the next automatic login on.
 
     Returns 400 when single-user mode is off, the account does not exist, or it
-    does not hold the admins permission group.
+    does not hold the admins permission group. Only an administrator may call it.
     """
     try:
         return SingleUserStatus(**_db.set_single_user_pin(body.user_id))

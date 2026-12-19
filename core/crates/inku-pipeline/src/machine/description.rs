@@ -33,7 +33,7 @@ use crate::description_ddl::{
     ComposedContext, DescriptionDdlContext, build_composed_description_ddl_prompt,
     build_composed_description_ddl_review_prompt, build_description_ddl_prompt,
     build_description_ddl_review_prompt, build_description_reading_prompt,
-    parse_description_reading_response, parse_supplied_reading, reading_text, with_placement_words,
+    parse_description_reading_response, parse_supplied_reading, reading_text,
 };
 use crate::description_laws::ThingSentence;
 use crate::image_ddl::ImageDdlLimits;
@@ -334,6 +334,10 @@ impl PipelineSnapshot {
                 .config
                 .description_ddl
                 .is_some_and(|config| config.kotei),
+            placement_words: self
+                .config
+                .description_ddl
+                .is_some_and(|config| config.placement == Some(super::PlacementMode::Words)),
         })
     }
 
@@ -525,14 +529,7 @@ impl PipelineSnapshot {
                 ),
             }
         };
-        let mut prompt = prompt.map_err(|_| ProtocolError::SchemaViolation)?;
-        if self
-            .config
-            .description_ddl
-            .is_some_and(|d| d.placement == Some(super::PlacementMode::Words))
-        {
-            prompt = with_placement_words(prompt, language);
-        }
+        let prompt = prompt.map_err(|_| ProtocolError::SchemaViolation)?;
         let catalog = self.plugin_catalog();
         crate::plugin_offer::with_plugin_offer(
             prompt,
@@ -3868,7 +3865,7 @@ mod tests {
                 prompt(round)["system"]
                     .as_str()
                     .unwrap()
-                    .contains("回転30度のように数で書く")
+                    .contains("傾きは記述から読む。丸い点は回さず")
             );
         }
     }
@@ -3883,7 +3880,7 @@ mod tests {
             prompt(&state)["system"]
                 .as_str()
                 .unwrap()
-                .contains("位置の句")
+                .contains("13. 位置は言葉と半角小数を一緒に書く。")
         );
         let woman = WOMAN.replace("画面の横0.4、縦0.4の位置", "「左上」（横0.4、縦0.4）");
         let fitted = woman.replace("0.4", "0.381966");
@@ -3900,7 +3897,7 @@ mod tests {
             prompt(&reviewing)["system"]
                 .as_str()
                 .unwrap()
-                .contains("位置の句")
+                .contains("13. 位置は言葉と半角小数を一緒に書く。")
         );
         let fallback = failed(&failed(&reviewing).snapshot).snapshot;
         assert_eq!(fallback.placement_record.as_ref(), Some(record));
@@ -4146,9 +4143,10 @@ mod tests {
 
     /// The requests of a description run that writes positions in words, and of
     /// one that writes them in numbers, in both languages: the digest the host
-    /// records and the hash of the system text, as they were sent before S6
-    /// (2026-12-19). `Numbers` is the default, and a host that gives
-    /// no way of writing positions sends the same bytes.
+    /// records and the hash of the system text. The numbers' requests are as
+    /// they were before S6 (2026-12-19); they are also what a host that gives
+    /// no way of writing positions sends. The words' requests are the numbers'
+    /// with rules 13 and 17 replaced (the pin was made again for it).
     #[test]
     fn the_requests_of_the_placement_writings_are_pinned() {
         const PINS: [(&str, &str, &str); 24] = [
@@ -4184,33 +4182,33 @@ mod tests {
             ),
             (
                 "Ja/Words/plain/write",
-                "72bd767d1c07161fb0e010042d1934e82c2ba3f792bfd130ab2adbc4d0700a82",
-                "844edde878d772312d21aee4bab92c1336aa327c8e95b8d7016cb65557cd0fcd",
+                "473d66a14776a710430dc0125de2752cdef52e3e140cfe6add093a868113ce0e",
+                "4c980f9614b3d5ac0f408e05f7e6ca13ff9af70d1e12749cc1b86800c1a564b2",
             ),
             (
                 "Ja/Words/plain/again",
-                "ca128e2623c5ebbf66cc8dd0eb2e5572a7b534cc3edf1210b79dee714654e181",
-                "380623f449a9fc12c225da00cf639ec28f57b768f61da5c60184c352deb0db13",
+                "6b95e4d86092841d75aebcaf9e95d86508bbad1dfe7dbb7d3ba5926d6391eca1",
+                "92c2d4c2f02423679ab1751e7dcb20edddc75d14b0fdc5b0d7b2c7ce4057dc6b",
             ),
             (
                 "Ja/Words/plain/review",
-                "6d832edda446a6972a89bec79ecb736b4542f1a965f2fe9c5c9fa55822deb9f3",
-                "2ebd65818cb36cfd1205080cf2f7f20fe61047cf163cefa38115872b6ce3bbd6",
+                "9a1d859b14e7d346e742695c3298d15dcd6306debcd97fdd68ecaa2871953de9",
+                "ed3d8d904038457a0861f15acad697fa20bfa011129f5af536e165d80cb81781",
             ),
             (
                 "Ja/Words/composed/write",
-                "bb96c308f8f8c9b2aca441c9cf529c9299e433fa30cca66811ccb154018ef394",
-                "040957d86b01a278a3b4c942336bb3bcd4866ebe281568c4e36ca8f34e7d6f7e",
+                "e7dbb8ede6f07328a1d9a612a031577cadda994e2acf1ce19febb7fc28618a58",
+                "cfaccaccc25603150f212de6075635d395abd8a00384ad0aa05bfc687005b3f8",
             ),
             (
                 "Ja/Words/composed/again",
-                "e5b63c1f27ac21f89602207110af4d7706e68fa307f15277d4863d36fdf970ef",
-                "39a62f7c87569e0990ca201b8bd8b273c470d9abbccf4e37d593aae9411fea39",
+                "b70d4bc657ee73cfd2017322187ec9c4b61655381c29172203e3cce423529a03",
+                "2e7237b61b7ce152ed166e903ab709d1026dff0072b29f12ca889706cf142f8c",
             ),
             (
                 "Ja/Words/composed/review",
-                "ad8590a76d7d3266dd37fbe4bf6e2c814523f56fb79c17fb15ff50209b1d4b09",
-                "7d6d1dec44ee00560b22b5127119a6c1e6edc07ef8b7804712d7c8ea238451ea",
+                "17457d09edc78d17c566c0fd91555ebd43c7920afa6810e304ed21b822edd1b5",
+                "4707c9b7b2921b3f64f3487c2e992c7e39196ace5fc3b657dc78915448b9178e",
             ),
             (
                 "En/Numbers/plain/write",
@@ -4244,33 +4242,33 @@ mod tests {
             ),
             (
                 "En/Words/plain/write",
-                "2c25221fd5751ac0d8a9d7a234e7f3c2cd9d771143960871ccfc940fcd329675",
-                "95c9288d8eb086ec20d9e2648628d5138cbc11494cc4af3e16a037937d1f031d",
+                "1a9f4216046b2b194abde5ec111a33c0cee15728dbdb5c0c2a2a61b00621dc8e",
+                "b90874b7dd797812ea6a0a46ad8c30c1d59f42c76afc7f3679b0e55400988303",
             ),
             (
                 "En/Words/plain/again",
-                "39ecd9de5bc0329a65023d79c3c575f76b809b3cfd16dcb990c8d6a97cb31044",
-                "1b8949e060f56a0a36901bab3fa526b52b8270fb8131b9186251d3cb82b3ce8f",
+                "3b8eb511401017d6fede0f7b0edbbb05ee3d7ca56bbe8ea12f78f8904ee38091",
+                "538894c649f5bc6d2a36beb2723b31b99b56418544c3e17ddc267e84d5591cca",
             ),
             (
                 "En/Words/plain/review",
-                "76da28bd9e427ade0fa998055d7e685141f199c96b2772291db8e54d2aa9c021",
-                "ea63199762ca4f11af896483486e2eb0ce7356798358d8ca37bfad80d52121d0",
+                "bc46e33831480c46a6f0dfe15f00d5410a181c77d58c41f33d5711aee4383eee",
+                "0a5f530e62dded80ef01ebce9512381c444fac6196628ac56b19b0113972591a",
             ),
             (
                 "En/Words/composed/write",
-                "29af7c6689d135dac7199cf16b1c6fbffe5d3e045cdd13f7616627e637cb45cc",
-                "33d59d69f63104a5f91585b47e8cbf91994a88dcb50f7d9bb3758e6cc096837a",
+                "293b1d1bddc54aad8dd6476c31d7311c1d66fc0500dc194274ed5d2b93ee1a2d",
+                "0e48bb0b89c81feef234cbbada9aaf573d479416565eb1cc7c93059584b19d0d",
             ),
             (
                 "En/Words/composed/again",
-                "2426874fe5031d2949dd9d58f1017957752d615a3f1b9d12df58afdd95d07909",
-                "c75718c377dd7435bfa64373c63343789a589984249fd7ed30e9cde0ca1ca4c5",
+                "3bcf2863e3d6c7906199f82ec7335e85b8f76ae0ff62f20eb8f678afed06a75f",
+                "8e7aec27e6b833822dd5191b6294caa008e441b90f29f60cbde0f8937595f790",
             ),
             (
                 "En/Words/composed/review",
-                "c61d914200914726e75eec4853646cc2e4f0bd8736181e263968c5840287746a",
-                "02d38e90d59e23560d091e2b6a2e23c4e07c53d91b8e6b6c75626795894dd127",
+                "ded93c6649065235abb97332ebae82c491617c01891ab7d2bb898d2cad674ca6",
+                "75c001f48c4e209eb06cdd72c84b354834519f206237113b598689efdd9b6e64",
             ),
         ];
         let mut seen = 0;

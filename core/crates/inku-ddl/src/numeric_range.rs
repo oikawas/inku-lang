@@ -502,6 +502,11 @@ fn japanese_with_words(source: &str, start: usize) -> Option<NumericRangeLexeme>
     if !japanese_words_left_boundary(source, start) {
         return None;
     }
+    // A color or touch phrase (`赤で`) is words of its own, not the start of a
+    // place annotation; the annotation, if any, follows its `で`.
+    if crate::parser::japanese_instrument_phrase_then_de(source, start) {
+        return None;
+    }
     let mut cursor = start;
     let open = loop {
         let character = source[cursor..].chars().next()?;
@@ -630,6 +635,10 @@ fn japanese_words_left_boundary(source: &str, start: usize) -> bool {
     let before = source[..start].trim_end_matches(is_japanese_space);
     match before.chars().next_back() {
         None => true,
+        // The words follow the `で` of a color or touch phrase (`円を赤で右下（…）に`).
+        Some('で') => {
+            crate::parser::japanese_instrument_word_ends_at(source, before.len() - 'で'.len_utf8())
+        }
         Some(previous) => matches!(
             previous,
             '、' | '，' | ',' | 'を' | '。' | '．' | '.' | '！' | '!' | '？' | '?' | '\n' | '\r'

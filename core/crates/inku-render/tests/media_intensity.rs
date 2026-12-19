@@ -38,12 +38,14 @@ fn hash(svg: &str) -> u64 {
 
 #[test]
 fn fills_distinguish_intensities_and_normal_preserves_base_svg() {
-    // FNV-1a of the unmarked SVG rendered by the engine-101 base, seed 431.
+    // FNV-1a of the unmarked SVG rendered by the engine-101 base, seed 431. The etching's
+    // hash moved at engine 111 and only by the drypoint's texture filter, which no mark
+    // refers to and the SVG no longer carries.
     for (weight, expected) in [
         ("watercolor", 6665294091976000007),
         ("oil_pastel", 7949877720939916216),
         ("painting_knife", 6131614728404689312),
-        ("etching", 8597288176762918704),
+        ("etching", 13096086933348698276),
     ] {
         let mut req = request(weight, true);
         let normal = render(req.clone()).unwrap().svg;

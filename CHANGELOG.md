@@ -8,6 +8,12 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A color or tool phrase before a quoted position kept no effect: `円を赤で「中心」（横1/3〜2/3、縦1/3〜2/3）に置く。` drew the circle in the default color without a diagnostic, because the words before the parenthesis were read as the position's own annotation. The phrase now keeps its color or tool, and the words after its `で` can still annotate a position (`円を赤で右下（横1/3〜2/3、縦1/3〜2/3）に置く。`). English forms (`Place one circle in red at "center" (...)`) were not affected. The same words in the other order draw as before. DDL engine 86 to 87 (DDL stays 40; no render engine change). Of the 8,484 saved instructions in the 2026-12-17 Server snapshot (already on Saijiki v5), none used this form, and recompiling all of them through the resource path gave the same Score and diagnostics before and after. A related limit remains: an unreadable v4 size word before a color word (`大きな赤い四角`) still takes the color word into the unread span.
+
+- A solid face of watercolor, oil pastel, painting knife or etching no longer writes a filter that nothing uses, so those works stay inside what the Mac, iPhone and Android screens draw directly (render engine 111). Pictures do not change.
+
+- An object template's body now draws as the same instruction does outside it (render engine 111): a free line in a body turns away from the other marks of the body and the marks outside, a closed arc pair's ink spread goes on its fill once and not again on each arc, and the colours of a body mix into the media outside and inside it. A body that names a process (`scraped`, `reserved`, `restated`) is refused as the body's placement groups are; only the API and hand-written Scores could reach it. The drypoint's and etching's texture filter and the painting knife's tooth filter are written only when a mark refers to them (the pictures do not change). No saved work of the 2026-12-17 snapshot holds any of these cases.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

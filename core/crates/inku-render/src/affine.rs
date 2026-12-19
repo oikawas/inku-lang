@@ -100,4 +100,14 @@ impl AffineTransform {
             ..self
         }
     }
+
+    /// The transform of short-side units that does what this one, in pixels, does
+    /// (the inverse of [`Self::in_pixels`]).
+    pub fn in_short_side_units(self, unit: f64) -> Self {
+        Self {
+            e: self.e / unit,
+            f: self.f / unit,
+            ..self
+        }
+    }
 }

@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use inku_score::math::DetFloat;
+#[cfg(feature = "geometry-export")]
 use sha2::{Digest, Sha256};
 
 use crate::determinism::{hash01, seed_salt_index_digest};
@@ -25,7 +26,6 @@ const FILL_UNDERLAY_OPACITY_RATIO: f64 = 0.75;
 const FILL_SCAN_CONTRAST: f64 = 1.15;
 const FILL_DAB_SAMPLES: usize = 5;
 const FILL_DAB_MIN_TRAVEL: f64 = 0.90;
-const SOLID_MOTTLE_OVERLAY_OPACITY: f64 = 0.22;
 
 fn fill_seed(seed: Seed, index: usize) -> Seed {
     let index = i128::try_from(index).expect("usize fits i128");
@@ -174,6 +174,7 @@ pub(crate) fn is_noncomputer_solid_fill(instruction: &Instruction) -> bool {
         && instruction.weight != Weight::Computer
 }
 
+#[cfg(feature = "geometry-export")]
 #[must_use]
 pub(crate) fn solid_mottle_filter_id(
     instruction: &Instruction,
@@ -195,6 +196,7 @@ pub(crate) fn solid_mottle_filter_id(
     )
 }
 
+#[cfg(feature = "geometry-export")]
 #[must_use]
 pub(crate) fn solid_mottle_filter(filter_id: &str, seed: u32) -> Element {
     let mut filter = Element::new("filter")
@@ -541,21 +543,6 @@ pub(crate) fn render_interior_fill(
                 .attr("fill-opacity", format_number(opacity))
                 .attr("stroke", "none"),
         );
-        if context.profile != SvgProfile::Compat {
-            let (filter_id, _) = solid_mottle_filter_id(instruction, context);
-            group.push(
-                Element::new("path")
-                    .attr("d", path)
-                    .attr("class", "solid-mottle-overlay-v1")
-                    .attr("fill", &style.color)
-                    .attr(
-                        "fill-opacity",
-                        format_number(opacity * SOLID_MOTTLE_OVERLAY_OPACITY),
-                    )
-                    .attr("stroke", "none")
-                    .attr("filter", format!("url(#{filter_id})")),
-            );
-        }
         return Some(group);
     }
     if !uses_hand_stroke(instruction.weight) {

@@ -116,9 +116,7 @@ def test_config_roundtrip(tmp_path):
         base_url="http://example.test",
         token="token-1",
         username="admin",
-        stage1_provider="nvidia",
         stage1_model="stage1",
-        vision_provider="nvidia",
         vision_model="meta/llama-3.2-90b-vision-instruct",
         timeout_seconds=900,
         color_catalog="open_air_light",
@@ -464,8 +462,7 @@ def test_a_ddl_input_names_no_drawing_model(command, monkeypatch, tmp_path, caps
     calls = []
     response = {"svg": "<svg/>", "score": {}, "stage2_model": "nvidia:resolved-model"}
     monkeypatch.setattr(cli, "ApiClient", _model_naming_client(calls, response))
-    monkeypatch.setattr(cli, "load_config", lambda: cli.CliConfig(
-        stage1_provider="nvidia", stage1_model="configured-model"))
+    monkeypatch.setattr(cli, "load_config", lambda: cli.CliConfig(stage1_model="configured-model"))
     out_dir = tmp_path / "out"
     if command == "batch":
         source = tmp_path / "input.ddl"
@@ -500,18 +497,17 @@ def test_a_ddl_input_names_no_drawing_model(command, monkeypatch, tmp_path, caps
 def test_a_description_still_names_both_models(monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(cli, "ApiClient", _model_naming_client(calls, {}))
-    monkeypatch.setattr(cli, "load_config", lambda: cli.CliConfig(
-        stage1_provider="nvidia", stage1_model="configured-model"))
+    monkeypatch.setattr(cli, "load_config", lambda: cli.CliConfig(stage1_model="nvidia:configured-model"))
 
     assert cli.main(["paint", "一滴の墨", "--no-progress"]) == 0
     captured = capsys.readouterr()
 
     [(_, _, sent)] = calls
-    assert sent["stage1_model"] == sent["stage2_model"] == "configured-model"
+    assert sent["stage1_model"] == sent["stage2_model"] == "nvidia:configured-model"
     summary = json.loads(captured.out)
-    assert summary["stage1_model"] == summary["stage2_model"] == "configured-model"
+    assert summary["stage1_model"] == summary["stage2_model"] == "nvidia:configured-model"
     assert summary["stage1_provider"] == summary["stage2_provider"] == "nvidia"
-    assert "Stage1 model: configured-model" in captured.err
+    assert "Stage1 model: nvidia:configured-model" in captured.err
 
 
 def test_history_payload_from_compose_result():
@@ -625,37 +621,32 @@ def test_a_stage2_model_left_in_an_old_config_is_not_read(tmp_path):
     assert "stage2_model" not in json.loads(path.read_text(encoding="utf-8"))
 
 def test_model_summary_marks_server_default():
-    summary = cli._model_summary(None, "gemma", stage2_provider="nvidia")
+    summary = cli._model_summary(None, "nvidia:gemma")
 
     assert summary["stage1_provider"] is None
     assert summary["stage1_model"] is None
     assert summary["stage1_provider_display"] == "server default"
     assert summary["stage1_model_display"] == "server default"
     assert summary["stage2_provider"] == "nvidia"
-    assert summary["stage2_model"] == "gemma"
+    assert summary["stage2_model"] == "nvidia:gemma"
     assert summary["stage2_provider_display"] == "nvidia"
-    assert summary["stage2_model_display"] == "gemma"
+    assert summary["stage2_model_display"] == "nvidia:gemma"
 
 
-def test_models_command_accepts_providers():
+def test_models_command_takes_models_and_no_provider_flags():
     parser = cli.build_parser()
     args = parser.parse_args([
         "models",
-        "--stage1-provider",
-        "nvidia",
         "--stage1-model",
         "google/gemma-4-31b-it",
-        "--vision-provider",
-        "nvidia",
         "--vision-model",
         "meta/llama-3.2-90b-vision-instruct",
         "--color-catalog",
         "ink_season",
     ])
 
-    assert args.stage1_provider == "nvidia"
     assert args.stage1_model == "google/gemma-4-31b-it"
-    assert args.vision_provider == "nvidia"
+    assert not hasattr(args, "stage1_provider") and not hasattr(args, "vision_provider")
     assert args.vision_model == "meta/llama-3.2-90b-vision-instruct"
     assert args.color_catalog == "ink_season"
 
@@ -831,12 +822,10 @@ def test_inspect_sends_the_description_key_to_paint(monkeypatch, tmp_path):
     parser = cli.build_parser()
     legacy = parser.parse_args(["colophon", "node-1", "--model", "legacy-vision"])
     explicit = parser.parse_args(["colophon", "node-1", "--vision-model", "new-vision"])
-    review = parser.parse_args(["vision-review", "out", "--vision-model", "review-vision"])
 
     assert legacy.model == "legacy-vision"
     assert legacy.vision_model is None
     assert explicit.vision_model == "new-vision"
-    assert review.vision_model == "review-vision"
 
 
 def test_color_catalog_payload_sets_catalog_and_map():
@@ -2047,24 +2036,20 @@ def _posted(calls, path):
     return [data for method, p, data in calls if method == "POST" and p == path]
 
 
-def test_refine_perform_replaces_generate_but_keeps_the_legacy_spelling(monkeypatch):
-    """`perform` is public; `generate` remains parseable without appearing in help."""
+def test_refine_perform_is_the_only_spelling(monkeypatch):
+    """`generate` (the hidden alias) is gone; `perform` is the one command."""
     calls = []
     FakeClient = _refine_client(calls, dict(REFINE_PARENT))
     monkeypatch.setattr(cli, "ApiClient", FakeClient)
     monkeypatch.setattr(cli, "_print_json", lambda data: None)
     parser = cli.build_parser()
     public = parser.parse_args(["refine", "perform", "work-1", "--kind", "color"])
-    legacy = parser.parse_args(["refine", "generate", "work-1", "--kind", "color"])
 
     assert public.refine_cmd == "perform"
-    assert legacy.refine_cmd == "generate"
     assert cli.command_refine(public) == 0
-    assert cli.command_refine(legacy) == 0
-
-    posted = _posted(calls, "/api/render-score")
-    assert len(posted) == 2
-    assert posted[0] == posted[1]   # one other catalog, so both draw it
+    assert len(_posted(calls, "/api/render-score")) == 1
+    with pytest.raises(SystemExit):
+        parser.parse_args(["refine", "generate", "work-1", "--kind", "color"])
 
     refine = next(
         action.choices["refine"]
@@ -2256,8 +2241,8 @@ def test_paint_payload_grows_by_exactly_the_four_keys():
     It was 17 until the three opt-in marks of C4 (`auto_title`, `count_generation`,
     `history_display_label`) joined the list (2026-12-19).
 
-    It was 18 until `--sketch-grain` left this list as deprecated (2026-12-19;
-    it still reaches the body, see test_deprecation_notices.py).
+    It was 18 until `--sketch-grain` left this list as deprecated, and the flag
+    itself went in the release after (2026-12-19; saved works keep `sketch_grain`).
 
     It was 14 and 19 until `include_thinking` left with the `--include-thinking`
     flag (2026-11-28; the Server never read it). The new keys were six until `interpretation_seed` left with the

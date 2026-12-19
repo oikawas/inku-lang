@@ -52,9 +52,7 @@ Sign in with ChatGPT / GPT-6.2-Sol (`chatgpt:gpt-6.2-sol`), or Secondary, Gemini
 (Cloud) / Gemma 4 31B IT (`gemini:gemma-4-31b-it`). Exclude NVIDIA NIM from
 targets, controls, fallbacks, and Vision evaluation. Stop if the chosen
 connection fails. The [AI testing reference](../manual/en/cli-reference-for-ai.md)
-describes the procedure. The NIM-only `vision-review` and `review evaluate`
-commands are deprecated and will be removed in the next release; do not use
-them in these tests or comparisons. `review unread` stays.
+describes the procedure.
 
 ```sh
 inku-cli paint "緑の弧を右上に置く" --stage1-model chatgpt:gpt-6.2-sol --save-history
@@ -89,8 +87,8 @@ inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で�
 ```
 
 An image run takes no description, `--input-mode`, sketch (`--sketch`,
-`--sketch-grain`, `--sketch-text`), `--route`, `--composition`,
-`--placement`, `--kotei`, `--wild`, `--stage1-provider` or `--stage1-model`,
+`--sketch-text`), `--route`, `--composition`,
+`--placement`, `--kotei`, `--wild` or `--stage1-model`,
 and refuses them.
 
 ## List history, with or without the drawings
@@ -274,13 +272,13 @@ no value at all, which is not the same as carrying the defaults.
 
 ```
 usage: inku-cli [-h]
-                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
+                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
                 ...
 
 Control an inku API server from the command line
 
 positional arguments:
-  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
+  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
     logout              log out and clear the stored session
     me                  show the current logged-in user
@@ -297,9 +295,6 @@ positional arguments:
                         have
     analyze             analyze generated PNG/JSON outputs
     ddl-compare         compare normalized DDL artifacts side by side
-    vision-review       (deprecated; to be removed in the next release) use
-                        the configured NIM vision model as a read-only visual
-                        mirror
     reposition          place quoted phrases again in a child work
     ddl-export          export a saved work's DDL with the plugin definitions
                         it names (read back with paint --input-mode ddl
@@ -415,9 +410,7 @@ options:
 ```
 usage: inku-cli models [-h] [--base-url BASE_URL]
                        [--timeout-seconds TIMEOUT_SECONDS]
-                       [--stage1-provider STAGE1_PROVIDER]
                        [--stage1-model STAGE1_MODEL]
-                       [--vision-provider VISION_PROVIDER]
                        [--vision-model VISION_MODEL]
                        [--color-catalog COLOR_CATALOG] [--list]
                        [--purpose {drawing,vision}]
@@ -427,19 +420,11 @@ options:
   --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
                         HTTP timeout in seconds (default: 600)
-  --stage1-provider STAGE1_PROVIDER
-                        (deprecated; has no effect) saved only; name the
-                        provider inside --stage1-model as provider:model. To
-                        be removed in the next release
   --stage1-model STAGE1_MODEL
                         save the default model, used for Stage 1 and Stage 2
                         by paint and batch (inspect names its models with
                         --models; other commands take a flag or the Server's
                         default)
-  --vision-provider VISION_PROVIDER
-                        (deprecated; has no effect) saved only; name the
-                        provider inside --vision-model as provider:model. To
-                        be removed in the next release
   --vision-model VISION_MODEL
                         save the default Vision model, used by paint --image
                         when --vision-model is not written (without one, the
@@ -466,15 +451,12 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--provenance-file PATH] [--vision-model VISION_MODEL]
                       [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                       [--svg-profile {display,editable,compat,live}]
-                      [--input-mode {paint,ddl}]
-                      [--stage1-provider STAGE1_PROVIDER]
-                      [--stage1-model STAGE1_MODEL]
+                      [--input-mode {paint,ddl}] [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
                       [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
                       [--render-seed RENDER_SEED]
                       [--composition-seed COMPOSITION_SEED] [--sketch]
-                      [--sketch-grain {fine,coarse}]
                       [--sketch-text SKETCH_TEXT]
                       [--route {stages,read_and_draw}]
                       [--composition {off,on}] [--placement {numbers,words}]
@@ -532,11 +514,6 @@ options:
                         ddl: normalized DDL directly through Stage 2/render
                         (batch: each line is one DDL, and a title line is
                         skipped)
-  --stage1-provider STAGE1_PROVIDER
-                        (deprecated; has no effect) provider shown in the run
-                        summary only; it is not sent. Name the provider inside
-                        --stage1-model as provider:model. To be removed in the
-                        next release
   --stage1-model STAGE1_MODEL
                         model for both stages; default: the model saved by
                         models
@@ -566,10 +543,6 @@ options:
                         Web UI uses the user's saved settings, which are on
                         for a new user, so pass --defaults web (or --sketch)
                         to draw the same way
-  --sketch-grain {fine,coarse}
-                        (deprecated; has no effect) the retired Stage 0.5
-                        grain; kept for replaying saved works and unused by
-                        the current sketch. To be removed in the next release
   --sketch-text SKETCH_TEXT
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
@@ -687,15 +660,12 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--timeout-seconds TIMEOUT_SECONDS] --file FILE
                       [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                       [--svg-profile {display,editable,compat,live}]
-                      [--input-mode {paint,ddl}]
-                      [--stage1-provider STAGE1_PROVIDER]
-                      [--stage1-model STAGE1_MODEL]
+                      [--input-mode {paint,ddl}] [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
                       [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
                       [--render-seed RENDER_SEED]
                       [--composition-seed COMPOSITION_SEED] [--sketch]
-                      [--sketch-grain {fine,coarse}]
                       [--sketch-text SKETCH_TEXT]
                       [--route {stages,read_and_draw}]
                       [--composition {off,on}] [--placement {numbers,words}]
@@ -732,11 +702,6 @@ options:
                         ddl: normalized DDL directly through Stage 2/render
                         (batch: each line is one DDL, and a title line is
                         skipped)
-  --stage1-provider STAGE1_PROVIDER
-                        (deprecated; has no effect) provider shown in the run
-                        summary only; it is not sent. Name the provider inside
-                        --stage1-model as provider:model. To be removed in the
-                        next release
   --stage1-model STAGE1_MODEL
                         model for both stages; default: the model saved by
                         models
@@ -766,10 +731,6 @@ options:
                         Web UI uses the user's saved settings, which are on
                         for a new user, so pass --defaults web (or --sketch)
                         to draw the same way
-  --sketch-grain {fine,coarse}
-                        (deprecated; has no effect) the retired Stage 0.5
-                        grain; kept for replaying saved works and unused by
-                        the current sketch. To be removed in the next release
   --sketch-text SKETCH_TEXT
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
@@ -990,30 +951,6 @@ options:
   --output OUTPUT, -o OUTPUT
                         report JSON path (default: ddl-comparison.json in the
                         current directory)
-
-```
-
-### `inku-cli vision-review`
-
-```
-usage: inku-cli vision-review [-h] [--vision-model VISION_MODEL]
-                              [--model MODEL] [--output OUTPUT]
-                              input_dir
-
-positional arguments:
-  input_dir             directory of PNG outputs to review; the score JSON
-                        beside each PNG supplies its original description
-
-options:
-  -h, --help            show this help message and exit
-  --vision-model VISION_MODEL
-                        Vision model (defaults to the CLI Vision setting, or
-                        meta/llama-3.2-90b-vision-instruct when that is unset;
-                        needs NVIDIA_API_KEY or NVIDIA_NIM_API_KEY)
-  --model MODEL         compatibility alias for --vision-model
-  --output OUTPUT, -o OUTPUT
-                        summary JSON path (default: INPUT_DIR/vision-review-
-                        summary.json)
 
 ```
 
@@ -2119,63 +2056,6 @@ options:
 
 ```
 
-### `inku-cli refine generate`
-
-```
-usage: inku-cli refine generate [-h] --kind
-                                {layout,color,arrangement,ground,tool,fit}
-                                [--index INDEX] [--list] [--material MATERIAL]
-                                [--mode {uniform,per_sentence}]
-                                [--tool IDX=WORD] [--canvas-aspect ID]
-                                [--wild] [--save-history] [--no-save]
-                                [-o OUT_DIR] [--png]
-                                item_id
-
-positional arguments:
-  item_id               target history item ID to refine
-
-options:
-  -h, --help            show this help message and exit
-  --kind {layout,color,arrangement,ground,tool,fit}
-                        what to change: layout (placement seed), color
-                        (another catalog), arrangement (another arrangement of
-                        the work's colors; --index, --list), ground (another
-                        ground; --material, --list), tool (the tools of the
-                        sentences; --mode, --tool, --index, --list), fit (fit
-                        the work onto another paper; --canvas-aspect). The
-                        last four are drawn by the Server from the saved work
-                        and saved with the derivation record it returns
-  --index INDEX         with --kind arrangement: the arrangement's index in
-                        the plan (default: the first; stable between calls).
-                        With --kind tool: which of the plan's tool changes
-                        (default: the first) -- but the Server plans tool
-                        changes with a new seed at every call, so the same
-                        --index is another change each time; look with --list
-                        and pass the tools you saw with --tool IDX=WORD
-  --list                with --kind arrangement, ground or tool: print the
-                        Server's plan and draw nothing
-  --material MATERIAL   with --kind ground: the ground to draw on, as --list
-                        names it
-  --mode {uniform,per_sentence}
-                        with --kind tool: uniform (one tool for every
-                        sentence, default) or per_sentence
-  --tool IDX=WORD       with --kind tool: the tool word for the sentence at
-                        instruction index IDX, repeatable; without it the
-                        plan's change is used
-  --canvas-aspect ID    with --kind fit: the paper to fit the work into
-  --wild                with --kind arrangement, ground or tool: remove the
-                        amplitude ceiling of the stroke performance. Not sent
-                        unless written (the Server's default is off, also for
-                        a work drawn wild); the saved child is drawn again
-                        with the same choice
-  --save-history        automatically save the result to history
-  --no-save             do not save the result to history
-  -o OUT_DIR, --out-dir OUT_DIR
-                        save outputs (svg/json) to this directory
-  --png                 perform PNG rendering in output directory
-
-```
-
 ### `inku-cli refine save`
 
 ```
@@ -2300,12 +2180,10 @@ options:
 ```
 usage: inku-cli review [-h] [--base-url BASE_URL]
                        [--timeout-seconds TIMEOUT_SECONDS]
-                       {evaluate,unread} ...
+                       {unread} ...
 
 positional arguments:
-  {evaluate,unread}
-    evaluate            (deprecated; to be removed in the next release)
-                        evaluate drawing visual quality via Vision NIM
+  {unread}
     unread              submit an unread word feedback to server
 
 options:
@@ -2313,27 +2191,6 @@ options:
   --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
                         HTTP timeout in seconds (default: 600)
-
-```
-
-### `inku-cli review evaluate`
-
-```
-usage: inku-cli review evaluate [-h] [--vision-model VISION_MODEL]
-                                [--model MODEL] [--prompt PROMPT]
-                                png_file
-
-positional arguments:
-  png_file              path to PNG image file of the drawing
-
-options:
-  -h, --help            show this help message and exit
-  --vision-model VISION_MODEL
-                        Vision model (defaults to the CLI Vision setting, or
-                        nvidia/neva-22b when that is unset; needs
-                        NVIDIA_API_KEY or NVIDIA_NIM_API_KEY)
-  --model MODEL         compatibility alias for --vision-model
-  --prompt PROMPT       override vision review prompt
 
 ```
 

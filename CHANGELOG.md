@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- inku-cli removed what the last release announced: `--sketch-grain`, `--stage1-provider`, `models --stage1-provider`, `models --vision-provider`, `refine generate` (use `refine perform`), `vision-review` and `review evaluate` (`review unread` stays). Name the provider inside the model as `provider:model`. Works saved with a `sketch_grain` still read and write it, and a `stage1_provider` or `vision_provider` left in an old configuration file is read past and no longer written back. A `paint` that names none of the removed flags sends the same body as before. `render-score` no longer prints the one-release note about the paper it keeps when `--canvas-aspect` is omitted.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

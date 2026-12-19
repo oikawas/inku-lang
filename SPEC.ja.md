@@ -1042,7 +1042,7 @@ NVIDIA の無料 API を試すときの所要時間も同じく運用メタデ�
 
 ［］は札や設定で通るかが決まる工程。言葉で描くの見比べは、描画モデルが画像を読める時だけ通る。画像から描くの見比べは、描いた画を host が描けない時は飛ばす。記述から色カタログを自動で選ぶ時は、どの描き方も最初に色カタログを通る。プラグインの書き下し、中間フィルタ（旧 Stage 1.5）、lowerer はモデルを使わず compile の中で行う。描き方を問わず、指示書を作るまでのモデルの送信を「指示書を書く」と総称する。
 
-識別子との対応：API・DB・保存した作品の `stage1_model`・`stage2_model`・`stage1_*` などの欄、CLI の `--stage1-model`・`--stage1-provider` は名を変えない。`stage1_*` は補完以外の送信（写生・型を埋める・構図の読み・法則・配色・書く・見比べなど）の設定、`stage2_*` は補完の設定を言う。答えの上限や予算は、送信によって別の欄を持つ（書く・見比べの`image_*`など）。Webでは一つの描画モデルを全ての送信に使う。
+識別子との対応：API・DB・保存した作品の `stage1_model`・`stage2_model`・`stage1_*` などの欄、CLI の `--stage1-model` は名を変えない。`stage1_*` は補完以外の送信（写生・型を埋める・構図の読み・法則・配色・書く・見比べなど）の設定、`stage2_*` は補完の設定を言う。答えの上限や予算は、送信によって別の欄を持つ（書く・見比べの`image_*`など）。Webでは一つの描画モデルを全ての送信に使う。
 
 ### 12.1 可視DDLを境界とする二段階変換
 
@@ -3039,7 +3039,7 @@ CLI の設定はローカルで編集可能である。ベース URL・プロバ
 
 `inku-cli render-local` は、Serverを通さず指定したproduct checkoutのcoreでScoreを描くテスト用の入口である。`--core-root` の既定はCLIの属するcheckoutで、Gitのないarchive写しも指定できる。固定Rust toolchainと依存を事前に用意し、実行ごとにoffline差分ビルドしてソースの変更を反映する。`--from-work-file` はhistory-exportの作品JSONからScore・色表・種・wild・実際の紙の比と大きさ・profile・描画上限を引き継ぎ、保存SVGとバイト比較する。`--file` はScore JSONを読み、色表・種・紙の比・profile・wildを明示できる。色表を省けばcoreの既定を使う。保存Scoreのresource policyを保持し、`--limits` はその上限内の再演予算を指定する。`--output` にSVG、任意の `--png` に同じcoreのraster経路でPNGを書き、stdout JSONにパス・SVG bytesとSHA256・組立と描画それぞれの時間・checkoutとGit HEAD／未commit変更の有無・比較結果を出す。作品を保存・変更せず、render engineの版も変えない。
 
-描画モデルは `--stage1-model`（`provider:model` 形式）で指定し、全ての送信に同じ値を送る（`--stage1-provider` は廃止予定で次の版で消す。効かず API へ送らない。要約の provider は `provider:model` から切り出す。`--vision-provider`・`--sketch-grain`・`vision-review`・`review evaluate`・`refine generate` も廃止予定）。`--stage2-provider` / `--stage2-model`は廃止し、設定ファイルの補完のモデルの鍵（`stage2_*`）は読まない・書かない。
+描画モデルは `--stage1-model`（`provider:model` 形式）で指定し、全ての送信に同じ値を送る（provider の旗は無い。要約の provider は `provider:model` から切り出す。古い設定ファイルに残る `stage1_provider`・`vision_provider` は使わず、書かない）。`--stage2-provider` / `--stage2-model`は廃止し、設定ファイルの補完のモデルの鍵（`stage2_*`）は読まない・書かない。
 
 `paint --composition-form`・`--main-law`・`--thesis` は Web と同じに構図を指定する。`/api/paint` には鍵が無いので、書いた run は pipeline の実行（`POST /api/pipeline/variations`、`kind=description`）として送って演奏し、`/api/paint` と同じ形で答える。`--route read_and_draw` と `--composition on` が要り、thesis は単独で、`--parent`（pipeline の口には親の記述を DDL が握る作品を断る `description_locked` の門が無い）・`--input-mode ddl`・`--image` とは併用を断る。`models --list [--purpose]` は `GET /api/models` のモデルを出す。`--stage1-model`・`--vision-model` で保存するモデルは先に `POST /api/model-references` で読み、読めない参照と、Serverが知らないproviderの参照（coreが `provider:model` を分けず、参照全体も一覧のモデル名でない時。開発者専用のproviderは知っている側で、`llama3.2:3b` のように `:` を含む一覧のモデル名は断らない）だけを断り、一覧に無い・今は使えないモデルは警告して保存する（一覧は開発者モードなどで絞られ、描く時の門は絞らないため）。`render-score --wild` は書いた時だけ `wild: true` を送る。`history` は `--batch-run-id`・`--trashed`・`--model`（`GET /api/history` の `batch_run_id`・`trashed`・反復する `model`）を持つ。
 

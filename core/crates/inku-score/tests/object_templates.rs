@@ -42,3 +42,44 @@ fn templates_require_the_new_edition_and_a_unique_square_owner() {
             .is_none()
     );
 }
+
+/// R-3 (2026-12-19). A body's `process` is read by the main route only: the body's
+/// route draws a reserve as paint and a restated mark once. A Score whose body names
+/// a process is refused, as the body's placement groups are, whatever the body's own
+/// version says.
+#[test]
+fn a_body_cannot_name_a_process() {
+    let wire = |body_version: &str, process: Option<&str>| {
+        let mut mark = json!({"primitive":"circle", "center":[0.5,0.5], "radius":0.2});
+        if let Some(process) = process {
+            mark["process"] = json!(process);
+        }
+        json!({"version":"0.25.0", "instructions":[{"primitive":"square"}],
+            "object_templates":[{"instruction_index":0, "aspect":[1,1],
+                "body":{"version":body_version, "instructions":[mark]}}]})
+    };
+    let check = |wire: Value| {
+        serde_json::from_value::<Score>(wire)
+            .unwrap()
+            .validate_schema_edition()
+    };
+    assert!(check(wire("0.25.0", None)).is_ok());
+    for process in ["scraped", "reserved", "restated"] {
+        assert_eq!(
+            check(wire("0.25.0", Some(process))),
+            Err("object template body cannot contain process"),
+            "{process} in a body"
+        );
+        // A body of an older edition is refused for its edition first.
+        assert_eq!(
+            check(wire("0.9.0", Some(process))),
+            Err("process requires Score version 0.25.0"),
+            "{process} in a body of 0.9.0"
+        );
+    }
+    // The outer Score may name one.
+    let outer = json!({"version":"0.25.0",
+        "instructions":[{"primitive":"circle", "center":[0.5,0.5], "radius":0.2,
+                         "process":"restated"}]});
+    assert!(check(outer).is_ok());
+}

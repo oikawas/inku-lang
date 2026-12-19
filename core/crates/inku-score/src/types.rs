@@ -2737,6 +2737,10 @@ impl Score {
                 return Err("object template body repetition must have one instance");
             }
             template.body.validate_schema_edition()?;
+            // A process is read by the main route of the renderer only.
+            if template.body.uses_process() {
+                return Err("object template body cannot contain process");
+            }
         }
         if self.uses_free_line() && !self.edition_at_least(ScoreEdition::V0_21) {
             return Err("free_line requires Score version 0.21.0");

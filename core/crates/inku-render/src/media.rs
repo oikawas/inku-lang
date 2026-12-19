@@ -1675,23 +1675,13 @@ fn knife_stroke(
         )
     };
     let tooth = fresh("pk-tooth");
-    let mut defs = Element::new("defs");
-    defs.push(local_tooth_filter(
-        &tooth,
-        260.0 / unit.max(1.0),
-        stroke_intensity(intensity).2,
-        &noise_seed(seed, "pk-tooth"),
-    ));
     let ridge_clip = if intensity == SurfaceIntensity::Dense {
-        let id = fresh("pk-ridge-clip");
-        let mut clip = Element::new("clipPath").attr("id", &id);
-        clip.push(path(&banks_d(left, right, closed)).attr("fill-rule", "evenodd"));
-        defs.push(clip);
-        Some(id)
+        Some(fresh("pk-ridge-clip"))
     } else {
         None
     };
-    group.push(defs);
+    // The pulls are drawn first: a definition is written only if a pull refers to it.
+    let mut pulls = Vec::new();
     let mut start = 0.0;
     let mut order = 0_i64;
     let _ = closed;
@@ -1718,7 +1708,7 @@ fn knife_stroke(
                 )
             })
             .collect::<Vec<_>>();
-        group.push(knife_pull(
+        pulls.push(knife_pull(
             &spine,
             color,
             seed,
@@ -1735,6 +1725,28 @@ fn knife_stroke(
             break;
         }
         order += 1;
+    }
+    let mut defs = Element::new("defs");
+    if pulls.iter().any(|pull| pull.references(&tooth)) {
+        defs.push(local_tooth_filter(
+            &tooth,
+            260.0 / unit.max(1.0),
+            stroke_intensity(intensity).2,
+            &noise_seed(seed, "pk-tooth"),
+        ));
+    }
+    if let Some(id) = &ridge_clip
+        && pulls.iter().any(|pull| pull.references(id))
+    {
+        let mut clip = Element::new("clipPath").attr("id", id);
+        clip.push(path(&banks_d(left, right, closed)).attr("fill-rule", "evenodd"));
+        defs.push(clip);
+    }
+    if !defs.children().is_empty() {
+        group.push(defs);
+    }
+    for pull in pulls {
+        group.push(pull);
     }
     group
 }
@@ -2108,14 +2120,7 @@ fn knife_fill(
     let mut clip_path = Element::new("clipPath").attr("id", &clip);
     clip_path.push(path(&d));
     defs.push(clip_path);
-    defs.push(local_tooth_filter(
-        &tooth,
-        260.0 / unit.max(1.0),
-        profile.knife_tooth,
-        &noise_seed(seed, "pk-tooth"),
-    ));
     let mut group = Element::new("g").attr("class", "proto-knife-face");
-    group.push(defs);
     let mut face = Element::new("g").attr("clip-path", format!("url(#{clip})"));
     if profile.knife_opacity < 1.0 {
         face.set_attr("opacity", n(profile.knife_opacity));
@@ -2215,6 +2220,16 @@ fn knife_fill(
             None,
         ));
     }
+    // The tooth filter is written only if a plane refers to it (a dry one does).
+    if face.references(&tooth) {
+        defs.push(local_tooth_filter(
+            &tooth,
+            260.0 / unit.max(1.0),
+            profile.knife_tooth,
+            &noise_seed(seed, "pk-tooth"),
+        ));
+    }
+    group.push(defs);
     group.push(face);
     group
 }

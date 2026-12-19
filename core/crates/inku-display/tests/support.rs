@@ -462,21 +462,6 @@ fn the_unreferenced_definition_check_sees_a_dangling_id() {
     assert_eq!(unreferenced_definitions(dangling), ["a"]);
 }
 
-/// Definitions drawn today that nothing refers to, found by the check below when it
-/// was first run (2026-12-19) and left as they are: they are inside the table, so they
-/// cost bytes and not a fallback. `texture-drypoint` is the drypoint's (and the
-/// etching's) surface material written without a user, and the painting knife's
-/// `pk-tooth-*` noise filters (`media.rs:1677,2106`) are written for some marks that
-/// then do not use them. Each is a finding for the render engine's owner; an id outside
-/// this list, or on another weight, fails the check.
-fn is_known_dangling(weight: Weight, id: &str) -> bool {
-    match weight {
-        Weight::Drypoint | Weight::Etching => id == "texture-drypoint",
-        Weight::PaintingKnife => id.starts_with("pk-tooth-"),
-        _ => false,
-    }
-}
-
 /// R-4. Every Weight and `surface.texture`, `filled` and profile, drawn by the current
 /// core with a fixed seed, with one mark of each primitive (the crescent too). The
 /// combinations are cut pairwise: for each Weight two Scores, where the mark `p` of
@@ -484,7 +469,7 @@ fn is_known_dangling(weight: Weight, id: &str) -> bool {
 /// `(p + j)` is even. Every Weight meets every texture and both fills, and over the 17
 /// Weights every primitive meets every texture. Display, Live and Editable are what a
 /// screen receives, so each must stay inside the Skia table; and in every profile,
-/// Compat too, no `<defs>` id may be left without a reference (but for the known ones).
+/// Compat too, no `<defs>` id may be left without a reference.
 #[test]
 fn every_weight_texture_and_fill_draws_inside_the_table_with_no_dangling_definition() {
     let shapes = [
@@ -543,10 +528,7 @@ fn every_weight_texture_and_fill_draws_inside_the_table_with_no_dangling_definit
                 {
                     failures.push(format!("{case}: {error}"));
                 }
-                let dangling: Vec<String> = unreferenced_definitions(&svg)
-                    .into_iter()
-                    .filter(|id| !is_known_dangling(*weight, id))
-                    .collect();
+                let dangling = unreferenced_definitions(&svg);
                 if !dangling.is_empty() {
                     failures.push(format!("{case}: unreferenced definitions {dangling:?}"));
                 }

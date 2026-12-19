@@ -100,6 +100,22 @@ impl Element {
         }
     }
 
+    /// Whether a `url(#id)` or `#id` reference to `id` is written at or below this element.
+    pub(crate) fn references(&self, id: &str) -> bool {
+        let function = format!("url(#{id})");
+        let reference = format!("#{id}");
+        self.references_with(&function, &reference)
+    }
+
+    fn references_with(&self, function: &str, reference: &str) -> bool {
+        self.attributes.iter().any(|(name, value)| {
+            name != "d" && name != "id" && (value.contains(function) || value == reference)
+        }) || self.children.iter().any(|child| match child {
+            Node::Element(element) => element.references_with(function, reference),
+            Node::Text(_) => false,
+        })
+    }
+
     /// Give the named ids a suffix, here and in every `url(#id)` and `#id`
     /// reference below this element, so a second copy of a mark defines
     /// nothing twice.

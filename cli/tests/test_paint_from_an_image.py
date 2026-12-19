@@ -137,11 +137,15 @@ def test_flags_an_image_run_cannot_use_are_refused_before_sending(monkeypatch, c
     assert server.calls == []
 
 
-def test_an_image_run_needs_a_vision_model(monkeypatch, capsys, image_file):
+def test_an_image_run_without_a_vision_model_leaves_the_choice_to_the_server(monkeypatch, capsys, image_file):
+    """CLI-16: no flag and no saved Vision model sends no model; the Server takes your Web setting."""
     server = FakePipeline()
-    assert _run(monkeypatch, server, ["paint", "--image", str(image_file)], vision_model=None) == 2
-    assert "Vision model" in capsys.readouterr().err
-    assert server.calls == []
+    assert _run(monkeypatch, server, ["paint", "--image", str(image_file)], vision_model=None) == 0
+    [start] = _sent(server, "POST", "/api/pipeline/variations")
+    assert "stage1_model" not in start["options"] and "stage2_model" not in start["options"]
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["vision_model"] is None
+    assert summary["vision_model_display"] == "server default"
 
 
 def test_the_vision_model_flag_overrides_the_setting(monkeypatch, capsys, image_file):

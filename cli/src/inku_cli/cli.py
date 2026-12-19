@@ -66,6 +66,17 @@ RENDER_LIMIT_FIELDS = (
     "ddl_count_max_grid",
     "schema_count_max",
 )
+# The SVG output ceiling (MiB) is saved with the limits but is not a mark budget:
+# no work records it, so it is not one of RENDER_LIMIT_FIELDS and `paint --limits`
+# does not take it.
+SVG_LIMIT_FIELD = "max_generated_svg_mib"
+# What the Server's run options take for the composition choices (RunOptions in
+# pipeline_product.py).
+COMPOSITION_FORMS = ("one_corner", "all_over", "bands", "dividing_line", "grid", "flock_and_stray", "unequal_triangle")
+COMPOSITION_MAIN_LAWS = ("B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B12", "B15",
+                         "C1", "C2", "C3", "C4", "C5", "C6")
+COMPOSITION_THESIS_MAX = 400
+SVG_LIMIT_MIB_RANGE = (1, 32)
 DEFAULT_BASE_URL = "http://127.0.0.1:8100"
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 600
 SERVER_DEFAULT_MODEL_LABEL = "server default"
@@ -336,7 +347,7 @@ class ApiClient:
         if query:
             clean_query = {k: v for k, v in query.items() if v is not None}
             if clean_query:
-                url += "?" + urllib.parse.urlencode(clean_query)
+                url += "?" + urllib.parse.urlencode(clean_query, doseq=True)
         body = None
         request_headers = {"Accept": "application/json"}
         request_headers.update(headers or {})
@@ -2585,11 +2596,67 @@ def command_me(args: argparse.Namespace) -> int:
     _print_json(data)
     return 0
 
+_MODEL_PURPOSE_CATALOGS = {"drawing": "drawing_catalog", "vision": "vision_catalog"}
+
+
+def _offered_model_rows(catalogs: dict[str, Any], purpose: str) -> list[dict[str, Any]]:
+    """The models one purpose may use, as `provider:model` with whether the Server can route it now."""
+    rows: list[dict[str, Any]] = []
+    for group in catalogs.get(_MODEL_PURPOSE_CATALOGS[purpose]) or []:
+        for model in group.get("models") or []:
+            available = model.get("routing_available")
+            if available is None:
+                available = model.get("enabled", True) is not False
+            row: dict[str, Any] = {"ref": f"{group.get('id')}:{model.get('id')}", "available": bool(available)}
+            if model.get("routing_reason"):
+                row["reason"] = model["routing_reason"]
+            rows.append(row)
+    return rows
+
+
+def _check_model_is_offered(client: ApiClient, ref: str, purpose: str) -> None:
+    """Refuse to save a model this Server does not offer (`--stage1-model`, `--vision-model`).
+
+    The Server's own catalog (`GET /api/models`) says what is offered, and
+    `POST /api/model-references` reads `ref` the way every other client does (a
+    bare id is qualified by the provider that owns it). A Server that has no
+    such route is not asked: the value is saved as it always was.
+    """
+    try:
+        catalogs, _ = client.request("GET", "/api/models")
+        answered, _ = client.request("POST", "/api/model-references", data={"queries": [{"action": "resolve_ref", "ref": ref}]})
+    except CliError as exc:
+        if str(exc).startswith(("HTTP 404", "HTTP 405", "HTTP 501")):
+            return
+        raise
+    results = answered.get("results") if isinstance(answered, dict) else None
+    resolved = results[0] if isinstance(results, list) and results and isinstance(results[0], dict) else {}
+    provider, model = resolved.get("provider"), resolved.get("model")
+    if not isinstance(catalogs, dict) or not provider or not model:
+        return
+    for row in _offered_model_rows(catalogs, purpose):
+        if row["ref"] == f"{provider}:{model}":
+            if not row["available"]:
+                reason = f": {row['reason']}" if row.get("reason") else ""
+                raise CliError(f"{ref} is listed but this Server cannot use it for {purpose} now{reason}; nothing was saved")
+            return
+    raise CliError(
+        f"{ref} is not offered for {purpose} by this Server; nothing was saved "
+        f"(see `inku-cli models --list --purpose {purpose}`)"
+    )
+
+
 def command_models(args: argparse.Namespace) -> int:
+    if args.purpose and not args.list:
+        raise CliError("--purpose goes with --list")
     config = load_config()
     timeout_seconds = _resolved_timeout_seconds(args, config)
     client = _configured_client(args, config)
     catalog_data = _fetch_color_catalogs(client)
+    if args.stage1_model is not None:
+        _check_model_is_offered(client, args.stage1_model, "drawing")
+    if args.vision_model is not None:
+        _check_model_is_offered(client, args.vision_model, "vision")
     if (
         args.stage1_provider is not None
         or args.stage1_model is not None
@@ -2631,6 +2698,10 @@ def command_models(args: argparse.Namespace) -> int:
             stage2_provider=config.stage1_provider,
         ),
     }
+    if args.list:
+        catalogs, _ = client.request("GET", "/api/models")
+        purposes = [args.purpose] if args.purpose else list(_MODEL_PURPOSE_CATALOGS)
+        data["offered_models"] = {purpose: _offered_model_rows(catalogs, purpose) for purpose in purposes}
     _print_json(data)
     return 0
 
@@ -2665,6 +2736,9 @@ def _image_flag_conflicts(args: argparse.Namespace) -> list[str]:
         ("--auto-title", getattr(args, "auto_title", False)),
         ("--no-count-generation", getattr(args, "no_count_generation", False)),
         ("--display-label", getattr(args, "display_label", None)),
+        ("--composition-form", getattr(args, "composition_form", None)),
+        ("--main-law", getattr(args, "main_law", None)),
+        ("--thesis", getattr(args, "thesis", None)),
     ):
         if value:
             conflicts.append(flag)
@@ -2763,6 +2837,15 @@ def _check_new_flags(args: argparse.Namespace) -> None:
         for flag, used in (("--defaults", defaults == "web"), ("--like", like), ("--parent", parent), ("--derivation-kind", kind)):
             if used:
                 raise CliError(f"{flag} has no place with --input-mode ddl (the DDL is compiled as written)")
+    form, law, thesis = (getattr(args, name, None) for name in ("composition_form", "main_law", "thesis"))
+    if form or law or thesis is not None:
+        if getattr(args, "input_mode", "paint") == "ddl":
+            raise CliError("--composition-form, --main-law and --thesis have no place with --input-mode ddl")
+        if thesis is not None:
+            if form or law:
+                raise CliError("--thesis cannot be combined with --composition-form or --main-law: a thesis stands for the whole composition")
+            if not 1 <= len(thesis.strip()) <= COMPOSITION_THESIS_MAX:
+                raise CliError(f"--thesis must be one sentence of 1 to {COMPOSITION_THESIS_MAX} characters")
     if kind and not parent:
         raise CliError("--derivation-kind needs --parent")
     if parent and not args.save_history:
@@ -2907,10 +2990,109 @@ def _note_saved_work(client: ApiClient, args: argparse.Namespace, result: dict[s
         print(f"warning: the work {work_id} was saved but its --note was not written: {exc}", file=sys.stderr)
 
 
+def _writes_composition_choice(args: argparse.Namespace) -> bool:
+    """Whether the author named a composition form, a main law or a thesis."""
+    return bool(
+        getattr(args, "composition_form", None) or getattr(args, "main_law", None)
+        or getattr(args, "thesis", None) is not None
+    )
+
+
+def _check_composition_route(args: argparse.Namespace) -> None:
+    """The composition choices only exist on `read_and_draw` with `composition on`.
+
+    Looked at after `--defaults web` has filled the unwritten flags, so a Web
+    setting that has both is enough. The Server refuses the same combination
+    with `invalid_authoring_options`.
+    """
+    if _writes_composition_choice(args) and not (
+        getattr(args, "route", None) == "read_and_draw" and getattr(args, "composition", None) == "on"
+    ):
+        raise CliError(
+            "--composition-form, --main-law and --thesis need --route read_and_draw and --composition on "
+            "(--defaults web supplies them when your Web settings have both)"
+        )
+
+
+#: How /api/paint's body keys are named among the run options of a pipeline run
+#: (the table the Server's own paint uses, pipeline_compat._options).
+_PAINT_KEYS_AS_RUN_OPTIONS = (
+    "stage1_model", "stage2_model", "instruction_lang", "ui_lang", "catalog_id", "catalog_mode", "canvas_aspect",
+    "render_seed", "composition_seed", "wild", "route", "composition", "placement", "kotei", "history_input",
+    "history_display_label", "batch_line_number", "batch_run_id", "lineage_parent_node_id", "derivation_kind",
+    "save_artifacts", "count_generation", "auto_title", "limits", "sketch_text",
+)
+
+
+def _description_run_options(args: argparse.Namespace, payload: dict[str, Any], headers: dict[str, str] | None) -> dict[str, Any]:
+    """The run options that carry the same drawing /api/paint would, plus the composition choices."""
+    options = {key: payload[key] for key in _PAINT_KEYS_AS_RUN_OPTIONS if payload.get(key) is not None}
+    if payload.get("sketch") is True and "sketch_text" not in options:
+        options["sketch"] = "on"
+    options["save_history"] = bool(payload.get("save_history"))
+    if headers:
+        options["request_idempotency_key"] = headers["Idempotency-Key"]
+    if getattr(args, "composition_form", None):
+        options["composition_form"] = args.composition_form
+    if getattr(args, "main_law", None):
+        options["composition_main_law"] = args.main_law
+    if getattr(args, "thesis", None) is not None:
+        options["composition_thesis"] = args.thesis.strip()
+        options["composition_thesis_source"] = "author"
+    return options
+
+
+def _settle_pipeline_run(client: ApiClient, view: dict[str, Any]) -> dict[str, Any]:
+    """Wait for a started run and draw its saved score, as the web does when nothing stops it."""
+    view = _await_pipeline(client, view)
+    phase = (view.get("phase") or {}).get("tag")
+    if (
+        (view.get("delivery") or {}).get("score")
+        and not view.get("result")
+        and phase != "awaiting_patch_approval"
+        and not view.get("image_failure")
+    ):
+        view = _await_pipeline(client, _pipeline_command(client, view, {"tag": "perform"}))
+    return view
+
+
+def _discard_unsaved_run(client: ApiClient, view: dict[str, Any]) -> None:
+    """A run that saves no work is dropped at the Server once its drawing is read."""
+    execution = urllib.parse.quote(str(view["execution_id"]), safe="")
+    try:
+        client.request("POST", f"/api/pipeline/executions/{execution}/discard",
+                       data={"revision": view.get("authority", {}).get("revision")})
+    except CliError:
+        pass
+
+
+def _paint_through_pipeline(
+    client: ApiClient, args: argparse.Namespace, payload: dict[str, Any], headers: dict[str, str] | None,
+    started: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Draw a description the way the Web does when it names a composition: as a pipeline run.
+
+    /api/paint has no key for the form, the main law or the thesis; they are
+    options of `POST /api/pipeline/variations`. The drawing that comes back has
+    the shape /api/paint answers with (that route is this run, settled).
+    """
+    options = _description_run_options(args, payload, headers)
+    body: dict[str, Any] = {"kind": "description", "text": payload["description"], "options": options}
+    if options.get("canvas_aspect"):
+        body["canvas_aspect"] = options["canvas_aspect"]
+    view, _ = client.request("POST", "/api/pipeline/variations", data=body)
+    started.append(view)
+    view = _settle_pipeline_run(client, view)
+    result = _image_run_result(view, run_name="paint run")
+    if not options["save_history"]:
+        _discard_unsaved_run(client, view)
+    return result
+
+
 def _image_pipeline_options(
     args: argparse.Namespace,
     *,
-    vision_model: str,
+    vision_model: str | None,
     color_catalog: str,
 ) -> dict[str, Any]:
     # The options the web image tab sends (state.svelte.ts submitImage): the
@@ -2974,19 +3156,10 @@ def _run_image_pipeline(
         "options": {**options, "canvas_aspect": canvas_aspect},
     })
     started.append(view)
-    view = _await_pipeline(client, view)
-    phase = (view.get("phase") or {}).get("tag")
-    if (
-        (view.get("delivery") or {}).get("score")
-        and not view.get("result")
-        and phase != "awaiting_patch_approval"
-        and not view.get("image_failure")
-    ):
-        view = _await_pipeline(client, _pipeline_command(client, view, {"tag": "perform"}))
-    return prepared, view
+    return prepared, _settle_pipeline_run(client, view)
 
 
-def _image_run_result(view: dict[str, Any]) -> dict[str, Any]:
+def _image_run_result(view: dict[str, Any], *, run_name: str = "image run") -> dict[str, Any]:
     """The drawing of a finished image run, or the reason there is none.
 
     As in the web image tab, the run failed when it says `image_failure` or its
@@ -2994,7 +3167,12 @@ def _image_run_result(view: dict[str, Any]) -> dict[str, Any]:
     run whose request was sent again and then answered, and only says why the
     run stopped when the phase has failed.
     """
-    run = f"image run {view.get('variation_id')}"
+    run = f"{run_name} {view.get('variation_id')}"
+    # An image run is taken up in the Web; a description run has `execution`.
+    take_up = (
+        "open it in the web UI" if run_name == "image run"
+        else f"continue with `inku-cli execution show {view.get('variation_id')}`"
+    )
     for failure in (view.get("image_failure"), view.get("current_render_refusal")):
         if isinstance(failure, dict):
             raise CliError(f"{run} failed: {failure.get('code')}: {failure.get('message') or ''}".rstrip(": "))
@@ -3008,10 +3186,11 @@ def _image_run_result(view: dict[str, Any]) -> dict[str, Any]:
             reason += f" ({provider.get('stage')}: {', '.join(said)})"
         raise CliError(f"{run} failed: {reason}")
     if phase.get("tag") == "awaiting_patch_approval":
-        raise CliError(f"{run} waits for a patch approval; open it in the web UI")
+        raise CliError(f"{run} waits for a patch approval; {take_up}")
     result = view.get("result")
     if not isinstance(result, dict) or not result.get("svg"):
-        raise CliError(f"{run} finished without a drawing ({phase.get('tag') or 'unknown'})")
+        raise CliError(f"{run} finished without a drawing ({phase.get('tag') or 'unknown'})"
+                       + ("" if run_name == "image run" else f"; {take_up}"))
     return result
 
 
@@ -3024,9 +3203,10 @@ def _command_paint_image(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
     _resolve_draw_choices(client, args, batch=False)
+    # Without a Vision model here the models are left out of the run and the
+    # Server takes the Vision model of your Web settings; if it has none either,
+    # it refuses with image_model_not_vision, which is shown as it says it.
     vision_model = args.vision_model or config.vision_model
-    if not vision_model:
-        raise CliError("--image needs a Vision model: pass --vision-model or save one with `inku-cli models --vision-model`")
     image_path = Path(args.image)
     try:
         image = image_path.read_bytes()
@@ -3068,12 +3248,7 @@ def _command_paint_image(args: argparse.Namespace) -> int:
     _print_drawn_color_catalog(color_catalog, catalog_data, result)
     _note_saved_work(client, args, result)
     if not args.save_history:
-        execution = urllib.parse.quote(str(view["execution_id"]), safe="")
-        try:
-            client.request("POST", f"/api/pipeline/executions/{execution}/discard",
-                           data={"revision": view.get("authority", {}).get("revision")})
-        except CliError:
-            pass
+        _discard_unsaved_run(client, view)
     prefix = args.prefix or f"inku-{started_at}"
     output_result = _result_with_svg_profile(client, result, svg_profile=args.svg_profile, color_catalog=color_catalog)
     paths = _write_paint_outputs(output_result, out_dir=Path(args.out_dir) if args.out_dir else None, prefix=prefix, png=args.png)
@@ -3116,6 +3291,7 @@ def command_paint(args: argparse.Namespace) -> int:
     if _uses_draw_choices(args):
         _resolve_draw_choices(client, args, batch=False)
         _flag_conflicts(args)
+    _check_composition_route(args)
     text = _read_text_argument(args.text, args.file)
     started = int(time.time() * 1000)
     stage1_provider = _resolved_stage1_provider(args, config)
@@ -3167,17 +3343,36 @@ def command_paint(args: argparse.Namespace) -> int:
             )
     else:
         paint_headers = _paint_idempotency_headers(args, batch=False)
-        result, _ = _run_with_progress(
-            "drawing",
-            lambda: client.request("POST", "/api/paint", data=_paint_payload(
-                args,
-                text,
-                stage1_model=stage1_model,
-                stage2_model=stage2_model,
-                color_catalog=color_catalog,
-            ), headers=paint_headers),
-            enabled=not args.no_progress,
+        paint_body = _paint_payload(
+            args,
+            text,
+            stage1_model=stage1_model,
+            stage2_model=stage2_model,
+            color_catalog=color_catalog,
         )
+        if _writes_composition_choice(args):
+            # Only a pipeline run takes these; the drawing comes back as /api/paint's does.
+            started_runs: list[dict[str, Any]] = []
+            try:
+                result = _run_with_progress(
+                    "drawing",
+                    lambda: _paint_through_pipeline(client, args, paint_body, paint_headers, started_runs),
+                    enabled=not args.no_progress,
+                )
+            except KeyboardInterrupt:
+                # The run goes on at the Server after the CLI stops; stop it there too.
+                if started_runs:
+                    try:
+                        _pipeline_command(client, started_runs[-1], {"tag": "cancel"})
+                    except CliError:
+                        pass
+                raise
+        else:
+            result, _ = _run_with_progress(
+                "drawing",
+                lambda: client.request("POST", "/api/paint", data=paint_body, headers=paint_headers),
+                enabled=not args.no_progress,
+            )
     _print_drawn_color_catalog(color_catalog, catalog_data, result)
     _note_saved_work(client, args, result)
     prefix = args.prefix or f"inku-{started}"
@@ -3662,6 +3857,7 @@ def _command_batch(args: argparse.Namespace) -> int:
             if result.get("server_timeout_retry_attempted") and result.get("line")
         ],
         "review_sets": _review_sets(results),
+        "batch_run_id": args.batch_run_id,
         "results": results,
         "failures": failures,
     }
@@ -3870,6 +4066,10 @@ def command_render_score(args: argparse.Namespace) -> int:
             "`square` when it was omitted; pass --canvas-aspect square to keep that.",
             file=sys.stderr,
         )
+    if getattr(args, "wild", False):
+        # Written only when asked: the Server's default is off, and with
+        # --from-work this run's choice wins over the work's own render_wild.
+        request_data["wild"] = True
     if ddl is not None:
         request_data["ddl"] = ddl
     try:
@@ -4083,6 +4283,11 @@ def command_history(args: argparse.Namespace) -> int:
             "starred": args.starred,
             "for_revision": args.for_revision,
             "for_share": args.for_share,
+            # Written only when the flag is: a listing without them is the
+            # request it always was.
+            "trashed": True if getattr(args, "list_trashed", False) else None,
+            "batch_run_id": getattr(args, "list_batch_run_id", None),
+            "model": getattr(args, "list_model", None) or None,
             # Sent either way rather than only when it is false: a sender that
             # writes nothing is a sender nothing tests, and what it receives is
             # then decided by the server's default alone.
@@ -4869,12 +5074,51 @@ def command_refine(args: argparse.Namespace) -> int:
     return 0
 
 
+#: The paint flags `inspect` takes (the same flags, copied from paint's own parser).
+INSPECT_PAINT_FLAGS = (
+    "--route", "--composition", "--placement", "--sketch", "--catalog-mode", "--color-catalog", "--catalog-id",
+    "--canvas-aspect", "--instruction-lang", "--ui-lang", "--defaults", "--render-seed", "--composition-seed",
+)
+
+
+def _copy_paint_flags(target: argparse.ArgumentParser, flags: tuple[str, ...]) -> None:
+    scratch = argparse.ArgumentParser(add_help=False)
+    _add_paint_args(scratch)
+    for action in scratch._actions:
+        if set(action.option_strings) & set(flags):
+            target._add_action(action)
+
+
+def _inspect_writes_paint_flags(args: argparse.Namespace) -> bool:
+    """Whether any copied paint flag was written (its own default does not count)."""
+    return (
+        args.instruction_lang != "auto"
+        or args.defaults != "none"
+        or any(
+            getattr(args, flag[2:].replace("-", "_"), None) not in (None, False)
+            for flag in INSPECT_PAINT_FLAGS if flag not in ("--instruction-lang", "--defaults")
+        )
+    )
+
+
 def command_inspect(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     if not models:
         raise CliError("at least one model is required for inspection")
+    with_paint_flags = _inspect_writes_paint_flags(args)
+    if with_paint_flags:
+        # The run is never saved or counted; the other flags are paint's own.
+        args.save_history = False
+        args.save_artifacts = None
+        args.history_input = None
+        args.wild = False
+        args.stage1_model = None
+        _check_new_flags(args)
+        if _uses_draw_choices(args):
+            _resolve_draw_choices(client, args, batch=False)
+        _flag_conflicts(args)
         
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -4889,6 +5133,12 @@ def command_inspect(args: argparse.Namespace) -> int:
             "save_history": False,
             "count_generation": False,
         }
+        if with_paint_flags:
+            params = {
+                **_paint_payload(args, args.text, stage1_model=model, stage2_model=model, color_catalog=config.color_catalog),
+                "save_history": False,
+                "count_generation": False,
+            }
         try:
             data, _ = client.request("POST", "/api/paint", data=params)
             results[model] = {
@@ -5159,6 +5409,12 @@ def command_config(args: argparse.Namespace) -> int:
             for name in RENDER_LIMIT_FIELDS
             if getattr(args, "limit_" + name, None) is not None
         }
+        svg_mib = getattr(args, "limit_" + SVG_LIMIT_FIELD, None)
+        if svg_mib is not None:
+            low, high = SVG_LIMIT_MIB_RANGE
+            if not low <= svg_mib <= high:
+                raise CliError(f"--limit-max-generated-svg-mib must be from {low} to {high} (MiB)")
+            limit_body[SVG_LIMIT_FIELD] = svg_mib
         if args.limits_reset:
             limit_body = {"reset_to_defaults": True}
         if limit_body:
@@ -5526,7 +5782,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     )
     parser.add_argument("--catalog-id", help="color catalog id (legacy alias)")
     parser.add_argument("--color-catalog", help="server color catalog id for renderer and benchmark tracing")
-    parser.add_argument("--canvas-aspect", choices=CANVAS_ASPECTS, help="canvas aspect id for paint, compose, and history")
+    parser.add_argument("--canvas-aspect", metavar="ID", help="canvas shape id, one of the ids GET /api/pipeline/canvas-formats lists (for example square, golden, a4, wide); the Server refuses an id it does not know (unknown_canvas_format). With --image: the paper, instead of the one nearest the image")
     parser.add_argument("--render-seed", type=int, help="renderer performance seed for reproducible replay")
     parser.add_argument("--composition-seed", type=int, help="seed for where the marks are placed; without it the placement follows --render-seed")
     # Spelled straight from the server request keys (`sketch_grain` -> `--sketch-grain`).
@@ -5622,6 +5878,21 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
         help="write this note on the saved work after it is saved (needs --save-history); the star is left as it is. For runs an AI drives from start to finish, such as the `test data` note",
     )
     if not batch:
+        parser.add_argument(
+            "--composition-form",
+            choices=COMPOSITION_FORMS,
+            help="draw in this composition form (with --route read_and_draw and --composition on, which --defaults web can supply). Runs the drawing as a pipeline run, as the Web's \"change the composition and laws\" does; not sent unless written",
+        )
+        parser.add_argument(
+            "--main-law",
+            choices=COMPOSITION_MAIN_LAWS,
+            help="draw under this main law, B1 to B10, B12, B15 or C1 to C6 (same conditions as --composition-form; may be combined with it)",
+        )
+        parser.add_argument(
+            "--thesis",
+            metavar="TEXT",
+            help="fix the composition by this one sentence of 1 to 400 characters, written by you (same conditions as --composition-form; cannot be combined with --composition-form or --main-law)",
+        )
         parser.add_argument("--parent", metavar="WORK_ID", help="draw the work as a child of this saved work (needs --save-history); a parent whose DDL holds the work is refused with 409 description_locked, which is shown as the Server says it")
         parser.add_argument(
             "--derivation-kind",
@@ -5671,13 +5942,15 @@ def build_parser() -> argparse.ArgumentParser:
     activity.add_argument("--all", action="store_true", help="show all users and render-slot count (administrator only)")
     activity.set_defaults(func=command_activity)
 
-    models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models")
+    models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models (the saved model is used by paint, batch and inspect; other commands take a flag or the Server's default)")
     _add_common_server_args(models)
     models.add_argument("--stage1-provider", help="(deprecated; has no effect) saved only; name the provider inside --stage1-model as provider:model. To be removed in the next release")
-    models.add_argument("--stage1-model", help="save the default model for paint and batch, used for Stage 1 and Stage 2")
+    models.add_argument("--stage1-model", help="save the default model, used for Stage 1 and Stage 2 by paint and batch (inspect names its models with --models; other commands take a flag or the Server's default)")
     models.add_argument("--vision-provider", help="(deprecated; has no effect) saved only; name the provider inside --vision-model as provider:model. To be removed in the next release")
-    models.add_argument("--vision-model", help="save the default Vision model for image-reading operations")
+    models.add_argument("--vision-model", help="save the default Vision model, used by paint --image when --vision-model is not written (without one, the Server uses your Vision model from the Web settings)")
     models.add_argument("--color-catalog", help="save the default server color catalog for paint and batch")
+    models.add_argument("--list", action="store_true", help="also print the models this Server offers you (provider:model, and whether it can be used now), from GET /api/models; a --stage1-model or --vision-model you save is checked against the same list first")
+    models.add_argument("--purpose", choices=sorted(_MODEL_PURPOSE_CATALOGS), help="with --list: only the drawing or only the vision models")
     models.set_defaults(func=command_models)
 
     paint = subparsers.add_parser("paint", help="generate one drawing")
@@ -5796,6 +6069,7 @@ def build_parser() -> argparse.ArgumentParser:
     render_score.add_argument("--png", action="store_true", help="also render PNG output when --out-dir is set")
     render_score.add_argument("--svg-profile", choices=SVG_PROFILES, default="display", help="SVG output profile for saved files; editable targets SVG-native editors, compat is a filter-free flat vector fallback, live keeps editable's groups with the display appearance for performing the work in time")
     render_score.add_argument("--canvas-aspect", help="canvas shape id, such as square, a4 or wide (default: the Score's own paper; with --from-work, the paper the work was drawn on)")
+    render_score.add_argument("--wild", action="store_true", help="unleash the stroke performance (removes the amplitude ceiling). Not sent unless written (the Server's default is off); with --from-work this choice wins over the wild setting the work was drawn with")
     render_score.add_argument("--render-seed", type=int, help="renderer performance seed for reproducible replay")
     render_score.add_argument("--composition-seed", type=int, help="seed for where the marks are placed; without it the placement follows --render-seed")
     render_score.add_argument("--catalog-id", help="color catalog id (legacy alias)")
@@ -5893,6 +6167,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-svg",
         action="store_true",
         help="leave each work's drawing out of the listing; the items come back with svg empty",
+    )
+    history.add_argument(
+        "--batch-run-id",
+        dest="list_batch_run_id",
+        metavar="ID",
+        help="list only your own works of this batch run (the batch summary prints its batch_run_id)",
+    )
+    history.add_argument(
+        "--trashed",
+        dest="list_trashed",
+        action="store_true",
+        help="list the works in the trash instead of the live works",
+    )
+    history.add_argument(
+        "--model",
+        dest="list_model",
+        action="append",
+        metavar="MODEL",
+        help="list only the works whose instruction or drawing step used this model, written as the work recorded it (e.g. chatgpt:gpt-6.2-sol); repeat the flag for several, a work that used any of them is listed",
     )
     history.set_defaults(func=command_history, history_action=None)
 
@@ -6265,6 +6558,9 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_cmd.add_argument("--models", required=True, help="comma-separated list of models to inspect")
     inspect_cmd.add_argument("-o", "--out-dir", required=True, help="directory to save comparison files")
     inspect_cmd.add_argument("--png", action="store_true", help="generate PNG renderings")
+    # The same flags as paint, so the comparison can be made under the conditions of a real drawing.
+    # Without any of them the request is the one inspect has always sent.
+    _copy_paint_flags(inspect_cmd, INSPECT_PAINT_FLAGS)
     inspect_cmd.set_defaults(func=command_inspect)
 
     # review
@@ -6434,6 +6730,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit-schema-count-max",
         type=int,
         help="ceiling on the count one arrangement may declare; a larger declared count is clamped down to it (default 2000)",
+    )
+    limits_group.add_argument(
+        "--limit-max-generated-svg-mib",
+        type=int,
+        help="largest SVG a fresh render may produce, in MiB, from 1 to 32 (default 12). A safety ceiling for saving new works: it is not a mark budget, is not recorded on works, and paint --limits does not take it",
     )
     limits_group.add_argument(
         "--limits-reset",

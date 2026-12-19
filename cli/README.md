@@ -285,7 +285,9 @@ positional arguments:
     logout              log out and clear the stored session
     me                  show the current logged-in user
     activity            show pipeline executions, batches and render slots
-    models              show or set CLI default LLM and Vision models
+    models              show or set CLI default LLM and Vision models (the
+                        saved model is used by paint, batch and inspect; other
+                        commands take a flag or the Server's default)
     paint               generate one drawing
     batch               generate drawings from a prompt list
     contact-sheet       create a contact sheet from PNG files in a directory
@@ -416,7 +418,8 @@ usage: inku-cli models [-h] [--base-url BASE_URL]
                        [--stage1-model STAGE1_MODEL]
                        [--vision-provider VISION_PROVIDER]
                        [--vision-model VISION_MODEL]
-                       [--color-catalog COLOR_CATALOG]
+                       [--color-catalog COLOR_CATALOG] [--list]
+                       [--purpose {drawing,vision}]
 
 options:
   -h, --help            show this help message and exit
@@ -428,18 +431,28 @@ options:
                         provider inside --stage1-model as provider:model. To
                         be removed in the next release
   --stage1-model STAGE1_MODEL
-                        save the default model for paint and batch, used for
-                        Stage 1 and Stage 2
+                        save the default model, used for Stage 1 and Stage 2
+                        by paint and batch (inspect names its models with
+                        --models; other commands take a flag or the Server's
+                        default)
   --vision-provider VISION_PROVIDER
                         (deprecated; has no effect) saved only; name the
                         provider inside --vision-model as provider:model. To
                         be removed in the next release
   --vision-model VISION_MODEL
-                        save the default Vision model for image-reading
-                        operations
+                        save the default Vision model, used by paint --image
+                        when --vision-model is not written (without one, the
+                        Server uses your Vision model from the Web settings)
   --color-catalog COLOR_CATALOG
                         save the default server color catalog for paint and
                         batch
+  --list                also print the models this Server offers you
+                        (provider:model, and whether it can be used now), from
+                        GET /api/models; a --stage1-model or --vision-model
+                        you save is checked against the same list first
+  --purpose {drawing,vision}
+                        with --list: only the drawing or only the vision
+                        models
 
 ```
 
@@ -457,8 +470,7 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
-                      [--color-catalog COLOR_CATALOG]
-                      [--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}]
+                      [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
                       [--render-seed RENDER_SEED]
                       [--composition-seed COMPOSITION_SEED] [--sketch]
                       [--sketch-grain {fine,coarse}]
@@ -473,7 +485,10 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--save-artifacts | --no-save-artifacts]
                       [--defaults {none,web}] [--like WORK_ID] [--auto-title]
                       [--no-count-generation] [--display-label TEXT]
-                      [--note TEXT] [--parent WORK_ID]
+                      [--note TEXT]
+                      [--composition-form {one_corner,all_over,bands,dividing_line,grid,flock_and_stray,unequal_triangle}]
+                      [--main-law {B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B12,B15,C1,C2,C3,C4,C5,C6}]
+                      [--thesis TEXT] [--parent WORK_ID]
                       [--derivation-kind {description_edit,model_comparison,language_comparison,canvas_aspect_change}]
                       [--no-progress] [--full-json]
                       [text]
@@ -534,8 +549,11 @@ options:
   --color-catalog COLOR_CATALOG
                         server color catalog id for renderer and benchmark
                         tracing
-  --canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}
-                        canvas aspect id for paint, compose, and history
+  --canvas-aspect ID    canvas shape id, one of the ids GET
+                        /api/pipeline/canvas-formats lists (for example
+                        square, golden, a4, wide); the Server refuses an id it
+                        does not know (unknown_canvas_format). With --image:
+                        the paper, instead of the one nearest the image
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED
@@ -635,6 +653,20 @@ options:
                         (needs --save-history); the star is left as it is. For
                         runs an AI drives from start to finish, such as the
                         `test data` note
+  --composition-form {one_corner,all_over,bands,dividing_line,grid,flock_and_stray,unequal_triangle}
+                        draw in this composition form (with --route
+                        read_and_draw and --composition on, which --defaults
+                        web can supply). Runs the drawing as a pipeline run,
+                        as the Web's "change the composition and laws" does;
+                        not sent unless written
+  --main-law {B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B12,B15,C1,C2,C3,C4,C5,C6}
+                        draw under this main law, B1 to B10, B12, B15 or C1 to
+                        C6 (same conditions as --composition-form; may be
+                        combined with it)
+  --thesis TEXT         fix the composition by this one sentence of 1 to 400
+                        characters, written by you (same conditions as
+                        --composition-form; cannot be combined with
+                        --composition-form or --main-law)
   --parent WORK_ID      draw the work as a child of this saved work (needs
                         --save-history); a parent whose DDL holds the work is
                         refused with 409 description_locked, which is shown as
@@ -659,8 +691,7 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
-                      [--color-catalog COLOR_CATALOG]
-                      [--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}]
+                      [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
                       [--render-seed RENDER_SEED]
                       [--composition-seed COMPOSITION_SEED] [--sketch]
                       [--sketch-grain {fine,coarse}]
@@ -718,8 +749,11 @@ options:
   --color-catalog COLOR_CATALOG
                         server color catalog id for renderer and benchmark
                         tracing
-  --canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}
-                        canvas aspect id for paint, compose, and history
+  --canvas-aspect ID    canvas shape id, one of the ids GET
+                        /api/pipeline/canvas-formats lists (for example
+                        square, golden, a4, wide); the Server refuses an id it
+                        does not know (unknown_canvas_format). With --image:
+                        the paper, instead of the one nearest the image
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED
@@ -1033,7 +1067,7 @@ usage: inku-cli render-score [-h] [--base-url BASE_URL]
                              [--ddl-text DDL_TEXT] [--ddl-file PATH]
                              [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                              [--svg-profile {display,editable,compat,live}]
-                             [--canvas-aspect CANVAS_ASPECT]
+                             [--canvas-aspect CANVAS_ASPECT] [--wild]
                              [--render-seed RENDER_SEED]
                              [--composition-seed COMPOSITION_SEED]
                              [--catalog-id CATALOG_ID]
@@ -1069,6 +1103,10 @@ options:
                         canvas shape id, such as square, a4 or wide (default:
                         the Score's own paper; with --from-work, the paper the
                         work was drawn on)
+  --wild                unleash the stroke performance (removes the amplitude
+                        ceiling). Not sent unless written (the Server's
+                        default is off); with --from-work this choice wins
+                        over the wild setting the work was drawn with
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED
@@ -1218,6 +1256,7 @@ usage: inku-cli history [-h] [--base-url BASE_URL]
                         [--timeout-seconds TIMEOUT_SECONDS] [--offset OFFSET]
                         [--limit LIMIT] [--query QUERY] [--starred]
                         [--for-revision] [--for-share] [--no-svg]
+                        [--batch-run-id ID] [--trashed] [--model MODEL]
                         {share,unshare,acl,peers,state,show,mark,trash,restore,png}
                         ...
 
@@ -1255,6 +1294,13 @@ options:
                         organisation group
   --no-svg              leave each work's drawing out of the listing; the
                         items come back with svg empty
+  --batch-run-id ID     list only your own works of this batch run (the batch
+                        summary prints its batch_run_id)
+  --trashed             list the works in the trash instead of the live works
+  --model MODEL         list only the works whose instruction or drawing step
+                        used this model, written as the work recorded it (e.g.
+                        chatgpt:gpt-6.2-sol); repeat the flag for several, a
+                        work that used any of them is listed
 
 ```
 
@@ -2149,7 +2195,15 @@ options:
 ```
 usage: inku-cli inspect [-h] [--base-url BASE_URL]
                         [--timeout-seconds TIMEOUT_SECONDS] --models MODELS -o
-                        OUT_DIR [--png]
+                        OUT_DIR [--png] [--catalog-id CATALOG_ID]
+                        [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
+                        [--render-seed RENDER_SEED]
+                        [--composition-seed COMPOSITION_SEED] [--sketch]
+                        [--route {stages,read_and_draw}]
+                        [--composition {off,on}] [--placement {numbers,words}]
+                        [--catalog-mode {fixed,auto,random}]
+                        [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
+                        [--defaults {none,web}]
                         text
 
 positional arguments:
@@ -2164,6 +2218,68 @@ options:
   -o OUT_DIR, --out-dir OUT_DIR
                         directory to save comparison files
   --png                 generate PNG renderings
+  --catalog-id CATALOG_ID
+                        color catalog id (legacy alias)
+  --color-catalog COLOR_CATALOG
+                        server color catalog id for renderer and benchmark
+                        tracing
+  --canvas-aspect ID    canvas shape id, one of the ids GET
+                        /api/pipeline/canvas-formats lists (for example
+                        square, golden, a4, wide); the Server refuses an id it
+                        does not know (unknown_canvas_format). With --image:
+                        the paper, instead of the one nearest the image
+  --render-seed RENDER_SEED
+                        renderer performance seed for reproducible replay
+  --composition-seed COMPOSITION_SEED
+                        seed for where the marks are placed; without it the
+                        placement follows --render-seed
+  --sketch              run the sketch before Stage 1: it supplements the
+                        extent of place and the seasonal or time-of-day light
+                        beside the description; the Server default is off. The
+                        Web UI uses the user's saved settings, which are on
+                        for a new user, so pass --defaults web (or --sketch)
+                        to draw the same way
+  --route {stages,read_and_draw}
+                        how a description is drawn: stages (the Server's
+                        default) or read_and_draw (read from the speaker's
+                        eye, written as DDL and corrected once beside its
+                        drawing; the Web UI's default for a new user, which
+                        --defaults web takes); with read_and_draw, --sketch
+                        reads the description first and --sketch-text is an
+                        edited reading
+  --composition {off,on}
+                        with --route read_and_draw only: on first decides a
+                        composition and laws from the description (and its
+                        reading), then writes, measures and corrects the DDL
+                        toward them, and chooses its colors before the commit;
+                        off (the Server's default) draws read and draw as
+                        before. The Web UI's default for a new user is on,
+                        which --defaults web takes
+  --placement {numbers,words}
+                        with --route read_and_draw: write positions as words
+                        with coordinates (default) or numbers alone; words is
+                        refused with --route stages (and has no effect with
+                        --input-mode ddl), numbers is accepted on both
+  --catalog-mode {fixed,auto,random}
+                        how the color catalog is chosen: fixed (use --color-
+                        catalog), auto (the server reads the description and
+                        picks), random (draw one other than --color-catalog;
+                        it belongs to refinement, not to an ordinary paint)
+  --instruction-lang {auto,ja,en}
+                        language of the instructions (normalized DDL); auto
+                        follows the language of the description
+  --ui-lang UI_LANG     your interface language, such as ja or en; used when
+                        --instruction-lang is auto and the description does
+                        not decide it, and saved with the work
+  --defaults {none,web}
+                        none (default): send only the flags you write; web:
+                        fill every flag you did not write from your Web
+                        drawing defaults (Settings, per input tab; read from
+                        GET /api/auth/me), so the work is drawn as the Web
+                        would draw it. A flag you write always wins; --route
+                        stages gets no --placement, and a child (--parent)
+                        gets no --kotei. An older Server that does not return
+                        the defaults is refused
 
 ```
 
@@ -2479,6 +2595,7 @@ usage: inku-cli config update [-h] [--local-auth {true,false}]
                               [--limit-ddl-count-max LIMIT_DDL_COUNT_MAX]
                               [--limit-ddl-count-max-grid LIMIT_DDL_COUNT_MAX_GRID]
                               [--limit-schema-count-max LIMIT_SCHEMA_COUNT_MAX]
+                              [--limit-max-generated-svg-mib LIMIT_MAX_GENERATED_SVG_MIB]
                               [--limits-reset]
 
 options:
@@ -2531,6 +2648,11 @@ render limits:
                         ceiling on the count one arrangement may declare; a
                         larger declared count is clamped down to it (default
                         2000)
+  --limit-max-generated-svg-mib LIMIT_MAX_GENERATED_SVG_MIB
+                        largest SVG a fresh render may produce, in MiB, from 1
+                        to 32 (default 12). A safety ceiling for saving new
+                        works: it is not a mark budget, is not recorded on
+                        works, and paint --limits does not take it
   --limits-reset        put every render limit back to its default, ignoring
                         the other --limit-* flags
 

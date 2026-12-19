@@ -1,6 +1,6 @@
 # inku Manuals
 
-This directory contains the Japanese and English user and operations manuals for inku. Web UI instructions use v2.15.329 (Web Build 1405) as their baseline; the revision histories describe the scope of each manual update.
+This directory contains the Japanese and English user and operations manuals for inku. Web UI instructions use v2.15.628 (Web Build 1720) as their baseline. A baseline is the version against which a page's operating instructions were last checked, and it can differ from page to page; the revision histories describe the scope of each manual update.
 
 ## 日本語
 

@@ -41,6 +41,13 @@ class RenderWarningTest {
     }
 
     @Test
+    fun noticesSelectOnlyDistinctContractKindsFromReplayMetadata() {
+        val metadata = JSONObject("""{"render_warnings":[{"kind":"newer_score_version","name":"0.27.0"},{"kind":"score_version_mismatch"},{"kind":"newer_score_version"},{"kind":"unsupported_score_version","name":"9.x"},{"kind":"invalid_color"}]}""")
+        assertEquals(listOf("newer_score_version", "unsupported_score_version"), renderNoticeKindsFor(RenderWarning.listFrom(metadata)))
+        assertEquals(emptyList<String>(), renderNoticeKindsFor(RenderWarning.listFrom(JSONObject("{}"))))
+    }
+
+    @Test
     fun passesTheWarningsOfTheMakingProcessesAndGivesEachItsOwnText() {
         val kinds = listOf(
             "process_scrape_residue_small", "process_reserve_unused", "process_reserve_covers",

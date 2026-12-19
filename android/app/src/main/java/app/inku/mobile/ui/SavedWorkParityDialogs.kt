@@ -42,8 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.inku.mobile.data.db.HistoryListItem
+import app.inku.mobile.pipeline.RenderWarning
+import app.inku.mobile.pipeline.renderNoticeKindsFor
 import app.inku.mobile.ui.i18n.UiLanguage
 import app.inku.mobile.ui.i18n.savedWorkParityStrings
+import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.ui.theme.Dimens
 
 /** The ViewModel owns the debounced search. Typing here only updates its query. */
@@ -125,6 +128,7 @@ internal fun ReplayComparisonDialog(
     replayedSvg: String,
     recordedVersion: String?,
     currentVersion: String?,
+    renderWarnings: List<RenderWarning>,
     provisionalSeed: String?,
     saving: Boolean,
     saved: Boolean,
@@ -160,9 +164,9 @@ internal fun ReplayComparisonDialog(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
                         ) {
                             ReplayComparisonPane(originalSvg, s.original, recordedVersion,
-                                s.versionUnrecorded, s, Modifier.weight(1f))
+                                s.versionUnrecorded, s, Modifier.weight(1f), emptyList(), language)
                             ReplayComparisonPane(replayedSvg, s.currentReplay, currentVersion,
-                                s.versionUnknown, s, Modifier.weight(1f))
+                                s.versionUnknown, s, Modifier.weight(1f), renderWarnings, language)
                         }
                     } else {
                         Column(
@@ -170,9 +174,9 @@ internal fun ReplayComparisonDialog(
                             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
                         ) {
                             ReplayComparisonPane(originalSvg, s.original, recordedVersion,
-                                s.versionUnrecorded, s, Modifier.fillMaxWidth())
+                                s.versionUnrecorded, s, Modifier.fillMaxWidth(), emptyList(), language)
                             ReplayComparisonPane(replayedSvg, s.currentReplay, currentVersion,
-                                s.versionUnknown, s, Modifier.fillMaxWidth())
+                                s.versionUnknown, s, Modifier.fillMaxWidth(), renderWarnings, language)
                         }
                     }
                 }
@@ -192,7 +196,8 @@ internal fun ReplayComparisonDialog(
 
 @Composable
 private fun ReplayComparisonPane(svg: String, title: String, version: String?, unknownVersion: String,
-    strings: app.inku.mobile.ui.i18n.SavedWorkParityStrings, modifier: Modifier) {
+    strings: app.inku.mobile.ui.i18n.SavedWorkParityStrings, modifier: Modifier,
+    renderWarnings: List<RenderWarning>, language: UiLanguage) {
     val byteCount = remember(svg) { svg.toByteArray(Charsets.UTF_8).size }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -202,5 +207,8 @@ private fun ReplayComparisonPane(svg: String, title: String, version: String?, u
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         RefinementCandidateImage(renderHash = "replay:$title", svg = svg,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+        renderNoticeKindsFor(renderWarnings).mapNotNull { stringsFor(language).pipelineRenderNotice(it) }.forEach { notice ->
+            Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
     }
 }

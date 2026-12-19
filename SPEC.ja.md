@@ -134,7 +134,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 組は括弧内の命令でなく「赤い円と青い線の組」のような名詞句で表す。「赤い円と青い線の組を、灰の弧と交互に5つ並べる。」は、円と線の組、弧、組、弧、組という5単位で、実際の図形は円3個・線3本・弧2本となる。組の中の図形数を外側の個数へ掛けず、資源需要には内部の図形を含める。組・Macroのbodyと内部の指定を保持し、資源上限超過は外側の配置だけを個体生成前に省略して後続を続ける。「組」は文法であり、歳時記のカテゴリ・チップは増やさない。
 
-日本語では「1つ〜9つ」、十個を表す「10／十／とお」、および「1個・2個・10個・11個」などを使える。「10つ・11つ」は個数表現として採用しない。名詞の前の修飾語は、個数句「N＋助数詞＋の」の前にも後ろにも置ける。「大きな四つの赤い円」「赤い大きな四つの円」「四つの大きな赤い円」は同じ意味で、「細い三本の黒い線を引く」も「三本の細い黒い線を引く」と同じく線3本を引く（DDL 13）。英語もgroup ofで組を記述し、`Line up five, alternating a group of a red circle and a blue line with a gray arc.` は同じ5単位となる。
+日本語では「1つ〜9つ」、十個を表す「10／十／とお」、および「1個・2個・10個・11個」などを使える。「10つ・11つ」は個数表現として採用しない。名詞の前の修飾語は、個数句「N＋助数詞＋の」の前にも後ろにも置ける。「太い四本の赤い線」「赤い太い四本の線」「四本の太い赤い線」は同じ意味で、「細い三本の黒い線を引く」も「三本の細い黒い線を引く」と同じく線3本を引く（DDL 13）。英語もgroup ofで組を記述し、`Line up five, alternating a group of a red circle and a blue line with a gray arc.` は同じ5単位となる。
 
 色と道具は、名詞の前の「の」の句のほかに、「で」の句でも書ける（DDL 30）。「で」の句は「で」の直前に続く色・道具の語とその間の「の」だけでできた句で（「チョークで」「赤で」「黒いペンで」「灰色のガッシュで」）、図形の句の前（「チョークで緑の線を100本引く。」）にも、「を」と動作の語の間（「緑の線を100本チョークで引く。」「円を赤で中心に置く。」）にも置ける。英語は`with`・`in`の句で、冠詞を置いてよく、続けて色・道具・色と道具（`red chalk`）を書く。図形の後ろ（`draw 100 green lines with chalk.`・`draw a line in red chalk.`・`place a circle in red at the center.`）にも、文の頭の「,」の前（`With chalk, draw a green line.`）にも置ける。`with`は道具を含むときだけ読み（`with red`は読まない）、`in`は色だけ・道具だけ・色と道具のどれでもよい。句は同じ節（改行で分けた行を含む）に図形がちょうど一つのときだけその図形に結び、名詞の前に書いた同じ文と同じScoreになる。図形の句にも同じ種類の値があれば、名詞の前に二度書いたときと同じ`conflicting_colors`・`conflicting_touches`になる。次は今までどおり結ばない：一つの節に図形が二つ以上、組、プラグインの呼び出し、埋める（「で」は模様の句の区切り）、背景の文（「背景を青で埋める。」・`fill the background with blue.`）、図形の無い文（「チョークで。」）、並べた色・道具（「赤と青で」・`in red, blue, green`）、関係節（「ペンで書いた四角」）、面・質感の「で」。推奨の書き方と、型を埋める工程・言葉で描く・補完の指示文は名詞の前の句のまま変えない。
 
@@ -142,7 +142,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 キャンバス形式は語彙でもpluginでもなく、shared core の `inku.canvas-format-registry.v1` が所有する resolved host option である。11形式は `square` / `golden` / `a4` / `b4` / `pillar` / `oban` / `wide` / `byobu` / `vertical` / `sd_monitor` / `hd_monitor` とし、形式の ID は visible DDL やmacro定義へ書かない。形式は描く紙であり、DDL が書くのは、その DDL を組んだ比の宣言「画面比W:H。」である（§19、DDL 26）。
 
-歳時記 v4（DDL 32、DDL engine 80）の受理行列は `inku.work-plan-capabilities.v4` で、型で描くの詰まり方は `density` 欄に入る。Score は三点以上の道があれば 0.26.0、それ以外で命令が `process` を持てば 0.25.0、どちらもなければ従来どおり 0.24.0 を使う。こうていは render engine 106 が描く（§13.5「相の筆」）。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+歳時記 v5（DDL 40、DDL engine 86）の受理行列は `inku.work-plan-capabilities.v5` で、型で描くの詰まり方は `density` 欄に入る。Score は、命令が要る機能に応じた最も低い版を使う（三点以上の道は 0.26.0、`process` は 0.25.0、v3 の道具は 0.24.0。ほかの機能の版は §18 の各機能の「Score x.y.z」に従う）。どの機能も要らなければ、本番の資源つきの道では 0.10.0 になる（資源の上限を渡さない平らな道は 0.9.0）。こうていは render engine 106 が描く（§13.5「相の筆」）。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
 
 こうてい（鍵 `kotei`、英語の名 `processes`、束 `with`。DDL 32・DDL engine 80）は、削り跡 / scraped・塗り残し / reserved・重ね描き / restated の 3 語を持つ。歳時記には出すが、読み手と下絵には渡さない（`prompt: false`・`display: true`）。3 語は楽譜の `process` 欄（`scraped`・`reserved`・`restated`。上の `Instruction.process` の項）に落ちる。受理の決まり：塗り残しは閉じた形・点・三日月の弧に付き、線・弧・自由線には付かない（診断 `unsupported_process`、語だけを外す）。3 語とも、物の型の箱とマクロには付かない（呼び出しの側の語は結びつかない語として外れる）。1 つの文に 2 語以上があれば、全てを `conflicting_surface_processes` で外す。塗り残しの文は、色・画材の語が無くても完結する。あれば楽譜に書いて残す。塗り残しが閉じた弧の対に当たるかは compile では見分けられない（描き手が実行時に作る）ので、描く段に委ね、描き手はその対を語の無い時と同じに描く（`process_dropped_on_arc_pair`）。
 
@@ -153,7 +153,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 - 「描く動作」ではなく「配置する動作」を中心とする（盆栽で枝を「置く」感覚）。ただし、痕の作り方を言う語（さばき）は筆の運びを言ってよい（§2の5、2026-09-29 作者裁定）。うごきの語は配置の動詞のままである
 - Actionの語彙設計が特に重要：置く・並べる・埋める——これは提示の動詞
 - **ゆらぎカテゴリは痕の不均一さを言う語彙**：「小さく揺れる」「ゆるやかに波打つ」「にじみ」は許容し、「美しく揺れる」「激しく揺れる」は排除する（詳細は Section 13）。小さく／大きくは揺れの振れ幅を、ゆるやかに／小刻みには波の間隔（波の数）を言う。英語の振れ幅は副詞だけで書き（`narrowly` / `broadly`）、大小の`large`とは別の語である（歳時記 v2、DDL 16）。振れ幅の語は、何が揺れるかを言う語（揺れる・波打つ）とともに書く。揺れの語を伴わない小さく・大きくは揺れを作らず、診断（`fluctuation_amplitude_without_quality`）を出してその語だけを外す（DDL engine 68。それまでは既定の不規則な揺れとして黙って読み、「細かく点描の円」の円が揺れた）。ゆるやかに・小刻みにの読みは変えない
-- **あいだカテゴリは観察可能な関係のみ**：「沿う」「触れない」は外部から観察できる位置関係。「寄り添う」「呼応する」のような意図・擬人の語は排除（詳細は Section 14）。語彙（名詞）ではなく述語（統語）の追加であり、プラグイン原則1と矛盾しない
+- **あいだカテゴリは観察可能な関係のみ**：歳時記 v5 に残る関係は鏡写しで、外部から観察できる関係だけを置く（沿う・触れるなどの位置関係は、v5 では数の範囲と二点で書く）。「寄り添う」「呼応する」のような意図・擬人の語は排除（詳細は Section 14）。語彙（名詞）ではなく述語（統語）の追加であり、プラグイン原則1と矛盾しない
 - **おもてカテゴリは面や痕の技法を言う状態の名詞**：動作の「塗る」ではなく「塗り」を使う。語は面の質（空・塗り・刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）だけを言い、濃さはさばきが言う。紙目は支持体（じカテゴリ）が引き取る。`粒`と`刷き`は線・弧にも残し、痕の在り方として読む。粒は支持体の歯を上げ、刷きは紙の性質を変えず、幅3.0倍の帯を作る（太い・ごく太いの線・弧の帯は、既定の幅の3.0倍に、太さの語が丸筆に足す幅だけを足す。保存済みの薄墨も同じ。render engine 92）。刷きは自らの淡さを持たない（線の帯は道具の不透明度の0.8倍、閉じた面の掃きは0.5。作者が比較シートで選んだ、2026-09-29。閉じた面では、1つの向きの掃きの帯を溶け合った1枚の膜にし、その膜を0.5の1.2倍にする。render engine 90）。淡さはさばきの「薄い」が持つ。刷毛目（DDL 25、2026-10-22 作者決定）は閉じた形の面だけに付く質感で、刷きと同じ帯を一本ずつ0.5の半透明のまま重ね、重なった所が段々に濃くなる筋を見せる（render engine 89 までの閉じた面の刷きの描き方を、輪郭の内で描く。render engine 91）。刷きの膜と刷毛目の筋は、面の見え方で書き分ける。刷毛目を持つ作品だけがScore 0.22.0（`surface.texture="brushmarks"`）になる。線・弧・自由線に書いた刷毛目は、診断（`unsupported_surface_brushmarks`）を出してその語だけを外し、線はその語の無いときと同じに描く。点は、ほかの面の語と同じく刷毛目も受けない。保存済みScoreの`wash`（v1の薄墨）は、幅3.0倍・不透明度0.35倍の淡い帯のまま描く。移行で薄墨は薄い刷きになり、少し濃く描かれる（線0.44・面0.275に対し、薄墨は0.35・0.22）。点描・平行線・交差線・メゾチントを線・通常弧・自由線に書くと `unsupported_surface_without_face` を出し、その語だけを外す。直前の閉じた図形へ移す処理はない。閉じた図形に明示した刷き・刷毛目・粒・点描・平行線・交差線・メゾチントは、それ自体がその面の演奏であり、下に平塗りを重ねない（DDL engine 46）。平塗りは「塗り」を明示した場合と、面を省略した閉じた図形の既定だけに使う。ただし、きめの「下塗り」を添えた質感は、その下に画材の塗りを敷く（DDL 24）。現行のにじみはさばきの独立した語であり、おもての質には含めない。背景を埋める指示は面の指定ではなく、documentの`background`へ届く。
 
 現行の `点描` はおもての `stipple`、`にじみ` はさばきの `bleeding` である。にじみは `ink_spread:"bleed"` として Wave / Perlin と独立に併用でき、単独では Perlin を加えず、強度語を増やさない通常の広がりを作る。v1 が入力として読んだ旧い語（点描の意味の`点`、`滲む` / `blurring`、`震える` / `trembling` / `trembles`、`中央` / `middle`）は、歳時記 v2 の移行で今の語へ書き換え、v2 は読まない（§3.3）。形の`点`は形の点だけを言う。保存済みScoreの`surface.texture="bleed"`と`variation.quality="pink"`は旧描画の意味を保持する。編集または再生成は新しいvariationへ進む。
@@ -189,7 +189,7 @@ Webの歳時記previewも現行カテゴリに合わせる。おもて9語は同
 - **ありのままを描く**：可視DDLに書かれた語は、書かれたとおりに描く。compiler・lowerer・rendererは、組み合わせや前後の語を理由に、語を別の語や別の値へ読み替えない（例: 淡さを添えた面を、添えない面として描かない）。§8.4で、作者が書いた位置を焦点の候補へ読み替えるのをやめたのと同じ理由による。
 - **偏りは語彙で直す**：読み手の選び方が特定の語や組み合わせへ偏り、表現の幅を狭めるときは、原因を歳時記の語・カテゴリ・説明と、その投影（下絵の語の一覧・受理行列・応答の型）に求めて直す。描く段の補正や、歳時記の外の隠れ辞書では直さない。**ただし歳時記を無個性な中立にはしない** —— 完全に中立な語彙は芸術的に無意味であり、限られた語の選び方そのものが作品世界の性格をつくる（§1.1）。
 - **プラグインの名**：基本語と同じ字はプラグインの名に使えず、一つの目録の中では見える名を一つの語だけが持つ。
-- **一語一意**：歳時記の一つの語（類と字の組）は一つの意味だけを持つ。同じ字を二つの類に置けるのは、どの類かが構文の置き場で決まり（地の一文「メゾチント。」と形の修飾「メゾチントの円」）、どちらも同じ技法を言う時だけで、作者が1語ずつ決める（歳時記 v4 のメゾチント）。前後の語で意味を読み分けない。
+- **一語一意**：歳時記の一つの語（類と字の組）は一つの意味だけを持つ。同じ字を二つの類に置けるのは、どの類かが構文の置き場で決まり（地の一文「メゾチント。」と形の修飾「メゾチントの円」）、どちらも同じ技法を言う時だけで、作者が1語ずつ決める（歳時記 v4 以後のメゾチント）。前後の語で意味を読み分けない。
 - **語はその性質のカテゴリに置き、名は意味を言う**：おもては面の技法を、ゆらぎは痕の揺れの形を言う。
 - **構造で伝える**：語は持ち主（歳時記の共有assetと構文の修飾語の表）で変え、下絵の語の一覧・受理行列・応答の型へ投影して読み手に届ける。指示文の説明だけを変えて済ませない。
 - **版を上げて移行する**：語の形・意味・カテゴリを変えるときは歳時記の版を上げる。現行は `inku.saijiki.v5`。保存済みの文書は旧い版の文法で読む。語ごとに新しい版の語へ一度だけ上書きで書き換える。新しい版に同じ意味の語が無い語は、作者が1語ずつ決めた近い語へ寄せ、寄せた位置を移行の結果に残す（例: 一点鎖線→破線、小さめ→小さな）。保存済みのScoreとSVGは書き換えないので、保存した絵は変わらない。この移行は新しいvariationを作らず、§12.8の再正規化とは別の操作である。保存済みのMacro定義も書き換え、作品のlockを新しい定義へ移す。
@@ -199,6 +199,15 @@ v3 の上弦・下弦は回転の数を添えた半円に書き換える。回�
 歳時記 v2（2026-09-29）で、v1 の例外は改めた：英語の`large`の二義、おもての`濃い`・`薄い`（形容詞）と`薄墨`（素材の名）、ゆらぎの`ゆっくり`・`速く`（波の数）、下絵の応答の型の値`fine`・`large`・`solid`と欄の名`place`。今は例外を持たない。
 
 歳時記 v3（2026-10-31 作者決定、DDL 29・DDL engine 75）は、てざわりの語を整理した。使われ方が少なく画の似た道具をまとめ（ロットリング→ペン、クレヨン→チョーク、細筆・太筆→ガッシュ、ビュラン・ドライポイント→エッチング）、絵画の道具から足りないもの（オイルパステル・水彩・ペインティングナイフ）を足して、12語を11語にした。ほかのカテゴリは v2 と同じである。保存済みの文書とMacro定義は、旧い語を新しい語へ一度だけ書き換える。太さの語は、元の幅に最も近い幅の段を新しい道具から選んで直す（例: ロットリング→細いペン、太筆→太いガッシュ、太い太筆→ごく太いガッシュ、ビュラン→太いエッチング。幅は §13.4）。太さを道具ごとに付けられない所（Macroの引数、道具の列など）は道具の語だけを替え、その位置を移行の結果に残す（文書は`unassociated_tools`、定義は`unadjusted_thinness`）。v1の文書は、v1の書き換えと道具の書き換えを同じ一回で受けてv3になる。保存済みScoreの旧い6つの値（`rotring`・`crayon`・`brush_thin`・`brush_thick`・`burin`・`drypoint`）は書き換えず、今までの描き方のまま再演する（§13.4・§13.5）。新しい5つの値（`gouache`・`watercolor`・`oil_pastel`・`painting_knife`・`etching`）を使う作品だけがScore 0.24.0になる。英語は`oil-pastel`・`painting-knife`・`watercolour`も同じ語として読む。これは綴りの違いであり、旧い語の別名ではない。
+
+歳時記 v5（2026-12-15、DDL 40・DDL engine 86）は、位置・向き・比率・大きさを語から数へ移した。読まなくなったのは、かたむき（8語）・ばしょ（11語）・わりあい（4語）・おおきさ（5語）の4類と、あいだの10語（沿う・触れない・切る・間に・触れる・つながる・載る・中に・重なる・横切る）である。残るあいだの関係は鏡写しだけで、歳時記は13類81語と関係1語になった。保存済みの文書とMacro定義は、旧い語を新しい書き方へ一度だけ書き換える。書き換え先は次のとおり。
+- 位置の語は引用つきの句へ：`中心に` は `「中心」（横1/3〜2/3、縦1/3〜2/3）に`、`右下に` は `「右下」（横0〜1、縦2/3〜1）に`。
+- 大きさ・比率の語は数の寸法へ：`小さな円` は `直径0.12の円`、`大きな円` は `直径0.36の円`、`縦長の四角` は `幅0.12、高さ0.24の四角`、`全幅の線` は `長さ1の線`。
+- 向きの語は数の角度か二点へ。
+- 決められない物（`斜めの線`・`隅` など）は空の括弧へ：`「斜め」（）に`。描くときに置き手が置く（§12.17）。
+- 鏡写し以外の関係の句（`前の円に沿う線` など）は書き換えず、読めない句のまま残る。
+
+保存済みのScoreとSVGは書き換えないので、保存した絵は変わらない。Macro定義と作品のlockは新しい定義へ移る（上と同じ扱い）。新しく書くDDLに v4 までの語を書くと、その句は読めない句（`unresolved_clause`）として診断され、語は効かない。診断の詳細は manual の reference §4.2 に書いた。
 
 ---
 
@@ -277,9 +286,9 @@ Anchorは線の接続先に使う非描画の基準点であり、`place`また�
 
 MacroのConnectedは、先行するLineを`from`に指定し、任意の数値式`target_path_position`を明示できる。値は有限な0〜1で、0は枝の始点、1は終点、途中は演奏時に生成した中心線のサンプル順序を均等に区切って補間する。接続先Lineは直前に限らず、同じMacro内の元参照を保持する。葉などの接続元は既存の位置authorityに従い、端点をその接点へ合わせる。揺らぎを含む同じ中心線を接続解決と最終描画で共有し、共通の外側変形では線と接続元を一緒に変形する。数値指定だけならScore 0.11.0、`target_endpoint`または`ink_spread`もあれば0.12.0、後述の`"interior"`があれば0.13.0を使う。いずれもなければ従来のflat 0.9／compact 0.10を保つ。0.11のflat形式は資源snapshotを必須にせず、compact形式は従来のcaller-owned資源契約を保つ。一般Along、位置を省略したConnectedの隣接規則、Touchingの閉形は変更しない。無効・省略済み参照は診断付きで関係だけを外し、他の描画を続ける。
 
-通常DDLでは`[前の]線/弧の始点/終点につながる`で既存の先行参照の対象側端点を選ぶ。接続元は常にcanonicalな始点であり、Lineの`from`→`to`、Arcの`angle_start`→`angle_end`というidentityを保つ。対象端点を省略した既存の接続は先行図形の終点から現在図形の始点へつながる。`target_endpoint`と`target_path_position`は併用できず拒否する。`ink_spread`または`target_endpoint`を持つScoreは少なくとも0.12を使い、途中の指定があれば0.13となる。従来のfieldだけを持つScore 0.9／0.10／0.11の意味は保つ。
+歳時記 v4 までの通常DDLでは`[前の]線/弧の始点/終点につながる`で既存の先行参照の対象側端点を選んだ（v5 の通常DDLは読まない。保存したScoreの接続とMacro定義の中の関係として残る）。接続元は常にcanonicalな始点であり、Lineの`from`→`to`、Arcの`angle_start`→`angle_end`というidentityを保つ。対象端点を省略した既存の接続は先行図形の終点から現在図形の始点へつながる。`target_endpoint`と`target_path_position`は併用できず拒否する。`ink_spread`または`target_endpoint`を持つScoreは少なくとも0.12を使い、途中の指定があれば0.13となる。従来のfieldだけを持つScore 0.9／0.10／0.11の意味は保つ。
 
-通常DDLの「前の線の途中につながる」「前の弧の途中につながる」は、先行Line／Arcの両端を除く一点に現在図形の始点をつなぐ。「途中／partway」はばしょの語であり、中心の別名ではない。Scoreは`target_path_position:"interior"`を保持し、既存のinstanceと演奏seedから具体的な開区間位置を選ぶ。同じScoreと演奏seedなら同じ接点となり、揺らぎを含む実際の中心線と外側の回転・鏡映・移動を反映する。接線合わせや寸法補正はしない。Macroも`target_path_position:"interior"`で同じ意味へ接続する。この文字列を持つ作品だけScore 0.13とし、既存の数値式・数値ScoreはLine限定の0〜1と元の補間を保つ。endpointとの同時指定やanchorへの指定は無効な関係として扱う。
+歳時記 v4 までの通常DDLの「前の線の途中につながる」「前の弧の途中につながる」は、先行Line／Arcの両端を除く一点に現在図形の始点をつなぐ（歳時記 v5 の通常DDLは読まない。保存したScoreと、Macro定義の中の関係としては残る）。「途中／partway」はばしょの語（歳時記 v4 まで）であり、中心の別名ではない。Scoreは`target_path_position:"interior"`を保持し、既存のinstanceと演奏seedから具体的な開区間位置を選ぶ。同じScoreと演奏seedなら同じ接点となり、揺らぎを含む実際の中心線と外側の回転・鏡映・移動を反映する。接線合わせや寸法補正はしない。Macroも`target_path_position:"interior"`で同じ意味へ接続する。この文字列を持つ作品だけScore 0.13とし、既存の数値式・数値ScoreはLine限定の0〜1と元の補間を保つ。endpointとの同時指定やanchorへの指定は無効な関係として扱う。
 
 「前の形と鏡写し」は、二つの形の間の軸を挟んで、位置と向きを鏡像にする「あいだ」の語である。単独図形だけでなく、葉のようなMacroや組を全体で扱う。既存の配置で決まった二つの位置の中点を通る垂直二等分線を軸とし、先行形と後続の位置を保って、後続の省略した寸法・全体の向きを鏡像へ解決する。明示した図形・寸法・向き、色・画材・面の指定を上書きしない。対応する形が異なる、明示値が両立しない、位置が一致して軸が定まらない場合は、関係だけを診断付きで外し、他の描画を続ける。まとまりの内側配置・内側変形の後に鏡写しを解決し、共通の外側変形はその後に作用する。外側の非等方拡縮も保持するので、その後の最終像へ鏡映を掛け直さない。画材の揺らぎは各図形のseedで演奏する。新しい`mirror_relations`を持つ作品だけScore 0.15を使い、単独図形・単独Macro・配置内member・配置groupという既存のまとまりを参照する。
 
@@ -613,9 +622,9 @@ DDLの語彙辞書は **Saijiki** と呼ぶ。英語版でもこの名称を維�
 
 **カテゴリ構造**
 
-歳時記は 13 カテゴリ（かたち・かたむき・てざわり・つらなり・**おもて**・さばき・きめ・ふとさ・おおきさ・**じ**・いろ・ゆらぎ・ばしょ・うごき・じゅん・わりあい・こうてい）と関係（あいだ）に、ロード済みプラグインの語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
+歳時記は 13 カテゴリ（かたち・てざわり・つらなり・**おもて**・さばき・きめ・ふとさ・**じ**・いろ・ゆらぎ・うごき・じゅん・こうてい）と関係（あいだ。鏡写し）に、ロード済みプラグインの語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
 
-カテゴリ名はひらがなを採用する。漢字は硬い。ひらがなは記述の敷居を下げる。英語版カテゴリ名は forms / angles / touches / continuity / **surfaces** / handling / fineness / widths / sizes / **grounds** / colors / movements / places / motions / order / proportions と relations とする。
+カテゴリ名はひらがなを採用する。漢字は硬い。ひらがなは記述の敷居を下げる。英語版カテゴリ名は forms / touches / continuity / **surfaces** / handling / fineness / widths / **grounds** / colors / movements / motions / order / processes と relations とする。
 
 **配置方針**
 
@@ -837,9 +846,9 @@ UniFFI の `prepare_raster_fonts(font_files)` は、指定された字体ファ�
 
 | 段 | 名称 | 変わるもの | コスト |
 |---|---|---|---|
-| 構図 | 別の構図 | 数で書いた範囲の選び直し（原理に沿う／偶然に委ねる、§12.6.3）と、composition seed による、作者が明示したかたむきの具体角度選択・隅の四候補選択（§12.11 / §18） | LLM 呼び出しなし（保存済み正規化 DDL の数の範囲を選び直して組み直す） |
+| 構図 | 別の構図 | 数で書いた範囲の選び直し（原理に沿う／偶然に委ねる、§12.6.3） | LLM 呼び出しなし（保存済み正規化 DDL の数の範囲を選び直して組み直す） |
 
-別の構図は、数で書いた範囲（隅を除く）を、作者が選ぶ「原理に沿う」か「偶然に委ねる」で選び直し（§12.6.3）、記述にかたむきがあるときの具体角度と、`隅`の四候補を選び直す。`中心`は画面中央の領域で選び直さないので、数の範囲もかたむきも隅も無い作品では同じ絵になる。角度の数値化は共有lowererが`composition_seed`から行う。構図族、技法、色、タッチ、relation、要素数を発明・再選択してはならない。以前は`中心`を六つの焦点候補の一つへ読み替え、変奏がその焦点を動かしていたが、作者が書いた位置を別の意味に読み替えないため、2026-09-27に外した。動かす軸の無くなった変奏は、2026-10-04に廃止した（§12.13）。構図を決める機能は別に設計する。記述、正規化 DDL、明示属性は変えない。
+別の構図は、数で書いた範囲を、作者が選ぶ「原理に沿う」か「偶然に委ねる」で選び直す（§12.6.3）。数の範囲が無い作品では同じ絵になる。歳時記 v4 までの作品が持った、かたむきの具体角度と`隅`の四候補は、v5 への移行で数へ書き換わるので、新しい作品では選び直す対象にならない。構図族、技法、色、タッチ、relation、要素数を発明・再選択してはならない。以前は`中心`を六つの焦点候補の一つへ読み替え、変奏がその焦点を動かしていたが、作者が書いた位置を別の意味に読み替えないため、2026-09-27に外した。動かす軸の無くなった変奏は、2026-10-04に廃止した（§12.13）。構図を決める機能は別に設計する。記述、正規化 DDL、明示属性は変えない。
 
 この構図の再生成が §8.2 の「事後選択を中心にする」の実体である。分散の広い生成系では外れも増えるが、外れの処理は governor による事前の平均化ではなく、並んだものから選ぶという人間の行為に委ねる。選ぶことは記述を推敲することと並ぶ創作の一部である。品質の最終判定もこの事後選択に属し、judge metric は受け入れゲートではなく回帰検知の参考値として扱う。
 
@@ -1096,7 +1105,7 @@ SPEC Section 5 の三層パイプラインに二段階変換を組み込むと�
 ```
 正規化DDL（例、実コーパス形式）:
 
-  中心に鉛筆の細い線をひとつ置く。線は小さく揺れる。
+  「中心」（横1/3〜2/3、縦1/3〜2/3）に鉛筆の細い線をひとつ置く。線は小さく揺れる。
 ```
 
 Typed DDL compilerでは、この例の第二文は第二のdrawable entityを作らない。`は` / `が`、または意味同等の英語determinerを伴うcanonical headが、一意な先行entityを再導入するとき、後続predicateを同じentity / instructionへ結ぶsource-preserving continuation edgeとなる。Target候補がない、複数ある、clause境界が不明瞭である、またはunknown / conflictを含む場合はtyped issueとしてfail closedし、first / nearest / lastで推測しない。
@@ -1140,13 +1149,13 @@ Continuationはreintroduced head、subject marker / determiner、predicateの正
 
 **採用形式の特徴:**
 - 自然文のリズム（短歌的な読み心地）
-- 語彙はコアに限定（「置く」「細い」「中心」など）
+- 語彙はコアに限定（「置く」「細い」「鉛筆」など）
 - 運動語彙はインラインの文。面の質は図形の修飾語、地は「和紙。」のような一文で書く
 - 日本語版と英語版でフォーマットの構造を共通化
 - **記述者の目に触れる前提で設計する**（解釈フィードバックUIで表示される）
 - 指示書を書く送信が記述から素材を解釈した場合は、その選択をvisible normalized DDLへ明記する。入力が明示した素材は保持する
 - 記述者がdirect DDLを書いた場合、または生成DDLを編集した場合は、てざわり等の省略を許容してtyped meaningを`unspecified`のまま保持する。Texture / context、primitive type、語順、現行Score defaultからhidden推測または挿入しない
-- 図形の大小は普通・大小の段階に特大・巨大を加えた有限9classの局所modifierとして記し、明示normalと省略を区別する。数値geometry・qualitative size・全幅／半幅は独立した寸法候補として保持し、複数候補はtyped診断を出して最小の代表寸法へ相似に回復する。Qualitative sizeを明示数値へ掛け算しない。unknown degreeと曖昧なownerはtyped issueにする
+- 図形の大きさは数の寸法（半径・直径・幅と高さ・一辺・長さ・弦長と矢高）で記し、明示した数と省略を区別する。複数の数値寸法は独立した寸法候補として保持し、複数候補はtyped診断を出して最小の代表寸法へ相似に回復する。歳時記 v4 までの大小の段階（特大・巨大を含む有限9class）と全幅／半幅は、新しいDDLでは読まず、移行が数の寸法へ書き換える（§3.3）。unknown degreeと曖昧なownerはtyped issueにする
 - エッチングなどの道具はvisible DDLが明示した場合だけexplicitとなる。型を埋める工程のfew-shotの品質方針とdirect DDL compiler semanticsを混同しない
 - 現行actual Score経路は、対応する単独図形のplace / draw、反復するline_up / scatter / tile / fill、組とMacro Emitへ、共有geometry resolverとresource-awareなcompact materializerを適用する。通常寸法・大小倍率・属性と位置の省略解決、および明示数値・名前付き領域・数値範囲・二点間の指定は§18–19の共通規則へ従い、count1または`place:center`だけに限定しない。旧Stop / OmitAndContinue入力にかかわらず、recoverableな対象外意味やpalette context不足は独立fieldまたはtyped実行単位だけを省略して残存Scoreと診断を返す。両modeとも元meaningを変更せず、この共有Rust経路を通常Server／Web／Androidが使用する
 
@@ -1258,7 +1267,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 型を埋める工程は自由記述を、書き手が観察・編集できる正規化 DDL へ有限に写す。原文の明示要素・数量・色・素材・関係を保ち、隠れた視覚要素や「美しい」解釈を追加しない。語彙、閉じた schema、制限値、出典をプロンプト lock として渡し、出力はその lock の内側だけを使う。これは I-640 で同期した有限 typed normalization 契約であり、特定のモデル名やモデル階級を正本にしない。
 
-**下絵（型を埋める工程のprompt `inku.typed-stage1-work-plan-prompt.v2`。実装の識別子は`work_plan`、2026-09-25より前の文書では「作品計画」）**：初回生成のLLMは可視DDLの文字列を書かず、閉じた型の下絵JSONを返す。下絵は単独図形命令の層（層の数は決めず、1層の痕の数は1〜240。2026-10-21 の作者決定までは層は最大8、痕の数は60まで）と地・背景からなり、各値は歳時記asset、parserの有限修飾語形、揺らぎの分類、Scoreの濃淡値から投影したenumである。値はその語の英語をそのまま使い（空白とハイフンは`_`）、欄の名も意味を言う（`place`・`handling`・`motion_spacing`など。現行は歳時記 v4）。名前の付いた質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）の層は、任意の欄`fineness`（`fine_grained`・`coarse_grained`）、`density`（`packed`・`sparse`）、`underlayer`（`underpainted`）を持てる（DDL 24・歳時記 v4、§3.1）。受理行列では閉じた形の行だけがこれらの欄の値を受け、検証は名前の付いた質感の無い層から外す（`requires_texture`）。面の値`brushmarks`（刷毛目、DDL 25）も、受理行列では閉じた形の行だけが受ける。型を埋める工程のsystem promptの決まり4は、きめ・したじの語の意味と、刷きと刷毛目の違い（帯が溶け合った膜と、重なって濃くなる筋。刷毛目は閉じた形だけ）を日英で述べる。形（と比率語）ごとに使える値は、compilerへ一文ずつ問い合わせて生成した受理行列`inku.work-plan-capabilities.v4`が定め、共有Rustの検証が正本になる（providerのdecoding強制には依存しない）。ただし縦長の形には、組み立ては通っても角度「垂直」を入れない。「垂直」は形を90°回す語なので、縦長の形が横に寝て、どちらも立った形を言う二つの語と逆の向きになるためである（I-710）。範囲外の値はfield単位で未指定、形の無い層はその層だけを除き、描画を止めない。正規化した下絵は要求言語の可視DDLへ決定的に印字され、その文字列だけが既存compilerへ渡る。受理行列と日英の性質試験により印字DDLは全層が診断なしでcompileされるので、初回生成の句が捨てられることはない。応答schemaはobject・array・string enum・有界integerだけを使い、既存の全provider輸送がそのまま運ぶ。保存済み実行の再生のため、`normalized_ddl`を持つ旧応答はそのまま読む。下絵は一時物で、正本は可視DDLとScoreである。作者の直接DDLと編集DDLは従来どおり全文法で解析し、下絵の型の部分集合に制限しない。提示した情景の語は下絵の `plugins`（括弧つきの主の名と、記述が数を書かなければ0とする数。最大4）に、物の語は層の `shape` に入る。情景の語は層の前に括弧つきの名で印字し、正の数があれば助数詞を添える。物の語は形の位置に印字する。提示が無ければ欄も決まりも足さない。コア語彙が主で、Macroは付加機能である。
+**下絵（型を埋める工程のprompt `inku.typed-stage1-work-plan-prompt.v3`。v3 は下絵が記述にある場所を言葉と数で示す形で、§12.6.2 の `place` の欄に書く。実装の識別子は`work_plan`、2026-09-25より前の文書では「作品計画」）**：初回生成のLLMは可視DDLの文字列を書かず、閉じた型の下絵JSONを返す。下絵は単独図形命令の層（層の数は決めず、1層の痕の数は1〜240。2026-10-21 の作者決定までは層は最大8、痕の数は60まで）と地・背景からなり、各値は歳時記asset、parserの有限修飾語形、揺らぎの分類、Scoreの濃淡値から投影したenumである。値はその語の英語をそのまま使い（空白とハイフンは`_`）、欄の名も意味を言う（`place`・`handling`・`motion_spacing`など。現行は歳時記 v5）。名前の付いた質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）の層は、任意の欄`fineness`（`fine_grained`・`coarse_grained`）、`density`（`packed`・`sparse`）、`underlayer`（`underpainted`）を持てる（DDL 24・歳時記 v4、§3.1）。受理行列では閉じた形の行だけがこれらの欄の値を受け、検証は名前の付いた質感の無い層から外す（`requires_texture`）。面の値`brushmarks`（刷毛目、DDL 25）も、受理行列では閉じた形の行だけが受ける。型を埋める工程のsystem promptの決まり4は、きめ・したじの語の意味と、刷きと刷毛目の違い（帯が溶け合った膜と、重なって濃くなる筋。刷毛目は閉じた形だけ）を日英で述べる。形ごとに使える値は、compilerへ一文ずつ問い合わせて生成した受理行列`inku.work-plan-capabilities.v5`が定め、共有Rustの検証が正本になる（providerのdecoding強制には依存しない）。歳時記 v4 では、縦長の形に角度「垂直」を入れない決まりがあった（I-710）。v5 の下絵は角度の欄を持たず（向きは数の`turn`と二点で書く、§12.6.2）、この決まりは無い。範囲外の値はfield単位で未指定、形の無い層はその層だけを除き、描画を止めない。正規化した下絵は要求言語の可視DDLへ決定的に印字され、その文字列だけが既存compilerへ渡る。受理行列と日英の性質試験により印字DDLは全層が診断なしでcompileされるので、初回生成の句が捨てられることはない。応答schemaはobject・array・string enum・有界integerだけを使い、既存の全provider輸送がそのまま運ぶ。保存済み実行の再生のため、`normalized_ddl`を持つ旧応答はそのまま読む。下絵は一時物で、正本は可視DDLとScoreである。作者の直接DDLと編集DDLは従来どおり全文法で解析し、下絵の型の部分集合に制限しない。提示した情景の語は下絵の `plugins`（括弧つきの主の名と、記述が数を書かなければ0とする数。最大4）に、物の語は層の `shape` に入る。情景の語は層の前に括弧つきの名で印字し、正の数があれば助数詞を添える。物の語は形の位置に印字する。提示が無ければ欄も決まりも足さない。コア語彙が主で、Macroは付加機能である。
 
 下絵の痕が、画面がその下に見せる色に紛れるとき（背景が見える地では背景と同じ色だけで描く層、背景を覆う地（木炭地・メゾチント）では、地が背景の上に見せる色とのOKLabの色差が0.08未満の色だけで描く層）、型を埋める工程は候補を保持して読み手へ一度だけ返す（`background_feedback`）。返す要求の背景の選択肢からは、候補の痕の色を除く。覆う地のときは`background_feedback`に地（`ground`）を添え、地の選択肢からも背景を覆う地を除いて、地と背景を選び直してもらう。原記述が明示した痕の色は保つ（DDL engine 61。0.08は、カタログが別の色として並べる9色のうち最も近い2色の色差0.042〜0.121より少し小さい）。
 
@@ -1318,13 +1327,13 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 - 原理に沿う: 指示書から分かることだけで解く。各文を、それを印字した下絵の層（形・比率・動作・数・場所・大きさ・色・おもて・並べる向き）として読み戻し、役割は既定の読みの決まりで層の描き方から推し、関係は付けず、張りは作者の既定とする。構図の読みは使わない。解きの近い答えから、今の範囲と違う答えを、候補の`composition_seed`と作品の識別子で選ぶ（§12.6.2の解きと同じ選び方）。近い答えに今と違う答えが無ければ、点の順で次の答えを使う。組み合わせが3,000,000を超える作品（§12.6.2の解きで層ごとに置く作品）では、次の答えを全ての組み合わせから探さず、今の置き方から1層だけ替えた置き方のうち点が最良のもの（点が同じなら範囲の鍵の順で先のもの）を使う（2026-11-06。それまでは全ての組み合わせを採点し、層の多い作品で終わらなかった）。
 - 偶然に委ねる（オートマティスム）: 動かす文ごとに、層の種類が許す範囲から、seed・作品の識別子・文の順のhashで選ぶ。許す範囲は解きの候補と同じ制約（束は小さい範囲、横の列と全幅の線は横いっぱいの範囲、縦の列は縦いっぱいの範囲、「埋める」は画面全体（載る・横切るの継ぎ目に入るものを除く、§12.6.2の解き）、斜め・右上がり・右下がりの列は中心ごとに一つにした範囲（継ぎ目の相手を除く、§12.6.2の解き）、ほかは28種）で、原理の点は使わない。
-- 継ぎ目の句（I-711 段C の C6、2026-10-13 作者の判断）: 構図が書く形の継ぎ目の句（載る・中に・重なる・横切る・つながるの5つで、相手が前の形そのもの。端や道の指定が無く、前の文が下絵の層として読める文）で終わる文は、句を外した層として読み、その層を前の層に付ける（§12.6.2の継ぎ目）。付ける層の文は動かさず、範囲の字句と句もそのまま残す（範囲は広がりを決め、位置は継ぎ目が決める）。ほかの層は、構図と同じく付ける層を外して選び直す。原理に沿うでは、相手は付ける層の重さを足し、まとまりが紙に収まる範囲だけを候補にし（無ければ全部）、まとまりの箱で採点する。偶然に委ねるでは、相手はまとまりが紙に収まる範囲から選び（無ければ全部）、seed・作品の識別子・文の順のhashは継ぎ目が無いときと同じにする。構図が書かない継ぎ目（付ける層が記述の言う場所や隅にある、線・弧・自由線・点でない層や雲形へのつながる、自由線の載る・中に・重なる・横切る）は、§12.6.2の継ぎ目の検査で落ちるので、関係の句と同じく選び直さない。継ぎ目の句の無い指示書の答えは前と変わらない。
+- 継ぎ目の句（歳時記 v4 までの作品の保存したDDLに残る句の扱い。v5 の構図は継ぎ目を点や二点で書き、この句を書かない。I-711 段C の C6、2026-10-13 作者の判断）: 構図が書く形の継ぎ目の句（載る・中に・重なる・横切る・つながるの5つで、相手が前の形そのもの。端や道の指定が無く、前の文が下絵の層として読める文）で終わる文は、句を外した層として読み、その層を前の層に付ける（§12.6.2の継ぎ目）。付ける層の文は動かさず、範囲の字句と句もそのまま残す（範囲は広がりを決め、位置は継ぎ目が決める）。ほかの層は、構図と同じく付ける層を外して選び直す。原理に沿うでは、相手は付ける層の重さを足し、まとまりが紙に収まる範囲だけを候補にし（無ければ全部）、まとまりの箱で採点する。偶然に委ねるでは、相手はまとまりが紙に収まる範囲から選び（無ければ全部）、seed・作品の識別子・文の順のhashは継ぎ目が無いときと同じにする。構図が書かない継ぎ目（付ける層が記述の言う場所や隅にある、線・弧・自由線・点でない層や雲形へのつながる、自由線の載る・中に・重なる・横切る）は、§12.6.2の継ぎ目の検査で落ちるので、関係の句と同じく選び直さない。継ぎ目の句の無い指示書の答えは前と変わらない。
 - 法則の層（2026-10-20 作者の判断）: 法則の段（§12.6.4）は、作品に法則の記録（schema `inku.laws-layers.v1`）を残す。記録は、置き場か並びを決める法則（B1〜B5・B7〜B10・B12・C1〜C6）が書いた層と、数の位置・数の端・数の角度で書いた層の文、主従B6があるときはその基準の層の文、天秤B7があるときはその相手の層の文を（2026-10-21から。それまではどちらも答えの主の層の文）、層ごとに印字した文のまま持つ。大きさ・筆致・色だけを変えた層は記録せず、範囲のまま動く。「配置を変える」は、記録の層のうち文が全て指示書にそのまま残る層を動かさない層として読み（数の部分を外して形・動作・大きさを読み、置き場は数の範囲、または数の点・端と痕の大きさから見積もる箱）、ほかの層を、動かさない層を重さと重なりの相手に入れて選び直す。動かさない層に継ぎ目で付く層も動かさない。動かさない層の文は字を変えない。作者が文を書き換えた層は記録に当たらなくなり、今までどおり読む。記録の無い作品（2026-10-20より前の作品）は今までどおり選び直さない（`unsupported_sentence`）。動かせる層が残らないときは`laws_placed`を返す。Serverは記録と法則の土台（§12.6.4。2026-10-20から）を作品のfork文脈に保存し、直接DDLのforkと「配置を変える」へ引き継ぐ。runを通さずに親から描く子（配色を変える・支持体を変える・てざわりを変える、とそれらの描き直し）は、親の記録と土台を系譜の辺に持ち、fork文脈を持つ作品の描き直しはfork文脈に持つ（2026-10-20。それまでは記録を持たず、子の「配置を変える」は`unsupported_sentence`になった）。「配置を変える」の子は画面が描いたまま保存し、親の記録と土台を系譜の辺に持つので、もう一度配置を変えられる（2026-10-20。それまでは記録を持たず、2回目は`unsupported_sentence`になった）。「色カタログを変える」の子も、親のScoreを別のカタログで描いて画面が描いたまま保存し、指示書は親と同じなので、親の記録と土台を系譜の辺に持つ（2026-10-21。それまでは記録を持たず、子の「配置を変える」と法則の手は`unsupported_sentence`になった）。てざわりが記録の文の道具の語を書き換えたときは、共有coreが記録の文も同じように書き換える。土台は書き換えず、親の確定のdigestのまま持つ。記録と土台はServerが書く。保存の要求が名指す記録と土台は読まない。
 - 色の句と薄れ（DDL 23、2026-10-20 作者の判断）: 色だけの列（「AとBを交互にして、」「A・B・Cの順に繰り返して、」「A・B・Cの順に段々に移して、」）と薄れ（「左から右へ薄れさせて、」など、§18）は痕の色と濃さを決め、場所は決めない。その句のある文は句を外した層として読み、範囲の字句だけを選び直す。句は字のまま残す。配色の段が刷った作品も選び直せる。
 - 動かさないもの: 記述が言った場所。言葉で書いた位置（位置の語）と、隅の範囲（数が隅と一致する範囲）である。構図が隅に置くのは記述が隅を言ったときだけで、記述が名指した隅と構図が選んだ隅は指示書だけでは見分けられないため、隅は動かさない。言葉と数が食い違う範囲（`右下（横0.9〜1、縦0.1〜0.2）`）も、数で判断する。
 - 書き換え: 範囲の字句（日本語は範囲の言葉の頭から閉じ括弧まで、英語は前置詞の後から閉じ括弧まで）だけを、新しい範囲の名前と数で書き換える（`左上（横0〜1/3、縦0〜1/3）`、`the top left (horizontal 0 to 1/3, vertical 0 to 1/3)`）。言葉と数は一緒に書くので、書き換えた範囲は食い違わない。古い作品の印は字句に含まれ、動いた範囲では消え、動かない範囲では読まれない語として残る。ほかの字は変えない。書き換えた文書が診断なしで組めるときだけ使う。
 - 選び直せないとき: 動かす数の範囲が無い（構図より前の作品、端末のモデルの作品、場所を言葉だけで書いた指示書）、下絵が書かない文がある（Macroの語に範囲、まとまり、継ぎ目の句でない関係の句、構図が書かない継ぎ目、形・組や画材などの列）、組めないときは、指示書を変えずに今までどおり組み直し、構図が動かないことを理由とともに示す。
-- その後は今までどおり、選び直した（選び直せないときは保存した）DDLを、候補の`composition_seed`で組み直す。記述にかたむきがあるときの具体角度、`隅`の語の四候補、群の置き場所も選び直される。
+- その後は今までどおり、選び直した（選び直せないときは保存した）DDLを、候補の`composition_seed`で組み直す。群の置き場所も選び直される。歳時記 v4 までの作品が持った、かたむきの具体角度と`隅`の語の四候補は、v5 への移行で数へ書き換わるので、新しい作品では選び直す対象にならない。
 - 共有coreの関数は`recompose`（応答schema `inku.composition-recompose.v1`）。要求はpipelineの設定、原文、モード（`principled`・`chance`）、seed（10進の文字列）、作品の識別子である。作品の識別子は`sha256:`に原文（可視DDL）のUTF-8のSHA-256の16進を続けた文字列とし、seedは`composition_seed`、無ければ`render_seed`とする（ServerもAndroidも同じ）。答えは、選び直した原文と文ごとの動き（今の範囲と新しい範囲の書き方。今の範囲が28種のどれでもないときはその範囲の鍵を持たない）、または変えない理由（`nothing_to_move`・`laws_placed`・`not_canonical`・`unsupported_sentence`・`unplaced_sentence`・`no_other_answer`・`same_ranges`・`unsolved`・`not_canonical_after`）。要求は任意で作品の法則の記録（`laws_layers`）を持つ。`author_range`（印の無い数値の範囲）は2026-10-05から返さない（hostは互換のため文言を残してよい）。読めない要求は`invalid_request`を返す。LLMは呼ばない。
 - 範囲の表: 共有coreの`composition_ranges`（schema `inku.composition-ranges.v1`、Pythonは`pipeline_composition_ranges`）は、28種と隅の4つの鍵・日英の名前・数（左・上・右・下の分数）・隅かどうかを返す。hostはこの表で、範囲が構図の書く形か（名前と数がそろっているか）を見分け、数に合う名前を引く。表を手で写さない。Serverの認証付き`GET /api/composition/ranges`が同じ表を返す。関数が無い旧wheelまたは読めない表では空表を返し、Webは数を畳まずに全文を表示する。
 - 指示書の表示（Web・Android、2026-10-05 作者の判断）: 構図の書く形の範囲は、括弧の中の数を畳み、範囲の名前に点線の下線を付けて見せる。重ねるか押すと絵の上に範囲の枠を出し、押すと数が開いて打ち直せる。打ち直すと枠が追従し、数が表の範囲と一致すれば名前もその名前に書き換え、一致しなければユーザーの範囲として畳まずに数を見せる。一致しないとき、範囲の言葉が表の名前（隅を含む、その指示書の言語）か「指定の範囲」なら、言葉を「指定の範囲」（英語は`the chosen place`）に書き換える（2026-10-06 作者の判断。描画は数だけを読むので、表の名前を残すと描く場所と食い違って見える）。ユーザーが自分で書いた語（表の名前でない語）は保ち、読む表示で打つ途中に表の数を通って名前が変わっても、一致しなくなれば開いたときの語に戻す。成り立たない数の間は言葉を変えない。打ち直していない範囲の言葉は変えない。言葉と数が食い違う範囲とユーザーが書いた範囲は畳まない。絵の描き直しは「指示書から描画」で一度行う。保存するDDL、編集画面、コピーは数つきの原文のまま。古い作品の印は、表示では範囲の名前と一緒に畳む。Webの記述タブの指示書の箱は、2026-10-06から指示書エディタと同じ編集欄で畳みと打ち直しを行う（下の「指示書の箱」の項）。
@@ -1450,7 +1459,7 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 
 回復可能な不成立は、旧Stop／OmitAndContinue入力にかかわらず、最小のfieldまたは実行単位を診断付きで省略して独立した描画を続ける。届かない意味を別のScore fieldへ補正せず、元ownerと順序を保つ。描画単位の全省略やintegrity失敗は停止し、完全成功、省略付き成功、停止を区別する。形の無い文（形の語のheadが無い文。面・道具・揺らぎの語を形のように書いた文や、動作・位置・向きが結ぶ形の無い文）は、それを抱える穴が無いとき、この実行単位になる。compilerはその文を範囲つきの止める診断（`missing_entity_head`・`missing_action_entity`・`missing_position_entity`・`missing_layout_direction_entity`）で名指し、その文を省いて残りを描く（DDL engine 71）。それまでは、穴・衝突・ほかの止める診断が無いと、文書全体が範囲の無い`missing_canonical_semantic_identity`で止まっていた。この止まりは、compilerが名指せない不完全さにだけ残る。
 
-作者が明示したかたむきは、元meaningとtag付き`composition_seed`、logical occurrence、angle identityに束縛した共通resolverで、direct instructionとflat Macro Emitから一度だけ`Score.rotation`へ届く。共有lowererはrender seed、source spellingをこの選択へ混ぜない。
+歳時記 v4 までの作品で作者が明示したかたむき（v5 では数値の角度に書き換わる）は、元meaningとtag付き`composition_seed`、logical occurrence、angle identityに束縛した共通resolverで、direct instructionとflat Macro Emitから一度だけ`Score.rotation`へ届く。共有lowererはrender seed、source spellingをこの選択へ混ぜない。
 
 ### 12.7.1 共有authoring state machine
 
@@ -1509,9 +1518,9 @@ DDL authorityのvariationの作品、`ddl_edit`で保存した作品、画像か
 
 Hole補完の要求には、対象の原文、確定済みtyped fact、有限Saijiki語彙と受理構文を渡す。未認識語句も原文へ残し、compilerが依存を確定した参照先等は必要な範囲だけ読取り専用の文脈として渡せる。読む範囲と編集可能範囲を分け、description、無関係なclause、Score、renderer指示、思考過程は渡さない。複数の色や道具だけから交互配置・順序・数量分配を発明せず、表現できない意味を最も近い別の意味へ変更しない。
 
-この補完は語順、用語の出現位置や組合せ、自然な言い換えの揺らぎを既存文法へ正規化するためのものであり、表層の語や位置を逐語的に固定しない。「中央付近」や「中央」を既存の位置語「中心」へ言い換えることは許容する。既存の位置語で言えない位置（右下・右寄り・下の方など）は、作者の言葉を残し、その直後の括弧に数値の範囲（§18）を書く（補完の指示文 v4、2026-10-06 作者の判断、A1）。数は画面に対する割合で、各軸の3等分を目安にし、言葉から数への対応表は持たない。範囲は横と縦の両方を書かせ（片方だけでは読めない）、狭めない軸は0〜1とさせる。要求の各穴には、compilerが読めなかった語（`unread`）を添える。括弧の前には原文の位置の言い方を一字も変えずに書かせ、既存の位置語に置き換えさせない。括弧の前の言葉は読まれないので、読めない位置の言い方（「右下」の「右」など）は`unread`でも直させず、そこに残して範囲を足させる。指示文には既存の位置語の範囲（compilerの表から作る）を示す。案の検査は、括弧の前の言葉を括弧なしで読んだときと同じ規則で読み、範囲を持つ位置語（上・下・中心・端・隅）が読めたら、数の範囲がその語の範囲（隅は四隅のどれか）の中にあることを正確な有理数で確かめる。中にあればその語を元の節で読めた語と結びつきを保ったものとみなし、外れたら`numeric_range_outside_words`で断る。位置語が読めない言葉（例「右寄り」「右」）は照らさず数を正とする。元の節に既にある範囲（同じ言葉と数）は照らさず、その範囲を消す・動かす案は従来どおり断る。照合は補完の案だけに行い、作者や構図が書いた範囲とcompilerの読みは変えない。前の形の周り・周囲・等間隔など前の形との並び方は書けないものとして`unresolved/unsupported`を返させる。検査が案を一つでも断ったときは、穴ごとの前回の結果（通った案・断った案と理由のcode・書けない理由と、断った案をその穴に入れて組み直したときに読めなかった語`unread`）を`completion_feedback`として添え、同じ穴の全部をもう一度だけ頼む。前回通った案は、2回目の答えにかかわらずそのまま使う。問い直しは同じ段の試行の予算（試行数と時間）を使い、予算が無ければ1回目の結果のままとする。2回目の結果が最終で、書けないとだけ答えたときは問い直さない。保存済みのv3の要求の応答はv4と同じに読む。
+この補完は語順、用語の出現位置や組合せ、自然な言い換えの揺らぎを既存文法へ正規化するためのものであり、表層の語や位置を逐語的に固定しない。位置を言う穴は、作者の言葉を一字も変えずに「」で囲んで残し、その直後の括弧に点・範囲・二点を数で書く（補完の指示文 v7。DDL 33。例「川辺」（横0〜1、縦2/3〜1）に。2026-10-06 作者の判断、A1）。数は画面に対する割合で、各軸の3等分を目安にし、言葉から数への対応表は持たない。範囲は横と縦の両方を書かせ（片方だけでは読めない）、狭めない軸は0〜1とさせる。線や列の向きは二点、それ以外の回転は度、寸法は数で書かせ、関係の言葉も位置の言葉に含める（鏡写しだけは関係として書ける）。要求の各穴には、compilerが読めなかった語（`unread`）を添える。引用の中の言葉は読まれないので、`unread`でも直させず、そこに残して数を足させる。位置語の範囲の表は指示文に示さず、引用の中の言葉と括弧の数の範囲は照らさない（歳時記 v4 までは、範囲を持つ位置語と数の範囲を照らし、外れた案を`numeric_range_outside_words`で断った。v5 に位置語は無く、この検査は無い）。元の節に既にある範囲（同じ言葉と数）を消す・動かす案は従来どおり断る。照合は補完の案だけに行い、作者や構図が書いた範囲とcompilerの読みは変えない。前の形の周り・周囲・等間隔など前の形との並び方は書けないものとして`unresolved/unsupported`を返させる。検査が案を一つでも断ったときは、穴ごとの前回の結果（通った案・断った案と理由のcode・書けない理由と、断った案をその穴に入れて組み直したときに読めなかった語`unread`）を`completion_feedback`として添え、同じ穴の全部をもう一度だけ頼む。前回通った案は、2回目の答えにかかわらずそのまま使う。問い直しは同じ段の試行の予算（試行数と時間）を使い、予算が無ければ1回目の結果のままとする。2回目の結果が最終で、書けないとだけ答えたときは問い直さない。保存済みのv3〜v6の要求の応答はv7と同じに読む。
 
-補完の理由の表示（Web・Android、2026-10-06 作者の判断、A1）: 補完が止まったとき（`hole_completion_failed`・`hole_completion_context_limit`）と、承認の画面で一部の穴が補えなかったとき、穴ごとに、その穴の原文（検査の結果の`source`、作者の指示書の字句でモデルの文ではない）と、補えなかった理由を平易な文で示す。理由の文は次のとおり（日本語／英語）。`established_fact_changed`「元の文で読めた語（位置・個数・色・形・動作など）が案で消えた」／"The proposal lost a word read in the original sentence (a place, count, colour, shape, action, …)."、`owner_association_changed`「語と形の結びつきが案で変わった」／"The proposal changed which shape a word belongs to."、`target_unresolved`「案にも読めない語が残り、描ける文にならなかった」／"The proposal still had words that could not be read, so it could not be drawn."、`new_diagnostic`「案に新しい読めない語句が入った」／"The proposal added a phrase that could not be read."、`numeric_range_outside_words`「数の範囲が、括弧の前の位置の語の範囲から外れた」／"The numeric range fell outside the place word before the parenthesis."、`range_words_not_kept`「言葉を直した範囲の、括弧の前の言葉か範囲の形が案で変わった」／"The proposal changed the edited words before the parenthesis, or the form of the range."、`dependency_rejected`・`dependency_unresolved`「一緒に直す別の文が補えなかった」／"Another sentence that has to be fixed with it could not be completed."、`outside_explicit_changed`「案が穴の外の書いた内容を変えた」／"The proposal changed what is written outside the gap."、`schema_violation`「モデルの答えが読めなかった」／"The model's answer could not be read."、書けないという答えの`unsupported`「今の文法では書けないと答えた」／"The model answered that the current grammar cannot write it."、`ambiguous`「意味を一つに決められないと答えた」／"The model answered that the meaning cannot be decided."、`context_limit`「文脈が長すぎて補えなかった」／"The context was too long to complete."。ほかのcodeは「検査で断られた（code）」／"Refused by the check (code)."とcodeを添える。通った穴は理由を出さない。問い直しの試行（`provider_attempt`の`asked_again`）では、実行中の表示を通信の再試行と分け、「断られた案を理由を添えて問い直し中（2/4回目）」／"Asking again with the reasons the proposal was refused (2/4)"とする。Serverは検査の結果の`source`を作者の字句として応答へ渡し、画面はモデルの文を出さない（断った案は実行の記録にデータとしてだけ残る。下の候補の検査を参照）。既存機能で描画できない箇所は未対応診断を表示・記録し、残りを可能な限り描画する。補完のために新文法、Score型、描画機能を追加する契約ではない。
+補完の理由の表示（Web・Android、2026-10-06 作者の判断、A1）: 補完が止まったとき（`hole_completion_failed`・`hole_completion_context_limit`）と、承認の画面で一部の穴が補えなかったとき、穴ごとに、その穴の原文（検査の結果の`source`、作者の指示書の字句でモデルの文ではない）と、補えなかった理由を平易な文で示す。理由の文は次のとおり（日本語／英語）。`established_fact_changed`「元の文で読めた語（位置・個数・色・形・動作など）が案で消えた」／"The proposal lost a word read in the original sentence (a place, count, colour, shape, action, …)."、`owner_association_changed`「語と形の結びつきが案で変わった」／"The proposal changed which shape a word belongs to."、`target_unresolved`「案にも読めない語が残り、描ける文にならなかった」／"The proposal still had words that could not be read, so it could not be drawn."、`new_diagnostic`「案に新しい読めない語句が入った」／"The proposal added a phrase that could not be read."、`numeric_range_outside_words`「数の範囲が、括弧の前の位置の語の範囲から外れた」／"The numeric range fell outside the place word before the parenthesis."、`range_words_not_kept`「言葉を直した範囲の、括弧の前の言葉か範囲の形が案で変わった」／"The proposal changed the edited words before the parenthesis, or the form of the range."（この2つは今の core は出さない。歳時記 v4 までの記録の表示用に残す）、`dependency_rejected`・`dependency_unresolved`「一緒に直す別の文が補えなかった」／"Another sentence that has to be fixed with it could not be completed."、`outside_explicit_changed`「案が穴の外の書いた内容を変えた」／"The proposal changed what is written outside the gap."、`schema_violation`「モデルの答えが読めなかった」／"The model's answer could not be read."、書けないという答えの`unsupported`「今の文法では書けないと答えた」／"The model answered that the current grammar cannot write it."、`ambiguous`「意味を一つに決められないと答えた」／"The model answered that the meaning cannot be decided."、`context_limit`「文脈が長すぎて補えなかった」／"The context was too long to complete."。ほかのcodeは「検査で断られた（code）」／"Refused by the check (code)."とcodeを添える。通った穴は理由を出さない。問い直しの試行（`provider_attempt`の`asked_again`）では、実行中の表示を通信の再試行と分け、「断られた案を理由を添えて問い直し中（2/4回目）」／"Asking again with the reasons the proposal was refused (2/4)"とする。Serverは検査の結果の`source`を作者の字句として応答へ渡し、画面はモデルの文を出さない（断った案は実行の記録にデータとしてだけ残る。下の候補の検査を参照）。既存機能で描画できない箇所は未対応診断を表示・記録し、残りを可能な限り描画する。補完のために新文法、Score型、描画機能を追加する契約ではない。
 
 案にそのまま残らない語（Web・macOS・Android、2026-11-04 作者の選択「承認の所で知らせる」、I-695）: 共有coreは補完の承認待ちの段（`awaiting_patch_approval`）と出来事`visible_patch_proposed`に、欄`unread_words_not_kept`（`[{"hole_id", "words"}]`）を添える。編集ごとに、元のcompileでその編集の範囲にあった読めなかった語（`unread_words`）のうち、案の置き換えの文に同じ字で現れない語を原文の順に入れる。拾う語の無い編集は入れず、全体が空なら欄を出さない。正しい言い換え（「ちっちゃい」→「小さい」）も拾われる。各アプリは採用の所（元のDDLと案の並びの下、採用・却下のボタンの上）に、見出し「案にそのまま残らない語」（英語 "Words not kept as written"）と説明の文、語を「、」（英語は", "）でつないで示す。採用・却下と承認の照合は変えず、この欄で案を拒まない。
 
@@ -1594,7 +1603,7 @@ pipeline の JSON view は同じ内容を `progress` に含める。Web が最�
 - 明示変奏は2026-10-04に廃止した。保存済みの設定や古いhostが送る`stage15_variation`（nullでも、強度とseedの組でも）は読んで捨て、新しく書かない
 - output の canonical bytes、schema identity、digest、provenance は同じ意味を再現し、別 schema の bytes を同じ identity と偽らない
 
-sealed Rust の中間フィルタ v5 のtyped foundationとR1 / R2 / D1、direct instructionのnormal / explicit geometry、finite flat Macro Emit、および両者へ共通の局所回復error policyはactual Scoreまで実装され、通常Server／Web／Androidの共有pipelineから使用される。`compile_ddl_to_score` facadeは元の`NormalizedDdlDocument`を一度だけcompileし、そのsource / state / lock / issuesを保持する。旧StopとContinueの入力は、同じcompilationのtyped owner / dependencyに従うsealed projectionを使う。回復可能な上流hole / conflictは確立済みの局所単位を省略して独立命令を届け、描画単位の全省略はstoppedとする。Canonical pre-meaningでは成功済みmacro outputを元binding / source ordinal / semantic ordinal / seed / provenanceのexact subsetとして再利用し、再seed・再展開しない。NonCanonical pre-expansion projectionでは省略単位を先に確定した後、一度だけseedを導出して展開し、local failure後のretry drawを行わない。Global budgetおよびsource / lock / owner / definition / provenance整合性不良は両modeを止める。中間フィルタのpublic APIは`CanonicalReady`専用のままで、任意のmutable compilationを回復しない。D1のmeaning / seed、source ordinal欠番、generated provenanceは保ち、寸法規則の追加はgeometry policy digestへ記録し、Score 0.2.0で新しい月形を表す。通常APIは旧URLを保ちながらこの共有経路へ接続し、保存済みcompact Scoreの再演もLinuxで確認済みである。
+sealed Rust の中間フィルタ v5 のtyped foundationとR1 / R2 / D1、direct instructionのnormal / explicit geometry、finite flat Macro Emit、および両者へ共通の局所回復error policyはactual Scoreまで実装され、通常Server／Web／Androidの共有pipelineから使用される。共有pipelineの入口は資源つきの`compile_ddl_to_score_with_resources`で、資源の上限を渡さない`compile_ddl_to_score` facadeはその平らな道である（本番は前者を通る）。どちらも元の`NormalizedDdlDocument`を一度だけcompileし、そのsource / state / lock / issuesを保持する。旧StopとContinueの入力は、同じcompilationのtyped owner / dependencyに従うsealed projectionを使う。回復可能な上流hole / conflictは確立済みの局所単位を省略して独立命令を届け、描画単位の全省略はstoppedとする。Canonical pre-meaningでは成功済みmacro outputを元binding / source ordinal / semantic ordinal / seed / provenanceのexact subsetとして再利用し、再seed・再展開しない。NonCanonical pre-expansion projectionでは省略単位を先に確定した後、一度だけseedを導出して展開し、local failure後のretry drawを行わない。Global budgetおよびsource / lock / owner / definition / provenance整合性不良は両modeを止める。中間フィルタのpublic APIは`CanonicalReady`専用のままで、任意のmutable compilationを回復しない。D1のmeaning / seed、source ordinal欠番、generated provenanceは保ち、寸法規則の追加はgeometry policy digestへ記録し、Score 0.2.0で新しい月形を表す。通常APIは旧URLを保ちながらこの共有経路へ接続し、保存済みcompact Scoreの再演もLinuxで確認済みである。
 
 このshared compiler subsetは、directとflat Macro Emitのangleをcircle / ellipse / cloudform / square / triangle / polygonのactual `Score.rotation`まで共有lowererで配達する。Squareもdirectとflat Macro Emitで同じangle resolverを通り、回転後の見切れを許す。
 
@@ -1602,11 +1611,11 @@ sealed Rust の中間フィルタ v5 のtyped foundationとR1 / R2 / D1、direct
 `Instruction.thinness`へ届け、明示宣言した細さ・大小parameterも§4.6の経路へbindingする。
 
 
-全幅・半幅はキャンバスの横幅の100%・50%を回転前の寸法へ適用する。線は長さ、開弧は弦の長さ、閉じた図形は基準輪郭の横幅、雲形は宣言幅を使い、元の形と縦横比を保つ。回転後の横占有幅や筆致の外縁から再計測せず、端への接触や位置移動を追加しない。通常DDLと宣言済みflat Macro Emitの`proportion_width_extent`は共通の寸法解決を通る。
+歳時記 v4 までの全幅・半幅は、キャンバスの横幅の100%・50%を回転前の寸法へ適用した（保存互換の説明。歳時記 v5 の通常DDLは読まず、`長さ1`・`長さ0.5`のように数で書く）。線は長さ、開弧は弦の長さ、閉じた図形は基準輪郭の横幅、雲形は宣言幅を使い、元の形と縦横比を保つ。回転後の横占有幅や筆致の外縁から再計測せず、端への接触や位置移動を追加しない。通常DDLと宣言済みflat Macro Emitの`proportion_width_extent`は共通の寸法解決を通る。
 
 半円は上へ膨らむ半円の開弧、三日月は歳時記の細い月形の閉じた塗り面であり、一本の開弧に置き換えない（歳時記 v4 ではどちらも「かたち」に属する。v3 以前の「上弦」（右膨らみ）・「下弦」（左膨らみ）は v4 で退役し、保存互換・移行で回転付き半円として扱う）。Score 0.2.0の`primitive: arc`、`arc_form: crescent`と`center`・`size`が三日月の輪郭を表す。月形の基準は歳時記の三本の三次Bezier曲線で、寸法は曲線の実際の境界に基づく。省略された`arc_form`は従来の開弧の意味とcanonical bytesを保ち、保存済みScore 0.1.0を読み続ける。三日月の位置・回転・境界は共通rendererへ渡す。端点を要求するconnected/touchingへ閉じた三日月を渡すと不適合を診断する。
 
-歳時記 v3 以前で「わりあい」に置かれていた弧形語の修飾形については、共有 grammar projection が対応する弧 head の直前へ名詞修飾として結ぶ互換経路を保持している（歳時記 v4 の「わりあい」は縦長・横長・全幅・半幅の 4 語であり、半円・三日月は「かたち」に属する）。
+歳時記 v3 以前で「わりあい」に置かれていた弧形語の修飾形については、共有 grammar projection が対応する弧 head の直前へ名詞修飾として結ぶ互換経路を保持している（歳時記 v4 の「わりあい」は縦長・横長・全幅・半幅の 4 語で、v5 では歳時記から外れた。半円・三日月は「かたち」に属する）。
 
 大きさの指定が重なるときは、原文の全候補を保持し、各候補を独立に物理寸法へ解決して小さい幅を採用する。明示寸法が形を指定する場合はその縦横比を一度だけ拡縮し、相対サイズを二重に掛けない。同じ大きさの重複もエラーとして示す。`ConflictingSizeSpecifications`は候補寸法と採用寸法を持ち、処置`Recovered`はStop/Continueの両方でその図形を描くことを表す。この例外は重複サイズだけであり、形の不整合、未対応属性、source/lockの整合性不良を回復可能にしない。これは共通compilerからScoreと診断までの接続であり、通常Server／Web／Androidがこの経路を使用し、Python／Kotlinはhost bindingとして別の意味分岐を持たない。
 
@@ -1731,11 +1740,11 @@ Object sizeの基準はcanvas短辺で、count・cell・密度に依存しない
 
 形状制約はprimitive identityと別のoptional meaningである。正三角形はtriangle、正方形 / 正四角形はsquare、五〜八角形はpolygonを保ち、core-head continuationにも制約と元出典を運ぶ。制約不在の旧canonical / source bytesへnull fieldを加えない。通常三角は上頂点・下底の二等辺でnormal幅=高さ=6/25。正三角は一辺sから高さs√3/2を求め、planにはexact sideと固定規則を保持し、irrationalな高さを有限decimalへ偽装しない。通常四角は既定1:1、WidthHeightを明示すれば既存square wireの独立幅高さへ届く。正方形は等辺を要求する。多角形は正多角形で省略5辺、明示5〜8辺、Radius / Diameterは外接円の寸法である。辺数は図形個数と区別する。
 
-縦長 / 縦に長い / 細長いはtall、横長 / 横に長いはwideとしてtriangle / square / ellipse / cloudformの共有consumerへ届く。数値寸法省略時は長辺6/25×size係数、短辺はその半分。明示WidthHeightは保持して縦横の大小関係を照合し、不一致、regularとの併記、範囲外の辺数は元instruction / Emitの説明付き停止・省略となる。日英の有限構文で「横に長い四角形」「一辺0.24の正三角形」「六角形」、`wide rectangle` / `equilateral triangle`等を扱う。三角・四角のsemantic anchorは物理bbox中心で、Scoreではtop-left＋sizeへ変換する。Polygonはcenter / radius / sidesへ写し、回転後の見切れを許す。Namedは既存regionとclipping方針を保つ。通常DDLと宣言済みflat Emitは同じresolverを使い、place / count1はactual Score、反復は個体を作らないReady planへ届く。
+歳時記 v4 までの縦長 / 縦に長い / 細長いはtall、横長 / 横に長いはwide（保存互換の説明。v5 の通常DDLは読まない）としてtriangle / square / ellipse / cloudformの共有consumerへ届く。数値寸法省略時は長辺6/25×size係数、短辺はその半分。明示WidthHeightは保持して縦横の大小関係を照合し、不一致、regularとの併記、範囲外の辺数は元instruction / Emitの説明付き停止・省略となる。日英の有限構文で「横に長い四角形」「一辺0.24の正三角形」「六角形」、`wide rectangle` / `equilateral triangle`等を扱う。三角・四角のsemantic anchorは物理bbox中心で、Scoreではtop-left＋sizeへ変換する。Polygonはcenter / radius / sidesへ写し、回転後の見切れを許す。Namedは既存regionとclipping方針を保つ。通常DDLと宣言済みflat Emitは同じresolverを使い、place / count1はactual Score、反復は個体を作らないReady planへ届く。
 
-名前の位置（位置の省略を含む）の散らすは、範囲の各軸の物理長さをdomainとし、群の重心を範囲の中心へ置く（§18）。2個以上の並べるは、範囲の中心を通り列の向きに画面を横切る弦を通る（§18）。横と縦の列はcanvasの各軸の物理長さをdomainとし、列の重心を弦の中点へ置く。斜めの列のdomainは、canvasの各軸の物理長さに、弦の長さの短辺に対する割合を掛けたものとする。数値位置の非Gridのdomainはcanvasの各軸の物理長さで、群の重心を数値のanchorへ置く。数値の端の列は、群の重心を二つの点の真ん中へ置き、区画または一歩を二点の間の物理長さを（個数−1）で割ったものにする（§18）。方向省略のline-upは、名前の範囲が画面の割合で縦に長ければ縦一列、それ以外は横一列で、幅Wをn分したcellの中央、同じ縦中央に置く式を保持する。TileはW>=Hならcolumns=min(n,max(1,ceil(sqrt(n*W/H))))、rows=ceil(n/columns)、H>Wなら同じ式を長辺のrowsへ適用しcolumns=ceil(n/rows)とする。行優先でn個だけを満たし、rows / columns / cell寸法 / filled countを解決する。Numeric anchorへはfilled prefixのexact重心を平行移動し、named Gridは元region内に置いて重心補正しない。Scatterは矩形のX/Y一様samplingと群の重心をanchorへ移すrecipeだけを持ち、既存performance seedと元owner / instance ordinalを後続materializationへ要求する。Composition seedの代用、乱数実行、fit縮小、個数変更、反発や最小間隔の追加は行わない。例えば1200×800 / 800×1200のnormal circle直径は共に192、4個のline-up間隔は300 / 200、8個のtileは4列2行 / 2列4行である。
+名前の位置（歳時記 v4 までの語。v5 では引用つきの位置の句と数値の範囲が同じ範囲として扱われる。位置の省略を含む）の散らすは、範囲の各軸の物理長さをdomainとし、群の重心を範囲の中心へ置く（§18）。2個以上の並べるは、範囲の中心を通り列の向きに画面を横切る弦を通る（§18）。横と縦の列はcanvasの各軸の物理長さをdomainとし、列の重心を弦の中点へ置く。斜めの列のdomainは、canvasの各軸の物理長さに、弦の長さの短辺に対する割合を掛けたものとする。数値位置の非Gridのdomainはcanvasの各軸の物理長さで、群の重心を数値のanchorへ置く。数値の端の列は、群の重心を二つの点の真ん中へ置き、区画または一歩を二点の間の物理長さを（個数−1）で割ったものにする（§18）。方向省略のline-upは、名前の範囲が画面の割合で縦に長ければ縦一列、それ以外は横一列で、幅Wをn分したcellの中央、同じ縦中央に置く式を保持する。TileはW>=Hならcolumns=min(n,max(1,ceil(sqrt(n*W/H))))、rows=ceil(n/columns)、H>Wなら同じ式を長辺のrowsへ適用しcolumns=ceil(n/rows)とする。行優先でn個だけを満たし、rows / columns / cell寸法 / filled countを解決する。Numeric anchorへはfilled prefixのexact重心を平行移動し、named Gridは元region内に置いて重心補正しない。Scatterは矩形のX/Y一様samplingと群の重心をanchorへ移すrecipeだけを持ち、既存performance seedと元owner / instance ordinalを後続materializationへ要求する。Composition seedの代用、乱数実行、fit縮小、個数変更、反発や最小間隔の追加は行わない。例えば1200×800 / 800×1200のnormal circle直径は共に192、4個のline-up間隔は300 / 200、8個のtileは4列2行 / 2列4行である。
 
-配置方向はoptionalなinstruction / Emitの`layout_direction`が所有し、entityの`angle`と独立する。「中心に、横線を縦に三本並べる。」「中心に、斜めの線を横に三本並べる。」と英語のaction-prefix / shape adjective / direction adverbを同じtyped入口で扱う。日本語の「に」のphrase証拠、英語の既存angle rowのadverb形で役割を分ける。Compiler専用parser aliasはprompt・display・legacy markerを変えない。Single-head continuationの方向も元entityへmergeし、競合は停止する。Field不在のcanonical / provenance bytesは保ち、存在時だけ意味と完全な出典を含める。
+配置方向はoptionalなinstruction / Emitの`layout_direction`が所有し、entityの`angle`と独立する。「中心に、横線を縦に三本並べる。」「中心に、斜めの線を横に三本並べる。」と英語のaction-prefix / shape adjective / direction adverbを同じtyped入口で扱う（これらは歳時記 v4 までの書き方で、v5 の通常DDLは並べる向きの語を読まない。列の向きは二点で書く）。日本語の「に」のphrase証拠、英語の既存angle rowのadverb形で役割を分ける。Compiler専用parser aliasはprompt・display・legacy markerを変えない。Single-head continuationの方向も元entityへmergeし、競合は停止する。Field不在のcanonical / provenance bytesは保ち、存在時だけ意味と完全な出典を含める。
 
 Line-upだけが方向を配置へ届ける。省略は、名前の範囲が画面の割合で縦に長いとき縦一列、それ以外は従来の横一列で、明示horizontalは同じ式でも元の明示identityを保持する。t=(i+1/2)/n-1/2としてanchorからのoffsetはhorizontal=(tW,0)、vertical=(0,tH)、rising=(ts,-ts)、falling=(ts,ts)で、sは斜めの弦が画面を横切る横の長さ（画面の中心を通る弦ではmin(W,H)）である。Y下向きの物理座標で斜めは45度とし、長方形の対角線へ引き伸ばさない。Bare diagonalはattestされたoptional composition seed（NoneとSome(0)を区別）、元pre / expanded meaning、元logical occurrenceを専用layout-direction roleでframeして二軸から選ぶ。Shape angleの選択scheme・size・countは変えず、variation / render seedやsource spellingを方向選択へ使わない。Pointにも方向は届くがPoint自身のangleは拒否する。Place / Scatter / Tileやrotated等の未対応layout directionは、そのfieldだけを元owner・span・理由付きで省略し、方向を外して成立するinstruction / Emitの本体・明示個数・動作・位置を保持する。方向をentity angleへ転用しない。group / relationの未対応構造や他の不成立理由は既存単位で省略し、全省略は両mode停止する。既存Score入口も未対応fieldを黙って捨てて完全成功とは扱わない。
 
@@ -2315,6 +2324,8 @@ v2.3.1 で弧（arc）も手描きストロークの帯（`class="arc-stroke-v1"
 
 ## 14. 関係（あいだ）の設計
 
+歳時記 v5（2026-12-15）で、あいだの語として DDL に書けるのは鏡写しの1語だけになった。ほかの10語（沿う・触れない・切る・間に・触れる・つながる・載る・中に・重なる・横切る）は、(a) 保存した Score の関係と演奏の仕様、(b) 構図と法則が数（点・二点）で書く継ぎ目（§12.6.2・§12.6.3）として残る。新しい DDL には書けない（§3.3）。この章の語の形（日本語・英語の句）は歳時記 v4 までの形で、Score の関係の意味と演奏を説明する。
+
 ### 14.1 なぜ関係か
 
 短歌の表現力は語彙の豊富さではなく、語と語の関係の装置——縁語、掛詞、切れ、句跨り——から生まれる。三十一音という型の中で無限が成立するのは、要素間の関係が意味を運ぶからである。
@@ -2325,13 +2336,13 @@ LeWitt の Wall Drawing も同様である。語彙は線と少数の色とい�
 
 関係の語彙は、コアに名詞を足すのではなく述語（統語）を足す拡張である。「型が自我を削ぐ」原則とはむしろ相性が良い——関係の文法は書き手に構成の判断を強いる型であって、自由の放縦ではない。プラグイン原則1（語彙のマクロに限定）、Go 的抑制のいずれとも矛盾しない。
 
-### 14.2 観察可能な関係語彙
+### 14.2 観察可能な関係語彙（Score の関係の表現）
 
 §13.3 の感情語彙/運動語彙の区別を、関係に延長する。物理的・外部観察可能な関係のみをコアに許す。
 
-**関係語彙は次の11語に限定する:**
+**Score の関係は次の11種に限る（DDL に書けるのは鏡写しだけ）:**
 
-| 語彙（日） | 語彙（英） | 意味 | Scoreの表現 |
+| 関係（日） | 関係（英） | 意味 | Scoreの表現 |
 |---|---|---|---|
 | 沿う | along | 直前要素の軌跡・方向に沿って配置する | `along` |
 | 触れない | not touching | 直前要素に接近するが接触しない | `not_touching` |
@@ -2347,9 +2358,9 @@ LeWitt の Wall Drawing も同様である。語彙は線と少数の色とい�
 
 **排除する語**: 寄り添う、応える、対話する、呼応する——意図・擬人の語であり、外部から観察できない。
 
-`relation` は正規化DDL中に明示的な previous-object 句がある場合に限る。`connected` は既存の `前の形につながる` に加え、`[前の]線/弧の始点/終点につながる` を受ける。後者は対象側端点だけを選び、currentはcanonical始点のままである。通常DDLの無回転の線・通常弧では左が始点、右が終点であり、回転・鏡映後も同じ端を指す。途中を指定した接続はLine / Arcの両端以外へつなぎ、具体位置を演奏で決める。端点も途中も指定しない接続はprior終端からcurrent始端へつながる。自然文由来の「周囲」「同じ拍子」「先行/遅れ」「近く/遠く」は relation ではなく、position / path / rotation / spacingで表す。
+歳時記 v4 までの DDL では、`relation` は正規化DDL中に明示的な previous-object 句がある場合に限った。`connected` は既存の `前の形につながる` に加え、`[前の]線/弧の始点/終点につながる` を受ける。後者は対象側端点だけを選び、currentはcanonical始点のままである。通常DDLの無回転の線・通常弧では左が始点、右が終点であり、回転・鏡映後も同じ端を指す。途中を指定した接続はLine / Arcの両端以外へつなぎ、具体位置を演奏で決める。端点も途中も指定しない接続はprior終端からcurrent始端へつながる。自然文由来の「周囲」「同じ拍子」「先行/遅れ」「近く/遠く」は relation ではなく、position / path / rotation / spacingで表す。
 
-載る・中に・重なる・横切るは、`前の形に載る` / `resting on the previous shape`、`前の形の中に` / `inside the previous shape`、`前の形に重なる` / `overlapping the previous shape`、`前の形を横切る` / `crossing the previous shape` の固定句だけで関係になる（DDL 18、Score 0.20.0）。英語の短い形は `resting on` / `inside` / `overlaps` / `crossing` である。重なるの短い形を `overlaps` とするのは、`overlapping` が組の並べ方の語（重ねて）だからである。横切るは視覚の断絶を作る「切る」とは別の語である。記述49作品のうち22作品が物どうしの継ぎ目を言い、強い読み手が継ぎ目を参照どおりに読めることを測ってから足した。
+歳時記 v4 までは、載る・中に・重なる・横切るは、`前の形に載る` / `resting on the previous shape`、`前の形の中に` / `inside the previous shape`、`前の形に重なる` / `overlapping the previous shape`、`前の形を横切る` / `crossing the previous shape` の固定句だけで関係になる（DDL 18、Score 0.20.0）。英語の短い形は `resting on` / `inside` / `overlaps` / `crossing` である。重なるの短い形を `overlaps` とするのは、`overlapping` が組の並べ方の語（重ねて）だからである。横切るは視覚の断絶を作る「切る」とは別の語である。記述49作品のうち22作品が物どうしの継ぎ目を言い、強い読み手が継ぎ目を参照どおりに読めることを測ってから足した。
 
 **第二段候補（実測後に判断）**: 離す、同じ向きに、逆向きに、〜より細く、貫く、渡る、囲む、吊る。現行語で表現の不足が実測で示されてから追加する。片端接続の`つながる (connected)`は独立した表現価値と有限なLine / Arc / Point endpoint familyを確定してから導入した。
 
@@ -2431,7 +2442,7 @@ relation は記述者が指示書を書く送信または direct typed DDL で�
 
 ### 14.7 歳時記への表示
 
-歳時記の「あいだ」カテゴリは、関係の語彙が単なる幾何指定ではなく、余白と緊張を書くための語であることを示す。表示例: 「沿う」「触れない」「切る」「間に」「触れる」「つながる」「載る」「中に」「重なる」「横切る」「鏡写し」。
+歳時記の「あいだ」カテゴリは、関係の語彙が単なる幾何指定ではなく、余白と緊張を書くための語であることを示す。表示例: 「鏡写し」。歳時記 v4 までは「沿う」「触れない」「切る」「間に」「触れる」「つながる」「載る」「中に」「重なる」「横切る」も表示した。
 
 ---
 
@@ -2461,7 +2472,7 @@ relation は記述者が指示書を書く送信または direct typed DDL で�
 雲形が受け取る修飾はすべて既存語彙で表す:
 
 - **ゆらぎ** → 輪郭のオクターブ配分(小さく / 大きく / 波打つ / 揺れる。にじみはさばき経由で `ink_spread`)
-- **わりあい** → 縦横比(縦長の雲形 / 横長・全幅の雲形——霞の帯はこれで書ける)
+- **比率・大きさ** → 縦横比（幅と高さの数で書く。例：幅0.6、高さ0.15の雲形——霞の帯はこれで書ける。歳時記 v4 までは縦長・横長・全幅の語で書いた）
 - **てざわり** → 輪郭の筆致(道具文法)
 - **surface / いろ** → 内部の質感と色
 - **あいだ** → 関係(雲形は「前の形」として参照可能。逐次解決は確定輪郭の bbox / 輪郭線に対して働く)
@@ -2508,8 +2519,8 @@ relation は記述者が指示書を書く送信または direct typed DDL で�
 
 #### 14.10.3 既存語彙との合成（修飾語を新設しない）
 
-- **大きさ・わりあい** → 弦の長さ。既定は短辺の 11/20（線は 6/25）。大きさの語は線と同じ倍率、全幅・半幅は弦の長さ
-- **かたむき・置き場所・引く・散らす・並べる** → 線と同じ。一つの命令で何本も引くと、痕ごとに独立した道筋になる
+- **大きさ** → 弦の長さ。既定は短辺の 11/20（線は 6/25）。数の長さ（`長さN`）で書く。歳時記 v4 までの大きさの語は線と同じ倍率、全幅・半幅は弦の長さだった
+- **置き場所・向き（二点）・引く・散らす・並べる** → 線と同じ。一つの命令で何本も引くと、痕ごとに独立した道筋になる
 - **てざわり** → 組み方と筆致。手の道具は端を細らせた開いた筆致（角に印を付ける）、水彩・オイルパステル・ペインティングナイフ・エッチングはその道筋に自分の線を描き（§13.5）、保存済みScoreのロットリングは道筋の折れ線。刷き・粒・油彩・つらなりも線と同じ道を通る
 - **ゆらぎ** → 道筋のまわりの振れ。両端で 0 へ収め、端は動かない
 - **暴れる** → 線と同じく、筆致の合成が振れを大きくする
@@ -2517,13 +2528,13 @@ relation は記述者が指示書を書く送信または direct typed DDL で�
 
 #### 14.10.4 関係（端点でつながるものだけ）
 
-自由線は、後（current）でも前（相手）でも、つながる（既定の終点、端点の指定、閉じた形の輪郭）と触れるを受ける。沿う・触れない・切る・間に・載る・中に・重なる・横切る・鏡写しと、自由線の途中へのつながるは、関係だけを外して理由を残し、自由線は描く（作者の選択、2026-10-15）。道筋は先に描いた形で決まるので、外接矩形を使う関係を受けると、関係の解決と道筋の決め方が互いに依存するためである。演奏の段の外接矩形（まとまり、並べる区画、紙に収まる検査）は、線と同じく始点と終点で測る。DDL の句は、自由線を前にするときは `前の形につながる`（終点へ）だけである。
+自由線は、後（current）でも前（相手）でも、つながる（既定の終点、端点の指定、閉じた形の輪郭）と触れるを受ける。沿う・触れない・切る・間に・載る・中に・重なる・横切る・鏡写しと、自由線の途中へのつながるは、関係だけを外して理由を残し、自由線は描く（作者の選択、2026-10-15）。道筋は先に描いた形で決まるので、外接矩形を使う関係を受けると、関係の解決と道筋の決め方が互いに依存するためである。演奏の段の外接矩形（まとまり、並べる区画、紙に収まる検査）は、線と同じく始点と終点で測る。歳時記 v4 までの DDL の句は、自由線を前にするときは `前の形につながる`（終点へ）だけだった（v5 の DDL には書けない）。
 
 #### 14.10.5 選択規則（逃げ場にしない）
 
 雲形（§14.9.4）と同じく、型を埋める工程が自由線を選べるのは、記述が自由線を明示したとき、または記述が描くものとして、決まった形を持たない線そのもの（通った跡、たどった道筋、手の運びの跡など）を言うときに限る。動くものや動き・伝播、音や響き、気持ち、群れや質感、抽象の印は自由線にしない。形の決まった線（渦・波線・弧）と、まっすぐな線・曲がった線は線と弧で書く。自由線を何本も重ねたり散らしたりして面や質感にせず、迷ったときの近似にもしない。この規則は下絵の指示文（日英）の13項にある（DDL engine 60、I-715 段B2。段B2b で、動き・響き・群れ・質感へ広がった読みを受けて絞った）。歳時記は自由線を一覧と型を埋める工程に出す（`prompt` / `display` は true。並びは弧の後）。
 
-構図は、自由線の層にかたむきが無ければ、読みがその層をどう動かすかから向きを書く（昇る→右上がり、降る→右下がり、流れる→水平。§12.6.2 の自由線の向き）。自由線は決まった形を持たないので、動きは向きで言う。長さは既定の長い線のまま変えない。
+構図は、自由線の層に向きが無ければ、読みがその層をどう動かすか（昇る・降る・流れる）から、選んだ範囲の端を結ぶ二点の数で向きを書く（§12.6.2 の自由線の向き）。自由線は決まった形を持たないので、動きは向きで言う。長さは既定の長い線のまま変えない。
 
 #### 14.10.6 決定性と識別
 
@@ -2629,7 +2640,7 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 - 意味: 二つの点を正確な有理数で持つ（意味の`numeric_segment`は`{"basis":"canvas_axes","from":[横,縦],"to":[横,縦]}`。数値の端の無い文の意味・出典のbytesとdigestは変わらない）。同じ図形に、名前の位置・数値の位置・数値の範囲・数値の端のうち二つ以上があれば衝突とする。
 - 並べる（2個以上）: 最初の痕を一つ目の点に、最後の痕を二つ目の点に置き、間を等しく分ける。錨は二つの点の真ん中の一点（`named`の領域`[x,y,x,y]`）で、見切れを許す。二つの点の縦が同じで一つ目が左なら横の列（区画は二点の横の差を短い辺の単位にして（個数−1）で割った長さ、domainは［区画×個数、画面の高さ］）、横が同じで一つ目が上なら縦の列（domainは［画面の幅、区画×個数］）、ほか（右から左・下から上を含む）は一つ目の点から二つ目の点へ進む斜めの列（一歩は二点の差を短い辺の単位にして（個数−1）で割ったもの、domainは画面）。資源の上限で個数を減らしたときも、減らした個数で区画・一歩を作り直して両端を保ち、1個になったら真ん中に置く。
 - 線・自由線（引く・置く、1本）: `from`を一つ目の点、`to`を二つ目の点にし、回転は書かない。
-- 未対応と衝突: 閉じた形・点・弧を1個置く、1個の並べる、散らす・敷き詰める・埋める、線を2本以上置く、まとまりの成員、埋める対象の図形は`unsupported_numeric_segment`。二つの点が向きと長さを決めるので、1本の線の長さ（数の寸法）・大きさの語・幅の語（全幅・半幅）・かたむきの語と、並べる向きの語は`numeric_segment_conflict`。Macroの呼び出しに書いたら`unbound_macro_caller_meaning`。
+- 未対応と衝突: 閉じた形・点・弧を1個置く、1個の並べる、散らす・敷き詰める・埋める、線を2本以上置く、まとまりの成員、埋める対象の図形は`unsupported_numeric_segment`。二つの点が向きと長さを決めるので、1本の線の長さ（数の寸法）と数値の角度は`numeric_segment_conflict`（歳時記 v4 までは、大きさの語・幅の語（全幅・半幅）・かたむきの語と、並べる向きの語も同じだった。v5 ではこれらの語を読まないので、読めない句として診断される）。Macroの呼び出しに書いたら`unbound_macro_caller_meaning`。
 - 作品計画（下絵）は数値の端のある文を読まない。数値の位置と同じく、「配置を変える」（§12.6.3）はその作品を選び直さない（法則の記録の層を除く）。Scoreの形は変わらない。
 
 数値の角度（DDL Spec 22、DDL engine 66、2026-10-20、段B-4a）: 痕を回す角度を度の数で書ける。
@@ -2637,8 +2648,8 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 - 書き方: 日本語は「回転A度」（`画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を1個置く。`）、英語は`rotated A degrees`（`degree`も読む。`place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, vertical 0.5.`）。数値の範囲・数値の端と同じく一つの字句として、語より先に読む（整数を個数として読まない）。日本語は句の頭か「の」「、」などの後に書き、「の」で形に付く。英語は数の寸法と同じく名詞の後に書き、語の大文字小文字を問わない。数のない「回転」「rotated」は、今までどおり種で選ぶ角度の語。
 - 値: §18.1の測る数を使う。0以上360未満で、外れたら`invalid_numeric_angle`（blocking）。
 - 意味: 楽譜の`rotation`をA度にする（楽譜と同じく時計回り、yは下向き）。一つの文の痕の全て（1個・列・敷き詰め・散らし）に効く。旧歳時記の上弦・下弦の弧（保存互換）は、かたむきの語と同じく、その上に90度・270度を足す。意味の`numeric_angle`は`{"degrees":正確な有理数,"sense":"clockwise"}`で、数値の角度の無い文の意味・出典のbytesとdigestは変わらない。鏡写しの文に書いた数値の角度は、かたむきの語と同じに扱う。
-- 未対応と衝突: 点は角度を持たない（`unsupported_angle_for_primitive`）。かたむきの語と一緒に書いたり、二つ書いたりすると`conflicting_angles`。二つの点で書く1本の線・自由線は二つの点が向きを決めるので`numeric_segment_conflict`。Macroの呼び出しに書いたら`unbound_macro_caller_meaning`。
-- 作品計画（下絵）の語には入らず、作品計画は数値の角度のある文を読まない。数値の位置と同じく、「配置を変える」（§12.6.3）はその作品を選び直さない（法則の記録の層を除く）。Scoreの形は変わらない。
+- 未対応と衝突: 点は角度を持たない（`unsupported_angle_for_primitive`）。数値の角度を二つ書くと`conflicting_angles`（歳時記 v4 までは、かたむきの語と一緒に書いたときも）。二つの点で書く1本の線・自由線は二つの点が向きを決めるので`numeric_segment_conflict`。Macroの呼び出しに書いたら`unbound_macro_caller_meaning`。
+- 下絵は `turn` で数値の角度を書く（§12.6.2）。数値の位置と同じく、「配置を変える」（§12.6.3）は、法則の記録の層を除き、数値の角度を選び直さない。Scoreの形は変わらない。
 
 薄れと色の推移（DDL Spec 23、DDL engine 67、2026-10-20 作者の判断「語を足して全て入れる」「文法の形にする」「順に段々に移して」）: 配色の段の色の法則（B13・B14の薄れ、B16の色の推移）が刷る形として、列と散らしの痕の薄れと、色の列を一度だけ移す形を書ける。どちらも文法で、歳時記の語は増やさない。
 
@@ -2670,7 +2681,7 @@ JSON Score は共有lowererが検証済みmeaningから作る機械可読の楽�
 
 **記述が明示した個数は、その後のいかなる読み取りより優先する。** Canonical meaningは値をlosslessなsymbolic intentとして保持する。資源上限の純粋な事前検査（pure ceiling preflight）は、展開、配列確保、またはその他のO(count) materializationより前に走る。`u32::MAX`等もclampや代表数へsilent rewriteせず、単独primitiveは予算内のsource順prefixを描画して要求数と実行数を診断する。現行runtimeに残る閾値と代表化はcompatibility behaviorであり、canonical countを別の値へ変えるsemantic authorityではない。
 
-**大きさには三つのauthorityがある。** `unspecified`、`explicit qualitative`、`explicit numeric geometry`を混同しない。現行の単独図形・反復配置で、個数と独立にcircle / square / ellipse / cloudform / triangle / polygonについて、normalのdiameter / side / widthをcanvas短辺の`6/25`（0.24）、ellipse / cloudformのheightをwidthの`3/5`とする。Lineのnormal lengthとArcのnormal chordも`6/25`、free_lineのnormal lengthは`11/20`（0.55）で、Arcのsagittaはchordの`1/4`、Pointのnormal diameterは`3/250`（0.012）である。現行の歳時記のおおきさ5語、ごく小さな・小さな・普通の大きさ・大きな・ごく大きなは、それぞれ倍率 `3/8`・`1/2`・`1`・`3/2`・`7/4` を使う。内部の `CoreModifierValue` の9値と幾何方針は保存済み Macro 定義などとの互換のため `3/4`・`5/4`・`2`・`8/3` も保持するが、これらは現行の歳時記語を増やさない。通常geometryへexact rationalとして一度だけ掛ける。Lineはlength、Arcはchordとsagittaを相似に、Pointはdiameterを拡縮する。既存`small`はstandard-smallであり、`普通の大きさ`というexplicit normalはunspecifiedへ畳まない。Explicit numeric geometryへqualitative sizeの倍率を掛けない。数値寸法・qualitative size・全幅／半幅を複数指定した場合は、それぞれを独立候補として保持し、`ConflictingSizeSpecifications`に候補と有効値を記録して代表寸法の最小値へ相似に回復する。元の指定と明示した縦横比を保ち、旧Stop / OmitAndContinueの両入力に同じ回復を適用する。自由なdegree同義語やhidden LLMで補わない。
+**大きさには三つのauthorityがある。** `unspecified`、`explicit qualitative`、`explicit numeric geometry`を混同しない。現行の単独図形・反復配置で、個数と独立にcircle / square / ellipse / cloudform / triangle / polygonについて、normalのdiameter / side / widthをcanvas短辺の`6/25`（0.24）、ellipse / cloudformのheightをwidthの`3/5`とする。Lineのnormal lengthとArcのnormal chordも`6/25`、free_lineのnormal lengthは`11/20`（0.55）で、Arcのsagittaはchordの`1/4`、Pointのnormal diameterは`3/250`（0.012）である。歳時記 v4 までのおおきさ5語、ごく小さな・小さな・普通の大きさ・大きな・ごく大きなは、それぞれ倍率 `3/8`・`1/2`・`1`・`3/2`・`7/4` を使った（v5 の通常DDLは読まず、保存した作品の移行がこの倍率で数の寸法へ書き換える）。内部の `CoreModifierValue` の9値と幾何方針は保存済み Macro 定義などとの互換のため `3/4`・`5/4`・`2`・`8/3` も保持するが、これらは歳時記の語ではない。通常geometryへexact rationalとして一度だけ掛ける。Lineはlength、Arcはchordとsagittaを相似に、Pointはdiameterを拡縮する。既存`small`はstandard-smallであり、`普通の大きさ`というexplicit normalはunspecifiedへ畳まない。Explicit numeric geometryへqualitative sizeの倍率を掛けない。数値寸法・qualitative size・全幅／半幅を複数指定した場合は、それぞれを独立候補として保持し、`ConflictingSizeSpecifications`に候補と有効値を記録して代表寸法の最小値へ相似に回復する。元の指定と明示した縦横比を保ち、旧Stop / OmitAndContinueの両入力に同じ回復を適用する。自由なdegree同義語やhidden LLMで補わない。
 
 Explicit numeric geometryはdimension、basis、canonical base-10 coefficient / scale（有限小数にならない点・寸法は既約分数）、source spelling provenanceを保持する。Scoreの`f64`へ変換するのは一つのdeterministic lowering boundaryだけで、silent clamp / rescaleをしない。過去のcircle `0.038` / ellipse `0.06×0.032`という固定寸法 calibration は現役candidateではなく、context前のcandidateはsymbolic size intentを保持する。値と経緯は CHANGELOG に置く。
 
@@ -2808,7 +2819,7 @@ Canvas selectionはvisible DDLやmacroの意味ではなく、shared coreの`ink
 
 Position座標は`0.0`から`1.0`の正規化のままで、Xはcanvas幅、Yはcanvas高さの割合である。左上は`(0.0,0.0)`、右下は`(1.0,1.0)`、exact centerは`(0.5,0.5)`とする。Named center、qualitative region、exact numeric coordinateは別authorityで、exact coordinateをsilent move / clamp / snapしない。Boundary anchorの妥当性と、shape extentがcanvasからclipする診断は別に扱う。
 
-Direct typed DDLは、JAの`半径N` / `直径N` / `幅N、高さN` / `一辺N`と`画面の横X、縦Yの位置`、数値の範囲・数値の端・数値の角度と薄れ（§18）、対応するENの有限構造、および歳時記のおおきさの有限5段階を受け入れる。小数は元のspellingとsource spanをprovenanceに残し、意味では符号付きbase-10係数とscaleへ正規化する。Lock検証済みの中間フィルタ v5 viewとhostが明示したcanvas / backgroundを入口とし、color省略時だけ対応するresolved palette contextも要求する。対応する単独図形・反復配置・組・Macro Emitは、§18の共通geometry・省略解決・resource-awareなcompact materializationを経てactual `Score`へ届き、数値位置または`place:center`のcount1だけには限定しない。面省略・`none` / `solid`の意味を保ち、現行の`sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint`を既存Rendererの`SurfaceSpec`へ配送する。`wash` / `bleed`は保存済みScoreの旧質感であり、現行DDLのにじみは独立した`ink_spread`へ届く。検証済みの`paper` / `washi` / `ink_wash` / `charcoal_ground` / `canvas` / `drawing_paper` / `mezzotint`はhost解決済みaspectを持つ`Canvas::Spec`の既存`CanvasGroundSpec`へ届く。Surface intensityは線・弧・面の道具別normal／dense／faintへ届く。Pointの明示surface、開いた痕の刷毛目などrecoverableな未対応組合せは、旧Stop / OmitAndContinue入力にかかわらず最小fieldまたは実行単位を診断付きで省略し、残るScoreを返す。開いた痕に許される質感の描画効果は§3.1の境界に従う。Groundだけも描画内容であり、Groundを残す場合も元の省略診断を保つ。整合性不良または全省略はstoppedである。この共有Rust経路を通常Server／Web／Androidが使用する。有限小数にならない測定値の 1/3 は意味と展開値に numerator と denominator の文字列を持ち、展開値の kind は exact_fraction、引数キーは exact_fraction:1:3 とする。
+Direct typed DDLは、JAの`半径N` / `直径N` / `幅N、高さN` / `一辺N`と`画面の横X、縦Yの位置`、数値の範囲・数値の端・数値の角度と薄れ（§18）、および対応するENの有限構造を受け入れる（歳時記 v4 までのおおきさの有限5段階は受け入れない）。小数は元のspellingとsource spanをprovenanceに残し、意味では符号付きbase-10係数とscaleへ正規化する。Lock検証済みの中間フィルタ v5 viewとhostが明示したcanvas / backgroundを入口とし、color省略時だけ対応するresolved palette contextも要求する。対応する単独図形・反復配置・組・Macro Emitは、§18の共通geometry・省略解決・resource-awareなcompact materializationを経てactual `Score`へ届き、数値位置または`place:center`のcount1だけには限定しない。面省略・`none` / `solid`の意味を保ち、現行の`sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint`を既存Rendererの`SurfaceSpec`へ配送する。`wash` / `bleed`は保存済みScoreの旧質感であり、現行DDLのにじみは独立した`ink_spread`へ届く。検証済みの`paper` / `washi` / `ink_wash` / `charcoal_ground` / `canvas` / `drawing_paper` / `mezzotint`はhost解決済みaspectを持つ`Canvas::Spec`の既存`CanvasGroundSpec`へ届く。Surface intensityは線・弧・面の道具別normal／dense／faintへ届く。Pointの明示surface、開いた痕の刷毛目などrecoverableな未対応組合せは、旧Stop / OmitAndContinue入力にかかわらず最小fieldまたは実行単位を診断付きで省略し、残るScoreを返す。開いた痕に許される質感の描画効果は§3.1の境界に従う。Groundだけも描画内容であり、Groundを残す場合も元の省略診断を保つ。整合性不良または全省略はstoppedである。この共有Rust経路を通常Server／Web／Androidが使用する。有限小数にならない測定値の 1/3 は意味と展開値に numerator と denominator の文字列を持ち、展開値の kind は exact_fraction、引数キーは exact_fraction:1:3 とする。
 
 痕のisotropic size、円・弧の半径、`radial`の環、`at.region`の広がり、clusterの帯、pathの交差軸のずれは、そのallocationまたはcanvas短辺を基準に画素へ直す。Circleをaspect-correctに保ち、ellipseは記述したaspectを保つ。置き場所・region中心・cluster中心は幅と高さに比例し、pathの進行量（`margin` / `span`）と`arrangement.margin`は各軸の割合を保つ。この決定は§18の単一`inku.geometry-resolution-policy.v1` ownerに従う。
 

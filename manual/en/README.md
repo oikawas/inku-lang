@@ -1,6 +1,6 @@
 # inku User and Operations Manual
 
-This manual explains how to use and operate inku. It is intended for first-time creators and system administrators who deploy and maintain the application. Web UI instructions use v2.15.410 (Web Build 1486) as their baseline. The canonical product specification is `SPEC.ja.md` at the repository root.
+This manual explains how to use and operate inku. It is intended for first-time creators and system administrators who deploy and maintain the application. Web UI instructions use v2.15.628 (Web Build 1720) as their baseline. A baseline is the version against which a page's operating instructions were last checked, and it can differ from page to page. The canonical product specification is `SPEC.ja.md` at the repository root.
 
 ## Audience
 

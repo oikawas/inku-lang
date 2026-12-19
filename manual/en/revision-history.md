@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-19 — Following Saijiki v5
+
+The word tables and grammar of the [DDL reference](ddl-reference.md) now follow Saijiki v5 (81 words in 13 categories). The angle, place, proportion and size words and the relation words other than mirrored are gathered in a short section on the words of v4 and earlier, with the diagnostic (`unresolved_clause`) a direct input receives. Positions are written as quoted position phrases, and sizes and directions as numbers and two points; paths of three or more points, the width of a crescent and the range of a group were added. The 50 examples in chapter 5 were rebuilt in the v5 grammar and every one was compiled and passed. [Creating Images](image-creation.md) fixes the joint phrases, the word table, the direction of a free line, the position gaps of completion and the rounding of the rotation handle. The baseline of each page is now v2.15.628.
+
 ## 2026-12-16 — Editing range words
 
 [Creating Images](image-creation.md) explains placement for unquoted ranges and the order of calls when completion is also needed.

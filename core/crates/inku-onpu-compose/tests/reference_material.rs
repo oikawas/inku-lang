@@ -12,7 +12,7 @@ const EXPECTED: &str = include_str!("fixtures/reference/expected.json");
 fn the_composer_makes_the_frozen_reference_material() {
     let input = read_input(WORK).unwrap();
     let material = onpu_material_from_work(&input).unwrap();
-    assert_eq!(material.render_engine_version, "110");
+    assert_eq!(material.render_engine_version, "111");
     let bytes = canonical_json_bytes(&material).unwrap();
     assert_eq!(
         String::from_utf8(bytes).unwrap(),

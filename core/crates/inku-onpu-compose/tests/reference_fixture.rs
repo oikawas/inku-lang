@@ -88,5 +88,5 @@ fn reference_material_is_canonical_and_matches_its_digest_score_and_seed() {
     // The drawing engine the marks were taken from. A later engine may move
     // the marks; S2a then reports which side differs and does not re-freeze
     // these files (PLAN §10.4, layer A).
-    assert_eq!(material["render_engine_version"], "110");
+    assert_eq!(material["render_engine_version"], "111");
 }

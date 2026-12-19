@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On the Web canvas, the placement toggle is now an icon button at the bottom left, highlighted while placements are visible.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

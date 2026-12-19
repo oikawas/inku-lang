@@ -10,6 +10,18 @@ const read = (path: string): string => {
 	catch { return ''; }
 };
 
+test('placement toggle is conditional, labelled by state, and outside zoom controls', () => {
+	const artwork = read('./CanvasArtworkWorkspace.svelte');
+	const left = artwork.slice(artwork.indexOf('class="canvas-corner-controls canvas-corner-left"'), artwork.indexOf('class="canvas-corner-controls canvas-corner-right"'));
+	assert.match(left, /placements && placements\.rows\.some\(p => placementWord\(p\) \|\| p\.overlay\?\.shape === 'turn'\)/);
+	assert.match(left, /class:active=\{placements\.show\}/);
+	assert.match(left, /aria-pressed=\{placements\.show\}/);
+	assert.match(left, /aria-label=\{placements\.show \? t\(\)\.placementHide : t\(\)\.placementShow\}/);
+	assert.match(left, /text=\{placements\.show \? t\(\)\.placementHide : t\(\)\.placementShow\}/);
+	assert.match(left, /placements\.show = !placements\.show/);
+	assert.doesNotMatch(artwork.slice(artwork.indexOf('<div class="zoom-controls">'), artwork.indexOf('<style>')), /placement-toggle|canvas-placement-btn/);
+});
+
 test('T-1001/T-1002: CanvasPanel delegates the current-artwork workspace once', () => {
 	const panel = read('../../components/CanvasPanel.svelte');
 	const artwork = read('./CanvasArtworkWorkspace.svelte');

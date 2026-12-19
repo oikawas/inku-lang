@@ -143,6 +143,7 @@ export interface LangPack {
 	placementOff: string;
 	placementReference: string;
 	placementShow: string;
+	placementHide: string;
 	placementBind: string;
 	placementAgain: string;
 	placementFit: string;

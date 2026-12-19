@@ -179,6 +179,7 @@ export const en: LangPack = {
 	placementOff: 'off the law',
 	placementReference: 'reference moved',
 	placementShow: 'Show placements',
+	placementHide: 'Hide placements',
 	placementBind: 'Bind again',
 	placementAgain: 'Reposition',
 	placementFit: 'Refit to the law',

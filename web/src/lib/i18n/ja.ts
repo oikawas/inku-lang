@@ -179,6 +179,7 @@ export const ja: LangPack = {
 	placementOff: '法則から外れた',
 	placementReference: '参照先が動いた',
 	placementShow: '置きを見せる',
+	placementHide: '置きを隠す',
 	placementBind: '結び直す',
 	placementAgain: '置き直す',
 	placementFit: '法則に合わせ直す',

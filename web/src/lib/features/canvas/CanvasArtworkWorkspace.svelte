@@ -352,6 +352,15 @@
 							</button>
 						</Tooltip>
 					{/if}
+					{#if placements && placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')}
+						<Tooltip placement="top-right" text={placements.show ? t().placementHide : t().placementShow}>
+							<button type="button" class="canvas-icon-btn canvas-placement-btn" class:active={placements.show}
+								aria-pressed={placements.show} aria-label={placements.show ? t().placementHide : t().placementShow}
+								onclick={(event) => { event.stopPropagation(); if (placements) placements.show = !placements.show; }}>
+								<InkuIcon name="btn-placement" />
+							</button>
+						</Tooltip>
+					{/if}
 				</div>
 				<!-- What the bar under the canvas used to hold. It is here rather
 				     than below the picture because every one of these acts on the
@@ -490,9 +499,6 @@
 				{/if}
 </div>
 			<div class="zoom-controls">
-				{#if placements && placements.rows.some(p => placementWord(p) || p.overlay?.shape === 'turn')}
-					<button class="placement-toggle" style="width:auto;padding:0 6px" aria-pressed={placements.show} onclick={()=>{if(placements) placements.show=!placements.show;}}>{t().placementShow}</button>
-				{/if}
 				<Tooltip text={t().tooltipCanvasZoomOut}>
 					<button onclick={() => activeZoom.setZoom(activeZoom.zoom - 0.25)}>−</button>
 				</Tooltip>
@@ -579,6 +585,7 @@
 		gap: 6px;
 	}
 	.canvas-corner-left { left: 18px; }
+	.canvas-placement-btn :global(.inku-icon) { width: 18px; height: 18px; }
 	.canvas-corner-right { right: 18px; justify-content: flex-end; }
 	.canvas-icon-btn {
 		width: 34px;

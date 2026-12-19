@@ -10,6 +10,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkPackTest {
+    @Test fun importRejectsMissingAndUnknownCanvasBeforePlanning() {
+        app.inku.mobile.data.model.installCanvasRegistryForJvmTest()
+        val fixture = File(requireNotNull(System.getProperty("inku.workPackFixtures")), "workpack-minimal.inkupack")
+        val cache = java.nio.file.Files.createTempDirectory("inku-workpack-canvas").toFile()
+        try {
+            fun packWith(canvas: Any?): WorkPack {
+                val input = fixture.readLines().joinToString("\n") { line ->
+                    val json = JSONObject(line)
+                    if (json.optString("kind") == "history") {
+                        if (canvas == null) json.remove("render_canvas_aspect")
+                        else json.put("render_canvas_aspect", canvas)
+                    }
+                    json.toString()
+                }
+                return WorkPackReader.read(input.byteInputStream(), cache)
+            }
+            try {
+                packWith(null).close()
+                fail("a record missing the required field must be rejected")
+            } catch (error: IllegalArgumentException) {
+                assertTrue(error.message.orEmpty().startsWith("Invalid work pack line"))
+            }
+            for (invalid in listOf(JSONObject.NULL, "", "unknown-format")) {
+                packWith(invalid).use { pack ->
+                    val error = try { validateWorkPackCanvases(pack); null } catch (e: app.inku.mobile.ui.i18n.InkuFailure) { e }
+                    assertEquals("unknown_canvas_format", error?.detail)
+                    assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.historyWorkPackInvalidCanvas, error?.text?.invoke(app.inku.mobile.ui.i18n.InkuStringsJa))
+                    assertEquals(app.inku.mobile.ui.i18n.InkuStringsEn.historyWorkPackInvalidCanvas, error?.text?.invoke(app.inku.mobile.ui.i18n.InkuStringsEn))
+                }
+            }
+            for (valid in listOf("square", "pixel9_landscape_safe")) {
+                packWith(valid).use(::validateWorkPackCanvases)
+            }
+        } finally { cache.deleteRecursively() }
+    }
+
     @Test fun bothFixturesAreValidatedAndPlanned() {
         val directory = File(requireNotNull(System.getProperty("inku.workPackFixtures")))
         for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack")) {

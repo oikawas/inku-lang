@@ -142,6 +142,22 @@ private const val QUICK_SHARE_HEIGHT_PX = 2160
 private val S: InkuStrings
     @Composable @ReadOnlyComposable get() = LocalStrings.current
 
+internal fun workViewerCanvasRatio(aspect: String?): Float? = try {
+    CanvasAspects.ratioFor(aspect).toFloat()
+} catch (error: IllegalArgumentException) {
+    if (error.message != "unknown_canvas_format") throw error
+    null
+}
+
+@Composable
+internal fun InvalidWorkCanvasMessage(modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
+    Column(modifier.fillMaxWidth().padding(Dimens.spaceL), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(S.workInvalidCanvas, style = MaterialTheme.typography.bodyMedium,
+            color = if (onClose != null) PresentationCaptionInk else MaterialTheme.colorScheme.onSurface)
+        if (onClose != null) TextButton(onClick = onClose) { Text(S.close) }
+    }
+}
+
 internal fun formatVerticalCaption(text: String): String {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return ""
@@ -177,6 +193,13 @@ internal fun WorkViewerScreen(
     modifier: Modifier = Modifier,
 ) {
     val item = state.presentationHistory ?: state.selectedHistory
+    val ratio = workViewerCanvasRatio(item?.canvasAspect)
+    if (ratio == null) {
+        Box(modifier.fillMaxSize().background(PresentationDarkBackground), contentAlignment = Alignment.Center) {
+            InvalidWorkCanvasMessage(onClose = viewModel::exitCanvasPresentationMode)
+        }
+        return
+    }
     val historyItems by viewModel.historyItems.collectAsState()
     val exportTemplates = state.exportTemplates
     val context = LocalContext.current
@@ -427,7 +450,6 @@ internal fun WorkViewerScreen(
     ) {
         val screenWidth = maxWidth
         val screenHeight = maxHeight
-        val ratio = CanvasAspects.ratioFor(item?.canvasAspect).toFloat()
         val artworkRotation = presentationArtworkRotationDegrees(ratio, deviceRotation, presentation = true)
         val displayRatio = if (artworkRotation == 90 || artworkRotation == 270) 1f / ratio else ratio
         val captionShown = !show3d && state.captionVisible && hasCaption

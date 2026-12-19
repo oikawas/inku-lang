@@ -3052,6 +3052,10 @@ private fun CanvasHeroCard(
     deviceRotation: DeviceRotation = DeviceRotation.Portrait,
 ) {
     val item = if (state.canvasPresentationMode) state.presentationHistory ?: state.selectedHistory else state.selectedHistory
+    if (item != null && app.inku.mobile.ui.viewer.workViewerCanvasRatio(item.canvasAspect) == null) {
+        app.inku.mobile.ui.viewer.InvalidWorkCanvasMessage(modifier)
+        return
+    }
     val canvasAspectId = canvasAspectOverride
         ?: item?.renderingCanvasAspect ?: state.selectedCanvasAspect
     val context = LocalContext.current

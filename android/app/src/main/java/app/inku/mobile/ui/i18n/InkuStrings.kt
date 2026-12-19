@@ -241,6 +241,8 @@ interface InkuStrings {
     val studioTitle: String
     val worksTitle: String
     val historyWorkPackImport: String
+    val historyWorkPackInvalidCanvas: String
+    val workInvalidCanvas: String
     val historyWorkPackPreview: String
     val historyWorkPackAccept: String
     val savedWorkExportWorkPack: String

@@ -26,7 +26,7 @@ pub use canvas_format::{
 pub use compatibility::{
     OmittedInstruction, SavedScoreRead, read_saved_score_json, read_saved_score_value,
 };
-pub use error_policy::{ScoreErrorPolicy, is_stop};
+pub use error_policy::ScoreErrorPolicy;
 pub use execution_diagnostics::{
     ScoreExecutionDiagnostic, ScoreExecutionDisposition, ScoreExecutionReason,
     ScoreExecutionSummary,
@@ -38,11 +38,11 @@ pub use resource::{
 };
 pub use schema::{SCORE_SCHEMA_DIGEST_DOMAIN, score_schema_bytes, score_schema_digest};
 pub use score_resources::{
-    AdditionalResourceLimits, FinalizedScore, LegacyFourResourceLimits, SavedScoreIndexMaps,
-    SavedScoreRelationDiagnostic, SavedScoreRelationDisposition, SavedScoreResourceDiagnostic,
-    SavedScoreResourceDisposition, SavedScoreResourceError, SavedScoreResourceFailure,
-    SavedScoreResourceOwner, check_legacy_resource_demand, finalize_saved_score,
+    FinalizedScore, SavedScoreIndexMaps, SavedScoreRelationDiagnostic,
+    SavedScoreRelationDisposition, SavedScoreResourceDiagnostic, SavedScoreResourceDisposition,
+    SavedScoreResourceError, SavedScoreResourceFailure, SavedScoreResourceOwner,
+    check_legacy_resource_demand, finalize_saved_score,
     finalize_saved_score_with_omitted_instructions, legacy_resource_demand,
-    object_body_resource_demand, resource_budget_from_legacy_four_limits,
+    object_body_resource_demand,
 };
 pub use types::*;

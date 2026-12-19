@@ -5,9 +5,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::{
     FillGroupOwner, HardResourcePolicy, OperationalResourceBudget, PlacementGroupOwner,
-    PlacementMember, RESOURCE_ACCOUNTING_ID, ResourceAuthority, ResourceBudget,
-    ResourceBudgetExceeded, ResourceDemand, ResourceDimension, Score, ScoreSourceOwner,
-    SymbolicMemberKind,
+    PlacementMember, RESOURCE_ACCOUNTING_ID, ResourceAuthority, ResourceBudgetExceeded,
+    ResourceDemand, ResourceDimension, Score, ScoreSourceOwner, SymbolicMemberKind,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -118,47 +117,6 @@ pub struct FinalizedScore {
     pub index_maps: SavedScoreIndexMaps,
     pub resource_diagnostics: Vec<SavedScoreResourceDiagnostic>,
     pub relation_diagnostics: Vec<SavedScoreRelationDiagnostic>,
-}
-
-/// The four limits supplied by the renderer before resource accounting v1.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct LegacyFourResourceLimits {
-    pub primitive_marks: u64,
-    pub maximum_per_template_primitive_marks: u64,
-    pub maximum_resolved_count: u64,
-    pub object_templates: u64,
-}
-
-/// The remaining accounting-v1 limits. Callers must choose every value.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct AdditionalResourceLimits {
-    pub logical_objects: u64,
-    pub template_nodes: u64,
-    pub anchor_instances: u64,
-    pub transform_instances: u64,
-    pub placement_instances: u64,
-    pub fill_instances: u64,
-}
-
-#[must_use]
-pub const fn resource_budget_from_legacy_four_limits(
-    legacy: LegacyFourResourceLimits,
-    additional: AdditionalResourceLimits,
-) -> ResourceBudget {
-    ResourceBudget {
-        maximum: ResourceDemand {
-            logical_objects: additional.logical_objects,
-            primitive_marks: legacy.primitive_marks,
-            object_templates: legacy.object_templates,
-            maximum_per_template_primitive_marks: legacy.maximum_per_template_primitive_marks,
-            maximum_resolved_count: legacy.maximum_resolved_count,
-            template_nodes: additional.template_nodes,
-            anchor_instances: additional.anchor_instances,
-            transform_instances: additional.transform_instances,
-            placement_instances: additional.placement_instances,
-            fill_instances: additional.fill_instances,
-        },
-    }
 }
 
 fn error(
@@ -1991,7 +1949,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Color, ScoreResourcePolicy};
+    use crate::{Color, ResourceBudget, ScoreResourcePolicy};
 
     fn budget(maximum: u64) -> ResourceBudget {
         ResourceBudget {
@@ -2513,7 +2471,7 @@ mod tests {
     }
 
     #[test]
-    fn caller_policy_is_authoritative_and_legacy_adapter_needs_all_other_limits() {
+    fn caller_policy_is_authoritative() {
         let saved_policy = hard(100);
         let score = representative_score(saved_policy.clone());
         let mut authorized = saved_policy.clone();
@@ -2524,37 +2482,5 @@ mod tests {
                 .reason,
             SavedScoreResourceFailure::HardPolicyMismatch { .. }
         ));
-
-        assert_eq!(
-            resource_budget_from_legacy_four_limits(
-                LegacyFourResourceLimits {
-                    primitive_marks: 400,
-                    maximum_per_template_primitive_marks: 240,
-                    maximum_resolved_count: 2000,
-                    object_templates: 64,
-                },
-                AdditionalResourceLimits {
-                    logical_objects: 401,
-                    template_nodes: 65,
-                    anchor_instances: 402,
-                    transform_instances: 403,
-                    placement_instances: 404,
-                    fill_instances: 405,
-                },
-            )
-            .maximum,
-            ResourceDemand {
-                logical_objects: 401,
-                primitive_marks: 400,
-                object_templates: 64,
-                maximum_per_template_primitive_marks: 240,
-                maximum_resolved_count: 2000,
-                template_nodes: 65,
-                anchor_instances: 402,
-                transform_instances: 403,
-                placement_instances: 404,
-                fill_instances: 405,
-            }
-        );
     }
 }

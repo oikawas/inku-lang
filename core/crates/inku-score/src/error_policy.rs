@@ -13,8 +13,3 @@ pub enum ScoreErrorPolicy {
     #[default]
     OmitAndContinue,
 }
-
-#[must_use]
-pub const fn is_stop(policy: &ScoreErrorPolicy) -> bool {
-    matches!(policy, ScoreErrorPolicy::Stop)
-}

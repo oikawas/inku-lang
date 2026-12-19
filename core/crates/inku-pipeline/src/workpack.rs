@@ -30,6 +30,11 @@ struct Contract {
 #[derive(Deserialize)]
 struct RecordFields {
     fields: Vec<Field>,
+    /// Fields a pack row may carry that no host maps to a column of its own
+    /// (`pack_optional`): the reader and the writer allow them, and
+    /// `validate_pack_field` checks their content.
+    #[serde(default)]
+    pack_fields: Vec<Field>,
 }
 
 #[derive(Deserialize)]
@@ -56,6 +61,13 @@ fn fields(kind: &str) -> Option<impl Iterator<Item = &'static Field>> {
             "required_common" | "optional_common"
         )
     }))
+}
+
+fn pack_fields(kind: &str) -> &'static [Field] {
+    match kind {
+        "history" => &CONTRACT.records["history"].pack_fields,
+        _ => &[],
+    }
 }
 
 type RawObject<'a> = BTreeMap<String, &'a RawValue>;
@@ -346,19 +358,32 @@ fn validate_refinement(row: &RawObject<'_>, writing: bool) -> Check<()> {
     Ok(())
 }
 
+/// The content check of one pack-only field the contract names.
+fn validate_pack_field(name: &str, row: &RawObject<'_>) -> Check<()> {
+    match name {
+        "migration_placement" => {
+            let m = read::<crate::machine::MigrationPlacement>(row, name)
+                .ok_or_else(|| invalid(name))?;
+            if (m.words.is_empty() && !m.legacy_redraw)
+                || m.words
+                    .iter()
+                    .any(|s| s.is_empty() || s.chars().count() > 200)
+            {
+                return Err(invalid("migration words"));
+            }
+            Ok(())
+        }
+        _ => Err(invalid(format!("unknown pack field {name}"))),
+    }
+}
+
 fn validate_record(kind: &str, row: &RawObject<'_>, writing: bool) -> Check<()> {
     if kind == "refinement" {
         return validate_refinement(row, writing);
     }
-    if kind == "history" && row.contains_key("migration_placement") {
-        let m = read::<crate::machine::MigrationPlacement>(row, "migration_placement")
-            .ok_or_else(|| invalid("migration_placement"))?;
-        if (m.words.is_empty() && !m.legacy_redraw)
-            || m.words
-                .iter()
-                .any(|s| s.is_empty() || s.chars().count() > 200)
-        {
-            return Err(invalid("migration words"));
+    for field in pack_fields(kind) {
+        if row.contains_key(&field.name) {
+            validate_pack_field(&field.name, row)?;
         }
     }
     if let Some(fields) = fields(kind) {
@@ -790,7 +815,7 @@ fn encode_inner(request: &[u8]) -> Check<Option<Vec<u8>>> {
         let allowed = match &common {
             Some(fields) => {
                 fields.iter().any(|field| field.name == *name)
-                    || (kind == "history" && name == "migration_placement")
+                    || pack_fields(&kind).iter().any(|field| field.name == *name)
             }
             None if kind == "annotation" => ANNOTATION_FIELDS.contains(&name.as_str()),
             None if kind == "refinement" => {

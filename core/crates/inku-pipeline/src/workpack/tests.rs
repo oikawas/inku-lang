@@ -505,6 +505,36 @@ fn a_reader_reads_a_history_line_with_a_field_it_does_not_know() {
     );
 }
 
+/// A history row may carry the Saijiki v5 migration marker, which the shared
+/// contract names as a pack-only field (no host column maps it, so it is not
+/// one of the common fields): the reader and the writer take it from the
+/// contract, and check its words.
+#[test]
+fn the_contract_names_the_migration_marker_a_history_row_may_carry() {
+    let contract: Value = serde_json::from_str(CONTRACT_JSON).unwrap();
+    let pack_fields: Vec<&str> = contract["records"]["history"]["pack_fields"]
+        .as_array()
+        .map_or_else(Vec::new, |fields| {
+            fields.iter().filter_map(|f| f["name"].as_str()).collect()
+        });
+    assert_eq!(pack_fields, ["migration_placement"]);
+
+    let mut row = as_json(FIXTURE.lines().nth(1).unwrap().as_bytes());
+    row.as_object_mut().unwrap().remove("kind");
+    row["migration_placement"] = json!({"words":["中心"],"consumed":false});
+    let (line, error) = encode(json!({"kind":"history","record":row.clone()}));
+    assert!(error.is_none(), "{error:?}");
+    let line = as_json(&line.unwrap());
+    assert_eq!(line["migration_placement"], row["migration_placement"]);
+    let read = as_json(&read_line(&serde_json::to_vec(&line).unwrap(), 2));
+    assert_eq!(read["outcome"], "record", "{read}");
+
+    row["migration_placement"] = json!({"words":[""],"consumed":false});
+    let (line, error) = encode(json!({"kind":"history","record":row}));
+    assert!(line.is_none());
+    assert_eq!(as_json(&error.unwrap())["reason"], "migration words");
+}
+
 /// The device and build that drew a work (2026-12-07) are optional history
 /// fields. The four device names are checked only when a pack is written; a
 /// reader takes any string, so a device added later does not make an older

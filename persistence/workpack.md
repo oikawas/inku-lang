@@ -6,7 +6,7 @@ An `.inkupack` file is UTF-8 JSON Lines separated by LF. The first line contains
 
 The Server producer uses host `server` and its `MIGRATION_VERSION` as schema_version.
 
-The history, lineage_node and lineage_edge fields are the logical names classified `required_common` or `optional_common` in the corresponding records in [contract.json](contract.json). Required fields include explicit nulls. Do not carry host_only fields. Preserve stored SVG, JSON strings and hashes unchanged.
+The history, lineage_node and lineage_edge fields are the logical names classified `required_common` or `optional_common` in the corresponding records in [contract.json](contract.json). Required fields include explicit nulls. Do not carry host_only fields. Preserve stored SVG, JSON strings and hashes unchanged. A history row may also carry the fields in the contract's `pack_fields` (`pack_optional`): pack-only fields that no host maps to a column of its own. Today this is only `migration_placement`, the Saijiki v5 migration marker (an object with `words` and `consumed`; each word is non-empty and at most 200 characters; both the reader and the writer check the content). Server and Swift keep it as a migration record, not a work column.
 
 ## Encoding and JSON types
 

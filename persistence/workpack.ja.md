@@ -6,7 +6,7 @@
 
 Server の producer は host が `server`、schema_version は Server の `MIGRATION_VERSION` である。
 
-history、lineage_node、lineage_edge の欄は [contract.json](contract.json) の対応する records の `required_common` と `optional_common` の論理名を使う。required は null も明示し、host_only は運ばない。保存済み SVG、JSON 文字列、ハッシュは書き換えない。
+history、lineage_node、lineage_edge の欄は [contract.json](contract.json) の対応する records の `required_common` と `optional_common` の論理名を使う。required は null も明示し、host_only は運ばない。保存済み SVG、JSON 文字列、ハッシュは書き換えない。history だけは、契約の `pack_fields`（`pack_optional`）の欄も運べる。どの host も専用の列に対応づけない、パックだけの欄で、今は歳時記 v5 への移行の印 `migration_placement`（`words` と `consumed` を持つオブジェクト。`words` の各語は空でなく 200 字以内。読み手も書き手も中身を検査する）だけである。Server と Swift はこの欄を作品の列でなく移行の記録として扱う。
 
 ## encoding と JSON の型
 

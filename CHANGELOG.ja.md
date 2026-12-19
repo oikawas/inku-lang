@@ -13,6 +13,7 @@
 - inku-cli の `--sketch`・`--route`・`--composition` の help に、Server の既定（off・`stages`・off）と Web の新規利用者の既定（on・`read_and_draw`・on）が違うことを書きました。`--catalog-mode random` は推敲向きと書きました。
 - inku-cli は、メタデータだけが要る所で履歴を絵なしで読みます。`analyze --census --history`、`export-card`・`history-export` の hash の照合（`history-export` は選んだ作品だけ絵付きで読み直す）、`refine perform`（100 件の一覧でなく 1 件を id で読む）です。
 - inku-cli は `--save-history` の時だけ `paint`・`batch` に `Idempotency-Key` を付けます（`paint` は uuid、`batch` は `<batch_run_id>-<行>-<composition seed か 0>`。Server の時間切れの最後の再送も同じ鍵）。再送しても同じ記述の作品を二重に保存せず、保存済みの作品が返ります。
+- inku-cli の手引きを今のコマンドに合わせて直しました（コマンドは変わりません）。版の表記を v2.15.628 に（v2.15.410 のままでした）、`rasterize`・`measure-raster` の `--in`・`--out` の記述、`--placement`・`--kotei` の行と `paint --image` が断る旗の一覧への追記、`export-card`・`history png` の `--include-*` と透かしの旗、例のモデルを `chatgpt:gpt-6.2-sol` に、日本語の頁に `analyze --canvas-aspect` を足しました。`cli/README.md` は、実在しない `export-card --layout` を消し、`paint --image` は `--instruction-lang` の言語で DDL を書くこと、九つの制限値のうち通常の pipeline で効くのは四つだけであることを書き直し、help 節を作り直しました。`--kotei` の help に、Web の新規の利用者の既定も off と書きました。SPEC §23 と手引きに、DDL 入力と `refine` の子は variation に結び付かない形で保存すること（意図した形）を書きました。
 - inku-cli の廃止予定です（この版では何も消さず、次の版で消します）。`--sketch-grain`（効きません）、`--stage1-provider`・`models --stage1-provider`・`models --vision-provider`（効きません。providerはモデルの中に `provider:model` で書きます。実行の要約の `stage1_provider` はその参照から切り出して表示します）、`refine generate`（`refine perform` の別名）、`vision-review`・`review evaluate`（NVIDIA NIM を直に叩く命令。`review unread` は残します）。使うと標準エラーに警告が出ますが、そのまま動きます。`--sketch-grain` は旗の表から外れましたが要求の本文には今までどおり入り、どれも書かない `paint` の本文は変わりません。`batch`・`analyze` の要約の `score_repair_part_*` の鍵（`score_repair_part_counts`・`score_repair_part_sample_counts`・`score_repair_part_sample_rates`・`score_repair_part_lines`）も廃止予定です。手元の bench の成果物のどれにも、これらが数える文言は無く、常に空です。読んでいる方は、次の版の前にお知らせください。`color_trace`・`math_balance_markers` は残します。
 
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
@@ -1119,7 +1120,6 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
-- inku-cli の手引きを今のコマンドに合わせて直しました（コマンドは変わりません）。版の表記を v2.15.628 に（v2.15.410 のままでした）、`rasterize`・`measure-raster` の `--in`・`--out` の記述、`--placement`・`--kotei` の行と `paint --image` が断る旗の一覧への追記、`export-card`・`history png` の `--include-*` と透かしの旗、例のモデルを `chatgpt:gpt-6.2-sol` に、日本語の頁に `analyze --canvas-aspect` を足しました。`cli/README.md` は、実在しない `export-card --layout` を消し、`paint --image` は `--instruction-lang` の言語で DDL を書くこと、九つの制限値のうち通常の pipeline で効くのは四つだけであることを書き直し、help 節を作り直しました。`--kotei` の help に、Web の新規の利用者の既定も off と書きました。SPEC §23 と手引きに、DDL 入力と `refine` の子は variation に結び付かない形で保存すること（意図した形）を書きました。
 
 ## v2.15.628 (2026-12-19 / Build 1720)
 

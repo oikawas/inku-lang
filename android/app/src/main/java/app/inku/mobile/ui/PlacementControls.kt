@@ -14,12 +14,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
+import app.inku.mobile.ui.theme.Dimens
+import app.inku.mobile.ui.theme.PlacementMarkSelected
+import app.inku.mobile.ui.theme.PlacementMarkUnselected
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.pipeline.PlacementEditor
 import app.inku.mobile.pipeline.PlacementMark
@@ -63,7 +66,7 @@ internal fun PlacementControls(
     fun word(key: String) = placementText(key, ja)
     PlacementNotice(editor.pending, ja, model)
     if (editor.marks.isEmpty()) return
-    if (menu) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (menu) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.placementChipGap)) {
         editor.marks.filter { it.kind != "angle" }.forEach { phrase ->
             FilterChip(selected == phrase.index, { select(phrase) }, { Text(phrase.label) })
         }
@@ -159,12 +162,12 @@ private fun JSONObject.distance(p: Offset, w: Float, h: Float): Float {
 }
 
 private fun DrawScope.drawMark(mark: JSONObject, color: Color, previous: Boolean = false, shift: Offset = Offset.Zero) {
-    val effect = if (previous) PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 3.dp.toPx())) else null
+    val effect = if (previous) PathEffect.dashPathEffect(floatArrayOf(Dimens.placementDashLength.toPx(), Dimens.placementDashGap.toPx())) else null
     val w = size.width
     val h = size.height
-    fun line(a: Offset, b: Offset) = drawLine(color, a + shift, b + shift, 2.dp.toPx(), pathEffect = effect)
+    fun line(a: Offset, b: Offset) = drawLine(color, a + shift, b + shift, Dimens.rangeFrameStroke.toPx(), pathEffect = effect)
     val path = mark.path(w, h)
-    val radius = 9.dp.toPx()
+    val radius = Dimens.placementCrossRadius.toPx()
     when (mark.getString("shape")) {
         "cross" -> {
             val p = path.first()
@@ -172,8 +175,8 @@ private fun DrawScope.drawMark(mark: JSONObject, color: Color, previous: Boolean
         }
         else -> {
             path.zipWithNext().forEach { (a, b) -> line(a, b) }
-            if (mark.getString("shape") == "line") drawCircle(color, 4.dp.toPx(), path.first() + shift)
-            if (mark.getString("shape") != "frame") drawCircle(color, 4.dp.toPx(), path.last() + shift)
+            if (mark.getString("shape") == "line") drawCircle(color, Dimens.placementEndpointRadius.toPx(), path.first() + shift)
+            if (mark.getString("shape") != "frame") drawCircle(color, Dimens.placementEndpointRadius.toPx(), path.last() + shift)
         }
     }
 }
@@ -185,7 +188,7 @@ private fun PlacementPaper(
     paper: PlacementPaperState,
 ) {
     val pan by paper.pan
-    Box(Modifier.fillMaxWidth().height(176.dp).clipToBounds(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(Dimens.placementPaperHeight).clipToBounds(), contentAlignment = androidx.compose.ui.Alignment.Center) {
         Box(Modifier.aspectRatio(ratio).graphicsLayer {
             scaleX = zoom
             scaleY = zoom
@@ -215,7 +218,7 @@ internal fun PlacementOverlay(
             val w = size.width.toFloat()
             val h = size.height.toFloat()
             val hit = marks.map { (m, shape) -> m to shape.distance(down.position, w, h) }
-                .minByOrNull { it.second }?.takeIf { it.second * zoom <= 15.dp.toPx() }?.first
+                .minByOrNull { it.second }?.takeIf { it.second * zoom <= Dimens.placementHitRadius.toPx() }?.first
             if (hit == null && zoom == 1f) return@awaitEachGesture
             if (hit != null) down.consume()
             moving = hit?.index
@@ -253,19 +256,19 @@ internal fun PlacementOverlay(
             }
         }
     }) {
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 12.dp.toPx() }
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = Dimens.placementLabelSize.toPx() }
         marks.forEach { (mark, shape) ->
-            val color = if (mark.index == selected) Color(0xFFCE3C00) else Color(0xFF00669B)
+            val color = if (mark.index == selected) PlacementMarkSelected else PlacementMarkUnselected
             val pos = if (moving == mark.index && mark.kind != "angle") shift else Offset.Zero
             val current = if (moving == mark.index) turn ?: shape else shape
             val center = current.point(size.width, size.height) + pos
             mark.row.optJSONObject("previous")?.let { old ->
                 drawMark(old, color, true)
-                drawLine(color, old.point(size.width, size.height), center, 1.dp.toPx())
+                drawLine(color, old.point(size.width, size.height), center, Dimens.hairline.toPx())
             }
             drawMark(current, color, shift = pos)
-            paint.color = if (mark.index == selected) 0xFFCE3C00.toInt() else 0xFF00669B.toInt()
-            drawContext.canvas.nativeCanvas.drawText(mark.label, center.x + 3.dp.toPx(), center.y - 5.dp.toPx(), paint)
+            paint.color = color.toArgb()
+            drawContext.canvas.nativeCanvas.drawText(mark.label, center.x + Dimens.placementLabelOffsetX.toPx(), center.y - Dimens.placementLabelOffsetY.toPx(), paint)
         }
     }
 }

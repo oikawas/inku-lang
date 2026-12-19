@@ -1378,6 +1378,9 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
         Some("options_of_work") => {
             json!({"options":crate::draw_options::options_of_work(&request["record"])})
         }
+        Some("placement_of_context") => {
+            json!({"placement":crate::draw_options::placement_of_context(&request["context"])})
+        }
         Some("options_for_tab") => match crate::draw_options::options_for_tab(
             &request["record"],
             request["tab"].as_str().unwrap_or(""),

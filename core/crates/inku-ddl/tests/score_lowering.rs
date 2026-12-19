@@ -1,3 +1,5 @@
+mod common;
+
 use inku_ddl::{
     CompositionPlanOutcome, EXPLICIT_SCORE_LOWERING_SCHEMA_ID, ExactCountFieldCandidate,
     GEOMETRY_RESOLUTION_POLICY_ID, MacroDefinition, MacroExpansionLimits, MacroLock,
@@ -470,7 +472,7 @@ fn shared_shape_macro_parameters_and_locals_use_the_same_consumer() {
                 } else {
                     format!("｛Mark｝ {caller}")
                 };
-                let execution = inku_ddl::compile_ddl_to_score(
+                let execution = common::compile_ddl_to_score(
                     NormalizedDdlDocument::new(
                         &invalid_source,
                         ResolvedInstructionLanguage::En,
@@ -552,7 +554,7 @@ fn shared_shape_numeric_anchors_and_conflicts_are_never_repaired() {
     ] {
         let source = format!("place one red {body}.");
         for policy in [ScoreErrorPolicy::Stop, ScoreErrorPolicy::OmitAndContinue] {
-            let result = inku_ddl::compile_ddl_to_score(
+            let result = common::compile_ddl_to_score(
                 NormalizedDdlDocument::new(&source, ResolvedInstructionLanguage::En, vec![])
                     .unwrap(),
                 &[],

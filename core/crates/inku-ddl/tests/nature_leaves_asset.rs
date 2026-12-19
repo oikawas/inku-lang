@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use inku_ddl::{
     MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument,
     ResolvedInstructionLanguage, ScoreErrorPolicy, ScoreLoweringContext, ScoreLoweringOutcome,
-    compile_ddl_to_score, migrate_macro_definition_from_saijiki_v1,
+    migrate_macro_definition_from_saijiki_v1,
 };
 use inku_score::{Color, Frequency, InkSpread, Primitive, Quality, RelationType};
 use serde::Deserialize;
@@ -85,7 +85,7 @@ fn bracketed_young_leaves_bind_the_same_locked_definition() {
         max_total_nodes: 128,
     };
     for source in ["｛若葉｝。", "{young leaves}。", "下に｛若葉｝を置く。"] {
-        let result = compile_ddl_to_score(
+        let result = common::compile_ddl_to_score(
             NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, locks.clone())
                 .unwrap(),
             &definitions,
@@ -139,7 +139,7 @@ fn v2_scene_keeps_v1_body_and_empty_object_keeps_its_box() {
         max_nodes_per_invocation: 128,
         max_total_nodes: 128,
     };
-    let scene = compile_ddl_to_score(
+    let scene = common::compile_ddl_to_score(
         NormalizedDdlDocument::new("｛若葉｝。", ResolvedInstructionLanguage::Ja, vec![lock])
             .unwrap(),
         &[definition],
@@ -165,7 +165,7 @@ fn v2_scene_keeps_v1_body_and_empty_object_keeps_its_box() {
         format!("sha256:{}", id.full_digest_hex()),
     )
     .unwrap();
-    let result = compile_ddl_to_score(
+    let result = common::compile_ddl_to_score(
         NormalizedDdlDocument::new(
             "｛若葉｝を置く。",
             ResolvedInstructionLanguage::Ja,
@@ -274,7 +274,7 @@ fn bundled_nature_leaves_are_valid_bounded_definitions_that_reach_normal_score_l
         } else {
             (japanese_source.as_str(), ResolvedInstructionLanguage::Ja)
         };
-        let execution = compile_ddl_to_score(
+        let execution = common::compile_ddl_to_score(
             NormalizedDdlDocument::new(source, language, vec![lock]).unwrap(),
             &definitions,
             Some(37),
@@ -423,7 +423,7 @@ fn migrate_and_compile(
     value: &Value,
     source: &str,
     language: ResolvedInstructionLanguage,
-) -> (MacroDefinition, inku_ddl::CompilerExecutionResult) {
+) -> (MacroDefinition, inku_ddl::CompilerResourceExecutionResult) {
     let migrated = migrate_macro_definition_from_saijiki_v1(value)
         .unwrap_or_else(|error| panic!("{source}: {error:?}"));
     assert_eq!(migrated.changed, migrated.definition != *value, "{source}");
@@ -442,7 +442,7 @@ fn migrate_and_compile(
         ResolvedInstructionLanguage::Ja => format!("｛{}｝", ja[0]),
         ResolvedInstructionLanguage::En => format!("{{{}}}.", en[0]),
     };
-    let execution = compile_ddl_to_score(
+    let execution = common::compile_ddl_to_score(
         NormalizedDdlDocument::new(written, language, vec![lock]).unwrap(),
         std::slice::from_ref(&definition),
         Some(37),
@@ -690,7 +690,7 @@ fn a_bundled_word_draws_the_same_score_by_its_canonical_name_or_its_alias() {
         max_total_nodes: 128,
     };
     let score = |source: &str, language| {
-        let execution = compile_ddl_to_score(
+        let execution = common::compile_ddl_to_score(
             NormalizedDdlDocument::new(source, language, locks.clone()).unwrap(),
             &definitions,
             Some(37),
@@ -779,7 +779,7 @@ fn every_bundled_word_expands_without_omission_at_many_placement_seeds() {
             format!("sha256:{}", identity.full_digest_hex()),
         )
         .unwrap();
-        let execution = compile_ddl_to_score(
+        let execution = common::compile_ddl_to_score(
             NormalizedDdlDocument::new(
                 format!(
                     "｛{}｝",
@@ -832,7 +832,7 @@ fn counted_words_take_the_written_count_inside_the_word() {
         })
         .collect::<Vec<_>>();
     let compile = |source: &str, language| {
-        compile_ddl_to_score(
+        common::compile_ddl_to_score(
             NormalizedDdlDocument::new(source, language, locks.clone()).unwrap(),
             &definitions,
             Some(37),
@@ -949,7 +949,7 @@ fn every_counted_word_expands_without_omission_at_its_maximum_count() {
         .flat_map(|source| (0..32).map(move |seed| (source, seed)))
         .collect();
     common::par_map(&runs, |&(source, seed)| {
-        let execution = compile_ddl_to_score(
+        let execution = common::compile_ddl_to_score(
             NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::Ja, locks.clone())
                 .unwrap(),
             &definitions,

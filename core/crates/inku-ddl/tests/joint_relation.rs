@@ -1,8 +1,10 @@
 //! The overlapping group layout remains available after joint words retire.
 
+mod common;
+
 use inku_ddl::{
     MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreErrorPolicy,
-    ScoreLoweringContext, ScoreLoweringOutcome, compile_ddl_to_score,
+    ScoreLoweringContext, ScoreLoweringOutcome,
 };
 use inku_render::types::Color;
 use inku_score::Score;
@@ -19,7 +21,7 @@ fn compile(
     source: &str,
     language: ResolvedInstructionLanguage,
 ) -> (ScoreLoweringOutcome, Option<Score>) {
-    let execution = compile_ddl_to_score(
+    let execution = common::compile_ddl_to_score(
         NormalizedDdlDocument::new(source.to_owned(), language, Vec::new()).unwrap(),
         &[],
         Some(23),

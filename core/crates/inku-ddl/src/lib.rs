@@ -110,9 +110,8 @@ pub use clause::{
 };
 
 pub use compiler_execution::{
-    COMPILER_EXECUTION_SCHEMA_ID, CompilerExecutionResult, CompilerResourceExecutionFailure,
-    CompilerResourceExecutionResult, RESOURCE_COMPILER_EXECUTION_SCHEMA_ID, compile_ddl_to_score,
-    compile_ddl_to_score_with_resources,
+    CompilerResourceExecutionFailure, CompilerResourceExecutionResult,
+    RESOURCE_COMPILER_EXECUTION_SCHEMA_ID, compile_ddl_to_score_with_resources,
 };
 pub use compiler_lock::{
     CANONICAL_SEMANTIC_DDL_SCHEMA_ID, COMPILER_LOCK_DIGEST_DOMAIN, CompilerBlockingDiagnostic,

@@ -1,6 +1,8 @@
 //! Prenominal modifiers may stand before a Japanese numeric size, as in
 //! `赤い太筆の長さ0.6の線` and `赤い半径0.1の円`. They reach the same head, with
 //! the same Score, as when they follow the size.
+
+mod common;
 use inku_ddl::*;
 use inku_score::Color;
 
@@ -25,8 +27,8 @@ fn document(source: &str) -> NormalizedDdlDocument {
     .unwrap()
 }
 
-fn execute(source: &str) -> CompilerExecutionResult {
-    compile_ddl_to_score(
+fn execute(source: &str) -> CompilerResourceExecutionResult {
+    common::compile_ddl_to_score(
         document(source),
         &[],
         Some(19),

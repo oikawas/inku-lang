@@ -1,10 +1,12 @@
 //! Saijiki v3 → v4 document migration (2026-11-17, V1d): each word is rewritten by its
 //! meaning at its own position, and a word v4 moves to a near word is reported.
 
+mod common;
+
 use inku_ddl::{
     MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage,
     SaijikiMigrationError, ScoreErrorPolicy, ScoreLoweringContext, ScoreLoweringOutcome,
-    compile_ddl_to_score, migrate_document_from_saijiki_v3,
+    migrate_document_from_saijiki_v3,
 };
 use inku_score::Color;
 
@@ -28,7 +30,7 @@ fn migrate(
 }
 
 fn compiles_completely(source: &str, language: ResolvedInstructionLanguage) -> bool {
-    let result = compile_ddl_to_score(
+    let result = common::compile_ddl_to_score(
         NormalizedDdlDocument::new(
             inku_ddl::migrate_document_from_saijiki_v4(
                 &NormalizedDdlDocument::new(source, language, Vec::new()).unwrap(),

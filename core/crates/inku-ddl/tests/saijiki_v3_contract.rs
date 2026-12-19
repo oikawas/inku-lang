@@ -1,9 +1,11 @@
 //! Saijiki v3 migration and compiler contracts, independent of rendering style.
+
+mod common;
 use inku_ddl::{
     MacroDefinition, MacroExpansionLimits, NormalizedDdlDocument,
     ResolvedInstructionLanguage as Lang, SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID,
     SAIJIKI_V2_ASSET_ID, ScoreErrorPolicy, ScoreLoweringContext, ScoreLoweringOutcome,
-    compile_ddl_to_score, migrate_document_from_saijiki_v1, migrate_document_from_saijiki_v2,
+    migrate_document_from_saijiki_v1, migrate_document_from_saijiki_v2,
     migrate_macro_definition_from_saijiki_v2,
 };
 use inku_score::{Color, Weight};
@@ -160,8 +162,8 @@ fn a_definition_tool_sequence_keeps_width_unspecified_and_reports_the_emit() {
     assert_eq!(migrated.unadjusted_thinness, ["$.body[0].fields"]);
 }
 
-fn compile(source: &str) -> inku_ddl::CompilerExecutionResult {
-    compile_ddl_to_score(
+fn compile(source: &str) -> inku_ddl::CompilerResourceExecutionResult {
+    common::compile_ddl_to_score(
         doc(source, Lang::En),
         &[],
         Some(37),

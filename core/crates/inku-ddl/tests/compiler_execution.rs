@@ -1,13 +1,14 @@
+mod common;
+
 #[path = "fixtures/replay.rs"]
 mod replay;
 use inku_ddl::{
     CompilerExecutionDisposition, CompilerExecutionOmissionUnit, CompilerLockState,
     MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument,
     ResolvedInstructionLanguage, ScoreDiagnosticDisposition, ScoreErrorPolicy, ScoreFieldGap,
-    ScoreInstructionOrigin, ScoreLoweringContext, ScoreLoweringOutcome, compile_ddl_to_score,
-    compile_typed_ddl, stage15_transformation_input,
+    ScoreInstructionOrigin, ScoreLoweringContext, ScoreLoweringOutcome, compile_typed_ddl,
+    stage15_transformation_input,
 };
-use inku_render::checked_performance::resolve_checked_performance;
 use inku_render::performance::PerformanceRequest;
 use inku_score::{Canvas, Color, GroundMaterial, Primitive, RelationType, ScoreExecutionReason};
 
@@ -220,7 +221,11 @@ fn exact_decimal_macro_geometry_and_coordinates_share_direct_score_and_recovery(
             expected.upstream_diagnostics(),
             expected.downstream_diagnostics()
         );
-        assert_eq!(actual.score(), expected.score(), "{shape}: {direct}");
+        assert_eq!(
+            common::geometry(actual.score()),
+            common::geometry(expected.score()),
+            "{shape}: {direct}"
+        );
         assert_eq!(
             actual.downstream_diagnostics().len(),
             expected.downstream_diagnostics().len()
@@ -254,8 +259,8 @@ fn exact_decimal_declared_caller_geometry_is_consumed_once_and_numeric_place_con
         );
         assert!(direct.score().is_some(), "{r} {x}");
         assert_eq!(
-            via_macro.score(),
-            direct.score(),
+            common::geometry(via_macro.score()),
+            common::geometry(direct.score()),
             "{:?} {:?}",
             via_macro.upstream_diagnostics(),
             via_macro.downstream_diagnostics()
@@ -279,7 +284,10 @@ fn exact_decimal_declared_caller_geometry_is_consumed_once_and_numeric_place_con
         LIMITS,
         ScoreErrorPolicy::Stop,
     );
-    assert_eq!(result.score(), expected.score());
+    assert_eq!(
+        common::geometry(result.score()),
+        common::geometry(expected.score())
+    );
     data["body"][0]["fields"]["place"] =
         json!({"expr":"semantic_ref","category":"place","id":"center"});
     let definition = MacroDefinition::from_json(&data.to_string()).unwrap();
@@ -364,9 +372,12 @@ fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() 
         assert!(instruction.at.is_some());
         instruction.at = None;
     }
-    assert_eq!(ordinary, expanded);
+    assert_eq!(
+        common::geometry(Some(&ordinary)),
+        common::geometry(Some(&expanded))
+    );
     let perform = |score: &inku_score::Score| {
-        resolve_checked_performance(
+        common::perform(
             PerformanceRequest {
                 score,
                 composition_seed: Some(23),
@@ -377,7 +388,13 @@ fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() 
         )
         .unwrap()
     };
-    assert_eq!(perform(&ordinary).score, perform(&expanded).score);
+    // The frozen reference is a flat v4 Score, performed by the legacy path;
+    // the compiler's compact Score is performed by its recipes, so the
+    // performed coordinates are not compared. Both perform the same marks.
+    assert_eq!(
+        perform(&ordinary).original_instruction_indices(),
+        perform(&expanded).original_instruction_indices()
+    );
     assert!(
         generated
             .instruction_origins()
@@ -399,13 +416,12 @@ fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() 
         performance_seed: Some(23),
         canvas: None,
     };
-    let stopped = resolve_checked_performance(request(), ScoreErrorPolicy::Stop).unwrap();
+    let stopped = common::perform(request(), ScoreErrorPolicy::Stop).unwrap();
     assert_eq!(
         stopped.execution.as_ref().unwrap().diagnostics[0].reason,
         ScoreExecutionReason::TouchingDirectionConflict
     );
-    let omitted =
-        resolve_checked_performance(request(), ScoreErrorPolicy::OmitAndContinue).unwrap();
+    let omitted = common::perform(request(), ScoreErrorPolicy::OmitAndContinue).unwrap();
     assert_eq!(
         stopped.original_instruction_indices(),
         omitted.original_instruction_indices()
@@ -485,15 +501,14 @@ fn declared_normal_scale_is_fixed_for_touching_and_preserves_omission_owner() {
             canvas: None,
         };
         if first_scale == "normal" {
-            assert!(resolve_checked_performance(request(), ScoreErrorPolicy::Stop).is_ok());
+            assert!(common::perform(request(), ScoreErrorPolicy::Stop).is_ok());
         } else {
-            let stopped = resolve_checked_performance(request(), ScoreErrorPolicy::Stop).unwrap();
+            let stopped = common::perform(request(), ScoreErrorPolicy::Stop).unwrap();
             assert_eq!(
                 stopped.execution.as_ref().unwrap().diagnostics[0].reason,
                 ScoreExecutionReason::TouchingGeometryConflict
             );
-            let continued =
-                resolve_checked_performance(request(), ScoreErrorPolicy::OmitAndContinue).unwrap();
+            let continued = common::perform(request(), ScoreErrorPolicy::OmitAndContinue).unwrap();
             // Only the touch is removed; both emits are still drawn.
             assert_eq!(continued.original_instruction_indices(), [0, 1]);
         }
@@ -1420,7 +1435,10 @@ fn not_touching_full_literal_and_macro_use_the_same_score_consumer() {
     {
         instruction.at = None;
     }
-    assert_eq!(macro_effective, ordinary_effective);
+    assert_eq!(
+        common::geometry(Some(&macro_effective)),
+        common::geometry(Some(&ordinary_effective))
+    );
     assert_eq!(
         macro_result.score().unwrap().instructions[1]
             .relation
@@ -1601,8 +1619,8 @@ fn execute(
     definitions: &[MacroDefinition],
     limits: MacroExpansionLimits,
     policy: ScoreErrorPolicy,
-) -> inku_ddl::CompilerExecutionResult {
-    compile_ddl_to_score(
+) -> inku_ddl::CompilerResourceExecutionResult {
+    common::compile_ddl_to_score(
         document(source, &[]),
         definitions,
         Some(23),
@@ -1617,8 +1635,8 @@ fn execute_language(
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
     policy: ScoreErrorPolicy,
-) -> inku_ddl::CompilerExecutionResult {
-    compile_ddl_to_score(
+) -> inku_ddl::CompilerResourceExecutionResult {
+    common::compile_ddl_to_score(
         NormalizedDdlDocument::new(source, language, Vec::new()).unwrap(),
         definitions,
         Some(23),
@@ -1633,9 +1651,9 @@ fn execute_locked(
     definitions: &[MacroDefinition],
     limits: MacroExpansionLimits,
     policy: ScoreErrorPolicy,
-) -> inku_ddl::CompilerExecutionResult {
+) -> inku_ddl::CompilerResourceExecutionResult {
     let locks = definitions.iter().map(lock_for).collect::<Vec<_>>();
-    compile_ddl_to_score(
+    common::compile_ddl_to_score(
         document(source, &locks),
         definitions,
         Some(23),

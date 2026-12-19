@@ -9,8 +9,8 @@
 //! Each request accepts `source`, `language`, optional `canvas`, optional
 //! `composition_seed`, optional `error_policy`, optional raw macro `definitions`,
 //! optional `macro_locks` (`qualified_name`, `version`, `digest`), and optional
-//! `resources` (`hard_policy`, `operational_budget`) for compact Score output. An
-//! optional `color_map` (a work's resolved color map), with optional `render_seed`
+//! `resources` (`hard_policy`, `operational_budget`) for compact Score output (the
+//! installation's default limits when left out). An optional `color_map` (a work's resolved color map), with optional `render_seed`
 //! and `catalog_id`, lowers with that work's palette as the Server does, so a
 //! color the DDL omits is resolved instead of omitted for want of a palette. A single
 //! request object is accepted for convenience; the output is always an array.
@@ -21,10 +21,11 @@ use std::io::{self, Read};
 use inku_ddl::{
     CompilerExecutionDiagnostic, MacroDefinition, MacroExpansionLimits, MacroLock,
     NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreDiagnosticOwner, ScoreErrorPolicy,
-    ScoreLoweringContext, ScoreLoweringDiagnostic, compile_ddl_to_score,
-    compile_ddl_to_score_with_resources,
+    ScoreLoweringContext, ScoreLoweringDiagnostic, compile_ddl_to_score_with_resources,
 };
-use inku_score::{Color, HardResourcePolicy, OperationalResourceBudget, Seed};
+use inku_score::{
+    Color, HardResourcePolicy, OperationalResourceBudget, ResourceBudget, ResourceDemand, Seed,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -134,6 +135,31 @@ struct Span {
     end_byte: usize,
 }
 
+/// The limits the product installs unless a host's settings say otherwise.
+fn installation_default_resources() -> ResourceLimits {
+    let budget = ResourceBudget {
+        maximum: ResourceDemand {
+            logical_objects: 4096,
+            primitive_marks: 400,
+            object_templates: 64,
+            maximum_per_template_primitive_marks: 240,
+            maximum_resolved_count: 2000,
+            template_nodes: 128,
+            anchor_instances: 4096,
+            transform_instances: 4096,
+            placement_instances: 64,
+            fill_instances: 64,
+        },
+    };
+    ResourceLimits {
+        hard_policy: HardResourcePolicy {
+            identity: "installation-default.v1".to_owned(),
+            budget,
+        },
+        operational_budget: OperationalResourceBudget(budget),
+    }
+}
+
 fn default_canvas() -> String {
     "square".to_owned()
 }
@@ -206,58 +232,38 @@ fn compile(request: Request) -> Result<Response, String> {
         None => ScoreLoweringContext::resolve(&request.canvas, Color::White),
     }
     .map_err(|error| format!("resolve canvas: {error:?}"))?;
-    let (outcome, score, upstream, downstream, resource_omissions, failure, ast) =
-        if let Some(resources) = request.resources {
-            let execution = compile_ddl_to_score_with_resources(
-                document,
-                &definitions,
-                Some(request.composition_seed),
-                LIMITS,
-                context,
-                request.error_policy,
-                resources.hard_policy,
-                resources.operational_budget,
-            );
-            (
-                execution.outcome(),
-                execution.score().cloned(),
-                execution.upstream_diagnostics().to_vec(),
-                execution.downstream_diagnostics().to_vec(),
-                execution
-                    .resource_omissions()
-                    .iter()
-                    .map(|item| format!("{item:?}"))
-                    .collect(),
-                execution.failure().map(|failure| format!("{failure:?}")),
-                execution
-                    .compilation()
-                    .semantic_document
-                    .as_ref()
-                    .map(|document| document.ast.clone()),
-            )
-        } else {
-            let execution = compile_ddl_to_score(
-                document,
-                &definitions,
-                Some(request.composition_seed),
-                LIMITS,
-                context,
-                request.error_policy,
-            );
-            (
-                execution.outcome(),
-                execution.score().cloned(),
-                execution.upstream_diagnostics().to_vec(),
-                execution.downstream_diagnostics().to_vec(),
-                Vec::new(),
-                None,
-                execution
-                    .compilation()
-                    .semantic_document
-                    .as_ref()
-                    .map(|document| document.ast.clone()),
-            )
-        };
+    // The product compiles through the resource path only. A request without
+    // `resources` takes the installation's default limits.
+    let resources = request
+        .resources
+        .unwrap_or_else(installation_default_resources);
+    let execution = compile_ddl_to_score_with_resources(
+        document,
+        &definitions,
+        Some(request.composition_seed),
+        LIMITS,
+        context,
+        request.error_policy,
+        resources.hard_policy,
+        resources.operational_budget,
+    );
+    let (outcome, score, upstream, downstream, resource_omissions, failure, ast) = (
+        execution.outcome(),
+        execution.score().cloned(),
+        execution.upstream_diagnostics().to_vec(),
+        execution.downstream_diagnostics().to_vec(),
+        execution
+            .resource_omissions()
+            .iter()
+            .map(|item| format!("{item:?}"))
+            .collect::<Vec<_>>(),
+        execution.failure().map(|failure| format!("{failure:?}")),
+        execution
+            .compilation()
+            .semantic_document
+            .as_ref()
+            .map(|document| document.ast.clone()),
+    );
     let mut diagnostics = upstream.iter().map(upstream_diagnostic).collect::<Vec<_>>();
     diagnostics.extend(downstream.iter().map(downstream_diagnostic));
     let (chunks, instruction_heads) = ast

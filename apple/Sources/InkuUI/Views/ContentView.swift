@@ -1136,11 +1136,8 @@ public struct ContentView: View {
                     .disabled(presentationWork == nil || model.library.mutating || !canUseWork)
                     .accessibilityLabel(display.webCopy(starred ? "starOn" : "starOff", starred ? "スターを外す" : "スターを付ける"))
                     .inkuTooltip(display.tooltip(starred ? "スターを外す" : "スターを付ける", serverKey: starred ? "starOn" : "starOff"))
-                Button { display.preferences.captionVisible.toggle() } label: { InkuIcon(name: .btnCaption) }
-                    .buttonStyle(InkuFloatingCircleButtonStyle(active: display.preferences.captionVisible))
-                    .disabled(presentationWork?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty != false)
-                    .accessibilityLabel(display.webCopy("canvasCaptionToggle", "詞書の表示"))
-                    .inkuTooltip(display.tooltip("詞書の表示", serverKey: "canvasCaptionToggle"))
+                CanvasCaptionButton(display: display, caption: presentationWork?.effectiveSourceText ?? "",
+                    disabled: presentationWork?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty != false)
                 // Web CanvasPresentationOverlay.svelte:155: btn-close alone; the word moves to the VoiceOver name.
                 Button { exitPresentation() } label: { InkuIcon(name: .btnClose) }.keyboardShortcut(.escape, modifiers: [])
                     .buttonStyle(InkuFloatingCircleButtonStyle())

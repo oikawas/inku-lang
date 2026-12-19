@@ -55,8 +55,10 @@ struct TooltipParityEntry {
 }
 
 let tooltipParityTable: [TooltipParityEntry] = [
-    .init(web: "ListenButton.svelte:110", swift: "Audio/OnpuListenButton.swift", marker: "tooltipCanvasListen"),
-    .init(web: "ListenButton.svelte:136", excluded: "Apple の音譜再生には開発用の継ぎ目シーク操作が無い"),
+    .init(web: "ListenButton.svelte:120", swift: "Audio/OnpuListenButton.swift", marker: "tooltipCanvasListen"),
+    .init(web: "ListenButton.svelte:139", excluded: "Apple の音譜再生には開発用の継ぎ目シーク操作が無い"),
+    .init(web: "ListenButton.svelte:152", excluded: "Apple の音譜再生には早送り操作が無い"),
+    .init(web: "Museum.svelte:123", excluded: "展示は今回の Apple 対応に含めない"),
     .init(web: "AppRail.svelte:85", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailToggle\""),
     .init(web: "AppRail.svelte:98", swift: "Views/AppRailView.swift", marker: "serverKey: \"tooltipAppRailLogo\""),
     .init(web: "AppRail.svelte:112", excluded: "単一利用者アプリに利用者メニュー・プロフィールが無い"),
@@ -214,10 +216,11 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "WorkActionMenu.svelte:147", swift: "SavedWorkActionState.swift", marker: "tooltip(\"モデルを変える\") : reason"),
     .init(web: "CanvasArtworkWorkspace.svelte:218", swift: "Views/CreationControls.swift", marker: "FallbackCopy.interpretHint(interpret"),
     .init(web: "CanvasArtworkWorkspace.svelte:223", swift: "Views/CreationControls.swift", marker: "FallbackCopy.composeHint(compose"),
-    .init(web: "CanvasArtworkWorkspace.svelte:235", swift: "Views/CreationControls.swift", marker: "serverKey: \"tooltipCanvasCaption\""),
+    .init(web: "CanvasArtworkWorkspace.svelte:273", swift: "Views/CreationControls.swift", marker: "serverKey: actionKey"),
     .init(web: "CanvasArtworkWorkspace.svelte:262", swift: "Views/CreationControls.swift", marker: "starred ? \"starOn\" : \"starOff\""),
     .init(web: "CanvasArtworkWorkspace.svelte:276", swift: "Views/LibraryPresentation.swift", marker: "marked ? \"forRevisionOn\" : \"forRevisionOff\""),
     .init(web: "CanvasArtworkWorkspace.svelte:291", excluded: "単一利用者モードのWebは共有対象の印を出さない（daf6469d1）"),
+    .init(web: "CanvasArtworkWorkspace.svelte:341", swift: "Views/CreationControls.swift", marker: "serverKey: key"),
     .init(web: "CanvasArtworkWorkspace.svelte:321", swift: "Views/CreationControls.swift", marker: "serverKey: model.library.copiedHash == id ? \"historyHashCopied\" : \"historyIdCopyTitle\""),
     .init(web: "CanvasArtworkWorkspace.svelte:331", swift: "Views/CreationControls.swift", marker: "serverKey: \"historyReplayTitle\""),
     .init(web: "CanvasArtworkWorkspace.svelte:345", swift: "Views/CreationControls.swift", marker: "tooltip(\"選択中作品の生成情報を表示\")"),
@@ -235,7 +238,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "CanvasPresentationOverlay.svelte:82", swift: "Views/ContentView.swift", marker: "serverKey: \"tooltipCanvasNavLatest\""),
     .init(web: "CanvasPresentationOverlay.svelte:85", swift: "Views/ContentView.swift", marker: "serverKey: \"tooltipCanvasNavOlder\""),
     .init(web: "CanvasPresentationOverlay.svelte:91", swift: "Views/ContentView.swift", marker: "starred ? \"starOn\" : \"starOff\""),
-    .init(web: "CanvasPresentationOverlay.svelte:103", swift: "Views/ContentView.swift", marker: "serverKey: \"canvasCaptionToggle\""),
+    .init(web: "CanvasPresentationOverlay.svelte:125", swift: "Views/CreationControls.swift", marker: "serverKey: actionKey"),
     .init(web: "CanvasPresentationOverlay.svelte:127", swift: "Views/ContentView.swift", marker: "serverKey: \"canvasPresentationClose\""),
     .init(web: "CanvasWorkSearch.svelte:36", swift: "Views/CanvasWorkSearchView.swift", marker: "webCopy(\"canvasSearchHint\""),
     .init(web: "CanvasWorkSearch.svelte:38", swift: "Views/InkuClearableSearchField.swift", marker: "tooltip(\"検索をクリア\", serverKey: \"historySearchClear\")"),
@@ -268,5 +271,6 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "+page.svelte:3488", swift: "Views/AboutInkuView.swift", marker: "\"appInfoHintDdlEngine\""),
     .init(web: "+page.svelte:3490", swift: "Views/AboutInkuView.swift", marker: "\"appInfoHintScoreVersion\""),
     .init(web: "+page.svelte:3492", swift: "Views/AboutInkuView.swift", marker: "\"appInfoHintRenderEngine\""),
+    .init(web: "+page.svelte:3667", swift: "Views/AboutInkuView.swift", marker: "hint: model.display.label(\"音譜"),
     .init(web: "+page.svelte:3494", swift: "Views/AboutInkuView.swift", marker: "\"appInfoHintBindingProtocol\""),
 ]

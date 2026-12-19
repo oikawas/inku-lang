@@ -57,6 +57,21 @@ import XCTest
                        [35,5,75,50,720,360])
     }
 
+    func testCanvasPlacementControlFollowsWorkAndNamedOrTurnRows() throws {
+        let draft = PlacementDraft()
+        XCTAssertFalse(draft.showsCanvasControl(workID: "a"))
+        let named = PlacementQuery(source: source)
+        draft.read(named, workID: "a", states: try named.states())
+        XCTAssertTrue(draft.showsCanvasControl(workID: "a"))
+        XCTAssertFalse(draft.showsCanvasControl(workID: "b"))
+        let numeric = PlacementQuery(source: "横0.5、縦0.5に、赤い円を1個置く。")
+        draft.read(numeric, workID: "a", states: try numeric.states())
+        XCTAssertFalse(draft.showsCanvasControl(workID: "a"))
+        let turn = PlacementQuery(source: "Place one red square side length 0.1 rotated 1 degree at horizontal 0.5, vertical 0.5.")
+        draft.read(turn, workID: "a", states: try turn.states())
+        XCTAssertTrue(draft.showsCanvasControl(workID: "a"))
+    }
+
     func testAppRepositionMetadata() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -60,6 +60,31 @@ import InkuPersistence
         XCTAssertEqual(read.captionPosition, "right")
     }
 
+    func testCaptionButtonCyclesAndNamesTheNextAction() {
+        func check(_ visible: Bool, _ vertical: Bool, _ supports: Bool, _ expectedVisible: Bool, _ expectedVertical: Bool, _ key: String) {
+            let next = CanvasInteraction.nextCaption(visible: visible, vertical: vertical, supportsVertical: supports)
+            XCTAssertEqual(next.visible, expectedVisible)
+            XCTAssertEqual(next.vertical, expectedVertical)
+            XCTAssertEqual(CanvasInteraction.captionActionKey(visible: visible, vertical: vertical, supportsVertical: supports), key)
+        }
+        check(false, true, true, true, false, "canvasCaptionShowHorizontal")
+        check(true, false, true, true, true, "canvasCaptionSwitchVertical")
+        check(true, true, true, false, true, "canvasCaptionHide")
+        check(true, false, false, false, false, "canvasCaptionHide")
+        XCTAssertTrue(CanvasInteraction.supportsVerticalCaption("朝霧の山"))
+        XCTAssertFalse(CanvasInteraction.supportsVerticalCaption("mist over a mountain"))
+        let display = DisplaySettings()
+        for (language, show, vertical, hide) in [
+            ("ja", "詞書を横書きで表示", "詞書を縦書きに切り替え", "詞書を隠す"),
+            ("en", "Show caption horizontally", "Switch caption to vertical", "Hide caption")
+        ] {
+            display.preferences.language = language
+            XCTAssertEqual(display.webCopy("canvasCaptionShowHorizontal", ""), show)
+            XCTAssertEqual(display.webCopy("canvasCaptionSwitchVertical", ""), vertical)
+            XCTAssertEqual(display.webCopy("canvasCaptionHide", ""), hide)
+        }
+    }
+
     /// 2026-12-09 (the author): the library's long-press menu has the viewer's items in the viewer's order, without the
     /// viewer's own moves and its "move to trash".
     func testLibraryMenuFollowsTheViewerMenu() {

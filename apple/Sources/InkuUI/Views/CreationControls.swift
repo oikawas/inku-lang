@@ -3,6 +3,42 @@ import InkuHost
 import InkuPersistence
 import SwiftUI
 
+/// Web's caption button uses the same next action in the canvas and presentation controls.
+@MainActor struct CanvasCaptionButton: View {
+    @Bindable var display: DisplaySettings
+    let caption: String
+    var disabled = false
+
+    private var supportsVertical: Bool { CanvasInteraction.supportsVerticalCaption(caption) }
+    private var actionKey: String {
+        CanvasInteraction.captionActionKey(visible: display.preferences.captionVisible,
+            vertical: display.preferences.captionVertical, supportsVertical: supportsVertical)
+    }
+    private var fallback: String {
+        switch actionKey {
+        case "canvasCaptionShowHorizontal": "詞書を横書きで表示"
+        case "canvasCaptionSwitchVertical": "詞書を縦書きに切り替え"
+        default: "詞書を隠す"
+        }
+    }
+    var body: some View {
+        Button {
+            let next = CanvasInteraction.nextCaption(visible: display.preferences.captionVisible,
+                vertical: display.preferences.captionVertical, supportsVertical: supportsVertical)
+            display.preferences.captionVertical = next.vertical
+            display.preferences.captionVisible = next.visible
+        } label: {
+            InkuIcon(name: display.preferences.captionVisible && display.preferences.captionVertical
+                     ? .btnCaptionVertical : .btnCaptionHorizontal)
+        }
+        .buttonStyle(InkuFloatingCircleButtonStyle(active: display.preferences.captionVisible))
+        .disabled(disabled)
+        .accessibilityLabel(display.webCopy(actionKey, fallback))
+        .accessibilityValue(display.localized(display.preferences.captionVisible ? "オン" : "オフ"))
+        .inkuTooltip(display.tooltip(fallback, serverKey: actionKey))
+    }
+}
+
 /// Every action receives the same work that supplies the canvas image and caption.
 /// Web CanvasArtworkWorkspace.svelte:186-395: the marks sit at the work's lower left, the actions at its lower right,
 /// as 34pt floating circles 14pt above the bottom and 18pt in from the side.
@@ -22,6 +58,7 @@ struct CreationCanvasControls: View {
     var generationInfoOpen = false
     /// The 2D/3D switch, present only for a work with a bundled viewer (CanvasPanel `ddl3dViewer && result`).
     var threeDimensional: Binding<Bool>? = nil
+    var placement: PlacementDraft? = nil
     let onReplayWork: (SavedWork) -> Void
     let onWorkAction: (SavedWork, String) -> Void
     let onShowSaijiki: () -> Void
@@ -29,7 +66,6 @@ struct CreationCanvasControls: View {
     @State private var starredOverride: Bool?
 
     private var caption: String { work?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace) ?? "" }
-    private var verticalCaptionAvailable: Bool { CanvasInteraction.supportsVerticalCaption(caption) }
     private var starred: Bool {
         guard let work else { return false }
         return model.library.works.first(where: { $0.id == work.id })?.starred ?? starredOverride ?? work.starred
@@ -50,20 +86,7 @@ struct CreationCanvasControls: View {
 
     @ViewBuilder private var captionAndMarks: some View {
         HStack(spacing: 6) {
-            Button { model.display.preferences.captionVisible.toggle() } label: {
-                InkuIcon(name: .btnCaption)
-            }
-            .buttonStyle(InkuFloatingCircleButtonStyle(active: model.display.preferences.captionVisible))
-            .accessibilityLabel(model.display.localized("詞書の表示"))
-            .accessibilityValue(model.display.localized(model.display.preferences.captionVisible ? "オン" : "オフ"))
-            .disabled(browsingDisabled || caption.isEmpty)
-            .inkuTooltip(model.display.tooltip("詞書（入力テキスト）の表示/非表示", serverKey: "tooltipCanvasCaption"))
-            if verticalCaptionAvailable {
-                directionControl
-                    .accessibilityLabel(model.display.localized("詞書きの書字方向"))
-                    .disabled(browsingDisabled || !model.display.preferences.captionVisible || caption.isEmpty)
-                    .inkuTooltip(model.display.tooltip("詞書きの書字方向"))
-            }
+            CanvasCaptionButton(display: model.display, caption: caption, disabled: browsingDisabled || caption.isEmpty)
             // CanvasArtworkWorkspace.svelte:308: btn-star, or btn-star-filled when starred, alone in the circle.
             Button { toggleStar() } label: { InkuIcon(name: starred ? .btnStarFilled : .btnStar) }
                 .buttonStyle(InkuFloatingCircleButtonStyle(active: starred, tint: starred ? Color(red: 0.84, green: 0.61, blue: 0.13) : nil))
@@ -78,50 +101,16 @@ struct CreationCanvasControls: View {
                     .accessibilityLabel(model.display.localized("推敲の印"))
                     .disabled(true)
             }
+            if let placement, placement.showsCanvasControl(workID: work?.id) {
+                let key = placement.visible ? "placementHide" : "placementShow"
+                Button { placement.visible.toggle() } label: { InkuIcon(name: .btnPlacement) }
+                    .buttonStyle(InkuFloatingCircleButtonStyle(active: placement.visible))
+                    .disabled(disabled || browsingDisabled)
+                    .accessibilityLabel(model.display.webCopy(key, placement.visible ? "置きを隠す" : "置きを見せる"))
+                    .accessibilityValue(model.display.localized(placement.visible ? "オン" : "オフ"))
+                    .inkuTooltip(model.display.tooltip(placement.visible ? "置きを隠す" : "置きを見せる", serverKey: key))
+            }
         }.fixedSize()
-    }
-
-    @ViewBuilder private var directionControl: some View {
-        let vertical = model.display.preferences.captionVertical
-        let label = model.display.localized(vertical ? "縦書き" : "横書き")
-        if compactCanvas {
-            Button { model.display.preferences.captionVertical.toggle() } label: {
-                Text(vertical ? model.display.label("縦", "V") : model.display.label("横", "H"))
-            }
-            .accessibilityValue(label)
-        } else {
-#if os(iOS)
-            if phoneDirectionUsesPicker {
-                directionPicker
-            } else {
-                Menu {
-                    Button(model.display.localized("横書き")) { model.display.preferences.captionVertical = false }
-                    Button(model.display.localized("縦書き")) { model.display.preferences.captionVertical = true }
-                } label: {
-                    Text(label).inkuFont(12).foregroundStyle(Color.primary)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Capsule().fill(InkuColor.floating))
-                }
-                .inkuBorderlessMenu(includingIOS: true).fixedSize()
-            }
-#else
-            directionPicker
-#endif
-        }
-    }
-
-    @Environment(\.inkuPhoneLayout) private var phoneDirectionUsesPicker
-
-    private var directionPicker: some View {
-        Picker(model.display.localized("詞書きの書字方向"), selection: Binding(
-            get: { model.display.preferences.captionVertical },
-            set: { model.display.preferences.captionVertical = $0 })) {
-            Text(model.display.localized("横書き")).tag(false)
-            Text(model.display.localized("縦書き")).tag(true)
-        }.pickerStyle(.menu).labelsHidden().fixedSize()
-            .inkuFont(12)
-            .padding(.horizontal, 4).padding(.vertical, 2)
-            .background(Capsule().fill(InkuColor.floating))
     }
 
     private var outputControls: some View {

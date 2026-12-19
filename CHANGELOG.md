@@ -12,6 +12,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On macOS, iOS and iPadOS, a drawing from a newer or unknown Score version shows a diagnostic and a persistent notice.
 
+- On macOS, iOS and iPadOS, the caption button follows the Web's cycle and the placement-mark toggle moves to the canvas.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

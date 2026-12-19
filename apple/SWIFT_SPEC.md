@@ -6,6 +6,10 @@ The macOS and iOS vocabulary and illustrations include the technical pen in saij
 
 Keep `render_warnings` in the diagnostics list. Also show a persistent notice near the drawing for `newer_score_version` and `unsupported_score_version`. Show `score_version_mismatch` only in the diagnostics list. Use the Web's Japanese and English copy.
 
+## Canvas caption and placement controls
+
+The caption button in the canvas and presentation controls cycles from hidden to horizontal, then vertical for descriptions containing Japanese, then hidden. Descriptions that do not support vertical text cycle directly from horizontal to hidden. The icon and next-action copy follow the Web. For a work with placement words or a turn mark, the lower-left canvas control shows or hides the placement marks.
+
 ## 2026-12-16 Position notation
 
 Drawing defaults offers a separate Position notation choice for Describe and description batches. Missing choices default to Words and coordinates (`words`) for existing users as well. The other choice is Coordinates only (`numbers`). Saving updates only this choice in the active selections. The drawing screen has no selector.

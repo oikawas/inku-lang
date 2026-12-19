@@ -47,6 +47,12 @@ import Observation
         owner == workID && !failure && query?.source.utf8.elementsEqual(source.utf8) == true
     }
 
+    /// Web shows the canvas toggle for named placements or a turn mark belonging to this work.
+    func showsCanvasControl(workID: String?) -> Bool {
+        guard let workID, owner == workID, !failure else { return false }
+        return states?.rows.contains { $0.hasPlacementWords || $0.raw["overlay"]["shape"].string == "turn" } == true
+    }
+
     func select(_ row: PlacementQuery.Row) {
         if selected != row.id { selected = row.id }
         if let source = query?.source {

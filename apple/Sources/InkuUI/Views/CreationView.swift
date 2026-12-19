@@ -1648,6 +1648,7 @@ struct CreationView: View {
                                generationInfoOpen: ui.generationInfoOpen,
                                threeDimensional: corner == .right && workspaceWork != nil && Ddl3DInstallation.available
                                    ? $ui.canvasThreeDimensional : nil,
+                               placement: corner == .left && !usesBatchWork && !workspaceIsPreview ? model.placementBox : nil,
                                onReplayWork: onReplayWork, onWorkAction: onWorkAction, onShowSaijiki: { ui.saijikiOpen.toggle() })
     }
 
@@ -1673,6 +1674,12 @@ struct CreationView: View {
             preview: AnyView(previewBadge), showPreview: workspaceIsPreview, phoneLayout: phoneLayout,
             controlsSize: $canvasControlsSize, cornerWidth: $canvasCornerWidth,
             buttonHeight: refinementMenuButtonHeight, display: display, work: workspaceWork)
+        .modifier(PlacementRefresh(model: model, work: workspaceWork, draft: model.placementBox,
+            text: Binding(get: { workspaceWork.map { model.ddlBoxText(for: $0) } ?? "" },
+                          set: { if let work = workspaceWork { model.setDdlBoxText($0, for: work) } }),
+            blocked: false, enabled: (!display.visible("ddl_tools") || model.placementBox.owner != workspaceWork?.id)
+                && !usesBatchWork && !workspaceIsPreview
+                && workspaceWork?.ddl != nil && workspaceWork?.id == model.selectedWorkID))
     }
 
     /// CanvasPanel `threeDimensionalContent`: the viewer in the picture's place while 3D is chosen and a work is shown.

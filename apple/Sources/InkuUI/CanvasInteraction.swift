@@ -78,6 +78,19 @@ public enum CanvasInteraction {
     public static func supportsVerticalCaption(_ text: String) -> Bool {
         InkuCore.resolveInstructionLanguage(text: text, requested: "auto", fallback: "en") == "ja"
     }
+
+    /// Web captionWritingMode.ts: hidden → horizontal → vertical → hidden when supported.
+    static func nextCaption(visible: Bool, vertical: Bool, supportsVertical: Bool) -> (visible: Bool, vertical: Bool) {
+        if !visible { return (true, false) }
+        if !vertical && supportsVertical { return (true, true) }
+        return (false, vertical)
+    }
+
+    static func captionActionKey(visible: Bool, vertical: Bool, supportsVertical: Bool) -> String {
+        if !visible { return "canvasCaptionShowHorizontal" }
+        if !vertical && supportsVertical { return "canvasCaptionSwitchVertical" }
+        return "canvasCaptionHide"
+    }
 }
 
 /// A window of the picture in the pixels of the whole picture at one zoom.

@@ -152,7 +152,6 @@ extension AppModel {
         if phone {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    visibility(states)
                     Spacer(minLength: 4)
                     allPhrases(states)
                 }
@@ -167,20 +166,10 @@ extension AppModel {
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    visibility(states)
                     phrases(states)
                     allPhrases(states)
                 }
             }
-        }
-    }
-
-    @ViewBuilder private func visibility(_ states: PlacementQuery.States) -> some View {
-        if states.rows.contains(where: { $0.hasMark }) {
-            Button { draft.visible.toggle() } label: {
-                Label(display.webCopy("placementShow", "置きを見せる"), systemImage: draft.visible ? "eye.fill" : "eye")
-                    .frame(minHeight: phone ? 44 : nil).contentShape(Rectangle())
-            }.foregroundStyle(draft.visible ? Color.accentColor : .secondary)
         }
     }
 

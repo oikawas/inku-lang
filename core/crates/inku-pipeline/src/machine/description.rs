@@ -4069,4 +4069,240 @@ mod tests {
         assert!(committed_source(&done).contains(&woman.replace("0.4", "0.381966")));
         assert_eq!(done.placement_record.unwrap()["placements"][0]["by"], "law");
     }
+
+    // --- the placement writing's requests, pinned (draw-core S6) -----------------------------
+
+    fn sha(text: &str) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(text.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    /// What one request of a run is, as the pin keeps it: the digest the host
+    /// records, and the hashes of the system and message bytes.
+    fn pinned(state: &PipelineSnapshot) -> [String; 3] {
+        let request = prompt(state);
+        [
+            request["prompt_digest"].as_str().unwrap().to_owned(),
+            sha(request["system"].as_str().unwrap()),
+            sha(request["message"].as_str().unwrap()),
+        ]
+    }
+
+    /// The requests a description run writes its DDL with, in one language and
+    /// one way of writing positions: the first writing of a plain run, the one
+    /// asked again and the review; and the same three of a composed run.
+    fn placement_requests(
+        language: ResolvedInstructionLanguage,
+        placement: Option<super::super::PlacementMode>,
+    ) -> Vec<(&'static str, PipelineSnapshot)> {
+        let ja = language == ResolvedInstructionLanguage::Ja;
+        let (good, bad, shade, far, woman, background) = if ja {
+            (
+                GOOD,
+                UNREAD,
+                SHADE,
+                "画面の横0.7、縦0.7の位置に、直径0.3の紫の塗りの円を1個置く。",
+                WOMAN,
+                "背景を白で埋める。",
+            )
+        } else {
+            (
+                "Fill the background with white.\nPlace one purple circle diameter 0.3 at horizontal 0.5, vertical 0.4.",
+                "Place one medium red circle at horizontal 0.5, vertical 0.5.",
+                "Place one gray triangle width 0.2, height 0.15 at horizontal 0.6, vertical 0.6.",
+                "Place one purple circle diameter 0.3 at horizontal 0.7, vertical 0.7.",
+                "Place one purple circle diameter 0.3 at horizontal 0.4, vertical 0.4.",
+                "Fill the background with white.",
+            )
+        };
+        let mut config = read_config(true);
+        config.language = language;
+        config.description_ddl.as_mut().unwrap().placement = placement;
+        let mut out = Vec::new();
+        // A plain run with a reading.
+        let state = start_with(config.clone(), authoring(SketchRequest::On, false)).snapshot;
+        let write_state = answer_text(&state, &reading().to_string()).snapshot;
+        assert_eq!(tag(&write_state), "write_description_ddl");
+        let again = write(&write_state, &format!("{good}\n{bad}")).snapshot;
+        assert!(again.provider_attempt().unwrap().unwrap().asked_again);
+        let drawing = write(&write_state, good).snapshot;
+        let review = reply(&drawing, drawn(&drawing)).snapshot;
+        assert_eq!(tag(&review), "review_description_ddl");
+        out.push(("plain/write", write_state));
+        out.push(("plain/again", again));
+        out.push(("plain/review", review));
+        // A composed run.
+        let start = composed_with(config);
+        let write_state = answer_text(&start, &composition(golden()).to_string()).snapshot;
+        assert_eq!(tag(&write_state), "write_description_ddl");
+        let again = sentences(&write_state, &[(0, background), (1, far)]).snapshot;
+        assert!(again.provider_attempt().unwrap().unwrap().asked_again);
+        let drawing = sentences(&write_state, &[(0, background), (1, woman), (2, shade)]).snapshot;
+        let review = reply(&drawing, drawn(&drawing)).snapshot;
+        assert_eq!(tag(&review), "review_description_ddl");
+        out.push(("composed/write", write_state));
+        out.push(("composed/again", again));
+        out.push(("composed/review", review));
+        out
+    }
+
+    /// The requests of a description run that writes positions in words, and of
+    /// one that writes them in numbers, in both languages: the digest the host
+    /// records and the hash of the system text, as they were sent before S6
+    /// (2026-12-19). `Numbers` is the default, and a host that gives
+    /// no way of writing positions sends the same bytes.
+    #[test]
+    fn the_requests_of_the_placement_writings_are_pinned() {
+        const PINS: [(&str, &str, &str); 24] = [
+            (
+                "Ja/Numbers/plain/write",
+                "4d757a2bf058d019f13f938df379b952e0e4ff6b1767b116c25d4cb92b80545a",
+                "2dbd58fbd83d58da793ce1e876665ac64a2fb286a29cf2d21118d15e8bc3c183",
+            ),
+            (
+                "Ja/Numbers/plain/again",
+                "f0e15f3643a6a7c2a1bef5cee9f31f2bc01231ab15a345d28ff1cac6753f3f5a",
+                "596ad3a9e389dd4391b625a524e6b02dd76c4cd2ee0a0559a2ec65dc3667b02b",
+            ),
+            (
+                "Ja/Numbers/plain/review",
+                "6ad34185eaa0c1fb3e5a3523ee1a898cbf2edbb3cd8a5601c5c3e8418264acfd",
+                "bbbd91d15a2dcb28bb734a3474d572f55d1c18e8683dd6b8250454603ad38b8b",
+            ),
+            (
+                "Ja/Numbers/composed/write",
+                "3e70cd1e3236080175bd14b7509144ca0d5838ae6a3fb941ee65887eee9f6099",
+                "51927255193d9241e23dad8d1405411c5ceb61af8f09ee41747d96f87bd4c0f6",
+            ),
+            (
+                "Ja/Numbers/composed/again",
+                "dd79b50452b25142d9e12be07053ca7ece2a56e2eef10a579cc18affff12147c",
+                "fe58a80d87c41dc38784297fe15b59ccd28592ab61ae4c314b788adf2f77b4d1",
+            ),
+            (
+                "Ja/Numbers/composed/review",
+                "7e49367411137d20d55249d1d7a1b42ee411697f6a4d13832a6edcac3f6e0251",
+                "267c7ef85fc2f26191198d53a64a202094938aa108521c362100cc7b69d6a2aa",
+            ),
+            (
+                "Ja/Words/plain/write",
+                "72bd767d1c07161fb0e010042d1934e82c2ba3f792bfd130ab2adbc4d0700a82",
+                "844edde878d772312d21aee4bab92c1336aa327c8e95b8d7016cb65557cd0fcd",
+            ),
+            (
+                "Ja/Words/plain/again",
+                "ca128e2623c5ebbf66cc8dd0eb2e5572a7b534cc3edf1210b79dee714654e181",
+                "380623f449a9fc12c225da00cf639ec28f57b768f61da5c60184c352deb0db13",
+            ),
+            (
+                "Ja/Words/plain/review",
+                "6d832edda446a6972a89bec79ecb736b4542f1a965f2fe9c5c9fa55822deb9f3",
+                "2ebd65818cb36cfd1205080cf2f7f20fe61047cf163cefa38115872b6ce3bbd6",
+            ),
+            (
+                "Ja/Words/composed/write",
+                "bb96c308f8f8c9b2aca441c9cf529c9299e433fa30cca66811ccb154018ef394",
+                "040957d86b01a278a3b4c942336bb3bcd4866ebe281568c4e36ca8f34e7d6f7e",
+            ),
+            (
+                "Ja/Words/composed/again",
+                "e5b63c1f27ac21f89602207110af4d7706e68fa307f15277d4863d36fdf970ef",
+                "39a62f7c87569e0990ca201b8bd8b273c470d9abbccf4e37d593aae9411fea39",
+            ),
+            (
+                "Ja/Words/composed/review",
+                "ad8590a76d7d3266dd37fbe4bf6e2c814523f56fb79c17fb15ff50209b1d4b09",
+                "7d6d1dec44ee00560b22b5127119a6c1e6edc07ef8b7804712d7c8ea238451ea",
+            ),
+            (
+                "En/Numbers/plain/write",
+                "7995d7f259296f549768c9f063ea25cf2c86c0c23c6bdd1cafb11acbc9f0efe3",
+                "479ba5774d7673027920bcb08c75d6cad4377c38ebf520346114e457b246bfd5",
+            ),
+            (
+                "En/Numbers/plain/again",
+                "fe1ee7e82860cf462b8dff7ab940c58b7f642c7467ac18be041501ae7c2c1174",
+                "65ccc425df4b5e15d1c02c1cf55e0187f0a72ea9fdc9f92c12e567df74bad48a",
+            ),
+            (
+                "En/Numbers/plain/review",
+                "fb52e99bbae42da86a1a39bf18fb6873d6de8766df3fb3397b6db85c24e3f5da",
+                "6375f668ce166918e63f29389de68012ade7cd142b22c84bb6e87f071d0403a3",
+            ),
+            (
+                "En/Numbers/composed/write",
+                "2d274b93c73d0f410598683f09a8599f75d0adb8e2f890212758835146af14e4",
+                "2762f526216b53b5d83e6edbd9bec5842fe0929160290ce26a6bb2e16d5cd02e",
+            ),
+            (
+                "En/Numbers/composed/again",
+                "5dba9e8c4540a07c939d67733a66e133f8b6edb4842e5176b94ae038b0b1c866",
+                "1dcffe9019940a102fdc01c721d107d62b4d8766f5653d5673be73ba65cde668",
+            ),
+            (
+                "En/Numbers/composed/review",
+                "2d595a22be43ae41f8efd0d72943fee1d781871ea627725b71a6cf679c0bfe99",
+                "bd1a1791e346e94facede1cc6588637d4dc887ff9eba70b8631d9a27212d4515",
+            ),
+            (
+                "En/Words/plain/write",
+                "2c25221fd5751ac0d8a9d7a234e7f3c2cd9d771143960871ccfc940fcd329675",
+                "95c9288d8eb086ec20d9e2648628d5138cbc11494cc4af3e16a037937d1f031d",
+            ),
+            (
+                "En/Words/plain/again",
+                "39ecd9de5bc0329a65023d79c3c575f76b809b3cfd16dcb990c8d6a97cb31044",
+                "1b8949e060f56a0a36901bab3fa526b52b8270fb8131b9186251d3cb82b3ce8f",
+            ),
+            (
+                "En/Words/plain/review",
+                "76da28bd9e427ade0fa998055d7e685141f199c96b2772291db8e54d2aa9c021",
+                "ea63199762ca4f11af896483486e2eb0ce7356798358d8ca37bfad80d52121d0",
+            ),
+            (
+                "En/Words/composed/write",
+                "29af7c6689d135dac7199cf16b1c6fbffe5d3e045cdd13f7616627e637cb45cc",
+                "33d59d69f63104a5f91585b47e8cbf91994a88dcb50f7d9bb3758e6cc096837a",
+            ),
+            (
+                "En/Words/composed/again",
+                "2426874fe5031d2949dd9d58f1017957752d615a3f1b9d12df58afdd95d07909",
+                "c75718c377dd7435bfa64373c63343789a589984249fd7ed30e9cde0ca1ca4c5",
+            ),
+            (
+                "En/Words/composed/review",
+                "c61d914200914726e75eec4853646cc2e4f0bd8736181e263968c5840287746a",
+                "02d38e90d59e23560d091e2b6a2e23c4e07c53d91b8e6b6c75626795894dd127",
+            ),
+        ];
+        let mut seen = 0;
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ] {
+            for (mode, placements) in [
+                (
+                    "Numbers",
+                    vec![None, Some(super::super::PlacementMode::Numbers)],
+                ),
+                ("Words", vec![Some(super::super::PlacementMode::Words)]),
+            ] {
+                for placement in placements {
+                    for (name, state) in placement_requests(language, placement) {
+                        let key = format!("{language:?}/{mode}/{name}");
+                        let (_, digest, system) =
+                            PINS.iter().find(|(pin, ..)| *pin == key).expect(&key);
+                        let [now_digest, now_system, _] = pinned(&state);
+                        assert_eq!(&now_digest, digest, "{key}: digest");
+                        assert_eq!(&now_system, system, "{key}: system");
+                        seen += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(seen, PINS.len() + 12);
+    }
 }

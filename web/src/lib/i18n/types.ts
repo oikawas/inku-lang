@@ -618,10 +618,9 @@ export interface LangPack {
 
 	// Canvas
 	canvasPlaceholder: string;
-	canvasCaptionToggle: string;
-	canvasCaptionWritingMode: string;
-	canvasCaptionHorizontal: string;
-	canvasCaptionVertical: string;
+	canvasCaptionShowHorizontal: string;
+	canvasCaptionSwitchVertical: string;
+	canvasCaptionHide: string;
 	settingsCaptionPosition: string;
 	settingsCaptionPositionDescription: string;
 	settingsCaptionPositionLeft: string;
@@ -718,7 +717,6 @@ export interface LangPack {
 	tooltipInputTabSingle: string;
 	tooltipInputTabBatch: string;
 	tooltipInputTabDemo: string;
-	tooltipCanvasCaption: string;
 	tooltipCanvasPresentation: string;
 	tooltipCanvasZoomIn: string;
 	tooltipCanvasZoomOut: string;

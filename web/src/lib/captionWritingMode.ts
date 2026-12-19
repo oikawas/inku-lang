@@ -3,6 +3,12 @@ import { resolveInstructionLang } from './instructionLang';
 export type CaptionWritingMode = 'horizontal' | 'vertical';
 export type CaptionPosition = 'left' | 'right';
 
+export function nextCaptionState(visible: boolean, vertical: boolean, supportsVertical: boolean): { visible: boolean; mode: CaptionWritingMode } {
+	if (!visible) return { visible: true, mode: 'horizontal' };
+	if (!vertical && supportsVertical) return { visible: true, mode: 'vertical' };
+	return { visible: false, mode: vertical ? 'vertical' : 'horizontal' };
+}
+
 export function normalizeCaptionWritingMode(value: unknown): CaptionWritingMode {
 	return value === 'vertical' ? 'vertical' : 'horizontal';
 }

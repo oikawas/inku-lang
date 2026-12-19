@@ -4,7 +4,7 @@
 	import CaptionText from '$lib/components/CaptionText.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { groupDigits } from '$lib/formatNumber';
-	import type { CaptionPosition, CaptionWritingMode } from '$lib/captionWritingMode';
+	import type { CaptionPosition } from '$lib/captionWritingMode';
 	import { captionArtworkArea, measureCaption, verticalCaptionShift, type CaptionRect } from '$lib/captionLayout';
 
 	export type PresentationWorkMark = {
@@ -17,7 +17,6 @@
 		instructionCaptionVisible: boolean;
 		canShowInstructionCaption: boolean;
 		displayInstructionText: string;
-		instructionCaptionWritingMode: CaptionWritingMode;
 		instructionCaptionPosition: CaptionPosition;
 		canUseVerticalInstructionCaption: boolean;
 		instructionCaptionVertical: boolean;
@@ -33,7 +32,6 @@
 		onGotoPrev: () => void | Promise<void>;
 		onToggleStar: (event: Event) => void | Promise<void>;
 		onToggleCaption: () => void | Promise<void>;
-		onInstructionCaptionWritingModeChange: (event: Event) => void;
 		onClose: () => void;
 	};
 
@@ -42,7 +40,6 @@
 		instructionCaptionVisible,
 		canShowInstructionCaption,
 		displayInstructionText,
-		instructionCaptionWritingMode,
 		instructionCaptionPosition,
 		canUseVerticalInstructionCaption,
 		instructionCaptionVertical,
@@ -58,7 +55,6 @@
 		onGotoPrev,
 		onToggleStar,
 		onToggleCaption,
-		onInstructionCaptionWritingModeChange,
 		onClose
 	}: Props = $props();
 	let stageWidth = $state(0);
@@ -126,30 +122,19 @@
 				<InkuIcon name={workMark?.starred ? 'btn-star-filled' : 'btn-star'} />
 			</button>
 		</Tooltip>
-		<Tooltip text={t().canvasCaptionToggle}>
+		<Tooltip text={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}>
 			<button
 				type="button"
-				class="presentation-icon-btn"
+				class="presentation-icon-btn presentation-caption-btn"
 				class:active={instructionCaptionVisible}
 				disabled={!canShowInstructionCaption}
 				onclick={onToggleCaption}
-				aria-label={t().canvasCaptionToggle}
+				aria-pressed={instructionCaptionVisible}
+				aria-label={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}
 			>
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
-					<path d="M7.5 10.5h4.5M14.5 10.5h2M7.5 14h3M13 14h3.5" />
-				</svg>
+				<InkuIcon name={instructionCaptionVisible && instructionCaptionVertical ? 'btn-caption-vertical' : 'btn-caption-horizontal'} />
 			</button>
 		</Tooltip>
-		{#if canUseVerticalInstructionCaption}
-			<label class="caption-writing-mode">
-				<span>{t().canvasCaptionWritingMode}</span>
-				<select value={instructionCaptionWritingMode} aria-label={t().canvasCaptionWritingMode} disabled={!instructionCaptionVisible || !canShowInstructionCaption} onchange={onInstructionCaptionWritingModeChange}>
-					<option value="horizontal">{t().canvasCaptionHorizontal}</option>
-					<option value="vertical">{t().canvasCaptionVertical}</option>
-				</select>
-			</label>
-		{/if}
 		<Tooltip text={t().canvasPresentationClose}>
 			<button type="button" class="presentation-icon-btn" onclick={onClose} aria-label={t().canvasPresentationClose}>
 				<InkuIcon name="btn-close" />
@@ -238,22 +223,20 @@
 	}
 	.presentation-icon-btn { width: 34px; border-radius: 50%; font-size: var(--ui-font-size-19); padding: 0; }
 	.presentation-text-btn { border-radius: 999px; font-size: var(--ui-font-size-12); padding: 0 12px; white-space: nowrap; }
-	.presentation-icon-btn:hover:not(:disabled),
+	.presentation-icon-btn:hover:not(:disabled):not(.active),
 	.presentation-text-btn:hover:not(:disabled),
-	.presentation-icon-btn.active { background: rgba(255,255,255,0.16); }
+	.presentation-icon-btn:not(.presentation-caption-btn).active { background: rgba(255,255,255,0.16); }
+	.presentation-caption-btn.active:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,0.06)); border-color: var(--accent); color: var(--accent); }
+	.presentation-caption-btn :global(.inku-icon) { width: 18px; height: 18px; }
 	.presentation-star-btn { color: rgba(255,253,248,0.62); }
 	.presentation-star-btn.starred { color: #ffd45c; border-color: rgba(255,212,92,0.62); background: rgba(255,212,92,0.14); }
 	.presentation-icon-btn:disabled,
 	.presentation-text-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-	.presentation-icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 	.presentation-counter { min-width: 44px; padding: 0 6px; color: rgba(255,253,248,0.72); font-size: var(--ui-font-size-12); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
-	.caption-writing-mode { display: inline-flex; align-items: center; gap: 4px; color: rgba(255,253,248,0.72); font-size: var(--btn-sm-font-size); white-space: nowrap; }
-	.caption-writing-mode select { max-width: 88px; border: 1px solid var(--action-bg); border-radius: var(--btn-sm-radius); padding: var(--btn-sm-padding); background: var(--action-bg); color: var(--action-fg); font: inherit; }
 
 	@media (max-width: 720px) {
 		.presentation-overlay { padding: 12px; }
 		.presentation-controls { width: 100%; box-sizing: border-box; border-radius: 12px; flex-wrap: wrap; }
 		.presentation-caption.vertical { --caption-edge: 12px; top: 12px; bottom: 12px; max-width: min(46%, 12em, calc(50% - var(--caption-edge) - 24px)); }
-		.caption-writing-mode span { display: none; }
 	}
 </style>

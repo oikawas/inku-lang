@@ -1,9 +1,11 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2, 2026-12-07-extra-v4, 2026-12-07-extra-v5, 2026-12-09-extra-v6, 2026-12-10-saijiki-v2 and 2026-12-10-rail-v4, 2026-12-19-extra-v8; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2, 2026-12-07-extra-v4, 2026-12-07-extra-v5, 2026-12-09-extra-v6, 2026-12-10-saijiki-v2 and 2026-12-10-rail-v4, 2026-12-19-extra-v8, 2026-12-19-extra-v9; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
 export const INKU_ICON_SHAPES = {
+	"btn-caption-horizontal": "<path d=\"M2.8 3.1h10.4M2.8 6.4h7.6\" /><path d=\"M2.8 11.1h10.0M10.8 9.3l2.0 1.8-2.0 1.8\" opacity=\"0.7\" />",
+	"btn-caption-vertical": "<path d=\"M12.9 2.8v10.4M9.6 2.8v7.6\" /><path d=\"M4.9 2.8v10.0M3.1 10.8l1.8 2.0 1.8-2.0\" opacity=\"0.7\" />",
 	"btn-placement": "<circle cx=\"8.0\" cy=\"8.0\" r=\"3.7\" /><path d=\"M8.0 2.8v1.9M8.0 11.3v1.9M2.8 8.0h1.9M11.3 8.0h1.9\" /><circle cx=\"8.0\" cy=\"8.0\" r=\"1.25\" fill=\"currentColor\" stroke=\"none\" />",
 	"btn-onpu-play": "<path d=\"M2.4 5.5l5.2 3.5-5.2 3.5Z\" fill=\"currentColor\" /><path d=\"M11.3 11.2V3.2l2.3.9\" stroke-width=\"1.35\" /><circle cx=\"10.2\" cy=\"11.9\" r=\"1.45\" fill=\"currentColor\" stroke=\"none\" />",
 	"btn-onpu-pause": "<rect x=\"3.8\" y=\"2.3\" width=\"2.9\" height=\"11.4\" rx=\"0.9\" fill=\"currentColor\" stroke=\"none\" /><rect x=\"9.3\" y=\"2.3\" width=\"2.9\" height=\"11.4\" rx=\"0.9\" fill=\"currentColor\" stroke=\"none\" />",

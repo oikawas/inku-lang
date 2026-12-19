@@ -28,6 +28,16 @@ test('active canvas controls keep their accent when hovered and exclude disabled
 	assert.match(artwork, /\.canvas-icon-btn\.active:not\(:disabled\)\s*\{\s*background: color-mix\(in srgb, var\(--accent\) 22%, var\(--floating-control-bg\)\);\s*border-color: var\(--accent\);\s*color: var\(--accent\);/);
 });
 
+test('caption controls expose the same three icon states in both views', () => {
+	for (const file of ['./CanvasArtworkWorkspace.svelte', './CanvasPresentationOverlay.svelte']) {
+		const view = read(file);
+		assert.match(view, /instructionCaptionVisible && instructionCaptionVertical \? 'btn-caption-vertical' : 'btn-caption-horizontal'/);
+		assert.match(view, /aria-pressed=\{instructionCaptionVisible\}/);
+		assert.match(view, /canvasCaptionShowHorizontal.*canvasCaptionSwitchVertical.*canvasCaptionHide/);
+		assert.doesNotMatch(view, /<select[^>]*instructionCaptionWritingMode/);
+	}
+});
+
 test('T-1001/T-1002: CanvasPanel delegates the current-artwork workspace once', () => {
 	const panel = read('../../components/CanvasPanel.svelte');
 	const artwork = read('./CanvasArtworkWorkspace.svelte');

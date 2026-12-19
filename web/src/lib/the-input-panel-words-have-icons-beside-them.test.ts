@@ -55,11 +55,11 @@ const NAMES = [
 	'saijiki-futosa', 'saijiki-ookisa', 'saijiki-kotei', 'saijiki-aida',
 	// Onpu playback controls (2026-12-13-extra-v7).
 	'btn-onpu-play', 'btn-onpu-pause', 'btn-onpu-forward-10', 'btn-onpu-last-10',
-	'btn-placement'
+	'btn-placement', 'btn-caption-horizontal', 'btn-caption-vertical'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 127);
+	assert.equal(NAMES.length, 129);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });

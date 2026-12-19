@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { normalizeCaptionPosition, normalizeCaptionWritingMode, supportsVerticalCaption } from './captionWritingMode.ts';
+import { nextCaptionState, normalizeCaptionPosition, normalizeCaptionWritingMode, supportsVerticalCaption } from './captionWritingMode.ts';
+
+test('caption button cycles through supported modes and starts horizontal', () => {
+	assert.deepEqual(nextCaptionState(false, true, true), { visible: true, mode: 'horizontal' });
+	assert.deepEqual(nextCaptionState(true, false, true), { visible: true, mode: 'vertical' });
+	assert.deepEqual(nextCaptionState(true, true, true), { visible: false, mode: 'vertical' });
+	assert.deepEqual(nextCaptionState(true, false, false), { visible: false, mode: 'horizontal' });
+});
 
 test('vertical writing is available for Japanese and mixed headnotes only', () => {
 	assert.equal(supportsVerticalCaption('朝霧の山'), true);

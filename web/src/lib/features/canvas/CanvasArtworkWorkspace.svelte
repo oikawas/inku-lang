@@ -15,7 +15,7 @@
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import CaptionText from '$lib/components/CaptionText.svelte';
 	import SavedWorkExportMenu, { type SavedWorkExportMenuProps } from '$lib/components/SavedWorkExportMenu.svelte';
-	import type { CaptionPosition, CaptionWritingMode } from '$lib/captionWritingMode';
+	import type { CaptionPosition } from '$lib/captionWritingMode';
 	import { measureCaption, type CaptionRect } from '$lib/captionLayout';
 
 	type Props = {
@@ -50,7 +50,6 @@
 		instructionCaptionVisible: boolean;
 		canShowInstructionCaption: boolean;
 		displayInstructionText: string;
-		instructionCaptionWritingMode: CaptionWritingMode;
 		instructionCaptionPosition: CaptionPosition;
 		canUseVerticalInstructionCaption: boolean;
 		instructionCaptionVertical: boolean;
@@ -68,7 +67,6 @@
 		currentHistoryId: string | null;
 		isJapanese: boolean;
 		onToggleInstructionCaption: () => void;
-		onInstructionCaptionWritingModeChange: (event: Event) => void;
 		onToggleStar: (item: CanvasStatusHistoryItem | null | undefined, event?: Event) => void | Promise<void>;
 		onToggleForRevision: (item: CanvasStatusHistoryItem | null | undefined, event?: Event) => void | Promise<void>;
 		onToggleForShare?: ((item: CanvasStatusHistoryItem | null | undefined, event?: Event) => void | Promise<void>) | null;
@@ -109,7 +107,6 @@
 		instructionCaptionVisible,
 		canShowInstructionCaption,
 		displayInstructionText,
-		instructionCaptionWritingMode,
 		instructionCaptionPosition,
 		canUseVerticalInstructionCaption,
 		instructionCaptionVertical,
@@ -126,7 +123,6 @@
 		currentHistoryId,
 		isJapanese,
 		onToggleInstructionCaption,
-		onInstructionCaptionWritingModeChange,
 		onToggleStar,
 		onToggleForRevision,
 		onToggleForShare = null,
@@ -183,7 +179,7 @@
 	class:dragging={!artworkContent && viewport.dragging}
 	onpointerdown={(event) => {
 		if (artworkContent) return;
-		if (event.target instanceof Element && event.target.closest('.instruction-caption.vertical, .canvas-caption-writing-mode')) {
+		if (event.target instanceof Element && event.target.closest('.instruction-caption.vertical')) {
 			event.stopPropagation();
 			return;
 		}
@@ -274,33 +270,22 @@
 				     toggle rather than in a bar of their own, because all three are
 				     about the drawing on screen and nothing else. -->
 				<div class="canvas-corner-controls canvas-corner-left" bind:clientHeight={leftControlsHeight} onpointerdown={(event) => event.stopPropagation()}>
-					<Tooltip placement="top-right" text={t().tooltipCanvasCaption}>
+					<Tooltip placement="top-right" text={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}>
 						<button
 							type="button"
 							class="canvas-icon-btn canvas-caption-btn"
 							class:active={instructionCaptionVisible}
 							disabled={!canShowInstructionCaption}
-							aria-label={t().canvasCaptionToggle}
+							aria-pressed={instructionCaptionVisible}
+							aria-label={!instructionCaptionVisible ? t().canvasCaptionShowHorizontal : !instructionCaptionVertical && canUseVerticalInstructionCaption ? t().canvasCaptionSwitchVertical : t().canvasCaptionHide}
 							onclick={(event) => {
 								event.stopPropagation();
 								onToggleInstructionCaption();
 							}}
 						>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
-								<path d="M7.5 10.5h4.5M14.5 10.5h2M7.5 14h3M13 14h3.5" />
-							</svg>
+							<InkuIcon name={instructionCaptionVisible && instructionCaptionVertical ? 'btn-caption-vertical' : 'btn-caption-horizontal'} />
 						</button>
 					</Tooltip>
-					{#if canUseVerticalInstructionCaption}
-						<label class="caption-writing-mode canvas-caption-writing-mode">
-							<span>{t().canvasCaptionWritingMode}</span>
-							<select value={instructionCaptionWritingMode} aria-label={t().canvasCaptionWritingMode} disabled={!instructionCaptionVisible || !canShowInstructionCaption} onchange={onInstructionCaptionWritingModeChange}>
-								<option value="horizontal">{t().canvasCaptionHorizontal}</option>
-								<option value="vertical">{t().canvasCaptionVertical}</option>
-							</select>
-						</label>
-					{/if}
 					<Tooltip placement="top-right" text={statusHistoryItem?.starred ? t().starOn : t().starOff}>
 						<button
 							type="button"
@@ -585,7 +570,7 @@
 		gap: 6px;
 	}
 	.canvas-corner-left { left: 18px; }
-	.canvas-placement-btn :global(.inku-icon) { width: 18px; height: 18px; }
+	.canvas-placement-btn :global(.inku-icon), .canvas-caption-btn :global(.inku-icon) { width: 18px; height: 18px; }
 	.canvas-corner-right { right: 18px; justify-content: flex-end; }
 	.canvas-icon-btn {
 		width: 34px;
@@ -691,8 +676,6 @@
 		text-align: start;
 	}
 	.instruction-caption.vertical.caption-right { right: var(--caption-nav-space); left: auto; }
-	.caption-writing-mode { display: inline-flex; align-items: center; gap: 4px; color: var(--fg2); font-size: var(--btn-sm-font-size); white-space: nowrap; }
-	.caption-writing-mode select { max-width: 88px; border: 1px solid var(--border2); border-radius: var(--btn-sm-radius); padding: var(--btn-sm-padding); background: var(--panel); color: var(--fg); font: inherit; }
 	.zoom-controls {
 		position: absolute;
 		bottom: 14px;
@@ -756,6 +739,5 @@
 		}
 		.instruction-caption.vertical { top: 50px; right: auto; bottom: 56px; left: var(--caption-nav-space); max-width: min(46%, 12em, calc(50% - var(--caption-nav-space) - 24px)); }
 		.instruction-caption.vertical.caption-right { right: var(--caption-nav-space); left: auto; }
-		.caption-writing-mode span { display: none; }
 	}
 </style>

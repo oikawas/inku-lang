@@ -32,7 +32,7 @@
 	import type LineagePanelComponent from './LineagePanel.svelte';
 	import { measureSvgWeight, svgByteLength } from '$lib/svgWeight';
 	import { formatCanvasCapacity, groupDigits } from '$lib/formatNumber';
-	import { normalizeCaptionWritingMode, supportsVerticalCaption, type CaptionPosition, type CaptionWritingMode } from '$lib/captionWritingMode';
+	import { nextCaptionState, supportsVerticalCaption, type CaptionPosition, type CaptionWritingMode } from '$lib/captionWritingMode';
 	import { drawerScrollToRestore, emptyDrawerScrollMemory, rememberDrawerScroll, type DrawerTab } from '$lib/drawerScroll';
 	import type { createModelInspection } from '$lib/features/model-inspection/state.svelte';
 
@@ -642,13 +642,12 @@
 	);
 
 	function toggleInstructionCaption() {
-		instructionCaptionVisible = !instructionCaptionVisible;
-		void onInstructionCaptionVisibleChange(instructionCaptionVisible);
-	}
-
-	function setInstructionCaptionWritingMode(event: Event): void {
-		const mode = normalizeCaptionWritingMode((event.currentTarget as HTMLSelectElement).value);
-		void onInstructionCaptionWritingModeChange(mode);
+		const next = nextCaptionState(instructionCaptionVisible, instructionCaptionVertical, canUseVerticalInstructionCaption);
+		if (next.mode !== instructionCaptionWritingMode) void onInstructionCaptionWritingModeChange(next.mode);
+		if (next.visible !== instructionCaptionVisible) {
+			instructionCaptionVisible = next.visible;
+			void onInstructionCaptionVisibleChange(next.visible);
+		}
 	}
 
 	const fittedCaption = $derived(instructionCaptionVisible && canShowInstructionCaption && captionRect
@@ -678,7 +677,7 @@
 			if (outputTab !== 'canvas' || !result) return;
 			if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
 			// A menu over the canvas (the export menu) scrolls itself; the wheel is not a zoom there.
-			if (event.target instanceof Element && event.target.closest('.instruction-caption.vertical, .canvas-caption-writing-mode, [role="menu"]')) return;
+			if (event.target instanceof Element && event.target.closest('.instruction-caption.vertical, [role="menu"]')) return;
 			event.preventDefault();
 			const step = event.deltaY < 0 ? 0.15 : -0.15;
 			viewport.setZoom(viewport.zoom + step);
@@ -919,7 +918,6 @@
 				{instructionCaptionVisible}
 				{canShowInstructionCaption}
 				{displayInstructionText}
-				{instructionCaptionWritingMode}
 				{instructionCaptionPosition}
 				{canUseVerticalInstructionCaption}
 				{instructionCaptionVertical}
@@ -933,7 +931,6 @@
 				{currentHistoryId}
 				{isJapanese}
 				onToggleInstructionCaption={toggleInstructionCaption}
-				onInstructionCaptionWritingModeChange={setInstructionCaptionWritingMode}
 				{onToggleStar}
 				{onToggleForRevision}
 				{onToggleForShare}
@@ -1114,7 +1111,6 @@
 		{instructionCaptionVisible}
 		{canShowInstructionCaption}
 		{displayInstructionText}
-		{instructionCaptionWritingMode}
 		{instructionCaptionPosition}
 		{canUseVerticalInstructionCaption}
 		{instructionCaptionVertical}
@@ -1130,7 +1126,6 @@
 		{onGotoPrev}
 		onToggleStar={(event) => onToggleStar(markHistoryItem, event)}
 		onToggleCaption={toggleInstructionCaption}
-		onInstructionCaptionWritingModeChange={setInstructionCaptionWritingMode}
 		onClose={closePresentationMode}
 	/>
 {/if}

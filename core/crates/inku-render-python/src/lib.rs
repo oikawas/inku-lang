@@ -327,20 +327,6 @@ fn pipeline_plugin_calls<'py>(
 }
 
 #[pyfunction]
-fn pipeline_render_saved<'py>(
-    py: Python<'py>,
-    input_bytes: &Bound<'py, PyBytes>,
-) -> PyResult<Bound<'py, PyBytes>> {
-    catch_python_panic(|| {
-        Ok({
-            let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_app_logic::render_saved(input));
-            PyBytes::new(py, &output)
-        })
-    })
-}
-
-#[pyfunction]
 fn pipeline_render_saved_with_svg_limit<'py>(
     py: Python<'py>,
     input_bytes: &Bound<'py, PyBytes>,
@@ -449,41 +435,12 @@ fn pipeline_recompose<'py>(
     })
 }
 
-/// Another touch written into a work's visible instructions (the author, 2026-10-14).
-#[pyfunction]
-fn pipeline_retouch<'py>(
-    py: Python<'py>,
-    input_bytes: &Bound<'py, PyBytes>,
-) -> PyResult<Bound<'py, PyBytes>> {
-    catch_python_panic(|| {
-        Ok({
-            let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_app_logic::retouch(input));
-            PyBytes::new(py, &output)
-        })
-    })
-}
-
 /// The ranges the composition writes by name, for the host's display (draw-system05).
 #[pyfunction]
 fn pipeline_composition_ranges() -> PyResult<String> {
     catch_python_panic(|| Ok(inku_app_logic::composition_ranges()))
 }
 
-/// The states of a work's completion ranges, for the instruction editor (A3).
-#[pyfunction]
-fn pipeline_completion_range_states<'py>(
-    py: Python<'py>,
-    input_bytes: &Bound<'py, PyBytes>,
-) -> PyResult<Bound<'py, PyBytes>> {
-    catch_python_panic(|| {
-        Ok({
-            let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_app_logic::completion_range_states(input));
-            PyBytes::new(py, &output)
-        })
-    })
-}
 #[pyfunction]
 fn pipeline_placement_states<'py>(
     py: Python<'py>,
@@ -1070,7 +1027,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         pipeline_explain_plugin_diagnostics,
         module
     )?)?;
-    module.add_function(wrap_pyfunction!(pipeline_render_saved, module)?)?;
     module.add_function(wrap_pyfunction!(
         pipeline_render_saved_with_svg_limit,
         module
@@ -1081,9 +1037,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v3, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_migrate_saijiki_v4, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_recompose, module)?)?;
-    module.add_function(wrap_pyfunction!(pipeline_retouch, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_composition_ranges, module)?)?;
-    module.add_function(wrap_pyfunction!(pipeline_completion_range_states, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_placement_states, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_placement_rewrite, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_canonical_json, module)?)?;

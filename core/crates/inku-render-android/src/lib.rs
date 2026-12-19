@@ -168,17 +168,6 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_rendererRe
     })
 }
 
-/// Render one canonical request and return SVG plus metadata in one JNI call.
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_render(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    request_json: JString<'_>,
-) -> jobject {
-    render_java_request(env, request_json, None)
-}
-
 /// Render with the current host setting as the final SVG ceiling and allowance.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]

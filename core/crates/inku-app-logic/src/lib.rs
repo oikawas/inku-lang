@@ -171,35 +171,6 @@ pub fn onpu_from_work(input_bytes: Vec<u8>) -> Vec<u8> {
     .unwrap_or_else(|_| br#"{"error":"internal_invariant","message":"panic"}"#.to_vec())
 }
 
-/// Another touch written into a work's visible instructions (the author,
-/// 2026-10-14): the request names the pipeline configuration, the source and the
-/// tool asked for each sentence by its instruction index. The answer carries the
-/// schema `inku.touch-change.v1`, the sentences whose tool can change, the tools,
-/// and the rewritten source or the reason the work stays as it is; an unreadable
-/// request is `{"error": "invalid_request"}` and a panic
-/// `{"error": "internal_invariant"}`. The binding version is unchanged: this only
-/// adds a call.
-pub fn retouch(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::retouch::retouch_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
-}
-
-/// The states of a work's completion ranges for the instruction editors (A3):
-/// the request names the pipeline configuration, the editor's source and the
-/// work's record (`completion_ranges`, schema `inku.completion-ranges.v1`). The
-/// answer carries the schema `inku.completion-range-states.v1` and, for each
-/// range the record knows, its place in UTF-8 and UTF-16 offsets and its state
-/// (`completed`, `numbers_changed` or `words_changed`); an unreadable request is
-/// `{"error": "invalid_request"}` and a panic `{"error": "internal_invariant"}`.
-/// The binding version is unchanged: this only adds a call.
-pub fn completion_range_states(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::completion_ranges::completion_range_states_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
-}
 pub fn placement_states(input_bytes: Vec<u8>) -> Vec<u8> {
     catch_unwind(AssertUnwindSafe(|| {
         inku_pipeline::placement::placement_states_json(&input_bytes)
@@ -503,10 +474,6 @@ pub fn description_label_spans_export(text: String) -> Result<String, CoreCallFa
 /// The library's "by description" key (`dg1:…`), or "" when nothing is left.
 pub fn description_group_key(text: String) -> String {
     description_labels::description_group_key(&text)
-}
-
-pub fn description_group_key_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| description_group_key(text))
 }
 
 /// Title lines in Unicode scalar offsets, as JSON.

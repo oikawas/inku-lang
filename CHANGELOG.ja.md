@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Server の API から `POST /api/pipeline/completion-range-states` を消しました。Web・Apple・Android のどの画面も呼んでおらず、補完の範囲の状態は `placement_record` から読みます。共有 core からも、呼び手の無い入口（てざわりの書き換えの JSON 入口・補完の範囲の状態・上限の無い保存 Score の描画・UniFFI の記述の組の鍵）を消し、Python の native module は `pipeline_retouch`・`pipeline_completion_range_states`・`pipeline_render_saved` を出さなくなりました。描画の結果は変わりません。
+
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。

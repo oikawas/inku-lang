@@ -408,15 +408,6 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_imageR
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_completionRangeStates(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    input: JByteArray<'_>,
-) -> jbyteArray {
-    unary_bytes(env, input, inku_app_logic::completion_range_states)
-}
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_placementStates(
     env: JNIEnv<'_>,
     _receiver: JObject<'_>,
@@ -487,16 +478,6 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_migrat
     input: JByteArray<'_>,
 ) -> jbyteArray {
     unary_bytes(env, input, inku_app_logic::migrate_saijiki_v4)
-}
-
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_renderSaved(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    input: JByteArray<'_>,
-) -> jbyteArray {
-    unary_bytes(env, input, inku_app_logic::render_saved)
 }
 
 /// The provider attempt in flight for a stored snapshot, for the running row.

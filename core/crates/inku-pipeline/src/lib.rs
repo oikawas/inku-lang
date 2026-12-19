@@ -10,7 +10,6 @@ pub mod catalog_reading;
 mod catalog_reading_text;
 pub mod chunk_moves;
 pub mod colors;
-pub mod completion_ranges;
 pub mod composition;
 pub mod composition_names;
 pub mod composition_reading;

@@ -22,7 +22,7 @@
 
 名と数が一致する範囲だけ点線で示して畳む。構図の印の位置、畳む位置、数に合わせた名の変更は core に従う。原文・コピー・選択・日本語変換に札を混ぜない。
 
-読める `placement_record` を優先し、旧 `completion_ranges` は読み取り用に残す。新しい実行・保存文脈・派生・作品パックに二重に書かない。Room の表と既存パックの原本は変えない。旧 JNI `completion_range_states` は互換用に残し、`range_words_not_kept` は過去の記録の表示にだけ使う。
+読める `placement_record` を優先し、旧 `completion_ranges` は読み取り用に残す。新しい実行・保存文脈・派生・作品パックに二重に書かない。Room の表と既存パックの原本は変えない。旧 JNI `completion_range_states` の export は呼ぶ所が無いので消した。`range_words_not_kept` は過去の記録の表示にだけ使う。
 
 ## 2026-12-12 音譜 S8 と公開
 

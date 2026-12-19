@@ -52,7 +52,7 @@ class OnpuJniTest {
         assertArrayEquals(NativePipelineBridge.onpuFromWork(fixture.toString().encodeToByteArray()), portrait)
         val answer = JSONObject(portrait.decodeToString())
         assertEquals("14315741823210067899", answer.getString("seed"))
-        assertEquals("a154eba57a6b10ced54107f30eac875897fbce90b077d3ef4c1061c7c050eed4", onpuDigest(answer))
+        assertEquals("8d9928034568a2b2854c6f9138e8629dd6f2ec94fcd9f8c37094c5ba7ce132c9", onpuDigest(answer))
     }
 
     // inku-onpu-compose/src/digest.rs: domain, NUL, big-endian byte length, canonical JSON.
@@ -70,7 +70,7 @@ class OnpuJniTest {
         val works = root.resolve("inku-onpu-compose/tests/fixtures/works")
         val onpu = root.resolve("inku-onpu/tests/fixtures/onpu")
         assertEquals("11", NativeRenderBridge.onpuEngineVersion())
-        assertEquals("110", NativeRenderBridge.renderEngineVersion())
+        assertEquals("111", NativeRenderBridge.renderEngineVersion())
         val goldens = JSONArray(onpu.resolve("pcm_sha256.json").readText())
         val cases = works.listFiles()!!.filter { it.extension == "json" }.sortedBy { it.name }
         assertEquals(12, cases.size)

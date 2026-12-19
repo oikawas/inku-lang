@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A Score of a version newer than the app, or of a version the app does not know, is drawn instead of refused as unreadable. The render's warnings carry `newer_score_version` (a newer version; updating the app draws it right), `unsupported_score_version` (an unknown version) or `score_version_mismatch` (the Score uses a field newer than its stated version). A newer version is drawn by the latest edition the app knows, and the unknown fields left unread are named in `ignored_fields`. When a saved Score of a newer version names a value the app does not know (a new medium, say), only the instructions that name it are left undrawn, and their numbers and the reason are kept in `omitted_instructions`. `fixtures/render-notice-kinds.json` lists the two kinds a host shows as a note near the drawing. The drawing, the Score version and the engine version of a saved Score of a known version do not change. A saved Score with no version is read as 0.1.0, and the compatibility rewrites for `canvas: null`, `hair` and the like now apply to a saved Score's render too. The Server sends a newer Score down the resource-aware replay route.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

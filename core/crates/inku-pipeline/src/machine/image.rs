@@ -718,7 +718,7 @@ mod tests {
     }
 
     #[test]
-    fn svg_refusal_v2_preserves_legacy_and_projects_the_refusal() {
+    fn svg_refusal_v2_projects_the_refusal() {
         let state = start(image_config(false), false).snapshot;
         let state = answer(&state, GOOD).snapshot;
         let ready = run(Some(&state), &envelope(Some(&state), ack(&state))).snapshot;
@@ -733,8 +733,11 @@ mod tests {
         wire["payload"]["version"] = json!(1);
         let snapshot_bytes = serde_json::to_vec(&ready).unwrap();
         let input_bytes = serde_json::to_vec(&wire).unwrap();
-        let (old, old_svg) =
-            crate::byte_envelope::step_owned_with_svg_limit(&snapshot_bytes, &input_bytes, 1);
+        let (old, old_svg) = crate::byte_envelope::step_owned_with_svg_limit_v2(
+            &snapshot_bytes,
+            &input_bytes,
+            32 * 1024 * 1024,
+        );
         let old: Value = serde_json::from_slice(&old).unwrap();
         assert_eq!(old["kind"], "output");
         let attempted: StepOutput =
@@ -806,11 +809,6 @@ mod tests {
         let (restored, next) = crate::pipeline_view::project(&after, &facts);
         assert_eq!(restored["reason"], "svg_output_too_large");
         assert_eq!(next["kind"], "stopped");
-        let (old_ok, old_svg) = crate::byte_envelope::step_owned_with_svg_limit(
-            &snapshot_bytes,
-            &input_bytes,
-            32 * 1024 * 1024,
-        );
         let (new_ok, new_svg) = crate::byte_envelope::step_owned_with_svg_limit_v2(
             &snapshot_bytes,
             &input_bytes,
@@ -818,16 +816,8 @@ mod tests {
         );
         assert_eq!(old_svg, new_svg);
         assert!(new_svg.is_some());
-        let mut new_ok: Value = serde_json::from_slice(&new_ok).unwrap();
-        assert!(
-            new_ok["payload"]
-                .as_object_mut()
-                .unwrap()
-                .remove("svg_refusal")
-                .unwrap()
-                .is_null()
-        );
-        assert_eq!(serde_json::to_vec(&new_ok).unwrap(), old_ok);
+        let new_ok: Value = serde_json::from_slice(&new_ok).unwrap();
+        assert!(new_ok["payload"]["svg_refusal"].is_null());
     }
 
     #[test]

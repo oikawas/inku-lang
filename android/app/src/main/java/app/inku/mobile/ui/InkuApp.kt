@@ -807,6 +807,10 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                         ReplayComparisonDialog(
                             originalSvg = comparison.originalSvg, replayedSvg = comparison.replayedSvg,
                             recordedVersion = comparison.recordedVersion, currentVersion = comparison.currentVersion,
+                            renderWarnings = remember(comparison.result.renderMetadataJson) {
+                                runCatching { RenderWarning.listFrom(JSONObject(comparison.result.renderMetadataJson)) }
+                                    .getOrDefault(emptyList())
+                            },
                             provisionalSeed = if (comparison.provisionalSeed) "0" else null,
                             saving = state.replaySaving, saved = state.replaySavedHistoryId != null,
                             error = state.replayError, language = state.uiLanguage,
@@ -8969,8 +8973,8 @@ private fun PipelineStatusPanel(state: InkuUiState, viewModel: InkuViewModel) {
             RenderWarning.listFrom(state.selectedHistory?.renderMetadataJson?.let(::JSONObject))
         }.getOrDefault(emptyList())
     }.takeIf { view == null || savedCurrentRevision }.orEmpty()
-    renderWarnings.filter { it.kind in app.inku.mobile.pipeline.renderNoticeKinds }
-        .mapNotNull { S.pipelineRenderNotice(it.kind) }.distinct().forEach { notice ->
+    app.inku.mobile.pipeline.renderNoticeKindsFor(renderWarnings)
+        .mapNotNull { S.pipelineRenderNotice(it) }.forEach { notice ->
         Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
     var diagnosticsHeadingShown = false

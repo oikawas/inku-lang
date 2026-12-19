@@ -156,13 +156,6 @@ NEGATED_COLOR_MARKERS: dict[str, tuple[str, ...]] = {
     ),
 }
 MOTIF_HINT_KEYS = ("leaf_cluster", "paper_shard", "ripple_knot", "mountain_sign")
-SCORE_REPAIR_PART_MARKERS = (
-    ("adjacent_reaction", "adjacent reaction"),
-    ("angular_pulse", "angular pulse"),
-    ("vanishing_trace", "vanishing trace"),
-    ("rhythm_offset", "rhythm offset"),
-    ("inherited_memory_arc", "visual event type inherited_memory restored as a three-part memory sequence"),
-)
 T = TypeVar("T")
 
 class CliError(RuntimeError):
@@ -1290,15 +1283,10 @@ def _diversity_summary(
     angle_bins: Counter[str] = Counter()
     relation_counts: Counter[str] = Counter()
     relation_sample_count = 0
-    repair_part_counts: Counter[str] = Counter()
-    repair_part_sample_counts: Counter[str] = Counter()
     density_counts: Counter[str] = Counter()
     for artifact in artifacts:
         score = artifact["score"]
         family_counts[_composition_family_from_score(score)] += 1
-        artifact_repair_parts = _score_metrics(score).get("score_repair_part_counts") or {}
-        repair_part_counts.update(artifact_repair_parts)
-        repair_part_sample_counts.update(artifact_repair_parts.keys())
         angle_bin = _dominant_angle_bin(score)
         if angle_bin is not None:
             angle_bins[str(angle_bin)] += 1
@@ -1378,11 +1366,6 @@ def _diversity_summary(
         "family_share_max": round(max(family_counts.values()) / family_total, 6) if family_total else None,
         "relation_counts": dict(sorted(relation_counts.items())),
         "relation_sample_count": relation_sample_count,
-        "score_repair_part_counts": dict(sorted(repair_part_counts.items())),
-        "score_repair_part_sample_counts": dict(sorted(repair_part_sample_counts.items())),
-        "score_repair_part_sample_rates": {
-            key: round(value / len(artifacts), 6) for key, value in sorted(repair_part_sample_counts.items())
-        } if artifacts else {},
         "relation_sample_rate": round(relation_sample_count / len(artifacts), 6) if artifacts else None,
         "density_counts": dict(sorted(density_counts.items())),
         "replay": {
@@ -1933,7 +1916,6 @@ def _score_metrics(score: dict[str, Any] | None) -> dict[str, Any]:
     presence_gaze_counts: Counter[str] = Counter()
     relation_counts: Counter[str] = Counter()
     relation_instruction_count = 0
-    repair_part_counts: Counter[str] = Counter()
     cloudform_count = 0
     cloudform_expanded_count = 0
     cloudform_context_counts: Counter[str] = Counter()
@@ -1958,13 +1940,9 @@ def _score_metrics(score: dict[str, Any] | None) -> dict[str, Any]:
             color_counts[color] += 1
         hint = instruction.get("color_hint")
         if isinstance(hint, str):
-            hint_lower = hint.lower()
             for motif in MOTIF_HINT_KEYS:
                 if motif in hint:
                     motif_hint_counts[motif] += 1
-            for key, marker in SCORE_REPAIR_PART_MARKERS:
-                if marker in hint_lower:
-                    repair_part_counts[key] += 1
 
         relation = instruction.get("relation")
         if isinstance(relation, dict) and isinstance(relation.get("type"), str):
@@ -2028,8 +2006,6 @@ def _score_metrics(score: dict[str, Any] | None) -> dict[str, Any]:
         "score_primitive_counts": dict(sorted(primitive_counts.items())),
         "score_color_counts": dict(sorted(color_counts.items())),
         "score_motif_hint_counts": dict(sorted(motif_hint_counts.items())),
-        "score_repair_part_counts": dict(sorted(repair_part_counts.items())),
-        "score_has_repair_part": bool(repair_part_counts),
         "score_presence_counts": dict(sorted(presence_counts.items())),
         "score_presence_gaze_counts": dict(sorted(presence_gaze_counts.items())),
         "score_relation_counts": dict(sorted(relation_counts.items())),
@@ -3716,8 +3692,6 @@ def _command_batch(args: argparse.Namespace) -> int:
     aggregate_primitive: Counter[str] = Counter()
     aggregate_color: Counter[str] = Counter()
     aggregate_motif_hints: Counter[str] = Counter()
-    aggregate_repair_parts: Counter[str] = Counter()
-    aggregate_repair_part_samples: Counter[str] = Counter()
     aggregate_presence: Counter[str] = Counter()
     aggregate_presence_gaze: Counter[str] = Counter()
     aggregate_relation: Counter[str] = Counter()
@@ -3744,9 +3718,6 @@ def _command_batch(args: argparse.Namespace) -> int:
         aggregate_primitive.update(result.get("score_primitive_counts") or {})
         aggregate_color.update(result.get("score_color_counts") or {})
         aggregate_motif_hints.update(result.get("score_motif_hint_counts") or {})
-        repair_parts = result.get("score_repair_part_counts") or {}
-        aggregate_repair_parts.update(repair_parts)
-        aggregate_repair_part_samples.update(repair_parts.keys())
         aggregate_presence.update(result.get("score_presence_counts") or {})
         aggregate_presence_gaze.update(result.get("score_presence_gaze_counts") or {})
         aggregate_relation.update(result.get("score_relation_counts") or {})
@@ -3817,12 +3788,6 @@ def _command_batch(args: argparse.Namespace) -> int:
         "score_color_counts": dict(sorted(aggregate_color.items())),
         "score_motif_hint_counts": dict(sorted(aggregate_motif_hints.items())),
         "score_motif_hint_lines": _aggregate_marker_lines(results, "score_motif_hint_counts"),
-        "score_repair_part_counts": dict(sorted(aggregate_repair_parts.items())),
-        "score_repair_part_sample_counts": dict(sorted(aggregate_repair_part_samples.items())),
-        "score_repair_part_sample_rates": {
-            key: round(value / len(results), 6) for key, value in sorted(aggregate_repair_part_samples.items())
-        } if results else {},
-        "score_repair_part_lines": _aggregate_marker_lines(results, "score_repair_part_counts"),
         "score_presence_counts": dict(sorted(aggregate_presence.items())),
         "score_presence_gaze_counts": dict(sorted(aggregate_presence_gaze.items())),
         "score_presence_lines": _aggregate_marker_lines(results, "score_presence_counts"),

@@ -1107,27 +1107,6 @@ def test_score_metrics_reports_math_balance_markers():
     }
 
 
-def test_score_metrics_reports_repair_part_counts():
-    score = {
-        "instructions": [
-            {"primitive": "arc", "color": "black", "color_hint": "visual event adjacent reaction added to hold focal event"},
-            {"primitive": "polygon", "color": "blue", "color_hint": "visual event restored as a small angular pulse"},
-            {"primitive": "arc", "color": "blue", "color_hint": "vanishing trace restored with a fading endpoint"},
-            {"primitive": "square", "color": "gray", "color_hint": "visual event restored as a small handmade rhythm offset"},
-        ],
-    }
-
-    metrics = cli._score_metrics(score)
-
-    assert metrics["score_repair_part_counts"] == {
-        "adjacent_reaction": 1,
-        "angular_pulse": 1,
-        "rhythm_offset": 1,
-        "vanishing_trace": 1,
-    }
-    assert metrics["score_has_repair_part"] is True
-
-
 def test_score_metrics_reports_motif_hint_counts():
     score = {
         "instructions": [
@@ -1142,21 +1121,21 @@ def test_score_metrics_reports_motif_hint_counts():
     assert metrics["score_motif_hint_counts"] == {"leaf_cluster": 2, "paper_shard": 1}
 
 
-def test_score_metrics_counts_inherited_memory_arc_repair_part():
+def test_summaries_no_longer_report_score_repair_part_keys():
     score = {
         "instructions": [
-            {
-                "primitive": "arc",
-                "color": "gray",
-                "color_hint": "visual event type inherited_memory restored as a three-part memory sequence",
-            },
-            {"primitive": "line", "color": "black", "color_hint": "visual event adjacent reaction added to hold focal event"},
+            {"primitive": "arc", "color": "black", "color_hint": "visual event adjacent reaction added to hold focal event"},
+            {"primitive": "ellipse", "color": "green", "color_hint": "leaf_cluster motif restored from DDL intent"},
         ],
     }
 
     metrics = cli._score_metrics(score)
+    assert metrics["score_motif_hint_counts"] == {"leaf_cluster": 1}
+    assert not [key for key in metrics if "repair_part" in key]
 
-    assert metrics["score_repair_part_counts"] == {"adjacent_reaction": 1, "inherited_memory_arc": 1}
+    results = [{"line": 1, **metrics}]
+    quality = cli._aggregate_quality_metrics(results)
+    assert not [key for key in quality if "repair_part" in key]
 
 
 def test_render_response_summary_keeps_coerce_relation_metrics():

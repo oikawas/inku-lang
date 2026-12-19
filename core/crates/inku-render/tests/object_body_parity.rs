@@ -1,0 +1,340 @@
+//! R-3 (2026-12-19). An object template's body is drawn by `paint_object_body`, a second
+//! copy of the main route (`render_attempt`). The same instruction must leave the same
+//! trace in either: a body that is the whole canvas, drawn as the template of a square
+//! box, against the same instructions placed outside.
+
+use inku_render::render::render;
+use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, Score, SvgProfile};
+use serde_json::{Value, json};
+
+fn svg(score: &Value, profile: SvgProfile) -> String {
+    let score: Score = serde_json::from_value(score.clone()).expect("a Score");
+    render(RenderRequest {
+        score,
+        options: RenderOptions {
+            resolved_color_map: Default::default(),
+            catalog_id: None,
+            canvas: CanvasSize::new(1000.0, 1000.0),
+            canvas_aspect_id: "square".to_owned(),
+            svg_profile: profile,
+            render_seed: Some(2718),
+            composition_seed: Some(2718),
+            wild: false,
+            error_policy: Default::default(),
+        },
+    })
+    .expect("the Score renders")
+    .svg
+}
+
+/// The instructions drawn by hand in the Score: the same ones placed outside.
+fn outside(before: &[Value], body: &[Value]) -> Value {
+    let instructions: Vec<Value> = before.iter().chain(body).cloned().collect();
+    json!({"version": "0.25.0", "instructions": instructions})
+}
+
+/// The box that takes the whole canvas, owned by the square after `before`, and the
+/// instructions of `body` as its template.
+fn inside(before: &[Value], body: &[Value]) -> Value {
+    let mut instructions: Vec<Value> = before.to_vec();
+    instructions.push(json!({
+        "primitive": "square", "position": [0.0, 0.0], "size": [1.0, 1.0],
+        "weight": "pen", "color": "blue"
+    }));
+    json!({
+        "version": "0.25.0",
+        "instructions": instructions,
+        "object_templates": [{
+            "instruction_index": before.len(),
+            "aspect": [1, 1],
+            "body": {"version": "0.25.0", "instructions": body}
+        }]
+    })
+}
+
+// A minimal reader of the SVG the core writes: elements, attributes, no text.
+
+struct Node {
+    name: String,
+    attributes: Vec<(String, String)>,
+    children: Vec<Node>,
+}
+
+impl Node {
+    fn attribute(&self, name: &str) -> Option<&str> {
+        self.attributes
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// The `d` of every `path` at or below this element.
+    fn path_data(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        self.collect(&mut |node| {
+            if node.name == "path"
+                && let Some(d) = node.attribute("d")
+            {
+                found.push(d.to_owned());
+            }
+        });
+        found
+    }
+
+    fn collect(&self, visit: &mut impl FnMut(&Node)) {
+        visit(self);
+        for child in &self.children {
+            child.collect(visit);
+        }
+    }
+
+    fn find_by_id(&self, id: &str) -> Option<&Node> {
+        if self.attribute("id") == Some(id) {
+            return Some(self);
+        }
+        self.children.iter().find_map(|child| child.find_by_id(id))
+    }
+}
+
+fn parse(svg: &str) -> Node {
+    let bytes = svg.as_bytes();
+    let mut position = 0;
+    let mut stack = vec![Node {
+        name: String::new(),
+        attributes: Vec::new(),
+        children: Vec::new(),
+    }];
+    while position < bytes.len() {
+        if bytes[position] != b'<' {
+            position += 1;
+            continue;
+        }
+        position += 1;
+        if bytes[position] == b'/' {
+            let node = stack.pop().expect("a balanced SVG");
+            stack.last_mut().expect("a root").children.push(node);
+            while bytes[position] != b'>' {
+                position += 1;
+            }
+            position += 1;
+            continue;
+        }
+        let name_start = position;
+        while !matches!(bytes[position], b' ' | b'/' | b'>') {
+            position += 1;
+        }
+        let name = svg[name_start..position].to_owned();
+        let mut attributes = Vec::new();
+        let mut closed = false;
+        loop {
+            while bytes[position] == b' ' {
+                position += 1;
+            }
+            match bytes[position] {
+                b'/' => {
+                    closed = true;
+                    position += 1;
+                }
+                b'>' => {
+                    position += 1;
+                    break;
+                }
+                _ => {
+                    let key_start = position;
+                    while bytes[position] != b'=' {
+                        position += 1;
+                    }
+                    let key = svg[key_start..position].to_owned();
+                    position += 2;
+                    let value_start = position;
+                    while bytes[position] != b'"' {
+                        position += 1;
+                    }
+                    attributes.push((key, svg[value_start..position].to_owned()));
+                    position += 1;
+                }
+            }
+        }
+        let node = Node {
+            name,
+            attributes,
+            children: Vec::new(),
+        };
+        if closed {
+            stack.last_mut().expect("a root").children.push(node);
+        } else {
+            stack.push(node);
+        }
+    }
+    let mut root = stack.pop().expect("a root");
+    assert!(stack.is_empty(), "a balanced SVG");
+    root.children.remove(0)
+}
+
+fn count(svg: &str, needle: &str) -> usize {
+    svg.matches(needle).count()
+}
+
+// The closed arc pair's ink spread.
+
+fn closed_arc_pair() -> Vec<Value> {
+    vec![
+        json!({"primitive": "arc", "center": [0.5, 0.47], "radius": 0.0833,
+               "angle_start": -143.13, "angle_end": -36.87, "color": "green",
+               "ink_spread": "bleed"}),
+        json!({"primitive": "arc", "center": [0.5, 0.53], "radius": 0.0833,
+               "angle_start": 143.13, "angle_end": 36.87, "color": "green",
+               "filled": true, "ink_spread": "bleed",
+               "relation": {"type": "touching", "target_instruction_index": 0,
+                            "position_authority": "named_movable",
+                            "touching_constraints": {"dimensions_fixed": true,
+                                                     "direction_fixed": false}}}),
+    ]
+}
+
+/// A closed arc pair with ink spread has one spread, on its fill, in the body as outside:
+/// the two arcs are not spread again.
+#[test]
+fn a_body_spreads_a_closed_arc_pair_once() {
+    for profile in [SvgProfile::Display, SvgProfile::Editable, SvgProfile::Live] {
+        let pair = closed_arc_pair();
+        let placed = svg(&outside(&[], &pair), profile);
+        let boxed = svg(&inside(&[], &pair), profile);
+        assert!(placed.contains("closed-arc-pair-fill-v1"), "{profile:?}");
+        assert!(boxed.contains("closed-arc-pair-fill-v1"), "{profile:?}");
+        for needle in ["class=\"ink-spread-v1\"", "result=\"inkSpreadOuter\""] {
+            assert_eq!(count(&placed, needle), 1, "{profile:?} outside {needle}");
+            assert_eq!(
+                count(&boxed, needle),
+                count(&placed, needle),
+                "{profile:?} body {needle}"
+            );
+        }
+    }
+}
+
+// The free line turns away from the marks drawn before it.
+
+fn big_circle() -> Value {
+    json!({"primitive": "circle", "center": [0.5, 0.5], "radius": 0.3,
+           "weight": "pen", "color": "blue"})
+}
+
+/// A mark a free line does not avoid (a line), far from the free line.
+fn far_line() -> Value {
+    json!({"primitive": "line", "from": [0.05, 0.05], "to": [0.2, 0.05],
+           "weight": "pen", "color": "blue"})
+}
+
+fn free_line() -> Value {
+    json!({"primitive": "free_line", "from": [0.05, 0.5], "to": [0.95, 0.5],
+           "weight": "pen", "color": "red"})
+}
+
+/// The path data of the group of the free line outside, by its id (Editable).
+fn outside_free_line(score: &Value, index: usize) -> Vec<String> {
+    let root = parse(&svg(score, SvgProfile::Editable));
+    let id = format!("instruction_{index:03}_free_line_red");
+    root.find_by_id(&id)
+        .expect("the free line's group")
+        .path_data()
+}
+
+/// The path data of the body's `child`-th instruction group, in the box owned by the
+/// square at `owner` (Editable).
+fn body_instruction(score: &Value, owner: usize, child: usize) -> Vec<String> {
+    let root = parse(&svg(score, SvgProfile::Editable));
+    let id = format!("instruction_{owner:03}_square_blue");
+    let group = root.find_by_id(&id).expect("the box's group");
+    assert_eq!(group.children.len(), 1, "the body is the box's one child");
+    group.children[0].children[child].path_data()
+}
+
+/// Outside, a free line turns away from a circle drawn before it: its path is not the
+/// one it takes when the mark before it is a line, which it does not avoid.
+#[test]
+fn the_free_line_outside_avoids_a_circle_before_it() {
+    let avoiding = outside_free_line(&outside(&[], &[big_circle(), free_line()]), 1);
+    let free = outside_free_line(&outside(&[], &[far_line(), free_line()]), 1);
+    assert!(!avoiding.is_empty());
+    assert!(avoiding != free, "the path did not turn");
+}
+
+/// The same in a body: the free line avoids a mark of the body drawn before it.
+#[test]
+fn a_body_free_line_avoids_the_marks_of_its_body_before_it() {
+    let avoiding = body_instruction(&inside(&[], &[big_circle(), free_line()]), 0, 1);
+    let free = body_instruction(&inside(&[], &[far_line(), free_line()]), 0, 1);
+    assert!(!avoiding.is_empty());
+    assert!(avoiding != free, "the path did not turn");
+}
+
+/// A body free line avoids the marks outside drawn before the box.
+#[test]
+fn a_body_free_line_avoids_the_marks_outside_before_its_box() {
+    let avoiding = body_instruction(&inside(&[big_circle()], &[free_line()]), 1, 0);
+    let free = body_instruction(&inside(&[far_line()], &[free_line()]), 1, 0);
+    assert!(!avoiding.is_empty());
+    assert!(avoiding != free, "the path did not turn");
+}
+
+/// A free line outside, after the box, avoids the marks of the body (they are drawn).
+#[test]
+fn a_free_line_after_a_box_avoids_the_marks_of_its_body() {
+    let after = [free_line()];
+    let avoiding = outside_free_line(&inside_then(&[big_circle()], &after), 1);
+    let free = outside_free_line(&inside_then(&[far_line()], &after), 1);
+    assert!(!avoiding.is_empty());
+    assert!(avoiding != free, "the path did not turn");
+}
+
+/// The box at index 0 holding `body`, and `after` outside following it.
+fn inside_then(body: &[Value], after: &[Value]) -> Value {
+    let mut score = inside(&[], body);
+    for instruction in after {
+        score["instructions"]
+            .as_array_mut()
+            .expect("instructions")
+            .push(instruction.clone());
+    }
+    score
+}
+
+// The media's mixing takes the colours of the whole Score.
+
+fn wash(color: &str, x: f64) -> Value {
+    json!({"primitive": "circle", "center": [x, 0.5], "radius": 0.02, "filled": true,
+           "weight": "watercolor", "color": color})
+}
+
+/// Thirty blue washes and one red pen circle. A medium mixes its marks towards another
+/// colour of the Score, so the washes take the red (the box's own colour is blue, so
+/// the red is the body's alone); the colours of a body's instructions are colours of
+/// the Score as those outside are.
+fn washes() -> Vec<Value> {
+    let mut marks: Vec<Value> = (0..30)
+        .map(|index| wash("blue", 0.05 + 0.03 * f64::from(index)))
+        .collect();
+    marks.push(
+        json!({"primitive": "circle", "center": [0.5, 0.8], "radius": 0.02,
+                      "weight": "pen", "color": "red"}),
+    );
+    marks
+}
+
+#[test]
+fn a_body_medium_mixes_with_the_colours_of_its_body() {
+    // The watercolor writes `wc-mix` for the edge it takes from another colour.
+    let blue_only = svg(&outside(&[], &washes()[..30]), SvgProfile::Display);
+    let placed = svg(&outside(&[], &washes()), SvgProfile::Display);
+    let boxed = svg(&inside(&[], &washes()), SvgProfile::Display);
+    assert_eq!(count(&blue_only, "wc-mix"), 0);
+    assert!(
+        count(&placed, "wc-mix") > 0,
+        "outside: no wash took the red"
+    );
+    assert!(
+        count(&boxed, "wc-mix") > 0,
+        "in a body: no wash took the red of the body"
+    );
+}

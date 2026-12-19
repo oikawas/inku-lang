@@ -16,7 +16,7 @@ use crate::checked_performance::{
 use crate::compat_clip::{ClipError, ClipLimits, ClipOptions, Cutter, cut_element_refs};
 use crate::determinism::hash01;
 use crate::effects::MarkEffects;
-use crate::fills::{is_noncomputer_solid_fill, solid_mottle_filter, solid_mottle_filter_id};
+use crate::free_line::Obstacle;
 use crate::ground::render_ground;
 use crate::layers::render_presence_layer;
 use crate::mark_geometry::MarkGeometry;
@@ -565,6 +565,11 @@ fn validate_request(request: &RenderRequest) -> Result<(), RenderError> {
 /// Paint one local template into an already performed box. The template's
 /// geometry receives the box transform, while mark widths and texture scales
 /// keep the work's short-side unit.
+///
+/// The body draws what the main route (`render_attempt`) draws for the same
+/// instruction: a closed arc pair's ink spread goes on its fill alone, and a
+/// free line turns away from every mark drawn before it, the body's and the
+/// Score's (`obstacles`, in the pixels of the paper, shared with the main route).
 #[allow(clippy::too_many_arguments)]
 fn paint_object_body(
     template: &inku_score::ObjectTemplate,
@@ -585,6 +590,8 @@ fn paint_object_body(
         usize,
         (inku_score::FinalizedScore, String),
     >,
+    obstacles: &mut Vec<Obstacle>,
+    keeps_obstacles: bool,
 ) -> Result<Element, RenderError> {
     let (canvas, box_transform) =
         crate::object_template::object_box_transform(parent, request.options.canvas, containing)
@@ -714,6 +721,9 @@ fn paint_object_body(
     }
     let mut forest =
         FillPaintForest::with_prefix(scopes.len(), format!("object_{owner_index}_{copy_index}_"));
+    // The arcs of a closed pair whose fill carries the ink spread: the arcs are not
+    // spread again (as in `render_attempt`).
+    let mut closed_arc_pair_spread_marks = BTreeSet::new();
     for (performed_index, (instruction, body_entry)) in
         performed.performed_instructions().enumerate()
     {
@@ -786,6 +796,10 @@ fn paint_object_body(
             if let Some(fill) =
                 render_closed_arc_pair_fill(instruction, context, follower, follower_context)?
             {
+                if follower.ink_spread.is_some() {
+                    closed_arc_pair_spread_marks.insert(performed_index);
+                    closed_arc_pair_spread_marks.insert(follower_index);
+                }
                 let before = material_definitions.len();
                 material_definitions.extend(accepted_fills::closed_contour_definitions(
                     follower,
@@ -812,15 +826,6 @@ fn paint_object_body(
             check_mark_extent(geometry, instruction, context)?;
             allowance.add_mark();
             let definitions_start = (material_definitions.len(), surface_definitions.len());
-            if profile != SvgProfile::Compat
-                && owns_surface(instruction.primitive)
-                && is_noncomputer_solid_fill(instruction)
-                && instruction.weight != crate::types::Weight::OilPaint
-                && !accepted_fills::active(instruction)
-            {
-                let (filter_id, seed) = solid_mottle_filter_id(instruction, context);
-                material_definitions.push(solid_mottle_filter(&filter_id, seed));
-            }
             material_definitions.extend(accepted_fills::definitions(
                 instruction,
                 geometry,
@@ -831,8 +836,20 @@ fn paint_object_body(
                 geometry,
                 context,
                 body_entry.line_centerline.as_deref(),
-                &[],
+                obstacles,
             );
+            if keeps_obstacles
+                && let Some(obstacle) = free_line_obstacle(
+                    instruction,
+                    geometry,
+                    context,
+                    context
+                        .geometry_transform
+                        .in_short_side_units(canvas.unit()),
+                )
+            {
+                obstacles.push(obstacle);
+            }
             let mark = if let Some(surface) = render_surface(instruction, geometry, context) {
                 let mut combined = Element::new("g");
                 combined.push(mark);
@@ -842,15 +859,19 @@ fn paint_object_body(
             } else {
                 mark
             };
-            let mark = crate::ink_spread::wrap(
-                mark,
-                instruction,
-                context,
-                &[
-                    material_definitions.as_slice(),
-                    surface_definitions.as_slice(),
-                ],
-            );
+            let mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
+                mark
+            } else {
+                crate::ink_spread::wrap(
+                    mark,
+                    instruction,
+                    context,
+                    &[
+                        material_definitions.as_slice(),
+                        surface_definitions.as_slice(),
+                    ],
+                )
+            };
             allowance.spend(
                 std::iter::once(&mark)
                     .chain(&material_definitions[definitions_start.0..])
@@ -1428,10 +1449,18 @@ fn render_attempt(
     let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&scanned_instructions);
     // The Score's colours, resolved, for the mixing of the media (Saijiki v3): a share of
     // the knife's planes, a watercolour's edges and oil paint's passes take another
-    // colour of the same Score. The scope ends with this render.
+    // colour of the same Score, those of the bodies of its object templates too (a body
+    // is drawn in this Score). The scope ends with this render.
     let _media_palette = crate::media::PaletteScope::enter(
         scanned_instructions
             .iter()
+            .chain(
+                performance
+                    .score
+                    .object_templates
+                    .iter()
+                    .flat_map(|template| template.body.instructions.iter()),
+            )
             .map(|instruction| {
                 crate::palette::resolve_color(
                     instruction.color,
@@ -1466,7 +1495,8 @@ fn render_attempt(
             crate::types::Weight::Crayon,
             crate::types::Weight::Chalk,
             crate::types::Weight::BrushThick,
-            crate::types::Weight::Drypoint,
+            // The drypoint's (and the etching's) filter is written by no mark: the
+            // general branch of `with_texture_filter` leaves it out (render engine 111).
             crate::types::Weight::BrushThin,
             crate::types::Weight::Pen,
         ] {
@@ -1542,8 +1572,13 @@ fn render_attempt(
     // The boxes of the marks drawn so far that are not lines: each free line
     // turns away from those drawn before it (I-715). Only a Score with a free
     // line keeps them, so every other work draws as before.
-    let keeps_obstacles = performance.score.uses_free_line();
-    let mut obstacles = Vec::new();
+    let keeps_obstacles = performance.score.uses_free_line()
+        || performance
+            .score
+            .object_templates
+            .iter()
+            .any(|template| template.body.uses_free_line());
+    let mut obstacles: Vec<Obstacle> = Vec::new();
     let mut object_diagnostics = Vec::new();
     // The reserves that are shown, melted into one mask (PRODUCT-PLAN 5-2).
     // Hidden reserves (past a frame's limit) are not gathered: no definition
@@ -1770,6 +1805,8 @@ fn render_attempt(
                     &mut allowance,
                     &mut body_diagnostics,
                     &mut digests.templates,
+                    &mut obstacles,
+                    keeps_obstacles,
                 )?;
                 if visible {
                     for mut diagnostic in body_diagnostics {
@@ -1831,15 +1868,6 @@ fn render_attempt(
                 check_mark_extent(geometry, single, context)?;
                 allowance.add_mark();
                 let definitions_start = (material_definitions.len(), surface_definitions.len());
-                if profile != SvgProfile::Compat
-                    && owns_surface(single.primitive)
-                    && is_noncomputer_solid_fill(single)
-                    && single.weight != crate::types::Weight::OilPaint
-                    && !accepted_fills::active(single)
-                {
-                    let (filter_id, seed) = solid_mottle_filter_id(single, context);
-                    material_definitions.push(solid_mottle_filter(&filter_id, seed));
-                }
                 material_definitions.extend(accepted_fills::definitions(single, geometry, context));
                 let base_mark = render_instruction_with_line_centerline(
                     single,
@@ -2647,6 +2675,8 @@ mod tests {
             &mut allowance,
             &mut Vec::new(),
             &mut Default::default(),
+            &mut Vec::new(),
+            false,
         )
         .unwrap();
         assert_eq!(body.children().len(), 2);
@@ -2781,6 +2811,8 @@ mod tests {
                 &mut OutputAllowance::default(),
                 &mut Vec::new(),
                 &mut Default::default(),
+                &mut Vec::new(),
+                false,
             )
             .unwrap();
             let mut doc = Document::new(request.options.canvas);

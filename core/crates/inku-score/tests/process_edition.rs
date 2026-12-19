@@ -46,7 +46,7 @@ fn a_process_needs_score_025_and_reads_back() {
 }
 
 #[test]
-fn a_process_inside_an_object_template_body_needs_its_own_edition() {
+fn a_process_inside_an_object_template_body_is_refused_whatever_its_edition() {
     let body = |version: &str| {
         json!({"version":"0.25.0","instructions":[{"primitive":"square"}],
         "object_templates":[{"instruction_index":0,"aspect":[1,1],
@@ -57,7 +57,13 @@ fn a_process_inside_an_object_template_body_needs_its_own_edition() {
         error.contains("process requires Score version 0.25.0"),
         "{error}"
     );
-    assert!(read(&body("0.25.0")).is_ok());
+    // The edition is read first; a body of 0.25.0 is refused for the process itself
+    // (the renderer reads a process on its main route only).
+    let error = read(&body("0.25.0")).unwrap_err().to_string();
+    assert!(
+        error.contains("object template body cannot contain process"),
+        "{error}"
+    );
 }
 
 #[test]

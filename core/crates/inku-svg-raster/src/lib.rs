@@ -401,9 +401,11 @@ fn output_geometry(
 
 /// Parse and rasterize one immutable SVG artifact into premultiplied RGBA8.
 ///
-/// `resvg` is compiled without its default text, system-font, and raster-image
-/// features. `resources_dir` remains unset, so this boundary neither discovers
-/// host fonts nor resolves SVG resources from the filesystem or network.
+/// `resvg` is compiled with its `text` feature but without its system-font and
+/// raster-image features, so text is drawn only with the font files a host
+/// passes ([`prepare_fonts`]); with none, text is left out. `resources_dir`
+/// remains unset, so this boundary neither discovers host fonts nor resolves SVG
+/// resources from the filesystem or network.
 pub fn rasterize(svg: &str, options: RasterOptions) -> Result<RasterOutput, RasterError> {
     rasterize_tree(&parse_tree(svg)?, options)
 }

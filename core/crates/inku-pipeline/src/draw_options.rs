@@ -102,6 +102,19 @@ fn toggle(value: &Value) -> Value {
     }
 }
 
+/// The position notation (`words` or `numbers`) a saved work's context recorded
+/// for its description DDL, from `config.description_ddl.placement`; `null` when
+/// it recorded none or something else. Every host reads the same place, so the
+/// record [`options_of_work`] takes is built from this and not from a host's own
+/// reading of the context (S7, 02:P-11).
+#[must_use]
+pub fn placement_of_context(context: &Value) -> Value {
+    json!(valid_string(
+        &context["config"]["description_ddl"]["placement"],
+        &PLACEMENT_MODES
+    ))
+}
+
 /// Read only recorded facts; do not infer missing options from the DDL.
 ///
 /// `resolved_catalog_mode` (optional) is the mode the run resolved, as the
@@ -821,6 +834,22 @@ mod tests {
         assert_eq!(model["settings"]["stage1_model"], "chosen");
         assert_eq!(model["settings"]["stage2_model"], "chosen");
         assert!(model["settings"].get("vision_model").is_none());
+    }
+
+    #[test]
+    fn the_placement_a_context_recorded_is_read_in_one_place() {
+        let context = |value: Value| json!({"config":{"description_ddl":{"placement":value}}});
+        assert_eq!(placement_of_context(&context(json!("words"))), "words");
+        assert_eq!(placement_of_context(&context(json!("numbers"))), "numbers");
+        for other in [json!("both"), json!(""), json!(1), json!(null)] {
+            assert!(placement_of_context(&context(other)).is_null());
+        }
+        assert!(placement_of_context(&json!({"config":{}})).is_null());
+        assert!(placement_of_context(&Value::Null).is_null());
+        // The saved row's draw options take it from the snapshot's config.
+        let record = json!({"draw_route":"read_and_draw","placement":
+            placement_of_context(&context(json!("numbers")))});
+        assert_eq!(options_of_work(&record)["placement"], "numbers");
     }
 
     #[test]

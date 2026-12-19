@@ -30,6 +30,11 @@ struct Contract {
 #[derive(Deserialize)]
 struct RecordFields {
     fields: Vec<Field>,
+    /// Fields a pack row may carry that no host maps to a column of its own
+    /// (`pack_optional`): the reader and the writer allow them, and
+    /// `validate_pack_field` checks their content.
+    #[serde(default)]
+    pack_fields: Vec<Field>,
 }
 
 #[derive(Deserialize)]
@@ -56,6 +61,13 @@ fn fields(kind: &str) -> Option<impl Iterator<Item = &'static Field>> {
             "required_common" | "optional_common"
         )
     }))
+}
+
+fn pack_fields(kind: &str) -> &'static [Field] {
+    match kind {
+        "history" => &CONTRACT.records["history"].pack_fields,
+        _ => &[],
+    }
 }
 
 type RawObject<'a> = BTreeMap<String, &'a RawValue>;
@@ -346,19 +358,32 @@ fn validate_refinement(row: &RawObject<'_>, writing: bool) -> Check<()> {
     Ok(())
 }
 
+/// The content check of one pack-only field the contract names.
+fn validate_pack_field(name: &str, row: &RawObject<'_>) -> Check<()> {
+    match name {
+        "migration_placement" => {
+            let m = read::<crate::machine::MigrationPlacement>(row, name)
+                .ok_or_else(|| invalid(name))?;
+            if (m.words.is_empty() && !m.legacy_redraw)
+                || m.words
+                    .iter()
+                    .any(|s| s.is_empty() || s.chars().count() > 200)
+            {
+                return Err(invalid("migration words"));
+            }
+            Ok(())
+        }
+        _ => Err(invalid(format!("unknown pack field {name}"))),
+    }
+}
+
 fn validate_record(kind: &str, row: &RawObject<'_>, writing: bool) -> Check<()> {
     if kind == "refinement" {
         return validate_refinement(row, writing);
     }
-    if kind == "history" && row.contains_key("migration_placement") {
-        let m = read::<crate::machine::MigrationPlacement>(row, "migration_placement")
-            .ok_or_else(|| invalid("migration_placement"))?;
-        if (m.words.is_empty() && !m.legacy_redraw)
-            || m.words
-                .iter()
-                .any(|s| s.is_empty() || s.chars().count() > 200)
-        {
-            return Err(invalid("migration words"));
+    for field in pack_fields(kind) {
+        if row.contains_key(&field.name) {
+            validate_pack_field(&field.name, row)?;
         }
     }
     if let Some(fields) = fields(kind) {
@@ -620,14 +645,39 @@ fn plan_inner(input: &[u8]) -> Check<Value> {
         &node_history,
         expected["history"],
     )
+    .map(Decision::into_value)
 }
 
-fn decide(
-    records: &[Record],
-    existing: &Existing,
+/// What the import takes from the file, before it is written as the answer.
+struct Decision<'a> {
+    works: Vec<&'a str>,
+    roots: BTreeMap<&'a str, &'a str>,
+    edges: Vec<&'a str>,
+    annotations: Vec<&'a String>,
+    colophons: Vec<&'a String>,
+    refinements: Vec<&'a String>,
+    skipped: usize,
+    skipped_trashed: usize,
+    restored_edges: Vec<&'a str>,
+}
+
+impl Decision<'_> {
+    fn into_value(self) -> Value {
+        #[cfg(test)]
+        PLANS_BUILT.with(|built| built.set(built.get() + 1));
+        json!({"outcome":"ok","works":self.works,"node_roots":self.roots,"edges":self.edges,
+              "annotations":self.annotations,"colophons":self.colophons,
+              "refinements":self.refinements,"skipped":self.skipped,
+              "skipped_trashed":self.skipped_trashed,"restored_edges":self.restored_edges})
+    }
+}
+
+fn decide<'a>(
+    records: &'a [Record],
+    existing: &'a Existing,
     node_history: &HashMap<&str, Option<&str>>,
     history_count: usize,
-) -> Check<Value> {
+) -> Check<Decision<'a>> {
     let mut works = Vec::new();
     let mut accepted = HashSet::new();
     let mut imported = HashSet::new();
@@ -744,11 +794,24 @@ fn decide(
             _ => {}
         }
     }
-    Ok(
-        json!({"outcome":"ok","works":works,"node_roots":roots,"edges":edges,"annotations":annotations,
-              "colophons":colophons,"refinements":refinements,"skipped":history_count-works.len(),
-              "skipped_trashed":skipped_trashed,"restored_edges":restored_edges}),
-    )
+    Ok(Decision {
+        skipped: history_count - works.len(),
+        works,
+        roots,
+        edges,
+        annotations,
+        colophons,
+        refinements,
+        skipped_trashed,
+        restored_edges,
+    })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times `decide` built the plan's JSON, for the test that fixes
+    /// it at once per request.
+    static PLANS_BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 pub fn plan(request: &[u8]) -> Vec<u8> {
@@ -790,7 +853,7 @@ fn encode_inner(request: &[u8]) -> Check<Option<Vec<u8>>> {
         let allowed = match &common {
             Some(fields) => {
                 fields.iter().any(|field| field.name == *name)
-                    || (kind == "history" && name == "migration_placement")
+                    || pack_fields(&kind).iter().any(|field| field.name == *name)
             }
             None if kind == "annotation" => ANNOTATION_FIELDS.contains(&name.as_str()),
             None if kind == "refinement" => {

@@ -272,17 +272,20 @@ fn raster_output_object(
 }
 
 type FontCacheKey = Vec<(String, u64, std::time::SystemTime)>;
+type FontCache =
+    std::collections::HashMap<FontCacheKey, std::sync::Arc<inku_svg_raster::PreparedFonts>>;
+
+static FONT_CACHE: std::sync::OnceLock<std::sync::Mutex<FontCache>> = std::sync::OnceLock::new();
 
 /// One prepared font database per font-file set, reused while the files are
 /// unchanged (the Server's `font_database` cache, by path, size and mtime).
+/// Only the newest database of a path set is kept: a file that changed leaves
+/// no older copy of its set behind.
 fn cached_fonts(
     font_files: &[String],
 ) -> Result<std::sync::Arc<inku_svg_raster::PreparedFonts>, BindingError> {
     use std::collections::HashMap;
-    use std::sync::{Arc, Mutex, OnceLock};
-
-    type FontCache = HashMap<FontCacheKey, Arc<inku_svg_raster::PreparedFonts>>;
-    static CACHE: OnceLock<Mutex<FontCache>> = OnceLock::new();
+    use std::sync::{Arc, Mutex};
 
     let mut key = Vec::with_capacity(font_files.len());
     for path in font_files {
@@ -291,7 +294,7 @@ fn cached_fonts(
             .map_err(|error| BindingError::invalid(format!("font file {path}: {error}")))?;
         key.push((path.clone(), size, modified));
     }
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let cache = FONT_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(found) = cache
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -303,10 +306,15 @@ fn cached_fonts(
         inku_svg_raster::prepare_fonts(font_files)
             .map_err(|error| BindingError::invalid(format!("font preparation failed: {error}")))?,
     );
-    cache
+    let mut cache = cache
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(key, Arc::clone(&fonts));
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    cache.retain(|old, _| {
+        !old.iter()
+            .map(|entry| &entry.0)
+            .eq(key.iter().map(|entry| &entry.0))
+    });
+    cache.insert(key, Arc::clone(&fonts));
     Ok(fonts)
 }
 
@@ -408,6 +416,44 @@ mod tests {
             .join("../../../server/src/inku_server/fonts/NotoSerifJP-Variable.ttf")
             .to_string_lossy()
             .into_owned()
+    }
+
+    /// A font file that changes leaves only its newest database in the cache
+    /// (S7, 04:S-14).
+    #[test]
+    fn a_changed_font_file_replaces_its_cache_entry() {
+        let directory =
+            std::env::temp_dir().join(format!("inku-font-cache-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let copy = directory.join("a.ttf");
+        std::fs::copy(noto_serif(), &copy).unwrap();
+        let files = [copy.to_string_lossy().into_owned()];
+        let entries = || {
+            FONT_CACHE
+                .get()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .keys()
+                .filter(|key| key.iter().map(|entry| &entry.0).eq(files.iter()))
+                .count()
+        };
+        let first = cached_fonts(&files).unwrap();
+        assert!(std::sync::Arc::ptr_eq(
+            &first,
+            &cached_fonts(&files).unwrap()
+        ));
+        assert_eq!(entries(), 1);
+        let mut longer = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&copy)
+            .unwrap();
+        std::io::Write::write_all(&mut longer, b"\0").unwrap();
+        drop(longer);
+        let second = cached_fonts(&files).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&first, &second));
+        assert_eq!(entries(), 1);
+        std::fs::remove_dir_all(&directory).unwrap();
     }
 
     #[test]

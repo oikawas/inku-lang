@@ -2945,10 +2945,19 @@ pub(crate) fn validate_execution_projection_boundary(
     {
         return Err(Stage15InputBoundaryError::SourceLanguage);
     }
-    for sidecar in document.macro_locks() {
-        let Some(identity) = definitions
+    // Each identity validates a definition and hashes its canonical JSON, so it is
+    // computed once for all the locks, not once per lock.
+    let identities: Vec<_> = if document.macro_locks().is_empty() {
+        Vec::new()
+    } else {
+        definitions
             .iter()
             .filter_map(|definition| definition.identity().ok())
+            .collect()
+    };
+    for sidecar in document.macro_locks() {
+        let Some(identity) = identities
+            .iter()
             .find(|identity| identity.qualified_name() == sidecar.qualified_name())
         else {
             return Err(Stage15InputBoundaryError::DefinitionProjection);

@@ -84,6 +84,9 @@
         {"name": "lineage_node_id", "affinity": "TEXT", "nullable": true, "classification": "required_common", "encoding": "text"},
         {"name": "title", "affinity": "TEXT", "nullable": true, "classification": "optional_common", "encoding": "utf8_text"}
       ],
+      "pack_fields": [
+        {"name": "migration_placement", "nullable": false, "classification": "pack_optional", "encoding": "json_object"}
+      ],
       "constraints": {
         "primary_key": ["id"],
         "unique": [["lineage_node_id"]],

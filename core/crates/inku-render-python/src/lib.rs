@@ -877,14 +877,19 @@ struct FontFileKey {
     modified: std::time::SystemTime,
 }
 
+type FontCache =
+    std::collections::HashMap<Vec<FontFileKey>, std::sync::Arc<resvg::usvg::fontdb::Database>>;
+
+static FONT_CACHE: std::sync::OnceLock<std::sync::Mutex<FontCache>> = std::sync::OnceLock::new();
+
+/// One font database per font-file set, reused while the files are unchanged.
+/// Only the newest database of a path set is kept: a file that changed leaves
+/// no older copy of its set behind.
 fn font_database(
     font_files: &[String],
 ) -> Result<std::sync::Arc<resvg::usvg::fontdb::Database>, String> {
     use std::collections::HashMap;
-    use std::sync::{Arc, Mutex, OnceLock};
-
-    type FontCache = HashMap<Vec<FontFileKey>, Arc<resvg::usvg::fontdb::Database>>;
-    static CACHE: OnceLock<Mutex<FontCache>> = OnceLock::new();
+    use std::sync::{Arc, Mutex};
 
     let mut key = Vec::with_capacity(font_files.len());
     for (index, path) in font_files.iter().enumerate() {
@@ -908,7 +913,7 @@ fn font_database(
             modified,
         });
     }
-    let mut cache = CACHE
+    let mut cache = FONT_CACHE
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -935,6 +940,11 @@ fn font_database(
     fonts.set_monospace_family("Liberation Mono");
     let fonts = Arc::new(fonts);
     if unchanged {
+        cache.retain(|old, _| {
+            !old.iter()
+                .map(|entry| &entry.path)
+                .eq(key.iter().map(|entry| &entry.path))
+        });
         cache.insert(key, Arc::clone(&fonts));
     }
     Ok(fonts)
@@ -1130,6 +1140,51 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[cfg(test)]
 mod tests {
+    /// A font file that changes leaves only its newest database in the cache
+    /// (S7, 04:S-14).
+    #[test]
+    fn a_changed_font_file_replaces_its_cache_entry() {
+        let directory =
+            std::env::temp_dir().join(format!("inku-font-cache-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let copy = directory.join("a.ttf");
+        std::fs::copy(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../server/src/inku_server/fonts/NotoSerifJP-Variable.ttf"
+            ),
+            &copy,
+        )
+        .unwrap();
+        let files = [copy.to_string_lossy().into_owned()];
+        let entries = || {
+            super::FONT_CACHE
+                .get()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .keys()
+                .filter(|key| key.iter().map(|entry| &entry.path).eq(files.iter()))
+                .count()
+        };
+        let first = super::font_database(&files).unwrap();
+        assert!(std::sync::Arc::ptr_eq(
+            &first,
+            &super::font_database(&files).unwrap()
+        ));
+        assert_eq!(entries(), 1);
+        let mut longer = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&copy)
+            .unwrap();
+        std::io::Write::write_all(&mut longer, b"\0").unwrap();
+        drop(longer);
+        let second = super::font_database(&files).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&first, &second));
+        assert_eq!(entries(), 1);
+        std::fs::remove_dir_all(&directory).unwrap();
+    }
+
     #[test]
     fn raster_reuses_font_database_and_keeps_png_bytes() {
         let font = concat!(

@@ -50,7 +50,10 @@ pub(crate) fn project_compilation_for_execution(
     limits: MacroExpansionLimits,
 ) -> ExecutionProjectionResult {
     let Some(lock) = compilation.compiler_lock.as_ref() else {
-        return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+        return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+            compilation,
+            "no_compiler_lock",
+        ));
     };
     if sha256_hex(&crate::compiler_lock_hash_input(lock)) != lock.full_digest
         || lock.geometry_policy_id != crate::GEOMETRY_RESOLUTION_POLICY_ID
@@ -60,10 +63,16 @@ pub(crate) fn project_compilation_for_execution(
             .iter()
             .any(|diagnostic| diagnostic.stops_all_execution())
     {
-        return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+        return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+            compilation,
+            "stopping_diagnostic",
+        ));
     }
     let Some(semantic) = compilation.semantic_document.as_ref() else {
-        return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+        return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+            compilation,
+            "no_semantic_document",
+        ));
     };
     if semantic
         .instruction_association
@@ -87,7 +96,10 @@ pub(crate) fn project_compilation_for_execution(
                 }),
         })
     {
-        return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+        return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+            compilation,
+            "omission_unit_out_of_range",
+        ));
     }
 
     let mut keep = vec![true; semantic.ast.instructions.len()];
@@ -199,7 +211,10 @@ pub(crate) fn project_compilation_for_execution(
                 macro_or_instruction_unit(&semantic.ast, &indices)
             }
         } else {
-            return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "omission_without_unit",
+            ));
         };
         diagnostics.push(CompilerExecutionDiagnostic {
             issue_kind,
@@ -244,7 +259,10 @@ pub(crate) fn project_compilation_for_execution(
     projected_ast.complete = true;
 
     let Some(binding) = compilation.accepted_parameter_binding().cloned() else {
-        return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+        return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+            compilation,
+            "no_parameter_binding",
+        ));
     };
     let original_owners = semantic
         .canonical_bytes
@@ -254,7 +272,12 @@ pub(crate) fn project_compilation_for_execution(
     let original_ordinals = match original_owners {
         Ok(Some(owners)) => Some(owners.source_semantic_ordinals()),
         Ok(None) => None,
-        Err(_) => return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation)),
+        Err(_) => {
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "original_owners",
+            ));
+        }
     };
     let mut omitted_binding_indices = omitted_bindings(&projected_ast, &binding);
     let mut owners = match semantic_macro_execution_owners_for_projection(
@@ -264,7 +287,12 @@ pub(crate) fn project_compilation_for_execution(
         &omitted_binding_indices,
     ) {
         Ok(owners) => owners,
-        Err(_) => return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation)),
+        Err(_) => {
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "retained_owners",
+            ));
+        }
     };
     let projection_ordinals = owners.source_semantic_ordinals();
 
@@ -279,19 +307,30 @@ pub(crate) fn project_compilation_for_execution(
         .unwrap_or(projected_bytes.as_slice());
     let seed_text = match std::str::from_utf8(seed_bytes) {
         Ok(value) => value,
-        Err(_) => return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation)),
+        Err(_) => {
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "seed_not_utf8",
+            ));
+        }
     };
 
     let (mut expansion, seed_identities) = if semantic.canonical_bytes.is_some() {
         let Some(existing) = compilation.macro_expansion.as_ref() else {
-            return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "no_macro_expansion",
+            ));
         };
         if existing
             .diagnostics
             .iter()
             .any(|diagnostic| diagnostic.kind.stops_all_execution())
         {
-            return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "expansion_stops_all_execution",
+            ));
         }
         let retained = owners
             .owners()
@@ -300,7 +339,12 @@ pub(crate) fn project_compilation_for_execution(
             .collect::<BTreeSet<_>>();
         let subset = match exact_successful_expansion_subset(existing, &retained) {
             Ok(value) => value,
-            Err(_) => return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation)),
+            Err(_) => {
+                return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                    compilation,
+                    "expansion_subset",
+                ));
+            }
         };
         let selected_seeds = owners
             .owners()
@@ -314,7 +358,10 @@ pub(crate) fn project_compilation_for_execution(
             })
             .collect::<Vec<_>>();
         if selected_seeds.len() != owners.owners().len() {
-            return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "seed_count_mismatch",
+            ));
         }
         let identities = selected_seeds
             .iter()
@@ -326,7 +373,10 @@ pub(crate) fn project_compilation_for_execution(
             match derive_projection_seeds(seed_text, &binding, &owners, composition_seed) {
                 Ok(value) => value,
                 Err(_) => {
-                    return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+                    return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                        compilation,
+                        "projection_seeds",
+                    ));
                 }
             };
         let expanded = expand_selected_macros(
@@ -341,7 +391,10 @@ pub(crate) fn project_compilation_for_execution(
             .iter()
             .any(|diagnostic| diagnostic.kind.stops_all_execution())
         {
-            return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "reexpansion_stops_all_execution",
+            ));
         }
         let failed_ordinals = expanded
             .diagnostics
@@ -408,7 +461,10 @@ pub(crate) fn project_compilation_for_execution(
             ) {
                 Ok(value) => value,
                 Err(_) => {
-                    return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+                    return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                        compilation,
+                        "reexpansion",
+                    ));
                 }
             };
         }
@@ -419,7 +475,12 @@ pub(crate) fn project_compilation_for_execution(
             .collect::<BTreeSet<_>>();
         let subset = match exact_successful_expansion_subset(&expanded, &retained) {
             Ok(value) => value,
-            Err(_) => return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation)),
+            Err(_) => {
+                return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                    compilation,
+                    "expansion_subset_of_reexpansion",
+                ));
+            }
         };
         let selected = selected_seeds
             .into_iter()
@@ -447,11 +508,19 @@ pub(crate) fn project_compilation_for_execution(
             .validate_seed_identities(seed_bytes, &expansion, &seed_identities, composition_seed)
             .is_err()
     {
-        return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));
+        return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+            compilation,
+            "seed_identities",
+        ));
     }
     let expanded_bytes = match expanded_meaning_canonical_bytes_with_owners(&owners, &expansion) {
         Ok(value) => value,
-        Err(_) => return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation)),
+        Err(_) => {
+            return ExecutionProjectionResult::Stopped(stopped_diagnostics(
+                compilation,
+                "expanded_bytes",
+            ));
+        }
     };
     let projection_bytes = if reprojected {
         canonical_ast_bytes(&projected_ast)
@@ -718,8 +787,12 @@ fn compiler_issues(
         .collect()
 }
 
+/// The diagnostics of a compilation the execution stops on. When the
+/// compilation names no issue, the stop is an integrity failure of the
+/// projection and `cause` names the check that failed.
 pub(crate) fn stopped_diagnostics(
     compilation: &TypedDdlCompilation,
+    cause: impl std::fmt::Display,
 ) -> Vec<CompilerExecutionDiagnostic> {
     let mut diagnostics = compiler_issues(compilation)
         .into_iter()
@@ -737,7 +810,7 @@ pub(crate) fn stopped_diagnostics(
         diagnostics.push(CompilerExecutionDiagnostic {
             issue_kind: CompilerExecutionIssueKind::BlockingDiagnostic,
             issue_id: "execution_projection_integrity".to_owned(),
-            reason: "execution_projection_integrity".to_owned(),
+            reason: format!("execution_projection_integrity: {cause}"),
             span: None,
             disposition: CompilerExecutionDisposition::Stopped,
         });
@@ -1069,6 +1142,40 @@ fn omitted_bindings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stop with no issue to report names the check that failed in its
+    /// reason, so it can be traced (S7, 01:D-13); the issue id is unchanged.
+    #[test]
+    fn a_stop_without_an_issue_names_the_failed_check() {
+        let document = crate::NormalizedDdlDocument::new(
+            "place one red circle at center.",
+            crate::ResolvedInstructionLanguage::En,
+            Vec::new(),
+        )
+        .unwrap();
+        let mut compilation = crate::compile_typed_ddl(
+            document,
+            &[],
+            Some(1),
+            crate::MacroExpansionLimits {
+                max_invocations: 16,
+                max_depth: 16,
+                max_evaluation_steps: 1_000,
+                max_nodes_per_invocation: 100,
+                max_total_nodes: 500,
+            },
+        );
+        compilation.holes.clear();
+        compilation.conflicts.clear();
+        compilation.blocking_diagnostics.clear();
+        let diagnostics = stopped_diagnostics(&compilation, "seed_identities");
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].issue_id, "execution_projection_integrity");
+        assert_eq!(
+            diagnostics[0].reason,
+            "execution_projection_integrity: seed_identities"
+        );
+    }
 
     #[test]
     fn omitted_relation_does_not_skip_an_inline_fill_dependency() {

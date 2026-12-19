@@ -893,3 +893,76 @@ fn upgrades_fill_the_route_from_the_description_record_in_every_host() {
     assert_eq!(android(false, true), "read_and_draw");
     assert_eq!(android(false, false), Value::Null);
 }
+
+/// The action table in the head of `saved_work.rs` is the catalog a host
+/// author reads, so it lists exactly the actions `dispatch` answers: every
+/// arm (and every arm of the shipping defaults it hands the rest to) has a
+/// row, and every row names an action the entry knows (S7, 04:S-9). A few rows
+/// are answered by a module the shipping defaults hand on to, so the second half
+/// is checked by calling the action, not by reading arms.
+#[test]
+fn the_action_table_lists_every_action_dispatch_answers() {
+    let source = include_str!("../saved_work.rs");
+    let rows: BTreeSet<String> = source
+        .lines()
+        .take_while(|line| line.starts_with("//!"))
+        .filter(|line| line.starts_with("//! | `"))
+        .flat_map(|line| {
+            let cell = line.trim_start_matches("//! | ");
+            let cell = cell.split(" | ").next().unwrap_or_default();
+            cell.split('`')
+                .skip(1)
+                .step_by(2)
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .collect();
+
+    let arms = |text: &str| -> BTreeSet<String> {
+        text.lines()
+            .map(str::trim_start)
+            .filter(|line| line.starts_with('"') || line.starts_with("| \""))
+            .filter(|line| line.contains("=>") || line.ends_with('"'))
+            .flat_map(|line| {
+                let head = line.split("=>").next().unwrap_or(line);
+                head.split('"')
+                    .skip(1)
+                    .step_by(2)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|name| {
+                name.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            })
+            .collect()
+    };
+    let dispatch = {
+        let start = source.find("fn dispatch(").unwrap();
+        let end = start + source[start..].find("\n}\n").unwrap();
+        &source[start..end]
+    };
+    let shipping = {
+        let text = include_str!("../shipping_defaults.rs");
+        let start = text.find("pub fn answer(").unwrap();
+        let end = start + text[start..].find("\n}\n").unwrap();
+        &text[start..end]
+    };
+    let mut answered = arms(dispatch);
+    answered.extend(arms(shipping));
+    // The arms of a nested `match` over the payload are not actions.
+    for not_an_action in ["snapshot", "input", "max_svg_bytes"] {
+        answered.remove(not_an_action);
+    }
+    assert!(answered.contains("build") && answered.contains("pipeline_defaults"));
+
+    let missing: Vec<_> = answered.difference(&rows).collect();
+    assert!(missing.is_empty(), "actions with no row: {missing:?}");
+    for row in &rows {
+        let reply = call(&json!({"action": row}));
+        assert!(
+            !(reply["code"] == "invalid" && reply["reason"] == "action"),
+            "{row} is a row but not an action"
+        );
+    }
+}

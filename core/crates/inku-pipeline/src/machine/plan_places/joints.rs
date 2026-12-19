@@ -71,7 +71,6 @@ fn connect(
     let mut next = plan.clone();
     let layer = next.plan.layers.get_mut(i)?;
     if own.ends.is_some() && matches!(layer.shape.as_str(), "line" | "free_line") {
-        layer.attributes.remove(&Slot::Size);
         // The two endpoints now carry both the length and the direction.
         layer.size = None;
         layer.turn = None;

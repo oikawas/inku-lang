@@ -1,0 +1,112 @@
+{
+ "about": "Cases of the description meter that the Server's Python (mora.py, syllables.py) and the core's Rust (description_meter.rs) both answer; each side's test reads this table. The meaning of the fields is the answer's: ja mora, phrases, unread; en syllables, lines, unknown.",
+ "cases": [
+  {
+   "name": "haiku_with_number_and_note",
+   "language": "ja",
+   "text": "１．古池や[季語は蛙]\n蛙飛び込む\n水の音",
+   "expected": {
+    "mora": 17,
+    "phrases": [
+     5,
+     7,
+     5
+    ],
+    "unread": []
+   }
+  },
+  {
+   "name": "kanji_read_by_dictionary",
+   "language": "ja",
+   "text": "今日は東京で雨",
+   "expected": {
+    "mora": 10,
+    "phrases": [
+     10
+    ],
+    "unread": []
+   }
+  },
+  {
+   "name": "kanji_the_dictionary_cannot_read",
+   "language": "ja",
+   "text": "濡",
+   "expected": {
+    "mora": 2,
+    "phrases": [
+     2
+    ],
+    "unread": [
+     "濡"
+    ]
+   }
+  },
+  {
+   "name": "leading_and_trailing_bom_are_not_text",
+   "language": "ja",
+   "text": "﻿古池や﻿",
+   "expected": {
+    "mora": 5,
+    "phrases": [
+     5
+    ],
+    "unread": []
+   }
+  },
+  {
+   "name": "haiku_with_number_and_note",
+   "language": "en",
+   "text": "1. An old silent pond[not read]\nA frog jumps into the pond\nSplash! Silence again.",
+   "expected": {
+    "syllables": 17,
+    "lines": [
+     5,
+     7,
+     5
+    ],
+    "unknown": []
+   }
+  },
+  {
+   "name": "word_the_dictionary_lacks_is_estimated",
+   "language": "en",
+   "text": "zzqvblat",
+   "expected": {
+    "syllables": 1,
+    "lines": [
+     1
+    ],
+    "unknown": [
+     "zzqvblat"
+    ]
+   }
+  },
+  {
+   "name": "a_line_of_only_a_bom_is_not_a_line",
+   "language": "en",
+   "text": "hello\n﻿\nhello",
+   "expected": {
+    "syllables": 4,
+    "lines": [
+     2,
+     2
+    ],
+    "unknown": []
+   }
+  },
+  {
+   "name": "control_separators_are_trimmed_lines_stay",
+   "language": "en",
+   "text": "\u001c\u001d\nhello\n\u001e\u001f",
+   "expected": {
+    "syllables": 2,
+    "lines": [
+     0,
+     2,
+     0
+    ],
+    "unknown": []
+   }
+  }
+ ]
+}

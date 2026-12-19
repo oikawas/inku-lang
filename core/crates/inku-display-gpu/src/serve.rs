@@ -59,10 +59,16 @@ fn respond(
     let windows = match gpu.get_or_insert_with(GpuWindows::new) {
         Ok(windows) => windows,
         Err(error) => {
-            return Response::Failure {
+            let response = Response::Failure {
                 code: error.code.to_owned(),
                 message: error.message.clone(),
             };
+            // A machine with no Metal device or no supported one stays that way, so
+            // the answer is kept; a failure to make the context or recorder may pass.
+            if !keeps_failed_start(error.code) {
+                *gpu = None;
+            }
+            return response;
         }
     };
     let region = request.region;
@@ -83,8 +89,25 @@ fn respond(
             stride: drawn.stride,
             pixels: drawn.pixels,
         },
-        Err(error) => failure(error),
+        Err(error) => {
+            // The context and recorder that failed to draw are made afresh by the
+            // next request, as they are after a panic.
+            if resets_gpu_after(error.code) {
+                *gpu = None;
+            }
+            failure(error)
+        }
     }
+}
+
+/// The start failures that no later request can cure.
+fn keeps_failed_start(code: &str) -> bool {
+    matches!(code, "gpu_unavailable" | "gpu_unsupported")
+}
+
+/// The draw failures after which the GPU objects are not trusted again.
+fn resets_gpu_after(code: &str) -> bool {
+    matches!(code, "gpu_insert" | "gpu_read" | "gpu_surface" | "gpu_snap")
 }
 
 fn hex(digest: &[u8; 32]) -> String {
@@ -142,5 +165,28 @@ impl Scenes {
         let entry = self.entries.get_mut(digest)?;
         entry.used = self.clock;
         Some(&entry.scene)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// After a failed draw the GPU objects are made afresh, and a start that may
+    /// pass is tried again; only a machine without Metal keeps its answer
+    /// (S7, 03:R-5).
+    #[test]
+    fn the_gpu_is_made_afresh_after_the_failures_a_new_one_can_cure() {
+        for code in ["gpu_insert", "gpu_read", "gpu_surface", "gpu_snap"] {
+            assert!(resets_gpu_after(code), "{code}");
+        }
+        for code in ["gpu_unavailable", "gpu_unsupported"] {
+            assert!(keeps_failed_start(code), "{code}");
+            assert!(!resets_gpu_after(code), "{code}");
+        }
+        for code in ["gpu_context", "gpu_recorder"] {
+            assert!(!keeps_failed_start(code), "{code}");
+        }
+        assert!(!resets_gpu_after("internal_invariant"));
     }
 }

@@ -360,20 +360,14 @@ pub(super) use joints::{attach, rejoin};
 pub(super) fn place(plan: &mut WorkPlan, jointed: &composition::Jointed, lang: Language) {
     for (layer, &i) in plan.layers.iter_mut().zip(&jointed.order) {
         let index = jointed.regions[i];
+        // The direction the reading gave is used here or dropped, never kept.
+        let angle = layer.free_line_direction.take();
         // The reading never overrides a pair of endpoints supplied by the plan.
         if layer.place.as_ref().is_some_and(|p| !p.numbers.is_empty()) {
-            if layer.shape == "free_line" {
-                layer.attributes.remove(&Slot::Angle);
-            }
             continue;
         }
         let Some(range) = composition::written_range(index) else {
             continue;
-        };
-        let angle = if layer.shape == "free_line" {
-            layer.attributes.remove(&Slot::Angle)
-        } else {
-            None
         };
         let p = layer.place.get_or_insert_with(|| PlanPhrase {
             kind: if angle.is_some() { "segment" } else { "range" }.into(),
@@ -411,6 +405,26 @@ pub(super) fn place(plan: &mut WorkPlan, jointed: &composition::Jointed, lang: L
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// X3: a free line the reading gave a direction to but that stays where it is
+    /// (the pinned answer has no range words) must not carry that direction on
+    /// into the plan: Saijiki v5 has no angle word, so nothing can print it.
+    #[test]
+    fn a_pinned_free_line_keeps_no_direction_from_the_reading() {
+        let jointed = composition::Jointed {
+            order: vec![0],
+            regions: vec![composition::pinned_answer()],
+            joints: vec![None],
+        };
+        let (mut plan, _) = inku_ddl::work_plan::normalize_work_plan(
+            &json!({"layers":[{"shape":"free_line","action":"draw","count":1}]}),
+        );
+        plan.layers[0].free_line_direction = Some("rising".into());
+        place(&mut plan, &jointed, Language::En);
+        assert!(plan.layers[0].attributes.is_empty());
+        assert_eq!(plan.layers[0].free_line_direction, None);
+    }
+
     #[test]
     fn m7_free_line_ends_follow_the_reading_unless_already_written() {
         let jointed = composition::Jointed {
@@ -426,18 +440,14 @@ mod tests {
             let (mut plan, _) = inku_ddl::work_plan::normalize_work_plan(
                 &json!({"layers":[{"shape":"free_line","action":"draw","count":1}]}),
             );
-            plan.layers[0]
-                .attributes
-                .insert(Slot::Angle, direction.into());
+            plan.layers[0].free_line_direction = Some(direction.into());
             place(&mut plan, &jointed, Language::En);
             let phrase = plan.layers[0].place.as_ref().unwrap();
             assert_eq!(phrase.kind, "segment");
             assert_eq!(phrase.numbers, want);
             let explicit = ["0.1", "0.2", "0.3", "0.4"];
             plan.layers[0].place.as_mut().unwrap().numbers = explicit.map(String::from).to_vec();
-            plan.layers[0]
-                .attributes
-                .insert(Slot::Angle, direction.into());
+            plan.layers[0].free_line_direction = Some(direction.into());
             place(&mut plan, &jointed, Language::En);
             assert_eq!(plan.layers[0].place.as_ref().unwrap().numbers, explicit);
         }

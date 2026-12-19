@@ -15,11 +15,15 @@ fn hex(text: &str) -> String {
     // The aspect tool's `process` field (Score 0.25.0) is absent from every
     // instruction here; drop its Debug text so the digests stay the ones taken
     // before the field existed. The same for the context's limits (2026-12-08),
-    // which none of these answers reaches.
-    let text = text.replace(", process: None", "").replace(
-        ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",
-        "",
-    );
+    // which none of these answers reaches. And the plan layer's free-line
+    // direction (2026-12-19), which is never set here.
+    let text = text
+        .replace(", process: None", "")
+        .replace(", free_line_direction: None", "")
+        .replace(
+            ", limits: ScoreLimits { max_instructions: 64, max_marks: 400 }",
+            "",
+        );
     Sha256::digest(text.as_bytes())
         .iter()
         .map(|byte| format!("{byte:02x}"))

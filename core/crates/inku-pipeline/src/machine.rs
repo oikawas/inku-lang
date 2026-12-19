@@ -2602,7 +2602,7 @@ impl PipelineSnapshot {
         );
         // I-715 B2: a free line takes its direction from how the reading moves
         // it, by the layer numbers of the plan the reading saw.
-        let plan = composition::with_free_line_angles(plan, reading);
+        let plan = composition::with_free_line_directions(plan, reading);
         let (mut composed, ranges, joints) =
             composition::composed_plan_with_joints(&plan, &jointed);
         plan_places::place(&mut composed, &jointed, self.config.language);

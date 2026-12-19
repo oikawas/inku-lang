@@ -392,15 +392,6 @@ pub fn work_plan_capabilities() -> &'static WorkPlanCapabilities {
     })
 }
 
-/// Retired vocabulary is used only to read historical plan responses.
-#[must_use]
-pub fn legacy_work_plan_capabilities() -> &'static WorkPlanCapabilities {
-    static LEGACY: OnceLock<WorkPlanCapabilities> = OnceLock::new();
-    LEGACY.get_or_init(|| {
-        serde_json::from_slice(include_bytes!("../assets/work-plan-capabilities-v3.json"))
-            .expect("archived capability matrix")
-    })
-}
 /// One drawing layer: a single standalone DDL sentence.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct WorkPlanLayer {
@@ -418,6 +409,12 @@ pub struct WorkPlanLayer {
     pub count: u32,
     /// Accepted optional attributes keyed by slot.
     pub attributes: BTreeMap<WorkPlanSlot, String>,
+    /// The way a free line moves (`rising`, `falling` or `horizontal`), set by the
+    /// composition step from the reading and read once by the placement that turns
+    /// it into two end points. It lives only between those two calls, so it is not
+    /// part of a plan's wire form and never printed.
+    #[serde(skip)]
+    pub free_line_direction: Option<String>,
 }
 
 impl WorkPlanLayer {
@@ -583,11 +580,7 @@ pub fn work_plan_response_schema_with_plugins(plugins: &[String]) -> Value {
     layer.insert("shape".into(), json!({"type": "string", "enum": shapes}));
     layer.insert(
         "proportion".into(),
-        enum_schema(
-            ids(WorkPlanSlot::Proportion)
-                .into_iter()
-                .filter(|v| !matches!(v.as_str(), "tall" | "wide" | "full_width" | "half_width")),
-        ),
+        enum_schema(ids(WorkPlanSlot::Proportion)),
     );
     layer.insert(
         "action".into(),
@@ -602,6 +595,7 @@ pub fn work_plan_response_schema_with_plugins(plugins: &[String]) -> Value {
             slot,
             WorkPlanSlot::Action
                 | WorkPlanSlot::Position
+                | WorkPlanSlot::Size
                 | WorkPlanSlot::Angle
                 | WorkPlanSlot::LineUpDirection
         ) {
@@ -892,14 +886,6 @@ pub fn normalize_work_plan_with_plugins(
             }
         };
         for slot in WorkPlanSlot::LAYER_ATTRIBUTES {
-            let capabilities = if matches!(
-                slot,
-                WorkPlanSlot::Position | WorkPlanSlot::Angle | WorkPlanSlot::LineUpDirection
-            ) {
-                legacy_work_plan_capabilities()
-            } else {
-                capabilities
-            };
             if slot == WorkPlanSlot::Action || (slot.field() == "size" && layer["size"].is_object())
             {
                 continue;
@@ -941,11 +927,6 @@ pub fn normalize_work_plan_with_plugins(
             } else {
                 out.attributes.insert(slot, value);
             }
-        }
-        if out.action != "line_up"
-            && let Some(value) = out.attributes.remove(&WorkPlanSlot::LineUpDirection)
-        {
-            note(Some(index), "line_up_direction", value, "requires_line_up");
         }
         if out.attribute(WorkPlanSlot::MotionQuality).is_none() {
             for slot in [WorkPlanSlot::MotionAmplitude, WorkPlanSlot::MotionSpacing] {
@@ -1357,10 +1338,6 @@ fn print_layer_ja(
         ));
         out.push_str(MarkerId::JaNi.surface());
         out.push('、');
-    } else if let Some(place) = layer.attribute(WorkPlanSlot::Position) {
-        out.push_str(&surface(WorkPlanSlot::Position, place, ja));
-        out.push_str(MarkerId::JaNi.surface());
-        out.push('、');
     }
     // The colors the marks take in turn say the color of every mark, before its
     // noun phrase, and a fade follows them.
@@ -1428,7 +1405,6 @@ fn print_layer_ja(
             WorkPlanSlot::Density,
             WorkPlanSlot::Surface,
             WorkPlanSlot::Handling,
-            WorkPlanSlot::Angle,
         ]
     } else {
         &[
@@ -1438,7 +1414,6 @@ fn print_layer_ja(
             WorkPlanSlot::Continuity,
             WorkPlanSlot::Handling,
             WorkPlanSlot::Surface,
-            WorkPlanSlot::Angle,
         ]
     };
     for &slot in order {
@@ -1453,9 +1428,6 @@ fn print_layer_ja(
         out.push_str(&surface(WorkPlanSlot::Proportion, proportion, ja));
         out.push_str(no);
     }
-    if let Some(size) = layer.attribute(WorkPlanSlot::Size) {
-        out.push_str(&ja_modifier(&surface(WorkPlanSlot::Size, size, ja)));
-    }
     match numeric
         .and_then(|numeric| numeric.sides)
         .and_then(|sides| polygon_noun(sides, ja))
@@ -1467,10 +1439,6 @@ fn print_layer_ja(
         )),
     }
     out.push_str(MarkerId::JaWo.surface());
-    if let Some(direction) = layer.attribute(WorkPlanSlot::LineUpDirection) {
-        out.push_str(&surface(WorkPlanSlot::LineUpDirection, direction, ja));
-        out.push_str(MarkerId::JaNi.surface());
-    }
     out.push_str(&format!(
         "{}{}",
         layer.count,
@@ -1517,7 +1485,6 @@ fn print_layer_en(
         WorkPlanSlot::Fineness,
         WorkPlanSlot::Density,
         WorkPlanSlot::Surface,
-        WorkPlanSlot::Angle,
     ] {
         if slot == WorkPlanSlot::Color && cycle.is_some() || handling_unseen(layer, slot) {
             continue;
@@ -1528,9 +1495,6 @@ fn print_layer_en(
     }
     if let Some(proportion) = &layer.proportion {
         words.push(surface(WorkPlanSlot::Proportion, proportion, en));
-    }
-    if let Some(size) = layer.attribute(WorkPlanSlot::Size) {
-        words.push(surface(WorkPlanSlot::Size, size, en));
     }
     match numeric
         .and_then(|numeric| numeric.sides)
@@ -1576,13 +1540,6 @@ fn print_layer_en(
         "one".to_owned()
     };
     let mut out = format!("{action} {count} {}", words.join(" "));
-    if let Some(direction) = layer.attribute(WorkPlanSlot::LineUpDirection) {
-        // Line-up direction is the direction word's adverb form.
-        out.push_str(&format!(
-            " {}ly",
-            surface(WorkPlanSlot::LineUpDirection, direction, en)
-        ));
-    }
     if let Some(place) = numeric.and_then(|numeric| numeric.place) {
         out.push_str(&place.written_en());
     } else if let Some(p) = &layer.place {
@@ -1595,11 +1552,6 @@ fn print_layer_en(
             range.bound(2),
             range.bound(1),
             range.bound(3)
-        ));
-    } else if let Some(place) = layer.attribute(WorkPlanSlot::Position) {
-        out.push_str(&format!(
-            " at the {}",
-            surface(WorkPlanSlot::Position, place, en)
         ));
     }
     if let Some(colors) = cycle {
@@ -1661,13 +1613,10 @@ fn plan_ids_by_semantic_id() -> &'static BTreeMap<WorkPlanSlot, BTreeMap<String,
             (WorkPlanSlot::Shape, "katachi"),
             (WorkPlanSlot::Proportion, "wariai"),
             (WorkPlanSlot::Action, "ugoki"),
-            (WorkPlanSlot::Position, "basho"),
             (WorkPlanSlot::Color, "iro"),
             (WorkPlanSlot::Surface, "omote"),
-            (WorkPlanSlot::LineUpDirection, "katamuki"),
             (WorkPlanSlot::Tool, "tezawari"),
             (WorkPlanSlot::Continuity, "tsuranari"),
-            (WorkPlanSlot::Angle, "katamuki"),
             (WorkPlanSlot::Handling, "sabaki"),
             (WorkPlanSlot::Fineness, "kime"),
             (WorkPlanSlot::Ground, "ji"),
@@ -1703,21 +1652,6 @@ fn plan_id(slot: WorkPlanSlot, term: &crate::SemanticTerm) -> Option<String> {
         .cloned()
 }
 
-/// The plan's size word for a parsed relative scale (its English surface).
-fn plan_size_id(value: CoreModifierValue) -> Option<String> {
-    current_modifier_forms(ResolvedInstructionLanguage::En)
-        .relative_scale
-        .iter()
-        .find(|(_, candidate)| *candidate == value)
-        .map(|(surface, _)| canonical_wire_id(surface))
-        .filter(|id| {
-            work_plan_vocabulary()
-                .terms(WorkPlanSlot::Size)
-                .iter()
-                .any(|term| term.id == *id)
-        })
-}
-
 /// The plan's thinness word for a parsed thinness (its English surface).
 fn plan_thinness_id(value: CoreModifierValue) -> Option<String> {
     current_modifier_forms(ResolvedInstructionLanguage::En)
@@ -1750,11 +1684,15 @@ pub fn plan_layer(instruction: &crate::SemanticInstruction) -> Option<WorkPlanLa
     {
         return None;
     }
+    // Saijiki v5 has no angle word (`katamuki`), so an instruction with one is not
+    // a plan's.
+    if entity.angle.is_some() {
+        return None;
+    }
     let mut layer = composition_layer(instruction)?;
     for (slot, term) in [
         (WorkPlanSlot::Tool, entity.touch.as_ref()),
         (WorkPlanSlot::Continuity, entity.continuity.as_ref()),
-        (WorkPlanSlot::Angle, entity.angle.as_ref()),
         (WorkPlanSlot::Handling, entity.surface.intensity.as_ref()),
         (WorkPlanSlot::Fineness, entity.surface.fineness.as_ref()),
         (WorkPlanSlot::Density, entity.surface.density.as_ref()),
@@ -1840,16 +1778,16 @@ pub fn composition_layer(instruction: &crate::SemanticInstruction) -> Option<Wor
         Some(quantity) => u32::try_from(quantity.value).ok()?,
         None => 1,
     };
+    // Saijiki v5 has no place word (`basho`), relative size word (`ookisa`) or
+    // direction word (`katamuki`) either, so an instruction with one is a value
+    // outside the plan's words.
+    if instruction.position.is_some()
+        || entity.relative_scale.is_some()
+        || instruction.layout_direction.is_some()
+    {
+        return None;
+    }
     let mut attributes = BTreeMap::new();
-    if let Some(place) = &instruction.position {
-        attributes.insert(
-            WorkPlanSlot::Position,
-            plan_id(WorkPlanSlot::Position, place)?,
-        );
-    }
-    if let Some(scale) = &entity.relative_scale {
-        attributes.insert(WorkPlanSlot::Size, plan_size_id(scale.value)?);
-    }
     if let Some(color) = &entity.color {
         attributes.insert(WorkPlanSlot::Color, plan_id(WorkPlanSlot::Color, color)?);
     }
@@ -1857,12 +1795,6 @@ pub fn composition_layer(instruction: &crate::SemanticInstruction) -> Option<Wor
         attributes.insert(
             WorkPlanSlot::Surface,
             plan_id(WorkPlanSlot::Surface, surface)?,
-        );
-    }
-    if let Some(direction) = &instruction.layout_direction {
-        attributes.insert(
-            WorkPlanSlot::LineUpDirection,
-            plan_id(WorkPlanSlot::LineUpDirection, direction)?,
         );
     }
     Some(WorkPlanLayer {
@@ -2131,13 +2063,8 @@ pub fn work_plan_source_compiles_cleanly(
         && result.downstream_diagnostics().is_empty()
 }
 
-/// Proportion and angle pairs a plan never takes although they compile. An
-/// angle turns the shape, so `vertical` turns a `tall` shape 90° and the two
-/// words that each say upright draw it lying down (I-710).
-const AVOIDED_ANGLES: [(&str, &str); 1] = [("tall", "vertical")];
-
 /// Derive the per-form capability matrix by compiling one printed sentence per
-/// value, leaving out the angles in [`AVOIDED_ANGLES`]. The embedded asset must
+/// value. The embedded asset must
 /// equal this derivation for the current vocabulary and compiler. Each shape
 /// compiles its own few hundred sentences, so the shapes are derived side by
 /// side on their own threads; the matrix is keyed by form, whatever finishes first.
@@ -2216,6 +2143,7 @@ fn derive_shape_capabilities(
                     action: action.id.clone(),
                     count: 1,
                     attributes: BTreeMap::new(),
+                    free_line_direction: None,
                 };
                 accepted(&layer).then_some(layer)
             });
@@ -2232,33 +2160,10 @@ fn derive_shape_capabilities(
             }
             let mut values = Vec::new();
             for term in vocabulary.terms(slot) {
-                if slot == WorkPlanSlot::Angle
-                    && proportion
-                        .as_deref()
-                        .is_some_and(|value| AVOIDED_ANGLES.contains(&(value, term.id.as_str())))
-                {
-                    continue;
-                }
                 let mut layer = base.clone();
                 if slot == WorkPlanSlot::Action {
                     layer.action = term.id.clone();
                     layer.count = 5;
-                } else if slot == WorkPlanSlot::LineUpDirection {
-                    // Direction exists only on line-up and must print in both languages.
-                    layer.action = "line_up".to_owned();
-                    layer.count = 5;
-                    layer.attributes.insert(slot, term.id.clone());
-                    let plan = WorkPlan {
-                        layers: vec![layer.clone()],
-                        ..WorkPlan::default()
-                    };
-                    let en = ResolvedInstructionLanguage::En;
-                    if accepted(&layer)
-                        && work_plan_source_compiles_cleanly(&print_work_plan(&plan, en), en)
-                    {
-                        values.push(term.id.clone());
-                    }
-                    continue;
                 } else {
                     if matches!(
                         slot,

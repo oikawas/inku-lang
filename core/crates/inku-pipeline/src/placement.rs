@@ -25,6 +25,16 @@ struct Input {
 }
 
 impl Input {
+    /// A host that sends its run configuration also sends the source limit it
+    /// draws with: a longer source (or opened source) is not read.
+    fn within_limit(&self) -> bool {
+        self.config.as_ref().is_none_or(|config| {
+            [Some(self.source.as_str()), self.opened_source.as_deref()]
+                .into_iter()
+                .flatten()
+                .all(|source| crate::recompose::source_within_limit(config, source))
+        })
+    }
     fn document(&self) -> Option<NormalizedDdlDocument> {
         self.document_for(&self.source)
     }
@@ -791,6 +801,7 @@ fn rewrite(input: Input) -> Option<Value> {
 fn call(bytes: &[u8], op: fn(Input) -> Option<Value>) -> Vec<u8> {
     serde_json::from_slice(bytes)
         .ok()
+        .filter(Input::within_limit)
         .and_then(op)
         .unwrap_or_else(|| json!({"error":"invalid_request"}))
         .to_string()

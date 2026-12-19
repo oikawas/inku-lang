@@ -302,9 +302,10 @@ pub fn core_modifier_surface_forms(
     core_modifier_surface_forms_in(crate::saijiki::reader(), language)
 }
 
-/// The modifier forms one edition reads. Saijiki v4 owns its thinness and relative-scale
-/// words (ふとさ・おおきさ) and the forms are built from them; the retired editions read the
-/// fixed tables the migration needs to recognize their documents.
+/// The modifier forms one edition reads. Saijiki v4 and v5 own their thinness words (ふとさ)
+/// and v4 also its relative-scale words (おおきさ); each edition's forms are built from its own
+/// asset. The editions before v4 read the fixed tables the migration needs to recognize their
+/// documents.
 pub(crate) fn core_modifier_surface_forms_in(
     edition: SaijikiEdition,
     language: ResolvedInstructionLanguage,
@@ -314,10 +315,13 @@ pub(crate) fn core_modifier_surface_forms_in(
         ResolvedInstructionLanguage::En => ("regular", "sides "),
     };
     let (thinness, relative_scale) = match (edition, language) {
-        (SaijikiEdition::V5, _) => (asset_core_modifier_forms(language, "thinness"), &[][..]),
+        (SaijikiEdition::V5, _) => (
+            asset_core_modifier_forms(SaijikiEdition::V5, language, "thinness"),
+            asset_core_modifier_forms(SaijikiEdition::V5, language, "relative_scale"),
+        ),
         (SaijikiEdition::V4, _) => (
-            asset_core_modifier_forms(language, "thinness"),
-            asset_core_modifier_forms(language, "relative_scale"),
+            asset_core_modifier_forms(SaijikiEdition::V4, language, "thinness"),
+            asset_core_modifier_forms(SaijikiEdition::V4, language, "relative_scale"),
         ),
         (_, ResolvedInstructionLanguage::Ja) => (THINNESS_SURFACES_JA, RELATIVE_SCALE_SURFACES_JA),
         (_, ResolvedInstructionLanguage::En) => (THINNESS_SURFACES_EN, RELATIVE_SCALE_SURFACES_EN),
@@ -330,18 +334,22 @@ pub(crate) fn core_modifier_surface_forms_in(
     }
 }
 
-/// The surfaces of the current asset's words of one core modifier dimension, longest first
+/// The surfaces of one edition's asset words of one core modifier dimension, longest first
 /// so a longer form is tried before a shorter one it contains (`very small` before `small`).
-/// The canonical surface of a word comes before its other forms.
+/// The canonical surface of a word comes before its other forms. Each edition builds from its
+/// own asset: an edition whose asset changes a word is read with the changed word.
 fn asset_core_modifier_forms(
+    edition: SaijikiEdition,
     language: ResolvedInstructionLanguage,
     dimension: &str,
 ) -> &'static [(&'static str, CoreModifierValue)] {
     use std::sync::OnceLock;
-    static FORMS: OnceLock<[Vec<(&'static str, CoreModifierValue)>; 4]> = OnceLock::new();
-    let forms = FORMS.get_or_init(|| {
+    type Forms = [Vec<(&'static str, CoreModifierValue)>; 4];
+    static V4_FORMS: OnceLock<Forms> = OnceLock::new();
+    static V5_FORMS: OnceLock<Forms> = OnceLock::new();
+    let build_all = |edition: SaijikiEdition| -> Forms {
         let build = |language: ResolvedInstructionLanguage, dimension: &str| {
-            let mut forms = SaijikiEdition::V4
+            let mut forms = edition
                 .asset()
                 .categories
                 .iter()
@@ -372,7 +380,14 @@ fn asset_core_modifier_forms(
             build(ResolvedInstructionLanguage::En, "thinness"),
             build(ResolvedInstructionLanguage::En, "relative_scale"),
         ]
-    });
+    };
+    let forms = match edition {
+        SaijikiEdition::V4 => V4_FORMS.get_or_init(|| build_all(SaijikiEdition::V4)),
+        SaijikiEdition::V5 => V5_FORMS.get_or_init(|| build_all(SaijikiEdition::V5)),
+        SaijikiEdition::V1 | SaijikiEdition::V2 | SaijikiEdition::V3 => {
+            unreachable!("the retired editions read fixed tables, not asset words")
+        }
+    };
     let index = match (language, dimension) {
         (ResolvedInstructionLanguage::Ja, "thinness") => 0,
         (ResolvedInstructionLanguage::Ja, _) => 1,
@@ -1523,7 +1538,7 @@ fn candidates_at_uncached(
         }
     }
 
-    if edition != SaijikiEdition::V5
+    if !edition.grammar().retires_connected_phrases
         && let Some((length, canonical_identity)) =
             crate::saijiki::connected_endpoint_phrase(&source[start_byte..])
                 .or_else(|| crate::saijiki::connected_path_phrase(&source[start_byte..]))
@@ -2384,7 +2399,7 @@ fn has_japanese_coordination_right_boundary(
     };
     if is_separator(character)
         || character == 'と'
-        || (edition == SaijikiEdition::V5
+        || (edition.grammar().numeric_size_boundary
             && japanese_numeric_size_keyword_end(source, start_byte).is_some())
         || qualified_macro_end(source, start_byte).is_some()
     {
@@ -2448,7 +2463,7 @@ fn japanese_number_run_start(source: &str, end_byte: usize) -> usize {
     for (index, ch) in source[..end_byte].char_indices().rev() {
         if ch.is_ascii_digit()
             || ('０'..='９').contains(&ch)
-            || japanese_digit(ch).is_some()
+            || kanji_digit(ch).is_some()
             || japanese_small_unit(ch).is_some()
             || japanese_large_unit(ch).is_some()
             || NATIVE_TSU_CARDINALS_JA
@@ -2629,7 +2644,7 @@ fn diagnostic(
 fn japanese_kanji_cardinal_at(source: &str, start_byte: usize) -> Option<(usize, u64)> {
     let mut end_byte = start_byte;
     for (offset, character) in source[start_byte..].char_indices() {
-        if japanese_digit(character).is_none()
+        if kanji_digit(character).is_none()
             && japanese_small_unit(character).is_none()
             && japanese_large_unit(character).is_none()
         {
@@ -2662,7 +2677,7 @@ fn parse_japanese_kanji_cardinal(surface: &str) -> Option<u64> {
     let mut last_large_unit = u64::MAX;
 
     for character in surface.chars() {
-        if let Some(digit) = japanese_digit(character) {
+        if let Some(digit) = kanji_digit(character) {
             if digit == 0 || pending_digit.replace(digit).is_some() {
                 return None;
             }
@@ -2694,7 +2709,7 @@ fn parse_japanese_kanji_cardinal(surface: &str) -> Option<u64> {
     (value > 0).then_some(value)
 }
 
-fn japanese_digit(character: char) -> Option<u64> {
+fn kanji_digit(character: char) -> Option<u64> {
     match character {
         '零' | '〇' => Some(0),
         '一' => Some(1),
@@ -3013,6 +3028,10 @@ fn is_separator(character: char) -> bool {
 mod tests {
     /// A long run of relative-scale words compiles on a thread with the stack
     /// of a host's background thread (512 KiB); 400 such words overflowed it.
+    ///
+    /// Only Saijiki v4 reads relative-scale words, and the v4 migration still does, so the
+    /// compile runs under the v4 reader (the reader is per thread, hence inside the spawned
+    /// thread). The same guard for v5's own constructs is `tests/parser_worst_case.rs`.
     #[test]
     fn a_long_run_of_scale_words_compiles_on_a_small_stack() {
         use crate::{
@@ -3040,7 +3059,8 @@ mod tests {
                         max_nodes_per_invocation: 100,
                         max_total_nodes: 500,
                     };
-                    let _ = compile_typed_ddl(document, &[], None, limits);
+                    let _ =
+                        crate::saijiki::read_v4(|| compile_typed_ddl(document, &[], None, limits));
                 }
             })
             .unwrap()
@@ -3048,6 +3068,7 @@ mod tests {
         assert!(compiled.is_ok());
     }
 
+    /// Under the v4 reader, like the test above: v5 reads no size words.
     #[test]
     fn p0_repeated_size_words_compile_in_both_languages() {
         use crate::{
@@ -3075,7 +3096,7 @@ mod tests {
                     max_nodes_per_invocation: 100,
                     max_total_nodes: 500,
                 };
-                let _ = compile_typed_ddl(doc, &[], None, limits);
+                let _ = crate::saijiki::read_v4(|| compile_typed_ddl(doc, &[], None, limits));
                 eprintln!("p0 size words {language:?} {count}: {:?}", start.elapsed());
             }
             return;
@@ -3102,6 +3123,61 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
     }
+    /// The v5 thickness forms come from the v5 asset's ふとさ words, read here straight from the
+    /// embedded JSON (not through the asset type the forms are built from).
+    #[test]
+    fn v5_thickness_forms_are_the_surfaces_of_the_v5_futosa_words() {
+        use super::*;
+        let asset: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../assets/saijiki-v5.json")).unwrap();
+        let futosa = asset["categories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|category| category["key"] == "futosa")
+            .unwrap();
+        for (language, surface, parser_surfaces) in [
+            (
+                ResolvedInstructionLanguage::Ja,
+                "surface_ja",
+                "parser_surfaces_ja",
+            ),
+            (
+                ResolvedInstructionLanguage::En,
+                "surface_en",
+                "parser_surfaces_en",
+            ),
+        ] {
+            let mut expected = std::collections::BTreeSet::new();
+            for word in futosa["words"].as_array().unwrap() {
+                expected.insert(word[surface].as_str().unwrap().to_owned());
+                for extra in word[parser_surfaces].as_array().into_iter().flatten() {
+                    expected.insert(extra.as_str().unwrap().to_owned());
+                }
+            }
+            let forms = core_modifier_surface_forms_in(SaijikiEdition::V5, language);
+            let actual: std::collections::BTreeSet<_> = forms
+                .thinness
+                .iter()
+                .map(|(surface, _)| (*surface).to_owned())
+                .collect();
+            assert_eq!(actual, expected, "{language:?}");
+            assert!(forms.relative_scale.is_empty(), "v5 has no size words");
+        }
+    }
+
+    #[test]
+    fn v4_keeps_its_size_words_beside_the_thickness_words() {
+        use super::*;
+        let forms =
+            core_modifier_surface_forms_in(SaijikiEdition::V4, ResolvedInstructionLanguage::En);
+        let sizes: Vec<_> = forms.relative_scale.iter().map(|(s, _)| *s).collect();
+        for word in ["small", "very small", "normal-sized", "large", "very large"] {
+            assert!(sizes.contains(&word), "{word} in {sizes:?}");
+        }
+        assert!(forms.thinness.iter().any(|(s, _)| *s == "thin"));
+    }
+
     #[test]
     fn only_braced_words_supply_a_japanese_coordination_boundary() {
         use super::*;

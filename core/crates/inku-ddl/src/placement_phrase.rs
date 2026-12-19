@@ -80,7 +80,11 @@ pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> 
     let end = begin + offset + last.len_utf8();
     let angle =
         quote != start || (ja && source[skip_japanese_space(source, end)..].starts_with('の'));
-    if angle && crate::saijiki::reader() == crate::saijiki::SaijikiEdition::V5 {
+    if angle
+        && crate::saijiki::reader()
+            .grammar()
+            .retires_orientation_phrase
+    {
         return None;
     }
     if ja
@@ -109,7 +113,7 @@ pub fn at(source: &str, start: usize, language: ResolvedInstructionLanguage) -> 
                 matches!(c, '-' | '－')
                     && text[..i]
                         .trim_end()
-                        .ends_with(|x| japanese_digit(x).is_some())
+                        .ends_with(|x| measure_digit(x).is_some())
             })
         {
             GeometryKeyword::NumericRange
@@ -208,7 +212,7 @@ pub fn clear_overlong_paths(source: &str, lang: ResolvedInstructionLanguage) -> 
     let spans: Vec<_> = phrases(source, lang)
         .filter(|p| {
             p.keyword == GeometryKeyword::NumericSegment
-                && segment(source, *p, lang).is_some_and(|s| s.via.len() > 14)
+                && segment(source, *p, lang).is_some_and(|s| s.via.len() > MAX_PATH_VIA_POINTS)
         })
         .map(|p| p.body)
         .collect();

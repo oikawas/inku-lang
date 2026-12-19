@@ -527,6 +527,10 @@ impl PlacementRecord {
     /// On commit update only the sentence. Replacing the recorded values here
     /// would silently accept an author's edits.
     pub fn settle(mut self) -> Option<Value> {
+        // `record` is public: a shape `resolve` would not have kept is no record.
+        if !readable(&self.record) {
+            return None;
+        }
         let entries = self.record["placements"].as_array_mut().unwrap();
         let mut tied = vec![None; entries.len()];
         for (p, m) in self.phrases.iter().zip(&self.matches) {

@@ -51,10 +51,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use inku_ddl::{
-    CompletionRangeRecord, SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID,
-    SAIJIKI_V3_ASSET_ID,
-};
+use inku_ddl::{CompletionRangeRecord, SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID};
 use inku_pipeline::authority::VariationAuthorityState;
 use inku_pipeline::catalog_reading::CatalogReadingRecord;
 use inku_pipeline::core_boundary::ClipPolicy;
@@ -179,7 +176,7 @@ pub fn saved_work(input_bytes: Vec<u8>) -> Vec<u8> {
 
 pub fn saved_work_bytes(input_bytes: &[u8]) -> Vec<u8> {
     let answer = catch_unwind(AssertUnwindSafe(|| dispatch(input_bytes)))
-        .unwrap_or_else(|_| Err(refuse("internal", "panic")));
+        .unwrap_or_else(|_| Err(refuse("internal_invariant", "panic")));
     let value = answer.unwrap_or_else(|failure| {
         let mut result = json!({"outcome":"refused","code":failure.code,"reason":failure.reason});
         if let Some(needed) = failure.need_bodies {
@@ -1699,12 +1696,8 @@ fn migrate_edition(
     edition: &str,
     history: &Map<String, Value>,
 ) -> Check<(Value, Value, Value)> {
-    let migrate: fn(Vec<u8>) -> Vec<u8> = match edition {
-        SAIJIKI_V1_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v1,
-        SAIJIKI_V2_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v2,
-        SAIJIKI_V3_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v3,
-        inku_ddl::SAIJIKI_V4_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v4,
-        _ => return Err(refuse("edition_unknown", edition.to_owned())),
+    let Some(migrate) = crate::saijiki_migration::migrator_for_edition(edition) else {
+        return Err(refuse("edition_unknown", edition.to_owned()));
     };
     // The migration reads the whole DDL twice and more, about 5 s for 4 MiB; no work is
     // drawn from more than the input limit, so a longer one (only a work pack made by

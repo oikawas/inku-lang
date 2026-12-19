@@ -12,10 +12,9 @@ use inku_ddl::work_plan::WorkPlan;
 use inku_ddl::{
     CanvasRatioWriting, CompilerLockState, CompilerResourceExecutionResult, CompletionRangeRecord,
     MacroDefinition, MacroLock, NormalizedDdlDocument, ResolvedInstructionLanguage,
-    SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID,
-    TypedDdlCompilation, compile_typed_ddl, migrate_macro_definition_from_saijiki_v1,
-    record_after_patch, validate_visible_ddl_patch, validate_visible_ddl_patch_detailed,
-    visible_ddl_patch_available,
+    SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, TypedDdlCompilation, compile_typed_ddl,
+    migrate_macro_definition_from_saijiki_v1, record_after_patch, validate_visible_ddl_patch,
+    validate_visible_ddl_patch_detailed, visible_ddl_patch_available,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -148,19 +147,12 @@ fn needs_saijiki_migration(definition: &MacroDefinition) -> bool {
 impl VisibleDocument {
     /// Refuse a document of another Saijiki edition; only the current one is read.
     pub fn require_current_saijiki(&self) -> Result<(), ProtocolError> {
-        if self.saijiki == SAIJIKI_ASSET_ID {
-            Ok(())
-        } else if [
-            SAIJIKI_V1_ASSET_ID,
-            SAIJIKI_V2_ASSET_ID,
-            SAIJIKI_V3_ASSET_ID,
-            inku_ddl::SAIJIKI_V4_ASSET_ID,
-        ]
-        .contains(&self.saijiki.as_str())
-        {
-            Err(ProtocolError::SaijikiMigrationRequired)
-        } else {
-            Err(ProtocolError::SchemaViolation)
+        match inku_ddl::saijiki_edition_status(&self.saijiki) {
+            Some(inku_ddl::SaijikiEditionStatus::Current) => Ok(()),
+            Some(inku_ddl::SaijikiEditionStatus::Retired) => {
+                Err(ProtocolError::SaijikiMigrationRequired)
+            }
+            None => Err(ProtocolError::SchemaViolation),
         }
     }
 

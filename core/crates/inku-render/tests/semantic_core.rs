@@ -161,3 +161,12 @@ fn representative_geometry_is_stable() {
     assert_eq!(polygon.len(), 5);
     close(polygon[1].x, 0.951_056_516_295_153_5);
 }
+
+#[test]
+fn periodic_noise_without_a_period_is_zero_not_a_panic() {
+    for period in [0, -3] {
+        let noise = std::panic::catch_unwind(|| periodic_value_noise_1d(0.4, 17, period))
+            .expect("a non-positive period must not panic");
+        assert_eq!(noise, 0.0);
+    }
+}

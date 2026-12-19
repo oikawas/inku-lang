@@ -2877,17 +2877,33 @@ fn resolve_impl(
     for instruction in &mut score.instructions {
         instruction.arrangement = None;
     }
-    let summary = (!execution.diagnostics.is_empty()).then(|| ScoreExecutionSummary {
-        input_score_digest: execution.typed.as_ref().map_or_else(
-            || canonical_score_digest(original_score).expect("validated Score canonicalization"),
-            |typed| typed.input_score_digest.clone(),
-        ),
-        diagnostics: execution.diagnostics,
-        rendered_instruction_indices: performed
-            .iter()
-            .map(|entry| entry.original_instruction_index)
-            .collect(),
-    });
+    let summary = if execution.diagnostics.is_empty() {
+        None
+    } else {
+        let input_score_digest = match execution.typed.as_ref() {
+            Some(typed) => typed.input_score_digest.clone(),
+            // A Score that never passed the edition gate cannot be
+            // canonicalized: refuse it rather than stop at the boundary.
+            None => {
+                canonical_score_digest(original_score).map_err(|_| CheckedPerformanceError {
+                    diagnostics: vec![connected_failure(
+                        0,
+                        None,
+                        ScoreExecutionReason::NonCanonicalScore,
+                        ScoreErrorPolicy::Stop,
+                    )],
+                })?
+            }
+        };
+        Some(ScoreExecutionSummary {
+            input_score_digest,
+            diagnostics: execution.diagnostics,
+            rendered_instruction_indices: performed
+                .iter()
+                .map(|entry| entry.original_instruction_index)
+                .collect(),
+        })
+    };
     let fill_scopes = if let Some(mut typed) = execution.typed {
         let mut used = vec![false; typed.fill_scopes.len()];
         let mut dense_to_performed = vec![Vec::new(); request.score.instructions.len()];

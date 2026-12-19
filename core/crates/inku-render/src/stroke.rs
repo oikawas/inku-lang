@@ -593,7 +593,18 @@ pub fn synthesize_stroke_by(request: StrokeRequest, hand: BandHand) -> StrokeRes
         grid_step,
         support,
     } = request;
-    assert!(sample_count >= 2, "a stroke requires at least two samples");
+    // A stroke needs two samples; a public caller below that gets no stroke.
+    if sample_count < 2 {
+        return StrokeResult {
+            samples: Vec::new(),
+            outline: Vec::new(),
+            event_count: 0,
+            burr_side: 1,
+            burr_opacity: 0.0,
+            grid_step,
+            cuts: Vec::new(),
+        };
+    }
     let grammar = grammar(weight);
     let delta = Point::new(end.x - start.x, end.y - start.y);
     let length = delta.x.dhypot(delta.y).max(1.0e-6);
@@ -778,7 +789,7 @@ pub fn synthesize_contour(request: ContourStrokeRequest<'_>) -> ContourStrokeRes
 
 /// Synthesize one performed stroke along a centerline with `hand`.
 #[must_use]
-pub fn synthesize_contour_by(
+pub(crate) fn synthesize_contour_by(
     request: ContourStrokeRequest<'_>,
     hand: BandHand,
 ) -> ContourStrokeResult {
@@ -794,10 +805,19 @@ pub fn synthesize_contour_by(
         support,
         terminal,
     } = request;
-    assert!(
-        !centerline.is_empty(),
-        "a contour requires at least one point"
-    );
+    // A contour needs a point; a public caller without one gets no stroke.
+    if centerline.is_empty() {
+        return ContourStrokeResult {
+            samples: Vec::new(),
+            left: Vec::new(),
+            right: Vec::new(),
+            event_count: 0,
+            burr_side: 1,
+            burr_opacity: 0.0,
+            closed,
+            grid_step: 0.0,
+        };
+    }
     let grammar = grammar(weight);
     if centerline.len() < 2 {
         let sample = StrokeSample {

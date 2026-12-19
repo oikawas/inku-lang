@@ -2,7 +2,7 @@
 
 use crate::{
     ResolvedInstructionLanguage,
-    parser::core_modifier_surface_forms,
+    parser::core_modifier_surface_forms_in,
     saijiki::{SaijikiEdition, parser_candidate_surfaces},
 };
 use std::collections::HashSet;
@@ -92,7 +92,9 @@ pub fn plugin_name_is_core_word(name: &str) -> bool {
                 ResolvedInstructionLanguage::Ja,
                 ResolvedInstructionLanguage::En,
             ] {
-                let forms = core_modifier_surface_forms(language);
+                // The names are checked against the current edition, whichever reader asked first:
+                // this set is built once for the process.
+                let forms = core_modifier_surface_forms_in(SaijikiEdition::CURRENT, language);
                 words.extend(
                     std::iter::once(forms.regular)
                         .chain(forms.thinness.iter().map(|(s, _)| *s))

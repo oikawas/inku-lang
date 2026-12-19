@@ -18,9 +18,16 @@ use serde_json::{Map, Value, json};
 use crate::ResolvedInstructionLanguage;
 use crate::fluctuation::{FluctuationDimension, classify_fluctuation_dimension};
 use crate::grammar_markers::MarkerId;
-use crate::macro_definition::project_macro_semantic_ref;
-use crate::parser::{CoreModifierValue, core_modifier_surface_forms};
-use crate::saijiki::{canonical_wire_id, saijiki_asset};
+use crate::macro_definition::project_macro_semantic_ref_in;
+use crate::parser::{CoreModifierSurfaceForms, CoreModifierValue, core_modifier_surface_forms_in};
+use crate::saijiki::{SaijikiEdition, canonical_wire_id, saijiki_asset};
+
+/// The modifier forms of the edition a plan is written in. The plan vocabulary and its tables
+/// are built once for the process, so they never follow the thread's reader (the v4 migration
+/// switches it): they read the current edition.
+fn current_modifier_forms(language: ResolvedInstructionLanguage) -> CoreModifierSurfaceForms {
+    core_modifier_surface_forms_in(SaijikiEdition::CURRENT, language)
+}
 
 pub const WORK_PLAN_CAPABILITIES_ASSET_ID: &str = "inku.work-plan-capabilities.v5";
 pub const WORK_PLAN_CAPABILITIES_ASSET_BYTES: &[u8] =
@@ -163,7 +170,9 @@ fn saijiki_terms(category_key: &str) -> Vec<(String, WorkPlanTerm)> {
 }
 
 fn plan_term(category_key: &str, word: &crate::SaijikiWordAsset) -> Option<(String, WorkPlanTerm)> {
-    let canonical = project_macro_semantic_ref(category_key, &word.surface_ja)?.canonical_id;
+    let canonical =
+        project_macro_semantic_ref_in(SaijikiEdition::CURRENT, category_key, &word.surface_ja)?
+            .canonical_id;
     let en = word.surface_en.clone()?;
     Some((
         canonical,
@@ -238,8 +247,8 @@ fn moved_terms() -> Vec<(WorkPlanSlot, String, WorkPlanTerm)> {
 }
 
 fn core_terms(dimension: fn(CoreModifierValue) -> bool) -> Vec<WorkPlanTerm> {
-    let ja = core_modifier_surface_forms(ResolvedInstructionLanguage::Ja);
-    let en = core_modifier_surface_forms(ResolvedInstructionLanguage::En);
+    let ja = current_modifier_forms(ResolvedInstructionLanguage::Ja);
+    let en = current_modifier_forms(ResolvedInstructionLanguage::En);
     let first = |forms: &[(&'static str, CoreModifierValue)], value: CoreModifierValue| {
         forms
             .iter()
@@ -1696,7 +1705,7 @@ fn plan_id(slot: WorkPlanSlot, term: &crate::SemanticTerm) -> Option<String> {
 
 /// The plan's size word for a parsed relative scale (its English surface).
 fn plan_size_id(value: CoreModifierValue) -> Option<String> {
-    core_modifier_surface_forms(ResolvedInstructionLanguage::En)
+    current_modifier_forms(ResolvedInstructionLanguage::En)
         .relative_scale
         .iter()
         .find(|(_, candidate)| *candidate == value)
@@ -1711,7 +1720,7 @@ fn plan_size_id(value: CoreModifierValue) -> Option<String> {
 
 /// The plan's thinness word for a parsed thinness (its English surface).
 fn plan_thinness_id(value: CoreModifierValue) -> Option<String> {
-    core_modifier_surface_forms(ResolvedInstructionLanguage::En)
+    current_modifier_forms(ResolvedInstructionLanguage::En)
         .thinness
         .iter()
         .find(|(_, candidate)| *candidate == value)

@@ -72,6 +72,15 @@ enum Retired {
 }
 
 impl Retired {
+    /// Every retired edition, oldest first, in the order of `inku_ddl::RETIRED_SAIJIKI_ASSET_IDS`.
+    const ALL: [Self; 4] = [Self::V1, Self::V2, Self::V3, Self::V4];
+
+    fn from_asset_id(id: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|retired| retired.asset_id() == id)
+    }
+
     const fn schema(self) -> &'static str {
         match self {
             Self::V1 => SAIJIKI_V1_MIGRATION_SCHEMA_ID,
@@ -405,17 +414,17 @@ fn migrate(retired: Retired, input_bytes: &[u8]) -> Option<Value> {
 }
 
 fn migrate_bytes(retired: Retired, input_bytes: &[u8]) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| migrate(retired, input_bytes)))
-        .ok()
-        .flatten()
+    let answer = |error: &str| {
+        format!(r#"{{"schema":"{}","error":"{error}"}}"#, retired.schema()).into_bytes()
+    };
+    // A panic is a core fault, which a host must tell from an unreadable input.
+    let output = match catch_unwind(AssertUnwindSafe(|| migrate(retired, input_bytes))) {
+        Ok(output) => output,
+        Err(_) => return answer("internal_invariant"),
+    };
+    output
         .and_then(|output| serde_json::to_vec(&output).ok())
-        .unwrap_or_else(|| {
-            format!(
-                r#"{{"schema":"{}","error":"invalid_saijiki_migration_input"}}"#,
-                retired.schema()
-            )
-            .into_bytes()
-        })
+        .unwrap_or_else(|| answer("invalid_saijiki_migration_input"))
 }
 
 /// Migrate one saved Saijiki v1 unit (a document and its definitions) to the current edition.
@@ -445,9 +454,39 @@ pub fn migrate_saijiki_v4(input_bytes: Vec<u8>) -> Vec<u8> {
     migrate_bytes(Retired::V4, &input_bytes)
 }
 
+/// The host entry that migrates a document written with the retired edition `id`, or none
+/// when `id` names no retired edition. Every dispatch on an edition identity goes through this.
+pub(crate) fn migrator_for_edition(id: &str) -> Option<fn(Vec<u8>) -> Vec<u8>> {
+    Some(match Retired::from_asset_id(id)? {
+        Retired::V1 => migrate_saijiki_v1,
+        Retired::V2 => migrate_saijiki_v2,
+        Retired::V3 => migrate_saijiki_v3,
+        Retired::V4 => migrate_saijiki_v4,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_editions_match_the_ddl_list() {
+        let ids: Vec<&str> = Retired::ALL
+            .iter()
+            .map(|retired| retired.asset_id())
+            .collect();
+        assert_eq!(ids, inku_ddl::RETIRED_SAIJIKI_ASSET_IDS);
+        for id in inku_ddl::RETIRED_SAIJIKI_ASSET_IDS {
+            assert!(migrator_for_edition(id).is_some(), "{id}");
+            assert_eq!(
+                inku_ddl::saijiki_edition_status(id),
+                Some(inku_ddl::SaijikiEditionStatus::Retired)
+            );
+        }
+        assert!(migrator_for_edition(inku_ddl::SAIJIKI_ASSET_ID).is_none());
+        assert!(migrator_for_edition("inku.saijiki.v6").is_none());
+        assert!(migrator_for_edition("").is_none());
+    }
 
     const PACKAGE_1_0: &str =
         include_str!("../../inku-ddl/tests/fixtures/nature-leaves-1.0-package.json");

@@ -382,6 +382,9 @@ pub fn retouch_json(input: &[u8]) -> Vec<u8> {
     let Ok(limits) = request.config.compiler.macro_limits() else {
         return br#"{"error":"invalid_request"}"#.to_vec();
     };
+    if !crate::recompose::source_within_limit(&request.config, &request.source) {
+        return br#"{"error":"invalid_request"}"#.to_vec();
+    }
     let result = retouch(
         &request.source,
         request.config.language,

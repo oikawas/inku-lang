@@ -8,8 +8,6 @@
 
 ## 未リリース
 
-- 今のアプリより新しい版の Score と、知らない版の Score を、「描けない」と断らず描くようにした。描いたうえで描画の警告に `newer_score_version`（新しい版。アプリを更新すると正しく描ける）・`unsupported_score_version`（知らない版）・`score_version_mismatch`（記された版より新しい欄を使う）を残す。新しい版はそのアプリが知る最新の版の決まりで描き、読み捨てた知らない欄の名を `ignored_fields` に残す。保存した Score の描画は、新しい版が持つ知らない値（新しい画材など）を含む命令だけを描かず、残りを描き、省いた命令の番号を `omitted_instructions` と理由に残す。注記にする種類の一覧は `fixtures/render-notice-kinds.json`（絵の近くに出す 2 種）。今の版以下の保存 Score の絵・Score の版・engine の版は変わらない。版の無い保存 Score は 0.1.0 と読み、`canvas: null`・`hair` などの互換の書き換えは保存した Score の描画でも通す。Server は新しい版の Score も資源つきの再演の道に送る。
-
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。
@@ -1114,6 +1112,10 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.636 (2026-12-19 / Build 1728)
+
+- 今のアプリより新しい版の Score と、知らない版の Score を、「描けない」と断らず描くようにした。描いたうえで描画の警告に `newer_score_version`（新しい版。アプリを更新すると正しく描ける）・`unsupported_score_version`（知らない版）・`score_version_mismatch`（記された版より新しい欄を使う）を残す。新しい版はそのアプリが知る最新の版の決まりで描き、読み捨てた知らない欄の名を `ignored_fields` に残す。保存した Score の描画は、新しい版が持つ知らない値（新しい画材など）を含む命令だけを描かず、残りを描き、省いた命令の番号を `omitted_instructions` と理由に残す。注記にする種類の一覧は `fixtures/render-notice-kinds.json`（絵の近くに出す 2 種）。今の版以下の保存 Score の絵・Score の版・engine の版は変わらない。版の無い保存 Score は 0.1.0 と読み、`canvas: null`・`hair` などの互換の書き換えは保存した Score の描画でも通す。Server は新しい版の Score も資源つきの再演の道に送る。
 
 ## v2.15.635 (2026-12-19 / Build 1727)
 

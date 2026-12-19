@@ -117,15 +117,13 @@ if [[ "$COMPARE_WEB" == "1" ]]; then
   web_canvas="$CANVAS_ASPECT"
   if [[ -z "$web_catalog" ]]; then web_catalog="$(jq -r '.catalog_id' "$OUT_DIR/$RUN_ID/android/result.json")"; fi
   if [[ -z "$web_canvas" ]]; then web_canvas="$(jq -r '.canvas_aspect' "$OUT_DIR/$RUN_ID/android/result.json")"; fi
-  web_stage1_provider=""
-  web_stage2_provider=""
-  if [[ "$web_stage1" == *:* ]]; then
-    web_stage1_provider="${web_stage1%%:*}"
-    web_stage1="${web_stage1#*:}"
-  fi
-  if [[ "$web_stage2" == *:* ]]; then
-    web_stage2_provider="${web_stage2%%:*}"
-    web_stage2="${web_stage2#*:}"
+  [[ "$web_stage1" == "null" ]] && web_stage1=""
+  [[ "$web_stage2" == "null" ]] && web_stage2=""
+  # The CLI uses one model for both stages. Do not silently compare runs
+  # made with different stage models, and keep provider:model references whole.
+  if [[ "$INPUT_MODE" != "score" && -n "$web_stage2" && "$web_stage1" != "$web_stage2" ]]; then
+    echo "Web comparison requires the same model for both stages; CLI accepts only --stage1-model." >&2
+    exit 1
   fi
   if [[ -n "${WEB_USERNAME:-}" && -n "${WEB_PASSWORD:-}" ]]; then
     (
@@ -171,10 +169,7 @@ if [[ "$COMPARE_WEB" == "1" ]]; then
     cli_args+=(--save-history)
   fi
   if [[ "$INPUT_MODE" != "score" ]]; then
-    if [[ -n "$web_stage1_provider" ]]; then cli_args+=(--stage1-provider "$web_stage1_provider"); fi
     if [[ -n "$web_stage1" && "$web_stage1" != "null" ]]; then cli_args+=(--stage1-model "$web_stage1"); fi
-    if [[ -n "$web_stage2_provider" ]]; then cli_args+=(--stage2-provider "$web_stage2_provider"); fi
-    if [[ -n "$web_stage2" && "$web_stage2" != "null" ]]; then cli_args+=(--stage2-model "$web_stage2"); fi
   fi
   (
     cd "$CLI_DIR"

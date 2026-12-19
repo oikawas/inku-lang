@@ -14,8 +14,10 @@ use inku_pipeline::core_boundary::{
 };
 use inku_pipeline::machine::{PipelineRenderOptions, VisibleDocument};
 use inku_render::render::render;
-use inku_render::types::{CanvasSize, RenderOptions, RenderRequest, Score, SvgProfile};
-use serde_json::Value;
+use inku_render::types::{
+    CanvasSize, RenderOptions, RenderRequest, Score, SurfaceTexture, SvgProfile, Weight,
+};
+use serde_json::{Value, json};
 
 fn compat(name: &str) -> String {
     std::fs::read_to_string(format!(
@@ -352,4 +354,250 @@ fn draw(
     render_delivery(&delivery, options.into(), &compiler, clip)
         .unwrap_or_else(|error| panic!("{id}: {error}"))
         .svg
+}
+
+/// Draws one Score with the current core, as a screen would receive it.
+fn render_score(score: &Value, profile: SvgProfile) -> String {
+    render(RenderRequest {
+        score: serde_json::from_value::<Score>(score.clone()).expect("a Score"),
+        options: RenderOptions {
+            resolved_color_map: Default::default(),
+            catalog_id: None,
+            canvas: CanvasSize::new(1000.0, 1000.0),
+            canvas_aspect_id: "square".to_owned(),
+            svg_profile: profile,
+            render_seed: Some(2718),
+            composition_seed: Some(2718),
+            wild: false,
+            error_policy: Default::default(),
+        },
+    })
+    .expect("the Score renders")
+    .svg
+}
+
+/// A closed shape of `primitive` in `weight`, filled with `surface.texture = "solid"`.
+fn solid_work(primitive: &str, weight: &str) -> Value {
+    let shape = match primitive {
+        "circle" => json!({"primitive": "circle", "center": [0.5, 0.5], "radius": 0.3}),
+        "square" => json!({"primitive": "square", "position": [0.2, 0.2], "size": [0.6, 0.6]}),
+        "cloudform" => json!({"primitive": "cloudform", "center": [0.5, 0.5], "size": [0.6, 0.4]}),
+        other => panic!("{other}"),
+    };
+    let mut instruction = shape;
+    instruction["weight"] = json!(weight);
+    instruction["filled"] = json!(true);
+    instruction["color"] = json!("blue");
+    instruction["surface"] = json!({"texture": "solid"});
+    json!({"version": "0.25.0", "instructions": [instruction]})
+}
+
+const MEDIA: [&str; 4] = ["watercolor", "oil_pastel", "painting_knife", "etching"];
+const CLOSED_PRIMITIVES: [&str; 3] = ["circle", "square", "cloudform"];
+const SCREEN_PROFILES: [SvgProfile; 3] =
+    [SvgProfile::Display, SvgProfile::Live, SvgProfile::Editable];
+
+/// R-1 (2026-12-19). A solid face of the four media used to write a mottle filter
+/// nothing referenced, and its `feFuncA@tableValues` is outside the table: Apple and
+/// Android sent such works to resvg. Every screen profile stays inside the table.
+#[test]
+fn a_solid_face_of_every_medium_is_inside_the_table() {
+    let mut outside = Vec::new();
+    for weight in MEDIA {
+        for primitive in CLOSED_PRIMITIVES {
+            for profile in SCREEN_PROFILES {
+                let svg = render_score(&solid_work(primitive, weight), profile);
+                if let Err(error) = display_svg(&svg) {
+                    outside.push(format!("{weight} {primitive} {profile:?}: {error}"));
+                }
+            }
+        }
+    }
+    assert!(
+        outside.is_empty(),
+        "outside the table:\n{}",
+        outside.join("\n")
+    );
+}
+
+/// The `id`s inside `<defs>` that no attribute value of the document refers to
+/// (`url(#id)`, `href="#id"`, `xlink:href="#id"`). A definition written under one
+/// condition and referred to under another leaves such an id (R-1 was a filter
+/// the closed shapes of the media wrote and never used).
+fn unreferenced_definitions(svg: &str) -> Vec<String> {
+    let document = roxmltree::Document::parse(svg).expect("the SVG is XML");
+    let mut defined = Vec::new();
+    for defs in document
+        .descendants()
+        .filter(|node| node.has_tag_name("defs"))
+    {
+        for node in defs.descendants().filter(|node| node.is_element()) {
+            if let Some(id) = node.attribute("id") {
+                defined.push(id.to_owned());
+            }
+        }
+    }
+    let values: Vec<&str> = document
+        .descendants()
+        .filter(|node| node.is_element())
+        .flat_map(|node| node.attributes().map(|attribute| attribute.value()))
+        .collect();
+    defined
+        .into_iter()
+        .filter(|id| {
+            let function = format!("url(#{id})");
+            let reference = format!("#{id}");
+            !values
+                .iter()
+                .any(|value| value.contains(&function) || *value == reference)
+        })
+        .collect()
+}
+
+#[test]
+fn the_unreferenced_definition_check_sees_a_dangling_id() {
+    let kept = r##"<svg xmlns="http://www.w3.org/2000/svg"><defs><filter id="a"/><clipPath id="b"/></defs><rect clip-path="url(#b)" filter="url(#a)"/></svg>"##;
+    assert!(unreferenced_definitions(kept).is_empty());
+    let dangling = r##"<svg xmlns="http://www.w3.org/2000/svg"><defs><filter id="a"/><clipPath id="b"/></defs><rect clip-path="url(#b)"/></svg>"##;
+    assert_eq!(unreferenced_definitions(dangling), ["a"]);
+}
+
+/// Definitions drawn today that nothing refers to, found by the check below when it
+/// was first run (2026-12-19) and left as they are: they are inside the table, so they
+/// cost bytes and not a fallback. `texture-drypoint` is the drypoint's (and the
+/// etching's) surface material written without a user, and the painting knife's
+/// `pk-tooth-*` noise filters (`media.rs:1677,2106`) are written for some marks that
+/// then do not use them. Each is a finding for the render engine's owner; an id outside
+/// this list, or on another weight, fails the check.
+fn is_known_dangling(weight: Weight, id: &str) -> bool {
+    match weight {
+        Weight::Drypoint | Weight::Etching => id == "texture-drypoint",
+        Weight::PaintingKnife => id.starts_with("pk-tooth-"),
+        _ => false,
+    }
+}
+
+/// R-4. Every Weight and `surface.texture`, `filled` and profile, drawn by the current
+/// core with a fixed seed, with one mark of each primitive (the crescent too). The
+/// combinations are cut pairwise: for each Weight two Scores, where the mark `p` of
+/// Score `j` takes the texture `(p + 2 * weight + j) % 12` and is filled when
+/// `(p + j)` is even. Every Weight meets every texture and both fills, and over the 17
+/// Weights every primitive meets every texture. Display, Live and Editable are what a
+/// screen receives, so each must stay inside the Skia table; and in every profile,
+/// Compat too, no `<defs>` id may be left without a reference (but for the known ones).
+#[test]
+fn every_weight_texture_and_fill_draws_inside_the_table_with_no_dangling_definition() {
+    let shapes = [
+        json!({"primitive": "circle", "center": [0.2, 0.2], "radius": 0.1}),
+        json!({"primitive": "square", "position": [0.4, 0.1], "size": [0.2, 0.2]}),
+        json!({"primitive": "cloudform", "center": [0.8, 0.2], "size": [0.2, 0.14]}),
+        json!({"primitive": "ellipse", "center": [0.2, 0.5], "size": [0.2, 0.12]}),
+        json!({"primitive": "triangle", "position": [0.4, 0.4], "size": [0.2, 0.2]}),
+        json!({"primitive": "polygon", "center": [0.8, 0.5], "radius": 0.1, "sides": 5}),
+        json!({"primitive": "point", "center": [0.2, 0.8], "radius": 0.04}),
+        json!({"primitive": "line", "from": [0.35, 0.7], "to": [0.55, 0.9]}),
+        json!({"primitive": "arc", "center": [0.7, 0.8], "radius": 0.1,
+               "angle_start": 10, "angle_end": 190}),
+        json!({"primitive": "arc", "arc_form": "crescent", "center": [0.9, 0.8],
+               "size": [0.1, 0.16]}),
+        json!({"primitive": "free_line", "from": [0.05, 0.95], "to": [0.45, 0.65]}),
+    ];
+    // Each list is the enum's own, so a value added later is drawn here too.
+    assert_eq!(
+        Weight::ALL.len(),
+        17,
+        "a Weight was added: check the cut below"
+    );
+    assert_eq!(SurfaceTexture::ALL.len(), 12, "a texture was added");
+    let textures = SurfaceTexture::ALL;
+    let mut failures = Vec::new();
+    let mut drawn = 0;
+    for (w, weight) in Weight::ALL.iter().enumerate() {
+        for j in 0..2 {
+            let instructions: Vec<Value> = shapes
+                .iter()
+                .enumerate()
+                .map(|(p, shape)| {
+                    let texture = textures[(p + 2 * w + j) % textures.len()];
+                    let mut instruction = shape.clone();
+                    instruction["weight"] = json!(weight.as_str());
+                    instruction["filled"] = json!((p + j) % 2 == 0);
+                    instruction["color"] = json!("blue");
+                    if texture != SurfaceTexture::None {
+                        instruction["surface"] = json!({"texture": texture.as_str()});
+                    }
+                    instruction
+                })
+                .collect();
+            let score = json!({"version": "0.25.0", "instructions": instructions});
+            for profile in [
+                SvgProfile::Display,
+                SvgProfile::Live,
+                SvgProfile::Editable,
+                SvgProfile::Compat,
+            ] {
+                let svg = render_score(&score, profile);
+                let case = format!("{} score {j} {profile:?}", weight.as_str());
+                if profile != SvgProfile::Compat
+                    && let Err(error) = display_svg(&svg)
+                {
+                    failures.push(format!("{case}: {error}"));
+                }
+                let dangling: Vec<String> = unreferenced_definitions(&svg)
+                    .into_iter()
+                    .filter(|id| !is_known_dangling(*weight, id))
+                    .collect();
+                if !dangling.is_empty() {
+                    failures.push(format!("{case}: unreferenced definitions {dangling:?}"));
+                }
+                drawn += 1;
+            }
+        }
+    }
+    assert_eq!(drawn, 17 * 2 * 4);
+    assert!(
+        failures.is_empty(),
+        "{} cases:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// Compat is not shown by a screen (it has no filter and no clip, and writes the
+/// gradient attributes outside the table), so the table does not cover it. What it
+/// keeps is the plain face under a solid fill of the four media: `solid-base-fill-v1`,
+/// with no filter written.
+#[test]
+fn a_compat_solid_face_of_every_medium_keeps_its_plain_base_fill() {
+    for weight in MEDIA {
+        for primitive in CLOSED_PRIMITIVES {
+            let svg = render_score(&solid_work(primitive, weight), SvgProfile::Compat);
+            assert!(
+                svg.contains("class=\"solid-base-fill-v1\""),
+                "{weight} {primitive}: the base fill is gone"
+            );
+            assert!(!svg.contains("<filter"), "{weight} {primitive}");
+            assert!(
+                !svg.contains("solid-mottle"),
+                "{weight} {primitive}: a mottle is written"
+            );
+        }
+    }
+}
+
+/// The 4 media draw a solid face of their own on the screen profiles, and nothing
+/// writes the mottle's filter or overlay (SPEC §13: the media sit inside the table).
+#[test]
+fn a_solid_face_of_every_medium_writes_no_mottle() {
+    for weight in MEDIA {
+        for primitive in CLOSED_PRIMITIVES {
+            for profile in SCREEN_PROFILES {
+                let svg = render_score(&solid_work(primitive, weight), profile);
+                assert!(
+                    !svg.contains("solid-mottle"),
+                    "{weight} {primitive} {profile:?}"
+                );
+            }
+        }
+    }
 }

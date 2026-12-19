@@ -16,7 +16,6 @@ use crate::checked_performance::{
 use crate::compat_clip::{ClipError, ClipLimits, ClipOptions, Cutter, cut_element_refs};
 use crate::determinism::hash01;
 use crate::effects::MarkEffects;
-use crate::fills::{is_noncomputer_solid_fill, solid_mottle_filter, solid_mottle_filter_id};
 use crate::ground::render_ground;
 use crate::layers::render_presence_layer;
 use crate::mark_geometry::MarkGeometry;
@@ -812,15 +811,6 @@ fn paint_object_body(
             check_mark_extent(geometry, instruction, context)?;
             allowance.add_mark();
             let definitions_start = (material_definitions.len(), surface_definitions.len());
-            if profile != SvgProfile::Compat
-                && owns_surface(instruction.primitive)
-                && is_noncomputer_solid_fill(instruction)
-                && instruction.weight != crate::types::Weight::OilPaint
-                && !accepted_fills::active(instruction)
-            {
-                let (filter_id, seed) = solid_mottle_filter_id(instruction, context);
-                material_definitions.push(solid_mottle_filter(&filter_id, seed));
-            }
             material_definitions.extend(accepted_fills::definitions(
                 instruction,
                 geometry,
@@ -1831,15 +1821,6 @@ fn render_attempt(
                 check_mark_extent(geometry, single, context)?;
                 allowance.add_mark();
                 let definitions_start = (material_definitions.len(), surface_definitions.len());
-                if profile != SvgProfile::Compat
-                    && owns_surface(single.primitive)
-                    && is_noncomputer_solid_fill(single)
-                    && single.weight != crate::types::Weight::OilPaint
-                    && !accepted_fills::active(single)
-                {
-                    let (filter_id, seed) = solid_mottle_filter_id(single, context);
-                    material_definitions.push(solid_mottle_filter(&filter_id, seed));
-                }
                 material_definitions.extend(accepted_fills::definitions(single, geometry, context));
                 let base_mark = render_instruction_with_line_centerline(
                     single,

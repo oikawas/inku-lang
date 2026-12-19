@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `110` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `111` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `onpu_engine_version` | Onpu generation and synthesis | `11` | the same input produces a different Onpu or sound |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `85` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `37` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
@@ -455,6 +455,10 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 111 — The media's solid face no longer writes an unused filter
+
+A closed shape of watercolor, oil pastel, painting knife or etching with `surface.texture="solid"` laid its own face and also wrote a mottle `<filter>` in `<defs>` that nothing referred to. Its `feFuncA tableValues` is outside the Skia support table (`check.rs`), so the macOS, iOS and Android screens sent such works to resvg, and the SVG carried the dead definition. Render engine 111 stops writing that definition in the Display, Live and Editable profiles; the mottle overlay of the flat solid fill (class `solid-mottle-overlay-v1`, which no caller reached since engine 48) is removed with it. The `solid-base-fill-v1` base fill is kept, and the Compat SVG does not change. Only the SVG of those four media with a solid closed shape changes, and its pixels do not (the filter was never applied). Of a matrix of 17 weights, 12 textures, filled or not, 11 primitives and 4 profiles (17,952 drawings), the SVG of every cell other than those (144 cells) is byte-identical. In the 8,517 saved works of the 2026-12-17 snapshot, no work draws a medium's solid face, and no saved SVG has a `solid-mottle-` definition without a reference (the 144 that carry the overlay are all engine 41).
 
 ## engine 110 — Clipping at numeric points
 

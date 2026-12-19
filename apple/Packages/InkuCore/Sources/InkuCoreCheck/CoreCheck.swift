@@ -201,7 +201,7 @@ enum CoreCheck {
         let reference = crates.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("apple/Sources/InkuUI/Resources/ui-reference.json")
         let layers = try object(Data(contentsOf: reference))["versions"] as? [String: String]
-        try require(layers?["ddlSpec"] == "40" && layers?["ddlEngine"] == "86" && layers?["renderEngine"] == "110",
+        try require(layers?["ddlSpec"] == "40" && layers?["ddlEngine"] == "87" && layers?["renderEngine"] == "111",
                     "unexpected Apple DDL, DDL engine or render reference")
         try require(InkuCore.scoreVersion == "0.26.0", "unexpected Score version")
         try checkOnpu(crates: crates)

@@ -8,8 +8,6 @@
 
 ## 未リリース
 
-- inku-cli は、前の版で予告した物を削除しました。`--sketch-grain`、`--stage1-provider`、`models --stage1-provider`、`models --vision-provider`、`refine generate`（`refine perform` を使います）、`vision-review`、`review evaluate`（`review unread` は残ります）。providerはモデルの中に `provider:model` で書きます。保存済みの作品の `sketch_grain` は今までどおり読み書きし、古い設定ファイルに残る `stage1_provider`・`vision_provider` は読んでも使わず、書き戻しません。削除した旗を書かない `paint` の本文は変わりません。`render-score` は、`--canvas-aspect` を省いた時に出していた 1 版限りの紙の知らせを出さなくなりました。`models` と `models --list` の出力から `vision_provider` と `vision_provider_display` の鍵が消えました。実行の要約に出る stage1 の provider は、設定の値ではなく `provider:model` から切り出した値になりました。
-
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。
@@ -1114,6 +1112,10 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.638 (2026-12-19 / Build 1730)
+
+- inku-cli は、前の版で予告した物を削除しました。`--sketch-grain`、`--stage1-provider`、`models --stage1-provider`、`models --vision-provider`、`refine generate`（`refine perform` を使います）、`vision-review`、`review evaluate`（`review unread` は残ります）。providerはモデルの中に `provider:model` で書きます。保存済みの作品の `sketch_grain` は今までどおり読み書きし、古い設定ファイルに残る `stage1_provider`・`vision_provider` は読んでも使わず、書き戻しません。削除した旗を書かない `paint` の本文は変わりません。`render-score` は、`--canvas-aspect` を省いた時に出していた 1 版限りの紙の知らせを出さなくなりました。`models` と `models --list` の出力から `vision_provider` と `vision_provider_display` の鍵が消えました。実行の要約に出る stage1 の provider は、設定の値ではなく `provider:model` から切り出した値になりました。
 
 ## v2.15.637 (2026-12-19 / Build 1729)
 

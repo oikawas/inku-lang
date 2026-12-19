@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- inku-cli removed what the last release announced: `--sketch-grain`, `--stage1-provider`, `models --stage1-provider`, `models --vision-provider`, `refine generate` (use `refine perform`), `vision-review` and `review evaluate` (`review unread` stays). Name the provider inside the model as `provider:model`. Works saved with a `sketch_grain` still read and write it, and a `stage1_provider` or `vision_provider` left in an old configuration file is read past and no longer written back. A `paint` that names none of the removed flags sends the same body as before. `render-score` no longer prints the one-release note about the paper it keeps when `--canvas-aspect` is omitted. The output of `models` and `models --list` no longer has the `vision_provider` and `vision_provider_display` keys, and the stage1 provider shown in the run summary is now split out of `provider:model` instead of read from the saved setting.
-
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.
@@ -1114,6 +1112,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.638 (2026-12-19 / Build 1730)
+
+- inku-cli removed what the last release announced: `--sketch-grain`, `--stage1-provider`, `models --stage1-provider`, `models --vision-provider`, `refine generate` (use `refine perform`), `vision-review` and `review evaluate` (`review unread` stays). Name the provider inside the model as `provider:model`. Works saved with a `sketch_grain` still read and write it, and a `stage1_provider` or `vision_provider` left in an old configuration file is read past and no longer written back. A `paint` that names none of the removed flags sends the same body as before. `render-score` no longer prints the one-release note about the paper it keeps when `--canvas-aspect` is omitted. The output of `models` and `models --list` no longer has the `vision_provider` and `vision_provider_display` keys, and the stage1 provider shown in the run summary is now split out of `provider:model` instead of read from the saved setting.
 
 ## v2.15.637 (2026-12-19 / Build 1729)
 

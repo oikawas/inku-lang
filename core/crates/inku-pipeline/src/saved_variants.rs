@@ -178,13 +178,20 @@ fn tool_requires_edition_0_24(tool: &str) -> bool {
 }
 
 /// Raise the Score's version to 0.24.0 unless it already names that edition or
-/// a later one. A Score without a version is read as 0.9.0.
+/// a later one (a newer one stays as it is). A Score without a version is read
+/// as 0.1.0, as a saved Score is everywhere.
 fn raise_to_edition_0_24(score: &mut Value) {
-    let edition = score.get("version").and_then(Value::as_str).map_or(
-        Some(inku_score::ScoreEdition::V0_9),
-        inku_score::ScoreEdition::parse,
+    use inku_score::{ScoreEdition, ScoreVersionClass};
+    let class = score.get("version").and_then(Value::as_str).map_or(
+        ScoreVersionClass::Known(ScoreEdition::V0_1),
+        ScoreEdition::classify,
     );
-    if edition.is_some_and(|edition| edition >= inku_score::ScoreEdition::V0_24) {
+    let already = match class {
+        ScoreVersionClass::Known(edition) => edition >= ScoreEdition::V0_24,
+        ScoreVersionClass::Newer => true,
+        ScoreVersionClass::Unsupported => false,
+    };
+    if already {
         return;
     }
     if let Some(object) = score.as_object_mut() {

@@ -269,7 +269,7 @@ fn prepare_stage15_execution(
                 input,
                 upstream_diagnostics: Vec::new(),
             })
-            .map_err(|_| stopped_diagnostics(compilation));
+            .map_err(|error| stopped_diagnostics(compilation, format!("{error:?}")));
     }
     match project_compilation_for_execution(compilation, definitions, composition_seed, limits) {
         ExecutionProjectionResult::Stopped(diagnostics) => Err(diagnostics),
@@ -299,7 +299,7 @@ fn execute_compilation(
     let execution_pre_expansion_digest = Some(prepared.input.pre_expansion_digest().to_owned());
     let transformed = match transform_stage15(prepared.input) {
         Ok(value) => value,
-        Err(_) => return stopped(compilation, error_policy),
+        Err(error) => return stopped(compilation, error_policy, format!("{error:?}")),
     };
     let effective_stage15_digest = Some(transformed.effective_canonical_digest().to_owned());
     let lowered = lower_verified_stage15_score_with_policy(
@@ -366,8 +366,8 @@ fn execute_compilation_with_resources(
     let execution_pre_expansion_digest = Some(prepared.input.pre_expansion_digest().to_owned());
     let transformed = match transform_stage15(prepared.input) {
         Ok(value) => value,
-        Err(_) => {
-            let upstream_diagnostics = stopped_diagnostics(&compilation);
+        Err(error) => {
+            let upstream_diagnostics = stopped_diagnostics(&compilation, format!("{error:?}"));
             return stopped_resource(compilation, error_policy, upstream_diagnostics);
         }
     };
@@ -483,8 +483,9 @@ fn execute_compilation_with_resources(
 fn stopped(
     compilation: TypedDdlCompilation,
     error_policy: ScoreErrorPolicy,
+    cause: impl std::fmt::Display,
 ) -> CompilerExecutionResult {
-    let upstream_diagnostics = stopped_diagnostics(&compilation);
+    let upstream_diagnostics = stopped_diagnostics(&compilation, cause);
     stopped_with_diagnostics(compilation, error_policy, upstream_diagnostics)
 }
 

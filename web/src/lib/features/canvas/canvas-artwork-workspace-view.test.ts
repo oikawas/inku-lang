@@ -22,6 +22,12 @@ test('placement toggle is conditional, labelled by state, and outside zoom contr
 	assert.doesNotMatch(artwork.slice(artwork.indexOf('<div class="zoom-controls">'), artwork.indexOf('<style>')), /placement-toggle|canvas-placement-btn/);
 });
 
+test('active canvas controls keep their accent when hovered and exclude disabled buttons', () => {
+	const artwork = read('./CanvasArtworkWorkspace.svelte');
+	assert.match(artwork, /\.canvas-icon-btn:hover:not\(:disabled\):not\(\.active\)\s*\{/);
+	assert.match(artwork, /\.canvas-icon-btn\.active:not\(:disabled\)\s*\{\s*background: color-mix\(in srgb, var\(--accent\) 22%, var\(--floating-control-bg\)\);\s*border-color: var\(--accent\);\s*color: var\(--accent\);/);
+});
+
 test('T-1001/T-1002: CanvasPanel delegates the current-artwork workspace once', () => {
 	const panel = read('../../components/CanvasPanel.svelte');
 	const artwork = read('./CanvasArtworkWorkspace.svelte');

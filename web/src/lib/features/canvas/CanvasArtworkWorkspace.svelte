@@ -601,10 +601,14 @@
 		justify-content: center;
 		padding: 0;
 	}
-	.canvas-icon-btn:hover:not(:disabled),
-	.canvas-icon-btn.active {
+	.canvas-icon-btn:hover:not(:disabled):not(.active) {
 		background: var(--floating-control-hover);
 		border-color: rgba(77,95,134,0.45);
+	}
+	.canvas-icon-btn.active:not(:disabled) {
+		background: color-mix(in srgb, var(--accent) 22%, var(--floating-control-bg));
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 	.canvas-icon-btn:disabled {
 		background: var(--floating-control-disabled-bg);

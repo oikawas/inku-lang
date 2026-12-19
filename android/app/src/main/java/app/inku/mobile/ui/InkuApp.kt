@@ -8666,7 +8666,7 @@ internal fun buildHistoryPngPayload(
 ): SharePayload {
     // Refused before drawing: a height out of range, or a paper too wide for
     // the raster crate, says so instead of coming out at another size.
-    val size = PngExportSize.of(targetHeight, CanvasAspects.ratioFor(item.canvasAspect))
+    val size = PngExportSize.of(targetHeight, app.inku.mobile.data.model.canvasRatioForExport(item.canvasAspect))
     val wmContext = WatermarkContext.fromItem(item, exportKind)
     val sourceSvg = if (watermarkSettings.enabled && watermarkSettings.visible) {
         WatermarkCore.applySvg(

@@ -24,6 +24,23 @@ class AndroidRenderHostTest {
     }
 
     @Test
+    fun missingOrUnknownCanvasRefusesBeforeRendering() {
+        val bridge = CapturingRenderBridge()
+        val host = AndroidRenderHost(bridge)
+        for (aspect in listOf("", "unknown-format")) {
+            try {
+                host.render(request(scoreJson = """{"version":"0.1.0","instructions":[]}""", canvasAspect = aspect))
+                fail("invalid canvas must be refused")
+            } catch (failure: InkuFailure) {
+                assertEquals("unknown_canvas_format", failure.detail)
+                assertEquals(InkuStringsJa.renderInvalidCanvas, failure.text(InkuStringsJa))
+                assertEquals(app.inku.mobile.ui.i18n.InkuStringsEn.renderInvalidCanvas, failure.text(app.inku.mobile.ui.i18n.InkuStringsEn))
+                assertEquals("", bridge.lastRenderRequestJson)
+            }
+        }
+    }
+
+    @Test
     fun jniLimitRefusalMapsCoreJsonAndPreservesOtherFailures() {
         val bridge = CapturingRenderBridge()
         val host = AndroidRenderHost(bridge)

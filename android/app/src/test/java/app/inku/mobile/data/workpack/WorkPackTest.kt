@@ -10,6 +10,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkPackTest {
+    @Test fun workPackExportRejectsEntireSelectionWithAnInvalidCanvas() {
+        app.inku.mobile.data.model.installCanvasRegistryForJvmTest()
+        validateWorkPackExportCanvases(listOf("square", "pixel9_landscape_safe"))
+        for (invalid in listOf(null, "", "unknown-format")) {
+            try {
+                validateWorkPackExportCanvases(listOf("square", invalid))
+                fail("the entire selection must be refused")
+            } catch (failure: app.inku.mobile.ui.i18n.InkuFailure) {
+                assertEquals("unknown_canvas_format", failure.detail)
+                assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.exportInvalidCanvas, failure.text(app.inku.mobile.ui.i18n.InkuStringsJa))
+                assertEquals(app.inku.mobile.ui.i18n.InkuStringsEn.exportInvalidCanvas, failure.text(app.inku.mobile.ui.i18n.InkuStringsEn))
+            }
+        }
+    }
+
     @Test fun importRejectsMissingAndUnknownCanvasBeforePlanning() {
         app.inku.mobile.data.model.installCanvasRegistryForJvmTest()
         val fixture = File(requireNotNull(System.getProperty("inku.workPackFixtures")), "workpack-minimal.inkupack")

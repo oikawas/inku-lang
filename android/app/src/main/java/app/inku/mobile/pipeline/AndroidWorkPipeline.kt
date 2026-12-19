@@ -922,6 +922,7 @@ class AndroidWorkPipeline(
     private suspend fun replaySource(historyId: String?, scoreJson: String): ManagedHistoryRead? {
         if (historyId == null) return null
         val source = readHistory(historyId) ?: throw PipelineHostException("parent_history_not_found")
+        app.inku.mobile.data.model.canvasAspectForRender(source.history.canvasAspect)
         if (source.authority != "legacy_unknown" &&
             (source.warning != null || source.authority == null || source.forkContextJson == null)
         ) {

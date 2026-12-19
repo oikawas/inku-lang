@@ -219,6 +219,8 @@ object InkuStringsJa : InkuStrings {
     override val historyWorkPackImport = "作品パックを取り込む"
     override val historyWorkPackInvalidCanvas = "画面比が無いか不明な作品が含まれているため、作品パックを取り込めません。"
     override val workInvalidCanvas = "この作品は画面比が無いか不明なため開けません。"
+    override val renderInvalidCanvas = "この作品は画面比が無いか不明なため描けません。"
+    override val exportInvalidCanvas = "画面比が無いか不明な作品が含まれているため、書き出せません。"
     override val historyWorkPackPreview = "作品パックの取り込みを確認"
     override val historyWorkPackAccept = "取り込む"
     override val savedWorkExportWorkPack = "作品パックに書き出す"

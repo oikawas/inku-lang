@@ -34,8 +34,32 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Before
 
 class SharedPipelineHostTest {
+    @Before fun installCanvasRegistry() = app.inku.mobile.data.model.installCanvasRegistryForJvmTest()
+
+    @Test fun savedReplayRefusesMissingOrUnknownCanvasWithoutUsingFallback() = runBlocking {
+        val score = """{"version":"0.1.0","canvas":{"aspect":"square"},"instructions":[]}"""
+        val parent = HistoryItemEntity(
+            id = "parent", createdAt = 1, updatedAt = 1, originalInput = "", normalizedDdl = null,
+            scoreJson = score, displaySvg = "<svg/>", stage1Model = null, stage2Model = null,
+            renderMetadataJson = "{}", renderHash = null, renderHashShort = "", colorCatalogId = null,
+            canvasAspect = null, starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null,
+        )
+        for (aspect in listOf(null, "unknown-format")) {
+            val stored = ManagedHistoryRead(parent.copy(canvasAspect = aspect), "legacy_unknown")
+            try {
+                androidPipeline(ScriptedBinding(), readHistory = { stored })
+                    .renderFromScore(score, describe("").copy(parentHistoryId = parent.id))
+                fail("invalid recorded canvas must not fall back to the Score")
+            } catch (failure: app.inku.mobile.ui.i18n.InkuFailure) {
+                assertEquals("unknown_canvas_format", failure.detail)
+                assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.renderInvalidCanvas, failure.message)
+            }
+        }
+    }
+
     @Test fun d3bExistingRenderHashMatchesSharedCases() {
         val cases = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/d3b-render-hash-cases.json").readText()).getJSONArray("cases")
         val method = AndroidWorkPipeline::class.java.getDeclaredMethod("renderHash", JSONObject::class.java, JSONObject::class.java, String::class.java)

@@ -9,6 +9,21 @@ import org.junit.Test
 
 class ExtendedExportsTest {
     @Test
+    fun pngExportRejectsMissingOrUnknownCanvasBeforeRasterizing() {
+        app.inku.mobile.data.model.installCanvasRegistryForJvmTest()
+        assertEquals(2.0 / 3.0, app.inku.mobile.data.model.canvasRatioForExport("oban"), 0.00001)
+        for (invalid in listOf(null, "", "unknown-format")) {
+            try {
+                app.inku.mobile.data.model.canvasRatioForExport(invalid)
+                org.junit.Assert.fail("invalid canvas must be refused")
+            } catch (failure: app.inku.mobile.ui.i18n.InkuFailure) {
+                assertEquals("unknown_canvas_format", failure.detail)
+                assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.exportInvalidCanvas, failure.message)
+            }
+        }
+    }
+
+    @Test
     fun contactSheetLoadingStopsAfter24ExistingWorks() = runBlocking {
         val existingIds = (1..25).map { "work-$it" }
         val ids = existingIds.toMutableList().apply { add(5, "missing") }

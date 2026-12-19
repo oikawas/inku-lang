@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import app.inku.mobile.BuildConfig
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.SavedContextStorage
+import app.inku.mobile.data.model.canvasAspectForExport
 import app.inku.mobile.pipeline.SavedWorkException
 import app.inku.mobile.pipeline.AndroidWorkPipeline
 import app.inku.mobile.pipeline.NativePipelineBridge
@@ -19,6 +20,7 @@ internal class WorkPackExport(private val database: InkuDatabase) {
             database.historyDao().getById(id)?.takeUnless { it.trashed }
         }
         require(items.isNotEmpty()) { "Work is unavailable" }
+        validateWorkPackExportCanvases(items.map { it.canvasAspect })
 
         val historyLines = mutableListOf<ByteArray>()
         val nodeLines = mutableListOf<ByteArray>()
@@ -96,6 +98,11 @@ internal class WorkPackExport(private val database: InkuDatabase) {
         }
         output.toByteArray()
     }
+}
+
+/** Reject the whole selection before constructing any output if a work has unknown paper. */
+internal fun validateWorkPackExportCanvases(aspects: Collection<String?>) {
+    aspects.forEach(::canvasAspectForExport)
 }
 
 internal fun exportSavedRefinement(db: androidx.sqlite.db.SupportSQLiteDatabase,

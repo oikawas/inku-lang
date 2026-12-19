@@ -226,6 +226,8 @@ object InkuStringsEn : InkuStrings {
     override val historyWorkPackImport = "Import work pack"
     override val historyWorkPackInvalidCanvas = "This work pack cannot be imported because a work has a missing or unknown canvas aspect ratio."
     override val workInvalidCanvas = "This work cannot be opened because its canvas aspect ratio is missing or unknown."
+    override val renderInvalidCanvas = "This work cannot be drawn because its canvas aspect ratio is missing or unknown."
+    override val exportInvalidCanvas = "Cannot export because a work has a missing or unknown canvas aspect ratio."
     override val historyWorkPackPreview = "Review work pack import"
     override val historyWorkPackAccept = "Import"
     override val savedWorkExportWorkPack = "Export work pack"

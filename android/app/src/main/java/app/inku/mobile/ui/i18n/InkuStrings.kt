@@ -243,6 +243,8 @@ interface InkuStrings {
     val historyWorkPackImport: String
     val historyWorkPackInvalidCanvas: String
     val workInvalidCanvas: String
+    val renderInvalidCanvas: String
+    val exportInvalidCanvas: String
     val historyWorkPackPreview: String
     val historyWorkPackAccept: String
     val savedWorkExportWorkPack: String

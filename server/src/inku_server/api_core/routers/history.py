@@ -726,7 +726,13 @@ def api_history_export_svg(
     body: SvgExportBody,
     actor: dict = Depends(_current_user),
 ) -> Response:
-    """Export a saved or unsaved work's SVG with core's electronic watermark applied."""
+    """Export a saved or unsaved work's SVG (`image/svg+xml`) with core's electronic watermark applied.
+
+    Requires a signed-in user. Supply either `id` or `svg`, not both. Returns
+    400 when neither or both are given or watermark application fails, 404 when
+    the work is not found, 409 when the work has no SVG, 422 when re-rendering
+    for a non-display profile fails, and 500 on unexpected render failure.
+    """
     if body.id and body.svg:
         raise HTTPException(status_code=400, detail="provide either id or svg, not both")
     svg_profile = _validated_svg_profile(body.profile)
@@ -813,7 +819,12 @@ def api_history_watermark_chunks(
     body: WatermarkChunksBody,
     actor: dict = Depends(_current_user),
 ) -> dict:
-    """Build raw PNG watermark chunks (`iTXt` + optional `tEXt Software`) via core."""
+    """Build raw PNG watermark chunks (`iTXt` + optional `tEXt Software`) via core.
+
+    Requires a signed-in user. Returns `{"applied", "chunks_base64", "payload"}`.
+    Returns 404 when `id` is given and not found, and 400 when watermark
+    settings or inputs are invalid.
+    """
     item: dict | None = None
     if body.id:
         items = _db.get_items(actor["id"], [body.id])
@@ -847,7 +858,12 @@ def api_history_watermark_read(
     body: WatermarkReadBody,
     actor: dict = Depends(_current_user),
 ) -> dict:
-    """Read and verify an electronic watermark from SVG text or base64 PNG bytes via core."""
+    """Read and verify an electronic watermark from SVG text or base64 PNG bytes via core.
+
+    Requires a signed-in user. Supply either `svg` or `png_base64`, not both.
+    Returns 400 when neither or both are given, `png_base64` is invalid base64,
+    or the input cannot be parsed.
+    """
     del actor
     if body.svg is not None and body.png_base64 is not None:
         raise HTTPException(status_code=400, detail="provide either svg or png_base64, not both")
@@ -1720,8 +1736,9 @@ def api_history_for_share(
     """Open one work to a user group, or close it again.
 
     Returns the work's marks. Returns 404 when the work is not found or the
-    caller may not change it, and 403 when the caller names a user group other
-    than their own without administrator rights.
+    caller may not change it, 403 when the caller names a user group other
+    than their own without administrator rights, and 400 when the share
+    parameters are invalid.
     """
     try:
         item = _db.set_item_for_share(actor["id"], item_id, body.for_share, body.share_group_id)

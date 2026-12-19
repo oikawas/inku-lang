@@ -9,7 +9,7 @@ Sections (stable JSON keys):
     1 saijiki                — core vocabulary categories (ja/en) + plugin words
     2 normalized_ddl_phrases — relation literals, ground/background handling
     3 score_schema           — pydantic JSON Schema + enums
-    4 color_resolution       — core-6 colors per catalog
+    4 color_resolution       — core colors per catalog
     5 weight_properties      — stroke width / dash / opacity / texture per weight
     6 performance            — canvas aspects, svg profiles, wobble tables, seeds
     7 verification           — geometry-assertion thresholds
@@ -417,7 +417,7 @@ def render_markdown(reference: dict[str, Any] | None = None) -> str:
     out.append("### Relation literals (あいだ)")
     out.append("")
     out += _table(
-        ["relation.type", "literal markers (ja/en)"],
+        ["relation marker key", "literal markers (ja/en)"],
         [[rtype, markers] for rtype, markers in phrases["relation_literals"].items()],
     )
     out.append("")
@@ -490,6 +490,18 @@ def render_markdown(reference: dict[str, Any] | None = None) -> str:
         [[style, dash] for style, dash in weight["line_style_dash"].items()],
     )
     out.append("")
+    out += _table(
+        ["field", "value"],
+        [
+            ["canvas_px", weight["canvas_px"]],
+            ["min_stroke_width", weight["min_stroke_width"]],
+            ["thinness_width_scale", weight["thinness_width_scale"]],
+            ["texture_filter_weights", weight["texture_filter_weights"]],
+            ["computer_cells", weight["computer_cells"]],
+            ["chalk_fill", weight["chalk_fill"]],
+        ],
+    )
+    out.append("")
 
     # §6 performance
     performance = ref["performance"]
@@ -516,6 +528,7 @@ def render_markdown(reference: dict[str, Any] | None = None) -> str:
             ["blur_ratio", performance["blur_ratio"]],
             ["segment_target_ratio", performance["segment_target_ratio"]],
             ["segment_count_range", performance["segment_count_range"]],
+            ["line_path_shares", performance["line_path_shares"]],
         ],
     )
     out.append("")

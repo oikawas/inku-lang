@@ -1,18 +1,18 @@
 # inku-cli Reference
 
+inku-cli controls the same public HTTP API as the Web UI. It uses the stored session, while the server enforces the permissions that follow from the `users`, `leaders`, and `admins` groups.
+
+It covers inku v2.15.639 (Web Build 1731).
+
 ## Writing positions in words
 
-`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. `--placement words` needs `--route read_and_draw`: the server refuses it on the `stages` route (the default), so the CLI refuses it before sending. With DDL input (`--input-mode ddl`) `--placement` has no effect and the CLI warns and sends. With `--route read_and_draw`, omitting `--placement` selects `words` independently of your settings. Use `--placement numbers` for coordinates alone (it is accepted on `stages` too). Drawing after editing the quoted words asks for that position or orientation again.
+`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. `--placement words` needs `--route read_and_draw`: the server refuses it on the `stages` route (the default), so the CLI refuses it before sending. With DDL input (`--input-mode ddl`) `--placement` has no effect and the CLI warns and sends. With `--route read_and_draw` and `--defaults none` (the default), omitting `--placement` selects `words` independently of your settings (with `--defaults web`, your Web setting is used). Use `--placement numbers` for coordinates alone (it is accepted on `stages` too). Drawing after editing the quoted words asks for that position or orientation again.
 
 `inku-cli reposition WORK_ID --index 0 --index 2` hides the coordinates of the first and third phrases and saves the new placement as a child. Indices start at zero. Omit `--index` to select all eligible phrases. Use `--model` to choose the placer. A failed request or a wholly rejected answer creates no child.
 
 ## Exporting Onpu
 
 `inku-cli onpu --work <work-id> --out onpu.json` saves the Server's Onpu JSON bytes for a saved work. HTTP 404 means the work is unavailable, 422 means it cannot make an Onpu, and 429 means the Server is busy. On 429 the command reports `Retry-After` and exits.
-
-inku-cli controls the same public HTTP API as the Web UI. It uses the stored session, while the server enforces the permissions that follow from the `users`, `leaders`, and `admins` groups.
-
-It covers inku v2.15.628 (Web Build 1720).
 
 ## Basics
 
@@ -30,12 +30,13 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | activity | Inspect live drawings and registered batches; administrators may use `--all` for all users and render slots |
 | models | Configure the default drawing model (shared by writing the instructions and completion), Vision model and color catalog; `--list` shows the models the Server offers you now |
 | paint / batch | Paint one or many works from descriptions or instructions |
+| reposition | Re-read positions/orientations of selected phrases in a saved work and save as a child |
 | refine | Refine an existing work's composition, color, color arrangement, ground, tools or paper fit |
 | execution | Continue a run that stopped for a patch approval or the author's DDL (the 409 of `paint` / `batch`): show, approve, decline, edit, perform, cancel |
 | lineage | Inspect lineage node trees |
 | colophon | Recite one origin-to-target lineage branch as an append-only reading |
 | inspect | Inspect and compare multiple inference models, one after another |
-| review | Evaluate works with Vision and submit unread words |
+| review | Submit unread-word feedback (`review unread`) |
 | render-score | Render Score JSON without any model |
 | replay | Draw a saved work again with the current engine, compare it with the saved SVG, and optionally save it as a child (the web's `Replay`) |
 | render-local | Render and compare Score offline with a chosen checkout's core; no server connection or DB save |
@@ -45,7 +46,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | unread-words | Show the user's ledger; administrators may use --all |
 | contact-sheet / analyze / ddl-compare | Compare and analyze local artifacts (`analyze --replay` and `analyze --census --history` call the server's API) |
 | rasterize | Burn a folder of SVGs (`--in DIR`) to PNGs in another folder (`--out DIR`). `--width PX` sets the width (omitted, each SVG's declared width); one child process per file; `--workers` sets how many run at once |
-| measure-raster | Count the raster measurements of a folder of PNGs (pixel count, ground color, the share of faint and strong marks, mean distance from the ground, saturated marks). **It counts the image it was handed, at the width it was handed, and declares no width or scale flag.** To read a record at another width, burn at that width with `rasterize --width` and count the result. It never contacts a server |
+| measure-raster | Count the raster measurements of a folder of PNGs (pixel count, ground color, the share of faint and strong marks, mean distance from the ground, saturated marks). **It counts the image it was handed, at the width it was handed, and declares no width or scale flag.** To read a record at another width, burn at that width with `rasterize --width` and count the result. `--in DIR` is required, and omitting `--out PATH` writes to `INPUT_DIR/raster-metrics.json`. It never contacts a server |
 | plugin | List and validate declarative DDL plugins, and draw a plugin file's words without installing it (preview) |
 | reference | Dump the implementation vocabulary and constant tables, read-only |
 | user / group | Manage user accounts and groups |
@@ -53,11 +54,13 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | config | Show and update the server's system settings |
 | api | Call any public API with an explicit HTTP method |
 | ddl-export / export-card | Export a saved work's DDL, or write a shareable card (PNG) |
+| watermark-inspect | Read and verify an electronic watermark in an SVG or PNG file (up to 64 MiB) using the local core |
+| onpu | Export a saved work's Onpu JSON from the Server |
 | version | Show CLI and server version and build information |
 
 Commands that call the server accept `--base-url` (default http://127.0.0.1:8100) and `--timeout-seconds` (HTTP timeout in seconds, default 600).
 
-Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names another path; `XDG_CONFIG_HOME` moves the directory) and hold the base URL, the login token, the default models and color catalog, the timeout, and the CA file (`ca_file`) for TLS verification. When the file does not exist, `INKU_BASE_URL`, `INKU_CLI_TIMEOUT_SECONDS` and `INKU_COLOR_CATALOG` are read (`INKU_BASE_URL` and `INKU_CA_FILE` also apply when their respective settings are unset). To keep separate Servers apart, point `INKU_CLI_CONFIG` at a different file for each (the token in the file is sent whatever `--base-url` names).
+Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names another path; `XDG_CONFIG_HOME` moves the directory) and hold the base URL, the login token, the default models and color catalog, the timeout, and the CA file (`ca_file`) for TLS verification. When the file does not exist, `INKU_BASE_URL`, `INKU_CLI_TIMEOUT_SECONDS` and `INKU_COLOR_CATALOG` are read (`INKU_BASE_URL` and `INKU_CA_FILE` also apply when their respective settings are unset). To keep separate Servers apart, point `INKU_CLI_CONFIG` at a different file for each (the token in the file is sent whatever `--base-url` names). Note that `logout` deletes the config file itself when clearing the session, removing saved connection URLs and CLI defaults as well. Exit codes are `0` on success, `2` on argument or API/runtime errors, and `1` on partial item failures in `batch`, `rasterize`, `measure-raster` and `plugin preview`.
 
 `inku-cli activity` returns JSON. Batches include planned and completed counts, state and the last heartbeat. An expired lease does not prove the client stopped. Drawings are limited to the responding Server process; unregistered older batches and drawings in other processes are outside that observation.
 
@@ -68,9 +71,9 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 | `login --username` / `-u` | The user name to log in with. Required |
 | `login --password` / `-p` | The password. If omitted, you are asked for it interactively |
 | `models --stage1-model` | Save the default drawing model. **It takes effect in paint and batch** (`inspect` names its models with `--models`; other commands follow a flag or the Server's default). Before saving, the Server is asked about it. Only a reference `POST /api/model-references` cannot read (malformed), or one whose provider the Server does not know (such as `nosuchprovider:xyz`; developer-only and added providers are known), is refused and not saved. A model name that merely contains `:` and is in the lists (such as `llama3.2:3b`) is not refused. A model that is not in the Server's list (`GET /api/models`), or is listed as unusable now, is **saved with a warning on standard error**: the list is narrowed by developer mode and the like while the gate that draws is not, so a model that can draw is not refused (the Server may still refuse it when drawing). A Server without those routes saves it as before |
-| `models --vision-model` | Save the default Vision model for reading an image (it takes effect in `paint --image`; checked with the Server before saving like `--stage1-model`: only an unreadable reference or an unknown provider is refused, a model missing from the list is saved with a warning) |
+| `models --vision-model` | Save the default Vision model for reading an image (it takes effect in `paint --image` and `colophon`; checked with the Server before saving like `--stage1-model`: only an unreadable reference or an unknown provider is refused, a model missing from the list is saved with a warning) |
 | `models --list [--purpose {drawing,vision}]` | Show the models the Server offers you now as `provider:model`, with whether each can be used now (`available`, and `reason` when it cannot), in the summary's `offered_models`. `--purpose` narrows it to drawing or Vision. Write one of these `provider:model` values in `--stage1-model` |
-| `models --color-catalog` | Save the default server color catalog for paint and batch |
+| `models --color-catalog` | Save the default server color catalog (used by `paint`, `batch`, `render-score` without `--from-work`, `analyze --replay`, and `inspect` when paint flags are given) |
 
 ## Flags for paint and batch
 
@@ -115,7 +118,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 
 **When there is no Vision model:** the CLI does not refuse; it sends the run without a model. The Server uses your Vision model, and only if you have none does it refuse with `image_model_not_vision` (shown as the Server says it). The standard error line and the JSON `vision_model` read `server default` / `null`.
 
-With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`, `--no-count-generation` and `--display-label` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png`, `--save-history` and `--note` work as for a description. `--defaults web` fills the `image` tab's color catalog, paper and Vision model, and `--like` fills the same from a work's record.
+With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`, `--no-count-generation`, `--display-label`, `--composition-form`, `--main-law` and `--thesis` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png`, `--save-history` and `--note` work as for a description. `--defaults web` fills the `image` tab's color catalog, paper and Vision model, and `--like` fills the same from a work's record.
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, Kyoto, October 2026" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
@@ -484,7 +487,7 @@ Attach an existing work as the parent node and produce a local option, saved int
   ```sh
   uv run inku-cli refine save PARENT_NODE_ID --kind layout --file score.json --input-text "the description"
   ```
-  `--kind` is `layout` or `color` only. `arrangement`, `ground`, `tool` and `fit` need the derivation record (`derivation_metadata`) the Server returns when it draws them, which `refine save` cannot give (it is always refused with 422); save those with `refine perform --kind`. Imports a locally adjusted Score JSON straight into the server's history as a child attached to the given parent node. `--svg-file` attaches an SVG (omitted, the SVG is saved empty).
+  `--kind` is `layout` or `color` only (the CLI rejects other values as an argument error; `arrangement`, `ground`, `tool` and `fit` need the derivation record `derivation_metadata` that the Server returns when drawing them, and the API also refuses them with 422, so save those with `refine perform --kind`). Imports a locally adjusted Score JSON straight into the server's history as a child attached to the given parent node. `--svg-file` attaches an SVG (omitted, the SVG is saved empty).
 
 ### 3. Model comparison (inspect)
 

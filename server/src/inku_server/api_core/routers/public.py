@@ -404,7 +404,7 @@ def api_reference(
         description="Response format: json for the structured object, or md for a Markdown document.",
     ),
 ) -> Response:
-    """Machine-generated mirror of implementation tables (read-only)."""
+    """Machine-generated mirror of implementation tables (read-only). Requires a signed-in user."""
     reference = build_reference()
     if format == "md":
         return Response(content=render_markdown(reference), media_type="text/markdown")
@@ -413,7 +413,7 @@ def api_reference(
 
 @authenticated_router.get("/api/client-config", summary="Get client configuration")
 def api_client_config() -> dict[str, object]:
-    """Server-owned values every client needs. Editable by admins only."""
+    """Server-owned values every client needs. Readable by any signed-in user; values are editable by administrators only."""
     from ...pipeline_runtime import get_binding
     return {
         "binding_protocol_version": get_binding().versions["protocol_version"],

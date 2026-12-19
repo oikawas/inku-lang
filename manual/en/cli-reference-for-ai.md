@@ -1,18 +1,18 @@
 # inku-cli AI Autonomous Operation & Testing Reference
 
+This document serves as a guideline for AI agents to operate the `inku-server` via command line and paint works autonomously, evaluate them visually, and refine them while tracking lineage nodes.
+
+It covers inku v2.15.639 (Web Build 1731). The full flag list lives in the `inku-cli Reference`.
+
 ## Writing positions in words
 
-`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. `--placement words` needs `--route read_and_draw`: the server refuses it on `stages` (the default), so the CLI refuses it before sending. With DDL input it has no effect and the CLI warns and sends. With `--route read_and_draw`, omitting `--placement` selects `words` independently of your settings. Use `--placement numbers` for coordinates alone. Drawing after editing the quoted words asks for that position or orientation again.
+`inku-cli paint --route read_and_draw --placement words` requests quoted words with coordinates or an angle during writing and review. `--placement words` needs `--route read_and_draw`: the server refuses it on `stages` (the default), so the CLI refuses it before sending. With DDL input it has no effect and the CLI warns and sends. With `--route read_and_draw` and `--defaults none` (the default), omitting `--placement` selects `words` independently of your settings (with `--defaults web`, your Web setting is used). Use `--placement numbers` for coordinates alone. Drawing after editing the quoted words asks for that position or orientation again.
 
 `inku-cli reposition WORK_ID --index 0 --index 2` hides the coordinates of the first and third phrases and saves the new placement as a child. Indices start at zero. Omit `--index` to select all eligible phrases. Use `--model` to choose the placer. A failed request or a wholly rejected answer creates no child.
 
 ## Exporting Onpu
 
 `inku-cli onpu --work <work-id> --out onpu.json` saves the Server's Onpu JSON bytes. HTTP 404, 422 and 429 are reported separately. A 429 reports `Retry-After` and exits.
-
-This document serves as a guideline for AI agents to operate the `inku-server` via command line and paint works autonomously, evaluate them visually, and refine them while tracking lineage nodes.
-
-It covers inku v2.15.628 (Web Build 1720). The full flag list lives in the `inku-cli Reference`.
 
 Future tests and comparisons that call a real provider use these models (two routes: Sign in with ChatGPT and Gemini API (Cloud)). Exclude NVIDIA NIM from candidates, defaults, fallbacks, and Vision evaluation.
 
@@ -142,12 +142,12 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement cov
 ### 2. `refine`
 * **`refine perform <ITEM_ID> --kind {layout|color|arrangement|ground|tool|fit} [-o DIR] [--png] [--no-save]`**
   * Draws an option from the target work's saved instructions (DDL), connects it to the parent, and saves it to history unless `--no-save` is given. The description is not read again (`layout` changes only the composition seed, `color` only the color catalog). The flags of `arrangement`, `ground`, `tool` and `fit` are in the main reference's refinement section.
-* **`refine save <PARENT_NODE_ID> --kind layout|color --file SCORE_JSON --input-text T`** (`arrangement`, `ground`, `tool` and `fit` are saved by `refine perform --kind`; `refine save` is always refused with 422 for them)
+* **`refine save <PARENT_NODE_ID> --kind layout|color --file SCORE_JSON --input-text T`** (`arrangement`, `ground`, `tool` and `fit` are saved by `refine perform --kind`; `refine save` accepts `layout` and `color` only)
   * Manually imports a Score JSON as a child node connected to a parent.
 
 ### 2.5 `colophon`
 
-* **`colophon <ITEM_ID|NODE_ID> [--model M] [--language ja|en] [--dry-run] [--json] [-o FILE]`**
+* **`colophon <ITEM_ID|NODE_ID> [--vision-model M] [--language ja|en] [--dry-run] [--json] [-o FILE]`**
   * Reads one root-to-target branch sequentially through a vision-capable model and writes a first-person recitation.
   * By default it appends a signed record. `--dry-run` prints without saving.
   * This is an observational mirror, not an evaluation or selection command, and must not feed generation, refinement, or branch choice.
@@ -157,13 +157,13 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement cov
   * When `paint` / `batch` stops on a 409 for a patch approval or the author's DDL, continue the run instead of sending the generation again. The end of the 409 message names `variation_id`, `execution_id` and `revision`. `approve` takes `--revision R --digest D`, `decline` takes `--digest D`, `edit` takes `--revision R --file DDL`, and every one takes `--wait` (poll until busy is false). Use the revision and digest you read with `execution show`; reread after a 409 `authority_conflict` / `stale_result`.
 
 ### 2.7 `history mark`, `history trash`, `history restore`
-* **`history mark <ITEM_ID> [--star|--no-star] [--note T] [--for-revision|--no-for-revision] [--title T] [--for-share|--no-for-share]`**
+* **`history mark <ITEM_ID> [--star|--no-star] [--note T] [--for-revision|--no-for-revision] [--title T] [--for-share|--no-for-share] [--share-group-id ID]`**
   * With `--note` alone it reads the present star and sends it with the note (the Server's `/star` takes `starred` with a default of false, so a note alone would take the star off).
 * **`history trash|restore <WORK_ID>...`** (full UUIDs)
 
 ### 2.8 Catch-up flags (`history`, `models`, `paint`, `render-score`, `config`)
 * **`history [--batch-run-id ID] [--trashed] [--model M ...]`**: narrow to your works of one batch (the `batch_run_id` in the `batch` summary JSON), to the trash, or to the models used.
-* **`models --list [--purpose drawing|vision]`**: the models the Server offers now, and whether each can be used. `--stage1-model` and `--vision-model` are checked with the Server before saving (only an unreadable reference or a provider the Server does not know is refused; a model missing from this list or unusable now is saved with a warning, because the list is narrowed by developer mode and the like). The saved model takes effect in `paint` and `batch` (the Vision one in `paint --image`); other commands take a flag or the Server's default.
+* **`models --list [--purpose drawing|vision]`**: the models the Server offers now, and whether each can be used. `--stage1-model` and `--vision-model` are checked with the Server before saving (only an unreadable reference or a provider the Server does not know is refused; a model missing from this list or unusable now is saved with a warning, because the list is narrowed by developer mode and the like). The saved model takes effect in `paint` and `batch` (the Vision one in `paint --image` and `colophon`); other commands take a flag or the Server's default.
 * **`paint --composition-form F --main-law L | --thesis T`**: needs `--route read_and_draw --composition on` (`--defaults web` works too). Sent as a pipeline run only when written; the result has the shape of `/api/paint`.
 * **`paint --image`**: with no Vision model written or saved, none is sent and the Server uses the Vision setting of the Web.
 * **`render-score --wild`**: sent only when written.

@@ -16,20 +16,20 @@ class UnreadWordsBody(BaseModel):
     words: list[str] = Field(
         default_factory=list,
         max_length=100,
-        description="Words the user did not understand, up to 100. Each is trimmed, cut to 120 characters and de-duplicated; blank entries are dropped.",
+        description="Words in a description that the drawing did not read, up to 100. Each is trimmed, cut to 120 characters and de-duplicated; blank entries are dropped.",
     )
     context: str = Field(
         default="",
         max_length=1000,
-        description="Text showing where the words were met, up to 1000 characters. Trimmed before it is stored; empty when omitted.",
+        description="Description or excerpt showing where the unread words appeared, up to 1000 characters. Trimmed before it is stored; empty when omitted.",
     )
 
 
 @router.post("/api/feedback/unread-words", summary="Record unread words")
 def api_record_unread_words(body: UnreadWordsBody, actor: dict = Depends(_current_user)) -> dict:
-    """Record the words the signed-in user did not understand, with their context.
+    """Record words in a description that the drawing did not read, with their context.
 
-    Nothing is stored when no word is left after trimming. Returns {"ok": true}.
+    Requires a signed-in user. Nothing is stored when no word is left after trimming. Returns {"ok": true}.
     """
     _db.record_unread_words(actor["id"], body.words, body.context, at=int(time.time() * 1000))
     return {"ok": True}

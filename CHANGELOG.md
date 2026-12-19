@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Updated the API (`/docs` and `GET /api/reference`) and `inku-cli` references (`cli/README.md`, `manual/*/cli-reference*.md`, and CLI help text) to match the current implementation, fixing unread-words semantics, ignored compatibility fields, DB write-lock exempt paths, auth/error notes, `reference --md` fields, and `review`/`models`/`logout`/`--limit-schema-count-max` descriptions.
+
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.
 
 - On iPhone, Position notation has its own row in Settings, with an explanation below the picker.

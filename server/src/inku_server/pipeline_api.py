@@ -1627,8 +1627,8 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         return current_service().completion_range_states(actor["id"], body)
 
     @router.post("/history/{history_id}/reposition", summary="Place selected phrases again")
-    def reposition(history_id: str, body: RepositionBody, actor: dict = Depends(actor_dependency)):
-        """Save a child of the signed-in user's work with selected positions read again. Returns 404 for an unknown work and 409 when placement cannot finish."""
+    def reposition(history_id: str = Path(description="ID of the saved work."), body: RepositionBody = ..., actor: dict = Depends(actor_dependency)):
+        """Save a child of the signed-in user's work with selected positions read again. Requires a signed-in user; returns 404 for an unknown work, 409 when placement cannot finish, and 422 (invalid_placement_index) for an out-of-range index."""
         from .pipeline_compat import _discard, _identity, _settled
 
         if any(not 0 <= i <= 100_000 for i in body.indices):
@@ -1713,7 +1713,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         }},
     })
     async def prepare_image(request: Request, actor: dict = Depends(actor_dependency)):
-        """Prepare an image file sent as the raw request body (application/octet-stream), for use as image_id when starting an image variation. The accepted formats are JPEG, PNG, GIF and TIFF, up to 32 MiB; the result gives the image ID, which stays valid for 15 minutes. Returns 413 (image_too_large) for an upload that is too large and 422 (image_invalid) for a file that is not an accepted image. Reading the image takes one of the server's render slots; returns 503 (render capacity is full) when none frees within 30 seconds."""
+        """Prepare an image file sent as the raw request body (application/octet-stream), for use as image_id when starting an image variation. Requires a signed-in user. The accepted formats are JPEG, PNG, GIF and TIFF, up to 32 MiB; the result gives the image ID, which stays valid for 15 minutes. Returns 413 (image_too_large) for an upload that is too large and 422 (image_invalid) for a file that is not an accepted image. Reading the image takes one of the server's render slots; returns 503 (render capacity is full) when none frees within 30 seconds."""
         binding = binding_for() if binding_for else current_service().binding
         max_bytes = json.loads(binding.image_input_policy())["upload_max_bytes"]
         raw = bytearray()
@@ -1748,9 +1748,9 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
     def discard_execution(execution_id: str = Path(description="ID of the candidate execution to discard."), body: DiscardBody = DiscardBody(), actor: dict = Depends(actor_dependency)):
         """Discard an owned unlinked candidate if no work, child, or running execution needs it.
 
-        Returns discarded, absent, or kept with reason linked, has_child, busy,
-        parent_of_running, or revision_moved. Repeating the request is safe.
-        作品・子・実行が必要としない候補を破棄します。未存在は absent、保持時は理由を返します。
+        Requires a signed-in user. Returns discarded, absent, or kept with reason
+        linked, has_child, busy, parent_of_running, or revision_moved. Repeating
+        the request is safe.
         """
         return current_service().discard_execution(actor["id"], execution_id, body.revision)
 
@@ -1784,8 +1784,10 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
     def provider_observations(execution_id: str = Path(description="ID of the execution."), actor: dict = Depends(actor_dependency)):
         """Return captured exchanges and ChatGPT failure diagnostics for the signed-in owner.
 
-        Developer mode is required. Failure diagnostics are available without
-        I/O capture. Request and response bodies require I/O capture.
+        Requires a signed-in user and developer mode (`INKU_DEVELOPER_MODE`).
+        Returns 404 when developer mode is off or the execution is not found.
+        Failure diagnostics are available without I/O capture; request and
+        response bodies require I/O capture.
         """
         from .api_core.common import _env_flag
         if not _env_flag("INKU_DEVELOPER_MODE") or current_service().provider_observations is None:

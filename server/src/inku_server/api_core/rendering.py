@@ -221,10 +221,44 @@ _INVALID_RENDER_REQUEST_PREFIX = "invalid render request: "
 # and every later one. The plain render refuses them, so their redraws go
 # through the shared replay (`replay_for`) instead. Read off the schema's list,
 # so a new Score version is not refused for being missing here (11-28 review F).
-_COMPACT_SCORE_VERSIONS = frozenset(
+def _version_triple(version: str) -> tuple[int, int, int] | None:
+    """`MAJOR.MINOR.PATCH` as numbers, or None for any other text (the core's reading)."""
+    parts = version.split(".")
+    if len(parts) != 3 or not all(part.isascii() and part.isdigit() for part in parts):
+        return None
+    return int(parts[0]), int(parts[1]), int(parts[2])
+
+
+class _CompactScoreVersions:
+    """The Score versions that draw through the shared replay.
+
+    Every known version from 0.10.0, and a version newer than the newest the
+    schema lists: the core reads a newer Score as its latest edition (a saved
+    Score of a newer inku is drawn, with a warning), so it takes the compact
+    route when it stores a resource policy. A text that is no version, and a
+    version below 0.10.0 or between known ones, is not one.
+    """
+
+    def __init__(self, known: frozenset[str]) -> None:
+        self._known = known
+        self._latest = max(
+            triple for version in get_args(ScoreVersion)
+            if (triple := _version_triple(version)) is not None
+        )
+
+    def __contains__(self, version: object) -> bool:
+        if not isinstance(version, str):
+            return False
+        if version in self._known:
+            return True
+        triple = _version_triple(version)
+        return triple is not None and triple > self._latest
+
+
+_COMPACT_SCORE_VERSIONS = _CompactScoreVersions(frozenset(
     version for version in get_args(ScoreVersion)
     if tuple(int(part) for part in version.split(".")) >= (0, 10, 0)
-)
+))
 
 
 @contextmanager

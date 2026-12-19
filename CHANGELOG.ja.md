@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- macOS・iOS の表示用 SVG 書き出しで説明を付ける時、既存の最初の `desc` を Server と同じ形で置き換える。保存した SVG は変えない。
+
 - API（`/docs` および `GET /api/reference`）と `inku-cli` のリファレンス（`cli/README.md`・`manual/*/cli-reference*.md`・CLI ヘルプ）を現行実装に合わせて更新した。未読語 API・互換フィールド・DB 書き込みロック除外経路・認証/エラー応答の説明、`reference --md` の出力項目、`review`/`models`/`logout`/`--limit-schema-count-max` 等の記述を修正した。
 
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。

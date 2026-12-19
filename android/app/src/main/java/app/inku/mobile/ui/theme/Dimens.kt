@@ -68,6 +68,22 @@ object Dimens {
     // Marks the app paints itself, which are not controls and take no corner
     // from the two above.
 
+    /** Spacing between placement phrase chips. */
+    val placementChipGap: Dp = 8.dp
+    /** Dash and gap in the previous placement's outline. */
+    val placementDashLength: Dp = 8.dp
+    val placementDashGap: Dp = 4.dp
+    /** Radius of a placement cross and endpoint. */
+    val placementCrossRadius: Dp = 8.dp
+    val placementEndpointRadius: Dp = 4.dp
+    /** Placement preview height and pointer hit radius. */
+    val placementPaperHeight: Dp = 176.dp
+    val placementHitRadius: Dp = 16.dp
+    /** Placement label size and offsets from its mark. */
+    val placementLabelSize: Dp = 12.dp
+    val placementLabelOffsetX: Dp = 4.dp
+    val placementLabelOffsetY: Dp = 4.dp
+
     /** 4dp. The rounding on a drawn keyword highlight. */
     val highlightCorner: Dp = 4.dp
 

@@ -7,6 +7,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
+/** Selected and unselected placement marks on the artwork preview. */
+val PlacementMarkSelected = Color(0xFFCE3C00)
+val PlacementMarkUnselected = Color(0xFF00669B)
+
 /**
  * Every colour the app paints with, named by what it is for.
  *

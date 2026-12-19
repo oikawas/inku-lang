@@ -120,7 +120,6 @@ Place three small red circles in the upper right.
 |---|---|
 | Shape | circle, ellipse, triangle, square, line, arc, free line, point, cloudform, polygon, semicircle, crescent |
 | Color | white, black, blue, red, green, gray, yellow, orange, purple |
-| Place | top, bottom, center, left edge, right edge, upper edge, lower edge, corner |
 | Motion | place, arrange, fill, scatter, draw, tile |
 | Touch | silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital |
 | Continuity | solid, dashed, dotted |
@@ -128,19 +127,20 @@ Place three small red circles in the upper right.
 | Handling | dense, moderate, faint, bleeding |
 | Texture | fine-grained, coarse-grained, packed, sparse, underpainted (on the texture of a closed shape) |
 | Thickness | very thin, thin, thick, very thick |
-| Size | very small, small, normal-sized, large, very large |
 | Grounds | paper, washi, ink-wash ground, charcoal ground, canvas, drawing paper, mezzotint |
 | Sway | narrowly, broadly, loosely, tightly, swaying, undulating |
+
+The table lists Saijiki words (13 categories). Places (top, center, bottom right and the like) and sizes (small, large and the like) can be written in a description as free sentences, but they are not Saijiki words. When drawing, a place becomes a numeric range and a quoted position phrase (words with numbers attached, such as `at "top" (horizontal 0 to 1, vertical 0 to 1/3)`), and a size becomes numbers such as a radius, a diameter, or a width and height.
 
 No layer adds what the description does not ask for. What is written is performed as far as it can be.
 
 **Naming a sheet with `Ground:` changes how the mark runs** (v2.13.31). Each of the seven supports carries its own absorbency and tooth, so the same description with the same settings leaves a different mark on washi than on canvas. How much it shows depends on the tool: a pen picks up almost nothing from the sheet. **`Surface: grain` and the handling word `bleeding` now stay where they are when they land on a line or an arc** (also v2.13.31; Saijiki v2 moved bleeding from the surfaces to the sways). These two say how the mark runs rather than how an inside is, so they make that one instruction work the sheet harder (up to three times). **`Surface: sweep` stays there too** (v2.13.35; Saijiki v2's word for the retired pale ink wash, which becomes `faint sweep`). A sweep is not about the sheet but about the stroke (a broad sweep of the brush), so instead of working the sheet it **draws that one mark as a broader band** (three times the width, at 0.8 of the tool's opacity); for a paler band, add the handling word `faint`. **Before v2.13.35, a wash named on a line or an arc was drawn nowhere at all.** Words that lay a face are left out on lines, arcs, and free lines.
 
-**A `free line` is a line whose path between its start and its end the drawing decides** (v2.15.147). Write it as you write a line, as in `Draw one black pen rising free line at center`; angle, place, draw, scatter, and line up work as they do for a line. The path is built from three to seven parts (straight runs, arcs, and free bends), and the tool decides how: tools that draw with a fine point (silverpoint, pencil, pen, etching, digital) use only straight runs and arcs, while tools that draw with a tip or a face (chalk, oil pastel, gouache, watercolor, oil paint, painting knife) use free bends too. The bends turn away from the edges of the paper and from the shapes drawn before it (lines and free lines aside). With no size written, it is 0.55 of the short edge long (about twice a line). One sentence that draws several gives each its own path. **When drawing from a description** (v2.15.149), the fill-the-plan stage of `With a plan` is told to choose a free line only when the description names one, or when what it describes is a line without a set shape, such as a track left behind or a path something took. If no angle is written, the composition reading writes one from how the layer moves (rising → up to the right, falling → down to the right, flowing → level).
+**A `free line` is a line whose path between its start and its end the drawing decides** (v2.15.147). Write it as you write a line, as in `Draw one black pen free line`; place, draw, scatter, and line up work as they do for a line. Its direction is shown with two points, as for a line. The path is built from three to seven parts (straight runs, arcs, and free bends), and the tool decides how: tools that draw with a fine point (silverpoint, pencil, pen, etching, digital) use only straight runs and arcs, while tools that draw with a tip or a face (chalk, oil pastel, gouache, watercolor, oil paint, painting knife) use free bends too. The bends turn away from the edges of the paper and from the shapes drawn before it (lines and free lines aside). With no size written, it is 0.55 of the short edge long (about twice a line). One sentence that draws several gives each its own path. **When drawing from a description** (v2.15.149), the fill-the-plan stage of `With a plan` is told to choose a free line only when the description names one, or when what it describes is a line without a set shape, such as a track left behind or a path something took. If no direction is written, the composition reading writes two numeric points joining the ends of the chosen range from how the layer moves (rising, falling, flowing).
 
 An explicit count is retained in the meaning of the instructions. The current drawing budget does not silently substitute a representative count. If a single primitive exceeds the budget, the permitted prefix is drawn and diagnostics report the requested and performed counts. Older count rewriting and representation belong to saved-format compatibility. See [Server configuration](server-configuration.md) for details.
 
-A written size is treated the same way. A sentence that states a size, such as "a small circle", is drawn at that size. It takes effect when the clause stating the size settles on one group; if several clauses share the same shape so that it is not settled, the size is left alone. Where the clause states the value itself, such as `radius 0.02`, that value is used. A description that states no size is drawn at the default size, as before.
+A written size is treated the same way. Where the clause states the value itself, such as `diameter 0.12`, that value is used. It takes effect when the clause stating the size settles on one group; if several clauses share the same shape so that it is not settled, the size is left alone. A description that states no size is drawn at the default size, as before.
 
 Leading serial numbers and bracketed annotations belong to the writer, not to the drawing. If nothing but numbers and annotations remains, painting reports that there is nothing left to draw.
 
@@ -229,7 +229,7 @@ The `Saijiki` is inku's vocabulary dictionary. Open `New instructions` or `Instr
 2. Review the categories and words. Hover over or click a word to read its effect and example in the separate preview.
 3. Pick a word to insert it into the selected text or at the cursor.
 
-The eleven words under `Surface` each carry a small drawing of how the face is, and a note on what it does to the performance. Every drawing shares the same outline; only what is inside it changes.
+The nine words under `Surface` each carry a small drawing of how the face is, and a note on what it does to the performance. Every drawing shares the same outline; only what is inside it changes.
 
 The Saijiki is not autocompletion. Consult it when needed; it does not narrow a description to the existing vocabulary on its own. Picking a word does not start painting.
 
@@ -269,7 +269,7 @@ On Web and Android, when instruction completion stops, `Gaps that could not be c
 
 On Web, macOS and Android, the approval of a completion proposal (below the original instructions and the proposal side by side, above the approve and reject buttons) can show `Words not kept as written` (from 2026-11-04). These are the words the original instructions could not read that the proposal does not keep in the same characters: the proposal dropped them or rewrote them (a correct paraphrase is also listed). Compare them with the proposal before approving. Approving and rejecting work as before, and this list never refuses an approval. When there are no such words, nothing is shown.
 
-For a place the existing position words cannot say, the completion keeps the author's words exactly and writes a horizontal and vertical range in parentheses after them (for example `at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)`). The check refuses a proposal whose range falls outside the range of the words before the parenthesis. When the check refuses a proposal, the same gap is asked once more, with the reasons.
+For a place gap, the completion keeps the author's words exactly inside quotes and writes a numeric point, range or pair of points in parentheses after them (for example `at "the bottom right" (horizontal 2/3 to 1, vertical 2/3 to 1)`). Words inside the quotes are not checked against the numbers. When the check refuses a proposal, the same gap is asked once more, with the reasons.
 
 ### See and edit a place's range
 
@@ -283,15 +283,11 @@ If a saved work has a record for a range, changing only its words shows **Words 
 
 ### Joint phrases
 
-When the description says how things meet (resting on, inside, overlapping, crossing, connected), the composition joins that layer to its partner. In the instructions the layer's sentence comes right after its partner's and ends with a phrase such as `resting on the previous shape`. The other phrases are `inside the previous shape`, `overlapping the previous shape`, `crossing the previous shape` and `connected to the previous shape`. Japanese instructions write `前の形に載る` and so on.
+When the description says how things meet (resting on, inside, overlapping, crossing, connected), the composition joins that layer to its partner. The composition writes the joint in numbers, though: points or pairs of endpoints are written to fit the partner's position, and the instructions carry no phrase such as `resting on the previous shape`.
 
-The range in a joined sentence sets how far the layer spreads. The phrase sets where it goes: the layer is drawn against its partner.
+The numbers set where a joined layer goes; the layer is placed against its partner. A joint that cannot hold is not written. A layer whose place the description states, for example, is drawn at that place, not joined to another.
 
-A joint that cannot hold is not written. A layer whose place the description states, for example, is drawn at that place, not joined to another.
-
-You can also write joint phrases in the instructions yourself (they are words of "between" in the Saijiki). Only the fixed phrases `resting on the previous shape`, `inside the previous shape`, `overlapping the previous shape`, `crossing the previous shape` and `connected to the previous shape` make a relation, and English also reads the short forms `resting on`, `inside`, `overlaps` and `crossing`. Japanese writes `前の形に載る` and so on. The joined shape only moves, without resizing, to meet the previous shape, which stays where it is. When the joined layer is a crowd, resting on, overlapping and crossing move the whole crowd as one shape, while inside moves each member inside its partner. Crossing goes across the partner's narrow direction. A filled partner is joined where it is visible. When the relation cannot hold, because of the shapes' sizes or kinds for example, only the relation is dropped, and the reason is shown (for example "The relation was omitted because the shapes cannot hold it (too large to fit inside, too short to cross, or a point as the other shape).").
-
-A free line takes only two relations, the "between" words `connected` and `touching` (v2.15.147; a connection to the middle of a free line is not one of them). When resting on, inside, overlapping, or crossing, or along, not touching, cutting, or between lands on a free line, only the relation is dropped, with its reason shown, and the free line is drawn. The composition, too, joins a free line only with `connected to the previous shape` (v2.15.149).
+The only relation phrase you can write in the instructions yourself is mirroring (`mirrored with the previous shape`; Japanese `前の形と鏡写し`). Resting on, inside, overlapping, crossing, connected, touching, along, not touching, cutting and between are words of Saijiki v4 and earlier; new instructions cannot write them (they are diagnosed as unreadable phrases). To fix a positional relation yourself, write the place as a numeric range and the ends of a line as two points (3.8 and 3.9 of the [DDL grammar and Saijiki reference](ddl-reference.md)). How to see and move the points, ranges and pairs of endpoints you placed is written below in “Check placement phrases”. Relations a saved work already holds are drawn as before.
 
 ### A plugin name that does not exist shows up while you type
 
@@ -311,7 +307,7 @@ A work whose instructions (DDL) were edited follows its DDL, not its description
 
 A dotted underline marks position words. Click the words to expand their numbers. When you draw, the model places only phrases marked **Words edited** or **not placed yet**. Before you draw, “Uses an LLM” and the phrase count appear below the editor. In **New instructions**, quoted words also appear without vocabulary highlighting, numbers are folded, and the count appears when there are phrases to place.
 
-Turn on **Show placements** to see crosses for points, frames for ranges and lines for two endpoints. Drag a mark to change the numbers. If a numeric rotation describes a single object with a definite center, a short line extends from that center. Drag the handle at its tip to change only the angle. For **moved from the words**, a dashed mark shows the recorded position and a solid mark shows the current one. Draw from the instructions to update the picture.
+Turn on **Show placements** to see crosses for points, frames for ranges and lines for two endpoints. Drag a mark to change the numbers. If a numeric rotation describes a single object with a definite center, a short line extends from that center. Drag the handle at its tip to change only the angle; the angle becomes the nearest whole number of degrees, while a fractional angle you typed is left as it is. For **moved from the words**, a dashed mark shows the recorded position and a solid mark shows the current one. Draw from the instructions to update the picture.
 
 - Click **moved from the words** and choose **Bind again** to accept its current words and numbers. Drawing and saving keeps the pair in the child work.
 - For an untagged phrase, click its words or mark and open Refine. This menu also offers actions for all phrases. Check the model and progress or stop a run here. **Reposition** asks the model to read the selected phrase or all phrases again and creates a child work. **reference moved** never triggers this automatically.
@@ -398,7 +394,7 @@ A refinement changes exactly one element at a time, chosen from the work-editing
 
 | Element | What changes | Cost |
 |---|---|---|
-| Another composition | In a work drawn in words whose instructions have a group of things, chooses one of the nine places of the thing. Other works choose the ranges written in numbers again, except corners. The option's seed also reselects explicit tilt angles and corners | Fast (choosing ranges calls no LLM; existing completion only runs when the instructions still have gaps) |
+| Another composition | In a work drawn in words whose instructions have a group of things, chooses one of the nine places of the thing. Other works choose the ranges written in numbers again | Fast (choosing ranges calls no LLM; existing completion only runs when the instructions still have gaps) |
 
 In `Another composition` you may choose `Make one option` or `Make four options`. The options are painted with the painting model in the next work's conditions on the left (the current input tab), and with `Lift the stroke limit` as recorded on the work (off when nothing is recorded).
 
@@ -787,7 +783,7 @@ Open it from `Settings` in the app rail. Settings are grouped as `Display and op
 
 `Drawing defaults` sets, per input tab (Describe, Image, the description batch and the picture folder), the drawing, sketch, composition and laws, stroke limit, color catalog, canvas and model that appear at first. On the Web, each change is saved immediately (your own setting; Image and the picture folder have no drawing, sketch, composition or stroke-limit fields). When saving fails, `Could not save defaults.` appears under the fields of that tab, with `Save again` under it. In Describe and the description batch, New restores the defaults. Choosing another picture or folder keeps the current conditions. Opening a work also uses these for the drawing, color catalog, canvas and model the work did not record. Until you save them once, they are the shipped defaults with the drawing model, image-reading model and color catalog you chose yourself in an earlier version laid over them.
 
-Choose `Position notation` only here. For `In words`, select `Words and coordinates` (default) or `Coordinates only` separately for Describe and description batches. Children drawn from the input panel use the current tab’s setting. `With a plan` is unaffected. Work information and lineage conditions show the choice only when recorded.
+Choose `Position notation` only here. For `In words`, select `Words and coordinates` (default) or `Coordinates only` separately for Describe and description batches. Children drawn from the input panel use the current tab’s setting. `With a plan` is unaffected, and it is not used when you paint from an image (§15). Work information and lineage conditions show the choice only when recorded.
 
 `Process words` (Describe and the description batch; `Off` by default), when `On`, gives the AI that writes the instructions in `In words` the three process words for how a thing is made (scraped, reserved, restated) and when to use them. `With a plan` does not use them. The switch is not among the input fields. A work drawn from a description shows its record as `Process words` under `Writing the instructions` in the generation info (`On` when they took effect, `Off` for a work drawn `With a plan`, `N/A` for a work from before the record). Opening a work keeps the next work's process words at the default. Redrawing from a work carries that work's record (`Off` for a work without one). The macOS, iPhone and Android apps have the same `Process words` under Describe and the description batch in their drawing defaults (a switch on iPhone and Android). The record shows under Interpretation in the macOS and iPhone generation information; Android's generation information does not show it, but the work and its work pack keep it.
 

@@ -2,7 +2,7 @@
 
 ## 言葉で位置を書く
 
-`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます。引用の言葉を直して描くと、その句の位置や向きを読み直します。
+`inku-cli paint --route read_and_draw --placement words` は書く回と見比べで「言葉」と位置や向きの数字を一緒に書きます。`--placement words` は `--route read_and_draw` が要り、`stages`（既定）では Server が断るので CLI も送る前に断ります。DDL 入力では効かず警告して送ります。`--route read_and_draw` で `--placement` を省くと設定にかかわらず `words` になります。`--placement numbers` で数だけを書きます。引用の言葉を直して描くと、その句の位置や向きを読み直します。
 
 `inku-cli reposition WORK_ID --index 0 --index 2` は先頭と三番目の句の数字を伏せて置き直し、子の作品を保存します。句の番号は 0 から始まります。`--index` を省くと全ての対象を置き直します。`--model` で置き手を指定できます。送信失敗か全て不採用なら子を作りません。
 
@@ -12,7 +12,7 @@
 
 本ドキュメントは、AIエージェントが `inku-server` をコマンドラインから操作し、自律的に作品の生成、評価、および「系譜（Lineage）」を駆使した「推敲（Refine/Vary）」の品質向上プロセスをテスト・実行するためのガイドラインです。
 
-対象はinku v2.15.410（Web Build 1486）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
+対象はinku v2.15.628（Web Build 1720）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
 
 今後の実providerテスト・比較では、次のモデルを使います（接続はChatGPT でサインインとGemini API（Cloud）の2系統）。NVIDIA NIMは候補・既定・fallback・Vision評価から外します。
 
@@ -70,9 +70,10 @@ uv run inku-cli refine perform PARENT_ID --kind layout -o ./test_output --png
 * **パラメータ `--kind` の選択基準**:
   * `layout`: 線の位置や大きさを再構築したいとき。新しい `composition_seed` を置き、指示書の数で書いた範囲と角度を選び直す（モデルを使わない。指示書に穴が残るときだけ補完を通る）
   * `color`: 他の色カタログを適用したいとき（LLM呼び出しなし）
+  * `arrangement`: 同じ色カタログの中で色の取り合わせを替えたい（`--index N`、`--list` でplan）。`ground`: 地を替えたい（`--material NAME`、`--list`）。`tool`: 道具を替えたい（`--mode`・`--tool IDX=WORD`・`--index`、`--list`。`tool` の `--index` は呼ぶたびに別の候補になるので、`--list` で見た tools を `--tool IDX=WORD` で渡す。`arrangement` の `--index` は安定）。`fit`: 別の紙へはめ込みたい（`--canvas-aspect ID`）。この4種はServerが保存済みの作品から描き、返った `derivation_metadata` をそのまま載せて保存します（wild は `--wild` を書いたときだけ。保存の側も同じで、親が wild でも書かなければ wild にしません）
 * **期待される出力**: `-o`を省くと派生作品のメタデータを JSON で表示します。`-o DIR` を付けると DIR に `refine-<kind>-<render_hash_short>.json` と `.svg`（`--png` を付けると `.png` も）を書き、JSON の代わりに `Saved:` の行を表示します。
 
-`--kind` はサーバーへ `derivation_kind` として記録されます（順に `layout_change` / `catalog_change`）。系譜のedgeを検証するときはこの値を読みます。タッチ（`touch`）と読み取り（`reading`）の推敲は2026-10-14に削除しました。前に作った作品の辺は `touch_change`・`reinterpretation` のまま残ります。
+`--kind` はサーバーへ `derivation_kind` として記録されます（`layout` / `color` / `arrangement` / `ground` / `tool` / `fit` の順に `layout_change` / `catalog_change` / `color_arrangement_change` / `ground_change` / `tool_change` / `canvas_fit`）。系譜のedgeを検証するときはこの値を読みます。タッチ（`touch`）と読み取り（`reading`）の推敲は2026-10-14に削除しました。前に作った作品の辺は `touch_change`・`reinterpretation` のまま残ります。
 
 ### ステップ 4: 作品系譜の探索と状態確認
 追加した派生作品が、親作品のツリーに対して正しくエッジ（派生タイプ）で連結されているかをコンソール上で探索します。
@@ -91,7 +92,7 @@ uv run inku-cli lineage show PARENT_ID
 ### ステップ 5: 出力画像の確認と選定
 書き出したPNGを同じ表示条件で見比べ、入力記述、構図、色、欠落や回帰を確認し、選定理由を記録します。Visionを併用する場合は、本人が公開したVisionのモデル（またはPrimary・Secondary）を明示できるWeb/APIの入口を使い、実際の接続とモデルを確認します。
 
-`review evaluate`と`vision-review`はNIM専用の製品機能です。このテスト・比較手順では実行しません。`--model`だけを上記のモデル参照へ替えても送信先は変わりません。必要なモデルを選べる入口が無ければ、画像の確認結果だけを記録して止めます。
+`review evaluate`と`vision-review`は廃止予定です（使うと警告が出て、次の版で消えます）。NIM専用の製品機能です。このテスト・比較手順では実行しません。`--model`だけを上記のモデル参照へ替えても送信先は変わりません。必要なモデルを選べる入口が無ければ、画像の確認結果だけを記録して止めます。
 
 ---
 
@@ -113,19 +114,24 @@ uv run inku-cli lineage show PARENT_ID
 
 ### 0.7 沈黙する送り手に注意する
 
-**`paint` / `batch` は、書かなかった旗についてサーバーの既定で描きます。**そしてサーバーの既定はWeb UIの既定と同じとは限りません。自律運転の結果をWeb UIの結果と比べる場合は、次の三つを明示してください。
+**`paint` / `batch` は、書かなかった旗についてサーバーの既定で描きます。**そしてサーバーの既定はWeb UIの既定と同じとは限りません。自律運転の結果をWeb UIの結果と比べる場合は、**`--defaults web` を第一の解にしてください**。設定の「描くときのデフォルト」（`GET /api/auth/me`）を読み、書かなかった旗だけをWeb UIと同じ値で埋めます（書いた旗が勝ちます。`draw_defaults` を返さない旧Serverは断って止まります）。ある保存作品と同じ選択で描くなら `--like WORK_ID`（`--defaults web` とは併用できません）。旗を一つずつ固定して比べる場合は、次の五つを明示してください。
 
 | 旗 | サーバー既定 | Web UI既定 |
 |---|---|---|
-| `--sketch` | 切 | 切 |
+| `--sketch` | 切 | ユーザー設定（新規は入） |
+| `--route` | `stages` | ユーザー設定（新規は `read_and_draw`） |
+| `--composition` | 切 | ユーザー設定（新規は入） |
 | `--wild` | 切 | ユーザー設定（既定は切） |
 | `--catalog-mode` | `fixed` | ユーザー設定 |
 
 ```sh
+uv run inku-cli paint "TEXT" --defaults web -o ./out --png
+# 旗で固定する場合
 uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catalog-mode auto -o ./out --png
 ```
 
-変奏は廃止しました。旧強度・seedの旗を使わないでください。推敲は配置・色カタログの2操作です（タッチと読み取りは2026-10-14に削除）。保存済みの変奏情報は旧作品の記録として保持し、新規要求や保存には渡しません。pipelineの作品IDとScoreの揺らぎは別の契約で、変更しません。
+全自動で描いた試験作品には、保存と同時に `--save-history --note "test data"` でコメントを付けられます（`--note` は星を変えません）。
+変奏は廃止しました。旧強度・seedの旗を使わないでください。推敲は配置・色カタログ・色の取り合わせ・地・道具・はめ込みです（タッチと読み取りの旧い推敲は2026-10-14に削除）。保存済みの変奏情報は旧作品の記録として保持し、新規要求や保存には渡しません。pipelineの作品IDとScoreの揺らぎは別の契約で、変更しません。
 
 ### 1. `lineage`
 * **`lineage show <ITEM_ID> [--depth D] [--limit L] [--json]`**
@@ -133,9 +139,9 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
   * `--json` を指定すると、ツリーに含まれる全ノードとエッジの接続情報（`parent_node_id`, `child_node_id`）を取得できます。
 
 ### 2. `refine`
-* **`refine perform <ITEM_ID> --kind {layout|color} [-o DIR] [--png] [--no-save]`**
-  * 対象作品の保存した指示書（DDL）から局所的な別案を描き、系譜を繋いで履歴に保存します。記述は読み直しません（`layout` は配置の seed、`color` は色カタログだけを替える）。
-* **`refine save <PARENT_NODE_ID> --kind K --file SCORE_JSON --input-text T`**
+* **`refine perform <ITEM_ID> --kind {layout|color|arrangement|ground|tool|fit} [-o DIR] [--png] [--no-save]`**
+  * 対象作品の保存した指示書（DDL）から局所的な別案を描き、系譜を繋いで履歴に保存します。記述は読み直しません（`layout` は配置の seed、`color` は色カタログだけを替える）。`arrangement`・`ground`・`tool`・`fit` の旗と使い分けは基本リファレンスの「推敲と派生生成」にあります。
+* **`refine save <PARENT_NODE_ID> --kind layout|color --file SCORE_JSON --input-text T`**（`arrangement`・`ground`・`tool`・`fit` は `refine perform --kind` で保存する。`refine save` では必ず422）
   * ローカルで編集・生成した Score JSON を、任意の親ノードに接続する子ノードとして直接インポートします。
 
 ### 2.5 `colophon`
@@ -145,14 +151,31 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catal
   * 通常は署名付き奥書を追記保存します。`--dry-run`は保存せず標準出力だけを行います。
   * 奥書は評価・選別コマンドではなく、生成、推敲、枝選択へ接続してはいけません。
 
+### 2.6 `execution`
+* **`execution show <VARIATION_ID>`**・**`execution approve|decline|edit|perform|cancel <EXECUTION_ID>`**
+  * `paint`／`batch` が承認待ち・作者編集待ちの409で止まったとき、同じ生成を再送せずに続けます。409のメッセージの末尾に `variation_id`・`execution_id`・`revision` が出ます。`approve` は `--revision R --digest D`、`decline` は `--digest D`、`edit` は `--revision R --file DDL`、全てに `--wait`（busy が false になるまで待つ）。revision と digest は `execution show` で読んだ値を使い、`authority_conflict`／`stale_result` の409では読み直します。
+
+### 2.7 `history mark`・`history trash`・`history restore`
+* **`history mark <ITEM_ID> [--star|--no-star] [--note T] [--for-revision|--no-for-revision] [--title T] [--for-share|--no-for-share]`**
+  * `--note` だけのときは今の星を読み直して一緒に送ります（Serverの `/star` は `starred` の既定が false で、コメントだけだと星が外れるため）。
+* **`history trash|restore <WORK_ID>...`**（UUIDの全文）
+
+### 2.8 追随の旗（`history`・`models`・`paint`・`render-score`・`config`）
+* **`history [--batch-run-id ID] [--trashed] [--model M ...]`**：自分の batch の作品だけ（`batch` の要約JSONの `batch_run_id`）・ごみ箱・使ったモデルで絞ります。
+* **`models --list [--purpose drawing|vision]`**：Serverが今出しているモデルと、今使えるか。`--stage1-model` と `--vision-model` は保存の前にServerに確かめます（読めない参照だけ断り、一覧に出ていない・今は使えないモデルは警告して保存。一覧は開発者モードなどで絞られるため）。保存モデルが効くのは `paint`・`batch`（`paint --image` は Vision）で、ほかは旗かServerの既定です。
+* **`paint --composition-form F --main-law L | --thesis T`**：`--route read_and_draw --composition on` が要ります（`--defaults web` でも可）。書いたときだけ pipeline の実行として送り、結果は `/api/paint` と同じ形です。
+* **`paint --image`**：Visionモデルの指定も保存も無ければ送らず、ServerがWebのVision設定を使います。
+* **`render-score --wild`**：書いたときだけ送ります。
+* **`config update --limit-max-generated-svg-mib N`**（1〜32）：SVGの安全上限。作品の上限ではないので `--limits` には使えません。
+
 ### 3. `inspect`
-* **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**
+* **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**（`--route`・`--composition`・`--placement`・`--sketch`・`--catalog-mode`・`--color-catalog`・`--canvas-aspect`・`--instruction-lang`・`--ui-lang`・`--defaults`・`--render-seed`・`--composition-seed` も受け取ります。書かなければ今までと同じ要求です）
   * 同一の入力テキストに対して、指定した複数の LLM モデルを順に（並行ではなく）実行し、それぞれの DDL 解釈と描画ファイルをローカルに一括保存します。各モデルを、指示書を書く工程と補完の全てに使います。
   * どの LLM モデルが最も表現力に富む出力を生み出せるかを AI が検証・比較する際に使用します。
   * 今後の比較対象は`--models chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it`です。NIMは含めません。
 
 ### 4. `review`
 * **`review evaluate <PNG_FILE> [--model M] [--prompt P]`**
-  * NIM専用の製品機能を説明する項目です。今後のテスト・比較・Vision評価には使いません。
+  * 廃止予定（次の版で消す）。NIM専用の製品機能を説明する項目です。今後のテスト・比較・Vision評価には使いません。
 * **`review unread <WORD> --context <CONTEXT>`**
   * 指示書を書く工程（解釈）で AI が自信を持って読み取れなかった語彙（未読語）を、サーバーの未読語フィードバック台帳へ直接登録します。

@@ -53,7 +53,8 @@ Sign in with ChatGPT / GPT-6.2-Sol (`chatgpt:gpt-6.2-sol`), or Secondary, Gemini
 targets, controls, fallbacks, and Vision evaluation. Stop if the chosen
 connection fails. The [AI testing reference](../manual/en/cli-reference-for-ai.md)
 describes the procedure. The NIM-only `vision-review` and `review evaluate`
-commands remain product features; do not use them in these tests or comparisons.
+commands are deprecated and will be removed in the next release; do not use
+them in these tests or comparisons. `review unread` stays.
 
 ```sh
 inku-cli paint "緑の弧を右上に置く" --stage1-model chatgpt:gpt-6.2-sol --save-history
@@ -75,20 +76,22 @@ inku-cli paint "白い背景に黒い線を一本引く。" --input-mode ddl --s
 
 `paint --image PATH` draws from an image the way the web image tab does. The
 Vision model (`--vision-model`, or the one saved with `models --vision-model`)
-writes the DDL in Japanese, and the paper follows the image unless
-`--canvas-aspect` names one. The server keeps the image in memory for the run
+writes the DDL in the language of `--instruction-lang` (default `auto`, which
+uses `--ui-lang`, or Japanese when that is not given), and the paper follows
+the image unless `--canvas-aspect` names one. The server keeps the image in memory for the run
 and never saves it. `--provenance TEXT` (or `--provenance-file PATH`) gives the
 image's source note: it is kept with the work apart from the description and
 is never sent to the models. Add `--save-history` to add the work to the
 server's history database; without it nothing is saved.
 
 ```sh
-inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.1-sol --save-history -o ./out --png
+inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
 ```
 
 An image run takes no description, `--input-mode`, sketch (`--sketch`,
-`--sketch-grain`, `--sketch-text`), `--route`, `--composition`, `--wild`,
-`--stage1-provider` or `--stage1-model`, and refuses them.
+`--sketch-grain`, `--sketch-text`), `--route`, `--composition`,
+`--placement`, `--kotei`, `--wild`, `--stage1-provider` or `--stage1-model`,
+and refuses them.
 
 ## List history, with or without the drawings
 
@@ -202,12 +205,18 @@ the PNG:
 
 ```sh
 inku-cli export-card F3DE --out cli/out/cards/
-inku-cli export-card F3DE --out one-sheet.png --layout portrait --no-seal
+inku-cli export-card F3DE --out one-sheet.png --no-seal --include-title --include-date
 ```
 
-`--layout square` (the default) writes 1080×1080; `--layout portrait` writes
-1080×1350. `--no-seal` leaves the `inku` mark off — the sheet is otherwise
+The sheet is 1080 wide and as tall as the picture's own shape and the headnote
+make it. `--no-seal` leaves the `inku` mark off — the sheet is otherwise
 unchanged, so the picture and the headnote sit where they always do.
+`--include-title`, `--include-date` and `--include-model` add the work's title
+(above the headnote), its date and the model name (in the footer); each is left
+out by default. The watermark flags (`--no-watermark`, `--watermark-visible`,
+`--watermark-author`, `--watermark-include-work-id`,
+`--watermark-include-created-at`, `--watermark-include-export-kind`) work as they
+do for `history png`.
 
 The typesetting happens on the server, with a font that ships beside it, so the
 same work becomes the same sheet from the CLI, the web export, and any other
@@ -218,13 +227,13 @@ Hash suffixes resolve the same way as `history-export`.
 
 ## Adjust the render limits
 
-Nine numbers decide how many marks a work may carry. They are not performance
+Nine numbers can be saved, and four of them decide how many marks a work may carry. They are not performance
 tuning — they decide how many lines get drawn, so they change the picture. They
 are stored on the server, so `config` reads and writes them:
 
 ```sh
 inku-cli config show
-inku-cli config update --limit-literal-count-threshold 480
+inku-cli config update --limit-schema-count-max 1500
 inku-cli config update --limit-max-expanded-primitives 900 --limit-max-expanded-per-instruction 480
 inku-cli config update --limits-reset
 ```
@@ -242,15 +251,17 @@ The table lists each limit flag and what it changes:
 | `--limit-max-expanded-primitives` | marks per work; past it the largest groups are drawn represented |
 | `--limit-max-expanded-per-instruction` | marks one instruction may expand to |
 | `--limit-max-instructions` | instructions per work; the list is cut past it |
-| `--limit-literal-count-threshold` | legacy; caps the top of the represented band and does not decide literal versus band |
-| `--limit-represented-count-min` / `-max` | legacy; the two ends of the represented band, kept for saved works |
-| `--limit-ddl-count-max` | legacy; shown to Stage 2 as the typical range, not enforced |
+| `--limit-literal-count-threshold` | legacy; kept for saved works, does not replace counts with bands in the current pipeline |
+| `--limit-represented-count-min` / `-max` | legacy; the two ends of the represented band, kept for saved works; `-max` is normalized against the literal threshold |
+| `--limit-ddl-count-max` | legacy; not a count-rewriting rule in the current pipeline |
 | `--limit-ddl-count-max-grid` | legacy; kept for saved works, does not rewrite counts |
-| `--limit-schema-count-max` | the ceiling on the count Stage 2 declares for one arrangement |
+| `--limit-schema-count-max` | the ceiling on the count one arrangement may declare; a larger declared count is clamped down to it (default 2000) |
 
-The effective values are written into the Stage 2 prompt and into the count field
-description the model receives, so the model is told the rule the pipeline will
-actually apply, and `stage2_prompt_digest` moves with them. They are also recorded on every work in `history.render_limits`,
+In the normal pipeline only the four current ceilings (the first, second, third
+and last rows) are applied, to the compiler's resource policy; the other five
+are not injected into the prompts and do not rewrite counts (see
+[Server Configuration §5.1](../manual/en/server-configuration.md#51-limits)).
+The values are recorded on every work in `history.render_limits`,
 so a drawing made under one configuration can still be told apart from the same
 description drawn under another. A work saved before this column existed carries
 no value at all, which is not the same as carrying the defaults.
@@ -263,18 +274,21 @@ no value at all, which is not the same as carrying the defaults.
 
 ```
 usage: inku-cli [-h]
-                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+                {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
                 ...
 
 Control an inku API server from the command line
 
 positional arguments:
-  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,refine,inspect,review,user,single-user,group,config}
+  {login,logout,me,activity,models,paint,batch,contact-sheet,rasterize,measure-raster,analyze,ddl-compare,vision-review,reposition,ddl-export,render-score,replay,render-local,demo-instruction,history,unread-words,history-export,export-card,watermark-inspect,api,plugin,reference,version,onpu,workpack,lineage,colophon,execution,refine,inspect,review,user,single-user,group,config}
     login               log in and store an API session
     logout              log out and clear the stored session
     me                  show the current logged-in user
     activity            show pipeline executions, batches and render slots
-    models              show or set CLI default LLM and Vision models
+    models              show or set CLI default LLM and Vision models (the
+                        saved model is used by paint and batch, and its Vision
+                        model by paint --image; other commands take a flag or
+                        the Server's default)
     paint               generate one drawing
     batch               generate drawings from a prompt list
     contact-sheet       create a contact sheet from PNG files in a directory
@@ -283,8 +297,9 @@ positional arguments:
                         have
     analyze             analyze generated PNG/JSON outputs
     ddl-compare         compare normalized DDL artifacts side by side
-    vision-review       use the configured NIM vision model as a read-only
-                        visual mirror
+    vision-review       (deprecated; to be removed in the next release) use
+                        the configured NIM vision model as a read-only visual
+                        mirror
     reposition          place quoted phrases again in a child work
     ddl-export          export a saved work's DDL with the plugin definitions
                         it names (read back with paint --input-mode ddl
@@ -315,6 +330,8 @@ positional arguments:
     lineage             show or control the lineage of a work
     colophon            recite one root-to-target lineage branch as an append-
                         only reading
+    execution           continue a run that stopped for a patch approval or
+                        the author's DDL (the 409 of paint and batch)
     refine              refine an existing work
     inspect             run several models one after another on the same
                         description and compare their DDL and drawings
@@ -398,31 +415,45 @@ options:
 ```
 usage: inku-cli models [-h] [--base-url BASE_URL]
                        [--timeout-seconds TIMEOUT_SECONDS]
-                       [--stage1-provider {nvidia,anthropic,local}]
+                       [--stage1-provider STAGE1_PROVIDER]
                        [--stage1-model STAGE1_MODEL]
-                       [--vision-provider {nvidia,anthropic,local}]
+                       [--vision-provider VISION_PROVIDER]
                        [--vision-model VISION_MODEL]
-                       [--color-catalog COLOR_CATALOG]
+                       [--color-catalog COLOR_CATALOG] [--list]
+                       [--purpose {drawing,vision}]
 
 options:
   -h, --help            show this help message and exit
   --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
   --timeout-seconds TIMEOUT_SECONDS
                         HTTP timeout in seconds (default: 600)
-  --stage1-provider {nvidia,anthropic,local}
-                        save the default provider, used for Stage 1 and Stage
-                        2
+  --stage1-provider STAGE1_PROVIDER
+                        (deprecated; has no effect) saved only; name the
+                        provider inside --stage1-model as provider:model. To
+                        be removed in the next release
   --stage1-model STAGE1_MODEL
-                        save the default model for paint and batch, used for
-                        Stage 1 and Stage 2
-  --vision-provider {nvidia,anthropic,local}
-                        save the default Vision provider
+                        save the default model, used for Stage 1 and Stage 2
+                        by paint and batch (inspect names its models with
+                        --models; other commands take a flag or the Server's
+                        default)
+  --vision-provider VISION_PROVIDER
+                        (deprecated; has no effect) saved only; name the
+                        provider inside --vision-model as provider:model. To
+                        be removed in the next release
   --vision-model VISION_MODEL
-                        save the default Vision model for image-reading
-                        operations
+                        save the default Vision model, used by paint --image
+                        when --vision-model is not written (without one, the
+                        Server uses your Vision model from the Web settings)
   --color-catalog COLOR_CATALOG
                         save the default server color catalog for paint and
                         batch
+  --list                also print the models this Server offers you
+                        (provider:model, and whether it can be used now), from
+                        GET /api/models; a --stage1-model or --vision-model
+                        you save is checked against the same list first
+  --purpose {drawing,vision}
+                        with --list: only the drawing or only the vision
+                        models
 
 ```
 
@@ -436,12 +467,11 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                       [--svg-profile {display,editable,compat,live}]
                       [--input-mode {paint,ddl}]
-                      [--stage1-provider {nvidia,anthropic,local}]
+                      [--stage1-provider STAGE1_PROVIDER]
                       [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
-                      [--color-catalog COLOR_CATALOG]
-                      [--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}]
+                      [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
                       [--render-seed RENDER_SEED]
                       [--composition-seed COMPOSITION_SEED] [--sketch]
                       [--sketch-grain {fine,coarse}]
@@ -453,8 +483,15 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
                       [--save-history]
-                      [--save-artifacts | --no-save-artifacts] [--no-progress]
-                      [--full-json]
+                      [--save-artifacts | --no-save-artifacts]
+                      [--defaults {none,web}] [--like WORK_ID] [--auto-title]
+                      [--no-count-generation] [--display-label TEXT]
+                      [--note TEXT]
+                      [--composition-form {one_corner,all_over,bands,dividing_line,grid,flock_and_stray,unequal_triangle}]
+                      [--main-law {B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B12,B15,C1,C2,C3,C4,C5,C6}]
+                      [--thesis TEXT] [--parent WORK_ID]
+                      [--derivation-kind {description_edit,model_comparison,language_comparison,canvas_aspect_change}]
+                      [--no-progress] [--full-json]
                       [text]
 
 positional arguments:
@@ -495,10 +532,11 @@ options:
                         ddl: normalized DDL directly through Stage 2/render
                         (batch: each line is one DDL, and a title line is
                         skipped)
-  --stage1-provider {nvidia,anthropic,local}
-                        provider shown in the run summary only; it is not
-                        sent. Name the provider inside --stage1-model as
-                        provider:model
+  --stage1-provider STAGE1_PROVIDER
+                        (deprecated; has no effect) provider shown in the run
+                        summary only; it is not sent. Name the provider inside
+                        --stage1-model as provider:model. To be removed in the
+                        next release
   --stage1-model STAGE1_MODEL
                         model for both stages; default: the model saved by
                         models
@@ -512,8 +550,11 @@ options:
   --color-catalog COLOR_CATALOG
                         server color catalog id for renderer and benchmark
                         tracing
-  --canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}
-                        canvas aspect id for paint, compose, and history
+  --canvas-aspect ID    canvas shape id, one of the ids GET
+                        /api/pipeline/canvas-formats lists (for example
+                        square, golden, a4, wide); the Server refuses an id it
+                        does not know (unknown_canvas_format). With --image:
+                        the paper, instead of the one nearest the image
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED
@@ -521,34 +562,43 @@ options:
                         placement follows --render-seed
   --sketch              run the sketch before Stage 1: it supplements the
                         extent of place and the seasonal or time-of-day light
-                        beside the description; server default is off, and so
-                        is the web UI default
+                        beside the description; the Server default is off. The
+                        Web UI uses the user's saved settings, which are on
+                        for a new user, so pass --defaults web (or --sketch)
+                        to draw the same way
   --sketch-grain {fine,coarse}
-                        the retired Stage 0.5 grain; kept for replaying saved
-                        works and unused by the current sketch
+                        (deprecated; has no effect) the retired Stage 0.5
+                        grain; kept for replaying saved works and unused by
+                        the current sketch. To be removed in the next release
   --sketch-text SKETCH_TEXT
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
   --route {stages,read_and_draw}
-                        how a description is drawn: stages (the server
+                        how a description is drawn: stages (the Server's
                         default) or read_and_draw (read from the speaker's
                         eye, written as DDL and corrected once beside its
-                        drawing); with read_and_draw, --sketch reads the
-                        description first and --sketch-text is an edited
-                        reading
+                        drawing; the Web UI's default for a new user, which
+                        --defaults web takes); with read_and_draw, --sketch
+                        reads the description first and --sketch-text is an
+                        edited reading
   --composition {off,on}
                         with --route read_and_draw only: on first decides a
                         composition and laws from the description (and its
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
-                        off (the server default) draws read and draw as before
+                        off (the Server's default) draws read and draw as
+                        before. The Web UI's default for a new user is on,
+                        which --defaults web takes
   --placement {numbers,words}
                         with --route read_and_draw: write positions as words
-                        with coordinates (default) or numbers alone
+                        with coordinates (default) or numbers alone; words is
+                        refused with --route stages (and has no effect with
+                        --input-mode ddl), numbers is accepted on both
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
-                        (the server default) draws as before
+                        (the Server's default; the Web UI's default for a new
+                        user is also off) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing
                         further
@@ -561,7 +611,8 @@ options:
   --catalog-mode {fixed,auto,random}
                         how the color catalog is chosen: fixed (use --color-
                         catalog), auto (the server reads the description and
-                        picks), random (draw one other than --color-catalog)
+                        picks), random (draw one other than --color-catalog;
+                        it belongs to refinement, not to an ordinary paint)
   --instruction-lang {auto,ja,en}
                         language of the instructions (normalized DDL); auto
                         follows the language of the description
@@ -576,6 +627,54 @@ options:
                         storage when the work is saved; --no-save-artifacts
                         writes none. Omitted, the server's default (to write
                         them) applies
+  --defaults {none,web}
+                        none (default): send only the flags you write; web:
+                        fill every flag you did not write from your Web
+                        drawing defaults (Settings, per input tab; read from
+                        GET /api/auth/me), so the work is drawn as the Web
+                        would draw it. A flag you write always wins; --route
+                        stages gets no --placement, and a child (--parent)
+                        gets no --kotei. An older Server that does not return
+                        the defaults is refused
+  --like WORK_ID        fill the flags you did not write from the drawing
+                        choices recorded on this saved work, as the Web does
+                        when a work is opened (cannot be combined with
+                        --defaults web). `inku-cli history show WORK_ID --part
+                        draw-options` prints them
+  --auto-title          give a new saved work a title written from its
+                        description (your Web setting auto_title); with
+                        --save-history and no --parent. Not sent unless
+                        written
+  --no-count-generation
+                        do not add this drawing to your generation counter.
+                        Not sent unless written (the Server counts)
+  --display-label TEXT  a label shown for the saved work in the history, such
+                        as a batch number or demo. Not sent unless written
+  --note TEXT           write this note on the saved work after it is saved
+                        (needs --save-history); the star is left as it is. For
+                        runs an AI drives from start to finish, such as the
+                        `test data` note
+  --composition-form {one_corner,all_over,bands,dividing_line,grid,flock_and_stray,unequal_triangle}
+                        draw in this composition form (with --route
+                        read_and_draw and --composition on, which --defaults
+                        web can supply). Runs the drawing as a pipeline run,
+                        as the Web's "change the composition and laws" does;
+                        not sent unless written
+  --main-law {B1,B2,B3,B4,B5,B6,B7,B8,B9,B10,B12,B15,C1,C2,C3,C4,C5,C6}
+                        draw under this main law, B1 to B10, B12, B15 or C1 to
+                        C6 (same conditions as --composition-form; may be
+                        combined with it)
+  --thesis TEXT         fix the composition by this one sentence of 1 to 400
+                        characters, written by you (same conditions as
+                        --composition-form; cannot be combined with
+                        --composition-form or --main-law)
+  --parent WORK_ID      draw the work as a child of this saved work (needs
+                        --save-history); a parent whose DDL holds the work is
+                        refused with 409 description_locked, which is shown as
+                        the Server says it
+  --derivation-kind {description_edit,model_comparison,language_comparison,canvas_aspect_change}
+                        with --parent: how the child derives from the parent.
+                        Omitted, the Server records description_edit
   --no-progress         disable elapsed-time progress animation
   --full-json           print the full paint response
 
@@ -589,12 +688,11 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                       [--svg-profile {display,editable,compat,live}]
                       [--input-mode {paint,ddl}]
-                      [--stage1-provider {nvidia,anthropic,local}]
+                      [--stage1-provider STAGE1_PROVIDER]
                       [--stage1-model STAGE1_MODEL]
                       [--history-input HISTORY_INPUT]
                       [--catalog-id CATALOG_ID]
-                      [--color-catalog COLOR_CATALOG]
-                      [--canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}]
+                      [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
                       [--render-seed RENDER_SEED]
                       [--composition-seed COMPOSITION_SEED] [--sketch]
                       [--sketch-grain {fine,coarse}]
@@ -606,8 +704,11 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
                       [--save-history]
-                      [--save-artifacts | --no-save-artifacts] [--no-progress]
-                      [--continue-on-error] [--summary-json SUMMARY_JSON]
+                      [--save-artifacts | --no-save-artifacts]
+                      [--defaults {none,web}] [--like WORK_ID] [--auto-title]
+                      [--no-count-generation] [--display-label TEXT]
+                      [--note TEXT] [--no-progress] [--continue-on-error]
+                      [--summary-json SUMMARY_JSON]
                       [--composition-count COMPOSITION_COUNT]
 
 options:
@@ -631,10 +732,11 @@ options:
                         ddl: normalized DDL directly through Stage 2/render
                         (batch: each line is one DDL, and a title line is
                         skipped)
-  --stage1-provider {nvidia,anthropic,local}
-                        provider shown in the run summary only; it is not
-                        sent. Name the provider inside --stage1-model as
-                        provider:model
+  --stage1-provider STAGE1_PROVIDER
+                        (deprecated; has no effect) provider shown in the run
+                        summary only; it is not sent. Name the provider inside
+                        --stage1-model as provider:model. To be removed in the
+                        next release
   --stage1-model STAGE1_MODEL
                         model for both stages; default: the model saved by
                         models
@@ -648,8 +750,11 @@ options:
   --color-catalog COLOR_CATALOG
                         server color catalog id for renderer and benchmark
                         tracing
-  --canvas-aspect {square,golden,a4,b4,pillar,oban,wide,byobu,vertical,sd_monitor,hd_monitor}
-                        canvas aspect id for paint, compose, and history
+  --canvas-aspect ID    canvas shape id, one of the ids GET
+                        /api/pipeline/canvas-formats lists (for example
+                        square, golden, a4, wide); the Server refuses an id it
+                        does not know (unknown_canvas_format). With --image:
+                        the paper, instead of the one nearest the image
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED
@@ -657,34 +762,43 @@ options:
                         placement follows --render-seed
   --sketch              run the sketch before Stage 1: it supplements the
                         extent of place and the seasonal or time-of-day light
-                        beside the description; server default is off, and so
-                        is the web UI default
+                        beside the description; the Server default is off. The
+                        Web UI uses the user's saved settings, which are on
+                        for a new user, so pass --defaults web (or --sketch)
+                        to draw the same way
   --sketch-grain {fine,coarse}
-                        the retired Stage 0.5 grain; kept for replaying saved
-                        works and unused by the current sketch
+                        (deprecated; has no effect) the retired Stage 0.5
+                        grain; kept for replaying saved works and unused by
+                        the current sketch. To be removed in the next release
   --sketch-text SKETCH_TEXT
                         use this sketch text as it stands instead of asking
                         for one (replay of a saved or hand-edited sketch)
   --route {stages,read_and_draw}
-                        how a description is drawn: stages (the server
+                        how a description is drawn: stages (the Server's
                         default) or read_and_draw (read from the speaker's
                         eye, written as DDL and corrected once beside its
-                        drawing); with read_and_draw, --sketch reads the
-                        description first and --sketch-text is an edited
-                        reading
+                        drawing; the Web UI's default for a new user, which
+                        --defaults web takes); with read_and_draw, --sketch
+                        reads the description first and --sketch-text is an
+                        edited reading
   --composition {off,on}
                         with --route read_and_draw only: on first decides a
                         composition and laws from the description (and its
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
-                        off (the server default) draws read and draw as before
+                        off (the Server's default) draws read and draw as
+                        before. The Web UI's default for a new user is on,
+                        which --defaults web takes
   --placement {numbers,words}
                         with --route read_and_draw: write positions as words
-                        with coordinates (default) or numbers alone
+                        with coordinates (default) or numbers alone; words is
+                        refused with --route stages (and has no effect with
+                        --input-mode ddl), numbers is accepted on both
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
                         reserved, restated) and says when to use them; off
-                        (the server default) draws as before
+                        (the Server's default; the Web UI's default for a new
+                        user is also off) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing
                         further
@@ -697,7 +811,8 @@ options:
   --catalog-mode {fixed,auto,random}
                         how the color catalog is chosen: fixed (use --color-
                         catalog), auto (the server reads the description and
-                        picks), random (draw one other than --color-catalog)
+                        picks), random (draw one other than --color-catalog;
+                        it belongs to refinement, not to an ordinary paint)
   --instruction-lang {auto,ja,en}
                         language of the instructions (normalized DDL); auto
                         follows the language of the description
@@ -712,6 +827,33 @@ options:
                         storage when the work is saved; --no-save-artifacts
                         writes none. Omitted, the server's default (to write
                         them) applies
+  --defaults {none,web}
+                        none (default): send only the flags you write; web:
+                        fill every flag you did not write from your Web
+                        drawing defaults (Settings, per input tab; read from
+                        GET /api/auth/me), so the work is drawn as the Web
+                        would draw it. A flag you write always wins; --route
+                        stages gets no --placement, and a child (--parent)
+                        gets no --kotei. An older Server that does not return
+                        the defaults is refused
+  --like WORK_ID        fill the flags you did not write from the drawing
+                        choices recorded on this saved work, as the Web does
+                        when a work is opened (cannot be combined with
+                        --defaults web). `inku-cli history show WORK_ID --part
+                        draw-options` prints them
+  --auto-title          give a new saved work a title written from its
+                        description (your Web setting auto_title); with
+                        --save-history and no --parent. Not sent unless
+                        written
+  --no-count-generation
+                        do not add this drawing to your generation counter.
+                        Not sent unless written (the Server counts)
+  --display-label TEXT  a label shown for the saved work in the history, such
+                        as a batch number or demo. Not sent unless written
+  --note TEXT           write this note on the saved work after it is saved
+                        (needs --save-history); the star is left as it is. For
+                        runs an AI drives from start to finish, such as the
+                        `test data` note
   --no-progress         disable elapsed-time progress animation
   --continue-on-error   keep going when a line fails and list the failures in
                         the summary; without it, the batch stops at the first
@@ -926,7 +1068,7 @@ usage: inku-cli render-score [-h] [--base-url BASE_URL]
                              [--ddl-text DDL_TEXT] [--ddl-file PATH]
                              [--out-dir OUT_DIR] [--prefix PREFIX] [--png]
                              [--svg-profile {display,editable,compat,live}]
-                             [--canvas-aspect CANVAS_ASPECT]
+                             [--canvas-aspect CANVAS_ASPECT] [--wild]
                              [--render-seed RENDER_SEED]
                              [--composition-seed COMPOSITION_SEED]
                              [--catalog-id CATALOG_ID]
@@ -960,7 +1102,12 @@ options:
                         display appearance for performing the work in time
   --canvas-aspect CANVAS_ASPECT
                         canvas shape id, such as square, a4 or wide (default:
-                        square)
+                        the Score's own paper; with --from-work, the paper the
+                        work was drawn on)
+  --wild                unleash the stroke performance (removes the amplitude
+                        ceiling). Not sent unless written (the Server's
+                        default is off); with --from-work this choice wins
+                        over the wild setting the work was drawn with
   --render-seed RENDER_SEED
                         renderer performance seed for reproducible replay
   --composition-seed COMPOSITION_SEED
@@ -1110,10 +1257,12 @@ usage: inku-cli history [-h] [--base-url BASE_URL]
                         [--timeout-seconds TIMEOUT_SECONDS] [--offset OFFSET]
                         [--limit LIMIT] [--query QUERY] [--starred]
                         [--for-revision] [--for-share] [--no-svg]
-                        {share,unshare,acl,peers,state,show,png} ...
+                        [--batch-run-id ID] [--trashed] [--model MODEL]
+                        {share,unshare,acl,peers,state,show,mark,trash,restore,png}
+                        ...
 
 positional arguments:
-  {share,unshare,acl,peers,state,show,png}
+  {share,unshare,acl,peers,state,show,mark,trash,restore,png}
     share               let another member see or change one work
     unshare             take one member's access to a work away again
     acl                 show who else may see or change one work
@@ -1123,6 +1272,11 @@ positional arguments:
                         sending any of them
     show                print one work's description, DDL and JSON Score,
                         named by its UUID
+    mark                star, note, mark for revision, title or share one
+                        work, named by its UUID
+    trash               move works to the trash, named by their full UUIDs
+    restore             move trashed works back to the history, named by their
+                        full UUIDs
     png                 write one work's drawing alone as a PNG to look at,
                         named by its UUID
 
@@ -1141,6 +1295,13 @@ options:
                         organisation group
   --no-svg              leave each work's drawing out of the listing; the
                         items come back with svg empty
+  --batch-run-id ID     list only your own works of this batch run (the batch
+                        summary prints its batch_run_id)
+  --trashed             list the works in the trash instead of the live works
+  --model MODEL         list only the works whose instruction or drawing step
+                        used this model, written as the work recorded it (e.g.
+                        chatgpt:gpt-6.2-sol); repeat the flag for several, a
+                        work that used any of them is listed
 
 ```
 
@@ -1218,7 +1379,9 @@ options:
 ### `inku-cli history show`
 
 ```
-usage: inku-cli history show [-h] [--part {all,description,ddl,score}] item_id
+usage: inku-cli history show [-h]
+                             [--part {all,description,ddl,score,draw-options}]
+                             item_id
 
 positional arguments:
   item_id               the work's UUID, or its first characters (the first 8
@@ -1227,10 +1390,75 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --part {all,description,ddl,score}
+  --part {all,description,ddl,score,draw-options}
                         all prints one JSON object with id, at, description,
-                        ddl and score (default); description and ddl print
-                        that text alone; score prints the JSON Score alone
+                        ddl, score and draw_options (default); description and
+                        ddl print that text alone; score prints the JSON Score
+                        alone; draw-options prints the drawing choices
+                        recorded on the work (null for a choice it did not
+                        record)
+
+```
+
+### `inku-cli history mark`
+
+```
+usage: inku-cli history mark [-h] [--star | --no-star] [--note NOTE]
+                             [--for-revision | --no-for-revision]
+                             [--title TITLE] [--for-share | --no-for-share]
+                             [--share-group-id SHARE_GROUP_ID]
+                             item_id
+
+positional arguments:
+  item_id               the work's UUID, or its first characters; an ambiguous
+                        prefix is refused
+
+options:
+  -h, --help            show this help message and exit
+  --star, --no-star     star the work (--no-star removes the star). Omitted,
+                        the star is left as it is, also when --note is given
+  --note NOTE           the work's note, up to 240 characters; an empty string
+                        clears it. For works an AI drew from start to finish,
+                        such as the `test data` note
+  --for-revision, --no-for-revision
+                        mark the work for revision (--no-for-revision clears
+                        it)
+  --title TITLE         the work's title, one line of up to 100 characters; an
+                        empty string removes it
+  --for-share, --no-for-share
+                        open the work to a user group (--no-for-share closes
+                        it)
+  --share-group-id SHARE_GROUP_ID
+                        with --for-share: the user group to open it to
+                        (default: the one the work has, or your own)
+
+```
+
+### `inku-cli history trash`
+
+```
+usage: inku-cli history trash [-h] WORK_ID [WORK_ID ...]
+
+positional arguments:
+  WORK_ID     full UUIDs; ids the Server does not find for you are skipped and
+              not counted. Deleting for good stays with `api`
+
+options:
+  -h, --help  show this help message and exit
+
+```
+
+### `inku-cli history restore`
+
+```
+usage: inku-cli history restore [-h] WORK_ID [WORK_ID ...]
+
+positional arguments:
+  WORK_ID     full UUIDs; ids the Server does not find for you are skipped and
+              not counted. Deleting for good stays with `api`
+
+options:
+  -h, --help  show this help message and exit
 
 ```
 
@@ -1688,6 +1916,131 @@ options:
 
 ```
 
+### `inku-cli execution`
+
+```
+usage: inku-cli execution [-h] [--base-url BASE_URL]
+                          [--timeout-seconds TIMEOUT_SECONDS]
+                          {show,approve,decline,edit,perform,cancel} ...
+
+positional arguments:
+  {show,approve,decline,edit,perform,cancel}
+    show                print the run's view: phase, authority.revision, the
+                        proposal and its proposal_digest, the result
+    approve             adopt the proposed patch
+    decline             decline the proposed patch and keep the DDL as it is
+    edit                commit a DDL you edited; a changed run may start a new
+                        variation, which the printed view names
+    perform             draw the saved score (when the view is score_ready
+                        with a delivery)
+    cancel              cancel the run
+
+options:
+  -h, --help            show this help message and exit
+  --base-url BASE_URL   inku API base URL (default: http://127.0.0.1:8100)
+  --timeout-seconds TIMEOUT_SECONDS
+                        HTTP timeout in seconds (default: 600)
+
+```
+
+### `inku-cli execution show`
+
+```
+usage: inku-cli execution show [-h] [--wait] variation_id
+
+positional arguments:
+  variation_id  the run's variation_id (printed with the 409)
+
+options:
+  -h, --help    show this help message and exit
+  --wait        after the command, poll until the run is no longer busy and
+                print that view
+
+```
+
+### `inku-cli execution approve`
+
+```
+usage: inku-cli execution approve [-h] [--wait] --revision REVISION --digest
+                                  DIGEST
+                                  execution_id
+
+positional arguments:
+  execution_id         the run's execution_id (printed with the 409)
+
+options:
+  -h, --help           show this help message and exit
+  --wait               after the command, poll until the run is no longer busy
+                       and print that view
+  --revision REVISION  authority.revision you read, kept as the decimal string
+  --digest DIGEST      the proposal's proposal_digest you read
+
+```
+
+### `inku-cli execution decline`
+
+```
+usage: inku-cli execution decline [-h] [--wait] --digest DIGEST execution_id
+
+positional arguments:
+  execution_id     the run's execution_id (printed with the 409)
+
+options:
+  -h, --help       show this help message and exit
+  --wait           after the command, poll until the run is no longer busy and
+                   print that view
+  --digest DIGEST  the proposal's proposal_digest you read
+
+```
+
+### `inku-cli execution edit`
+
+```
+usage: inku-cli execution edit [-h] [--wait] --revision REVISION --file FILE
+                               execution_id
+
+positional arguments:
+  execution_id         the run's execution_id (printed with the 409)
+
+options:
+  -h, --help           show this help message and exit
+  --wait               after the command, poll until the run is no longer busy
+                       and print that view
+  --revision REVISION  authority.revision you read, kept as the decimal string
+  --file FILE          the whole DDL as UTF-8 text, or '-'
+
+```
+
+### `inku-cli execution perform`
+
+```
+usage: inku-cli execution perform [-h] [--wait] execution_id
+
+positional arguments:
+  execution_id  the run's execution_id (printed with the 409)
+
+options:
+  -h, --help    show this help message and exit
+  --wait        after the command, poll until the run is no longer busy and
+                print that view
+
+```
+
+### `inku-cli execution cancel`
+
+```
+usage: inku-cli execution cancel [-h] [--wait] execution_id
+
+positional arguments:
+  execution_id  the run's execution_id (printed with the 409)
+
+options:
+  -h, --help    show this help message and exit
+  --wait        after the command, poll until the run is no longer busy and
+                print that view
+
+```
+
 ### `inku-cli refine`
 
 ```
@@ -1712,8 +2065,13 @@ options:
 ### `inku-cli refine perform`
 
 ```
-usage: inku-cli refine perform [-h] --kind {layout,color} [--save-history]
-                               [--no-save] [-o OUT_DIR] [--png]
+usage: inku-cli refine perform [-h] --kind
+                               {layout,color,arrangement,ground,tool,fit}
+                               [--index INDEX] [--list] [--material MATERIAL]
+                               [--mode {uniform,per_sentence}]
+                               [--tool IDX=WORD] [--canvas-aspect ID] [--wild]
+                               [--save-history] [--no-save] [-o OUT_DIR]
+                               [--png]
                                item_id
 
 positional arguments:
@@ -1721,8 +2079,38 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --kind {layout,color}
-                        refinement element type
+  --kind {layout,color,arrangement,ground,tool,fit}
+                        what to change: layout (placement seed), color
+                        (another catalog), arrangement (another arrangement of
+                        the work's colors; --index, --list), ground (another
+                        ground; --material, --list), tool (the tools of the
+                        sentences; --mode, --tool, --index, --list), fit (fit
+                        the work onto another paper; --canvas-aspect). The
+                        last four are drawn by the Server from the saved work
+                        and saved with the derivation record it returns
+  --index INDEX         with --kind arrangement: the arrangement's index in
+                        the plan (default: the first; stable between calls).
+                        With --kind tool: which of the plan's tool changes
+                        (default: the first) -- but the Server plans tool
+                        changes with a new seed at every call, so the same
+                        --index is another change each time; look with --list
+                        and pass the tools you saw with --tool IDX=WORD
+  --list                with --kind arrangement, ground or tool: print the
+                        Server's plan and draw nothing
+  --material MATERIAL   with --kind ground: the ground to draw on, as --list
+                        names it
+  --mode {uniform,per_sentence}
+                        with --kind tool: uniform (one tool for every
+                        sentence, default) or per_sentence
+  --tool IDX=WORD       with --kind tool: the tool word for the sentence at
+                        instruction index IDX, repeatable; without it the
+                        plan's change is used
+  --canvas-aspect ID    with --kind fit: the paper to fit the work into
+  --wild                with --kind arrangement, ground or tool: remove the
+                        amplitude ceiling of the stroke performance. Not sent
+                        unless written (the Server's default is off, also for
+                        a work drawn wild); the saved child is drawn again
+                        with the same choice
   --save-history        automatically save the result to history
   --no-save             do not save the result to history
   -o OUT_DIR, --out-dir OUT_DIR
@@ -1734,8 +2122,13 @@ options:
 ### `inku-cli refine generate`
 
 ```
-usage: inku-cli refine generate [-h] --kind {layout,color} [--save-history]
-                                [--no-save] [-o OUT_DIR] [--png]
+usage: inku-cli refine generate [-h] --kind
+                                {layout,color,arrangement,ground,tool,fit}
+                                [--index INDEX] [--list] [--material MATERIAL]
+                                [--mode {uniform,per_sentence}]
+                                [--tool IDX=WORD] [--canvas-aspect ID]
+                                [--wild] [--save-history] [--no-save]
+                                [-o OUT_DIR] [--png]
                                 item_id
 
 positional arguments:
@@ -1743,8 +2136,38 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
-  --kind {layout,color}
-                        refinement element type
+  --kind {layout,color,arrangement,ground,tool,fit}
+                        what to change: layout (placement seed), color
+                        (another catalog), arrangement (another arrangement of
+                        the work's colors; --index, --list), ground (another
+                        ground; --material, --list), tool (the tools of the
+                        sentences; --mode, --tool, --index, --list), fit (fit
+                        the work onto another paper; --canvas-aspect). The
+                        last four are drawn by the Server from the saved work
+                        and saved with the derivation record it returns
+  --index INDEX         with --kind arrangement: the arrangement's index in
+                        the plan (default: the first; stable between calls).
+                        With --kind tool: which of the plan's tool changes
+                        (default: the first) -- but the Server plans tool
+                        changes with a new seed at every call, so the same
+                        --index is another change each time; look with --list
+                        and pass the tools you saw with --tool IDX=WORD
+  --list                with --kind arrangement, ground or tool: print the
+                        Server's plan and draw nothing
+  --material MATERIAL   with --kind ground: the ground to draw on, as --list
+                        names it
+  --mode {uniform,per_sentence}
+                        with --kind tool: uniform (one tool for every
+                        sentence, default) or per_sentence
+  --tool IDX=WORD       with --kind tool: the tool word for the sentence at
+                        instruction index IDX, repeatable; without it the
+                        plan's change is used
+  --canvas-aspect ID    with --kind fit: the paper to fit the work into
+  --wild                with --kind arrangement, ground or tool: remove the
+                        amplitude ceiling of the stroke performance. Not sent
+                        unless written (the Server's default is off, also for
+                        a work drawn wild); the saved child is drawn again
+                        with the same choice
   --save-history        automatically save the result to history
   --no-save             do not save the result to history
   -o OUT_DIR, --out-dir OUT_DIR
@@ -1767,7 +2190,10 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --kind {layout,color}
-                        derivation kind
+                        derivation kind: layout or color. arrangement, ground,
+                        tool and fit need the derivation record the Server
+                        returns when it draws them, so `refine perform --kind`
+                        saves those
   --file FILE           path to Score JSON file
   --svg-file SVG_FILE   path to SVG file
   --input-text INPUT_TEXT
@@ -1781,7 +2207,15 @@ options:
 ```
 usage: inku-cli inspect [-h] [--base-url BASE_URL]
                         [--timeout-seconds TIMEOUT_SECONDS] --models MODELS -o
-                        OUT_DIR [--png]
+                        OUT_DIR [--png] [--catalog-id CATALOG_ID]
+                        [--color-catalog COLOR_CATALOG] [--canvas-aspect ID]
+                        [--render-seed RENDER_SEED]
+                        [--composition-seed COMPOSITION_SEED] [--sketch]
+                        [--route {stages,read_and_draw}]
+                        [--composition {off,on}] [--placement {numbers,words}]
+                        [--catalog-mode {fixed,auto,random}]
+                        [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
+                        [--defaults {none,web}]
                         text
 
 positional arguments:
@@ -1796,6 +2230,68 @@ options:
   -o OUT_DIR, --out-dir OUT_DIR
                         directory to save comparison files
   --png                 generate PNG renderings
+  --catalog-id CATALOG_ID
+                        color catalog id (legacy alias)
+  --color-catalog COLOR_CATALOG
+                        server color catalog id for renderer and benchmark
+                        tracing
+  --canvas-aspect ID    canvas shape id, one of the ids GET
+                        /api/pipeline/canvas-formats lists (for example
+                        square, golden, a4, wide); the Server refuses an id it
+                        does not know (unknown_canvas_format). With --image:
+                        the paper, instead of the one nearest the image
+  --render-seed RENDER_SEED
+                        renderer performance seed for reproducible replay
+  --composition-seed COMPOSITION_SEED
+                        seed for where the marks are placed; without it the
+                        placement follows --render-seed
+  --sketch              run the sketch before Stage 1: it supplements the
+                        extent of place and the seasonal or time-of-day light
+                        beside the description; the Server default is off. The
+                        Web UI uses the user's saved settings, which are on
+                        for a new user, so pass --defaults web (or --sketch)
+                        to draw the same way
+  --route {stages,read_and_draw}
+                        how a description is drawn: stages (the Server's
+                        default) or read_and_draw (read from the speaker's
+                        eye, written as DDL and corrected once beside its
+                        drawing; the Web UI's default for a new user, which
+                        --defaults web takes); with read_and_draw, --sketch
+                        reads the description first and --sketch-text is an
+                        edited reading
+  --composition {off,on}
+                        with --route read_and_draw only: on first decides a
+                        composition and laws from the description (and its
+                        reading), then writes, measures and corrects the DDL
+                        toward them, and chooses its colors before the commit;
+                        off (the Server's default) draws read and draw as
+                        before. The Web UI's default for a new user is on,
+                        which --defaults web takes
+  --placement {numbers,words}
+                        with --route read_and_draw: write positions as words
+                        with coordinates (default) or numbers alone; words is
+                        refused with --route stages (and has no effect with
+                        --input-mode ddl), numbers is accepted on both
+  --catalog-mode {fixed,auto,random}
+                        how the color catalog is chosen: fixed (use --color-
+                        catalog), auto (the server reads the description and
+                        picks), random (draw one other than --color-catalog;
+                        it belongs to refinement, not to an ordinary paint)
+  --instruction-lang {auto,ja,en}
+                        language of the instructions (normalized DDL); auto
+                        follows the language of the description
+  --ui-lang UI_LANG     your interface language, such as ja or en; used when
+                        --instruction-lang is auto and the description does
+                        not decide it, and saved with the work
+  --defaults {none,web}
+                        none (default): send only the flags you write; web:
+                        fill every flag you did not write from your Web
+                        drawing defaults (Settings, per input tab; read from
+                        GET /api/auth/me), so the work is drawn as the Web
+                        would draw it. A flag you write always wins; --route
+                        stages gets no --placement, and a child (--parent)
+                        gets no --kotei. An older Server that does not return
+                        the defaults is refused
 
 ```
 
@@ -1808,7 +2304,8 @@ usage: inku-cli review [-h] [--base-url BASE_URL]
 
 positional arguments:
   {evaluate,unread}
-    evaluate            evaluate drawing visual quality via Vision NIM
+    evaluate            (deprecated; to be removed in the next release)
+                        evaluate drawing visual quality via Vision NIM
     unread              submit an unread word feedback to server
 
 options:
@@ -2110,6 +2607,7 @@ usage: inku-cli config update [-h] [--local-auth {true,false}]
                               [--limit-ddl-count-max LIMIT_DDL_COUNT_MAX]
                               [--limit-ddl-count-max-grid LIMIT_DDL_COUNT_MAX_GRID]
                               [--limit-schema-count-max LIMIT_SCHEMA_COUNT_MAX]
+                              [--limit-max-generated-svg-mib LIMIT_MAX_GENERATED_SVG_MIB]
                               [--limits-reset]
 
 options:
@@ -2162,6 +2660,11 @@ render limits:
                         ceiling on the count one arrangement may declare; a
                         larger declared count is clamped down to it (default
                         2000)
+  --limit-max-generated-svg-mib LIMIT_MAX_GENERATED_SVG_MIB
+                        largest SVG a fresh render may produce, in MiB, from 1
+                        to 32 (default 12). A safety ceiling for saving new
+                        works: it is not a mark budget, is not recorded on
+                        works, and paint --limits does not take it
   --limits-reset        put every render limit back to its default, ignoring
                         the other --limit-* flags
 

@@ -5236,7 +5236,11 @@ output JSON records paths, SVG bytes and SHA256, separate build and render times
 checkout provenance with Git HEAD/dirty state when available, and comparisons.
 It does not save or change history, or change the render engine version.
 
-Choose the drawing model with `--stage1-model` (in `provider:model` form); the CLI sends the same value for every send (`--stage1-provider` is used for summary display and saving configuration, and is not sent directly to the API). `--stage2-provider` / `--stage2-model` are retired, and the completion-model keys (`stage2_*`) in the configuration file are neither read nor written.
+Choose the drawing model with `--stage1-model` (in `provider:model` form); the CLI sends the same value for every send (`--stage1-provider` is deprecated and removed in the next release; it has no effect and is not sent to the API, and the summary's provider is split out of `provider:model`. `--vision-provider`, `--sketch-grain`, `vision-review`, `review evaluate` and `refine generate` are deprecated too). `--stage2-provider` / `--stage2-model` are retired, and the completion-model keys (`stage2_*`) in the configuration file are neither read nor written.
+
+A `paint` or `batch` that writes no flag for a drawing choice sends none: the Server draws under its own defaults, which are not the Web UI's. `--defaults web` makes the CLI read the signed-in user's drawing defaults for the run's input tab (`model_settings.draw_defaults` of `GET /api/auth/me`; tab `describe` for `paint`, `batch_text` for `batch`, `image` for `--image`) and fill only the flags the author did not write (a written flag wins; `--route stages` gets no `--placement`; a child gets no `--kotei`). A Server that does not return the defaults is refused. `--like WORK_ID` fills the same way from the choices a saved work recorded, through `POST /api/auth/me/draw-options/for-tab`. A request that names neither is unchanged byte for byte.
+
+`paint --composition-form`, `--main-law` and `--thesis` name the composition the way the Web does; `/api/paint` has no key for them, so a run that writes one is sent as a pipeline run (`POST /api/pipeline/variations`, `kind=description`) and performed, and answers in the shape of `/api/paint`. They need `--route read_and_draw` and `--composition on`, a thesis stands alone, and they are refused with `--parent` (the pipeline route has no `description_locked` guard for a parent whose DDL holds the work), `--input-mode ddl` and `--image`. `models --list [--purpose]` prints the models of `GET /api/models`; a model saved with `--stage1-model` or `--vision-model` is first resolved by `POST /api/model-references`: only a reference it cannot read is refused, and a model missing from the list or unusable now is saved with a warning, because the list is narrowed by developer mode while the gate that draws is not. `render-score --wild` sends `wild: true` only when written. `history` takes `--batch-run-id`, `--trashed` and `--model` (`batch_run_id`, `trashed` and a repeated `model` of `GET /api/history`).
 
 `inku-cli paint` and `inku-cli batch` support `--input-mode paint|ddl`.
 The default `paint` mode sends natural-language input to `/api/paint` and runs
@@ -5247,7 +5251,10 @@ treats the input text as already-normalized DDL, skips writing the instructions,
 the compose result through `POST /api/history` so the output appears in normal
 server history.  `/api/compose` returns the effective DDL after compile
 (plugin writing-down and the intermediate filter), and CLI output/history use that effective DDL for DDL-to-render
-benchmark parity.
+benchmark parity. This form of saving is intended: a CLI DDL input, and a
+child saved by `refine`, are saved without a link to a variation (the web
+"draw from DDL" draws through `POST /api/pipeline/variations` with
+`kind=direct_ddl`, and its work is linked to a variation).
 
 `inku-cli paint --image PATH` calls the same API, in the same order, as the web
 image tab. It sends the image bytes to `POST /api/pipeline/images`, starts
@@ -5255,7 +5262,9 @@ image tab. It sends the image bytes to `POST /api/pipeline/images`, starts
 (`--provenance` / `--provenance-file`, empty by default) as `text`, waits for
 the run, and asks for `perform` once the Score arrives. The options are the
 image tab's too: the Vision model (`--vision-model`, defaulting to the CLI
-Vision setting) for both stages, no sketch, no wild, the `--instruction-lang` value and
+Vision setting; with neither, no model is sent and the Server uses the
+user's own Vision model, refusing with `image_model_not_vision` when there is
+none) for both stages, no sketch, no wild, the `--instruction-lang` value and
 `canvas_fit=contain`. Without `--canvas-aspect` the paper is
 `canvas_format_id=image`, the paper nearest the image's ratio. The pipeline
 saves by default, so the CLI always sends `save_history`, as `false` unless

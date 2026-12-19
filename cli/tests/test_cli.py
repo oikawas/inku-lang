@@ -1107,27 +1107,6 @@ def test_score_metrics_reports_math_balance_markers():
     }
 
 
-def test_score_metrics_reports_repair_part_counts():
-    score = {
-        "instructions": [
-            {"primitive": "arc", "color": "black", "color_hint": "visual event adjacent reaction added to hold focal event"},
-            {"primitive": "polygon", "color": "blue", "color_hint": "visual event restored as a small angular pulse"},
-            {"primitive": "arc", "color": "blue", "color_hint": "vanishing trace restored with a fading endpoint"},
-            {"primitive": "square", "color": "gray", "color_hint": "visual event restored as a small handmade rhythm offset"},
-        ],
-    }
-
-    metrics = cli._score_metrics(score)
-
-    assert metrics["score_repair_part_counts"] == {
-        "adjacent_reaction": 1,
-        "angular_pulse": 1,
-        "rhythm_offset": 1,
-        "vanishing_trace": 1,
-    }
-    assert metrics["score_has_repair_part"] is True
-
-
 def test_score_metrics_reports_motif_hint_counts():
     score = {
         "instructions": [
@@ -1142,21 +1121,21 @@ def test_score_metrics_reports_motif_hint_counts():
     assert metrics["score_motif_hint_counts"] == {"leaf_cluster": 2, "paper_shard": 1}
 
 
-def test_score_metrics_counts_inherited_memory_arc_repair_part():
+def test_summaries_no_longer_report_score_repair_part_keys():
     score = {
         "instructions": [
-            {
-                "primitive": "arc",
-                "color": "gray",
-                "color_hint": "visual event type inherited_memory restored as a three-part memory sequence",
-            },
-            {"primitive": "line", "color": "black", "color_hint": "visual event adjacent reaction added to hold focal event"},
+            {"primitive": "arc", "color": "black", "color_hint": "visual event adjacent reaction added to hold focal event"},
+            {"primitive": "ellipse", "color": "green", "color_hint": "leaf_cluster motif restored from DDL intent"},
         ],
     }
 
     metrics = cli._score_metrics(score)
+    assert metrics["score_motif_hint_counts"] == {"leaf_cluster": 1}
+    assert not [key for key in metrics if "repair_part" in key]
 
-    assert metrics["score_repair_part_counts"] == {"adjacent_reaction": 1, "inherited_memory_arc": 1}
+    results = [{"line": 1, **metrics}]
+    quality = cli._aggregate_quality_metrics(results)
+    assert not [key for key in quality if "repair_part" in key]
 
 
 def test_render_response_summary_keeps_coerce_relation_metrics():
@@ -2189,10 +2168,14 @@ def test_refine_perform_follows_the_parent_sketch(monkeypatch):
 # (argv fragment, request key, the value the key must carry)
 SENDER_PARITY_FLAGS = [
     (["--sketch"], "sketch", True),
-    (["--sketch-grain", "coarse"], "sketch_grain", "coarse"),
     (["--sketch-text", "a wet black line"], "sketch_text", "a wet black line"),
     (["--wild"], "wild", True),
     (["--catalog-mode", "auto"], "catalog_mode", "auto"),
+    # Opt-in marks of one drawing (review C4, 2026-12-19). --parent and --derivation-kind are
+    # paint-only (a batch has no parent) and checked in test_follow_the_web.py.
+    (["--auto-title"], "auto_title", True),
+    (["--no-count-generation"], "count_generation", False),
+    (["--display-label", "No. 7"], "history_display_label", "No. 7"),
 ]
 
 # What a bare `paint TEXT` puts on the wire today. Frozen deliberately: the whole
@@ -2267,8 +2250,14 @@ def test_paint_payload_without_the_new_flags_is_byte_for_byte_the_old_request():
         assert key not in payload, f"{key} を渡していないのに送っている"
 
 
-def test_paint_payload_grows_by_exactly_the_five_keys():
-    """13 keys before, 18 after -- and the 13 are the same 13.
+def test_paint_payload_grows_by_exactly_the_four_keys():
+    """13 keys before, 20 after -- and the 13 are the same 13.
+
+    It was 17 until the three opt-in marks of C4 (`auto_title`, `count_generation`,
+    `history_display_label`) joined the list (2026-12-19).
+
+    It was 18 until `--sketch-grain` left this list as deprecated (2026-12-19;
+    it still reaches the body, see test_deprecation_notices.py).
 
     It was 14 and 19 until `include_thinking` left with the `--include-thinking`
     flag (2026-11-28; the Server never read it). The new keys were six until `interpretation_seed` left with the
@@ -2287,7 +2276,7 @@ def test_paint_payload_grows_by_exactly_the_five_keys():
 
     new_flags = [item for argv_fragment, _, _ in SENDER_PARITY_FLAGS for item in argv_fragment]
     everything = cli._paint_payload(parser.parse_args([*argv, *new_flags]), "一滴の墨")
-    assert len(everything) == 18
+    assert len(everything) == 20
     assert set(everything) - PAYLOAD_KEYS_BEFORE == {key for _, key, _ in SENDER_PARITY_FLAGS}
 
 
@@ -2382,6 +2371,8 @@ def test_the_sketch_help_says_whose_default_it_is():
     help_text = (action.help or "").lower()
     assert "server default is off" in help_text
     assert "web" in help_text
+    # The Web's default for a new user is on (release-defaults.json, describe tab).
+    assert "new user" in help_text
 
 
 def test_sketch_fields_reach_the_artifact_summary():
@@ -3424,7 +3415,7 @@ def test_refine_save_translates_the_kind_the_flag_offers(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "ApiClient", FakeClient)
     monkeypatch.setattr(cli, "_print_json", lambda data: None)
 
-    for flag_kind, server_kind in cli._DERIVATION_KIND_BY_REFINE_KIND.items():
+    for flag_kind, server_kind in {"layout": "layout_change", "color": "catalog_change"}.items():
         calls.clear()
         args = cli.build_parser().parse_args([
             "refine", "save", "node-1", "--kind", flag_kind,
@@ -3434,6 +3425,15 @@ def test_refine_save_translates_the_kind_the_flag_offers(monkeypatch, tmp_path):
         posted = [data for method, path, data in calls if path == "/api/history"][0]
         assert posted["derivation_kind"] == server_kind
         assert posted["lineage_parent_node_id"] == "node-1"
+
+
+@pytest.mark.parametrize("kind", ["arrangement", "ground", "tool", "fit"])
+def test_refine_save_does_not_offer_the_kinds_that_need_the_servers_record(kind, capsys):
+    """The Server draws these four again from the saved work and needs the derivation record it
+    returned; a body from `refine save` has none and is always refused with 422."""
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["refine", "save", "node-1", "--kind", kind, "--file", "s.json", "--input-text", "t"])
+    assert "invalid choice" in capsys.readouterr().err
 
 
 def test_refine_perform_resolves_a_parent_the_listing_cannot_reach(monkeypatch):

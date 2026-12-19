@@ -166,9 +166,7 @@ class CliConfig:
     base_url: str = DEFAULT_BASE_URL
     token: str | None = None
     username: str | None = None
-    stage1_provider: str | None = None
     stage1_model: str | None = None
-    vision_provider: str | None = None
     vision_model: str | None = None
     timeout_seconds: int | None = None
     color_catalog: str | None = None
@@ -208,11 +206,11 @@ def load_config(path: Path | None = None) -> CliConfig:
         base_url=str(raw.get("base_url") or os.getenv("INKU_BASE_URL") or DEFAULT_BASE_URL),
         token=raw.get("token") or None,
         username=raw.get("username") or None,
-        stage1_provider=raw.get("stage1_provider") or None,
         stage1_model=raw.get("stage1_model") or None,
         # A config written before one model drew both stages may still hold
-        # stage2_provider / stage2_model; they are not read (2026-09-30).
-        vision_provider=raw.get("vision_provider") or None,
+        # stage2_provider / stage2_model, and one written before the provider
+        # flags left may hold stage1_provider / vision_provider; none of them
+        # is read or written now.
         vision_model=raw.get("vision_model") or None,
         timeout_seconds=int(raw["timeout_seconds"]) if raw.get("timeout_seconds") is not None else None,
         color_catalog=raw.get("color_catalog") or None,
@@ -226,9 +224,7 @@ def save_config(config: CliConfig, path: Path | None = None) -> None:
         "base_url": config.base_url,
         "token": config.token,
         "username": config.username,
-        "stage1_provider": config.stage1_provider,
         "stage1_model": config.stage1_model,
-        "vision_provider": config.vision_provider,
         "vision_model": config.vision_model,
         "timeout_seconds": config.timeout_seconds,
         "color_catalog": config.color_catalog,
@@ -496,14 +492,6 @@ def _display_model(model: str | None) -> str:
 def _display_provider(provider: str | None) -> str:
     return provider or SERVER_DEFAULT_PROVIDER_LABEL
 
-def _resolved_stage1_provider(args: argparse.Namespace, config: CliConfig) -> str | None:
-    return args.stage1_provider or config.stage1_provider
-
-# One model draws both stages (2026-09-30, the author): Stage 2 is whatever
-# Stage 1 resolves to, and there is no flag or saved setting for it alone.
-def _resolved_stage2_provider(args: argparse.Namespace, config: CliConfig) -> str | None:
-    return _resolved_stage1_provider(args, config)
-
 def _resolved_stage1_model(args: argparse.Namespace, config: CliConfig) -> str | None:
     return args.stage1_model or config.stage1_model
 
@@ -648,13 +636,10 @@ def _provider_of_model(model: str | None) -> str | None:
 def _model_summary(
     stage1_model: str | None,
     stage2_model: str | None,
-    *,
-    stage1_provider: str | None = None,
-    stage2_provider: str | None = None,
 ) -> dict[str, str | None]:
     # provider:model is split here, so the provider needs no flag of its own.
-    stage1_provider = stage1_provider or _provider_of_model(stage1_model)
-    stage2_provider = stage2_provider or _provider_of_model(stage2_model)
+    stage1_provider = _provider_of_model(stage1_model)
+    stage2_provider = _provider_of_model(stage2_model)
     return {
         "stage1_provider": stage1_provider,
         "stage1_model": stage1_model,
@@ -669,12 +654,9 @@ def _model_summary(
 def _print_model_summary(
     stage1_model: str | None,
     stage2_model: str | None,
-    *,
-    stage1_provider: str | None = None,
-    stage2_provider: str | None = None,
 ) -> None:
-    stage1_provider = stage1_provider or _provider_of_model(stage1_model)
-    stage2_provider = stage2_provider or _provider_of_model(stage2_model)
+    stage1_provider = _provider_of_model(stage1_model)
+    stage2_provider = _provider_of_model(stage2_model)
     print(f"Stage1 provider: {_display_provider(stage1_provider)}", file=sys.stderr)
     print(f"Stage1 model: {_display_model(stage1_model)}", file=sys.stderr)
     print(f"Stage2 provider: {_display_provider(stage2_provider)}", file=sys.stderr)
@@ -1139,29 +1121,6 @@ def _motif_census_from_history(items: list[dict[str, Any]], *, base_url: str) ->
         "note": "This census is a human mirror. It is not connected to generation or suppression.",
     }
 
-def _nim_vision_chat(image_path: Path, prompt: str, *, api_key: str, model: str) -> str:
-    mime = "image/png" if image_path.suffix.lower() == ".png" else "image/jpeg"
-    encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
-    body = json.dumps({
-        "model": model,
-        "messages": [{"role": "user", "content": [
-            {"type": "text", "text": prompt},
-            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}},
-        ]}],
-        "temperature": 0.2,
-        "max_tokens": 300,
-    }).encode("utf-8")
-    request = urllib.request.Request(
-        "https://integrate.api.nvidia.com/v1/chat/completions", data=body, method="POST",
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=180) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.URLError as exc:
-        raise CliError(f"vision request failed: {exc}") from exc
-    return str(payload["choices"][0]["message"]["content"]).strip()
-
 # A DDL title line (DDL 27, the rule of the shared core's `chunk_title.rs`): a
 # whole line of one bracketed name, 「灯台」 or "lighthouse" (or “lighthouse”),
 # naming the chunk of sentences after it. It draws nothing, so the sensors
@@ -1231,35 +1190,6 @@ def command_ddl_compare(args: argparse.Namespace) -> int:
     output = Path(args.output) if args.output else Path("ddl-comparison.json")
     _write_json_file(output, report)
     _print_json(report)
-    return 0
-
-def command_vision_review(args: argparse.Namespace) -> int:
-    config = load_config()
-    vision_model = args.vision_model or args.model or config.vision_model or "meta/llama-3.2-90b-vision-instruct"
-    vision_model = vision_model.removeprefix("nvidia:")
-    input_dir = Path(args.input_dir)
-    api_key = os.getenv("NVIDIA_API_KEY") or os.getenv("NVIDIA_NIM_API_KEY")
-    if not api_key:
-        raise CliError("NVIDIA_API_KEY is required for vision-review")
-    pngs = sorted(path for path in input_dir.glob("*.png") if path.name != "contact-sheet.png")
-    rows = []
-    artifacts = {Path(item["path"]).stem: item["artifact"] for item in _iter_score_artifacts(input_dir)}
-    for image_path in pngs:
-        artifact = artifacts.get(image_path.stem, {})
-        rows.append({
-            "image": str(image_path),
-            "original": artifact.get("description") or artifact.get("input") or artifact.get("original_description"),
-            "blind_back_translation_ja": _nim_vision_chat(image_path, "入力文を推測せず、この抽象画に実際に見えるものだけを日本語一文で記述してください。", api_key=api_key, model=vision_model),
-            "blind_back_translation_en": _nim_vision_chat(image_path, "Describe only what is visibly present in this abstract image in one English sentence. Do not infer its prompt.", api_key=api_key, model=vision_model),
-        })
-    sheet = input_dir / "contact-sheet.png"
-    step_back = None
-    if sheet.exists():
-        step_back = _nim_vision_chat(sheet, "番号付き作品のうち最も似て見える組を3組、番号で挙げ、共通して見える部品を言葉で記述してください。点数は付けないでください。", api_key=api_key, model=vision_model)
-    summary = {"model": vision_model, "role": "regression sensor and audit aid; never an acceptance gate or generation objective", "back_translations": rows, "tabletop_step_back": step_back}
-    output = Path(args.output) if args.output else input_dir / "vision-review-summary.json"
-    _write_json_file(output, summary)
-    print(str(output))
     return 0
 
 def _diversity_summary(
@@ -2239,7 +2169,6 @@ def _paint_payload(
         # sent explicitly on every run and change the request shape of every
         # existing bench.
         "sketch": bool(getattr(args, "sketch", False)) or None,
-        "sketch_grain": getattr(args, "sketch_grain", None),
         "sketch_text": getattr(args, "sketch_text", None),
         "route": getattr(args, "route", None),
         "composition": getattr(args, "composition", None),
@@ -2542,9 +2471,7 @@ def command_login(args: argparse.Namespace) -> int:
         base_url=base_url,
         token=token,
         username=username,
-        stage1_provider=existing.stage1_provider,
         stage1_model=existing.stage1_model,
-        vision_provider=existing.vision_provider,
         vision_model=existing.vision_model,
         timeout_seconds=timeout_seconds,
         color_catalog=existing.color_catalog,
@@ -2652,9 +2579,7 @@ def command_models(args: argparse.Namespace) -> int:
     if args.vision_model is not None:
         _check_model_is_offered(client, args.vision_model, "vision")
     if (
-        args.stage1_provider is not None
-        or args.stage1_model is not None
-        or args.vision_provider is not None
+        args.stage1_model is not None
         or args.vision_model is not None
         or args.timeout_seconds is not None
         or args.color_catalog is not None
@@ -2666,9 +2591,7 @@ def command_models(args: argparse.Namespace) -> int:
             base_url=args.base_url or config.base_url,
             token=config.token,
             username=config.username,
-            stage1_provider=args.stage1_provider if args.stage1_provider is not None else config.stage1_provider,
             stage1_model=args.stage1_model if args.stage1_model is not None else config.stage1_model,
-            vision_provider=args.vision_provider if args.vision_provider is not None else config.vision_provider,
             vision_model=args.vision_model if args.vision_model is not None else config.vision_model,
             timeout_seconds=timeout_seconds,
             color_catalog=color_catalog,
@@ -2681,15 +2604,11 @@ def command_models(args: argparse.Namespace) -> int:
         "timeout_seconds": config.timeout_seconds or DEFAULT_REQUEST_TIMEOUT_SECONDS,
         "color_catalog": config.color_catalog or catalog_data["default_catalog_id"],
         "available_color_catalogs": list(_catalog_choices(catalog_data)),
-        "vision_provider": config.vision_provider,
         "vision_model": config.vision_model,
-        "vision_provider_display": _display_model(config.vision_provider),
         "vision_model_display": _display_model(config.vision_model),
         **_model_summary(
             config.stage1_model,
             config.stage1_model,
-            stage1_provider=config.stage1_provider,
-            stage2_provider=config.stage1_provider,
         ),
     }
     if args.list:
@@ -2716,14 +2635,12 @@ def _image_flag_conflicts(args: argparse.Namespace) -> list[str]:
         conflicts.append("--input-mode")
     for flag, value in (
         ("--sketch", args.sketch),
-        ("--sketch-grain", args.sketch_grain),
         ("--sketch-text", args.sketch_text),
         ("--route", args.route),
         ("--composition", args.composition),
         ("--placement", getattr(args, "placement", None)),
         ("--kotei", getattr(args, "kotei", None)),
         ("--wild", args.wild),
-        ("--stage1-provider", args.stage1_provider),
         ("--stage1-model", args.stage1_model),
         ("--parent", getattr(args, "parent", None)),
         ("--derivation-kind", getattr(args, "derivation_kind", None)),
@@ -2784,7 +2701,6 @@ def _flag_conflicts(args: argparse.Namespace) -> list[str]:
                 ("--composition", getattr(args, "composition", None)),
                 ("--kotei", getattr(args, "kotei", None)),
                 ("--sketch", getattr(args, "sketch", False)),
-                ("--sketch-grain", getattr(args, "sketch_grain", None)),
                 ("--sketch-text", getattr(args, "sketch_text", None)),
                 ("--catalog-mode", getattr(args, "catalog_mode", None)),
                 ("--placement", getattr(args, "placement", None)),
@@ -3296,9 +3212,7 @@ def command_paint(args: argparse.Namespace) -> int:
     _check_composition_route(args)
     text = _read_text_argument(args.text, args.file)
     started = int(time.time() * 1000)
-    stage1_provider = _resolved_stage1_provider(args, config)
     stage1_model = _resolved_stage1_model(args, config)
-    stage2_provider = _resolved_stage2_provider(args, config)
     stage2_model = _resolved_stage2_model(args, config)
     catalog_data = _fetch_color_catalogs(client)
     color_catalog = _resolved_color_catalog(args, config, catalog_data)
@@ -3309,8 +3223,6 @@ def command_paint(args: argparse.Namespace) -> int:
         _print_model_summary(
             stage1_model,
             stage2_model,
-            stage1_provider=stage1_provider,
-            stage2_provider=stage2_provider,
         )
     _print_color_catalog_summary(color_catalog, catalog_data, args)
     if input_mode == "ddl":
@@ -3386,8 +3298,6 @@ def command_paint(args: argparse.Namespace) -> int:
         **_model_summary(
             None if input_mode == "ddl" else stage1_model,
             None if input_mode == "ddl" else stage2_model,
-            stage1_provider=None if input_mode == "ddl" else stage1_provider,
-            stage2_provider=None if input_mode == "ddl" else stage2_provider,
         ),
         "timeout_seconds": timeout_seconds,
         "svg_profile": args.svg_profile,
@@ -3414,8 +3324,6 @@ def command_paint(args: argparse.Namespace) -> int:
             **_model_summary(
                 None if input_mode == "ddl" else stage1_model,
                 None if input_mode == "ddl" else stage2_model,
-                stage1_provider=None if input_mode == "ddl" else stage1_provider,
-                stage2_provider=None if input_mode == "ddl" else stage2_provider,
             ),
             "timeout_seconds": timeout_seconds,
             **_color_catalog_summary(color_catalog, catalog_data, result),
@@ -3519,9 +3427,7 @@ def _command_batch(args: argparse.Namespace) -> int:
     total_in = 0
     total_out = 0
     total_elapsed = 0
-    stage1_provider = _resolved_stage1_provider(args, config)
     stage1_model = _resolved_stage1_model(args, config)
-    stage2_provider = _resolved_stage2_provider(args, config)
     stage2_model = _resolved_stage2_model(args, config)
     catalog_data = _fetch_color_catalogs(client)
     color_catalog = _resolved_color_catalog(args, config, catalog_data)
@@ -3532,8 +3438,6 @@ def _command_batch(args: argparse.Namespace) -> int:
         _print_model_summary(
             stage1_model,
             stage2_model,
-            stage1_provider=stage1_provider,
-            stage2_provider=stage2_provider,
         )
     _print_color_catalog_summary(color_catalog, catalog_data, args)
     composition_count = max(1, int(getattr(args, "composition_count", 1) or 1))
@@ -3613,8 +3517,6 @@ def _command_batch(args: argparse.Namespace) -> int:
             **_model_summary(
                 None if input_mode == "ddl" else stage1_model,
                 None if input_mode == "ddl" else stage2_model,
-                stage1_provider=None if input_mode == "ddl" else stage1_provider,
-                stage2_provider=None if input_mode == "ddl" else stage2_provider,
             ),
             "timeout_seconds": timeout_seconds,
             **_color_catalog_summary(color_catalog, catalog_data, result),
@@ -3767,8 +3669,6 @@ def _command_batch(args: argparse.Namespace) -> int:
         **_model_summary(
             None if input_mode == "ddl" else stage1_model,
             None if input_mode == "ddl" else stage2_model,
-            stage1_provider=None if input_mode == "ddl" else stage1_provider,
-            stage2_provider=None if input_mode == "ddl" else stage2_provider,
         ),
         "timeout_seconds": timeout_seconds,
         "svg_profile": args.svg_profile,
@@ -4047,16 +3947,7 @@ def command_render_score(args: argparse.Namespace) -> int:
     }
     if args.canvas_aspect:
         request_data["canvas_aspect"] = args.canvas_aspect
-    else:
-        # Left out, so the server keeps the Score's own paper. The CLI used to
-        # send `square` here, which redrew every Score on a square; the notice
-        # is for one release only.
-        print(
-            "note: --canvas-aspect was not given, so the Score's own paper is kept "
-            "(for --from-work, the paper the work was drawn on). Earlier versions sent "
-            "`square` when it was omitted; pass --canvas-aspect square to keep that.",
-            file=sys.stderr,
-        )
+    # Left out, the Server keeps the Score's own paper (the CLI used to send `square`).
     if getattr(args, "wild", False):
         # Written only when asked: the Server's default is off, and with
         # --from-work this run's choice wins over the work's own render_wild.
@@ -4987,7 +4878,7 @@ def command_refine(args: argparse.Namespace) -> int:
     import uuid
     config = load_config()
     client = _configured_client(args, config)
-    if args.refine_cmd in {"perform", "generate"}:
+    if args.refine_cmd == "perform":
         if args.kind in _VARIANT_REFINE_KINDS:
             _variant_flag_checks(args)
         elif any((args.index is not None, args.list, args.material, args.mode, args.tool, args.canvas_aspect, args.wild)):
@@ -5169,30 +5060,7 @@ def command_inspect(args: argparse.Namespace) -> int:
 def command_review(args: argparse.Namespace) -> int:
     config = load_config()
     client = _configured_client(args, config)
-    if args.review_cmd == "evaluate":
-        api_key = os.getenv("NVIDIA_API_KEY") or os.getenv("NVIDIA_NIM_API_KEY")
-        if not api_key:
-            raise CliError("NVIDIA_API_KEY is required for vision evaluation")
-        
-        image_path = Path(args.png_file)
-        if not image_path.exists():
-            raise CliError(f"image file not found: {args.png_file}")
-            
-        prompt = args.prompt or (
-            "Evaluate this abstract vector drawing. Analyze the color harmony, composition "
-            "balance, negative space pressure, and overall visual eventfulness. "
-            "Provide a score from 0 to 100 for each metric, and summarize your feedback in one sentence."
-        )
-        
-        vision_model = (args.vision_model or args.model or config.vision_model or "nvidia/neva-22b").removeprefix("nvidia:")
-        print(f"Sending vision NIM evaluation for {image_path.name}...")
-        feedback = _nim_vision_chat(image_path, prompt, api_key=api_key, model=vision_model)
-        _print_json({
-            "image": image_path.name,
-            "model": vision_model,
-            "evaluation": feedback
-        })
-    elif args.review_cmd == "unread":
+    if args.review_cmd == "unread":
         # The server reads `words` (a list) and drops unknown keys; a lone
         # `word` key was dropped, and nothing was recorded.
         params = {
@@ -5773,10 +5641,6 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
         default="paint",
         help="paint: a natural-language description through Stage 1; ddl: normalized DDL directly through Stage 2/render (batch: each line is one DDL, and a title line is skipped)",
     )
-    parser.add_argument(
-        "--stage1-provider",
-        help="(deprecated; has no effect) provider shown in the run summary only; it is not sent. Name the provider inside --stage1-model as provider:model. To be removed in the next release",
-    )
     parser.add_argument("--stage1-model", help="model for both stages; default: the model saved by models")
     parser.add_argument(
         "--history-input",
@@ -5787,18 +5651,13 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     parser.add_argument("--canvas-aspect", metavar="ID", help="canvas shape id, one of the ids GET /api/pipeline/canvas-formats lists (for example square, golden, a4, wide); the Server refuses an id it does not know (unknown_canvas_format). With --image: the paper, instead of the one nearest the image")
     parser.add_argument("--render-seed", type=int, help="renderer performance seed for reproducible replay")
     parser.add_argument("--composition-seed", type=int, help="seed for where the marks are placed; without it the placement follows --render-seed")
-    # Spelled straight from the server request keys (`sketch_grain` -> `--sketch-grain`).
+    # Spelled straight from the server request keys (`sketch_text` -> `--sketch-text`).
     # These layers have always been accepted by /api/paint; the CLI simply never named
     # them, so every run so far took the server default rather than a chosen one.
     parser.add_argument(
         "--sketch",
         action="store_true",
         help="run the sketch before Stage 1: it supplements the extent of place and the seasonal or time-of-day light beside the description; the Server default is off. The Web UI uses the user's saved settings, which are on for a new user, so pass --defaults web (or --sketch) to draw the same way",
-    )
-    parser.add_argument(
-        "--sketch-grain",
-        choices=["fine", "coarse"],
-        help="(deprecated; has no effect) the retired Stage 0.5 grain; kept for replaying saved works and unused by the current sketch. To be removed in the next release",
     )
     parser.add_argument(
         "--sketch-text",
@@ -5946,9 +5805,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     models = subparsers.add_parser("models", help="show or set CLI default LLM and Vision models (the saved model is used by paint and batch, and its Vision model by paint --image; other commands take a flag or the Server's default)")
     _add_common_server_args(models)
-    models.add_argument("--stage1-provider", help="(deprecated; has no effect) saved only; name the provider inside --stage1-model as provider:model. To be removed in the next release")
     models.add_argument("--stage1-model", help="save the default model, used for Stage 1 and Stage 2 by paint and batch (inspect names its models with --models; other commands take a flag or the Server's default)")
-    models.add_argument("--vision-provider", help="(deprecated; has no effect) saved only; name the provider inside --vision-model as provider:model. To be removed in the next release")
     models.add_argument("--vision-model", help="save the default Vision model, used by paint --image when --vision-model is not written (without one, the Server uses your Vision model from the Web settings)")
     models.add_argument("--color-catalog", help="save the default server color catalog for paint and batch")
     models.add_argument("--list", action="store_true", help="also print the models this Server offers you (provider:model, and whether it can be used now), from GET /api/models; a --stage1-model or --vision-model you save is checked against the same list first")
@@ -6029,13 +5886,6 @@ def build_parser() -> argparse.ArgumentParser:
     ddl_compare.add_argument("input_dirs", nargs="+", help="two or more artifact directories")
     ddl_compare.add_argument("--output", "-o", help="report JSON path (default: ddl-comparison.json in the current directory)")
     ddl_compare.set_defaults(func=command_ddl_compare)
-
-    vision_review = subparsers.add_parser("vision-review", help="(deprecated; to be removed in the next release) use the configured NIM vision model as a read-only visual mirror")
-    vision_review.add_argument("input_dir", help="directory of PNG outputs to review; the score JSON beside each PNG supplies its original description")
-    vision_review.add_argument("--vision-model", help="Vision model (defaults to the CLI Vision setting, or meta/llama-3.2-90b-vision-instruct when that is unset; needs NVIDIA_API_KEY or NVIDIA_NIM_API_KEY)")
-    vision_review.add_argument("--model", help="compatibility alias for --vision-model")
-    vision_review.add_argument("--output", "-o", help="summary JSON path (default: INPUT_DIR/vision-review-summary.json)")
-    vision_review.set_defaults(func=command_vision_review)
 
     reposition = subparsers.add_parser("reposition", help="place quoted phrases again in a child work")
     _add_common_server_args(reposition)
@@ -6538,11 +6388,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     refine_perform = refine_sub.add_parser("perform", help="perform a refinement from an existing work")
     add_refine_perform_arguments(refine_perform)
-    refine_generate = refine_sub.add_parser("generate", help="(deprecated; use refine perform) refine an existing work the same way as perform")
-    add_refine_perform_arguments(refine_generate)
-    # Keep the parser registered for compatibility but omit it from public help.
-    refine_sub._choices_actions = [action for action in refine_sub._choices_actions if action.dest != "generate"]
-
     refine_save = refine_sub.add_parser("save", help="save a candidate score into history connected to a parent")
     refine_save.add_argument("parent_node_id", help="parent lineage node ID")
     refine_save.add_argument("--kind", choices=("layout", "color"), required=True, help="derivation kind: layout or color. arrangement, ground, tool and fit need the derivation record the Server returns when it draws them, so `refine perform --kind` saves those")
@@ -6570,17 +6415,10 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_server_args(review)
     review_sub = review.add_subparsers(dest="review_cmd", required=True)
     
-    review_eval = review_sub.add_parser("evaluate", help="(deprecated; to be removed in the next release) evaluate drawing visual quality via Vision NIM")
-    review_eval.add_argument("png_file", help="path to PNG image file of the drawing")
-    review_eval.add_argument("--vision-model", help="Vision model (defaults to the CLI Vision setting, or nvidia/neva-22b when that is unset; needs NVIDIA_API_KEY or NVIDIA_NIM_API_KEY)")
-    review_eval.add_argument("--model", help="compatibility alias for --vision-model")
-    review_eval.add_argument("--prompt", help="override vision review prompt")
-    
     review_unread = review_sub.add_parser("unread", help="submit an unread word feedback to server")
     review_unread.add_argument("word", help="the word that failed interpretation")
     review_unread.add_argument("--context", required=True, help="surrounding sentence or prompt context")
     
-    review_eval.set_defaults(func=command_review)
     review_unread.set_defaults(func=command_review)
 
     # user
@@ -6749,35 +6587,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     return parser
 
-def _deprecation_warnings(args: argparse.Namespace) -> list[str]:
-    """What this run uses that the next release removes (warn only, still works)."""
-    notes: list[str] = []
-    if getattr(args, "sketch_grain", None):
-        notes.append("--sketch-grain is deprecated and has no effect; it will be removed in the next release")
-    if getattr(args, "stage1_provider", None) is not None:
-        notes.append(
-            "--stage1-provider is deprecated and has no effect; it will be removed in the next release. "
-            "Name the provider inside --stage1-model as provider:model"
-        )
-    if getattr(args, "vision_provider", None) is not None:
-        notes.append(
-            "--vision-provider is deprecated and has no effect; it will be removed in the next release. "
-            "Name the provider inside --vision-model as provider:model"
-        )
-    if getattr(args, "command", None) == "vision-review":
-        notes.append("vision-review is deprecated and will be removed in the next release")
-    if getattr(args, "command", None) == "review" and getattr(args, "review_cmd", None) == "evaluate":
-        notes.append("review evaluate is deprecated and will be removed in the next release (review unread stays)")
-    if getattr(args, "command", None) == "refine" and getattr(args, "refine_cmd", None) == "generate":
-        notes.append("refine generate is deprecated and will be removed in the next release; use refine perform")
-    return notes
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    for note in _deprecation_warnings(args):
-        print(f"warning: {note}", file=sys.stderr)
     try:
         return int(args.func(args) or 0)
     except CliError as exc:

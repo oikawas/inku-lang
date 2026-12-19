@@ -103,7 +103,7 @@ def test_a_refused_paint_sends_nothing(monkeypatch):
 # ---- CLI-14: render-score paper ---------------------------------------------
 
 
-def test_render_score_leaves_the_paper_out_and_says_so_once(monkeypatch, capsys):
+def test_render_score_leaves_the_paper_out_and_says_nothing(monkeypatch, capsys):
     sent = []
 
     class FakeClient:
@@ -123,7 +123,7 @@ def test_render_score_leaves_the_paper_out_and_says_so_once(monkeypatch, capsys)
         cli.command_render_score(args)
     err = capsys.readouterr().err
     assert "canvas_aspect" not in sent[0]
-    assert "Score's own paper" in err and "square" in err
+    assert err == ""
 
 
 def test_render_score_sends_the_paper_when_it_is_named(monkeypatch, capsys):

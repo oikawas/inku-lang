@@ -46,7 +46,6 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | contact-sheet / analyze / ddl-compare | Compare and analyze local artifacts (`analyze --replay` and `analyze --census --history` call the server's API) |
 | rasterize | Burn a folder of SVGs (`--in DIR`) to PNGs in another folder (`--out DIR`). `--width PX` sets the width (omitted, each SVG's declared width); one child process per file; `--workers` sets how many run at once |
 | measure-raster | Count the raster measurements of a folder of PNGs (pixel count, ground color, the share of faint and strong marks, mean distance from the ground, saturated marks). **It counts the image it was handed, at the width it was handed, and declares no width or scale flag.** To read a record at another width, burn at that width with `rasterize --width` and count the result. It never contacts a server |
-| vision-review | Run the configured vision model as a read-only mirror (deprecated; removed in the next release) |
 | plugin | List and validate declarative DDL plugins, and draw a plugin file's words without installing it (preview) |
 | reference | Dump the implementation vocabulary and constant tables, read-only |
 | user / group | Manage user accounts and groups |
@@ -68,8 +67,6 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 |---|---|
 | `login --username` / `-u` | The user name to log in with. Required |
 | `login --password` / `-p` | The password. If omitted, you are asked for it interactively |
-| `models --vision-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--vision-model provider:model`. As with `--stage1-provider`, in this release it is still saved in the config file and shown in the `models` summary (it does not affect any request); it stops being written in the release that removes the flag |
-| `models --stage1-provider` | Deprecated (removed in the next release; has no effect). Write the provider inside the model as `--stage1-model provider:model`. In this release it is still read and written as before. **It does not affect the request that is sent**, but the value saved in the config file is shown (in the `models` summary, and in the standard error and the `stage1_provider` of the `paint` and `batch` summary). It stops being written in the release that removes the flag |
 | `models --stage1-model` | Save the default drawing model. **It takes effect in paint and batch** (`inspect` names its models with `--models`; other commands follow a flag or the Server's default). Before saving, the Server is asked about it. Only a reference `POST /api/model-references` cannot read (malformed), or one whose provider the Server does not know (such as `nosuchprovider:xyz`; developer-only and added providers are known), is refused and not saved. A model name that merely contains `:` and is in the lists (such as `llama3.2:3b`) is not refused. A model that is not in the Server's list (`GET /api/models`), or is listed as unusable now, is **saved with a warning on standard error**: the list is narrowed by developer mode and the like while the gate that draws is not, so a model that can draw is not refused (the Server may still refuse it when drawing). A Server without those routes saves it as before |
 | `models --vision-model` | Save the default Vision model for reading an image (it takes effect in `paint --image`; checked with the Server before saving like `--stage1-model`: only an unreadable reference or an unknown provider is refused, a model missing from the list is saved with a warning) |
 | `models --list [--purpose {drawing,vision}]` | Show the models the Server offers you now as `provider:model`, with whether each can be used now (`available`, and `reason` when it cannot), in the summary's `offered_models`. `--purpose` narrows it to drawing or Vision. Write one of these `provider:model` values in `--stage1-model` |
@@ -118,7 +115,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 
 **When there is no Vision model:** the CLI does not refuse; it sends the run without a model. The Server uses your Vision model, and only if you have none does it refuse with `image_model_not_vision` (shown as the Server says it). The standard error line and the JSON `vision_model` read `server default` / `null`.
 
-With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-provider` / `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`, `--no-count-generation` and `--display-label` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png`, `--save-history` and `--note` work as for a description. `--defaults web` fills the `image` tab's color catalog, paper and Vision model, and `--like` fills the same from a work's record.
+With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--placement`, `--kotei`, `--wild`, `--stage1-model`, `--parent`, `--derivation-kind`, `--auto-title`, `--no-count-generation` and `--display-label` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png`, `--save-history` and `--note` work as for a description. `--defaults web` fills the `image` tab's color catalog, paper and Vision model, and `--like` fills the same from a work's record.
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, Kyoto, October 2026" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
@@ -154,7 +151,6 @@ All three need `--route read_and_draw` and `--composition on` (`--defaults web` 
 | Flag | Contents |
 |---|---|
 | `--sketch` | Enable a sketch that adds place and light alongside the original description for interpretation. The server default is off; the Web UI uses the user's saved settings, which are on for a new user, so pass `--defaults web` (or the flag) to draw the same way. A switch with no value |
-| `--sketch-grain {fine,coarse}` | Deprecated (removed in the next release); it has no effect and warns on standard error. Reading and writing `sketch_grain` of saved works stays |
 | `--sketch-text TEXT` | Use this sketch text instead of asking for a sketch from life, replaying a saved or hand-edited sketch |
 | `--route {stages,read_and_draw}` | How the description is drawn: `stages` (the current stages, the server default) or `read_and_draw` (the Web UI default for a new user, which `--defaults web` fills; read from the speaker's eye, written as DDL and corrected once beside its drawing). With read and draw, `--sketch` passes through the reading and `--sketch-text` is an edited reading |
 | `--composition {off,on}` | With `--route read_and_draw` only: `on` first decides a composition and laws from the description (and its reading), then writes, measures, and corrects the DDL toward them, and chooses its colors before the commit; `off` (the server default; the Web UI default for a new user is `on`, which `--defaults web` fills) draws read and draw as before. Writing `on` without `--route read_and_draw` is ignored by the server, so the CLI warns and sends |
@@ -172,7 +168,7 @@ Variation is retired. The old amplitude and seed flags are rejected. Saved varia
 | `--catalog-id ID` | Legacy alias for `--color-catalog` |
 | `--catalog-mode {fixed,auto,random}` | `fixed` uses `--color-catalog`, `auto` lets the server read the description and pick, `random` draws one other than `--color-catalog` (meant for refinement, not for an ordinary paint) |
 | `--from-work WORK_ID` | `render-score` only. **Draws in the colors and under the limits that work was drawn in** — the values recorded on the work's own row, not today's definition of its catalog and not today's settings. **A work whose catalog was renamed or retired still draws.** Cannot be combined with `--color-catalog` / `--catalog-id` |
-| `--canvas-aspect ID` | Canvas aspect ratio. On `paint` and `batch` the flag does not fix a list: write an id that `GET /api/pipeline/canvas-formats` returns (today `square`, `golden`, `a4`, `b4`, `pillar`, `oban`, `wide`, `byobu`, `vertical`, `sd_monitor`, `hd_monitor`); the Server refuses an unknown id with `unknown_canvas_format`. Omitted on `render-score`, the Score's own paper is kept (for `--from-work`, the paper the work was drawn on). Earlier versions sent `square` when it was omitted (announced: it is no longer sent from this version) |
+| `--canvas-aspect ID` | Canvas aspect ratio. On `paint` and `batch` the flag does not fix a list: write an id that `GET /api/pipeline/canvas-formats` returns (today `square`, `golden`, `a4`, `b4`, `pillar`, `oban`, `wide`, `byobu`, `vertical`, `sd_monitor`, `hd_monitor`); the Server refuses an unknown id with `unknown_canvas_format`. Omitted on `render-score`, the Score's own paper is kept (for `--from-work`, the paper the work was drawn on). |
 
 In the output of `paint` and `batch` (the JSON on standard output), `requested_color_catalog` is the color catalog that was sent. `resolved_color_catalog`, `color_catalog_name`, `color_map`, and the `resolved_color_catalog` and `resolved_palette` of `color_trace` belong to the color catalog the server says it drew in (`render_color_catalog_id`). `--catalog-mode auto` picks from the description and draws in `default` when it cannot pick, so this may differ from `--color-catalog` (`random` draws another catalog too). With an older server that does not say which catalog it drew in, these fields name the catalog that was sent, and `render_color_catalog_id` is `null`. The totals of a batch keep the catalog that was sent (each work's fields name the catalog it was drawn in). On standard error, `Requested color catalog:` is printed before sending, and, for `paint`, `Drawn in color catalog:` after drawing when the work was drawn in another catalog. Giving `--catalog-mode auto` with `--color-catalog` prints on standard error that `--color-catalog` is not used (the request is still sent).
 
@@ -188,7 +184,7 @@ In the output of `paint` and `batch` (the JSON on standard output), `requested_c
 
 | Flag | Contents |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. `--stage1-provider` is deprecated (removed in the next release), has no effect and is not sent. The summary's `stage1_provider` is split out of `provider:model` when the config file holds no provider |
+| `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6.2-sol`), used for both stages. The summary's `stage1_provider` is split out of `provider:model`. A `stage1_provider` or `vision_provider` left in an old config file is read past and not written back |
 | `--instruction-lang {auto,ja,en}` | The language of the instructions (DDL) written from the description; `auto` follows the description's language |
 | `--ui-lang LANG` | The value recorded as the UI language |
 
@@ -483,7 +479,7 @@ Attach an existing work as the parent node and produce a local option, saved int
   | `tool` | `--mode {uniform,per_sentence}` (default `uniform`), `--tool IDX=WORD` (repeatable; without it the plan's change at `--index`, default the first), `--list`. **The `--index` of `tool` changes at every call**: the Server makes the tool plan with a new seed each time, so the same number is another candidate. Pass the tools you saw with `--list` through `--tool IDX=WORD`. The `--index` of `arrangement` is stable |
   | `fit` | `--canvas-aspect ID` (required) |
 
-  A flag of another kind is refused before anything is sent. `refine generate` is an alias of `refine perform` with the same arguments and behavior, kept for compatibility; `refine --help` does not list it.
+  A flag of another kind is refused before anything is sent.
 * **Save a manual option into the lineage**:
   ```sh
   uv run inku-cli refine save PARENT_NODE_ID --kind layout --file score.json --input-text "the description"
@@ -502,16 +498,10 @@ Future real-provider tests and comparisons use Sign in with ChatGPT / GPT-6.2-So
 uv run inku-cli inspect "draw a blue line" --models "chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it" -o ./inspection --png
 ```
 
-### 4. Visual evaluation and feedback (review)
+### 4. Feedback (review)
 
-Autonomous assessment by a Vision model, and reporting of words the interpreter could not read confidently.
+Reporting of words the interpreter could not read confidently.
 
-* **Assess a work with Vision**:
-  `review evaluate` and `vision-review` are deprecated (they warn and are removed in the next release; `review unread` stays). They are NIM-only product features. The following example describes that feature; do not use it for future tests, comparisons, or Vision evaluation. Changing only `--model` to another provider's reference does not change the destination.
-  ```sh
-  uv run inku-cli review evaluate drawing.png --model VISION_MODEL
-  ```
-  Sends the rendered image to the Vision model. The prompt asks for a 0–100 score for each of color harmony, composition balance, negative space pressure, and overall visual eventfulness, and a one-sentence summary; the CLI prints the model's reply as the `evaluation` text without parsing it. It needs the `NVIDIA_API_KEY` (or `NVIDIA_NIM_API_KEY`) environment variable. Without a Vision setting it uses `nvidia/neva-22b`. `--prompt` replaces the default evaluation prompt with the given text.
 * **Report an unread word**:
   ```sh
   uv run inku-cli review unread "usuzumi" --context "draw a circle on a pale ink ground"

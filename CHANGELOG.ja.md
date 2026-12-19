@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- inku-cli は、前の版で予告した物を削除しました。`--sketch-grain`、`--stage1-provider`、`models --stage1-provider`、`models --vision-provider`、`refine generate`（`refine perform` を使います）、`vision-review`、`review evaluate`（`review unread` は残ります）。providerはモデルの中に `provider:model` で書きます。保存済みの作品の `sketch_grain` は今までどおり読み書きし、古い設定ファイルに残る `stage1_provider`・`vision_provider` は読んでも使わず、書き戻しません。削除した旗を書かない `paint` の本文は変わりません。`render-score` は、`--canvas-aspect` を省いた時に出していた 1 版限りの紙の知らせを出さなくなりました。`models` と `models --list` の出力から `vision_provider` と `vision_provider_display` の鍵が消えました。実行の要約に出る stage1 の provider は、設定の値ではなく `provider:model` から切り出した値になりました。
+
 - Android の作品情報と系譜で、作品ごとに記録された位置の書き方を確認できます。記録のない旧作ではこの項を省きます。
 
 - iPhone の設定では「位置の書き方」を独立した行に置き、選択肢の下に説明を表示します。

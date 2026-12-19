@@ -60,6 +60,7 @@ EXCUSED: dict[str, str] = {
     "history_source_text": "history bookkeeping; does not change the drawing",
     "derivation_metadata": "lineage; `refine perform` sends it on its own path",
     "auto_repair": "deprecated compatibility field; ignored server-side",
+    "sketch_grain": "the retired Stage 0.5 grain; the Server accepts it for saved works but no pipeline reads it, and the CLI flag is gone",
 }
 
 
@@ -127,6 +128,7 @@ def test_the_excuse_table_does_not_rot():
     # history_visibility was removed from the API with hidden history.
     # auto_title joined it with the work title (2026-11-28).
     # 2026-12-19: the CLI revision (f4e065e9b) made the CLI send 5 more fields, so they left this table.
-    assert len(EXCUSED) == 5, f"除外表が {len(EXCUSED)} 件（数を動かしたなら理由も書く）"
+    # 2026-12-19: `--sketch-grain` left the CLI (C6), so sketch_grain joined it.
+    assert len(EXCUSED) == 6, f"除外表が {len(EXCUSED)} 件（数を動かしたなら理由も書く）"
     for name, reason in EXCUSED.items():
         assert reason.strip(), f"{name} の除外理由が空"

@@ -92,7 +92,7 @@ uv run inku-cli lineage show PARENT_ID
 ### Step 5: Inspect the exported pictures and select a work
 Compare the exported PNGs under the same viewing conditions. Check the description, composition, colours, omissions, and regressions, and record the selection reason. If Vision is also used, choose a Web/API entry point that explicitly selects a published Vision model (or the Primary or Secondary model), and confirm the actual connection and model.
 
-`review evaluate` and `vision-review` are deprecated (they warn and are removed in the next release). They are NIM-only product features. Do not run them in this testing and comparison procedure. Changing only `--model` to one of the references above does not change the destination. If no entry point can select the required model, record the visual inspection and stop.
+If no entry point can select the required model, record the visual inspection and stop.
 
 ---
 
@@ -176,7 +176,5 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement cov
   * Future comparisons use `--models chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it`. Do not include NIM.
 
 ### 4. `review`
-* **`review evaluate <PNG_FILE> [--model M] [--prompt P]`**
-  * Deprecated (removed in the next release). This entry describes a NIM-only product feature. Do not use it for future tests, comparisons, or Vision evaluation.
 * **`review unread <WORD> --context <CONTEXT>`**
   * Reports a failed vocabulary interpretation word to the server.

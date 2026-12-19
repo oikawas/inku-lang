@@ -46,7 +46,6 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | contact-sheet / analyze / ddl-compare | ローカル成果物の比較・解析（`analyze --replay` と `analyze --census --history` はサーバーのAPIを呼ぶ） |
 | rasterize | SVGのフォルダ（`--in DIR`）をPNGのフォルダ（`--out DIR`）へ焼く。`--width PX` で幅を決め（省くと各SVGの宣言の幅）、1ファイル1子プロセスで、`--workers` で同時に走らせる本数を決める |
 | measure-raster | PNGのフォルダの判定量（画素数・地の色・薄い痕と濃い痕の割合・地からの平均距離・彩度のある痕）を数える。**渡された画像をその幅のまま数え、幅や尺度の旗を持たない。**別の幅で読み直したいときは`rasterize --width`でその幅に焼いてから数える。`--in DIR` が必須で、`--out PATH` を省くと INPUT_DIR/raster-metrics.json へ書く。サーバーには繋がない |
-| vision-review | 設定済みvision modelによる読み取り専用評価（廃止予定。次の版で消す） |
 | plugin | 宣言的DDLプラグインの一覧、検証、導入せずに描いて確かめる（preview） |
 | reference | 実装内の語彙・定数テーブルの読み取り専用ダンプ |
 | user / group | ユーザーアカウントとグループの管理 |
@@ -68,9 +67,7 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 |---|---|
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
-| `models --stage1-provider` | 廃止予定（次の版で消す。効かない）。providerは `--stage1-model provider:model` の形で書きます。この版では今までどおり読み書きします。**送る要求には効きません**が、設定ファイルに保存した値は表示には出ます（`models` の要約と、`paint`・`batch` の標準エラーと要約の `stage1_provider`）。旗を消す版から書かなくなります |
 | `models --stage1-model` | 既定の描画モデルを保存します。**効くのはpaintとbatchです**（`inspect` は `--models` で名指しし、ほかのコマンドは旗かServerの既定に従います）。保存の前にServerに確かめます。`POST /api/model-references` で読めない参照（形が壊れている）と、Serverが知らないproviderの名前（`nosuchprovider:xyz` など。開発者専用・追加されたproviderは知っている側）を保存せず断ります（名前に `:` を含むだけで一覧に載るモデル名、たとえば `llama3.2:3b` は断りません）。Serverの一覧（`GET /api/models`）に出ていないモデルや今は使えないモデルは、**警告を標準エラーに出して保存します**（一覧は開発者モードなどで絞られ、描く時の門は絞らないので、描けるモデルを断らないため。描く時にServerが断ることがあります）。確かめの口が無い古いServerでは今までどおり保存します |
-| `models --vision-provider` | 廃止予定（次の版で消す。効かない）。providerは `--vision-model provider:model` の形で書きます。`--stage1-provider` と同じく、この版では今までどおり設定ファイルに保存され、`models` の要約に出ます（送る要求には効きません）。旗を消す版から書かなくなります |
 | `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します（`paint --image` に効きます。`--stage1-model` と同じく保存の前にServerに確かめ、読めない参照とServerが知らないproviderだけを断り、一覧に無いモデルは警告して保存します） |
 | `models --list [--purpose {drawing,vision}]` | Serverが今あなたに出しているモデルを `provider:model` と、今使えるか（`available`、使えない理由は `reason`）で、要約の `offered_models` に表示します。`--purpose` で描画（drawing）かVisionだけに絞ります。`--stage1-model` にはここに出た `provider:model` を書きます |
 | `models --color-catalog` | paintとbatchに使う既定のサーバー色カタログを保存します |
@@ -118,7 +115,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 
 **Visionモデルが無いときの動き：**CLIは断らず、モデルの指定を付けずに送ります。Serverは利用者のVisionモデルを使い、それも無いときだけ `image_model_not_vision` で断ります（メッセージはServerの言うままに出ます）。標準エラーとJSONの `vision_model` は `server default`／`null` と出ます。
 
-`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-provider` / `--stage1-model`・`--parent`・`--derivation-kind`・`--auto-title`・`--no-count-generation`・`--display-label` は併用できない。`--defaults web` は `image` タブの色カタログ・用紙・Visionモデルを、`--like` は同じ項目を作品の記録から埋める。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history`・`--note` は記述からの描画と同じく使える（`--note` は `--save-history` が要る）。
+`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--placement`・`--kotei`・`--wild`・`--stage1-model`・`--parent`・`--derivation-kind`・`--auto-title`・`--no-count-generation`・`--display-label` は併用できない。`--defaults web` は `image` タブの色カタログ・用紙・Visionモデルを、`--like` は同じ項目を作品の記録から埋める。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history`・`--note` は記述からの描画と同じく使える（`--note` は `--save-history` が要る）。
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.2-sol --save-history -o ./out --png
@@ -154,7 +151,6 @@ Webの「構図と法則を変える」と同じ指定です。`/api/paint` に�
 | 旗 | 内容 |
 |---|---|
 | `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。Server の既定はなし（off）。Web UI は設定の既定で、新規の利用者は on。同じ絵にするなら `--defaults web`（または旗を書く） |
-| `--sketch-grain {fine,coarse}` | 廃止予定（次の版で消す）。効かない旗で、使うと標準エラーに警告が出ます。保存済み作品の `sketch_grain` の読み書きは残ります |
 | `--sketch-text TEXT` | 写生を頼まず、この写生文を使う（保存済みまたは手で直した写生の再演） |
 | `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。Server の既定）か `read_and_draw`（Web の「言葉で描く」。Web の新規の利用者の既定。`--defaults web` で埋まる。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
 | `--composition {off,on}` | `--route read_and_draw` のときだけ。`on` は記述（と読み）から先に構図と法則を決め、それに向けて指示書を書き、測って合わせ、直し、確定の前に配色を選ぶ。`off`（Server の既定。Web の新規の利用者の既定は `on`で、`--defaults web` で埋まる）は構図と法則を通さずに書く。`--route read_and_draw` でないときに `on` を書くと、Server は無視するので CLI は警告して送る |
@@ -172,7 +168,7 @@ Webの「構図と法則を変える」と同じ指定です。`/api/paint` に�
 | `--catalog-id ID` | `--color-catalog` の旧名 |
 | `--catalog-mode {fixed,auto,random}` | `fixed` は `--color-catalog` を使う、`auto` はサーバーが記述を読んで選ぶ、`random` は `--color-catalog` 以外から引く（推敲向きで、通常の paint では使わない） |
 | `--from-work WORK_ID` | `render-score` 専用。**その作品が描かれた当時の色と制限値で描く**（カタログの今日の定義でも今日の設定でもなく、作品の行に記録された値を使う）。**改名・引退したカタログの作品も描ける。**`--color-catalog` / `--catalog-id` とは併用できない |
-| `--canvas-aspect ID` | キャンバスの比率。`paint`・`batch` は旗の側で候補を固定せず、`GET /api/pipeline/canvas-formats` が返すid（今は `square`・`golden`・`a4`・`b4`・`pillar`・`oban`・`wide`・`byobu`・`vertical`・`sd_monitor`・`hd_monitor`）を書き、知らないidはServerが `unknown_canvas_format` で断ります。`render-score` で省くと Score の紙（`--from-work` なら作品が描かれた紙）。以前は省くと `square` を送っていた（予告：この版から送らない） |
+| `--canvas-aspect ID` | キャンバスの比率。`paint`・`batch` は旗の側で候補を固定せず、`GET /api/pipeline/canvas-formats` が返すid（今は `square`・`golden`・`a4`・`b4`・`pillar`・`oban`・`wide`・`byobu`・`vertical`・`sd_monitor`・`hd_monitor`）を書き、知らないidはServerが `unknown_canvas_format` で断ります。`render-score` で省くと Score の紙（`--from-work` なら作品が描かれた紙）。 |
 
 `paint`・`batch` の出力（標準出力のJSON）の `requested_color_catalog` は送った色カタログです。`resolved_color_catalog`・`color_catalog_name`・`color_map` と `color_trace` の `resolved_color_catalog`・`resolved_palette` は、サーバーが描いたと返した色カタログ（`render_color_catalog_id`）のものです。`--catalog-mode auto` は記述から選び、選べなければ `default` で描くので、`--color-catalog` と違うことがあります（`random` も違うカタログを引きます）。描いた色カタログを返さない古いサーバーでは送った色カタログを出し、そのとき `render_color_catalog_id` は `null` です。batchの集計の欄は送った色カタログのままです（各作品の欄は描いた色カタログです）。標準エラーには、送る前に `Requested color catalog:` を、paintでは描いた色カタログが送った物と違えば描いた後に `Drawn in color catalog:` を出します。`--catalog-mode auto` と `--color-catalog` を一緒に指定すると、`--color-catalog` を使わないことを標準エラーに出します（送りは止めません）。
 
@@ -188,7 +184,7 @@ Webの「構図と法則を変える」と同じ指定です。`/api/paint` に�
 
 | 旗 | 内容 |
 |---|---|
-| `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6.2-sol`）。両段に使います。`--stage1-provider` は廃止予定（次の版で消す）で、効かず、送信もされません。要約の `stage1_provider` は、設定ファイルに provider が無いときに `provider:model` から切り出して表示します |
+| `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6.2-sol`）。両段に使います。要約の `stage1_provider` は `provider:model` から切り出して表示します。古い設定ファイルの `stage1_provider`・`vision_provider` は読んでも使わず、書き戻しません |
 | `--instruction-lang {auto,ja,en}` | 記述から書く指示書（DDL）の言語。`auto` は記述の言語に従います |
 | `--ui-lang LANG` | UI言語として記録する値 |
 
@@ -484,7 +480,7 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
   | `tool` | `--mode {uniform,per_sentence}`（既定 `uniform`）・`--tool IDX=WORD`（繰り返せる。省くとplanの変更の `--index` 番目、既定は先頭）・`--list`。**`tool` の `--index` は呼ぶたびに変わります**（Serverが道具のplanを呼ぶたびに新しい seed で作るため、同じ番号でも別の候補になります）。`--list` で見た `tools` を `--tool IDX=WORD` で渡してください。`arrangement` の `--index` は安定です |
   | `fit` | `--canvas-aspect ID`（必須） |
 
-  別の種類の旗を書くと、送る前に断ります。`refine generate` は `refine perform` と同じ引数・同じ処理の別名で、互換のために残しています。`refine --help` には表示されません。
+  別の種類の旗を書くと、送る前に断ります。
 * **手動候補の系譜保存**:
   ```sh
   uv run inku-cli refine save PARENT_NODE_ID --kind layout --file score.json --input-text "入力記述"
@@ -502,15 +498,9 @@ AIエージェントによる自動生成、評価、および系譜ツリーを
 uv run inku-cli inspect "青い線を引く" --models "chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it" -o ./inspection --png
 ```
 
-### 4. 視覚的評価とフィードバック (review)
-Visionモデルによる自律的な出来栄え評価、および解釈に自信のなかった語彙のサーバー通知を行います。
+### 4. フィードバック (review)
+解釈に自信のなかった語彙をサーバーへ通知します。
 
-* **Vision による画の評価**:
-  `review evaluate`と`vision-review`は廃止予定です（使うと警告が出て、次の版で消えます。`review unread` は残ります）。NIM専用の製品機能で、次の例はその機能の説明であり、今後のテスト・比較・Vision評価には使いません。`--model`だけを別providerの参照へ替えても送信先は変わりません。
-  ```sh
-  uv run inku-cli review evaluate drawing.png --model VISION_MODEL
-  ```
-  描画された画像をVisionモデルに送り、色の調和・構図のバランス・余白の圧迫・全体の視覚的な出来事性のそれぞれについて0〜100の点数と一文の要約を求めます。CLIはモデルの返答を解釈せず、そのまま `evaluation` の文として印字します。`NVIDIA_API_KEY`（または `NVIDIA_NIM_API_KEY`）の環境変数が必要です。Vision設定がないときは `nvidia/neva-22b` を使います。`--prompt` を付けると、既定の評価文の代わりにその文を使います。
 * **未読語のフィードバック登録**:
   ```sh
   uv run inku-cli review unread "薄墨" --context "薄墨の地に円を描く"

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
-	import { readMuseumIntro, setMuseumIntro, readChamber, setChamber } from '$lib/features/experimental-3d/museumIntro';
+	import { readMuseumIntro, setMuseumIntro, readMusic, setMusic } from '$lib/features/experimental-3d/museumIntro';
 	import type { MeterSwitches } from '$lib/verseForm';
 	import { onMount, tick } from 'svelte';
 	import type { Snippet } from 'svelte';
@@ -518,8 +518,12 @@
 						<span>{t().settingsMuseumIntro}</span>
 					</label>
 					<label class="setting-toggle">
-						<input type="checkbox" checked={readChamber()} onchange={e=>setChamber(e.currentTarget.checked)} />
-						<span>{t().settingsMuseumChamber}</span>
+						<span>{t().settingsMuseumMusic}</span>
+						<select value={readMusic()} onchange={e=>setMusic(e.currentTarget.value)}>
+							<option value="off">{t().settingsMuseumStandard}</option>
+							<option value="on">{t().settingsMuseumChamber}</option>
+							<option value="painting">{t().settingsMuseumPainting}</option>
+						</select>
 					</label>
 				</div>
 			{:else if settingsTab === 'image'}

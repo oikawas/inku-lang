@@ -6,7 +6,7 @@
 	import { readSky, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
-	import { readMuseumIntro, readChamber } from './museumIntro';
+	import { readMuseumIntro, readMusic } from './museumIntro';
 	import { historyListDescription } from '../../historyManagerPresentation';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
@@ -92,7 +92,8 @@
 		caption=intro && words;
 		stage='show';
 		preparing=true;
-		const preview=readChamber();
+		const music=readMusic();
+		const preview=music!=='off';
 		standard=false;
 		if(!preview && player.snapshot.workId===workId && ['playing','paused'].includes(player.snapshot.status)){
 			if(player.snapshot.status==='paused') player.resume();
@@ -103,7 +104,7 @@
 			let prepared:Scene|undefined;
 			player.play(workId,async text=>{void prepare(text,prepared);},preview?async text=>{
 				try {
-					const song=await chamber(result,viewerUrl,text,signal);
+					const song=await chamber(result,viewerUrl,text,signal,music==='painting');
 					signal.throwIfAborted();
 					prepared=song.scene;
 					standard=song.text===text;

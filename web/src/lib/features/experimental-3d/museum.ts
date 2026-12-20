@@ -1,3 +1,4 @@
+import { scoreMarks } from './painting';
 import { base } from '$app/paths';
 import { ONPU_WEB_BUILD } from '../onpu/build.generated';
 import type { PaintResult } from '../run/current-work';
@@ -117,20 +118,11 @@ async function engine(signal:AbortSignal){
 
 // Resolve the same painted bounds once for orchestration and drawing.
 // The score, including its seed and sample positions, stays lossless in Rust.
-export async function chamber(work:PaintResult,viewer:string,text:string,signal:AbortSignal) {
+export async function chamber(work:PaintResult,viewer:string,text:string,signal:AbortSignal,painting:boolean) {
 	const [scene,{api,write}]=await Promise.all([geometry(snapshot(work),viewer,signal),engine(signal)]);
 	if(!samePerformanceEngine(scene.engineVersion,JSON.parse(text).provenance.render_engine_version))
 		throw Error('different render version');
-	const [w,h]=scene.canvas;
-	const grid=(v:number)=>Math.max(0,Math.min(1024,Math.round(1024*v)));
-	const marks=scene.meshes.flatMap(mesh=>{
-		if(!mesh.appearance || mesh.role==='pair-fill')return [];
-		const [x,y,bw,bh]=mesh.appearance.bounds;
-		const left=grid(x/w),right=grid((x+bw)/w),top=grid(y/h),bottom=grid((y+bh)/h);
-		if(left>=right || top>=bottom)return [];
-		return [{source:mesh.sourceIndex,related:mesh.relatedSourceIndex??null,
-			x:(left+right)>>1,y:(top+bottom)>>1,width:right-left,height:bottom-top}];
-	});
+	const marks=scoreMarks(scene,painting);
 	const music=write(text), bounds=write(JSON.stringify(marks));
 	const cap=2*1024*1024,out=api.onpu_alloc(cap);
 	try {

@@ -4,6 +4,7 @@ use crate::{
     Cycle, Event, FormRecord, Layer, LayerOrigin, LayerRole, Onpu, SAMPLE_RATE, SwellPoint, Tuning,
 };
 use std::collections::BTreeMap;
+pub mod painting;
 
 /// Painted bounds on the 1024 grid. Replicas share a player.
 #[derive(Clone, Copy, serde::Deserialize)]
@@ -34,6 +35,7 @@ const GROUND: Part = Part("drone.bowed", -1320, 0, Texture);
 const LIGHT: Part = Part("fm.bell", -1890, -340, Texture);
 
 struct Players {
+    rule: &'static str,
     score: Onpu,
     eighth: u64,
 }
@@ -60,7 +62,7 @@ impl Players {
                     origin: LayerOrigin {
                         instruction_index: source,
                         chunk: None,
-                        rule: "exhibition.chamber.v1".into(),
+                        rule: self.rule.into(),
                     },
                     role,
                     voice_id: voice.into(),
@@ -129,20 +131,21 @@ fn answer(last: i16, root: i16, target: i16) -> i16 {
         .unwrap_or(root)
 }
 
-/// Reorchestrate only a playable work; the host retains the original for
-/// ordinary listening. The new performance is ephemeral, never a cache entry.
-pub fn arrange(mut music: Onpu, marks: &[Mark]) -> Option<Onpu> {
-    if marks.is_empty()
-        || marks.len() > 1024
-        || music.schema != crate::ONPU_SCHEMA
+fn playable(music: &Onpu) -> bool {
+    !(music.schema != crate::ONPU_SCHEMA
         || music.engine_version != crate::ONPU_ENGINE_VERSION
         || music.provenance.voices_asset_sha256 != crate::VOICES_ASSET_SHA256
         || !music.layers.iter().any(|l| {
             l.role != LayerRole::Rest
                 && l.origin.instruction_index.is_some()
                 && l.events.iter().any(|e| e.dur > 0 && e.velocity_milli > 0)
-        })
-    {
+        }))
+}
+
+/// Reorchestrate only a playable work; the host retains the original for
+/// ordinary listening. The new performance is ephemeral, never a cache entry.
+pub fn arrange(mut music: Onpu, marks: &[Mark]) -> Option<Onpu> {
+    if marks.is_empty() || marks.len() > 1024 || !playable(&music) {
         return None;
     }
     let cast = cast(marks);
@@ -218,6 +221,7 @@ pub fn arrange(mut music: Onpu, marks: &[Mark]) -> Option<Onpu> {
     .collect();
     let mut p = Players {
         score: music,
+        rule: "exhibition.chamber.v1",
         eighth: beat / 2,
     };
     let m = |bar: u64| (bar - 1) * 8;

@@ -469,12 +469,18 @@ pub unsafe extern "C" fn museum_arrange(
     else {
         return 0;
     };
-    let Ok(bounds) = serde_json::from_slice::<Vec<inku_onpu::chamber::Mark>>(unsafe {
-        std::slice::from_raw_parts(marks, m as usize)
-    }) else {
-        return 0;
-    };
-    let Some(arranged) = inku_onpu::chamber::arrange(score, &bounds) else {
+    let input = unsafe { std::slice::from_raw_parts(marks, m as usize) };
+    let arranged =
+        if let Ok(bounds) = serde_json::from_slice::<Vec<inku_onpu::chamber::Mark>>(input) {
+            inku_onpu::chamber::arrange(score, &bounds)
+        } else if let Ok(paint) =
+            serde_json::from_slice::<Vec<inku_onpu::chamber::painting::Pigment>>(input)
+        {
+            inku_onpu::chamber::painting::compose(score, &paint)
+        } else {
+            None
+        };
+    let Some(arranged) = arranged else {
         return 0;
     };
     let Ok(bytes) = serde_json::to_vec(&arranged) else {

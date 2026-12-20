@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { historyListDescription } from '../../historyManagerPresentation';
-import { readMuseumIntro, setMuseumIntro, readChamber, setChamber } from './museumIntro';
+import { readMuseumIntro, setMuseumIntro, readMusic, setMusic } from './museumIntro';
 
 test('Exhibit reads the existing browser preference again at each entry',()=>{
 	const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
@@ -14,9 +14,13 @@ test('Exhibit reads the existing browser preference again at each entry',()=>{
 		assert.equal(readMuseumIntro(),true);
 		store.set('inku.ddl3d.museum.intro','off');
 		assert.equal(readMuseumIntro(),false);
-		assert.equal(readChamber(),false);
-		setChamber(true);
-		assert.equal(readChamber(),true);
+		assert.equal(readMusic(),'off');
+		store.set('inku.ddl3d.museum.chamber.v1','on');
+		assert.equal(readMusic(),'on');
+		setMusic('painting');
+		assert.equal(readMusic(),'painting');
+		setMusic('unknown');
+		assert.equal(readMusic(),'off');
 		assert.equal(readMuseumIntro(),false);
 		setMuseumIntro(true);
 		assert.equal(store.get('inku.ddl3d.museum.intro'),'on');

@@ -15,15 +15,21 @@ export function setMuseumIntro(enabled:boolean){
 }
 
 const chamberKey='inku.ddl3d.museum.chamber.v1';
-let chamberSession:boolean|undefined;
-export function readChamber(){
-	if(chamberSession!==undefined) return chamberSession;
-	try {return localStorage.getItem(chamberKey)==='on';}
-	catch {return false;}
+export type ExhibitionMusic='off'|'on'|'painting';
+let selected:ExhibitionMusic|undefined;
+// Preserve 'on' from the original chamber preview.
+function choice(value:string|null):ExhibitionMusic{
+	return value==='on' || value==='painting' ? value : 'off';
 }
-export function setChamber(enabled:boolean){
+export function readMusic():ExhibitionMusic{
+	if(selected!==undefined) return selected;
+	try {return choice(localStorage.getItem(chamberKey));}
+	catch {return 'off';}
+}
+export function setMusic(value:string){
+	selected=choice(value);
 	try {
-		localStorage.setItem(chamberKey,enabled?'on':'off');
-		chamberSession=undefined;
-	} catch {chamberSession=enabled;}
+		localStorage.setItem(chamberKey,selected);
+		selected=undefined;
+	} catch { /* use this session */ }
 }

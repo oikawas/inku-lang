@@ -1,6 +1,6 @@
 {
-  "source_sha256": "d6c52b968465be41e85cf377daac002c503c2396d28368e0f3f7dbdcf288e691",
-  "source_files": 92,
+  "source_sha256": "28502d4859299b1d655ded464924166198fe7ed6a135feb26d3386bae10ea98a",
+  "source_files": 94,
   "source_paths": [
     "core/crates/inku-score",
     "core/crates/inku-onpu",
@@ -39,10 +39,10 @@
   "engine_version": 11,
   "voices_asset_sha256": "905595e3ff87cf4cd94533a96ac209847ef05746fe158eb10a04e3ea34d17c94",
   "sample_rate": 48000,
-  "wasm_bytes": 1446369,
-  "wasm_bytes_before_name_removal": 1714389,
+  "wasm_bytes": 1484477,
+  "wasm_bytes_before_name_removal": 1757193,
   "files": {
-    "inku_onpu.wasm": "94749b255288a9384784d54015a905cbd54664df685c32adc624d3a322f81f10",
+    "inku_onpu.wasm": "b92907b5b731a50d40dd3a5b08360b0bf2d19626f1170df017bb929f431b014b",
     "onpu-worker.js": "a864bb986d71fd67bbcd3e63458e4f0ac5f6ae3f0f7fc35201861039ca73e322",
     "THIRD_PARTY_NOTICES.txt": "50870c5fa7ebda54c0fa3ffda796ec3bf16509baad1f78a4646a27d895355687"
   }

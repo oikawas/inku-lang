@@ -5328,7 +5328,9 @@ When updating the specification:
 
 ## 25. Onpu
 
-On the Web, enable “Play the chamber arrangement in exhibitions (preview)” under Settings → Exhibition. The next exhibition starts a new theme and response based on the span and relative heights of the painted shapes, replacing any ongoing standard performance from the beginning. Each 60-bar cycle lasts 180 or 192 seconds. Film export uses the same arrangement. The browser stores this preference, off by default. Without usable shapes or notes the exhibition uses the standard score. Ordinary listening, WAV export from a saved work and existing scores are unchanged.
+On the Web, Settings → Exhibit → Exhibition music offers Standard (default), Chamber and Compose from the painting. The browser keeps this choice, including the earlier Chamber preference. Chamber plays 60 bars in 4/4. Compose from the painting uses position, spread, colour, shape and ground to choose the melody, harmony, instrumentation and timing of the theme’s return. A cycle lasts about three minutes in 3/4, 4/4 or 6/8. Display size and the exhibition background do not change the music.
+
+Chamber and Compose from the painting start from the beginning on entry to the exhibition. Film export uses the same score. Without usable shapes or notes the exhibition uses the standard score. Ordinary listening, WAV export from a saved work and existing scores are unchanged.
 
 On the Web, the saved-work export menu saves one steady Onpu cycle as 48 kHz, 24-bit stereo PCM WAV. Its `smpl` chunk marks a forward loop from the first through the last frame. A Worker makes the sound with the shared core. `inku-cli onpu --work <id> --out onpu.json` saves the Server's Onpu JSON bytes. On HTTP 429 the CLI reports `Retry-After` and exits.
 

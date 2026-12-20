@@ -28,6 +28,8 @@ Open the local URL and choose a JSON file. Accepts a Score itself or an object w
 
 ## Web connection and distribution
 
+Rebuild and register the viewer on every render engine version change, even when the Score edition stays the same. Exhibit compares the engine of the installed adapter with the engine that produced the Onpu performance. A mismatch sends every work to original-image playback. Run the Web unit tests with the updated Onpu reference fixtures to check the installed WASM and worker.
+
 The Web app ships the separately built viewer registered in `web/src/lib/features/experimental-3d/installation.json`. The initial view remains 2D. Three.js, the Worker and WASM load only after selecting 3D. Main Web dependencies and build scripts do not build or import the viewer; the viewer's own package and locks produce a self-contained static distribution.
 
 After building, install a uniquely named static artifact in the intended product checkout:

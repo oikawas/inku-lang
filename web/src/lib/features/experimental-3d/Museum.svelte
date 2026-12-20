@@ -8,6 +8,8 @@
 	import MoviePanel from './MoviePanel.svelte';
 	import { readMuseumIntro } from './museumIntro';
 	import { historyListDescription } from '../../historyManagerPresentation';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
+	import Tooltip from '$lib/components/Tooltip.svelte';
 	let { player, workId, result, viewerUrl, ja, title, description:rawDescription }: {
 		player: OnpuPlayer; workId:string; result:PaintResult; viewerUrl:string;
 		ja:boolean; title:string; description:string;
@@ -119,8 +121,12 @@
 </script>
 
 <svelte:document onvisibilitychange={hidden}/>
-<button type="button" class="museum-launch" disabled={status==='loading'||status==='stopping'}
-	title={tr('展示を始める・音が鳴ります','Enter exhibition with sound')} onclick={open}>{tr('展示','Exhibit')}</button>
+<Tooltip placement="top-left" text={tr('展示を始める・音が鳴ります','Enter exhibition with sound')}>
+	<button type="button" class="museum-launch" disabled={status==='loading'||status==='stopping'}
+		aria-label={tr('展示を始める・音が鳴ります','Enter exhibition with sound')} onclick={open}>
+		<InkuIcon name="btn-exhibit" />
+	</button>
+</Tooltip>
 <dialog bind:this={dialog} oncancel={finish} aria-label={tr('展示','Exhibition')}>
 	<div class="room">
 		<div class="art">
@@ -195,10 +201,13 @@
 
 <style>
 	button,select{cursor:pointer;color:inherit;background:transparent;border:1px solid #8886;border-radius:1.4em;padding:.5em 1em;font:inherit}
-	.museum-launch{min-height:34px;background:var(--floating-control-bg);color:var(--floating-control-fg);
-		border:1px solid var(--border2);border-radius:var(--btn-sm-radius);font-size:var(--btn-sm-font-size);
-		font-weight:600;white-space:nowrap;padding:var(--btn-sm-padding);box-shadow:0 1px 6px #0002}
-	.museum-launch:hover{background:var(--floating-control-hover);color:var(--floating-control-fg)}
+	.museum-launch{width:34px;height:34px;border:1px solid var(--border2);border-radius:999px;
+		background:var(--floating-control-bg);color:var(--floating-control-fg);box-shadow:0 1px 6px rgba(0,0,0,0.1);
+		cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+	.museum-launch :global(.inku-icon){width:18px;height:18px}
+	.museum-launch:hover:not(:disabled){background:var(--floating-control-hover);border-color:rgba(77,95,134,0.45);color:var(--floating-control-fg)}
+	.museum-launch:disabled{background:var(--floating-control-disabled-bg);color:var(--floating-control-muted);cursor:not-allowed;opacity:1}
+	.museum-launch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 	button:disabled{opacity:.55}
 	dialog{margin:auto;border:0;padding:0;background:#111;color:#f3ede2;width:100%;height:100%;max-width:none;max-height:none}
 	dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}

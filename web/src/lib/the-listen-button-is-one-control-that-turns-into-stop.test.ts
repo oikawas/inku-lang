@@ -23,6 +23,7 @@ const BUTTON = read('./features/onpu/ListenButton.svelte');
 const PANEL = read('./components/CanvasPanel.svelte');
 const ARTWORK = read('./features/canvas/CanvasArtworkWorkspace.svelte');
 const PAGE = read('../routes/+page.svelte');
+const MUSEUM = read('./features/experimental-3d/Museum.svelte');
 
 const markup = BUTTON.slice(BUTTON.indexOf('</script>'), BUTTON.indexOf('<style>'));
 
@@ -45,6 +46,12 @@ test('L-2: first on the right corner row, before Exhibit', () => {
 	const exhibit = right.indexOf('{@render leadingCornerControls?.()}');
 	const fullscreen = right.indexOf('canvas-presentation-btn');
 	assert.ok(listen > 0 && listen < exhibit && exhibit < fullscreen);
+	assert.match(MUSEUM, /<Tooltip placement="top-left" text=\{tr\('展示を始める・音が鳴ります','Enter exhibition with sound'\)\}>/);
+	assert.match(MUSEUM, /aria-label=\{tr\('展示を始める・音が鳴ります','Enter exhibition with sound'\)\}/);
+	assert.match(MUSEUM, /disabled=\{status==='loading'\|\|status==='stopping'\}/);
+	assert.match(MUSEUM, /<InkuIcon name="btn-exhibit" \/>/);
+	assert.match(MUSEUM, /\.museum-launch\{width:34px;height:34px/);
+	assert.match(MUSEUM, /\.museum-launch :global\(\.inku-icon\)\{width:18px;height:18px\}/);
 	assert.match(PANEL, /\{listenControl\}/);
 	assert.match(PANEL, /<ListenButton workId=\{listenWorkId\} blockedReason=\{listenBlockedReason\} \{developerMode\} \/>/);
 	// An unsaved candidate over its parent plays nothing.

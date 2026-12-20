@@ -138,8 +138,34 @@ def test_3d_viewer_built_before_the_newest_score_edition_is_reported(
     types_rs.parent.mkdir(parents=True)
     types_rs.write_text(_editions(24), encoding="utf-8")
     built = {"source": _editions(24)}
-    module._file_at_commit = lambda commit, path: built["source"]
+    render = tmp_path / module.RENDER_SOURCE
+    render.parent.mkdir(parents=True)
+    render.write_text('pub const RENDER_ENGINE_VERSION: &str = "111";', encoding="utf-8")
+    reference = tmp_path / module.ONPU_REFERENCE
+    reference.parent.mkdir(parents=True)
+    reference.write_text('{"provenance":{"render_engine_version":"111"}}', encoding="utf-8")
+    built["render"] = render.read_text(encoding="utf-8")
+    module._file_at_commit = lambda commit, path: built["render" if path == module.RENDER_SOURCE else "source"]
 
+    assert module.check_3d_viewer_edition() == []
+
+    # Build 1734: Score editions still match but all works lose Exhibit.
+    built["render"] = 'pub const RENDER_ENGINE_VERSION: &str = "110";'
+    [problem] = module.check_3d_viewer_edition()
+    assert "viewer render engine 110 differs from core 111" in problem
+    assert "Rebuild and register" in problem
+
+    # Both artifacts can be stale together. Neither is the source of truth.
+    reference.write_text('{"provenance":{"render_engine_version":110}}', encoding="utf-8")
+    assert len(module.check_3d_viewer_edition()) == 2
+    built["render"] = render.read_text(encoding="utf-8")
+    [problem] = module.check_3d_viewer_edition()
+    assert "Onpu reference render engine 110 differs from core 111" in problem
+    reference.write_text('{"provenance":{"render_engine_version":111}}', encoding="utf-8")
+    built["render"] = None
+    [problem] = module.check_3d_viewer_edition()
+    assert "cannot determine RENDER_ENGINE_VERSION" in problem
+    built["render"] = render.read_text(encoding="utf-8")
     assert module.check_3d_viewer_edition() == []
 
     # I-734: the registered build's core knew Score only up to 0.23.

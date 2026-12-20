@@ -7,7 +7,7 @@ Run it from ``server/``:
 The gate compares the Japanese originals with their English counterparts,
 checks that published links stay within published paths, applies the English
 glossary, checks that the macOS notices were written from today's locked
-inputs, and checks that the registered 3D viewer reads today's newest Score. It
+inputs, and checks the registered 3D viewer's Score and render engine versions. It
 reports source locations for actionable fixes.
 
 **Declared exceptions are the point.** Where the two versions legitimately
@@ -606,6 +606,12 @@ def check_notice_inputs() -> list[str]:
 DDL_3D_REGISTRATION = "web/src/lib/features/experimental-3d/installation.json"
 DDL_3D_BUILDS = "web/static/experimental/ddl-3d"
 SCORE_EDITIONS = "core/crates/inku-score/src/types.rs"
+RENDER_SOURCE = "core/crates/inku-render/src/lib.rs"
+ONPU_REFERENCE = "core/crates/inku-onpu/tests/fixtures/onpu/w02.json"
+_RENDER_VERSION = re.compile(
+    r'^\s*pub\s+const\s+RENDER_ENGINE_VERSION\s*:\s*&str\s*=\s*"([1-9]\d*)"\s*;',
+    re.MULTILINE,
+)
 _EDITION = re.compile(r'Self::V\d+_\d+ => "(\d+)\.(\d+)\.(\d+)"')
 _VIEWER_URL = re.compile(r"^/experimental/ddl-3d/([A-Za-z0-9][A-Za-z0-9._-]{0,63})/index\.html$")
 
@@ -624,6 +630,38 @@ def _file_at_commit(commit: str, path: str) -> str | None:
         check=False,
     )
     return result.stdout if result.returncode == 0 else None
+
+
+def check_exhibit_engine(build: str, commit: str) -> list[str]:
+    """Exhibit falls back to the original even when Score editions still match."""
+    import json
+
+    source = REPO_ROOT / RENDER_SOURCE
+    current = _RENDER_VERSION.findall(source.read_text(encoding="utf-8")) if source.is_file() else []
+    built = _RENDER_VERSION.findall(_file_at_commit(commit, RENDER_SOURCE) or "")
+    if len(current) != 1:
+        return [f"{RENDER_SOURCE}: cannot determine a unique RENDER_ENGINE_VERSION"]
+    if len(built) != 1:
+        return [f"{build}: cannot determine RENDER_ENGINE_VERSION at {commit[:12]}:{RENDER_SOURCE}"]
+    reference = REPO_ROOT / ONPU_REFERENCE
+    try:
+        music = json.loads(reference.read_text(encoding="utf-8"))["provenance"]["render_engine_version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return [f"{ONPU_REFERENCE}: cannot read provenance.render_engine_version"]
+    print(f"  Exhibit render engine: viewer {built[0]}, core {current[0]}, Onpu reference {music}")
+    problems = []
+    if built != current:
+        problems.append(
+            f"{DDL_3D_BUILDS}/{build}: viewer render engine {built[0]} differs from core {current[0]}; "
+            "Exhibit would fall back to original images. Rebuild and register the viewer "
+            "(experiments/ddl-3d/README.md, Web connection and distribution)"
+        )
+    if str(music) != current[0]:
+        problems.append(
+            f"{ONPU_REFERENCE}: Onpu reference render engine {music} differs from core {current[0]}; "
+            "regenerate the Onpu reference fixtures and verify musical events and PCM"
+        )
+    return problems
 
 
 def check_3d_viewer_edition() -> list[str]:
@@ -669,6 +707,7 @@ def check_3d_viewer_edition() -> list[str]:
     today = newest_score_edition(current.read_text(encoding="utf-8")) if current.is_file() else None
     built = newest_score_edition(built_source)
     print(f"  3D viewer {build}: core {commit[:9]}")
+    problems.extend(check_exhibit_engine(build, commit))
     if today is not None and (built is None or built < today):
         shown = ".".join(map(str, built)) if built else "none"
         problems.append(
@@ -693,7 +732,7 @@ def main() -> int:
     terminology = check_terminology()
     print("checking that the macOS notices were written from today's locked inputs")
     notices = check_notice_inputs()
-    print("checking that the registered 3D viewer reads today's newest Score")
+    print("checking the registered 3D viewer against the Score and render engine")
     viewer = check_3d_viewer_edition()
 
     problems = parity + version_parity + links + prose + terminology + notices + viewer

@@ -1579,6 +1579,7 @@ export const ja: LangPack = {
 	settingsNavDisplayOperation: '表示と操作',
 	settingsTabMuseum: '展示',
 	settingsMuseumHint: '「展示」を押すと演奏が始まります。冒頭で題名と記述を重ねるかどうかを、このブラウザに記憶します。',
+	settingsMuseumChamber: '展示で室内楽版を演奏する（試聴）',
 	settingsMuseumIntro: '導入で題名と記述を表示する',
 	settingsNavDrawDefaults: '描画デフォルト',
 	settingsNavChatgpt: 'ChatGPT',

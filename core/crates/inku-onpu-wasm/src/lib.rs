@@ -441,3 +441,48 @@ mod tests {
         );
     }
 }
+
+/// Arrange an exhibition from v1 music and painted bounds. Returns the
+/// byte count written, or zero when the original should be kept.
+/// # Safety
+/// The two inputs and the separate writable output must be valid for the
+/// specified byte counts throughout the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn museum_arrange(
+    music: *const u8,
+    n: u32,
+    marks: *const u8,
+    m: u32,
+    out: *mut u8,
+    cap: u32,
+) -> u32 {
+    if music.is_null()
+        || marks.is_null()
+        || out.is_null()
+        || n as usize > inku_onpu::MAX_ONPU_JSON_BYTES
+        || m > 256 * 1024
+    {
+        return 0;
+    }
+    let Ok(score) =
+        serde_json::from_slice(unsafe { std::slice::from_raw_parts(music, n as usize) })
+    else {
+        return 0;
+    };
+    let Ok(bounds) = serde_json::from_slice::<Vec<inku_onpu::chamber::Mark>>(unsafe {
+        std::slice::from_raw_parts(marks, m as usize)
+    }) else {
+        return 0;
+    };
+    let Some(arranged) = inku_onpu::chamber::arrange(score, &bounds) else {
+        return 0;
+    };
+    let Ok(bytes) = serde_json::to_vec(&arranged) else {
+        return 0;
+    };
+    if bytes.len() > cap as usize || bytes.len() > inku_onpu::MAX_ONPU_JSON_BYTES {
+        return 0;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len()) };
+    bytes.len() as u32
+}

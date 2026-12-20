@@ -2,11 +2,11 @@
 	import { onDestroy, tick } from 'svelte';
 	import type { PaintResult } from '../run/current-work';
 	import type { OnpuPlayer, OnpuSnapshot } from '../onpu/player';
-	import { prepareMuseum, svgURL } from './museum';
+	import { prepareMuseum, svgURL, chamber, type Scene } from './museum';
 	import { readSky, skyPhase, type Sky } from './museumSky';
 	import { SYNTH_RATE } from '../onpu/player';
 	import MoviePanel from './MoviePanel.svelte';
-	import { readMuseumIntro } from './museumIntro';
+	import { readMuseumIntro, readChamber } from './museumIntro';
 	import { historyListDescription } from '../../historyManagerPresentation';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
@@ -18,7 +18,7 @@
 	const description=$derived(historyListDescription(rawDescription));
 	const backgroundKey='inku.ddl3d.museum.background';
 	let background=$state<Sky>('auto');
-	let intro=$state(true);
+	let intro=$state(true), standard=$state(false);
 	let dialog:HTMLDialogElement, canvas:HTMLCanvasElement;
 	let stage=$state<'closed'|'show'>('closed');
 	let original=$state(''), compare=$state(false), reading=$state(false);
@@ -71,11 +71,11 @@
 		}
 		frame=requestAnimationFrame(draw);
 	}
-	async function prepare(text:string){
+	async function prepare(text:string, prepared?:Scene){
 		const signal=abort!.signal;
 		const timer=setTimeout(()=>{if(!signal.aborted && preparing) finish();},30000);
 		try {
-			const next=await prepareMuseum(canvas,result,viewerUrl,text,signal);
+			const next=await prepareMuseum(canvas,result,viewerUrl,text,signal,prepared);
 			if(signal.aborted) {next.dispose();return;}
 			scene=next;
 			ready=true;
@@ -92,14 +92,28 @@
 		caption=intro && words;
 		stage='show';
 		preparing=true;
-		if(player.snapshot.workId===workId && ['playing','paused'].includes(player.snapshot.status)){
+		const preview=readChamber();
+		standard=false;
+		if(!preview && player.snapshot.workId===workId && ['playing','paused'].includes(player.snapshot.status)){
 			if(player.snapshot.status==='paused') player.resume();
 			void prepare(player.scoreText);
 		} else {
 			owned=true;
-			// Start synthesis alongside mesh generation. The first 3D frame
-			// joins the audible sample even when geometry takes longer.
-			player.play(workId,async text=>{void prepare(text);});
+			const signal=abort!.signal;
+			let prepared:Scene|undefined;
+			player.play(workId,async text=>{void prepare(text,prepared);},preview?async text=>{
+				try {
+					const song=await chamber(result,viewerUrl,text,signal);
+					signal.throwIfAborted();
+					prepared=song.scene;
+					standard=song.text===text;
+					return song.text;
+				} catch {
+					signal.throwIfAborted();
+					standard=true;
+					return text;
+				}
+			}:undefined);
 		}
 	}
 	function open(){
@@ -163,6 +177,7 @@
 			{:else if status==='loading'}
 				<span role="status">{tr('展示を準備中…','Preparing…')}</span>
 			{:else}
+				{#if standard}<small role="status">{tr('通常版で演奏中','Playing standard score')}</small>{/if}
 				{#if unavailable}<small role="status">{tr('原画で演奏中','Listening with the original')}</small>{/if}
 				<button onclick={()=>status==='paused'?player.resume():player.pause()}>{status==='paused'?tr('再開','Resume'):tr('一時停止','Pause')}</button>
 				{#if ready}

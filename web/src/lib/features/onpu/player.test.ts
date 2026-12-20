@@ -567,3 +567,39 @@ test('P-9: developer mode seeks to ten seconds before the seam', async () => {
 	context.currentTime = 1.4;
 	assert.ok(Math.abs(h.player.position()! - (CYCLE - SEAM_LEAD_FRAMES + CHUNK_FRAMES) / CYCLE) < 1e-9, 'a silent gap cannot advance the position');
 });
+
+test('exhibition uses the arranged clock and music for both sound and film', async () => {
+	const h = harness();
+	const song = onpuJson({ cycle: { length_samples: 9216000 } });
+	let prepared = '';
+	h.player.play('art', async text => { prepared = text; }, async () => song);
+	h.respond('art', ok(onpuJson()));
+	await settle();
+	assert.equal(h.player.scoreText, song);
+	assert.equal(prepared, song);
+	assert.equal(h.player.snapshot.cycleLength, 9216000);
+	const start = h.workers[0].sent[0];
+	assert.ok(start.type === 'start');
+	assert.equal(start.onpu, song);
+	assert.equal(start.cycleLength, 9216000);
+	h.player.endExhibition();
+});
+
+test('arranging cannot swap provenance or revive a closed exhibition', async () => {
+	const h = harness();
+	h.player.play('art', undefined, async () => onpuJson({ provenance: { score_digest: 'other' } }));
+	h.respond('art', ok(onpuJson()));
+	await settle();
+	assert.equal(h.workers.length, 0);
+	assert.equal(h.player.snapshot.status, 'error');
+	const next = harness();
+	let release!: (text:string)=>void;
+	next.player.play('art', undefined, () => new Promise<string>(resolve => { release=resolve; }));
+	next.respond('art',ok(onpuJson()));
+	await settle();
+	next.player.endExhibition();
+	release(onpuJson());
+	await settle();
+	assert.equal(next.workers.length,0);
+	assert.equal(next.player.scoreText,'');
+});

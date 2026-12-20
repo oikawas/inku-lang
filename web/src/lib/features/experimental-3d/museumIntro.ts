@@ -13,3 +13,17 @@ export function setMuseumIntro(enabled:boolean){
 		session=undefined;
 	} catch {session=enabled;}
 }
+
+const chamberKey='inku.ddl3d.museum.chamber.v1';
+let chamberSession:boolean|undefined;
+export function readChamber(){
+	if(chamberSession!==undefined) return chamberSession;
+	try {return localStorage.getItem(chamberKey)==='on';}
+	catch {return false;}
+}
+export function setChamber(enabled:boolean){
+	try {
+		localStorage.setItem(chamberKey,enabled?'on':'off');
+		chamberSession=undefined;
+	} catch {chamberSession=enabled;}
+}

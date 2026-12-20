@@ -188,7 +188,7 @@ export class OnpuPlayer {
 	}
 
 	/** Call inside the press: the context is made and resumed synchronously. */
-	play(workId: string, beforeStart?: (music: string) => Promise<void>): void {
+	play(workId: string, beforeStart?: (music: string) => Promise<void>, arrange?: (music:string)=>Promise<string>): void {
 		if (this.context || this.state.status === 'error') this.cut(null);
 		this.beforeStart = beforeStart;
 		const gen = ++this.generation;
@@ -219,7 +219,7 @@ export class OnpuPlayer {
 		this.lastPosition = 0;
 		this.set({ ...IDLE, status: 'loading', workId, notice: 'loading', outputRate: context.sampleRate });
 		this.request = new AbortController();
-		void this.load(gen, workId, this.request.signal);
+		void this.load(gen, workId, this.request.signal, arrange);
 	}
 
 	/** The reader's Stop: fade out, then let go of everything. */
@@ -345,7 +345,7 @@ export class OnpuPlayer {
 		return (((frames % length) + length) % length) / length;
 	}
 
-	private async load(gen: number, workId: string, signal: AbortSignal): Promise<void> {
+	private async load(gen: number, workId: string, signal: AbortSignal, arrange?: (music:string)=>Promise<string>): Promise<void> {
 		let text: string;
 		try {
 			const response = await this.deps.fetchOnpu(workId, signal);
@@ -375,6 +375,24 @@ export class OnpuPlayer {
 		) {
 			this.fail(gen, 'reload');
 			return;
+		}
+		if (arrange) {
+			try {
+				text = await arrange(text);
+				if (gen !== this.generation) return;
+				const next = JSON.parse(text);
+				if (next?.schema !== expected.schema || next?.engine_version !== expected.engineVersion ||
+					!onpu.provenance || !next.provenance ||
+					Object.keys(next.provenance).length !== Object.keys(onpu.provenance).length ||
+					Object.entries(onpu.provenance).some(([key,value]) => next.provenance[key] !== value)) {
+					this.fail(gen, 'reload');
+					return;
+				}
+				onpu = next;
+			} catch {
+				this.fail(gen, 'failed');
+				return;
+			}
 		}
 		const cycleLength = Number(onpu.cycle?.length_samples);
 		if (!Number.isSafeInteger(cycleLength) || cycleLength <= 0) {

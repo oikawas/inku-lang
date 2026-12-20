@@ -6,7 +6,7 @@ import { relief, type Solid } from './relief';
 import installation from './installation.json';
 import { samePerformanceEngine } from './protocol';
 
-type Scene = {
+export type Scene = {
 	background:string; presenceSvg?:string;
 	canvas: [number, number]; engineVersion: number|string;
 	meshes: (Solid & {
@@ -90,6 +90,7 @@ interface ABI {
 	memory: WebAssembly.Memory;
 	onpu_alloc(n:number):number;
 	onpu_dealloc(p:number,n:number):void;
+	museum_arrange(p:number,n:number,q:number,m:number,out:number,cap:number):number;
 	museum_prepare(p:number,n:number,q:number,m:number):number;
 	museum_frame(frame:number,p:number):void;
 	museum_motion(frame:number,p:number,count:number):void;
@@ -100,7 +101,7 @@ interface ABI {
 	museum_counterpoint?(frame:number,p:number):void;
 }
 
-async function choreography(text: string, score: string, signal: AbortSignal) {
+async function engine(signal:AbortSignal){
 	const url = base + '/' + ONPU_WEB_BUILD.directory + '/inku_onpu.wasm';
 	const response = await fetch(url, {signal});
 	const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
@@ -111,6 +112,39 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 		new Uint8Array(api.memory.buffer, p, bytes.length).set(bytes);
 		return [p,bytes.length] as const;
 	};
+	return {api,write};
+}
+
+// Resolve the same painted bounds once for orchestration and drawing.
+// The score, including its seed and sample positions, stays lossless in Rust.
+export async function chamber(work:PaintResult,viewer:string,text:string,signal:AbortSignal) {
+	const [scene,{api,write}]=await Promise.all([geometry(snapshot(work),viewer,signal),engine(signal)]);
+	if(!samePerformanceEngine(scene.engineVersion,JSON.parse(text).provenance.render_engine_version))
+		throw Error('different render version');
+	const [w,h]=scene.canvas;
+	const grid=(v:number)=>Math.max(0,Math.min(1024,Math.round(1024*v)));
+	const marks=scene.meshes.flatMap(mesh=>{
+		if(!mesh.appearance || mesh.role==='pair-fill')return [];
+		const [x,y,bw,bh]=mesh.appearance.bounds;
+		const left=grid(x/w),right=grid((x+bw)/w),top=grid(y/h),bottom=grid((y+bh)/h);
+		if(left>=right || top>=bottom)return [];
+		return [{source:mesh.sourceIndex,related:mesh.relatedSourceIndex??null,
+			x:(left+right)>>1,y:(top+bottom)>>1,width:right-left,height:bottom-top}];
+	});
+	const music=write(text), bounds=write(JSON.stringify(marks));
+	const cap=2*1024*1024,out=api.onpu_alloc(cap);
+	try {
+		const size=api.museum_arrange(...music,...bounds,out,cap);
+		return {scene,text:size?new TextDecoder().decode(new Uint8Array(api.memory.buffer,out,size)):text};
+	} finally {
+		api.onpu_dealloc(...music);
+		api.onpu_dealloc(...bounds);
+		api.onpu_dealloc(out,cap);
+	}
+}
+
+async function choreography(text: string, score: string, signal: AbortSignal) {
+	const {api,write}=await engine(signal);
 	const music = write(text), drawing = write(score);
 	if (!api.museum_prepare(...music,...drawing)) throw Error('different score');
 	api.onpu_dealloc(...music);
@@ -150,10 +184,10 @@ async function choreography(text: string, score: string, signal: AbortSignal) {
 	};
 }
 
-export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, signal: AbortSignal) {
+export async function prepareMuseum(canvas: HTMLCanvasElement, work: PaintResult, viewer: string, music: string, signal: AbortSignal, prepared?: Scene) {
 	const version = JSON.parse(music).provenance.render_engine_version;
 	const [scene, original, pose] = await Promise.all([
-		geometry(snapshot(work), viewer, signal), image(work.svg),
+		prepared ?? geometry(snapshot(work), viewer, signal), image(work.svg),
 		choreography(music, JSON.stringify(work.score), signal)
 	]);
 	if (!samePerformanceEngine(scene.engineVersion,version))

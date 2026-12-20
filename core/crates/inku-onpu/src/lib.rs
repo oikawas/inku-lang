@@ -11,6 +11,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod chamber;
 pub mod det_float;
 pub mod dsp;
 pub mod loudness;

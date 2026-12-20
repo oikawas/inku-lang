@@ -34,6 +34,51 @@ fn pitches(song: &Onpu, voice: &str) -> Vec<i16> {
 }
 
 #[test]
+fn the_opening_distinguishes_pictures_before_the_title_fades() {
+    let mut line = paint(0, 450, 510);
+    line.primitive = "line".into();
+    line.filled = false;
+    let mut blue = paint(0, 450, 510);
+    blue.rgb = [20, 50, 125];
+    let mut square = paint(0, 450, 510);
+    square.primitive = "square".into();
+    square.mark.height = 220;
+    let pictures = [
+        vec![paint(0, 450, 510)],
+        vec![line],
+        vec![blue],
+        vec![square],
+        vec![paint(0, 100, 510), paint(1, 900, 510)],
+        (0..12)
+            .map(|i| paint(i % 2, 100 + 65 * i as u16, 510))
+            .collect(),
+    ];
+    let mut openings = std::collections::BTreeSet::new();
+    for picture in pictures {
+        let song = compose(base(), &picture).unwrap();
+        let show = Exhibition::prepare(&song).unwrap();
+        let mut attacks = Vec::new();
+        for l in &song.layers {
+            for e in l.events.iter().filter(|e| e.at < 3 * 48000) {
+                attacks.push((e.at, l.voice_id.clone(), e.degree));
+            }
+        }
+        attacks.sort();
+        assert!(openings.insert(attacks));
+        assert!((0..2 * 48000).step_by(800).any(|t| {
+            picture
+                .iter()
+                .any(|pigment| show.pulse(t, pigment.mark.source) > 0.)
+        }));
+        assert!(
+            (0..8 * 48000)
+                .step_by(800)
+                .all(|t| show.dialogue(t)[7] == 0. && show.counterpoint(t)[7] == 0.)
+        );
+    }
+}
+
+#[test]
 fn one_seed_three_meters_and_distinct_bass_lines() {
     let source = base();
     let single = compose(source.clone(), &[paint(0, 350, 510)]).unwrap();

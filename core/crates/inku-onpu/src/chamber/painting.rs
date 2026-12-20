@@ -34,6 +34,7 @@ struct Reading {
     reprise: u64,
     peak: u64,
     pair: bool,
+    single: bool,
     busy: bool,
     cool: bool,
     ink: bool,
@@ -152,6 +153,7 @@ impl Reading {
             reprise,
             peak,
             pair,
+            single: count == 1,
             busy,
             cool,
             ink,
@@ -443,6 +445,118 @@ impl Reading {
         }
     }
 
+    // The page fades in for two seconds. Begin with a growing sound and
+    // put the first clear attack inside that fade, never on sample zero.
+    // The opening borrows the pitches of the forthcoming call. Only the
+    // first two bars carry visual cues, before the first flight of light.
+    fn opening(&self, p: &mut Players, attack: Part, solo: Part, gap: u64) {
+        let w = self.width;
+        let a = self.cast[0];
+        let [home, leap, turn, end] = self.call();
+        let first = self.source(0);
+        let next = self.source(1);
+        let up = self.visit(1).0 > self.visit(0).0;
+        let foot = if self.visit(0).2 > 320 { 3 } else { 2 };
+        let colour = if up { 4 } else { 2 };
+        let answer = if a.x < 512 { turn } else { leap };
+        let soft = p.score.space.absorb_milli > 1500;
+
+        if self.pair {
+            // Mirror voices: converge from opposite sides of the tonic.
+            p.sing(HUM, None, 0, w, 2, 575);
+            p.sing(KEY, first, foot, 2, -3, 780);
+            p.sing(FELT, next, w - 1, 2, 2, 825);
+            p.sing(BOW, first, w, w - 2, -1, 605);
+            p.sing(solo, next, w + 2, w - 2, home, 745);
+        } else if self.busy {
+            // A cloud starts with the answering voice. The meter is audible
+            // before the theme, with two unequal groups for a dotted beat.
+            let (bell, string) = if self.curved {
+                (GLASS, HARP)
+            } else {
+                (BRONZE, PLUCK)
+            };
+            let pivot = if self.beats == 6 { 3 } else { 4 };
+            p.sing(VIOLA, None, 0, w * 2, -3, 535);
+            p.sing(bell, next, 2, 2, colour + 7, 780);
+            p.sing(string, first, pivot, 2, home, 730);
+            p.sing(string, next, w - 1, 1, colour, 525);
+            p.sing(SKIN, None, w, 2, -14, 680);
+            p.sing(string, first, w, 2, leap, 805);
+            p.sing(
+                if self.ink { WOOD } else { string },
+                next,
+                w + pivot,
+                2,
+                turn,
+                660,
+            );
+        } else if soft || self.cool {
+            // Let a single struck key emerge from a low human vowel.
+            p.sing(DARK, None, 0, w + foot, -7, 735);
+            p.sing(FELT, first, foot, w - foot, leap, 935);
+            p.sing(
+                if soft { PLUCK } else { SONG },
+                next,
+                w,
+                w - gap,
+                answer,
+                760,
+            );
+            p.sing(FELT, first, w * 2 - gap, gap, end, 715);
+        } else if self.curved && self.single {
+            // For a solitary round form the vowel is already singing when
+            // the first string is touched. Its arc resolves into the key.
+            p.sing(solo, None, 0, w, leap, 680);
+            p.sing(HARP, first, foot, w - foot, home, 680);
+            p.sing(solo, first, w, w, turn, 795);
+            p.sing(GLASS, None, w + 2, 3, leap + 7, 530);
+        } else if self.ink || a.width > a.height {
+            p.sing(CELLO, None, 0, w * 2, -14, 685);
+            p.sing(BOW, first, foot, w - foot, home, 720);
+            p.sing(attack, next, w, gap, leap, 780);
+            p.sing(attack, first, w + gap, w - gap, turn, 625);
+        } else if !self.curved {
+            // Three edges: a wooden tap, a ringing corner and a bowed line.
+            p.sing(VIOLA, None, 0, w, -3, 550);
+            p.sing(WOOD, first, foot, 1, home, 880);
+            p.sing(BRONZE, next, foot + 1, 2, leap, 830);
+            p.sing(BOW, first, w, w, turn, 675);
+        } else {
+            p.sing(REED, None, 0, w * 2, -7, 685);
+            let leading = if self.visit(0).1 < self.visit(1).1 {
+                FELT
+            } else {
+                attack
+            };
+            p.sing(leading, first, foot, 2, colour, 790);
+            p.sing(attack, next, w - 1, 2, home, 690);
+            p.sing(solo, first, w + 1, w - 1, answer, 760);
+        }
+        // No extra dialogue in the space between the title and the call.
+        let resolve = w * (self.entry - 1);
+        if resolve > w * 2 {
+            p.sing(
+                if self.cool { HUM } else { VIOLA },
+                None,
+                w * 2,
+                resolve - w * 2,
+                leap,
+                605,
+            );
+            p.sing(attack, None, w * 2, gap, home, 650);
+            p.sing(attack, None, w * 2 + gap, w - gap, leap, 570);
+        }
+        p.sing(
+            solo,
+            None,
+            resolve,
+            w,
+            if self.pair { home } else { turn },
+            590,
+        );
+    }
+
     fn perform(&self, p: &mut Players) {
         let line = self.tune();
         let roots = harmony(self, &line);
@@ -460,30 +574,8 @@ impl Reading {
             2
         };
         let ground = if self.cool { DARK } else { GROUND };
-        p.sing(ground, None, 0, w * self.entry, -7, 800);
+        self.opening(p, attack, solo, gap);
         p.sing(ground, None, w * (self.bars - 3), 3 * w, -7, 775);
-        p.sing(attack, self.source(0), w * 2, gap, 0, 820);
-        p.sing(attack, self.source(0), w * 2 + gap, 3, call[1], 690);
-        let pickup = w * 2 + gap + 1;
-        let resolve = w * (self.entry - 1);
-        if resolve > pickup {
-            p.sing(
-                if self.cool { HUM } else { VIOLA },
-                None,
-                pickup,
-                resolve - pickup,
-                call[1],
-                620,
-            );
-        }
-        p.sing(
-            solo,
-            None,
-            resolve,
-            w,
-            if self.pair { 0 } else { call[2] },
-            590,
-        );
         let mut previous = 0;
         for bar in self.entry..self.bars - 2 {
             let t = w * bar;

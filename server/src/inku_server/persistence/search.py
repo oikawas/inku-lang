@@ -168,6 +168,7 @@ class HistorySearchService:
         include_svg: bool = True,
         batch_run_id: str | None = None,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> tuple[list[dict], int]:
         visible, visible_params = self.readable_sql(actor, "h.user_id", "h.id")
         params = {
@@ -192,6 +193,9 @@ class HistorySearchService:
             model_sql, model_params = model_filter.sql("h")
             model_clause = f"AND {model_sql}"
             params.update(model_params)
+        language_clause = "AND h.instruction_lang_resolved = :instruction_lang" if instruction_lang is not None else ""
+        if instruction_lang is not None:
+            params["instruction_lang"] = instruction_lang
         total = session.execute(
             text(
                 f"""
@@ -205,6 +209,7 @@ class HistorySearchService:
                   {for_share_clause}
                   {batch_clause}
                   {model_clause}
+                  {language_clause}
                   AND history_fts MATCH :match
                 """
             ),
@@ -225,6 +230,7 @@ class HistorySearchService:
                       {for_share_clause}
                       {batch_clause}
                       {model_clause}
+                      {language_clause}
                       AND history_fts MATCH :match
                     ORDER BY h.at DESC, h.id ASC
                     LIMIT :limit OFFSET :offset
@@ -255,6 +261,7 @@ class HistorySearchService:
         actor: dict | None = None,
         batch_run_id: str | None = None,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> tuple[list[dict], int]:
         actor = actor if actor is not None and actor.get("id") == user_id else self.actor_of(user_id)
         with self.session_factory() as session:
@@ -271,6 +278,8 @@ class HistorySearchService:
             if batch_run_id is not None:
                 query = query.filter(_owned_by(actor, HistoryRow.user_id), HistoryRow.batch_run_id == batch_run_id)
             query = apply_model_filter(query, model_filter)
+            if instruction_lang is not None:
+                query = query.filter(HistoryRow.instruction_lang_resolved == instruction_lang)
             search = library_search_plan(query_text)["query"] if not canvas_search else query_text.strip()
             if search and not canvas_search:
                 from .history_search_index import repair_before_search
@@ -287,6 +296,9 @@ class HistorySearchService:
                     for_revision,
                     for_share,
                 )
+                if instruction_lang is not None:
+                    return self.list_items_with_fts(*arguments, include_svg=include_svg, batch_run_id=batch_run_id,
+                                                    model_filter=model_filter, instruction_lang=instruction_lang)
                 if model_filter is not None:
                     return self.list_items_with_fts(
                         *arguments, include_svg=include_svg, batch_run_id=batch_run_id, model_filter=model_filter,

@@ -94,6 +94,7 @@
 		historyManagerForShareOnly: boolean;
 		/** The model filter (2026-12-08); null for every model. */
 		historyManagerModelFilter?: LibraryModelFilter | null;
+		historyManagerInstructionLang?: 'ja' | 'en' | null;
 		selectionResetReason?: 'query' | 'filter' | 'trash' | null;
 		onClose: () => void;
 		onSetView: (view: 'active' | 'trash') => void;
@@ -106,6 +107,7 @@
 		onSetForRevisionOnly: (value: boolean) => void;
 		onSetForShareOnly: (value: boolean) => void;
 		onSetModelFilter?: (value: LibraryModelFilter | null) => void;
+		onSetInstructionLang?: (value: 'ja' | 'en' | null) => void;
 		onToggleForRevision: (item: HistoryItem, event?: Event) => void | Promise<void>;
 		onSelectAll: () => void;
 		onClearSelection: () => void;
@@ -171,6 +173,7 @@
 		historyManagerForRevisionOnly,
 		historyManagerForShareOnly,
 		historyManagerModelFilter = null,
+		historyManagerInstructionLang = null,
 		selectionResetReason = null,
 		onClose,
 		onSetView,
@@ -183,6 +186,7 @@
 		onSetForRevisionOnly,
 		onSetForShareOnly,
 		onSetModelFilter = () => {},
+		onSetInstructionLang = () => {},
 		onToggleForRevision,
 		onSelectAll,
 		onClearSelection,
@@ -445,6 +449,7 @@
 		forRevisionOnly: historyManagerForRevisionOnly,
 		forShareOnly: historyManagerForShareOnly,
 		modelFilter: historyManagerModelFilter,
+		instructionLang: historyManagerInstructionLang,
 	});
 	const groupsRoute = $derived(byDescription ? '/api/history/description-groups' : '/api/history/lineage-groups');
 	// The description of the displayed work is whichever group holds it once loaded.
@@ -1101,6 +1106,14 @@
 				<Tooltip placement="bottom-right" wide text={t().tooltipHistoryModelFilter}>
 					<LibraryModelFilterSelect value={historyManagerModelFilter} {apiFetch} onChange={onSetModelFilter} />
 				</Tooltip>
+				<div class="history-language-filter" role="group" aria-label={t().historyDescriptionLanguage}>
+					<span class="history-filter-label">{t().historyDescriptionLanguage}</span>
+					{#each [{ value: null, label: t().historyLanguageAll }, { value: 'ja', label: t().historyLanguageJapanese }, { value: 'en', label: t().historyLanguageEnglish }] as option}
+						<button class="ghost-btn history-filter-btn" class:ghost-active={historyManagerInstructionLang === option.value}
+							aria-pressed={historyManagerInstructionLang === option.value}
+							onclick={() => onSetInstructionLang(option.value as 'ja' | 'en' | null)}>{option.label}</button>
+					{/each}
+				</div>
 			</div>
 			<Tooltip placement="bottom-right" text={t().tooltipHistoryTrashView}>
 				<button
@@ -1760,6 +1773,7 @@
 		font-size: var(--ui-font-size-12);
 		font-weight: 400;
 	}
+	.history-language-filter { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
 	.history-filter-btn {
 		display: inline-flex;
 		align-items: center;

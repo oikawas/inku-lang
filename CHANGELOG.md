@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Filter the library by description language: All, Japanese or English. A one-time migration fills missing language records on older works.
+
 - When exporting a display SVG with a description, macOS and iOS replace its first existing `desc` in the same form as Server. The saved SVG is unchanged.
 
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.

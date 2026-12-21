@@ -2342,6 +2342,7 @@ $effect(() => {
 			case 'forRevision': return t().historyClearedFilterForRevision;
 			case 'forShare': return t().historyClearedFilterForShare;
 			case 'model': return t().historyClearedFilterModel;
+			case 'instructionLang': return t().historyDescriptionLanguage;
 			case 'search': return t().historyClearedFilterSearch;
 		}
 	}
@@ -3798,6 +3799,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			historyManagerForRevisionOnly={historyManager.forRevisionOnly}
 			historyManagerForShareOnly={historyManager.forShareOnly}
 			historyManagerModelFilter={historyManager.modelFilter}
+			historyManagerInstructionLang={historyManager.instructionLang}
 			onClose={() => (historyManager.open = false)}
 			onSetView={historyManager.setView}
 			onSetPage={historyManager.setPage}
@@ -3810,6 +3812,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onSetForRevisionOnly={historyManager.setForRevisionOnly}
 			onSetForShareOnly={historyManager.setForShareOnly}
 			onSetModelFilter={historyManager.setModelFilter}
+			onSetInstructionLang={historyManager.setInstructionLang}
 			onToggleForRevision={toggleHistoryForRevision}
 			onSelectAll={selectAllManagedHistory}
 			onClearSelection={historyManager.clearSelection}

@@ -69,6 +69,9 @@ def _engine(path: Path):
 
 def _create_history_schema(connection, *, current=False, v7=False, v8=False, v12=False) -> None:
     connection.exec_driver_sql(_HISTORY_DDL)
+    connection.exec_driver_sql("ALTER TABLE history ADD COLUMN source_text TEXT")
+    connection.exec_driver_sql("ALTER TABLE history ADD COLUMN instruction_lang_requested VARCHAR")
+    connection.exec_driver_sql("ALTER TABLE history ADD COLUMN instruction_lang_resolved VARCHAR")
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN ddl_source_origin TEXT")
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN image_provenance TEXT")
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN image_ddl TEXT")
@@ -86,12 +89,78 @@ def _create_history_schema(connection, *, current=False, v7=False, v8=False, v12
             connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
         for ddl in migrations.MODEL_INDEX_SQL:
             connection.exec_driver_sql(ddl)
+        connection.exec_driver_sql("CREATE INDEX ix_history_instruction_lang_trashed ON history (instruction_lang_resolved, trashed)")
 
 
 _MODEL_INDEX_KEYS = {
     "ix_history_stage1_model_value": [(-2, None), "trashed"],
     "ix_history_stage2_model_value": [(-2, None), "trashed"],
 }
+
+
+def test_v14_backfills_only_missing_instruction_languages_once(tmp_path):
+    from inku_server.persistence.schema import Base
+
+    path = tmp_path / 'language.db'
+    engine = _engine(path)
+    def run(create_schema=_no_op):
+        return ensure_current_schema(engine=engine, database_path=path, create_schema=create_schema, seed_fresh=_no_op)
+
+    assert run(Base.metadata.create_all).mode == 'fresh'
+    samples = [
+        ('explicit-ja', 'english', 'ja', None, 0, 'ja'),
+        ('explicit-en', '日本語', 'en', None, 0, 'en'),
+        ('auto-ja', '日本語', 'auto', None, 0, 'ja'),
+        ('auto-en', 'blue sky', 'auto', None, 1, 'en'),
+        ('null-en', 'blue sky', None, None, 0, 'en'),
+        ('empty', '', None, None, 0, 'ja'),
+        ('kept', '日本語', 'ja', 'en', 0, 'en'),
+    ]
+    with engine.begin() as connection:
+        connection.exec_driver_sql('DROP INDEX ix_history_instruction_lang_trashed')
+        connection.execute(text('UPDATE schema_migrations SET version=:v, name=:n, checksum=:c'),
+                           {'v': migrations._V14_VERSION, 'n': migrations._V14_NAME, 'c': migrations._V14_CHECKSUM})
+        for ident, source, requested, resolved, trashed, _ in samples:
+            connection.exec_driver_sql(
+                "INSERT INTO history (id, at, input, source_text, instruction_lang_requested, instruction_lang_resolved, trashed, score, svg, elapsed_ms, starred, for_revision, for_share, history_visibility) VALUES (?, 123, ?, ?, ?, ?, ?, '{}', '<svg/>', 0, 0, 0, 0, 'normal')",
+                (ident, source, source, requested, resolved, trashed),
+            )
+        before = [dict(row._mapping) for row in connection.exec_driver_sql('SELECT * FROM history ORDER BY id')]
+    assert run().mode == 'registered_upgrade'
+    with engine.connect() as connection:
+        after = [dict(row._mapping) for row in connection.exec_driver_sql('SELECT * FROM history ORDER BY id')]
+        for row in before + after:
+            row.pop('instruction_lang_resolved')
+        assert after == before
+        actual = dict(connection.exec_driver_sql('SELECT id, instruction_lang_resolved FROM history').all())
+        assert actual == {ident: expected for ident, _, _, _, _, expected in samples}
+        assert 'ix_history_instruction_lang_trashed' in str(connection.exec_driver_sql("EXPLAIN QUERY PLAN SELECT id FROM history WHERE instruction_lang_resolved='ja' AND trashed=0").all())
+    assert run().mode == 'current'
+    with engine.connect() as connection:
+        assert dict(connection.exec_driver_sql('SELECT id, instruction_lang_resolved FROM history').all()) == actual
+    engine.dispose()
+
+
+def test_v14_with_missing_model_index_refuses_language_migration(tmp_path):
+    from inku_server.persistence.schema import Base
+
+    path = tmp_path / 'broken-v14.db'
+    engine = _engine(path)
+    def run(create_schema=_no_op):
+        return ensure_current_schema(engine=engine, database_path=path, create_schema=create_schema, seed_fresh=_no_op)
+
+    run(Base.metadata.create_all)
+    with engine.begin() as connection:
+        connection.exec_driver_sql('DROP INDEX ix_history_stage1_model_value')
+        connection.exec_driver_sql('DROP INDEX ix_history_instruction_lang_trashed')
+        connection.execute(text('UPDATE schema_migrations SET version=:v, name=:n, checksum=:c'),
+                           {'v': migrations._V14_VERSION, 'n': migrations._V14_NAME, 'c': migrations._V14_CHECKSUM})
+    with pytest.raises(migrations.MigrationExecutionError):
+        run()
+    with engine.connect() as connection:
+        assert migrations._verify_registry(connection) == 'v14'
+        assert not connection.exec_driver_sql('PRAGMA index_info("ix_history_instruction_lang_trashed")').all()
+    engine.dispose()
 
 
 def _model_index_keys(connection) -> dict:
@@ -155,7 +224,7 @@ def test_v8_startup_preserves_existing_schema_with_or_without_listing_indexes(tm
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         ).all()
         registry = connection.exec_driver_sql("SELECT * FROM schema_migrations").all()
-    assert _registry_row(engine)[0] == 14
+    assert _registry_row(engine)[0] == 15
     assert start().mode == "current"
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
@@ -186,7 +255,7 @@ def test_a_v7_database_gains_the_work_title_and_keeps_its_works(tmp_path):
     assert run().mode == "current"
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT input, title FROM history WHERE id='kept'").fetchone() == ("灯台", None)
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8, 9, 10, 11, 12, 13, 14]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8, 9, 10, 11, 12, 13, 14, 15]
     engine.dispose()
 
 
@@ -222,7 +291,7 @@ def test_a_v11_database_gains_the_process_words_and_keeps_its_works(tmp_path):
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT input, composition_requested, kotei_requested FROM history WHERE id='kept'"
                                ).fetchone() == ("灯台", "1", None)
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-4:] == [11, 12, 13, 14]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-5:] == [11, 12, 13, 14, 15]
         column = {row[1]: row for row in current.execute("PRAGMA table_info(history)")}["kotei_requested"]
         assert (column[2], column[3], column[4]) == ("VARCHAR", 0, None)
     engine.dispose()
@@ -263,7 +332,7 @@ def test_a_v12_database_gains_the_render_platform_and_fills_only_works_with_a_bu
         assert rows == {"drawn": "server", "drawn-older": "server", "imported": None, "blank": None}
         assert current.execute("SELECT render_build_number, kotei_requested FROM history WHERE id='drawn'"
                                ).fetchone() == ("1490", "0")
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-3:] == [12, 13, 14]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-4:] == [12, 13, 14, 15]
         column = {row[1]: row for row in current.execute("PRAGMA table_info(history)")}["render_platform"]
         assert (column[2], column[3], column[4]) == ("VARCHAR", 0, None)
         # A work imported after v13 with a build and no device stays without one.
@@ -307,12 +376,12 @@ def test_a_v13_database_gains_the_model_index_and_keeps_its_works(tmp_path):
     assert outcome.mode == "registered_upgrade"
     assert outcome.render_platform_backfilled == 0
     assert outcome.snapshot is not None and outcome.snapshot.path.exists()
-    assert "pre-v14" in outcome.snapshot.path.name
+    assert "pre-v15" in outcome.snapshot.path.name
     assert run().mode == "current"
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT render_platform, stage1_model, stage2_model FROM history WHERE id='kept'"
                                ).fetchone() == (None, "gpt-a", "claude-b")
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-2:] == [13, 14]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-3:] == [13, 14, 15]
         assert _model_index_keys(current) == _MODEL_INDEX_KEYS
         # The filter's own statement reads through them, by the same expression.
         plan = " ".join(row[3] for row in current.execute(
@@ -393,12 +462,12 @@ def test_every_registered_v4_to_v13_database_reaches_v14_with_the_model_indexes(
     with engine.connect() as connection:
         assert migrations._verify_registry(connection) == state
     outcome = run()
-    assert outcome.mode == "registered_upgrade" and "pre-v14" in outcome.snapshot.path.name
+    assert outcome.mode == "registered_upgrade" and "pre-v15" in outcome.snapshot.path.name
     assert run().mode == "current"
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT input, trashed, stage1_model, stage2_model FROM history WHERE id='kept'"
                                ).fetchone() == ("灯台", 1, "gpt-a", "claude-b")
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-1] == 14
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-1] == 15
         assert _model_index_keys(current) == _MODEL_INDEX_KEYS
     engine.dispose()
 

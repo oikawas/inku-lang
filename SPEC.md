@@ -2508,6 +2508,8 @@ Description-batch resumption checks the registered original plan and settings ag
 
 With `batch_run_id`, `GET /api/history` returns only the caller's own works from that batch. Without it, the readable scope is unchanged.
 
+The library filters description language as All, Japanese or English. `GET /api/history` and the lineage and description group listings and their members accept `instruction_lang=ja|en`, matching `instruction_lang_resolved` together with the other filters; omission does not filter and other values return 422. Anchor positions use the same condition. A one-time migration fills old NULL values: explicit ja/en requests are retained, and other requests are resolved from `source_text` by the shared core's language rule. Existing values and timestamps are unchanged.
+
 Rendering, history redraws, and account administration retain their 4xx responses for invalid input or conflicts. Unexpected internal failures return 500 (or 502 for model calls and similar operations). Exception types, contents and tracebacks are omitted from responses and checked in the logs, regardless of `INKU_ENV`.
 
 ### 12.11 The Intermediate Filter (Formerly Stage 1.5)

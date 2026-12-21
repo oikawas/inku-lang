@@ -183,6 +183,7 @@ type FetchOptions = {
 	forRevisionOnly?: boolean;
 	forShareOnly?: boolean;
 	modelFilter?: LibraryModelFilter | null;
+	instructionLang?: 'ja' | 'en' | null;
 	pageSize?: number;
 	silent?: boolean;
 };
@@ -208,6 +209,7 @@ export class HistoryManagerState {
 	forShareOnly = $state(false);
 	/** The model filter (2026-12-08); null lists every model. Not kept, like the marks. */
 	modelFilter = $state<LibraryModelFilter | null>(null);
+	instructionLang = $state<'ja' | 'en' | null>(null);
 	activeItems = $state<HistoryItem[]>([]);
 	activeTotal = $state(0);
 	trashItems = $state<HistoryItem[]>([]);
@@ -283,7 +285,7 @@ export class HistoryManagerState {
 		return held.slice(0, this.pageSize);
 	}
 
-	/** The library's own four filters, as one value. */
+	/** The library's own filters, as one value. */
 	get filters(): HistoryFilters {
 		return historyFiltersOf(this);
 	}
@@ -303,6 +305,7 @@ export class HistoryManagerState {
 		this.forRevisionOnly = false;
 		this.forShareOnly = false;
 		this.modelFilter = null;
+		this.instructionLang = null;
 		this.activeItems = [];
 		this.activeTotal = 0;
 		this.trashItems = [];
@@ -429,6 +432,7 @@ export class HistoryManagerState {
 			forRevisionOnly: options.forRevisionOnly ?? this.forRevisionOnly,
 			forShareOnly: options.forShareOnly ?? this.forShareOnly,
 			modelFilter: options.modelFilter !== undefined ? options.modelFilter : this.modelFilter,
+			instructionLang: options.instructionLang !== undefined ? options.instructionLang : this.instructionLang,
 		};
 		const filtersKey = historyFiltersKey(filters);
 		const pageSize = options.pageSize ?? this.pageSize;
@@ -603,6 +607,15 @@ export class HistoryManagerState {
 		void this.fetch({ page: 0, modelFilter: value });
 	};
 
+	setInstructionLang = (value: 'ja' | 'en' | null) => {
+		this.resetStart();
+		this.awaitingInitialPageSize = false;
+		this.instructionLang = value;
+		this.page = 0;
+		this.resetSelection('filter');
+		void this.fetch({ page: 0, instructionLang: value });
+	};
+
 	setPage = (page: number) => {
 		const nextPage = Math.max(0, Math.min(page, this.totalPages - 1));
 		// Newer can continue before the selected work's retained starting point.
@@ -628,6 +641,7 @@ export class HistoryManagerState {
 		this.search = this.appliedSearch = '';
 		this.starredOnly = this.forRevisionOnly = this.forShareOnly = false;
 		this.modelFilter = null;
+		this.instructionLang = null;
 		this.awaitingInitialPageSize = false;
 		this.resetSelection('filter');
 		this.resetStart();

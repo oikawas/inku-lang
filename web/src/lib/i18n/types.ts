@@ -763,6 +763,10 @@ export interface LangPack {
 	starOn: string;
 	starOff: string;
 	historyFilterLabel: string;
+	historyDescriptionLanguage: string;
+	historyLanguageAll: string;
+	historyLanguageJapanese: string;
+	historyLanguageEnglish: string;
 	historyNoCandidates: string;
 	historySearching: string;
 	historyStarredOnly: string;

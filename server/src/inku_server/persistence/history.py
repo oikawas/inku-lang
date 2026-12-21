@@ -199,7 +199,7 @@ class HistoryLineageGroupReader:
     rows_to_dicts_with_lineage_fn: Callable[[object, list[HistoryRow], dict], list[dict]]
     history_search_clause_fn: Callable[[str], object]
 
-    def _visible_query(self, session, actor, trashed, query_text, starred, for_revision, for_share, model_filter=None):
+    def _visible_query(self, session, actor, trashed, query_text, starred, for_revision, for_share, model_filter=None, instruction_lang=None):
         # The trash test is on the row itself: wrapping it in `id IN (SELECT ...)`
         # made SQLite build every visible id into a temporary list first, and a
         # group's position took 40 ms on production's 7,400 works (11-28 review D6).
@@ -217,6 +217,8 @@ class HistoryLineageGroupReader:
         if for_share:
             query = query.filter(HistoryRow.for_share == 1)
         query = apply_model_filter(query, model_filter)
+        if instruction_lang is not None:
+            query = query.filter(HistoryRow.instruction_lang_resolved == instruction_lang)
         search = library_search_plan(query_text)["query"]
         if search:
             from .history_search_index import repair_before_search
@@ -228,10 +230,11 @@ class HistoryLineageGroupReader:
         self, user_id: str, item_id: str, trashed: bool = False,
         query_text: str = "", starred: bool = False, for_revision: bool = False,
         for_share: bool = False, min_item_count: int = 1, model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> int | None:
         actor = self.actor_of_fn(user_id)
         with self.session_factory() as session:
-            query = self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter)
+            query = self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter, instruction_lang)
             root_id = func.coalesce(LineageNodeRow.root_node_id, LineageNodeRow.id)
             target = query.with_entities(root_id).filter(HistoryRow.id == item_id).first()
             if target is None:
@@ -263,6 +266,7 @@ class HistoryLineageGroupReader:
         include_svg: bool = True,
         include_item_id: str | None = None,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> tuple[list[dict], int]:
         """List deterministic history groups, paginated by lineage rather than artwork.
 
@@ -274,7 +278,7 @@ class HistoryLineageGroupReader:
         actor = self.actor_of_fn(user_id)
         with self.session_factory() as session:
             # Join by history id and count matching lineage members before paging.
-            query = self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter)
+            query = self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter, instruction_lang)
             root_id = func.coalesce(LineageNodeRow.root_node_id, LineageNodeRow.id)
             grouped = query.with_entities(
                 root_id.label("root_node_id"),
@@ -367,6 +371,7 @@ class HistoryLineageGroupReader:
         for_share: bool = False,
         include_svg: bool = True,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> tuple[list[dict], int]:
         actor = self.actor_of_fn(user_id)
         with self.session_factory() as session:
@@ -413,6 +418,8 @@ class HistoryLineageGroupReader:
             if for_share:
                 query = query.filter(HistoryRow.for_share == 1)
             query = apply_model_filter(query, model_filter)
+            if instruction_lang is not None:
+                query = query.filter(HistoryRow.instruction_lang_resolved == instruction_lang)
             search = library_search_plan(query_text)["query"]
             if search:
                 from .history_search_index import repair_before_search
@@ -533,10 +540,10 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
 
     def _groups(
         self, session, actor, trashed, query_text, starred, for_revision, for_share,
-        min_item_count, include_item_id=None, model_filter=None,
+        min_item_count, include_item_id=None, model_filter=None, instruction_lang=None,
     ) -> list[_DescriptionGroup]:
         rows = (
-            self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter)
+            self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share, model_filter, instruction_lang)
             .filter(HistoryRow.image_provenance.is_(None))
             .with_entities(
                 HistoryRow.id, HistoryRow.at, HistoryRow.starred, HistoryRow.for_revision,
@@ -587,12 +594,13 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
         self, user_id: str, item_id: str, trashed: bool = False,
         query_text: str = "", starred: bool = False, for_revision: bool = False,
         for_share: bool = False, min_item_count: int = 1, model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> int | None:
         actor = self.actor_of_fn(user_id)
         with self.session_factory() as session:
             groups = self._groups(
                 session, actor, trashed, query_text, starred, for_revision, for_share,
-                min_item_count, include_item_id=item_id, model_filter=model_filter,
+                min_item_count, include_item_id=item_id, model_filter=model_filter, instruction_lang=instruction_lang,
             )
             for position, group in enumerate(groups):
                 if item_id in group.member_ids:
@@ -613,13 +621,14 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
         include_svg: bool = True,
         include_item_id: str | None = None,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> tuple[list[dict], int]:
         actor = self.actor_of_fn(user_id)
         with self.session_factory() as session:
             groups = self._groups(
                 session, actor, trashed, query_text, starred, for_revision, for_share,
                 min_item_count, include_item_id=include_item_id if min_item_count > 1 else None,
-                model_filter=model_filter,
+                model_filter=model_filter, instruction_lang=instruction_lang,
             )
             return self._listed(session, actor, groups[offset:offset + limit], include_svg), len(groups)
 
@@ -637,6 +646,7 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
         min_item_count: int = 1,
         include_svg: bool = True,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> tuple[list[dict], int, int]:
         """One page of groups, moved to the anchor's group when it is listed.
 
@@ -650,7 +660,7 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
             groups = self._groups(
                 session, actor, trashed, query_text, starred, for_revision, for_share,
                 min_item_count, include_item_id=anchor_item_id if min_item_count > 1 else None,
-                model_filter=model_filter,
+                model_filter=model_filter, instruction_lang=instruction_lang,
             )
             offset = next(
                 (position for position, group in enumerate(groups) if anchor_item_id in group.member_ids),
@@ -689,12 +699,13 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
         for_share: bool = False,
         include_svg: bool = True,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> tuple[list[dict], int]:
         actor = self.actor_of_fn(user_id)
         with self.session_factory() as session:
             groups = self._groups(
                 session, actor, trashed, query_text, starred, for_revision, for_share, 1,
-                model_filter=model_filter,
+                model_filter=model_filter, instruction_lang=instruction_lang,
             )
             group = next((group for group in groups if group.key == key), None)
             if group is None:
@@ -1250,6 +1261,7 @@ class HistoryItemPositionReader:
         actor: dict | None = None,
         batch_run_id: str | None = None,
         model_filter: ModelFilter | None = None,
+        instruction_lang: str | None = None,
     ) -> int | None:
         actor = actor if actor is not None and actor.get("id") == user_id else self.actor_of_fn(user_id)
         with self.session_factory() as session:
@@ -1264,6 +1276,8 @@ class HistoryItemPositionReader:
             if for_share:
                 visible = visible.filter(HistoryRow.for_share == 1)
             visible = apply_model_filter(visible, model_filter)
+            if instruction_lang is not None:
+                visible = visible.filter(HistoryRow.instruction_lang_resolved == instruction_lang)
             if batch_run_id is not None:
                 visible = visible.filter(access._owned_by(actor, HistoryRow.user_id), HistoryRow.batch_run_id == batch_run_id)
             search = library_search_plan(query_text)["query"]

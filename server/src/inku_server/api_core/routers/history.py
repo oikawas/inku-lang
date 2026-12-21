@@ -367,6 +367,7 @@ def api_history_get(
         description="Send each work's whole SVG. Clients that draw from thumbnails send false.",
     ),
     batch_run_id: str | None = Query(default=None, max_length=100, description="When set, list only the caller's works from this batch run."),
+    instruction_lang: Literal['ja', 'en'] | None = Query(default=None, description="Filter works by their resolved description language; omitted lists all languages."),
     model_filter: Annotated[ModelFilter | None, Depends(_model_filter)] = None,
     actor: dict = Depends(_current_user),
 ) -> HistoryListResponse:
@@ -388,6 +389,7 @@ def api_history_get(
             **({"query_text": q} if q else {}),
             **({"batch_run_id": batch_run_id} if batch_run_id is not None else {}),
             **({"model_filter": model_filter} if model_filter is not None else {}),
+            **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
         )
         if position is not None:
             offset = (position // limit) * limit
@@ -405,6 +407,7 @@ def api_history_get(
         **({"canvas_search": True} if canvas_search else {}),
         **({"batch_run_id": batch_run_id} if batch_run_id is not None else {}),
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
     # When the picture is present, count it here. When it is withheld,
     # persistence already measured its UTF-8 byte length in SQLite without

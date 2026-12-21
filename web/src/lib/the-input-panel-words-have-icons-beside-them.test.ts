@@ -162,7 +162,7 @@ test('the library filters look like the history strip filters, without a check m
 	assert.equal((manager.match(/aria-pressed=\{historyManager(?:StarredOnly|ForRevisionOnly|ForShareOnly)\}/g) ?? []).length, 3);
 	const group = manager.slice(manager.indexOf('<div class="history-filter-group"'), manager.indexOf('</div>', manager.indexOf('<div class="history-filter-group"')));
 	assert.equal((group.match(/<Tooltip placement="bottom-right" text=\{t\(\)\.tooltipHistory(?:StarredOnly|ForRevisionOnly|ForShareOnly)\}>/g) ?? []).length, 3);
-	assert.equal((group.match(/class:ghost-active=/g) ?? []).length, 3);
+	assert.equal((group.match(/class:ghost-active=\{historyManager(?:StarredOnly|ForRevisionOnly|ForShareOnly)\}/g) ?? []).length, 3);
 	assert.match(group, /\{#if !singleUserMode\}[\s\S]*historyForShareOnly/);
 	const rules = (source: string) => {
 		const style = source.slice(source.indexOf('<style>'));

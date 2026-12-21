@@ -83,6 +83,31 @@ test('the library asks again with the filter, and the cached page without it is 
 	assert.equal(manager.modelFilter, null);
 });
 
+test('the library language filter resets its page, carries anchors, and can be cleared', async () => {
+	const calls: URLSearchParams[] = [];
+	const manager = new HistoryManagerState(async (requestPath) => {
+		calls.push(paramsOf(requestPath));
+		return json({ items: works(2), total: 2, offset: 0 });
+	}, () => {});
+	manager.libraryInitialized = true;
+	manager.open = true;
+	manager.pageSize = 5;
+	manager.page = 3;
+	manager.setInstructionLang('ja');
+	await settle();
+	assert.equal(manager.page, 0);
+	assert.equal(calls.at(-1)?.get('instruction_lang'), 'ja');
+	manager.openWith([], 2, 0, 'anchor');
+	await settle();
+	assert.equal(calls.find((params) => params.has('anchor_id'))?.get('instruction_lang'), 'ja');
+	manager.setInstructionLang(null);
+	await settle();
+	assert.equal(calls.at(-1)?.has('instruction_lang'), false);
+	manager.setInstructionLang('en');
+	manager.clear();
+	assert.equal(manager.instructionLang, null);
+});
+
 test('the strip carries its own filter, counts as filtered, and does not seed the library', async () => {
 	const calls: string[] = [];
 	const state = new HistoryBrowsingState({

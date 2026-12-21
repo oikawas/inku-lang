@@ -1,4 +1,4 @@
-// The four filters of a history listing, in one place (2026-12-08). The strip
+// The filters of a history listing, in one place (2026-12-08). The strip
 // and the library each hold their own set -- the strip looks around the work in
 // hand, the library at the whole -- but both put a set on a request, and key it,
 // the same way. Five places build a filtered listing request (the strip's
@@ -16,10 +16,11 @@ export type HistoryFilters = {
 	forShareOnly: boolean;
 	/** null lists every model. */
 	modelFilter: LibraryModelFilter | null;
+	instructionLang?: 'ja' | 'en' | null;
 };
 
 /** The name of one filter, in the order they go on a request. */
-export type HistoryFilterName = 'starred' | 'forRevision' | 'forShare' | 'model';
+export type HistoryFilterName = 'starred' | 'forRevision' | 'forShare' | 'model' | 'instructionLang';
 
 export const NO_HISTORY_FILTERS: HistoryFilters = Object.freeze({
 	starredOnly: false,
@@ -28,13 +29,14 @@ export const NO_HISTORY_FILTERS: HistoryFilters = Object.freeze({
 	modelFilter: null,
 });
 
-/** Just the four fields, so a box's other state is not carried along. */
+/** Just the filter fields, so a box's other state is not carried along. */
 export function historyFiltersOf(source: HistoryFilters): HistoryFilters {
 	return {
 		starredOnly: source.starredOnly,
 		forRevisionOnly: source.forRevisionOnly,
 		forShareOnly: source.forShareOnly,
 		modelFilter: source.modelFilter,
+		...(source.instructionLang ? { instructionLang: source.instructionLang } : {}),
 	};
 }
 
@@ -42,14 +44,14 @@ export function historyFiltersOf(source: HistoryFilters): HistoryFilters {
  * Put the filters on a listing request. The marks are independent, so asking
  * for several means all of them; the model narrows with them.
  *
- * The names, values and order are what the Server and the caches have always
- * seen: starred, for_revision, for_share, then model / model_unrecorded.
+ * Marks precede model / model_unrecorded and the optional description language.
  */
 export function appendHistoryFilters(params: URLSearchParams, filters: HistoryFilters): void {
 	if (filters.starredOnly) params.set('starred', 'true');
 	if (filters.forRevisionOnly) params.set('for_revision', 'true');
 	if (filters.forShareOnly) params.set('for_share', 'true');
 	appendModelFilter(params, filters.modelFilter);
+	if (filters.instructionLang) params.set('instruction_lang', filters.instructionLang);
 }
 
 /**
@@ -57,12 +59,13 @@ export function appendHistoryFilters(params: URLSearchParams, filters: HistoryFi
  * the library's group queries compare by it. No filter gives '0|0|0|'.
  */
 export function historyFiltersKey(filters: HistoryFilters): string {
-	return [
+	const key = [
 		filters.starredOnly ? 1 : 0,
 		filters.forRevisionOnly ? 1 : 0,
 		filters.forShareOnly ? 1 : 0,
 		modelFilterKey(filters.modelFilter),
 	].join('|');
+	return filters.instructionLang ? `${key}|${filters.instructionLang}` : key;
 }
 
 /** The filters that are on, in request order. */
@@ -73,6 +76,7 @@ export function activeHistoryFilters(filters: HistoryFilters): HistoryFilterName
 	if (filters.forShareOnly) names.push('forShare');
 	// Any chosen model filter counts, as the boxes have always counted it.
 	if (filters.modelFilter) names.push('model');
+	if (filters.instructionLang) names.push('instructionLang');
 	return names;
 }
 

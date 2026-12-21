@@ -1777,6 +1777,7 @@ def list_items(
     actor: dict | None = None,
     batch_run_id: str | None = None,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> tuple[list[dict], int]:
     arguments = (
         user_id,
@@ -1788,6 +1789,11 @@ def list_items(
         for_revision,
         for_share,
     )
+    if instruction_lang is not None:
+        return _history_search_service().list_items(*arguments, include_svg=include_svg,
+                                                   canvas_search=canvas_search, actor=actor,
+                                                   batch_run_id=batch_run_id, model_filter=model_filter,
+                                                   instruction_lang=instruction_lang)
     if model_filter is not None:
         return _history_search_service().list_items(*arguments, include_svg=include_svg,
                                                    canvas_search=canvas_search, actor=actor,
@@ -1831,6 +1837,7 @@ def list_lineage_groups(
     include_svg: bool = True,
     include_item_id: str | None = None,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> tuple[list[dict], int]:
     return _history_lineage_group_reader().list_lineage_groups(
         user_id,
@@ -1845,17 +1852,19 @@ def list_lineage_groups(
         include_svg,
         **({"include_item_id": include_item_id} if include_item_id else {}),
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 
 def lineage_group_position(
     user_id: str, item_id: str, trashed: bool = False, query_text: str = "",
     starred: bool = False, for_revision: bool = False, for_share: bool = False,
-    min_item_count: int = 1, model_filter: ModelFilter | None = None,
+    min_item_count: int = 1, model_filter: ModelFilter | None = None, instruction_lang: str | None = None,
 ) -> int | None:
     return _history_lineage_group_reader().group_position(
         user_id, item_id, trashed, query_text, starred, for_revision, for_share, min_item_count,
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 
@@ -1871,6 +1880,7 @@ def list_lineage_group_items(
     for_share: bool = False,
     include_svg: bool = True,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> tuple[list[dict], int]:
     return _history_lineage_group_reader().list_lineage_group_items(
         user_id,
@@ -1884,6 +1894,7 @@ def list_lineage_group_items(
         for_share,
         include_svg,
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 
@@ -1910,6 +1921,7 @@ def list_description_groups(
     include_svg: bool = True,
     include_item_id: str | None = None,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> tuple[list[dict], int]:
     return _history_description_group_reader().list_description_groups(
         user_id,
@@ -1924,6 +1936,7 @@ def list_description_groups(
         include_svg,
         **({"include_item_id": include_item_id} if include_item_id else {}),
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 
@@ -1940,6 +1953,7 @@ def list_description_groups_at_anchor(
     min_item_count: int = 1,
     include_svg: bool = True,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> tuple[list[dict], int, int]:
     return _history_description_group_reader().list_description_groups_at_anchor(
         user_id,
@@ -1954,17 +1968,19 @@ def list_description_groups_at_anchor(
         min_item_count,
         include_svg,
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 
 def description_group_position(
     user_id: str, item_id: str, trashed: bool = False, query_text: str = "",
     starred: bool = False, for_revision: bool = False, for_share: bool = False,
-    min_item_count: int = 1, model_filter: ModelFilter | None = None,
+    min_item_count: int = 1, model_filter: ModelFilter | None = None, instruction_lang: str | None = None,
 ) -> int | None:
     return _history_description_group_reader().description_group_position(
         user_id, item_id, trashed, query_text, starred, for_revision, for_share, min_item_count,
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 
@@ -1980,6 +1996,7 @@ def list_description_group_items(
     for_share: bool = False,
     include_svg: bool = True,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> tuple[list[dict], int]:
     return _history_description_group_reader().list_description_group_items(
         user_id,
@@ -1993,6 +2010,7 @@ def list_description_group_items(
         for_share,
         include_svg,
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 
@@ -2007,12 +2025,14 @@ def item_position(
     actor: dict | None = None,
     batch_run_id: str | None = None,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> int | None:
     return _history.HistoryItemPositionReader(SessionLocal, _actor_of, _history_search_service().position_search_clause).item_position(
         user_id, item_id, trashed, starred, for_revision, for_share, query_text,
         **({"actor": actor} if actor is not None else {}),
         **({"batch_run_id": batch_run_id} if batch_run_id is not None else {}),
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
 
 

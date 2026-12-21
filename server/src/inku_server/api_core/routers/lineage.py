@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Annotated
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from ...okugaki import generate_okugaki
@@ -125,6 +125,7 @@ def api_history_lineage_groups(
         description="Send each representative work's whole SVG. Clients that draw from thumbnails send false.",
     ),
     model_filter: Annotated[ModelFilter | None, Depends(_model_filter)] = None,
+    instruction_lang: Literal['ja', 'en'] | None = Query(default=None, description="Filter by resolved description language."),
     actor: dict = Depends(_current_user),
 ) -> HistoryLineageGroupListResponse:
     """Return one page of lineage groups among the works the caller may read.
@@ -138,6 +139,7 @@ def api_history_lineage_groups(
             actor["id"], anchor_id, trashed=trashed, query_text=q, starred=starred,
             for_revision=for_revision, for_share=for_share, min_item_count=min_items,
             **({"model_filter": model_filter} if model_filter is not None else {}),
+            **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
         )
         if position is not None:
             offset = position
@@ -147,6 +149,7 @@ def api_history_lineage_groups(
         for_revision=for_revision, for_share=for_share, min_item_count=min_items, include_svg=include_svg,
         **({"include_item_id": anchor_id or include_id} if include_id or anchor_id else {}),
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
     return HistoryLineageGroupListResponse(groups=groups, total=total, offset=offset, limit=limit)
 
@@ -171,6 +174,7 @@ def api_history_lineage_group_items(
         description="Send each work's whole SVG. Clients that draw from thumbnails send false.",
     ),
     model_filter: Annotated[ModelFilter | None, Depends(_model_filter)] = None,
+    instruction_lang: Literal['ja', 'en'] | None = Query(default=None, description="Filter by resolved description language."),
     actor: dict = Depends(_current_user),
 ) -> HistoryListResponse:
     """Return one page of the works in one lineage group.
@@ -184,6 +188,7 @@ def api_history_lineage_group_items(
         actor["id"], root_node_id, offset=offset, limit=limit, trashed=trashed, query_text=q,
         starred=starred, for_revision=for_revision, for_share=for_share, include_svg=include_svg,
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
     if total == 0:
         root = _db.get_lineage(actor["id"], root_node_id, descendant_depth=0, node_limit=1)
@@ -222,6 +227,7 @@ def api_history_description_groups(
         description="Send each representative work's whole SVG. Clients that draw from thumbnails send false.",
     ),
     model_filter: Annotated[ModelFilter | None, Depends(_model_filter)] = None,
+    instruction_lang: Literal['ja', 'en'] | None = Query(default=None, description="Filter by resolved description language."),
     actor: dict = Depends(_current_user),
 ) -> HistoryDescriptionGroupListResponse:
     """Return one page of description groups among the works the caller may read.
@@ -238,6 +244,7 @@ def api_history_description_groups(
             starred=starred, for_revision=for_revision, for_share=for_share, min_item_count=min_items,
             include_svg=include_svg,
             **({"model_filter": model_filter} if model_filter is not None else {}),
+            **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
         )
     else:
         groups, total = _db.list_description_groups(
@@ -245,6 +252,7 @@ def api_history_description_groups(
             for_revision=for_revision, for_share=for_share, min_item_count=min_items, include_svg=include_svg,
             **({"include_item_id": include_id} if include_id else {}),
             **({"model_filter": model_filter} if model_filter is not None else {}),
+            **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
         )
     return HistoryDescriptionGroupListResponse(groups=groups, total=total, offset=offset, limit=limit)
 
@@ -272,6 +280,7 @@ def api_history_description_group_items(
         description="Send each work's whole SVG. Clients that draw from thumbnails send false.",
     ),
     model_filter: Annotated[ModelFilter | None, Depends(_model_filter)] = None,
+    instruction_lang: Literal['ja', 'en'] | None = Query(default=None, description="Filter by resolved description language."),
     actor: dict = Depends(_current_user),
 ) -> HistoryListResponse:
     """Return one page of the works in one description group, newest first.
@@ -283,6 +292,7 @@ def api_history_description_group_items(
         actor["id"], key, offset=offset, limit=limit, trashed=trashed, query_text=q,
         starred=starred, for_revision=for_revision, for_share=for_share, include_svg=include_svg,
         **({"model_filter": model_filter} if model_filter is not None else {}),
+        **({"instruction_lang": instruction_lang} if instruction_lang is not None else {}),
     )
     return HistoryListResponse(items=items, total=total, offset=offset, limit=limit)
 

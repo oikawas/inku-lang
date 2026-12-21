@@ -18,6 +18,7 @@ from inku_server.persistence import migrations
 from inku_server.persistence.schema import Base, HistoryRow
 from inku_server.persistence.variation_authority import VariationAuthorityStore
 from inku_server.persistence.ddl_migration import migrate_history_ddl
+from inku_server.language_support.registry import resolve_instruction_lang
 
 
 IMAGE_RECORD = {
@@ -70,10 +71,18 @@ def test_v4_adds_nullable_image_fields_once_and_preserves_saved_values(tmp_path)
             after = list(connection.exec_driver_sql("SELECT rowid,* FROM history ORDER BY id"))
             # Image (2), recorded drawing options (3), the work title (1), the process words (1)
             # and the device that drew the work (1, none here: no work records a build).
-            assert [tuple(row[:-8]) for row in after] == [tuple(row) for row in before]
+            for old, new in zip(before, after, strict=True):
+                for key in old._mapping:
+                    if key != 'instruction_lang_resolved':
+                        assert new._mapping[key] == old._mapping[key]
+                requested = old._mapping['instruction_lang_requested']
+                expected = old._mapping['instruction_lang_resolved']
+                if expected is None:
+                    expected = requested if requested in ('ja', 'en') else resolve_instruction_lang(old._mapping['source_text'] or '', 'auto')
+                assert new._mapping['instruction_lang_resolved'] == expected
             assert all(tuple(row[-8:]) == (None,) * 8 for row in after)
             assert connection.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").all() == [
-                (3,), (4,), (8,), (9,), (10,), (11,), (12,), (13,), (14,),
+                (3,), (4,), (8,), (9,), (10,), (11,), (12,), (13,), (14,), (15,),
             ]
         with sqlite3.connect(first.snapshot.path) as snapshot:
             assert "image_ddl" not in {row[1] for row in snapshot.execute("PRAGMA table_info(history)")}

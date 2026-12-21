@@ -96,6 +96,19 @@ test('one key for one set of filters; no filter keeps the seed key it always had
 	assert.deepEqual(historyFiltersOf({ ...ALL, extra: 1 } as HistoryFilters), ALL);
 });
 
+test('description language narrows alongside the existing filters and separates cached pages', () => {
+	const filters: HistoryFilters = { ...ALL, instructionLang: 'ja' };
+	const params = new URLSearchParams();
+	appendHistoryFilters(params, filters);
+	assert.equal(params.get('instruction_lang'), 'ja');
+	assert.equal(params.get('starred'), 'true');
+	assert.deepEqual(params.getAll('model'), ['b', 'a']);
+	assert.notEqual(historyFiltersKey(filters), historyFiltersKey({ ...filters, instructionLang: 'en' }));
+	assert.notEqual(historyFiltersKey(filters), historyFiltersKey(ALL));
+	assert.equal(historyFiltered(filters), true);
+	assert.deepEqual(activeHistoryFilters(filters), ['starred', 'forRevision', 'forShare', 'model', 'instructionLang']);
+});
+
 test('every place that asks for a filtered listing puts the filters on through the one function', () => {
 	const sites = [
 		{ name: 'historyManagerState.svelte.ts (openAt, fetch)', source: STATE, calls: /appendHistoryFilters\(params, (this\.filters|filters)\);/g, count: 2 },
@@ -162,7 +175,9 @@ test('the strip and the library keep their own filters', () => {
 		assert.match(source, /get filters\(\): HistoryFilters \{\n\t\treturn historyFiltersOf\(this\);/, name);
 	}
 	// The component's filters are the props the page hands it, nothing else.
-	assert.match(COMPONENT, /const historyManagerFilters = \$derived<HistoryFilters>\(\{\n\t\tstarredOnly: historyManagerStarredOnly,\n\t\tforRevisionOnly: historyManagerForRevisionOnly,\n\t\tforShareOnly: historyManagerForShareOnly,\n\t\tmodelFilter: historyManagerModelFilter,\n\t\}\);/);
+	assert.match(COMPONENT, /const historyManagerFilters = \$derived<HistoryFilters>\(\{\n\t\tstarredOnly: historyManagerStarredOnly,\n\t\tforRevisionOnly: historyManagerForRevisionOnly,\n\t\tforShareOnly: historyManagerForShareOnly,\n\t\tmodelFilter: historyManagerModelFilter,\n\t\tinstructionLang: historyManagerInstructionLang,\n\t\}\);/);
+	assert.ok(PAGE.includes('historyManagerInstructionLang={historyManager.instructionLang}'));
+	assert.ok(PAGE.includes('onSetInstructionLang={historyManager.setInstructionLang}'));
 	// The page wires the strip to its own state and the library to its own.
 	for (const [derived, field] of [['historyStarredOnly', 'starredOnly'], ['historyForRevisionOnly', 'forRevisionOnly'], ['historyForShareOnly', 'forShareOnly'], ['historyModelFilter', 'modelFilter']]) {
 		assert.ok(PAGE.includes(`const ${derived} = $derived(history.${field});`), derived);

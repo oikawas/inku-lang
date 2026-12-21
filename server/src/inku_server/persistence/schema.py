@@ -50,6 +50,7 @@ class HistoryRow(Base):
         Index("ix_history_user_for_revision_trashed_at", "user_id", "for_revision", "trashed", "at"),
         Index("ix_history_for_share_group", "for_share", "share_group_id", "trashed", "at"),
         Index("ix_history_user_description_hash", "user_id", "description_hash"),
+        Index("ix_history_instruction_lang_trashed", "instruction_lang_resolved", "trashed"),
         # Registry v14 (2026-12-08): the library's model filter and its counts.
         *(Index(name, text(model_value_sql(column)), "trashed") for name, column in MODEL_VALUE_INDEXES),
     )

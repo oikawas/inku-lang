@@ -1567,6 +1567,8 @@ class HistoryWriter:
     canonical_json_fn: Callable[[dict], str]
 
     def add_item(self, item: dict, *, session=None, actor=None, row_facts=None) -> dict:
+        from ..language_support.registry import stored_instruction_lang
+
         canvas_aspect_id = item.get("render_canvas_aspect_id") or item.get("render_canvas_aspect")
         if canvas_aspect_id is not None:
             canvas_aspect_id = self.normalize_canvas_aspect_id_fn(canvas_aspect_id)
@@ -1623,7 +1625,9 @@ class HistoryWriter:
             render_canvas_aspect_id=item.get("render_canvas_aspect_id") or item.get("render_canvas_aspect"),
             render_canvas_aspect_ratio=item.get("render_canvas_aspect_ratio"),
             instruction_lang_requested=item.get("instruction_lang_requested"),
-            instruction_lang_resolved=item.get("instruction_lang_resolved"), ui_lang=item.get("ui_lang"),
+            instruction_lang_resolved=stored_instruction_lang(
+                source_text, item.get("instruction_lang_requested"), item.get("instruction_lang_resolved")
+            ), ui_lang=item.get("ui_lang"),
             render_seed=str(item.get("render_seed")) if item.get("render_seed") is not None else None,
             render_wild=("1" if item.get("render_wild") else "0") if item.get("render_wild") is not None else None,
             draw_route=item.get("draw_route"), sketch_requested=item.get("sketch_requested"),

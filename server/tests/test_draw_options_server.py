@@ -146,7 +146,8 @@ def test_v6_upgrade_keeps_old_rows_null_and_snapshot(tmp_path):
     with engine.begin() as connection:
         connection.exec_driver_sql("CREATE TABLE history (id TEXT PRIMARY KEY, ddl TEXT, ddl_source_origin TEXT, "
             "image_provenance TEXT, image_ddl TEXT, input TEXT, render_hash TEXT, stage1_model TEXT, "
-            "stage2_model TEXT, trashed INTEGER NOT NULL DEFAULT 0, catalog_id TEXT, render_canvas_aspect TEXT, note TEXT)")
+            "stage2_model TEXT, source_text TEXT, instruction_lang_requested TEXT, instruction_lang_resolved TEXT, "
+            "trashed INTEGER NOT NULL DEFAULT 0, catalog_id TEXT, render_canvas_aspect TEXT, note TEXT)")
         connection.exec_driver_sql("INSERT INTO history(id, ddl) VALUES ('old', 'preserved')")
         connection.exec_driver_sql(migrations._REGISTRY_DDL)
         connection.exec_driver_sql("INSERT INTO schema_migrations VALUES (?, ?, ?, 1)",
@@ -158,6 +159,7 @@ def test_v6_upgrade_keeps_old_rows_null_and_snapshot(tmp_path):
     assert outcome.mode == "registered_upgrade" and outcome.snapshot.path.is_file()
     with sqlite3.connect(path) as connection:
         assert connection.execute("SELECT ddl, draw_route, sketch_requested, composition_requested FROM history").fetchone() == ("preserved", None, None, None)
+        assert connection.execute("SELECT instruction_lang_resolved FROM history").fetchone() == ("ja",)
     with sqlite3.connect(outcome.snapshot.path) as original:
         assert "draw_route" not in {row[1] for row in original.execute("PRAGMA table_info(history)")}
     assert migrations.ensure_current_schema(engine=engine, database_path=path, create_schema=no_op,

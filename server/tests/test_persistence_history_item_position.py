@@ -29,6 +29,7 @@ def test_history_item_position_reader_owns_the_exact_query_and_db_is_thin_facade
             inspect.Parameter("actor", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None, annotation="dict | None"),
             inspect.Parameter("batch_run_id", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None, annotation="str | None"),
             inspect.Parameter("model_filter", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None, annotation="ModelFilter | None"),
+            inspect.Parameter("instruction_lang", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None, annotation="str | None"),
         ],
         return_annotation="int | None",
     )
@@ -142,6 +143,7 @@ def test_history_router_keeps_anchor_page_delegation(monkeypatch) -> None:
         # Called as a function, a Query default would arrive as the Query itself.
         batch_run_id=None,
         model_filter=None,
+        instruction_lang=None,
         actor={"id": "actor"},
     )
     assert calls == [(("actor", "anchor"), {"trashed": False, "starred": False, "for_revision": False, "for_share": False, "actor": {"id": "actor"}})]

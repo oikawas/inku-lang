@@ -3,6 +3,7 @@
 import json
 from uuid import NAMESPACE_URL, uuid5
 
+from .language_support.registry import stored_instruction_lang
 from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow
 from .workpack_export import MAX_PACK, _EDGE_FIELDS, _HISTORY_FIELDS, _NODE_FIELDS
 from .workpack_saved_work import configured_render_defaults, import_work, save_migration
@@ -157,7 +158,12 @@ def import_workpack(session_factory, owner, pack):
         thumbs = []
         for key in plan["works"]:
             item = rows["history", key]
-            work = HistoryRow(user_id=owner, **{name: item.get(name) for name in _HISTORY_FIELDS})
+            values = {name: item.get(name) for name in _HISTORY_FIELDS}
+            values["instruction_lang_resolved"] = stored_instruction_lang(
+                values.get("source_text"), values.get("instruction_lang_requested"),
+                values.get("instruction_lang_resolved"),
+            )
+            work = HistoryRow(user_id=owner, **values)
             work.elapsed_ms = item.get("elapsed_ms") or 0
             # Another host's title is kept when the rule accepts it.
             work.title = stored_title(work.title)

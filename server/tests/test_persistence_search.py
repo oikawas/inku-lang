@@ -61,6 +61,7 @@ def _expected_list_items(
     actor: dict | None = None,
     batch_run_id: str | None = None,
     model_filter: ModelFilter | None = None,
+    instruction_lang: str | None = None,
 ) -> tuple[list[dict], int]:
     raise NotImplementedError
 

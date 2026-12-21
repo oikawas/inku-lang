@@ -42,6 +42,15 @@ def resolve_instruction_lang(text: str, requested: str, *, fallback: str = "ja")
     return lang
 
 
+def stored_instruction_lang(source: str | None, requested: str | None, resolved: str | None) -> str:
+    """Preserve a supplied language; fill a missing one as the v15 migration does."""
+    if resolved:
+        return resolved
+    if requested in ("ja", "en"):
+        return requested
+    return resolve_instruction_lang(source or "", "auto")
+
+
 def instruction_language(lang: str) -> InstructionLanguageSupport:
     normalized = normalize_instruction_lang(lang)
     if normalized == "auto":

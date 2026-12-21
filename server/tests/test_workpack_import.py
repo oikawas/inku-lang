@@ -325,6 +325,22 @@ def test_a_work_keeps_the_device_and_build_it_was_drawn_on(harness):
     assert "render_platform" not in blank and "render_build_number" not in blank
 
 
+def test_import_fills_missing_languages_and_preserves_supplied_one(harness):
+    factory, _, client, _, _ = harness
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-minimal.inkupack").read_bytes().splitlines()]
+    works = [row for row in rows if row.get("kind") == "history"]
+    for work, source, requested, resolved in zip(
+        works, ("静かな湖", "quiet lake", "静かな湖"), (None, "auto", "ja"), (None, "", "en"), strict=True
+    ):
+        work.update(source_text=source, instruction_lang_requested=requested, instruction_lang_resolved=resolved)
+    payload = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+    response = upload(client, payload)
+    assert response.status_code == 200, response.text
+    with factory() as session:
+        stored = {row.id: row.instruction_lang_resolved for row in session.query(HistoryRow)}
+    assert stored == {works[0]["id"]: "ja", works[1]["id"]: "en", works[2]["id"]: "en"}
+
+
 def _pack_with_edge_metadata(change=lambda row: None):
     """The refinement fixture with metadata on its edges, so an emptied one shows."""
     rows = [json.loads(line) for line in (FIXTURES / "workpack-refinement.inkupack").read_bytes().splitlines()]

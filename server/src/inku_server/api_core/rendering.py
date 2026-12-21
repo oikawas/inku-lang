@@ -781,6 +781,10 @@ def _add_history_item(
     except ValueError as exc:
         status_code = 404 if str(exc) == "lineage parent not found" else 422
         raise HTTPException(status_code=status_code, detail=str(exc)) from exc
+    # The writer may have filled a missing language (or returned an existing
+    # idempotent save); do not overwrite it with the request's empty metadata.
+    if "instruction_lang_resolved" in item_dict:
+        metadata["instruction_lang_resolved"] = item_dict["instruction_lang_resolved"]
     if save_artifacts:
         item_dict.update(metadata)
         item_dict["render_metadata"] = metadata

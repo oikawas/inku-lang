@@ -34,14 +34,14 @@ def test_library_positions_respect_search_marks_access_and_selected_singleton(mo
         return history.api_history_get(**{
             "offset": 0, "limit": 1, "trashed": False, "starred": False,
             "for_revision": False, "for_share": False, "q": "", "canvas_search": False,
-            "anchor_id": "c", "include_svg": False, "batch_run_id": None, "actor": owner, **kwargs,
+            "anchor_id": "c", "include_svg": False, "batch_run_id": None, "instruction_lang": None, "actor": owner, **kwargs,
         })
 
     def grouped(**kwargs):
         return lineage.api_history_lineage_groups(**{
             "offset": 0, "limit": 8, "trashed": False, "starred": True,
             "for_revision": False, "for_share": False, "q": "blue", "min_items": 1,
-            "anchor_id": "c", "include_id": None, "include_svg": False, "actor": owner, **kwargs,
+            "anchor_id": "c", "include_id": None, "include_svg": False, "instruction_lang": None, "actor": owner, **kwargs,
         })
 
     page = listing(q="blue", starred=True)

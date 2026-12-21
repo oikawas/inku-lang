@@ -754,6 +754,10 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
                 session.get(UserAccountRow, "author").image_generation_count) == before
     with monkeypatch.context() as no_host_hash:
         no_host_hash.setattr(db, "render_hash_for_item", lambda _item: pytest.fail("host recomputed saved hash"))
+        original_add = db.add_item
+        def save_without_language(item, **kwargs):
+            return original_add({**item, "instruction_lang_requested": None, "instruction_lang_resolved": None}, **kwargs)
+        no_host_hash.setattr(db, "add_item", save_without_language)
         result = effects.save_result("author", snapshot, run.context, rendered)
         replay = effects.save_result("author", snapshot, run.context, rendered)
     assert result["history_id"] == replay["history_id"]
@@ -762,6 +766,7 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
     assert result["render_warnings"] == render_warnings
     assert "invalid_color" in caplog.text
     item = db.get_items("author", [result["history_id"]])[0]
+    assert item["instruction_lang_resolved"] == "en"
     assert item["draw_options"]["route"] == "read_and_draw"
     assert item["draw_options"]["sketch"] == item["draw_options"]["composition"] == "on"
     assert item["draw_options"] == result["draw_options"]

@@ -131,8 +131,8 @@ def test_export_matches_legacy_fixture_bytes(pack_db, monkeypatch):
     data = export_workpack(factory, {"id": "owner", "permission_groups": []},
                            ["work-0", "work-1", "work-2"], app_version="test", build=1)
     # The producer's schema version moved; the work content is unchanged.
-    assert data.count(b'"schema_version":14') == 1
-    before_title = data.replace(b'"schema_version":14', b'"schema_version":7', 1)
+    assert data.count(b'"schema_version":15') == 1
+    before_title = data.replace(b'"schema_version":15', b'"schema_version":7', 1)
     assert hashlib.sha256(before_title).hexdigest() == "aa0c6918c9252d46ebf8cf3b823d65df6c1f3788f3917f287652621578522eb7"
 
 
@@ -187,7 +187,9 @@ def test_colophons_follow_the_selection_order_and_keep_their_time_order(pack_db,
         ("colophon-early", "node-2"), ("colophon-1", "node-2"),
         ("colophon-same-a", "node-0"), ("colophon-same-b", "node-0"),
     ]
-    assert hashlib.sha256(data).hexdigest() == "0fb94707a310dc1732371a33c31fb5748a2768f8a6c4d2e37560fdf09b52d479"
+    assert data.count(b'"schema_version":15') == 1
+    before_version = data.replace(b'"schema_version":15', b'"schema_version":14', 1)
+    assert hashlib.sha256(before_version).hexdigest() == "0fb94707a310dc1732371a33c31fb5748a2768f8a6c4d2e37560fdf09b52d479"
 
 
 # Review item 2 (12-11): the pack reads every row at one moment. These need a

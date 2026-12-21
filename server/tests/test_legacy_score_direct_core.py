@@ -56,6 +56,32 @@ def test_migrated_old_score_passes_unchanged_and_can_be_saved(author):
         db.delete_items(user["id"], [ident])
 
 
+@pytest.mark.parametrize("source,requested,resolved,expected", [
+    ("静かな湖", None, None, "ja"),
+    ("quiet lake", "auto", "", "en"),
+    ("quiet lake", "ja", None, "ja"),
+    ("静かな湖", "en", None, "en"),
+    ("", None, None, "ja"),
+    ("静かな湖", "ja", "en", "en"),
+])
+def test_history_post_fills_only_missing_instruction_language(author, source, requested, resolved, expected):
+    headers, user = author
+    score = {"version": "0.1.0", "instructions": [
+        {"primitive": "circle", "center": [0.5, 0.5], "radius": 0.15, "weight": "silverpoint"}
+    ]}
+    response = client.post("/api/history", headers=headers, json={
+        "score": score, "input": source, "source_text": source, "at": 1, "save_artifacts": False,
+        "instruction_lang_requested": requested, "instruction_lang_resolved": resolved,
+    })
+    assert response.status_code == 200, response.text
+    ident = response.json()["id"]
+    try:
+        assert response.json()["instruction_lang_resolved"] == expected
+        assert db.get_items(user["id"], [ident])[0]["instruction_lang_resolved"] == expected
+    finally:
+        db.delete_items(user["id"], [ident])
+
+
 def test_new_old_score_is_not_clamped_by_python_limits(author):
     headers, _ = author
     score = {"version": "0.1.0", "instructions": [

@@ -973,10 +973,6 @@
 "作品の選択を解除" = "Deselect work";
 "このアプリに登録するAIサービスのモデルと接続情報を管理します。" = "Manages the models and connections of AI services registered in this app.";
 "APIキーはKeychainに保存され、画面には再表示されません。" = "API keys are saved in Keychain and are not shown again.";
-"詞書の表示" = "Toggle caption overlay";
-"詞書（入力テキスト）の表示/非表示" = "Toggle text caption overlay";
-"詞書きの書字方向" = "Headnote direction";
-"横書き" = "Horizontal";
 "スターを外す" = "Remove star";
 "スターを付ける" = "Add star";
 "クリックでfull hashをコピーします" = "Click to copy the full hash";

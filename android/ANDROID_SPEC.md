@@ -1,5 +1,9 @@
 # inku Android Implementation Notes
 
+## 2026-12-22 Technical pen
+
+Android bundles the shared core's technical pen and shows it in the Saijiki v5 tool list. It supports DDL 41, DDL engine 88, Score 0.27.0, render engine 112 and onpu engine 12. Saved works' DDL and Saijiki are not migrated or rewritten.
+
 ## 2026-12-16 Position notation
 
 In Drawing defaults, choose Position notation independently for Description and Text batch. Like the drawing method selector, the control shows Words and coordinates (`words`) and Coordinates only (`numbers`) side by side and highlights the current choice. Words and coordinates is selected by default, including for saved preferences without `placement`. The selector appears only in settings.

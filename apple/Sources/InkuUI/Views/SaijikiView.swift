@@ -62,6 +62,7 @@ public struct SaijikiView: View {
         }
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
         .background(InkuColor.bg2)
+        .background(InkuColor.panel)
     }
 
     private var phoneInlineWords: some View {

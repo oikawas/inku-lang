@@ -1,8 +1,46 @@
 import XCTest
 import InkuPersistence
 @testable import InkuUI
+#if os(macOS)
+import AppKit
+import SwiftUI
+#endif
 
 @MainActor final class SaijikiInsertionLanguageTests: XCTestCase {
+    #if os(macOS)
+    func testPhonePreviewHeaderCoversTheContentBehindIt() throws {
+        let model = AppModel()
+        let pick = SaijikiPick()
+        func render(_ background: Color, scheme: ColorScheme) throws -> NSBitmapImageRep {
+            let header = SaijikiView(model: model, onInsertWord: nil, wordLanguage: "ja", inline: true,
+                                     pick: pick, phonePart: .header)
+                .environment(\.inkuPhoneLayout, true)
+                .frame(width: 360)
+                .background(background)
+                .environment(\.colorScheme, scheme)
+            let renderer = ImageRenderer(content: header)
+            renderer.scale = 1
+            let image = try XCTUnwrap(renderer.cgImage)
+            return NSBitmapImageRep(cgImage: image)
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            let red = try render(.red, scheme: scheme)
+            let blue = try render(.blue, scheme: scheme)
+            XCTAssertEqual(red.pixelsWide, blue.pixelsWide)
+            XCTAssertEqual(red.pixelsHigh, blue.pixelsHigh)
+            for (x, y) in [(0, 0), (red.pixelsWide - 1, 0), (0, red.pixelsHigh - 1),
+                           (red.pixelsWide - 1, red.pixelsHigh - 1), (red.pixelsWide / 2, red.pixelsHigh / 2)] {
+                let first = try XCTUnwrap(red.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                let second = try XCTUnwrap(blue.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                XCTAssertEqual(first.redComponent, second.redComponent, accuracy: 0.01)
+                XCTAssertEqual(first.greenComponent, second.greenComponent, accuracy: 0.01)
+                XCTAssertEqual(first.blueComponent, second.blueComponent, accuracy: 0.01)
+                XCTAssertEqual(first.alphaComponent, 1, accuracy: 0.01)
+            }
+        }
+    }
+    #endif
+
     func testEditorVocabularyFocusAndConsecutiveInsertions() {
         let first = InkuEditorInsertion.vocabulary("ペン", phone: true)
         let second = InkuEditorInsertion.vocabulary("円", phone: true)

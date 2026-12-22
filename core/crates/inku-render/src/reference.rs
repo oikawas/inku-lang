@@ -159,7 +159,7 @@ mod tests {
         let weights = reference["weight_properties"]["weights"]
             .as_array()
             .expect("weight table");
-        assert_eq!(weights.len(), 17);
+        assert_eq!(weights.len(), 18);
         let names = weights
             .iter()
             .map(|weight| weight["weight"].as_str().unwrap())
@@ -171,7 +171,8 @@ mod tests {
                 "watercolor",
                 "oil_pastel",
                 "painting_knife",
-                "etching"
+                "etching",
+                "technical_pen"
             ]
         );
         let gouache = &weights[12];

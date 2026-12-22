@@ -918,7 +918,8 @@ mod tests {
         let answer: serde_json::Value =
             serde_json::from_slice(&onpu_from_work(work.to_vec())).expect("JSON answer");
         assert_eq!(answer["schema"], "inku.onpu.v1");
-        assert_eq!(answer["seed"], "9451127562683659806");
+        // I-778's position-independent seed, also pinned by the reference work.
+        assert_eq!(answer["seed"], "4587330403950937615");
         let refused: serde_json::Value =
             serde_json::from_slice(&onpu_from_work(b"[]".to_vec())).expect("JSON answer");
         assert_eq!(refused["error"], "invalid_onpu_input");

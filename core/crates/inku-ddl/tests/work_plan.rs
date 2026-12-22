@@ -456,7 +456,7 @@ fn plan_values_are_the_words_english_with_one_meaning_each() {
             compared += 1;
         }
     }
-    assert_eq!(compared, 76);
+    assert_eq!(compared, 77);
     for (value, uses) in &meanings {
         let words: std::collections::BTreeSet<&String> = uses.iter().map(|(_, ja)| ja).collect();
         assert_eq!(words.len(), 1, "{value} names two meanings: {uses:?}");
@@ -1473,5 +1473,99 @@ fn numeric_draft_preserves_diameter_count_and_zero_turn() {
             work_plan_source_compiles_cleanly(&printed, language),
             "{printed}"
         );
+    }
+}
+
+#[test]
+fn technical_pen_prints_only_supported_appearance_in_both_languages() {
+    for shape in [
+        "circle",
+        "ellipse",
+        "triangle",
+        "square",
+        "polygon",
+        "arc",
+        "free_line",
+        "line",
+        "point",
+        "cloudform",
+        "semicircle",
+        "crescent",
+    ] {
+        let layer = WorkPlanLayer {
+            shape: if matches!(shape, "semicircle" | "crescent") {
+                "arc"
+            } else {
+                shape
+            }
+            .to_owned(),
+            proportion: matches!(shape, "semicircle" | "crescent").then(|| shape.to_owned()),
+            action: "place".to_owned(),
+            count: 1,
+            attributes: [
+                (WorkPlanSlot::Tool, "technical_pen"),
+                (WorkPlanSlot::Color, "red"),
+                (WorkPlanSlot::Handling, "dense"),
+                (WorkPlanSlot::Bleeding, "bleeding"),
+            ]
+            .into_iter()
+            .map(|(slot, value)| (slot, value.to_owned()))
+            .collect(),
+            ..WorkPlanLayer::default()
+        };
+        let plan = WorkPlan {
+            layers: vec![layer],
+            ..WorkPlan::default()
+        };
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ] {
+            let source = print_work_plan(&plan, language);
+            assert!(
+                !source.contains("濃い")
+                    && !source.contains("にじみ")
+                    && !source.contains("dense")
+                    && !source.contains("bleeding"),
+                "{source}"
+            );
+            assert!(
+                work_plan_source_compiles_cleanly(&source, language),
+                "{shape} {language:?}: {source}"
+            );
+        }
+    }
+    for texture in ["sweep", "brushmarks", "grain", "stipple", "mezzotint"] {
+        let layer = WorkPlanLayer {
+            shape: "circle".into(),
+            action: "place".into(),
+            count: 1,
+            attributes: [
+                (WorkPlanSlot::Tool, "technical_pen"),
+                (WorkPlanSlot::Color, "red"),
+                (WorkPlanSlot::Surface, texture),
+                (WorkPlanSlot::Fineness, "fine_grained"),
+                (WorkPlanSlot::Density, "packed"),
+                (WorkPlanSlot::Underlayer, "underpainted"),
+            ]
+            .into_iter()
+            .map(|(slot, value)| (slot, value.to_owned()))
+            .collect(),
+            ..WorkPlanLayer::default()
+        };
+        let plan = WorkPlan {
+            layers: vec![layer],
+            ..WorkPlan::default()
+        };
+        for language in [
+            ResolvedInstructionLanguage::Ja,
+            ResolvedInstructionLanguage::En,
+        ] {
+            let source = print_work_plan(&plan, language);
+            assert!(
+                work_plan_source_compiles_cleanly(&source, language),
+                "{language:?}: {source}"
+            );
+        }
     }
 }

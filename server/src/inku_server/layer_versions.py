@@ -458,7 +458,8 @@
 # 85: Keep geometry beyond the canvas when the declared point is valid.
 # 86: Saijiki v5. Preserve the vocabulary of locked Macro definitions.
 # 87: A color or tool phrase before a quoted position (`円を赤で「中心」（…）に`) keeps its color.
-DDL_ENGINE_VERSION = "87"
+# 88: Read the technical pen and omit incompatible appearances with diagnostics.
+DDL_ENGINE_VERSION = "88"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -558,4 +559,5 @@ DDL_ENGINE_VERSION = "87"
 # 38: Numeric dimensions and rotation, quoted positions and mirrored relations.
 # 39: The width of a crescent determines its height.
 # 40: A group accepts one leading range and a numeric size before each member.
-DDL_VERSION = "40"
+# 41: Add technical pen to the Saijiki v5 vocabulary.
+DDL_VERSION = "41"

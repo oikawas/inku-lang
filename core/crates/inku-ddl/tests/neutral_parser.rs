@@ -418,7 +418,7 @@ fn asset_flags_drive_candidate_eligibility_without_losing_semantic_identity() {
     }
 
     // v5 retires all three marker-only position words.
-    assert_eq!((active, marker_only, disabled), (77, 0, 0));
+    assert_eq!((active, marker_only, disabled), (78, 0, 0));
 }
 
 #[test]

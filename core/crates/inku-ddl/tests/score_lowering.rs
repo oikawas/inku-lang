@@ -4207,3 +4207,97 @@ fn macro_caller_range_keeps_the_generated_body() {
         )), "{source}: {:?}", lowered.diagnostics());
     }
 }
+
+#[test]
+fn technical_pen_omits_incompatible_appearance_but_keeps_the_mark() {
+    for (word, expected) in [
+        ("dense", "intensity"),
+        ("bleeding", "spread"),
+        ("sweep", "surface"),
+        ("brushmarks", "surface"),
+        ("grain", "surface"),
+        ("stipple", "surface"),
+        ("mezzotint", "surface"),
+        ("scraped", "process"),
+        ("restated", "process"),
+    ] {
+        let source =
+            format!("Place one red technical pen {word} circle at horizontal 0.5, vertical 0.5.");
+        let stage = stage15(&source, ResolvedInstructionLanguage::En);
+        let lowered = lower_verified_stage15_score_with_policy(
+            stage.verified_effective_view(),
+            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+            ScoreErrorPolicy::OmitAndContinue,
+        );
+        assert_eq!(
+            lowered.outcome(),
+            ScoreLoweringOutcome::CompleteWithOmissions,
+            "{source}: {:?}",
+            lowered.gaps()
+        );
+        assert!(
+            lowered.gaps().iter().any(|gap| matches!(
+                (expected, gap),
+                (
+                    "intensity",
+                    ScoreFieldGap::UnsupportedSurfaceIntensity { .. }
+                ) | (
+                    "spread",
+                    ScoreFieldGap::UnsupportedInkSpreadForTechnicalPen { .. }
+                ) | ("surface", ScoreFieldGap::UnsupportedSurfaceIdentity { .. })
+                    | ("process", ScoreFieldGap::UnsupportedProcess { .. })
+            )),
+            "{source}: {:?}",
+            lowered.gaps()
+        );
+        let score = lowered.score().unwrap();
+        assert_eq!(score.instructions.len(), 1, "{source}");
+        assert_eq!(
+            score.instructions[0].weight,
+            Weight::TechnicalPen,
+            "{source}"
+        );
+        assert_eq!(
+            score.instructions[0].primitive,
+            Primitive::Circle,
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn japanese_technical_pen_and_ordinary_pen_are_distinct_in_natural_positions() {
+    for source in [
+        "青の細い製図ペンの線を1本引く。",
+        "青の製図ペンの細い線を1本引く。",
+        "製図ペンで青の細い線を1本引く。",
+        "灰の細い製図ペンの破線の薄い線を1本引く。",
+    ] {
+        let stage = stage15(source, ResolvedInstructionLanguage::Ja);
+        let lowered = lower_verified_stage15_score(
+            stage.verified_effective_view(),
+            ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+        );
+        assert_eq!(
+            lowered.outcome(),
+            ScoreLoweringOutcome::Complete,
+            "{source}: {:?}",
+            lowered.gaps()
+        );
+        assert_eq!(
+            lowered.score().unwrap().instructions[0].weight,
+            Weight::TechnicalPen,
+            "{source}"
+        );
+    }
+    let stage = stage15(
+        "青の細いペンの線を1本引く。",
+        ResolvedInstructionLanguage::Ja,
+    );
+    let lowered = lower_verified_stage15_score(
+        stage.verified_effective_view(),
+        ScoreLoweringContext::resolve("square", Color::White).unwrap(),
+    );
+    assert_eq!(lowered.outcome(), ScoreLoweringOutcome::Complete);
+    assert_eq!(lowered.score().unwrap().instructions[0].weight, Weight::Pen);
+}

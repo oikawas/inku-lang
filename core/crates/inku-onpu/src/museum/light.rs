@@ -6,7 +6,7 @@ pub fn material(weight: &str) -> [f32; 4] {
     match weight {
         "silverpoint" | "hair" => [1., 0.11, 0.91, 0.],
         "pencil" => [2., 0.73, 0.29, 0.],
-        "pen" | "rotring" => [3., 0.17, 0.08, 0.],
+        "pen" | "rotring" | "technical_pen" => [3., 0.17, 0.08, 0.],
         "chalk" => [4., 0.99, 0., 0.],
         "oil_pastel" | "crayon" => [5., 0.57, 0., 0.14],
         "gouache" => [6., 0.41, 0.02, 0.],

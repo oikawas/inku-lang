@@ -207,9 +207,24 @@ fn digital_mark_is_bare(layer: &WorkPlanLayer) -> bool {
 /// Whether the printer leaves out a layer's handling: a digital mark with neither a fill nor
 /// a textured face does not show it (Saijiki v4), and the compiler would leave it out.
 fn handling_unseen(layer: &WorkPlanLayer, slot: WorkPlanSlot) -> bool {
-    slot == WorkPlanSlot::Handling
-        && layer.attribute(WorkPlanSlot::Tool) == Some("digital")
-        && digital_mark_is_bare(layer)
+    let technical_pen = layer.attribute(WorkPlanSlot::Tool) == Some("technical_pen");
+    let technical_unseen = technical_pen
+        && match slot {
+            WorkPlanSlot::Handling => layer.attribute(slot) == Some("dense"),
+            WorkPlanSlot::Bleeding
+            | WorkPlanSlot::Fineness
+            | WorkPlanSlot::Density
+            | WorkPlanSlot::Underlayer => true,
+            WorkPlanSlot::Surface => matches!(
+                layer.attribute(slot),
+                Some("sweep" | "brushmarks" | "grain" | "stipple" | "mezzotint")
+            ),
+            _ => false,
+        };
+    technical_unseen
+        || slot == WorkPlanSlot::Handling
+            && layer.attribute(WorkPlanSlot::Tool) == Some("digital")
+            && digital_mark_is_bare(layer)
 }
 
 /// The plan slot of a きめ word: the size (細かい・粗い) or the packing (密な・疎な) of a
@@ -1382,7 +1397,10 @@ fn print_layer_ja(
         }
         out.push_str(&surface(WorkPlanSlot::MotionQuality, quality, ja));
     }
-    if let Some(bleeding) = layer.attribute(WorkPlanSlot::Bleeding) {
+    if let Some(bleeding) = layer
+        .attribute(WorkPlanSlot::Bleeding)
+        .filter(|_| !handling_unseen(layer, WorkPlanSlot::Bleeding))
+    {
         out.push_str(&surface(WorkPlanSlot::Bleeding, bleeding, ja));
         out.push_str(no);
     }
@@ -1469,7 +1487,10 @@ fn print_layer_en(
         }
         words.push(surface(WorkPlanSlot::MotionQuality, quality, en));
     }
-    if let Some(bleeding) = layer.attribute(WorkPlanSlot::Bleeding) {
+    if let Some(bleeding) = layer
+        .attribute(WorkPlanSlot::Bleeding)
+        .filter(|_| !handling_unseen(layer, WorkPlanSlot::Bleeding))
+    {
         words.push(surface(WorkPlanSlot::Bleeding, bleeding, en));
     }
     let cycle = numeric.and_then(|numeric| numeric.cycle.as_deref());

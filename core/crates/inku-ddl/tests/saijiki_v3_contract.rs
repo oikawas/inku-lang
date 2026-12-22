@@ -211,3 +211,28 @@ fn new_tools_and_english_aliases_compile_to_v024_while_older_tools_keep_their_ed
     assert_eq!(result.outcome(), ScoreLoweringOutcome::Complete);
     assert_ne!(result.score().unwrap().version, "0.24.0");
 }
+
+#[test]
+fn technical_pen_and_hyphen_alias_compile_as_one_new_tool() {
+    for word in ["technical pen", "technical-pen"] {
+        for source in [
+            format!("Draw one blue thin {word} line at horizontal 0.5, vertical 0.5."),
+            format!("Draw one blue thin line with a {word} at horizontal 0.5, vertical 0.5."),
+        ] {
+            let result = compile(&source);
+            assert_eq!(
+                result.outcome(),
+                ScoreLoweringOutcome::Complete,
+                "{source}: {:?}",
+                result.upstream_diagnostics()
+            );
+            let score = result.score().unwrap();
+            assert_eq!(score.version, "0.27.0", "{source}");
+            assert_eq!(
+                score.instructions[0].weight,
+                Weight::TechnicalPen,
+                "{source}"
+            );
+        }
+    }
+}

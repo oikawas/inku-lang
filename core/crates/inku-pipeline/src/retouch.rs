@@ -109,6 +109,28 @@ fn changeable(instruction: &SemanticInstruction) -> bool {
         && (instruction.entity.touch.is_some() || instruction.sequence.is_none())
 }
 
+fn technical_pen_incompatible(instruction: &SemanticInstruction) -> bool {
+    let surface = &instruction.entity.surface;
+    instruction.entity.fluctuation.spread.is_some()
+        || surface
+            .intensity
+            .as_ref()
+            .is_some_and(|term| term.identity.id == "dense")
+        || surface.quality.as_ref().is_some_and(|term| {
+            matches!(
+                term.identity.id.as_str(),
+                "sweep" | "brushmarks" | "grain" | "stipple" | "aquatint" | "bleed"
+            )
+        })
+        || surface.fineness.is_some()
+        || surface.density.is_some()
+        || surface.underlayer.is_some()
+        || surface
+            .process
+            .as_ref()
+            .is_some_and(|term| matches!(term.identity.id.as_str(), "scraped" | "restated"))
+}
+
 fn read(instructions: &[SemanticInstruction]) -> Vec<TouchSentence> {
     instructions
         .iter()
@@ -293,6 +315,9 @@ fn retouch_with_edits_over(
         else {
             return unchanged("unchangeable_sentence");
         };
+        if value == "technical_pen" && technical_pen_incompatible(instruction) {
+            return unchanged("unsupported_technical_pen_appearance");
+        }
         let word = match language {
             ResolvedInstructionLanguage::Ja => tool.ja.as_str(),
             ResolvedInstructionLanguage::En => tool.en.as_str(),
@@ -386,16 +411,39 @@ mod tests {
     }
 
     #[test]
-    fn the_saijiki_names_eleven_tools() {
+    fn the_saijiki_names_twelve_tools() {
         let read = answer("背景を白で埋める。", "ja", json!({}));
         assert_eq!(read["schema"], RETOUCH_SCHEMA_ID);
         let tools = read["tools"].as_array().expect("tools");
         // Saijiki v3 (2026-10-31): the six retired tools are not offered.
-        assert_eq!(tools.len(), 11);
+        assert_eq!(tools.len(), 12);
         assert_eq!(
             tools[0],
             json!({"value": "silverpoint", "ja": "銀筆", "en": "silverpoint"})
         );
+    }
+
+    #[test]
+    fn technical_pen_retouch_refuses_a_word_it_would_have_to_drop() {
+        for source in [
+            "赤のにじみのペンの円を1個置く。",
+            "赤のペンの濃い円を1個置く。",
+            "赤のペンの点描の円を1個置く。",
+            "赤のペンの削り跡の円を1個置く。",
+        ] {
+            let result = answer(source, "ja", json!({"0":"technical_pen"}));
+            assert_eq!(result["outcome"], "unchanged", "{source}: {result}");
+            assert_eq!(
+                result["reason"], "unsupported_technical_pen_appearance",
+                "{source}: {result}"
+            );
+        }
+        let result = answer(
+            "赤のペンの薄い円を1個置く。",
+            "ja",
+            json!({"0":"technical_pen"}),
+        );
+        assert_eq!(result["outcome"], "retouched", "{result}");
     }
 
     #[test]

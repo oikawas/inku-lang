@@ -125,6 +125,11 @@ pub enum ScoreFieldGap {
         category: String,
         id: String,
     },
+    /// Ink spread has no effect on the precise technical-pen mark.
+    UnsupportedInkSpreadForTechnicalPen {
+        category: String,
+        id: String,
+    },
     /// A dashed or dotted word (破線・点線) on an arc or a closed shape (Saijiki v4): every
     /// tool draws them as one hand contour without dashes, and only a line and a free line
     /// lay a dashed line. Only the word is left out.
@@ -259,6 +264,7 @@ pub enum ScoreAppearanceField {
 pub enum ScoreInstructionField {
     LayoutDirection,
     FluctuationAmplitude,
+    InkSpread,
     /// Every sway word of the mark (振れ幅・波の間隔・揺れの質).
     Fluctuation,
 }

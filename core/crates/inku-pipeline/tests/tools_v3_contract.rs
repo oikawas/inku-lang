@@ -5,7 +5,7 @@ use inku_pipeline::saved_variants::{drawn_tools, score_with_tools};
 use serde_json::json;
 use std::collections::BTreeMap;
 
-const CURRENT: [&str; 11] = [
+const CURRENT: [&str; 12] = [
     "silverpoint",
     "pencil",
     "pen",
@@ -17,11 +17,12 @@ const CURRENT: [&str; 11] = [
     "painting_knife",
     "etching",
     "computer",
+    "technical_pen",
 ];
 /// The ids of the tools the work plan offers: its values are made from the
 /// English of the word, which Saijiki v4 gives as `digital` for the Score's
 /// `computer`.
-const PLAN_TOOLS: [&str; 11] = [
+const PLAN_TOOLS: [&str; 12] = [
     "silverpoint",
     "pencil",
     "pen",
@@ -33,6 +34,7 @@ const PLAN_TOOLS: [&str; 11] = [
     "painting_knife",
     "etching",
     "digital",
+    "technical_pen",
 ];
 const OLD: [&str; 6] = [
     "rotring",
@@ -50,16 +52,16 @@ fn current_tools_are_offered_and_saved_tools_remain_readable() {
         CURRENT
     );
     let readable = readable_tools();
-    assert_eq!(readable.len(), 17);
+    assert_eq!(readable.len(), 18);
     assert_eq!(
-        readable[..11]
+        readable[..12]
             .iter()
             .map(|x| x.value.as_str())
             .collect::<Vec<_>>(),
         CURRENT
     );
     assert_eq!(
-        readable[11..]
+        readable[12..]
             .iter()
             .map(|x| x.value.as_str())
             .collect::<Vec<_>>(),
@@ -92,6 +94,13 @@ fn saved_variants_raise_only_new_weights_and_do_not_rename_old_drawn_tools() {
         assert_eq!(changed["version"], "0.9.0");
         assert_eq!(changed["instructions"][0]["weight"], value);
     }
+    let changed = score_with_tools(&score, &BTreeMap::from([(0, "technical_pen".to_owned())]));
+    assert_eq!(changed["version"], "0.27.0");
+    let newer = json!({"version":"0.28.0","instructions":[{"weight":"pen","arrangement":{"resolved":{"owner":{"kind":"source_instruction","instruction_index":0}}}}]});
+    assert_eq!(
+        score_with_tools(&newer, &BTreeMap::from([(0, "technical_pen".to_owned())]))["version"],
+        "0.28.0"
+    );
 }
 
 #[test]
@@ -121,7 +130,7 @@ fn stage1_offers_every_tool_with_bilingual_description_for_all_12_forms() {
         ResolvedInstructionLanguage::En,
     ] {
         let guidance = saijiki_tool_guidance(lang).unwrap();
-        assert_eq!(guidance.lines().count(), 11);
+        assert_eq!(guidance.lines().count(), 12);
         for word in &category.words {
             if word.prompt {
                 let desc = word
@@ -289,7 +298,7 @@ fn tool_labels_in_the_saved_variant_plan_include_the_six_legacy_names() {
     assert_eq!(response["outcome"], "ok", "{response}");
     let labels = response["tool_labels"].as_array().unwrap();
     let expected = readable_tools();
-    assert_eq!(labels.len(), 17);
+    assert_eq!(labels.len(), 18);
     for (label, tool) in labels.iter().zip(expected) {
         assert_eq!(
             label,

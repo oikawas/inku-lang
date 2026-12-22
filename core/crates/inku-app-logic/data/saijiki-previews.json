@@ -104,6 +104,14 @@
         "fragment": "<path d=\"M22 54 C58 37 106 58 158 39 L158 41 C106 60 58 39 22 55 Z\" fill=\"#2b2b2b\"/>"
       }
     },
+    "製図ペン": {
+      "example_ja": "製図ペンの破線を引く",
+      "example_en": "Draw a dashed technical pen line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 54 C58 37 106 58 158 39\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"3\" stroke-linecap=\"butt\" stroke-dasharray=\"12 7\"/>"
+      }
+    },
     "チョーク": {
       "example_ja": "白いチョークの線",
       "example_en": "A white chalk line",

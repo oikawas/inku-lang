@@ -156,62 +156,62 @@ const GOLDEN: [(&str, &str, &str); 12] = [
     (
         "w01",
         include_str!("fixtures/materials/w01.json"),
-        "0be63483b0e7f2ade0ab710c984a2ad531fc1e9ecea6616ed53c2e0faa9f859b",
+        "89ca82a9467c20c1c78607c70ead243d6c69a212bc74f7e189713829a6bcedaf",
     ),
     (
         "w02",
         include_str!("fixtures/materials/w02.json"),
-        "2928e16b86ae34e97efbc64ba0c24ff83747c135acbfac522349c7aa3b91f19e",
+        "f86657d74c8b5413dfdf3395e2a9f0b2fad8267f32b6253ee7ff15bc4a42cfe3",
     ),
     (
         "w03",
         include_str!("fixtures/materials/w03.json"),
-        "f50be26b3ed474c35cfa419c50e934a9d8ffb8bba838b2de7f6745c49d95ee59",
+        "54cc8a195dd982ff7eed33dfe7fb5647b3fc87504dc1df9d9e4f380e65bf7527",
     ),
     (
         "w04",
         include_str!("fixtures/materials/w04.json"),
-        "b04e1dba39e2ec5f30455b3a1b56b2b87cc2f1e625387742678482e7de9fad39",
+        "f61f9ae99ca3c791327ff46f202f8503e6debef4566a3b69507863ee4a34322b",
     ),
     (
         "w05",
         include_str!("fixtures/materials/w05.json"),
-        "98f5cf0a5c4a2df24092d27c6445942ab17cf82db606b9303b329825b5ae7554",
+        "7aafbf9ee07ba86407d6ce4edef2330bfb10c024270f3b55f2510c9082e89847",
     ),
     (
         "w06",
         include_str!("fixtures/materials/w06.json"),
-        "1b030925ccc613bd0b79e087de4c127e40f1039ff2df2a25b479929aa889a126",
+        "9155de78e47761c5085c5481ac76210fb537f5eda354ba977c7926a88d025831",
     ),
     (
         "w07",
         include_str!("fixtures/materials/w07.json"),
-        "9cdad72d93a2e706f6b24278db416daf2ff83626c3ef72248194c0c6e88020c1",
+        "b36e78837102a9f5160e6e7f56b73ffe1b4f41233ebbefb38f4e0dfc42463a1d",
     ),
     (
         "w08",
         include_str!("fixtures/materials/w08.json"),
-        "41221bf5f2549fc933a6182fc4eeb01619a2ab220b417500e8c0db63425e0f5c",
+        "2804fd85297dfa51ae5f66e61350c7ee5ecc9150d3bf9f8f5dcf79faaa45b709",
     ),
     (
         "w09",
         include_str!("fixtures/materials/w09.json"),
-        "acbbb76746b89b88e413906398fb191d11b73749f88b06f1593a3176d7d43bf3",
+        "e3519987409ed747c352621e29c3112c3b4780b634ccb48cb8de0e0f84335d7a",
     ),
     (
         "w10",
         include_str!("fixtures/materials/w10.json"),
-        "76affed13336f367db8acae67600a19b5605daa557b459f444b141746de9857e",
+        "f575545c0dba05986ad4490fa7b72306fab8393de5fe72d7ef9e079bd447e017",
     ),
     (
         "w11",
         include_str!("fixtures/materials/w11.json"),
-        "92121c7c8fe2e77016fa87f1e17394e4735a441ab25f14a569e518c9c63bcf06",
+        "286f82d0b013398775096fb14a9e4b3fbe8bbd0cc40df32d4ceb94099019b698",
     ),
     (
         "w12",
         include_str!("fixtures/materials/w12.json"),
-        "db4e05f874f0d907716b023216f1ebebbf0bf9d8946fede83f2931379aef9c7f",
+        "a895e53f0707fc4cb64910ae5f8852617c779eb4eb905ede1b4759cd3a151435",
     ),
 ];
 
@@ -223,7 +223,7 @@ fn t_det_2_frozen_materials_compose_to_the_golden_onpu_digests() {
             let material: OnpuMaterial = serde_json::from_str(text).unwrap();
             (*key, {
                 let score = onpu_from_material(&material).unwrap();
-                assert_eq!(score.engine_version, 11);
+                assert_eq!(score.engine_version, 12);
                 onpu_digest(&score).unwrap()
             })
         })

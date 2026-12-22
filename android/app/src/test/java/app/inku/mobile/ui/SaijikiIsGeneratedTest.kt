@@ -111,12 +111,12 @@ class SaijikiIsGeneratedTest {
     fun testTouchWordsMatchTheServerOrderIncludingTheSilverpoint() {
         val touch = saijikiGroups(UiLanguage.Ja).first { it.key == "tezawari" }
         assertEquals(
-            listOf("銀筆", "鉛筆", "ペン", "チョーク", "オイルパステル", "ガッシュ", "水彩", "油彩", "ペインティングナイフ", "エッチング", "デジタル"),
+            listOf("銀筆", "鉛筆", "ペン", "チョーク", "オイルパステル", "ガッシュ", "水彩", "油彩", "ペインティングナイフ", "エッチング", "デジタル", "製図ペン"),
             touch.words,
         )
         val touchEn = saijikiGroups(UiLanguage.En).first { it.key == "tezawari" }
         assertEquals(
-            listOf("silverpoint", "pencil", "pen", "chalk", "oil pastel", "gouache", "watercolor", "oil paint", "painting knife", "etching", "digital"),
+            listOf("silverpoint", "pencil", "pen", "chalk", "oil pastel", "gouache", "watercolor", "oil paint", "painting knife", "etching", "digital", "technical pen"),
             touchEn.words,
         )
     }

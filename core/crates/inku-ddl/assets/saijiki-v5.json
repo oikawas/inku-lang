@@ -304,8 +304,8 @@
           "surface_ja": "ペン",
           "surface_en": "pen",
           "physical_description": {
-            "ja": "インクの線の痕。わずかなむらがあり、均一で硬い製図線にもなる。",
-            "en": "An ink line trace with slight variation; it can also be a uniform, hard drafting line."
+            "ja": "インクの線の痕。わずかなむらがある。",
+            "en": "An ink line trace with slight variation."
           },
           "description": {
             "ja": "明瞭さを保ちながら、わずかな幅と軌道の変化を持つ。",
@@ -490,6 +490,27 @@
           "score_value": "computer",
           "marker_surfaces_ja": null,
           "marker_surfaces_en": null
+        },
+        {
+          "id": "technical_pen",
+          "surface_ja": "製図ペン",
+          "surface_en": "technical pen",
+          "physical_description": {
+            "ja": "指定した道筋を一定の太さでたどるインクの線。",
+            "en": "An ink line that follows the given path at a constant width."
+          },
+          "description": {
+            "ja": "指定した道筋を一定の太さでたどる。線の端は指定した位置に止まり、面は選んだ色で均一に塗る。",
+            "en": "Follows the given path at a constant width. Lines stop at their endpoints. Flat fills use the chosen color evenly."
+          },
+          "default": false,
+          "prompt": true,
+          "display": true,
+          "marker": null,
+          "score_value": "technical_pen",
+          "marker_surfaces_ja": null,
+          "marker_surfaces_en": null,
+          "parser_surfaces_en": ["technical-pen"]
         }
       ],
       "marker_order_ja": null,

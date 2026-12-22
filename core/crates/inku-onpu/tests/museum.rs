@@ -140,6 +140,7 @@ fn tool_names_and_legacy_finishes() {
         assert!(m[1..].iter().all(|x| (0.0..=1.).contains(x)));
     }
     for (old, current) in [
+        ("technical_pen", "pen"),
         ("rotring", "pen"),
         ("crayon", "oil_pastel"),
         ("brush_thin", "watercolor"),

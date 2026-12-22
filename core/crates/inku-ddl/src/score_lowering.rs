@@ -4975,6 +4975,9 @@ fn instruction_field_for_gap(gap: &ScoreFieldGap) -> Option<ScoreInstructionFiel
         ScoreFieldGap::UnsupportedFluctuationOnPoint { .. } => {
             Some(ScoreInstructionField::Fluctuation)
         }
+        ScoreFieldGap::UnsupportedInkSpreadForTechnicalPen { .. } => {
+            Some(ScoreInstructionField::InkSpread)
+        }
         _ => None,
     }
 }
@@ -4997,6 +5000,7 @@ fn omit_instruction_field(input: &mut ScoreLoweringInput<'_>, field: ScoreInstru
     match field {
         ScoreInstructionField::LayoutDirection => input.layout_direction = None,
         ScoreInstructionField::FluctuationAmplitude => input.fluctuation[0] = None,
+        ScoreInstructionField::InkSpread => input.ink_spread = None,
         ScoreInstructionField::Fluctuation => input.fluctuation = [None; 3],
     }
 }
@@ -5200,6 +5204,12 @@ fn source_span_for_gap(
                 .or(fluctuation.frequency.as_ref())
                 .map(|term| term.provenance.source.span)
         }
+        ScoreFieldGap::UnsupportedInkSpreadForTechnicalPen { .. } => instruction
+            .entity
+            .fluctuation
+            .spread
+            .as_ref()
+            .map(|term| term.provenance.source.span),
         _ => None,
     }
     .unwrap_or(instruction.entity.head.source().span)
@@ -5384,6 +5394,7 @@ fn macro_key_for_gap(gap: &ScoreFieldGap) -> Option<String> {
         | ScoreFieldGap::UnsupportedSurfaceIntensityForDigital { .. } => {
             Some("surface_intensity".to_owned())
         }
+        ScoreFieldGap::UnsupportedInkSpreadForTechnicalPen { .. } => Some("ink_spread".to_owned()),
         ScoreFieldGap::UnsupportedActionIdentity { .. } | ScoreFieldGap::MissingPlaceAction => {
             Some("movement".to_owned())
         }
@@ -6864,7 +6875,19 @@ fn resolve_complete_object<'a>(
         "finite lowering never materializes repeated count"
     );
 
+    let technical_pen = input
+        .touch
+        .is_some_and(|touch| touch.category == "touch" && touch.id == "technical_pen");
     let process = lay_process_word(input, primitive, &mut gaps);
+    if technical_pen
+        && let Some(identity) = input.surface_process
+        && matches!(identity.id, "scraped" | "restated")
+    {
+        gaps.push(ScoreFieldGap::UnsupportedProcess {
+            category: identity.category.to_owned(),
+            id: identity.id.to_owned(),
+        });
+    }
     let color_cycle = input
         .color_cycle
         .iter()
@@ -6928,6 +6951,19 @@ fn resolve_complete_object<'a>(
         }
         None => None,
     };
+    if technical_pen
+        && primitive != Primitive::Point
+        && let Some(identity) = input.surface
+        && matches!(
+            identity.id,
+            "sweep" | "brushmarks" | "grain" | "stipple" | "aquatint" | "bleed"
+        )
+    {
+        gaps.push(ScoreFieldGap::UnsupportedSurfaceIdentity {
+            category: identity.category.to_owned(),
+            id: identity.id.to_owned(),
+        });
+    }
     let (filled, surface) = if primitive == Primitive::Point
         && let Some(identity) = input.surface
     {
@@ -7017,6 +7053,26 @@ fn resolve_complete_object<'a>(
     };
     let (filled, surface) =
         lay_texture_words(input, primitive, arc_form, filled, surface, &mut gaps);
+    if technical_pen && surface.is_some() {
+        for identity in [input.surface_fineness, input.surface_density]
+            .into_iter()
+            .flatten()
+        {
+            if !gaps.iter().any(|gap| matches!(gap, ScoreFieldGap::UnsupportedSurfaceFineness { id, .. } if id == identity.id)) {
+                gaps.push(ScoreFieldGap::UnsupportedSurfaceFineness { category: identity.category.to_owned(), id: identity.id.to_owned() });
+            }
+        }
+        if let Some(identity) = input.surface_underlayer
+            && !gaps
+                .iter()
+                .any(|gap| matches!(gap, ScoreFieldGap::UnsupportedSurfaceUnderlayer { .. }))
+        {
+            gaps.push(ScoreFieldGap::UnsupportedSurfaceUnderlayer {
+                category: identity.category.to_owned(),
+                id: identity.id.to_owned(),
+            });
+        }
+    }
     let surface_intensity = match input.surface_intensity {
         None => SurfaceIntensity::Normal,
         Some(identity)
@@ -7039,6 +7095,16 @@ fn resolve_complete_object<'a>(
             SurfaceIntensity::Normal
         }
     };
+    if technical_pen
+        && let Some(identity) = input.surface_intensity
+        && identity.category == "handling"
+        && identity.id == "dense"
+    {
+        gaps.push(ScoreFieldGap::UnsupportedSurfaceIntensity {
+            category: identity.category.to_owned(),
+            id: identity.id.to_owned(),
+        });
+    }
     // The digital tool draws a line, an arc, a free line and an outline from grid cells
     // whose tone does not follow the handling (inku-render mark_paths.rs); only its fills
     // and the textured faces read it. On a mark with neither the word says nothing, so it
@@ -7211,6 +7277,15 @@ fn resolve_complete_object<'a>(
     }
     let ink_spread = match input.ink_spread {
         None => None,
+        Some(identity)
+            if technical_pen && identity.category == "variation" && identity.id == "bleeding" =>
+        {
+            gaps.push(ScoreFieldGap::UnsupportedInkSpreadForTechnicalPen {
+                category: identity.category.to_owned(),
+                id: identity.id.to_owned(),
+            });
+            None
+        }
         Some(identity) if identity.category == "variation" && identity.id == "bleeding" => {
             Some(inku_score::InkSpread::Bleed)
         }

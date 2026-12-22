@@ -142,14 +142,14 @@ pub fn drawn_tools(score: &Value, sentences: &[usize]) -> BTreeMap<usize, String
 /// The saved Score with each asked sentence's instructions drawn with its tool
 /// (`tool_variants.score_with_tools`).
 ///
-/// A tool of Saijiki v3 needs Score 0.24.0, so a saved Score of an earlier
-/// edition that takes one is raised to 0.24.0; the editions accumulate, so the
-/// rest of the Score keeps its fields. A Score before 0.20.0 then joins a line
+/// A Saijiki v3 tool needs Score 0.24.0; the technical pen needs 0.27.0.
+/// Raise an older Score to the latest edition its selected tools require. The
+/// editions accumulate, so the rest of the Score keeps its fields. A Score before 0.20.0 then joins a line
 /// to the nearest point of a closed shape's outline, as every current Score does.
 #[must_use]
 pub fn score_with_tools(score: &Value, asked: &BTreeMap<usize, String>) -> Value {
     let mut changed = score.clone();
-    let mut takes_edition_0_24 = false;
+    let mut minimum = inku_score::ScoreEdition::V0_1;
     if let Some(instructions) = changed
         .get_mut("instructions")
         .and_then(Value::as_array_mut)
@@ -160,13 +160,17 @@ pub fn score_with_tools(score: &Value, asked: &BTreeMap<usize, String>) -> Value
                 index.and_then(|index| asked.get(&index)),
                 instruction.as_object_mut(),
             ) {
-                takes_edition_0_24 |= tool_requires_edition_0_24(tool);
+                if tool == "technical_pen" {
+                    minimum = minimum.max(inku_score::ScoreEdition::V0_27);
+                } else if tool_requires_edition_0_24(tool) {
+                    minimum = minimum.max(inku_score::ScoreEdition::V0_24);
+                }
                 object.insert("weight".to_owned(), Value::String(tool.clone()));
             }
         }
     }
-    if takes_edition_0_24 {
-        raise_to_edition_0_24(&mut changed);
+    if minimum > inku_score::ScoreEdition::V0_1 {
+        raise_to_edition(&mut changed, minimum);
     }
     changed
 }
@@ -177,17 +181,17 @@ fn tool_requires_edition_0_24(tool: &str) -> bool {
         .any(|weight| weight.requires_edition_0_24() && weight.as_str() == tool)
 }
 
-/// Raise the Score's version to 0.24.0 unless it already names that edition or
+/// Raise the Score's version to the minimum unless it already names that edition or
 /// a later one (a newer one stays as it is). A Score without a version is read
 /// as 0.1.0, as a saved Score is everywhere.
-fn raise_to_edition_0_24(score: &mut Value) {
+fn raise_to_edition(score: &mut Value, minimum: inku_score::ScoreEdition) {
     use inku_score::{ScoreEdition, ScoreVersionClass};
     let class = score.get("version").and_then(Value::as_str).map_or(
         ScoreVersionClass::Known(ScoreEdition::V0_1),
         ScoreEdition::classify,
     );
     let already = match class {
-        ScoreVersionClass::Known(edition) => edition >= ScoreEdition::V0_24,
+        ScoreVersionClass::Known(edition) => edition >= minimum,
         ScoreVersionClass::Newer => true,
         ScoreVersionClass::Unsupported => false,
     };
@@ -197,7 +201,7 @@ fn raise_to_edition_0_24(score: &mut Value) {
     if let Some(object) = score.as_object_mut() {
         object.insert(
             "version".to_owned(),
-            Value::String(inku_score::ScoreEdition::V0_24.as_str().to_owned()),
+            Value::String(minimum.as_str().to_owned()),
         );
     }
 }

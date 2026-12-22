@@ -428,7 +428,7 @@ fn saved_portrait_uses_the_rounded_down_canvas() {
         (score.seed.0, onpu_digest(&score).unwrap()),
         (
             14315741823210067899,
-            "ba23e1342fa09c6c59e51f10c1c49a87109e408124b8cee964968077d4715779".to_owned()
+            "cbc3776af36a8f1b088ab800465681f696990a921d7e8fc1d25be7f08e9788cc".to_owned()
         )
     );
 }

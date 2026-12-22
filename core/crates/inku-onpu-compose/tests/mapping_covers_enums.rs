@@ -51,7 +51,7 @@ fn keys<V>(table: &BTreeMap<String, V>) -> BTreeSet<String> {
 fn weight_rows_cover_every_tool() {
     let mapping = mapping_asset();
     let all = names(Weight::ALL);
-    assert_eq!(all.len(), 17);
+    assert_eq!(all.len(), 18);
     assert_eq!(keys(&mapping.weight_voice), all);
     assert_eq!(keys(&mapping.weight_alias), all);
     // The six older tools record their successors; a successor is not old.

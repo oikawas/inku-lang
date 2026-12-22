@@ -28,7 +28,7 @@ pub fn fixture_path(name: &str) -> PathBuf {
 
 pub fn onpu(name: &str) -> Onpu {
     let score: Onpu = serde_json::from_slice(&std::fs::read(fixture_path(name)).unwrap()).unwrap();
-    assert_eq!(score.engine_version, 11);
+    assert_eq!(score.engine_version, 12);
     score
 }
 

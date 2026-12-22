@@ -72,6 +72,7 @@
     "unsupported_surface_without_face",
     "unsupported_fluctuation_on_point",
     "unsupported_surface_intensity_for_digital",
+    "unsupported_ink_spread_for_technical_pen",
     "unsupported_continuity_without_line",
     "unsupported_surface_brushmarks",
     "unsupported_process",

@@ -2304,7 +2304,7 @@ mod tests {
     fn tool_guidance_is_bilingual_ordered_and_prompt_only() {
         let ja = saijiki_tool_guidance(ResolvedInstructionLanguage::Ja).unwrap();
         let en = saijiki_tool_guidance(ResolvedInstructionLanguage::En).unwrap();
-        // Saijiki v3 (2026-10-31): the eleven tools in the asset's order.
+        // Saijiki v5: the twelve tools in the asset's order.
         let expected_ja = [
             "銀筆",
             "鉛筆",
@@ -2317,6 +2317,7 @@ mod tests {
             "ペインティングナイフ",
             "エッチング",
             "デジタル",
+            "製図ペン",
         ];
         let expected_en = [
             "silverpoint",
@@ -2330,6 +2331,7 @@ mod tests {
             "painting knife",
             "etching",
             "digital",
+            "technical pen",
         ];
         let ja_lines = ja.lines().collect::<Vec<_>>();
         let en_lines = en.lines().collect::<Vec<_>>();

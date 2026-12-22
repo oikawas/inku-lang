@@ -409,7 +409,7 @@ The document vocabulary is in `saijiki-v5.json`. Macro definitions use the close
 |---|---|---|
 | `shape` | `circle` (円), `ellipse` (楕円), `triangle` (三角), `square` (四角), `line` (線), `arc` (弧), `point` (点), `cloudform` (雲形), `polygon` (多角形) | **Only these 9** (`free_line` is rejected) |
 | `angle` | `horizontal` (水平), `vertical` (垂直), `diagonal` (斜め), `rising` (右上がり), `falling` (右下がり), `left_rising` (左上がり), `left_falling` (左下がり), `rotated` (回転) | All 8 valid (not on `point`) |
-| `touch` | `silverpoint` (銀筆), `pencil` (鉛筆), `pen` (ペン), `chalk` (チョーク), `oil_pastel` (オイルパステル), `gouache` (ガッシュ), `watercolor` (水彩), `oil_paint` (油彩), `painting_knife` (ペインティングナイフ), `etching` (エッチング), **`computer` (digital / デジタル)** | All 11 valid |
+| `touch` | `silverpoint` (銀筆), `pencil` (鉛筆), `pen` (ペン), `chalk` (チョーク), `oil_pastel` (オイルパステル), `gouache` (ガッシュ), `watercolor` (水彩), `oil_paint` (油彩), `painting_knife` (ペインティングナイフ), `etching` (エッチング), **`computer` (digital / デジタル)**, `technical_pen` (製図ペン) | All 12 valid |
 | `continuity` | `solid` (実線), `dashed` (破線), `dotted` (点線) | `dashed` / `dotted` on `line` only |
 | `surface` | `none` (empty / 空), `solid` (flat / 塗り), `sweep` (刷き), `brushmarks` (刷毛目), `grain` (粒), `stipple` (点描), `hatch` (平行線), `crosshatch` (交差線), **`aquatint` (mezzotint / メゾチント)** | See §3.7 for line/arc limits |
 | `handling` | `dense` (濃い), `temperate` (moderate / 程よい), `faint` (薄い) | For `surface_intensity` (`bleeding` is in `variation`) |

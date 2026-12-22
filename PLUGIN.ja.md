@@ -409,7 +409,7 @@ AI エージェントがユーザーの指示を受けて新しいプラグイ�
 |---|---|---|
 | `shape` | `circle`（円）, `ellipse`（楕円）, `triangle`（三角）, `square`（四角）, `line`（線）, `arc`（弧）, `point`（点）, `cloudform`（雲形）, `polygon`（多角形） | 左の **9 語のみ**使用可（`free_line` は不可） |
 | `angle` | `horizontal`（水平）, `vertical`（垂直）, `diagonal`（斜め）, `rising`（右上がり）, `falling`（右下がり）, `left_rising`（左上がり）, `left_falling`（左下がり）, `rotated`（回転） | 8 語すべて可（`point` には不可） |
-| `touch` | `silverpoint`（銀筆）, `pencil`（鉛筆）, `pen`（ペン）, `chalk`（チョーク）, `oil_pastel`（オイルパステル）, `gouache`（ガッシュ）, `watercolor`（水彩）, `oil_paint`（油彩）, `painting_knife`（ペインティングナイフ）, `etching`（エッチング）, **`computer`（デジタル）** | 11 語すべて可 |
+| `touch` | `silverpoint`（銀筆）, `pencil`（鉛筆）, `pen`（ペン）, `chalk`（チョーク）, `oil_pastel`（オイルパステル）, `gouache`（ガッシュ）, `watercolor`（水彩）, `oil_paint`（油彩）, `painting_knife`（ペインティングナイフ）, `etching`（エッチング）, **`computer`（デジタル）**, `technical_pen`（製図ペン） | 12 語すべて可 |
 | `continuity` | `solid`（実線）, `dashed`（破線）, `dotted`（点線） | `dashed`/`dotted` は `line` のみ |
 | `surface` | `none`（空）, `solid`（塗り）, `sweep`（刷き）, `brushmarks`（刷毛目）, `grain`（粒）, `stipple`（点描）, `hatch`（平行線）, `crosshatch`（交差線）, **`aquatint`（メゾチント）** | 線・弧の制約は §3.7 表を参照 |
 | `handling` | `dense`（濃い）, `temperate`（程よい）, `faint`（薄い） | `surface_intensity` 欄で使用（`bleeding` は `variation` に属します） |

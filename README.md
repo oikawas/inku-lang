@@ -313,7 +313,7 @@ The vocabulary dictionary (called **Saijiki** in the apps) holds a carefully cho
 |---|---|
 | forms | circle, ellipse, triangle, square, line, arc, free line, point, cloudform, polygon, semicircle, crescent |
 | angles | horizontal, vertical, diagonal, rising, falling, left-rising, left-falling, rotated |
-| touches | silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital |
+| touches | silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital, technical pen |
 | continuity | solid, dashed, dotted |
 | surfaces | empty, flat, sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint |
 | handling | dense, moderate, faint, bleeding |

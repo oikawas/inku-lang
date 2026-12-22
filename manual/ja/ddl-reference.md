@@ -591,7 +591,7 @@ Place a red arc at "left-edge" (horizontal 0 to 1/10, vertical 0 to 1). Place a 
 `点描`は面の技法、`点`は図形である。点を多数置くことと、円へ点描の面を付けることは別の指定。古い版の点描の意味で `点`を使わない。
 
 さばきは濃い・程よい・薄い・にじみ（dense・moderate・faint・bleeding）。にじみは濃淡や揺れと独立する。
-診断：線・自由線の塗りと開いた痕の面は `unsupported_surface_without_face`、点の揺れは `unsupported_fluctuation_on_point`、デジタルの線・輪郭のさばきは `unsupported_surface_intensity_for_digital`、弧と閉じた形の破線・点線は `unsupported_continuity_without_line`。該当語だけを外して残りを描く。
+診断：線・自由線の塗りと開いた痕の面は `unsupported_surface_without_face`、点の揺れは `unsupported_fluctuation_on_point`、デジタルの線・輪郭のさばきは `unsupported_surface_intensity_for_digital`、弧と閉じた形の破線・点線は `unsupported_continuity_without_line`。製図ペンのにじみは `unsupported_ink_spread_for_technical_pen`。該当語だけを外して残りを描く。
 
 ### 3.18 きめと下塗り
 
@@ -820,7 +820,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 | キー | 日本語 | 英語 | asset行数 | 扱い |
 |---|---|---|---:|---|
 | `katachi` | かたち | forms | 12 | 公開 |
-| `tezawari` | てざわり | touches | 11 | 公開 |
+| `tezawari` | てざわり | touches | 12 | 公開 |
 | `tsuranari` | つらなり | continuity | 3 | 公開 |
 | `omote` | おもて | surfaces | 9 | 公開 |
 | `sabaki` | さばき | handling | 4 | 公開 |
@@ -834,7 +834,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 | `kotei` | こうてい | processes | 3 | 公開 |
 | `aida` | あいだ | relations | 1 | `relations`別表から表示（鏡写し） |
 
-13類の合計は81語である。歳時記 v4 にあった かたむき・ばしょ・わりあい・おおきさ の4類と、あいだの10語は v5 の歳時記に無い（4.2）。
+13類の合計は82語である。歳時記 v4 にあった かたむき・ばしょ・わりあい・おおきさ の4類と、あいだの10語は v5 の歳時記に無い（4.2）。
 
 ### 4.1. かたち — forms
 
@@ -892,7 +892,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 |---|---|---|---|
 | 銀筆 | `silverpoint` | 揺れのほとんどない細かな線の痕。 | `銀筆の線を引く。` / `Draw a silverpoint line.` |
 | 鉛筆 | `pencil` | 連続した揺れ、薄い副線、微細な粒を持つ痕。 | `鉛筆の線を引く。` / `Draw a pencil line.` |
-| ペン | `pen` | インクの線の痕。わずかなむらがあり、均一で硬い製図線にもなる。資料上の既定注記がある。 | `ペンの線を引く。` / `Draw a pen line.` |
+| ペン | `pen` | インクの線の痕。わずかなむらがある。資料上の既定注記がある。 | `ペンの線を引く。` / `Draw a pen line.` |
 | チョーク | `chalk` | 色の粉や蝋の擦れに、かすれと細かな隙間、粒状の欠けが残る。 | `チョークの線を引く。` / `Draw a chalk line.` |
 | オイルパステル | `oil pastel` | 蝋と油の不透明な色を厚く擦り重ね、短い運びの跡と紙の目が残る。 | `オイルパステルの線を引く。` / `Draw an oil pastel line.` |
 | ガッシュ | `gouache` | 水で溶いた不透明な色がつやの無い平らな塗りに乾き、筆の濃淡と擦れた副線が残る。 | `ガッシュの線を引く。` / `Draw a gouache line.` |
@@ -901,6 +901,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 | ペインティングナイフ | `painting knife` | ナイフで盛って伸ばした絵具の平らな面に、稜と縁、かすれが残る。 | `ペインティングナイフの線を引く。` / `Draw a painting knife line.` |
 | エッチング | `etching` | 酸で腐食させた太さのそろった線に、わずかな荒れと丸い端が残り、線の重ねで陰を作る。 | `エッチングの線を引く。` / `Draw an etching line.` |
 | デジタル | `digital` | 同じ周期で正確に反復する線の揺れ。 | `デジタルの線を引く。` / `Draw a digital line.` |
+| 製図ペン | `technical pen` | 指定の道を一定の太さでたどり、線端で止まり、選んだ色で塗る。`technical-pen` も同じ語。 | `製図ペンの破線を引く。` / `Draw a dashed technical pen line.` |
 
 歳時記 v3（2026-10-31）で、てざわりの語を12から11にした。ロットリングはペンに、クレヨンはチョークに、細筆・太筆はガッシュに、ビュラン・ドライポイントはエッチングにまとめ、オイルパステル・水彩・ペインティングナイフを足した。旧い6語は今の指示書では読まない。保存した指示書とプラグインの定義は、版の移行で一度だけ新しい語へ書き換え、太さの語も元の幅に最も近い段へ直す（例: `ロットリングの線` は `細いペンの線`、`太筆の線` は `太いガッシュの線`）。保存したScoreの旧い道具は、今までの描き方のまま描く。英語は `oil-pastel`・`painting-knife`・`watercolour` も同じ語として読む。
 

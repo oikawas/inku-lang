@@ -584,7 +584,7 @@ Surfaces are empty, flat, sweep, brushmarks, grain, stipple, hatch, crosshatch a
 Stipple is a surface technique; point is a drawing head. Placing many points differs from giving a circle a stipple face. Do not use the retired Japanese 点 spelling for stipple.
 
 Handling is dense, moderate, faint and bleeding. Bleeding is independent of intensity and sway.
-Diagnostics: `unsupported_surface_without_face` covers flat on lines/free lines and unsupported open-mark surfaces; `unsupported_fluctuation_on_point` covers point sway; `unsupported_surface_intensity_for_digital` covers handling on digital lines/outlines; `unsupported_continuity_without_line` covers dashed/dotted arcs and closed shapes. Only the offending word is omitted.
+Diagnostics: `unsupported_surface_without_face` covers flat on lines/free lines and unsupported open-mark surfaces; `unsupported_fluctuation_on_point` covers point sway; `unsupported_surface_intensity_for_digital` covers handling on digital lines/outlines; `unsupported_continuity_without_line` covers dashed/dotted arcs and closed shapes. `unsupported_ink_spread_for_technical_pen` covers bleeding with a technical pen. Only the offending word is omitted.
 
 ### 3.18 Fineness and underpainting
 
@@ -813,7 +813,7 @@ The `default=true` flags on pen, solid, empty, and black annotate the reference 
 | Key | Japanese | English | Asset rows | Status |
 |---|---|---|---:|---|
 | `katachi` | かたち | forms | 12 | Public |
-| `tezawari` | てざわり | touches | 11 | Public |
+| `tezawari` | てざわり | touches | 12 | Public |
 | `tsuranari` | つらなり | continuity | 3 | Public |
 | `omote` | おもて | surfaces | 9 | Public |
 | `sabaki` | さばき | handling | 4 | Public |
@@ -827,7 +827,7 @@ The `default=true` flags on pen, solid, empty, and black annotate the reference 
 | `kotei` | こうてい | processes | 3 | Public |
 | `aida` | あいだ | relations | 1 | Displayed from the separate `relations` table (mirrored) |
 
-The 13 categories hold 81 words in total. The four categories of Saijiki v4 — angles, places, proportions, and sizes — and ten relation words are not in the v5 Saijiki ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)).
+The 13 categories hold 82 words in total. The four categories of Saijiki v4 — angles, places, proportions, and sizes — and ten relation words are not in the v5 Saijiki ([4.2](#42-positions-angles-proportions-and-sizes-through-saijiki-v4)).
 
 ### 4.1. Forms — かたち
 
@@ -885,7 +885,7 @@ Touches describe the tool's trace, rather than line width itself. All ten primit
 |---|---|---|---|
 | 銀筆 | `silverpoint` | A fine line trace with almost no sway. | `銀筆の線を引く。` / `Draw a silverpoint line.` |
 | 鉛筆 | `pencil` | A continuously swaying trace with faint secondary lines and fine grain. | `鉛筆の線を引く。` / `Draw a pencil line.` |
-| ペン | `pen` | An ink line trace with slight variation; it can also be a uniform, hard drafting line. Carries the reference's default annotation. | `ペンの線を引く。` / `Draw a pen line.` |
+| ペン | `pen` | An ink line trace with slight variation. Carries the reference's default annotation. | `ペンの線を引く。` / `Draw a pen line.` |
 | チョーク | `chalk` | Colored powdery or waxy rubbing with scratchiness, fine gaps, and granular breaks. | `チョークの線を引く。` / `Draw a chalk line.` |
 | オイルパステル | `oil pastel` | Opaque waxy, oily color rubbed on thickly, leaving short stroke marks and the paper's tooth. | `オイルパステルの線を引く。` / `Draw an oil pastel line.` |
 | ガッシュ | `gouache` | Opaque water-based color that dries to a flat, matte coat, with brush tonal variation and rubbed secondary lines. | `ガッシュの線を引く。` / `Draw a gouache line.` |
@@ -894,6 +894,7 @@ Touches describe the tool's trace, rather than line width itself. All ten primit
 | ペインティングナイフ | `painting knife` | Paint heaped and spread with a knife into flat planes, leaving ridges, edges, and dry streaks. | `ペインティングナイフの線を引く。` / `Draw a painting knife line.` |
 | エッチング | `etching` | Acid-bitten lines of even width with slightly rough edges and round ends; shading is built by layering lines. | `エッチングの線を引く。` / `Draw an etching line.` |
 | デジタル | `digital` | Line sway repeating at the same period. | `デジタルの線を引く。` / `Draw a digital line.` |
+| 製図ペン | `technical pen` | Follows the given path at constant width, stopping at its endpoints and filling with the chosen color. `technical-pen` is the same word. | `製図ペンの破線を引く。` / `Draw a dashed technical pen line.` |
 
 Saijiki v3 (2026-10-31) reduced the touches from twelve to eleven. `rotring` merged into `pen`, `crayon` into `chalk`, `fine-brush` and `thick-brush` into `gouache`, and `burin` and `drypoint` into `etching`; `oil pastel`, `watercolor`, and `painting knife` were added. Current instructions do not read the six retired words. Saved instructions and plugin definitions are rewritten once into the new words by the edition migration, which also moves each width word to the step nearest the original width (for example, `rotring line` becomes `thin pen line`, and `thick-brush line` becomes `thick gouache line`). A saved Score's retired tools are performed as before. English also reads `oil-pastel`, `painting-knife`, and `watercolour` as the same words.
 

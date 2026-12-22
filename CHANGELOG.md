@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Add the technical pen to Saijiki v5. It preserves resolved positions, width, color and dash gaps, and readers are guided to choose it for diagrams. Score 0.27.0, DDL 41 / engine 88, render engine 112, onpu engine 12.
+
 - When exporting a display SVG with a description, macOS and iOS replace its first existing `desc` in the same form as Server. The saved SVG is unchanged.
 
 - On Android, work information and lineage show the position notation recorded for each work. Older works without a record omit this field.

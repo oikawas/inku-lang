@@ -99,6 +99,7 @@ DB's shape is unchanged.
 
 ## Contracts That Must Remain Intact
 
+- DDL 41 / DDL engine 88 / Render 112 — Add the technical pen within Saijiki v5. It preserves resolved positions, color, constant width and dash gaps.
 - DDL 40 / DDL engine 87 / Render 111 — An object template's body draws as the same instruction does outside it, and a medium's solid face writes no unused filter. Write rotation in clockwise degrees, e.g. `rotated 30 degrees`. Use endpoints for lines and free lines.
 - For grouped, alternating or repeating shapes, a single leading placement phrase or numeric range applies to the entire group. Give each size before its shape. For example, `In the range horizontal 0.9 to 1, vertical 0 to 1, place a diameter 0.02 black point and a diameter 0.1 white circle.`
 
@@ -162,7 +163,7 @@ the Server's `schema.py` and the saijiki table (`saijiki.py`) are projections of
 
 - forms 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free_line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`
 - continuity 3 — `solid` / `dashed` / `dotted` (`dash_dot` remains for saved Score compatibility)
-- touches 11 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer` (`computer` is displayed as digital; the retired `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint` remain only for replaying saved Scores)
+- touches 12 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer` / `technical_pen` (`computer` is displayed as digital; the retired `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint` remain only for replaying saved Scores)
 - widths 4 — `extra_fine` / `fine` / `thick` / `extra_thick` (the thick values require Score 0.16.0 or later)
 - colors 9 — `white` / `black` / `blue` / `red` / `green` / `gray` / `yellow` / `orange` / `purple`
 - surfaces 9 — `none` / `solid` / `sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint` (`aquatint` is displayed as mezzotint)

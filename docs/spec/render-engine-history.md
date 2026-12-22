@@ -171,11 +171,11 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `111` | **the same Score and seed perform differently, or the performable vocabulary grows** |
-| `onpu_engine_version` | Onpu generation and synthesis | `11` | the same input produces a different Onpu or sound |
-| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `87` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
-| `ddl_version` | the DDL language itself (grammar, keywords) | `37` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
-| Score `version` | the JSON Score schema | `0.26.0` | the schema's structure changes |
+| `render_engine_version` | the drawing engine | `112` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `onpu_engine_version` | Onpu generation and synthesis | `12` | the same input produces a different Onpu or sound |
+| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `88` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
+| `ddl_version` | the DDL language itself (grammar, keywords) | `41` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
+| Score `version` | the JSON Score schema | `0.27.0` | the schema's structure changes |
 | `MODEL_CONFIG_VERSION` | the model catalog's (`model_catalog.json`) content | `3.1.0+<hash of the content>` | **changes by itself whenever the catalog file changes** (since 2026-10-13: the content's hash is added to `version`; it used to be raised by hand). A change lays the catalog's model information whole over the matching ids an installation stored (the stored model list, the publication choices, and the installation's names and paid-plan marks survive) |
 | `APP_VERSION` | the application version | v2.15.647 | every stamping. **`web/APP_VERSION` is the one file that owns it**, and the UI, `/api/info` `version` and the CLI all read it |
 | `server/pyproject.toml` | the distributed package | 2.15.387 | **only when a release is tagged**. Returned as `/api/info` `release_version`; it lags the application version while releases are on hold |
@@ -455,6 +455,10 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 112 — Technical pen
+
+Added the technical pen and its drawing. It retains resolved paths and colors, constant width, butt ends, dash gaps, and paper. Scores without the technical pen keep their existing drawing.
 
 ## engine 111 — The media's solid face no longer writes an unused filter, and an object body draws as the main route does
 

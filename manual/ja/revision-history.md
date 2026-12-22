@@ -1,5 +1,9 @@
 # マニュアル改訂履歴
 
+## 2026-12-22 — 製図ペン
+
+歳時記 v5 の製図ペンと `technical-pen` の綴り、使えないにじみの診断を指示書の手引きに足し、画像作成の道具一覧と自由線の説明を更新しました。
+
 ## 2026-12-19 — API と inku-cli リファレンスの現行実装への整合
 
 [CLI](cli-reference.md) と [AI 用の手引き](cli-reference-for-ai.md) を v2.15.639（Build 1731）の実装に合わせて更新しました。冒頭の配置を整理し、コマンド一覧へ `reposition`・`onpu`・`watermark-inspect` を補い、`review` から削除済みの Vision 評価記述を外しました。`models --vision-model`（`colophon` にも適用）・`models --color-catalog`・`logout` の設定ファイル削除・終了コード・`paint --image` の併用不可旗・`--defaults web` 時の `--placement` 挙動・`refine save` の CLI 引数検証を実装に揃えました。

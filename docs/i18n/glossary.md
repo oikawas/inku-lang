@@ -168,6 +168,7 @@ composition / color catalog と食い違って見える（→ §8）。
 | 添景 | **staffage** | 名詞。v2.11.0 で軸ごと畳んだ（記録の表示にのみ残る） | ~~decoration~~、~~props~~ |
 | 銀筆 | **silverpoint** | 名詞。Score の `weight` 値と同綴り・小文字 | ~~hair~~（画材として存在しない語だった）、~~metalpoint~~ |
 | ペインティングナイフ | **painting knife** | 名詞。歳時記のてざわり。Score の値は `painting_knife`。DDL は `painting-knife` も読む | ~~`palette knife`~~ |
+| 製図ペン | **technical pen** | 名詞。歳時記のてざわり。Score の値は `technical_pen`。DDL は `technical-pen` も読む | ~~rotring~~（旧い別の道具の商標名） |
 | オイルパステル | **oil pastel** | 名詞。歳時記のてざわり。Score の値は `oil_pastel`。DDL は `oil-pastel` も読む | ~~crayon~~、商標の名 |
 | 水彩 | **watercolor** | 名詞。歳時記のてざわり。米国綴りを正にし、DDL は英国綴り `watercolour` も同じ語として読む | ~~aquarelle~~ |
 | 歳時記 | **Saijiki** | 固有名詞・大文字。カテゴリ鍵のローマ字（`katachi` ほか）は正しい英語表記 | ~~almanac~~ 単独 |

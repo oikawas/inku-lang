@@ -1,5 +1,9 @@
 # Manual Revision History
 
+## 2026-12-22 — Technical pen
+
+Added the Saijiki v5 technical pen, its `technical-pen` spelling and the incompatible bleeding diagnostic to the DDL guide, and updated the tools and free-line explanation in Creating Images.
+
 ## 2026-12-19 — Aligning API and inku-cli references with current implementation
 
 Updated the [CLI reference](cli-reference.md) and [AI guide](cli-reference-for-ai.md) for v2.15.639 (Build 1731). Moved the introduction above the feature sections, added `reposition`, `onpu`, and `watermark-inspect` to the command table, and removed the retired Vision evaluation note from `review`. Aligned `models --vision-model` (also used by `colophon`), `models --color-catalog`, `logout` config removal, exit codes, `paint --image` flag conflicts, `--placement` behavior under `--defaults web`, and `refine save` CLI argument validation with the implementation.

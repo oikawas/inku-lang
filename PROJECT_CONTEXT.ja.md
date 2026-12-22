@@ -72,6 +72,7 @@ Webの画像タブはVisionのモデルで画像から直接DDLを書く。`POST
 
 ## 守るべき設計契約
 
+- DDL 41 / DDL engine 88 / Render 112 — 歳時記 v5 に製図ペンを足す。解決した位置・色・一定幅と破線の切れ目を保つ。
 - DDL 40 / DDL engine 87 / Render 111 — 物の型の本体は、外に置いた同じ命令と同じに描く。画材の塗りの面は使わない filter を書かない。向きは時計回りの度で書く（例は `回転30度の`）。線・自由線の向きは二点で示す。
 - 複数の形を組にしたり、交互に並べたり、順に繰り返したりするときは、文頭の位置の句か数値の範囲が組全体に掛かる。寸法はそれぞれの形の前に書く。例えば、`「右端」（横0.9〜1、縦0〜1）に、直径0.02の黒い点と直径0.1の白い円を交互に10個並べる。`
 
@@ -132,7 +133,7 @@ Render Engine・DDL・Score・アプリ・配布物の現在の値と上げる�
 
 - かたち 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free_line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`
 - つらなり 3 — `solid` / `dashed` / `dotted`（`dash_dot` は保存済み Score の互換用）
-- てざわり 11 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer`（`computer` の表示はデジタル。退いた `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint` は保存済み Score の再演のためだけに残る）
+- てざわり 12 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer` / `technical_pen`（`computer` の表示はデジタル。退いた `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint` は保存済み Score の再演のためだけに残る）
 - ふとさ 4 — `extra_fine` / `fine` / `thick` / `extra_thick`（太い側は Score 0.16.0 以上）
 - いろ 9 — `white` / `black` / `blue` / `red` / `green` / `gray` / `yellow` / `orange` / `purple`
 - おもて 9 — `none` / `solid` / `sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint`（`aquatint` の表示はメゾチント）

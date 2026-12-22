@@ -7,6 +7,8 @@ import InkuPersistence
 /// as Web leaves out an undefined one; the score keeps its own pretty form.
 enum ScoreJSONPayload {
     struct Facts: Equatable {
+        var ddlVersion: String?
+        var ddlEngineVersion: String?
         var uiLanguage: String?
         var tokensIn: UInt64?
         var tokensOut: UInt64?
@@ -16,7 +18,9 @@ enum ScoreJSONPayload {
 
     static func facts(_ information: SavedGenerationInformation?) -> Facts {
         guard let information else { return Facts() }
-        return Facts(uiLanguage: information.presentation?.provenance?.uiLanguage,
+        return Facts(ddlVersion: information.presentation?.provenance?.ddlVersion,
+                     ddlEngineVersion: information.presentation?.provenance?.ddlEngineVersion,
+                     uiLanguage: information.presentation?.provenance?.uiLanguage,
                      tokensIn: information.tokenTotalValue(input: true), tokensOut: information.tokenTotalValue(input: false),
                      derivationKind: information.edge?.derivationKind, derivationMetadataJSON: information.edge?.metadataJSON)
     }
@@ -36,6 +40,8 @@ enum ScoreJSONPayload {
         document("render_color_profile", work.renderColorProfile)
         text("render_engine_id", work.renderEngineID)
         text("render_engine_version", work.renderEngineVersion)
+        text("ddl_version", facts.ddlVersion)
+        text("ddl_engine_version", facts.ddlEngineVersion)
         text("render_canvas_aspect", work.renderCanvasAspect)
         text("render_canvas_aspect_id", work.renderCanvasAspectID)
         if let ratio = work.renderCanvasAspectRatio { fields.append(("render_canvas_aspect_ratio", .number(String(ratio)))) }

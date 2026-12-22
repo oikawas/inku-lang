@@ -4,7 +4,7 @@
 
 ## Score の版の注記
 
-描画結果の `render_warnings` は診断の一覧に残す。`newer_score_version` と `unsupported_score_version` は絵の近くに閉じない注記も表示する。`score_version_mismatch` は診断の一覧だけに表示する。文言は Web の日英の文を使う。
+描画結果の `render_warnings` は診断の一覧に残す。`newer_score_version` と `unsupported_score_version` は絵の近くに閉じない注記も表示する。iPhone の制作画面では、表示中の保存作品の診断から注記を取り、絵の下の操作列と「表示中作品の条件」の間に出す。診断の上には重ねて出さない。iPad と Mac は診断の上に出す。`score_version_mismatch` は診断の一覧だけに表示する。文言は Web の日英の文を使う。
 
 ## 詞書と置きのキャンバス操作
 

@@ -1190,6 +1190,12 @@ public final class AppModel {
         return result
     }
 
+    func savedDiagnostics(workID: String) async throws -> String {
+        guard let host else { throw HostError("pipeline_unavailable") }
+        let presentation = try await host.savedWorkPresentation(workID: workID)
+        return try presentation.diagnosticsJSON.map(Self.pretty) ?? ""
+    }
+
     func savedGenerationInformation(work: SavedWork) async throws -> SavedGenerationInformation {
         guard let host, let database else { throw HostError("pipeline_unavailable") }
         var presentation: SavedWorkPresentation?

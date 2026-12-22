@@ -314,6 +314,7 @@ struct CreationView: View {
     /// iPhone: a refinement chosen in the 作品編集 sheet, opened once the sheet has gone (one sheet at a time).
     @State private var pendingPhoneAction: (SavedWork, String)?
     @State private var phoneConditionsOpen = false
+    @State private var phoneWorkDiagnostics: (workID: String, raw: String)?
     @State private var lineageMounted = false
     nonisolated static let lineageKeepSeconds: Double = 60
     nonisolated static func shouldUnmountLineage(tab: String, awaySeconds: Double) -> Bool {
@@ -580,6 +581,13 @@ struct CreationView: View {
                         .inkuFont(11).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                 }
             }
+            if let work = workspaceWork, hasSavedWorkspaceWork,
+               let diagnostics = phoneWorkDiagnostics, diagnostics.workID == work.id {
+                let codes = RenderNoticeLayout.codes(raw: diagnostics.raw, phone: true, location: .canvas)
+                if !codes.isEmpty {
+                    RenderNotices(codes: codes, display: display).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
             if let work = workspaceWork {
                 // The conditions' fold is a row of its own so that its right end can hold the title and thesis
                 // button (author 2026-12-08: "the conditions row's right end"; Web keeps it at the strip's right end).
@@ -608,6 +616,13 @@ struct CreationView: View {
         .padding(.horizontal, 14).padding(.vertical, 6)
         .background(InkuColor.bg)
         .overlay(alignment: .bottom) { Rectangle().fill(InkuColor.border).frame(height: 1) }
+        .task(id: hasSavedWorkspaceWork ? workspaceWork?.id : nil) {
+            phoneWorkDiagnostics = nil
+            guard let id = hasSavedWorkspaceWork ? workspaceWork?.id : nil else { return }
+            let raw = (try? await model.savedDiagnostics(workID: id)) ?? ""
+            guard !Task.isCancelled, hasSavedWorkspaceWork, workspaceWork?.id == id else { return }
+            phoneWorkDiagnostics = (id, raw)
+        }
     }
 
     @ToolbarContentBuilder private var phoneToolbar: some ToolbarContent {
@@ -815,7 +830,7 @@ struct CreationView: View {
                 if display.visible("input_modes") { inputTabs }
                 inputContents
                 if !isBatch { PipelineCompletionView(model: model) }
-                if !isBatch { PipelineDiagnosticsView(raw: model.diagnosticsJSON, display: display, pluginWords: model.pluginWords) }
+                if !isBatch { PipelineDiagnosticsView(raw: model.diagnosticsJSON, display: display, pluginWords: model.pluginWords, phone: phoneLayout) }
                 if !isBatch, let work = workspaceWork {
                     CreationDisplayedProcess(model: model, work: work, saved: hasSavedWorkspaceWork,
                                              disabled: controlsDisabled, onWorkAction: onWorkAction,

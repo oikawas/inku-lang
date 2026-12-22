@@ -4,7 +4,7 @@ The macOS and iOS vocabulary and illustrations include the technical pen in saij
 
 ## Score version notices
 
-Keep `render_warnings` in the diagnostics list. Also show a persistent notice near the drawing for `newer_score_version` and `unsupported_score_version`. Show `score_version_mismatch` only in the diagnostics list. Use the Web's Japanese and English copy.
+Keep `render_warnings` in the diagnostics list. Also show a persistent notice near the drawing for `newer_score_version` and `unsupported_score_version`. On the iPhone creation screen, use the displayed saved work's diagnostics and place the notice between the controls below the drawing and the displayed work's conditions, without a duplicate above diagnostics. On iPad and Mac it appears above diagnostics. Show `score_version_mismatch` only in the diagnostics list. Use the Web's Japanese and English copy.
 
 ## Canvas caption and placement controls
 

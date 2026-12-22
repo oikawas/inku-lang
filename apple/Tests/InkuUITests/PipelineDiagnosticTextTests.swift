@@ -65,6 +65,16 @@ import InkuCore
         }
     }
 
+    func testScoreNoticeLocationDependsOnPhoneLayout() {
+        let raw = #"{"render_warnings":[{"kind":"newer_score_version"},{"kind":"unsupported_score_version"},{"kind":"score_version_mismatch"}]}"#
+        let expected = ["newer_score_version", "unsupported_score_version"]
+        XCTAssertEqual(RenderNoticeLayout.codes(raw: raw, phone: true, location: .canvas), expected)
+        XCTAssertEqual(RenderNoticeLayout.codes(raw: raw, phone: true, location: .diagnostics), [])
+        XCTAssertEqual(RenderNoticeLayout.codes(raw: raw, phone: false, location: .canvas), [])
+        XCTAssertEqual(RenderNoticeLayout.codes(raw: raw, phone: false, location: .diagnostics), expected)
+        XCTAssertEqual(RenderNoticeLayout.codes(raw: "", phone: true, location: .canvas), [])
+    }
+
     func testNewerSavedScoreRenderProducesNoticeWithoutProvider() throws {
         let request = ##"{"request":{"score":{"version":"0.28.0","instructions":[{"primitive":"circle","center":[0.3,0.3],"radius":0.15,"color":"red","glow":0.5}],"fill_clusters":[{"x":1}],"render_seed":7},"options":{"resolved_color_map":{"red":"#a2342a","blue":"#2c3e91","black":"#111111"},"catalog_id":null,"canvas":{"width":1000.0,"height":1000.0},"canvas_aspect_id":"square","svg_profile":"display","render_seed":7,"composition_seed":7,"wild":false,"error_policy":"omit_and_continue"}},"hard_policy":{"identity":"shipping-v1","budget":{"maximum":{"anchor_instances":400,"fill_instances":400,"logical_objects":400,"maximum_per_template_primitive_marks":240,"maximum_resolved_count":2000,"object_templates":64,"placement_instances":400,"primitive_marks":400,"template_nodes":400,"transform_instances":400}}},"operational_budget":{"maximum":{"anchor_instances":400,"fill_instances":400,"logical_objects":400,"maximum_per_template_primitive_marks":240,"maximum_resolved_count":2000,"object_templates":64,"placement_instances":400,"primitive_marks":400,"template_nodes":400,"transform_instances":400}},"clip":{"max_flattened_points":"200000","max_nodes":"50000","max_output_vertices":"200000","max_path_elements":"200000","max_work":"10000000","tolerance_pixels":0.1}}"##
         let result = InkuCore.renderSavedSvgLimited(Data(request.utf8), maxSvgBytes: 32 << 20)

@@ -51,9 +51,14 @@ const LIMIT_ABSOLUTE_MAX: i128 = 100_000;
 /// Measured on the development Mac on 2026-10-31 with render engine 95:
 /// 400 black horizontal lines of length 0.035 in a 20 by 20 grid, Score 0.24.0,
 /// a 1000px square canvas, display profile and seed 1; SVG bytes divided by 400.
-/// Chalk and painting knife were the lightest and heaviest of eleven touches.
+/// Technical pen and painting knife are the lightest and heaviest of twelve touches;
+/// retain chalk as the earlier reference as well, matching the Server's table.
 /// This is a unit conversion, not a bound; drawing code does not read it.
-const BYTES_PER_MARK: [(&str, i64); 2] = [("chalk", 896), ("painting_knife", 8664)];
+const BYTES_PER_MARK: [(&str, i64); 3] = [
+    ("technical_pen", 161),
+    ("chalk", 896),
+    ("painting_knife", 8664),
+];
 /// How a set of limits is rounded, in the order the rules apply: the `target`
 /// may not exceed the `ceiling`.
 const LIMIT_CEILINGS: [(&str, &str); 3] = [

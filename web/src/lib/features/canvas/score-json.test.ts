@@ -52,3 +52,24 @@ test('the drawer colors only the lines it shows, and the page no longer colors t
 	const page = read('../../../routes/+page.svelte');
 	assert.doesNotMatch(page, /highlightJsonLine|scoreJsonHighlighted/);
 });
+
+test('JSON includes the recorded DDL versions immediately after the render engine version', () => {
+	const page = read('../../../routes/+page.svelte');
+	const start = page.indexOf('const scoreJsonPayload = $derived.by(() => {');
+	const end = page.indexOf('\n\t});', start);
+	assert.ok(start >= 0 && end > start);
+	const body = page.slice(page.indexOf('{', start) + 1, end)
+		.replace('const payload: Record<string, unknown> = {};', 'const payload = {};');
+	const project = new Function('work', body) as (work: unknown) => Record<string, unknown> | null;
+	const result = { score: { instructions: [] }, render_engine_version: '112', ddl_version: '41', ddl_engine_version: '88' };
+	const json = project({ result, displayedHistoryItem: null });
+	assert.equal(json?.ddl_version, '41');
+	assert.equal(json?.ddl_engine_version, '88');
+	assert.deepEqual(Object.keys(json!).slice(0, 3), ['render_engine_version', 'ddl_version', 'ddl_engine_version']);
+	const old = project({ result: { score: result.score }, displayedHistoryItem: null });
+	assert.equal('ddl_version' in old!, false);
+	assert.equal('ddl_engine_version' in old!, false);
+	const unknown = project({ result: { score: result.score, ddl_version: null, ddl_engine_version: null }, displayedHistoryItem: null });
+	assert.equal(unknown?.ddl_version, null);
+	assert.equal(unknown?.ddl_engine_version, null);
+});

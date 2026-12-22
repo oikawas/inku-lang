@@ -83,7 +83,7 @@ test('T-259: one current-work run owns the paint request and preserves caller ov
 		{
 			apiFetch: async (path, init) => {
 				calls.push({ path, init });
-				return paintStream([doneEvent()]);
+				return paintStream([doneEvent({ ddl_version: '41', ddl_engine_version: '88' })]);
 			},
 			describeApiError: () => 'request failed',
 			setStage1UserPrompt: () => undefined,
@@ -122,6 +122,8 @@ test('T-259: one current-work run owns the paint request and preserves caller ov
 		render_wild: true
 	});
 	assert.equal(result.ddl, 'circle');
+	assert.equal(result.ddl_version, '41');
+	assert.equal(result.ddl_engine_version, '88');
 	assert.equal((result as unknown as { result_marker: string }).result_marker, 'same done payload');
 	assert.deepEqual(labels, ['sketching']);
 	assert.equal(attachments, 0);

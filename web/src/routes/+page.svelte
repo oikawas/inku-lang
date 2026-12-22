@@ -2710,6 +2710,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		if (work.result.render_color_profile !== undefined) payload.render_color_profile = work.result.render_color_profile;
 		if (work.result.render_engine_id !== undefined) payload.render_engine_id = work.result.render_engine_id;
 		if (work.result.render_engine_version !== undefined) payload.render_engine_version = work.result.render_engine_version;
+		if (work.result.ddl_version !== undefined) payload.ddl_version = work.result.ddl_version;
+		if (work.result.ddl_engine_version !== undefined) payload.ddl_engine_version = work.result.ddl_engine_version;
 		if (work.result.render_canvas_aspect !== undefined) payload.render_canvas_aspect = work.result.render_canvas_aspect;
 		if (work.result.render_canvas_aspect_id !== undefined) payload.render_canvas_aspect_id = work.result.render_canvas_aspect_id;
 		if (work.result.render_canvas_aspect_ratio !== undefined) payload.render_canvas_aspect_ratio = work.result.render_canvas_aspect_ratio;

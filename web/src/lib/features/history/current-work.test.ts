@@ -48,6 +48,8 @@ test('T-295: current-work projection preserves saved source, render identity, se
 		elapsed_ms: 31,
 		render_engine_id: 'default',
 		render_engine_version: '2',
+		ddl_version: '41',
+		ddl_engine_version: '88',
 		render_seed: '17',
 		composition_seed: '23',
 		variation_seed: '29',
@@ -72,6 +74,8 @@ test('T-295: current-work projection preserves saved source, render identity, se
 	assert.equal(projection.sketchGrain, 'coarse');
 	assert.equal(projection.sketchState, 'used');
 	assert.equal(projection.result.render_seed, '17');
+	assert.equal(projection.result.ddl_version, '41');
+	assert.equal(projection.result.ddl_engine_version, '88');
 	assert.equal(projection.result.composition_seed, '23');
 	assert.equal(projection.result.variation_seed, 29);
 	assert.equal(projection.result.variation_amplitude, 'small');

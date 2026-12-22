@@ -13,7 +13,8 @@
    "oil_paint",
    "painting_knife",
    "etching",
-   "computer"
+   "computer",
+   "technical_pen"
   ],
   "default_tool": "pen",
   "ground_materials": [

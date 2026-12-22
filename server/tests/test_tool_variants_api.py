@@ -61,7 +61,7 @@ def test_tool_variant_render_save_and_replay(monkeypatch):
         assert plan["mode"] == "uniform" and plan["sentences"] == [{"index": 0, "tool": "gouache"}, {"index": 1, "tool": "pen"}]
         assert len(plan["entries"]) == 4 and set(plan["tools"]) == {
             "silverpoint", "pencil", "pen", "rotring", "crayon", "chalk", "brush_thin",
-            "brush_thick", "oil_paint", "burin", "drypoint", "computer", "gouache", "watercolor", "oil_pastel", "painting_knife", "etching"}
+            "brush_thick", "oil_paint", "burin", "drypoint", "computer", "gouache", "watercolor", "oil_pastel", "painting_knife", "etching", "technical_pen"}
         for entry in plan["entries"]:
             tool = entry["tools"]["0"]
             assert entry["tools"] == {"0": tool, "1": tool}
@@ -106,6 +106,34 @@ def test_tool_variant_render_save_and_replay(monkeypatch):
 
         again = client.post("/api/tool-variants/plan", json={"work_id": child["id"]}, headers=headers).json()
         assert again["sentences"] == [{"index": 0, "tool": "chalk"}, {"index": 1, "tool": "oil_paint"}]
+        technical = client.post("/api/render-tool-variant", json={"work_id": child["id"], "mode": "uniform",
+            "tools": {"0": "technical_pen", "1": "technical_pen"}}, headers=headers)
+        assert technical.status_code == 200, technical.text
+        assert set(weights(technical.json()["score"]).values()) == {"technical_pen"}
+        technical_save = client.post("/api/history", json={
+            "input": "ignored", "ddl": "ignored", "score": {}, "at": 3, "save_artifacts": False,
+            "lineage_parent_node_id": child["lineage_node_id"], "derivation_kind": "tool_change",
+            "derivation_metadata": {"tool_mode": "uniform", "tools": {"0": "technical_pen", "1": "technical_pen"}},
+        }, headers=headers)
+        assert technical_save.status_code == 200, technical_save.text
+        assert set(weights(technical_save.json()["score"]).values()) == {"technical_pen"}
+        # A refinement from the saved technical-pen DDL reaches the real core,
+        # without a model call, and keeps the tool in its newly compiled Score.
+        refined_source = technical_save.json()["ddl"]
+        with monkeypatch.context() as preparation:
+            preparation.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
+            refined_config, refined_context = effects.prepare(user["id"], "direct_ddl", refined_source,
+                {"instruction_lang": "ja", "catalog_id": "default", "render_seed": 77, "composition_seed": 17}, None)
+        refined_context.update(description="saved leaves", committed_description="saved leaves",
+                               derivation_kind="legacy_ddl_fork", parent_legacy_history_id=technical_save.json()["id"])
+        refined = CandidateExecution(binding, VariationAuthorityStore(db.engine), owner_id=user["id"],
+            config=refined_config, context=refined_context,
+            provider=lambda _action: pytest.fail("technical pen refinement called a provider"))
+        refined.start_new({"tag": "direct_ddl", "source": refined_source})
+        refined.run_effect()
+        refinement = refined.snapshot()
+        assert refinement["phase"]["tag"] == "score_ready"
+        assert set(weights(refinement["delivery"]["score"]).values()) == {"technical_pen"}
     finally:
         db.delete_session(token)
         db.delete_user(user["id"], cascade=True)

@@ -68,10 +68,10 @@ def test_saijiki_enums_match_schema() -> None:
 
 def test_saijiki_prose_categories_track_enum_sizes() -> None:
     saijiki = _ref()["saijiki"]
-    # v3 offers eleven touches while retaining six older Score values for replay.
+    # v5 offers twelve touches while retaining six older Score values for replay.
     from inku_server.saijiki import SAIJIKI
     touches = next(category for category in SAIJIKI if category.key == "tezawari")
-    assert len(saijiki["core_categories_ja"]["てざわり"]) == 11
+    assert len(saijiki["core_categories_ja"]["てざわり"]) == 12
     assert {word.score_value for word in touches.words} | {
         "rotring", "crayon", "brush_thin", "brush_thick", "burin", "drypoint"
     } == set(get_args(schema.Weight))

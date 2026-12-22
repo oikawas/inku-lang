@@ -147,12 +147,14 @@ def max_cluster_count(limits: Limits) -> int:
 # Measured 2026-10-31 on the development Mac at render engine 95: 400 black
 # horizontal lines of length 0.035 in a 20 by 20 grid, Score 0.24.0, square
 # 1000px canvas, display, seed 1; SVG bytes divided by 400.
-# Chalk and painting knife are the lightest and heaviest of the eleven touches.
+# Technical pen was measured by the same method at engine 112, Score 0.27.0:
+# 64,504 bytes / 400 = 161 bytes per mark. It is lighter than chalk; painting
+# knife remains the heaviest of the twelve touches measured above.
 #
 # Not a bound and not read by any drawing code -- a unit conversion, and only
 # the settings panel consumes it. Counts stay the unit coerce works in, because
 # the bytes are not knowable until after the drawing exists.
-BYTES_PER_MARK: dict[str, int] = {"chalk": 896, "painting_knife": 8_664}
+BYTES_PER_MARK: dict[str, int] = {"technical_pen": 161, "chalk": 896, "painting_knife": 8_664}
 
 # Not a tuning bound -- a typo guard. Every limit here multiplies into drawing
 # cost (measured at 4.2 ms per mark on the development Mac), so a pasted phone

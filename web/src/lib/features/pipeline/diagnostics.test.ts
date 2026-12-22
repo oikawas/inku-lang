@@ -166,6 +166,7 @@ test('a fade and colors that shift are said in words, in each language', () => {
 		['fade_direction_off_axis', /薄れの向きが列の向きに合いません。/, /does not run along its row/],
 		['unsupported_color_shift', /並べる列と敷き詰めだけです。/, /only for marks that line up or a tile/],
 		['color_shift_longer_than_count', /痕の数より多くなっています。/, /than there are marks/],
+		['unsupported_ink_spread_for_technical_pen', /製図ペンの痕には、にじみの揺れを使えません。/, /Ink spread cannot be used on a technical pen mark/],
 	] as const) {
 		const downstream = { channel: 'downstream' as const, value: { reason: { type } } };
 		assert.match(formatPipelineDiagnostic(downstream, ja), japanese);

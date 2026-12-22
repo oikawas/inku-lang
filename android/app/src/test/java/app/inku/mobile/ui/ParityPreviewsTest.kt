@@ -59,7 +59,8 @@ class ParityPreviewsTest {
     }
 
     @Test fun everyGeneratedWordUsesItsExampleAndDrawing() {
-        assertEquals(72, generated.size)
+        assertEquals(73, generated.size)
+        assertTrue("technical pen preview", generated.containsKey("製図ペン"))
         assertTrue(SaijikiGenerated.CATEGORIES.flatMap { it.wordsJa }.containsAll(generated.keys))
         for ((word, entry) in generated) assertTrue(word, entry.svg.startsWith("<svg viewBox=\"0 0 180 92\""))
         val category = SaijikiGenerated.CATEGORIES.first { it.key != "ji" }

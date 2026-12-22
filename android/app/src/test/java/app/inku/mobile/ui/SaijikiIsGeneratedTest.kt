@@ -57,7 +57,7 @@ class SaijikiIsGeneratedTest {
     /**
      * T1: what the screen builds, in either language, is the server's table.
      *
-     * The v5 table has 14 groups including relations and 82 distinct words.
+     * The v5 table has 14 groups including relations and 83 distinct words.
      * These move when the server's table does; the generator checks the copy.
      */
     @Test
@@ -65,8 +65,8 @@ class SaijikiIsGeneratedTest {
         for (lang in UiLanguage.entries) {
             val groups = saijikiGroups(lang)
             assertEquals("$lang: display categories", 14, groups.size)
-            assertEquals("$lang: display entries", 83, groups.sumOf { it.words.size })
-            assertEquals("$lang: distinct words", 82, groups.flatMap { it.words }.toSet().size)
+            assertEquals("$lang: display entries", 84, groups.sumOf { it.words.size })
+            assertEquals("$lang: distinct words", 83, groups.flatMap { it.words }.toSet().size)
             val grounds = groups.first { it.key == "ji" }.words
             assertEquals("$lang: grounds words", 8, grounds.size)
             assertEquals(if (lang == UiLanguage.Ja) "画面比" else "aspect ratio", grounds.last())
@@ -171,7 +171,9 @@ class SaijikiIsGeneratedTest {
             assertTrue("$lang: does not recognise brushmarks", "brushmarks" in words)
             assertTrue("$lang: does not recognise 画面比", "画面比" in words)
             assertTrue("$lang: does not recognise aspect ratio", "aspect ratio" in words)
-            assertEquals("$lang: detection surfaces", 164, words.size)
+            assertTrue("$lang: does not recognise 製図ペン", "製図ペン" in words)
+            assertTrue("$lang: does not recognise technical pen", "technical pen" in words)
+            assertEquals("$lang: detection surfaces", 166, words.size)
             assertFalse(words.any { it in setOf("中心", "隅", "沿う", "center", "corner", "along") })
         }
     }

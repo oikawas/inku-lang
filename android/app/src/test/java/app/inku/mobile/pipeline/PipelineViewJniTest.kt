@@ -12,6 +12,35 @@ class PipelineViewJniTest {
     private fun request(snapshot: JSONObject, facts: JSONObject = JSONObject()) = SavedWorkCore.call(
         JSONObject().put("action", "pipeline_view").put("snapshot", snapshot.toString()).put("host_facts", facts))
 
+    @Test fun technicalPenDirectDdlReachesScoreWithoutProvider() = runBlocking {
+        val config = SharedPipelineConfigBuilder(NativePipelineBridge).build(SharedPipelineConfigRequest(
+            resolvedLanguage = "en", canvasFormatId = "square", catalogSelectionId = "default", renderSeed = 7L,
+        ))
+        val states = mutableMapOf<String, ByteArray>()
+        val store = object : PipelineExecutionStore {
+            override suspend fun create(ownerId: String, executionId: String, variationId: String, sequence: String, stateBytes: ByteArray) { states[executionId] = stateBytes }
+            override suspend fun compareAndSet(ownerId: String, executionId: String, expectedSequence: String, nextSequence: String, stateBytes: ByteArray): Boolean { states[executionId] = stateBytes; return true }
+            override suspend fun load(ownerId: String, executionId: String): ByteArray? = states[executionId]
+        }
+        val commits = object : PipelineCommitStore {
+            override suspend fun commit(ownerId: String, actionJson: String, createIfMissing: Boolean, context: AuthoringContext): String {
+                val action = JSONObject(actionJson)
+                val payload = action.getJSONObject("payload")
+                return JSONObject().put("tag", "visible_normalized_ddl_committed").put("identity", action.getJSONObject("identity"))
+                    .put("ddl_digest", payload.getString("ddl_digest"))
+                    .put("revision", payload.getJSONObject("authority").getJSONObject("next_state").getString("revision"))
+                    .put("authority_digest", payload.getString("authority_digest")).toString()
+            }
+        }
+        val host = SharedPipelineHost(NativePipelineBridge, PipelineProviderEffect { _, _ -> error("provider must not be called") }, commits, store)
+        val view = host.start(PipelineStartRequest("technical-pen-test", config.configJson,
+            PipelineAuthoring.DirectDdl("Draw one blue thin technical pen line at horizontal 0.5, vertical 0.5."),
+            PipelineModelSelection("none", "none"), AuthoringContext("")))
+        assertEquals(view.eventsJson, "score_ready", view.phaseTag)
+        assertTrue(view.deliveryJson ?: "missing delivery", view.deliveryJson?.contains("technical_pen") == true)
+        assertTrue(view.deliveryJson ?: "missing delivery", view.deliveryJson?.contains("0.27.0") == true)
+    }
+
     @Test fun pendingSketchDoesNotBecomeFailureDuringOrAfterStep() {
         val config = fixture.getJSONObject("pending_snapshot").getJSONObject("config")
         val start = JSONObject().put("tag", "start").put("version", 1).put("variation_id", "sketch-test")

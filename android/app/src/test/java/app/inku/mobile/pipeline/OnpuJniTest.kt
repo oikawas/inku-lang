@@ -55,7 +55,9 @@ class OnpuJniTest {
         assertArrayEquals(NativePipelineBridge.onpuFromWork(fixture.toString().encodeToByteArray()), portrait)
         val answer = JSONObject(portrait.decodeToString())
         assertEquals("14315741823210067899", answer.getString("seed"))
-        assertEquals("8d9928034568a2b2854c6f9138e8629dd6f2ec94fcd9f8c37094c5ba7ce132c9", onpuDigest(answer))
+        // Engine 12 and render engine 112 are recorded in the Onpu and its
+        // material provenance; the 12 frozen works and PCM are checked below.
+        assertEquals("cbc3776af36a8f1b088ab800465681f696990a921d7e8fc1d25be7f08e9788cc", onpuDigest(answer))
     }
 
     // inku-onpu-compose/src/digest.rs: domain, NUL, big-endian byte length, canonical JSON.
@@ -72,8 +74,8 @@ class OnpuJniTest {
         val root = File("../../core/crates")
         val works = root.resolve("inku-onpu-compose/tests/fixtures/works")
         val onpu = root.resolve("inku-onpu/tests/fixtures/onpu")
-        assertEquals("11", NativeRenderBridge.onpuEngineVersion())
-        assertEquals("111", NativeRenderBridge.renderEngineVersion())
+        assertEquals("12", NativeRenderBridge.onpuEngineVersion())
+        assertEquals("112", NativeRenderBridge.renderEngineVersion())
         val goldens = JSONArray(onpu.resolve("pcm_sha256.json").readText())
         val cases = works.listFiles()!!.filter { it.extension == "json" }.sortedBy { it.name }
         assertEquals(12, cases.size)

@@ -1,3 +1,7 @@
+## 2026-12-22 Technical pen
+
+The macOS and iOS vocabulary and illustrations include the technical pen in saijiki v5 and bundle Web's Japanese and English diagnostics. Drawing limits use the minimum and maximum bytes per mark across tools. They follow DDL 41, DDL engine 88, Score 0.27.0, render engine 112 and Onpu 12. Saved documents, scores and drawings are unchanged.
+
 ## 2026-12-16 Position notation
 
 Drawing defaults offers a separate Position notation choice for Describe and description batches. Missing choices default to Words and coordinates (`words`) for existing users as well. The other choice is Coordinates only (`numbers`). Saving updates only this choice in the active selections. The drawing screen has no selector.

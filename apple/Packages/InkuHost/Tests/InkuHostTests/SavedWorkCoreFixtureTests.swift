@@ -21,7 +21,12 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         XCTAssertEqual(Double(canvas["width"].number ?? ""), 562)
         XCTAssertEqual(Double(canvas["height"].number ?? ""), 1000)
         let data = InkuCore.onpuFromWork(request.data)
-        XCTAssertEqual(try ExactJSON(data: data)["seed"].string, "14315741823210067899")
+        let onpu = try ExactJSON(data: data)
+        XCTAssertEqual(onpu["seed"].string, "14315741823210067899")
+        XCTAssertEqual(onpu["engine_version"], .integer(12))
+        XCTAssertEqual(onpu["provenance"]["render_engine_version"].string, "112")
+        XCTAssertEqual(onpu["provenance"]["mapping_asset_sha256"].string, "16f9c16beb5cbd5a8cdaf95775f5b716ff40e0104ddbbdcd4833bf12c8190cb4")
+        XCTAssertEqual(onpu["provenance"]["material_digest"].string, "cd8f69fb409096d41685f3cce4e28c52f70b6c839f3c0571e2f9b750c2e8ecb5")
         let json = try JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: data),
                                               options: [.sortedKeys, .withoutEscapingSlashes])
         var hash = SHA256()
@@ -29,6 +34,22 @@ final class SavedWorkCoreFixtureTests: XCTestCase {
         withUnsafeBytes(of: UInt64(json.count).bigEndian) { hash.update(bufferPointer: $0) }
         hash.update(data: json)
         XCTAssertEqual(hash.finalize().map { String(format: "%02x", $0) }.joined(),
+                       "cbc3776af36a8f1b088ab800465681f696990a921d7e8fc1d25be7f08e9788cc")
+
+        // As in Server test_onpu_route.py, restore only v11 provenance and check the entire old answer.
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var provenance = try XCTUnwrap(old["provenance"] as? [String: Any])
+        old["engine_version"] = 11
+        provenance["render_engine_version"] = "111"
+        provenance["mapping_asset_sha256"] = "9f47b2109a76864db83f7d72e3c6b6c720f7dd9b3fd3a7c5e44d2eef9a904f3e"
+        provenance["material_digest"] = "786d4b3e563c7eb47605881bddc2de0217fab16c16bf632c6283868297528d8e"
+        old["provenance"] = provenance
+        let oldBytes = try JSONSerialization.data(withJSONObject: old, options: [.sortedKeys, .withoutEscapingSlashes])
+        var oldHash = SHA256()
+        oldHash.update(data: Data("inku.onpu.v1\0".utf8))
+        withUnsafeBytes(of: UInt64(oldBytes.count).bigEndian) { oldHash.update(bufferPointer: $0) }
+        oldHash.update(data: oldBytes)
+        XCTAssertEqual(oldHash.finalize().map { String(format: "%02x", $0) }.joined(),
                        "8d9928034568a2b2854c6f9138e8629dd6f2ec94fcd9f8c37094c5ba7ce132c9")
     }
 

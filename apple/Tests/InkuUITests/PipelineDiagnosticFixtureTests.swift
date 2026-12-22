@@ -20,7 +20,8 @@ import XCTest
         let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("fixtures/pipeline-diagnostic-reasons.json"))) as? [String: Any])
         let reasons = try XCTUnwrap(fixture["reasons"] as? [String])
         let indices = try XCTUnwrap(fixture["index_keys"] as? [[String: String]])
-        XCTAssertEqual(reasons.count, 49); XCTAssertEqual(indices.count, 7)
+        XCTAssertEqual(reasons.count, 50); XCTAssertEqual(indices.count, 7)
+        XCTAssertTrue(reasons.contains("unsupported_ink_spread_for_technical_pen"))
         XCTAssertEqual(Dictionary(uniqueKeysWithValues: PipelineDiagnosticText.indices), Dictionary(uniqueKeysWithValues: indices.compactMap { row in
             guard let field = row["field"], let label = row["label"] else { return nil }; return (field, label)
         }))

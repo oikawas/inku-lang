@@ -41,7 +41,7 @@ func runSaijikiV3DisplayChecks(folder: URL) async throws {
     let tools: [(String, String)] = [("銀筆", "silverpoint"), ("鉛筆", "pencil"), ("ペン", "pen"),
         ("チョーク", "chalk"), ("オイルパステル", "oil_pastel"), ("ガッシュ", "gouache"),
         ("水彩", "watercolor"), ("油彩", "oil_paint"), ("ペインティングナイフ", "painting_knife"),
-        ("エッチング", "etching"), ("デジタル", "computer")]
+        ("エッチング", "etching"), ("デジタル", "computer"), ("製図ペン", "technical_pen")]
     for (word, weight) in tools {
         guard await app.drawNewDDL("青い\(word)の線を引く。"), let work = app.selectedWork else {
             throw CheckFailure.message("\(word): draw failed: \(app.errorText ?? app.status)")
@@ -54,7 +54,7 @@ func runSaijikiV3DisplayChecks(folder: URL) async throws {
         catch { throw CheckFailure.message("\(word): display support refused: \(error)") }
         print("\(word) (\(weight)): display support accepted")
     }
-    print("Saijiki v3 display support: 11/11 accepted; no provider calls or GUI operation.")
+    print("Saijiki v3 display support: 12/12 accepted; no provider calls or GUI operation.")
 }
 
 private struct SaijikiNoProvider: ProviderTransport {

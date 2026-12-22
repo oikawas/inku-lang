@@ -26,6 +26,9 @@ final class CorePipelineDefaultsTests: XCTestCase {
     func testTemplateConfigUsesCoreNumbers() throws {
         XCTAssertEqual(PipelineDefaults.value["answer_tokens"]["image_max_tokens"], .integer(16384))
         let values = try Bootstrap().drawingLimitDefinition.bytesPerMark
+        XCTAssertEqual(values["technical_pen"], 161)
+        XCTAssertEqual(values.values.min(), 161)
+        XCTAssertEqual(values.values.max(), 8664)
         XCTAssertEqual(values["chalk"], 896)
         XCTAssertEqual(values["painting_knife"], 8664)
     }

@@ -3,6 +3,14 @@ import InkuHost
 @testable import InkuUI
 
 final class SaijikiBundleTests: XCTestCase {
+    func testBundledSaijikiMatchesSharedCoreAsset() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let bundled = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("apple/Sources/InkuUI/Resources/saijiki.json")))
+        let core = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-ddl/assets/saijiki-v5.json")))
+        XCTAssertEqual(bundled, core)
+    }
+
     func testGeneratedPreviewsReachDisplayedWords() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { root.deleteLastPathComponent() }
@@ -10,7 +18,10 @@ final class SaijikiBundleTests: XCTestCase {
         let generated = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: [String: String]])
         let bootstrap = try Bootstrap()
         let words = bootstrap.saijiki.filter { $0.id != "ji" }.flatMap(\.words)
-        XCTAssertEqual(generated.count, 72)
+        let technicalPen = try XCTUnwrap(words.first { $0.japanese == "製図ペン" })
+        XCTAssertEqual(technicalPen.english, "technical pen")
+        XCTAssertNotNil(technicalPen.preview)
+        XCTAssertEqual(generated.count, 73)
         let genericSVG = try XCTUnwrap(bootstrap.productReference.saijikiPreviews["katachi:点"]?.svg)
         for (surface, entry) in generated {
             let matches = words.filter { $0.japanese == surface && !$0.referenceOnly }
@@ -50,7 +61,7 @@ final class SaijikiBundleTests: XCTestCase {
         XCTAssertThrowsError(try Bootstrap.relationBundle(in: [:], bundles: bundles)) { error in
             XCTAssertEqual(error as? HostError, HostError("bundled_vocabulary_invalid"))
         }
-        XCTAssertEqual(bootstrap.productReference.saijikiPreviews.count, 82)
+        XCTAssertEqual(bootstrap.productReference.saijikiPreviews.count, 83)
         XCTAssertTrue(Set(bootstrap.saijiki.map(\.id)).isDisjoint(with: ["basho", "katamuki", "wariai", "ookisa"]))
         let placement = try XCTUnwrap(bundles.first { $0.key == "where" })
         XCTAssertEqual(placement.labelJa, "どう置くか")
@@ -93,7 +104,7 @@ final class SaijikiBundleTests: XCTestCase {
                 checked += 1
             }
         }
-        XCTAssertEqual(checked, 81)
+        XCTAssertEqual(checked, 82)
         let entries = try XCTUnwrap(asset["relations"] as? [[String: Any]])
         for entry in entries {
             let ja = try XCTUnwrap(entry["surface_ja"] as? String)

@@ -66,15 +66,17 @@ struct DdlEditorPane: View {
                 // With the keyboard up the content is the viewport's height, and the editor takes what the toolbar leaves.
                 GeometryReader { viewport in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 10, pinnedViews: [.sectionHeaders]) {
+                        VStack(alignment: .leading, spacing: 10) {
                             toolbar
                             editorSection(minimumEditorHeight: keyboardLayout.fillsEditor ? 72 : 180, supportHeight: 150,
                                           fillsHeight: keyboardLayout.fillsEditor, viewportHeight: viewport.size.height)
                             if showVocabulary && !keyboardLayout.hidesVocabulary {
-                                Section {
-                                    phoneVocabulary(.words)
-                                } header: {
-                                    phoneVocabulary(.header)
+                                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                                    Section {
+                                        phoneVocabulary(.words)
+                                    } header: {
+                                        phoneVocabulary(.header)
+                                    }
                                 }
                             }
                         }

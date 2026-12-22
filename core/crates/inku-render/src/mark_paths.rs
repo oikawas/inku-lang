@@ -132,7 +132,7 @@ pub(crate) fn points_attribute(points: &[Point]) -> String {
 }
 
 pub(crate) fn uses_hand_stroke(weight: Weight) -> bool {
-    weight != Weight::Rotring
+    !weight.is_geometric_pen()
 }
 
 fn instruction_support(instruction: &Instruction, support: Support) -> Support {

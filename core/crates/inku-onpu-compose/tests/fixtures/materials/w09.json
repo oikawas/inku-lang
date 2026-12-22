@@ -1,7 +1,7 @@
 {
   "schema": "inku.onpu.material.v1",
   "score_digest": "cf3a7579712f7e20beff1da5ad4d95adc19dc21be53c31bbeec17916133609a6",
-  "render_engine_version": "111",
+  "render_engine_version": "112",
   "seed": "1841446060842314741",
   "ground": "washi",
   "absorb_milli": 2200,

@@ -57,6 +57,7 @@ pub(crate) const fn build_for_tool(weight: Weight) -> Build {
         | Weight::Pencil
         | Weight::Pen
         | Weight::Rotring
+        | Weight::TechnicalPen
         | Weight::Computer
         | Weight::Burin
         | Weight::Drypoint
@@ -1161,6 +1162,6 @@ mod tests {
         // Saijiki v3 (2026-10-31) added etching to the fine points and gouache,
         // watercolour, oil pastel and the painting knife to the broad tools; the six
         // it retired stay for saved Scores.
-        assert_eq!((geometric, Weight::ALL.len() - geometric), (8, 9));
+        assert_eq!((geometric, Weight::ALL.len() - geometric), (9, 9));
     }
 }

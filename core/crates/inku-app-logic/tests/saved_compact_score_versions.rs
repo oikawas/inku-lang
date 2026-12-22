@@ -109,7 +109,7 @@ fn a_version_behind_the_fields_is_drawn_as_the_work_was_with_a_warning() {
 #[test]
 fn a_newer_version_is_drawn_with_a_warning() {
     for (name, score, hard, budget) in works() {
-        let answer = draw(&with_version(&score, "0.27.0"), &hard, &budget);
+        let answer = draw(&with_version(&score, "0.28.0"), &hard, &budget);
         assert!(answer["svg"].is_string(), "{name}: {answer}");
         let warned = warnings(&answer);
         assert_eq!(warned.len(), 1, "{name}: {answer}");
@@ -124,7 +124,7 @@ fn a_newer_work_leaves_out_only_the_instruction_with_an_unknown_value() {
         // The first, the last, and one in the middle: a compact Score's groups
         // and anchors name instructions by their places, which must hold.
         for index in [0, count / 2, count - 1] {
-            let mut unknown = with_version(&score, "0.27.0");
+            let mut unknown = with_version(&score, "0.28.0");
             unknown["instructions"][index]["weight"] = json!("hologram");
             let answer = draw(&unknown, &hard, &budget);
             assert!(answer["svg"].is_string(), "{name} #{index}: {answer}");

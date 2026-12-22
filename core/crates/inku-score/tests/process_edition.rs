@@ -71,11 +71,12 @@ fn a_core_that_does_not_know_an_edition_refuses_the_score_instead_of_dropping_fi
     // A core from before Score 0.25.0 had no such edition: its version check
     // refuses the version string, so a process is never silently dropped. The
     // same check refuses any edition after this core's newest.
-    assert_eq!(ScoreEdition::LATEST, ScoreEdition::V0_26);
+    assert_eq!(ScoreEdition::LATEST, ScoreEdition::V0_27);
     assert_eq!(ScoreEdition::parse("0.25.0"), Some(ScoreEdition::V0_25));
     assert_eq!(ScoreEdition::parse("0.26.0"), Some(ScoreEdition::V0_26));
-    assert_eq!(ScoreEdition::parse("0.27.0"), None);
+    assert_eq!(ScoreEdition::parse("0.27.0"), Some(ScoreEdition::V0_27));
+    assert_eq!(ScoreEdition::parse("0.28.0"), None);
     let data =
-        json!({"version":"0.27.0","instructions":[{"primitive":"square","process":"scraped"}]});
+        json!({"version":"0.28.0","instructions":[{"primitive":"square","process":"scraped"}]});
     assert!(read(&data).is_err());
 }

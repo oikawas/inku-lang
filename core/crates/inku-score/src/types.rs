@@ -285,9 +285,16 @@ string_enum!(Weight {
     OilPastel => "oil_pastel",
     PaintingKnife => "painting_knife",
     Etching => "etching",
+    TechnicalPen => "technical_pen",
 });
 
 impl Weight {
+    /// Tools whose marks follow their geometry without a hand stroke.
+    #[must_use]
+    pub const fn is_geometric_pen(self) -> bool {
+        matches!(self, Self::Rotring | Self::TechnicalPen)
+    }
+
     /// Whether this tool came with Saijiki v3, which needs Score 0.24.0.
     #[must_use]
     pub const fn requires_edition_0_24(self) -> bool {
@@ -742,13 +749,14 @@ pub enum ScoreEdition {
     V0_24,
     V0_25,
     V0_26,
+    V0_27,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_26;
+    pub const LATEST: Self = Self::V0_27;
 
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -775,6 +783,7 @@ impl ScoreEdition {
         Self::V0_24,
         Self::V0_25,
         Self::V0_26,
+        Self::V0_27,
     ];
 
     /// The edition a version string names.
@@ -828,6 +837,7 @@ impl ScoreEdition {
             Self::V0_23 => "0.23.0",
             Self::V0_24 => "0.24.0",
             Self::V0_26 => "0.26.0",
+            Self::V0_27 => "0.27.0",
             Self::V0_25 => "0.25.0",
         }
     }
@@ -2761,6 +2771,21 @@ impl Score {
     /// geometry that belongs to an open arc.
     pub fn validate_schema_edition(&self) -> Result<(), &'static str> {
         self.validate_compact_score_0_10()?;
+        if (self
+            .instructions
+            .iter()
+            .any(|instruction| instruction.weight == Weight::TechnicalPen)
+            || self.object_templates.iter().any(|template| {
+                template
+                    .body
+                    .instructions
+                    .iter()
+                    .any(|instruction| instruction.weight == Weight::TechnicalPen)
+            }))
+            && !self.edition_at_least(ScoreEdition::V0_27)
+        {
+            return Err("technical pen requires Score version 0.27.0");
+        }
         if !self.object_templates.is_empty() && !self.edition_at_least(ScoreEdition::V0_23) {
             return Err("object templates require Score version 0.23.0");
         }

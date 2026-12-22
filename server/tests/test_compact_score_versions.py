@@ -12,10 +12,10 @@ def test_every_listed_version_from_0_10_is_compact_and_the_older_are_not():
 
 
 def test_a_version_newer_than_the_newest_listed_is_compact():
-    for version in ("0.27.0", "0.26.1", "0.100.0", "1.0.0"):
+    for version in ("0.28.0", "0.27.1", "0.100.0", "1.0.0"):
         assert version in _COMPACT_SCORE_VERSIONS, version
 
 
 def test_what_is_no_version_is_not_compact():
-    for version in ("", "x", "0.9.5", "0.27", "0.27.0.1", "0.27.0-beta", " 0.27.0", None, 27, ["0.27.0"]):
+    for version in ("", "x", "0.9.5", "0.27", "0.28.0.1", "0.28.0-beta", " 0.28.0", None, 27, ["0.28.0"]):
         assert version not in _COMPACT_SCORE_VERSIONS, version

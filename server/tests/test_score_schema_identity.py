@@ -223,7 +223,7 @@ def test_checked_in_score_schema_matches_the_live_pydantic_model() -> None:
     assert {"version", "canvas", "background", "presence", "instructions", "anchors", "transform_groups", "placement_groups", "repetition_groups", "fill_groups", "mirror_relations", "resource_policy"} <= properties.keys()
 
     assert properties["version"]["default"] == "0.9.0"
-    assert properties["version"]["enum"] == ["0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
+    assert properties["version"]["enum"] == ["0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
     transform_group = schema["$defs"]["TransformGroup"]["properties"]
     assert {"start", "end", "rotation_degrees", "scale_x", "scale_y", "translate_x", "translate_y", "fixed_position_indices", "anchor_indices"} <= transform_group.keys()
     placement_group = schema["$defs"]["PlacementGroup"]["properties"]
@@ -257,6 +257,18 @@ def test_score16_gates_the_thick_side_of_thinness() -> None:
         assert Score.model_validate(data).instructions[0].thinness == thinness
         with pytest.raises(ValueError, match="thick thinness requires Score version 0.16.0"):
             Score.model_validate({**data, "version": "0.15.0"})
+
+
+def test_technical_pen_requires_score_027() -> None:
+    data = {"version": "0.27.0", "instructions": [{"primitive": "line", "weight": "technical_pen"}]}
+    assert Score.model_validate(data).instructions[0].weight == "technical_pen"
+    with pytest.raises(ValueError, match="technical pen requires Score version 0.27.0"):
+        Score.model_validate({**data, "version": "0.26.0"})
+    template = {"version": "0.27.0", "instructions": [{"primitive": "square"}],
+                "object_templates": [{"instruction_index": 0, "aspect": [1, 1], "body": data}]}
+    assert Score.model_validate(template).object_templates[0].body.instructions[0].weight == "technical_pen"
+    with pytest.raises(ValueError, match="technical pen requires Score version 0.27.0"):
+        Score.model_validate({**template, "version": "0.26.0"})
 
 
 def test_anchor_only_containment_uses_membership_and_rejects_crossing() -> None:

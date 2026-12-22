@@ -4097,7 +4097,18 @@ fn lower_verified_stage15_shared<'a>(
         ScoreLoweringOutcome::Complete
     };
     let score = (objects.is_none() && outcome != ScoreLoweringOutcome::Stopped).then(|| Score {
-        version: if instructions.iter().any(|i| {
+        version: if instructions
+            .iter()
+            .any(|i| i.weight == inku_score::Weight::TechnicalPen)
+            || object_templates.iter().any(|template| {
+                template
+                    .body
+                    .instructions
+                    .iter()
+                    .any(|i| i.weight == inku_score::Weight::TechnicalPen)
+            }) {
+            inku_score::ScoreEdition::V0_27.as_str().to_owned()
+        } else if instructions.iter().any(|i| {
             i.arrangement
                 .as_ref()
                 .and_then(|a| a.resolved.as_ref())

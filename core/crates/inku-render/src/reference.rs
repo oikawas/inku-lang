@@ -24,7 +24,7 @@ use crate::types::{Amplitude, Frequency, LineStyle, Thinness, Weight};
 /// Every Score weight, in the Score enum's order: the twelve tools before
 /// Saijiki v3 (six of them now only replay saved Scores) and the five it added
 /// (てざわりの整理, 2026-10-31).
-const WEIGHTS: [Weight; 17] = [
+const WEIGHTS: [Weight; 18] = [
     Weight::Silverpoint,
     Weight::Pencil,
     Weight::Pen,
@@ -42,6 +42,7 @@ const WEIGHTS: [Weight; 17] = [
     Weight::OilPastel,
     Weight::PaintingKnife,
     Weight::Etching,
+    Weight::TechnicalPen,
 ];
 
 fn enum_name<T: Serialize>(value: T) -> String {

@@ -914,7 +914,7 @@ fn export_scene(
                 && appearance.is_none()
                 && (instruction.surface.is_some()
                     || instruction.ink_spread.is_some()
-                    || instruction.weight != Weight::Rotring)
+                    || !instruction.weight.is_geometric_pen())
             {
                 scene.diagnostics.push("tool_material_approximated".into());
             }

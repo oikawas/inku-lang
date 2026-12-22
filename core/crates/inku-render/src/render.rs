@@ -661,6 +661,7 @@ fn paint_object_body(
     >,
     obstacles: &mut Vec<Obstacle>,
     keeps_obstacles: bool,
+    scoped_touch_filter: Option<&str>,
 ) -> Result<Element, RenderError> {
     let (canvas, box_transform) =
         crate::object_template::object_box_transform(parent, request.options.canvas, containing)
@@ -947,6 +948,11 @@ fn paint_object_body(
                     .chain(&surface_definitions[definitions_start.1..]),
             )?;
             instruction_group.push(mark);
+        }
+        if instruction.weight != crate::types::Weight::TechnicalPen
+            && let Some(filter_id) = scoped_touch_filter
+        {
+            instruction_group.set_attr("filter", format!("url(#{filter_id})"));
         }
         if scopes.is_empty() {
             group.push(instruction_group);
@@ -1625,6 +1631,36 @@ fn render_attempt(
     let mut fill_forest = FillPaintForest::new(performance.fill_scopes.len());
     let mut scoped_touch_filter = None;
     let use_filters = matches!(profile, SvgProfile::Display | SvgProfile::Live);
+    let has_technical_pen = scanned_instructions
+        .iter()
+        .chain(
+            performance
+                .score
+                .object_templates
+                .iter()
+                .flat_map(|template| template.body.instructions.iter()),
+        )
+        .any(|instruction| instruction.weight == crate::types::Weight::TechnicalPen);
+    let has_other_tool =
+        performance
+            .score
+            .instructions
+            .iter()
+            .enumerate()
+            .any(|(index, instruction)| {
+                instruction.weight != crate::types::Weight::TechnicalPen
+                    && !performance
+                        .score
+                        .object_templates
+                        .iter()
+                        .any(|template| template.instruction_index == index)
+            })
+            || performance
+                .score
+                .object_templates
+                .iter()
+                .flat_map(|template| template.body.instructions.iter())
+                .any(|instruction| instruction.weight != crate::types::Weight::TechnicalPen);
     let mut material_definitions = Vec::new();
     if use_filters {
         for weight in [
@@ -1652,8 +1688,10 @@ fn render_attempt(
                 material_definitions.push(filter);
             }
         }
-        if let Some(seed) = request.options.render_seed {
-            if profile == SvgProfile::Live {
+        if let Some(seed) = request.options.render_seed
+            && (!has_technical_pen || has_other_tool)
+        {
+            if profile == SvgProfile::Live || has_technical_pen {
                 // A host draws each instruction group on its own, and a group
                 // drawn alone does not inherit its ancestors' filters.
                 let (filter_id, filter) = performance_touch_filter(seed, request.options.canvas);
@@ -1792,7 +1830,7 @@ fn render_attempt(
     let reserve_region = process::mask_region(request.options.canvas.paper());
     // A Display export has no instruction groups; a work with a reserve groups
     // each instruction's marks, so the mask can go on the ones it meets.
-    let display_group = reserve.is_some() && !structured && !has_fill_scopes;
+    let display_group = (reserve.is_some() || has_technical_pen) && !structured && !has_fill_scopes;
     let mut scrape_warned = BTreeSet::new();
     // What a Compat cut of the scraped marks of one instruction has spent: one
     // budget for all of its marks, its copies and its takes.
@@ -1818,6 +1856,10 @@ fn render_attempt(
     let mut reserve_kept_warned = BTreeSet::new();
     // A mark had the reserves cut out of its plain shape (tier 2).
     let mut reserve_plain_used = false;
+    // In Display, keep each continuous run of other tools under one filter.
+    // A reserve mask stays inside that run, so it is applied before displacement.
+    let segmented_display = has_technical_pen && !structured && !has_fill_scopes;
+    let mut touch_segment: Option<Element> = None;
     for (performed_index, (instruction, performed)) in ordered {
         let visible = reveal.shows(performed.original_instruction_index);
         let instruction_index = performed.instruction_index;
@@ -1942,6 +1984,17 @@ fn render_attempt(
                     &mut digests.templates,
                     &mut obstacles,
                     keeps_obstacles,
+                    if has_technical_pen
+                        && template
+                            .body
+                            .instructions
+                            .iter()
+                            .any(|i| i.weight == crate::types::Weight::TechnicalPen)
+                    {
+                        scoped_touch_filter.as_deref()
+                    } else {
+                        None
+                    },
                 )?;
                 if visible {
                     for mut diagnostic in body_diagnostics {
@@ -2343,7 +2396,7 @@ fn render_attempt(
                 instruction_group.set_attr("mask", format!("url(#{RESERVE_MASK_ID})"));
             }
         }
-        if display_group && visible {
+        if display_group && visible && !has_technical_pen {
             let group = std::mem::replace(&mut instruction_group, Element::new("g"));
             if group.attribute("mask").is_some() {
                 content.push(group);
@@ -2353,24 +2406,68 @@ fn render_attempt(
                 }
             }
         }
-        if (has_fill_scopes || structured)
+        if !segmented_display
+            && (has_fill_scopes || structured || has_technical_pen)
             && let Some(filter_id) = &scoped_touch_filter
+            && (object_templates.contains_key(&performed.original_instruction_index)
+                || instruction.weight != crate::types::Weight::TechnicalPen)
+            && !(has_technical_pen
+                && object_templates
+                    .get(&performed.original_instruction_index)
+                    .is_some_and(|template| {
+                        template
+                            .body
+                            .instructions
+                            .iter()
+                            .any(|i| i.weight == crate::types::Weight::TechnicalPen)
+                    }))
         {
             instruction_group.set_attr("filter", format!("url(#{filter_id})"));
         }
-        if has_fill_scopes {
+        if segmented_display && visible {
+            let template_has_pen = object_templates
+                .get(&performed.original_instruction_index)
+                .is_some_and(|template| {
+                    template
+                        .body
+                        .instructions
+                        .iter()
+                        .any(|i| i.weight == crate::types::Weight::TechnicalPen)
+                });
+            let is_pen = if object_templates.contains_key(&performed.original_instruction_index) {
+                template_has_pen
+            } else {
+                instruction.weight == crate::types::Weight::TechnicalPen
+            };
+            if is_pen {
+                if let Some(segment) = touch_segment.take() {
+                    content.push(segment);
+                }
+                content.push(instruction_group);
+            } else if let Some(filter_id) = &scoped_touch_filter {
+                let segment = touch_segment.get_or_insert_with(|| {
+                    Element::new("g").attr("filter", format!("url(#{filter_id})"))
+                });
+                segment.push(instruction_group);
+            } else {
+                content.push(instruction_group);
+            }
+        } else if has_fill_scopes {
             fill_forest.push(
                 instruction_group,
                 performed_index,
                 fill_scope,
                 &performance.fill_scopes,
             );
-        } else if structured && visible {
+        } else if (structured || has_technical_pen) && visible {
             content.push(instruction_group);
         }
         if first_non_finite.is_none() && crate::svg::non_finite_writes() != non_finite_before {
             first_non_finite = Some(instruction_index);
         }
+    }
+    if let Some(segment) = touch_segment {
+        content.push(segment);
     }
     if let Some(union) = &reserve
         && reserve_used
@@ -2794,6 +2891,7 @@ mod tests {
             &mut Default::default(),
             &mut Vec::new(),
             false,
+            None,
         )
         .unwrap();
         assert_eq!(body.children().len(), 2);
@@ -2930,6 +3028,7 @@ mod tests {
                 &mut Default::default(),
                 &mut Vec::new(),
                 false,
+                None,
             )
             .unwrap();
             let mut doc = Document::new(request.options.canvas);

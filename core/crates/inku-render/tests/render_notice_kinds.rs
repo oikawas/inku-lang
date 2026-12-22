@@ -20,7 +20,7 @@ fn notice_kinds_match_the_shared_fixture_and_the_warnings() {
     let warnings = [
         RenderWarning::InvalidColor { name: "x".into() },
         RenderWarning::NewerScoreVersion {
-            name: "0.27.0".into(),
+            name: "0.28.0".into(),
             ignored_fields: vec![],
             omitted_instructions: vec![],
             reason: None,
@@ -48,7 +48,7 @@ fn notice_kinds_match_the_shared_fixture_and_the_warnings() {
 #[test]
 fn the_version_warnings_keep_their_wire_form() {
     let newer = RenderWarning::NewerScoreVersion {
-        name: "0.27.0".into(),
+        name: "0.28.0".into(),
         ignored_fields: vec!["fill_clusters".into()],
         omitted_instructions: vec![2, 5],
         reason: Some("unknown variant `hologram`".into()),
@@ -56,7 +56,7 @@ fn the_version_warnings_keep_their_wire_form() {
     assert_eq!(
         serde_json::to_value(&newer).unwrap(),
         json!({
-            "kind": "newer_score_version", "name": "0.27.0",
+            "kind": "newer_score_version", "name": "0.28.0",
             "ignored_fields": ["fill_clusters"], "omitted_instructions": [2, 5],
             "reason": "unknown variant `hologram`"
         })
@@ -101,13 +101,13 @@ fn a_typed_render_of_a_newer_score_warns_without_the_saved_reader() {
         })
         .unwrap()
     };
-    let newer = drawn("0.27.0");
+    let newer = drawn("0.28.0");
     let latest = drawn("0.26.0");
     assert_eq!(newer.svg, latest.svg);
     assert!(latest.metadata.render_warnings.is_empty());
     assert_eq!(
         serde_json::to_value(&newer.metadata.render_warnings).unwrap(),
-        json!([{"kind": "newer_score_version", "name": "0.27.0"}])
+        json!([{"kind": "newer_score_version", "name": "0.28.0"}])
     );
     // Too long to be a number: the name is cut, not the warning dropped.
     let long = "9".repeat(80) + ".0.0";

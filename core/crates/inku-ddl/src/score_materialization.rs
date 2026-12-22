@@ -469,7 +469,18 @@ pub fn materialize_selected_composition(
         })
         .collect::<Vec<_>>();
     let score = Score {
-        version: if instructions.iter().any(|i| {
+        version: if instructions
+            .iter()
+            .any(|i| i.weight == inku_score::Weight::TechnicalPen)
+            || object_templates.iter().any(|template| {
+                template
+                    .body
+                    .instructions
+                    .iter()
+                    .any(|i| i.weight == inku_score::Weight::TechnicalPen)
+            }) {
+            inku_score::ScoreEdition::V0_27
+        } else if instructions.iter().any(|i| {
             i.arrangement
                 .as_ref()
                 .and_then(|a| a.resolved.as_ref())

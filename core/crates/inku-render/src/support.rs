@@ -103,7 +103,7 @@ const fn tool_support_bias(weight: Weight) -> (f64, f64) {
         Weight::OilPastel => (0.05, 0.45),
         Weight::PaintingKnife => (0.02, 0.10),
         Weight::Burin => (0.0, 0.10),
-        Weight::Rotring | Weight::Computer => (0.0, 0.0),
+        Weight::Rotring | Weight::TechnicalPen | Weight::Computer => (0.0, 0.0),
     }
 }
 

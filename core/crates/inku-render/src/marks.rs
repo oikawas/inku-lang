@@ -198,6 +198,7 @@ pub(crate) struct MarkStyle {
     pub(crate) stroke_opacity: f64,
     pub(crate) fill_opacity: Option<f64>,
     linecap: &'static str,
+    bevel_join: bool,
     dash: Option<String>,
 }
 
@@ -218,7 +219,7 @@ pub(crate) fn weight_width(weight: Weight) -> f64 {
     match weight {
         Weight::Silverpoint => 0.5,
         Weight::Pencil => 1.5,
-        Weight::Pen | Weight::Computer => 2.0,
+        Weight::Pen | Weight::TechnicalPen | Weight::Computer => 2.0,
         Weight::Rotring => 1.0,
         Weight::Crayon => 4.0,
         Weight::Chalk | Weight::BrushThin | Weight::Gouache => 3.0,
@@ -249,7 +250,7 @@ pub(crate) fn extra_thick_width(weight: Weight) -> f64 {
     match weight {
         Weight::Silverpoint => 1.5,
         Weight::Pencil => 8.0,
-        Weight::Pen | Weight::Computer => 6.0,
+        Weight::Pen | Weight::TechnicalPen | Weight::Computer => 6.0,
         Weight::Rotring => 6.7,
         Weight::Crayon => 20.0,
         Weight::Chalk => 25.0,
@@ -273,7 +274,7 @@ pub(crate) fn thick_width(weight: Weight) -> f64 {
     match weight {
         Weight::Silverpoint => 0.9,
         Weight::Pencil => 3.5,
-        Weight::Pen | Weight::Computer => 3.5,
+        Weight::Pen | Weight::TechnicalPen | Weight::Computer => 3.5,
         Weight::Rotring => 2.6,
         Weight::Crayon | Weight::Chalk => 9.0,
         Weight::BrushThin => 6.7,
@@ -382,7 +383,7 @@ pub(crate) fn weight_opacity(weight: Weight) -> f64 {
     match weight {
         Weight::Silverpoint => 0.72,
         Weight::Pencil => 0.66,
-        Weight::Pen | Weight::Computer => 1.0,
+        Weight::Pen | Weight::TechnicalPen | Weight::Computer => 1.0,
         Weight::Rotring => 0.95,
         Weight::Crayon => 0.78,
         Weight::Chalk => 0.70,
@@ -412,7 +413,7 @@ fn scaled_opacity(opacity: f64, factor: f64) -> f64 {
 
 pub(crate) fn weight_linecap(weight: Weight) -> &'static str {
     match weight {
-        Weight::Silverpoint => "butt",
+        Weight::Silverpoint | Weight::TechnicalPen => "butt",
         Weight::Rotring => "square",
         _ => "round",
     }
@@ -486,6 +487,7 @@ pub(crate) fn mark_style(instruction: &Instruction, context: MarkContext<'_>) ->
             stroke_opacity: opacity,
             fill_opacity,
             linecap: weight_linecap(instruction.weight),
+            bevel_join: instruction.weight == Weight::TechnicalPen,
             dash: style_dash(
                 instruction.style,
                 instruction.weight,
@@ -500,6 +502,7 @@ pub(crate) fn mark_style(instruction: &Instruction, context: MarkContext<'_>) ->
         stroke_opacity,
         fill_opacity,
         linecap: weight_linecap(instruction.weight),
+        bevel_join: instruction.weight == Weight::TechnicalPen,
         dash: style_dash(
             instruction.style,
             instruction.weight,
@@ -512,6 +515,9 @@ pub(crate) fn apply_style(mut element: Element, style: &MarkStyle, allow_fill: b
     element.set_attr("stroke", &style.color);
     element.set_attr("stroke-width", format_number(style.width));
     element.set_attr("stroke-linecap", style.linecap);
+    if style.bevel_join {
+        element.set_attr("stroke-linejoin", "bevel");
+    }
     element.set_attr("stroke-opacity", format_number(style.stroke_opacity));
     element.set_attr(
         "fill",
@@ -583,6 +589,23 @@ fn mechanical_closed_mark(
     style: &MarkStyle,
     context: MarkContext<'_>,
 ) -> Element {
+    if instruction.weight == Weight::TechnicalPen && instruction.primitive == Primitive::Point {
+        return apply_style(geometry, style, true)
+            .attr("stroke", "none")
+            .attr("fill", &style.color)
+            .attr("fill-opacity", format_number(style.stroke_opacity));
+    }
+    if instruction.weight == Weight::TechnicalPen && accepted_fills::solid_fill(instruction) {
+        let mut mark = apply_style(geometry, style, true);
+        if instruction.surface_intensity == SurfaceIntensity::Faint {
+            mark.set_attr("stroke-opacity", format_number(style.stroke_opacity * 0.55));
+            mark.set_attr(
+                "fill-opacity",
+                format_number(style.fill_opacity.unwrap_or(style.stroke_opacity) * 0.30),
+            );
+        }
+        return mark;
+    }
     if !is_noncomputer_solid_fill(instruction) && !accepted_fills::active(instruction) {
         return apply_style(geometry, style, true);
     }

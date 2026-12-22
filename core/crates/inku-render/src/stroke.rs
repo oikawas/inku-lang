@@ -64,7 +64,7 @@ pub const fn grammar(weight: Weight) -> ToolGrammar {
         }
         Weight::Pencil => hand_grammar!(0.58, 0.68, 0.34, 0.42, 0.55, 0.12, 0.14, 0.05, 0.60, 1.0),
         Weight::Pen => hand_grammar!(0.82, 0.80, 0.16, 0.12, 0.12, 0.08, 0.06, 0.022, 0.25, 1.0),
-        Weight::Rotring => ToolGrammar {
+        Weight::Rotring | Weight::TechnicalPen => ToolGrammar {
             stiffness: 1.0,
             damping: 1.0,
             energy_width: 0.0,

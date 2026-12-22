@@ -490,7 +490,7 @@ fn every_weight_texture_and_fill_draws_inside_the_table_with_no_dangling_definit
     // Each list is the enum's own, so a value added later is drawn here too.
     assert_eq!(
         Weight::ALL.len(),
-        17,
+        18,
         "a Weight was added: check the cut below"
     );
     assert_eq!(SurfaceTexture::ALL.len(), 12, "a texture was added");
@@ -514,7 +514,7 @@ fn every_weight_texture_and_fill_draws_inside_the_table_with_no_dangling_definit
                     instruction
                 })
                 .collect();
-            let score = json!({"version": "0.25.0", "instructions": instructions});
+            let score = json!({"version": if *weight == Weight::TechnicalPen { "0.27.0" } else { "0.25.0" }, "instructions": instructions});
             for profile in [
                 SvgProfile::Display,
                 SvgProfile::Live,
@@ -536,13 +536,42 @@ fn every_weight_texture_and_fill_draws_inside_the_table_with_no_dangling_definit
             }
         }
     }
-    assert_eq!(drawn, 17 * 2 * 4);
+    assert_eq!(drawn, 18 * 2 * 4);
     assert!(
         failures.is_empty(),
         "{} cases:\n{}",
         failures.len(),
         failures.join("\n")
     );
+}
+
+#[test]
+fn technical_pen_shapes_and_fills_are_supported_by_the_display_reader() {
+    let shapes = [
+        json!({"primitive":"line", "from":[0.1,0.2], "to":[0.8,0.7]}),
+        json!({"primitive":"arc", "center":[0.5,0.5], "radius":0.2, "angle_start":10, "angle_end":100}),
+        json!({"primitive":"free_line", "from":[0.1,0.2], "to":[0.8,0.7]}),
+        json!({"primitive":"point", "center":[0.5,0.5], "radius":0.02}),
+        json!({"primitive":"circle", "center":[0.5,0.5], "radius":0.2}),
+        json!({"primitive":"square", "position":[0.3,0.3], "size":[0.4,0.4]}),
+        json!({"primitive":"cloudform", "center":[0.5,0.5], "size":[0.4,0.3]}),
+        json!({"primitive":"arc", "center":[0.5,0.5], "radius":0.2, "angle_start":0, "angle_end":180}),
+        json!({"primitive":"arc", "arc_form":"crescent", "center":[0.5,0.5], "size":[0.3,0.4]}),
+    ];
+    for (index, shape) in shapes.iter().enumerate() {
+        for surface in ["none", "solid", "hatch", "crosshatch"] {
+            let mut instruction = shape.clone();
+            instruction["weight"] = json!("technical_pen");
+            instruction["surface"] = json!({"texture":surface});
+            let score = json!({"version":"0.27.0", "instructions":[instruction]});
+            for profile in [SvgProfile::Display, SvgProfile::Live, SvgProfile::Editable] {
+                let svg = render_score(&score, profile);
+                display_svg(&svg).unwrap_or_else(|error| {
+                    panic!("shape {index}, {surface}, {profile:?}: {error}")
+                });
+            }
+        }
+    }
 }
 
 /// Compat is not shown by a screen (it has no filter and no clip, and writes the

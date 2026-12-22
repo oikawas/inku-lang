@@ -124,12 +124,23 @@ fn group_for_closed_contour(
     {
         return group;
     }
-    if instruction.weight == Weight::Rotring {
+    if instruction.weight.is_geometric_pen() {
         // A faint face is see-through behind its edge, which is drawn outside
         // this group (render engine 83).
         return group.attr(
             "opacity",
-            format_number(level(instruction, [0.9, 1.0, 0.30])),
+            format_number(level(
+                instruction,
+                [
+                    if instruction.weight == Weight::TechnicalPen {
+                        1.0
+                    } else {
+                        0.9
+                    },
+                    1.0,
+                    0.30,
+                ],
+            )),
         );
     }
     if context.profile == SvgProfile::Compat {
@@ -1275,7 +1286,7 @@ fn definitions_for_closed_contour(
     if instruction.weight == Weight::Computer {
         return computer(instruction, context);
     }
-    if context.profile == SvgProfile::Compat || instruction.weight == Weight::Rotring {
+    if context.profile == SvgProfile::Compat || instruction.weight.is_geometric_pen() {
         return Vec::new();
     }
     match crate::marks::drawn_as(instruction.weight) {
@@ -1303,6 +1314,7 @@ mod tests {
             Weight::BrushThick,
             Weight::Pen,
             Weight::Rotring,
+            Weight::TechnicalPen,
             Weight::Silverpoint,
             Weight::Pencil,
             Weight::Burin,
@@ -1324,6 +1336,7 @@ mod tests {
             if matches!(
                 weight,
                 Weight::Rotring
+                    | Weight::TechnicalPen
                     | Weight::Burin
                     | Weight::Drypoint
                     | Weight::Computer

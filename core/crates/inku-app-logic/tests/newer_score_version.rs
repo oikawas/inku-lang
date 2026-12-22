@@ -53,7 +53,7 @@ fn square() -> Value {
 
 #[test]
 fn a_newer_version_is_drawn_with_a_warning() {
-    let mut score = json!({"version": "0.27.0", "instructions": [circle()]});
+    let mut score = json!({"version": "0.28.0", "instructions": [circle()]});
     score["fill_clusters"] = json!([{"x": 1}]);
     score["instructions"][0]["glow"] = json!(0.5);
     score["render_seed"] = json!(7);
@@ -67,7 +67,7 @@ fn a_newer_version_is_drawn_with_a_warning() {
     assert_eq!(
         warnings(&answer),
         [json!({
-            "kind": "newer_score_version", "name": "0.27.0",
+            "kind": "newer_score_version", "name": "0.28.0",
             "ignored_fields": ["fill_clusters", "instructions.glow"]
         })]
     );
@@ -99,7 +99,7 @@ fn a_newer_version_leaves_out_only_the_instruction_with_an_unknown_value() {
     let mut unknown = square();
     unknown["weight"] = json!("hologram");
     // Last, so that the instructions before it keep their places and seeds.
-    let newer = draw(json!({"version": "0.27.0", "instructions": [circle(), square(), unknown]}));
+    let newer = draw(json!({"version": "0.28.0", "instructions": [circle(), square(), unknown]}));
     let known = draw(json!({"version": "0.26.0", "instructions": [circle(), square()]}));
     assert!(newer["svg"].is_string(), "{newer}");
     assert_eq!(newer["svg"], known["svg"]);
@@ -114,7 +114,7 @@ fn a_newer_version_leaves_out_only_the_instruction_with_an_unknown_value() {
 fn an_instruction_in_the_middle_is_left_out_without_moving_the_others() {
     let mut unknown = circle();
     unknown["weight"] = json!("hologram");
-    let answer = draw(json!({"version": "0.27.0", "instructions": [circle(), unknown, square()]}));
+    let answer = draw(json!({"version": "0.28.0", "instructions": [circle(), unknown, square()]}));
     let svg = answer["svg"].as_str().unwrap_or_else(|| panic!("{answer}"));
     assert!(
         svg.contains("instruction_0") || svg.contains("<svg"),
@@ -150,7 +150,7 @@ fn a_newer_version_is_drawn_by_the_latest_edition() {
             {"primitive": "circle", "center": [0.5, 0.5], "radius": 0.15}, line.clone()]}))
     };
     let latest = drawn("0.26.0");
-    let newer = drawn("0.27.0");
+    let newer = drawn("0.28.0");
     assert!(latest["svg"].is_string(), "{latest}");
     assert_eq!(newer["svg"], latest["svg"]);
     assert_eq!(

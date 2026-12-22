@@ -380,7 +380,7 @@ fn underpainted(instruction: &Instruction) -> bool {
 /// a colour of relative luminance under 0.45, ×0.62 darker over a lighter one.
 fn texture_color(instruction: &Instruction, context: MarkContext<'_>) -> String {
     let color = surface_color(instruction, context);
-    if !underpainted(instruction) {
+    if instruction.weight == Weight::TechnicalPen || !underpainted(instruction) {
         return color;
     }
     match relative_luminance(&color) {
@@ -562,7 +562,14 @@ fn sweep(
                 .attr("stroke", color)
                 .attr("stroke-width", format_number(width))
                 .attr("stroke-opacity", format_number(opacity))
-                .attr("stroke-linecap", "round")
+                .attr(
+                    "stroke-linecap",
+                    if instruction.weight == Weight::TechnicalPen {
+                        "butt"
+                    } else {
+                        "round"
+                    },
+                )
                 .attr("class", class_name),
         );
     }
@@ -1502,10 +1509,18 @@ fn render_vectors(
         return;
     };
     let color = texture_color(instruction, context);
-    let opacity = (surface.opacity
-        * intensity_factor(instruction.surface_intensity)
-        * underpaint_boost(instruction))
-    .min(0.75);
+    let opacity = if instruction.weight == Weight::TechnicalPen
+        && matches!(
+            surface.texture,
+            SurfaceTexture::Hatch | SurfaceTexture::Crosshatch
+        ) {
+        intensity_factor(instruction.surface_intensity).min(1.0)
+    } else {
+        (surface.opacity
+            * intensity_factor(instruction.surface_intensity)
+            * underpaint_boost(instruction))
+        .min(0.75)
+    };
     // A named texture's units follow their formulas at the default density
     // and scale, and its own density multiplies them and its scale sizes one
     // at the same cover (render engine 89). Saved wash and paper grain, which
@@ -1656,8 +1671,12 @@ fn render_vectors(
                 .clamp(3, (80.0 * (count_ratio / size).max(1.0)) as i64);
             let mut angles = vec![base_angle];
             if surface.texture == SurfaceTexture::Crosshatch {
-                angles
-                    .push(base_angle + (60.0 + hash01(8, seed, "cross-angle") * 30.0).to_radians());
+                let turn = if instruction.weight == Weight::TechnicalPen {
+                    75.0
+                } else {
+                    60.0 + hash01(8, seed, "cross-angle") * 30.0
+                };
+                angles.push(base_angle + turn.to_radians());
             }
             for (layer, angle) in angles.into_iter().enumerate() {
                 let direction = Point::new(angle.dcos(), angle.dsin());
@@ -1670,7 +1689,11 @@ fn render_vectors(
                         SurfaceSpacingGradient::None => 1.0,
                     };
                     let offset = row as f64 * spacing * gradient
-                        + hash_to_unit(row + layer as i64 * 401 + 500, seed) * spacing * 0.12;
+                        + if instruction.weight == Weight::TechnicalPen {
+                            0.0
+                        } else {
+                            hash_to_unit(row + layer as i64 * 401 + 500, seed) * spacing * 0.12
+                        };
                     let row_point =
                         Point::new(center.x + normal.x * offset, center.y + normal.y * offset);
                     let stroke_index = row + layer as i64 * 4096;

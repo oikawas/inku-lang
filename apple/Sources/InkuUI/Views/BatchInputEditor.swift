@@ -134,6 +134,22 @@ struct InkuEditorInsertion: Equatable {
     var atEndUnlessUsed = false
     /// Web `replaceValueWithHistory`: the whole text is replaced as one undoable step.
     var replacesAll = false
+    /// A phone vocabulary insertion leaves the keyboard closed; other insertions keep their existing focus behavior.
+    var focusAfterInsertion = true
+
+    static func vocabulary(_ text: String, phone: Bool) -> Self {
+        Self(text: text, focusAfterInsertion: !phone)
+    }
+
+    func replacementRange(length: Int, selected: NSRange, used: Bool) -> NSRange {
+        let chosen = replacesAll ? NSRange(location: 0, length: length)
+            : atEndUnlessUsed && !used ? NSRange(location: length, length: 0) : selected
+        return NSRange(location: min(chosen.location, length), length: min(chosen.length, max(0, length - chosen.location)))
+    }
+
+    func caret(after range: NSRange) -> NSRange {
+        NSRange(location: range.location + (text as NSString).length, length: 0)
+    }
 }
 
 struct InkuEditorReveal: Equatable {

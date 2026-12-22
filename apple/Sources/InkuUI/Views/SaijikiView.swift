@@ -6,10 +6,14 @@ public struct SaijikiView: View {
     private let onInsertWord: ((String) -> Void)?
     private let wordLanguage: String?
     @Environment(\.inkuPhoneLayout) private var phone
+    @Environment(\.inkuTextScale) private var textScale
     private let inline: Bool
     private let onClose: (() -> Void)?
-    @State private var pick = SaijikiPick()
+    @State private(set) var pick: SaijikiPick
     @FocusState private var focusedSelection: Selection?
+    enum PhoneInlinePart { case header, words }
+    private let phonePart: PhoneInlinePart?
+    @ScaledMetric(relativeTo: .body) private var phonePreviewHeight: CGFloat = 108
 
     public init(model: AppModel, onInsertWord: ((String) -> Void)? = nil, wordLanguage: String? = nil, inline: Bool = false,
                 onClose: (() -> Void)? = nil) {
@@ -18,15 +22,79 @@ public struct SaijikiView: View {
         self.wordLanguage = wordLanguage
         self.inline = inline
         self.onClose = onClose
+        self.phonePart = nil
+        _pick = State(initialValue: SaijikiPick())
+    }
+
+    init(model: AppModel, onInsertWord: ((String) -> Void)?, wordLanguage: String?, inline: Bool,
+         pick: SaijikiPick, phonePart: PhoneInlinePart? = nil) {
+        self.model = model
+        self.onInsertWord = onInsertWord
+        self.wordLanguage = wordLanguage
+        self.inline = inline
+        self.onClose = nil
+        self.phonePart = phonePart
+        _pick = State(initialValue: pick)
     }
 
     public var body: some View {
         Group {
-            if inline { inlineBody } else { fullBody }
+            if let phonePart {
+                switch phonePart {
+                case .header: phoneInlineHeader
+                case .words: phoneInlineWords
+                }
+            } else if inline { inlineBody } else { fullBody }
         }
         .onChange(of: focusedSelection) { _, value in
             if let value { pick.selection = value }
         }
+    }
+
+    private var phoneInlineHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(copy?.text("saijikiTitle") ?? model.display.localized("歳時記")).inkuFont(12, weight: .semibold)
+                Text(hint).inkuFont(11).foregroundStyle(.secondary)
+            }
+            Divider()
+            SaijikiSelectionReader(pick: pick) { selection in phonePreview(for: selection) }
+        }
+        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+        .background(InkuColor.bg2)
+    }
+
+    private var phoneInlineWords: some View {
+        inlineWordGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .top)])
+            .padding(.horizontal, 10).padding(.bottom, 8)
+            .background(InkuColor.bg2)
+    }
+
+    private func phonePreview(for selection: Selection?) -> some View {
+        let height = phonePreviewHeight * max(1, textScale / InkuTypography.phoneTextScale)
+        return HStack(alignment: .top, spacing: 10) {
+            if let preview = preview(for: selection) {
+                let imageSide = min(120, max(1, height - 24))
+                SaijikiPreviewView(svg: preview.svg, imageURL: preview.imageURL, imageData: preview.imageData, renderer: model.renderer)
+                    .frame(width: imageSide, height: imageSide).id(preview.id)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(preview.title).inkuFont(14, weight: .semibold)
+                        if !preview.effect.isEmpty { Text(preview.effect).inkuFont(13).foregroundStyle(.secondary) }
+                        if !preview.example.isEmpty {
+                            Text((copy?.text("saijikiPreviewExampleLabel") ?? (uiLanguage == "ja" ? "例文：" : "Example: ")) + preview.example)
+                                .inkuFont(12, design: .monospaced).foregroundStyle(.secondary)
+                        }
+                        if !preview.insertable { Text(referenceOnlyHint(selection)).inkuFont(12).foregroundStyle(.secondary) }
+                    }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                Text(previewPlaceholder).inkuFont(13).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12).frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        .background(.quaternary.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
     }
 
     private var fullBody: some View {

@@ -17,6 +17,7 @@ struct DdlEditorPane: View {
     var disabled = false
     @Binding var insertion: InkuEditorInsertion?
     @State private var showVocabulary = true
+    @State private var vocabularyPick = SaijikiPick()
     @State private var showGuide = false
     @State private var pluginCalls: [PluginCall] = []
     @State private var pluginCallsRevision = 0
@@ -65,11 +66,17 @@ struct DdlEditorPane: View {
                 // With the keyboard up the content is the viewport's height, and the editor takes what the toolbar leaves.
                 GeometryReader { viewport in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
+                        LazyVStack(alignment: .leading, spacing: 10, pinnedViews: [.sectionHeaders]) {
                             toolbar
                             editorSection(minimumEditorHeight: keyboardLayout.fillsEditor ? 72 : 180, supportHeight: 150,
                                           fillsHeight: keyboardLayout.fillsEditor, viewportHeight: viewport.size.height)
-                            vocabulary
+                            if showVocabulary && !keyboardLayout.hidesVocabulary {
+                                Section {
+                                    phoneVocabulary(.words)
+                                } header: {
+                                    phoneVocabulary(.header)
+                                }
+                            }
                         }
                         .frame(height: keyboardLayout.fillsEditor ? viewport.size.height : nil, alignment: .top)
                     }
@@ -125,6 +132,12 @@ struct DdlEditorPane: View {
                         wordLanguage: instructionLanguage, inline: true)
                 .disabled(disabled)
         }
+    }
+
+    private func phoneVocabulary(_ part: SaijikiView.PhoneInlinePart) -> some View {
+        SaijikiView(model: model, onInsertWord: { insertion = InkuEditorInsertion.vocabulary($0, phone: true) },
+                    wordLanguage: instructionLanguage, inline: true, pick: vocabularyPick, phonePart: part)
+            .disabled(disabled)
     }
 
     /// `.ddl-editor-toolbar`: the language label with its tooltip, the switches, and the status at the right.

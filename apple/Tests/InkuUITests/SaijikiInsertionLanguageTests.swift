@@ -3,6 +3,35 @@ import InkuPersistence
 @testable import InkuUI
 
 @MainActor final class SaijikiInsertionLanguageTests: XCTestCase {
+    func testEditorVocabularyFocusAndConsecutiveInsertions() {
+        let first = InkuEditorInsertion.vocabulary("ペン", phone: true)
+        let second = InkuEditorInsertion.vocabulary("円", phone: true)
+        XCTAssertFalse(first.focusAfterInsertion)
+        XCTAssertTrue(InkuEditorInsertion.vocabulary("pen", phone: false).focusAfterInsertion)
+        XCTAssertTrue(InkuEditorInsertion(text: "word", atEndUnlessUsed: true).focusAfterInsertion)
+        XCTAssertTrue(InkuEditorInsertion(text: "all", replacesAll: true).focusAfterInsertion)
+
+        var source = "青い線"
+        var selected = NSRange(location: 2, length: 1)
+        for insertion in [first, second] {
+            let range = insertion.replacementRange(length: (source as NSString).length, selected: selected, used: true)
+            source = (source as NSString).replacingCharacters(in: range, with: insertion.text)
+            selected = insertion.caret(after: range)
+        }
+        XCTAssertEqual(source, "青いペン円")
+        XCTAssertEqual(selected, NSRange(location: 5, length: 0))
+    }
+
+    func testRecreatedVocabularyViewsUseTheEditorsSelection() {
+        let model = AppModel()
+        let pick = SaijikiPick()
+        let first = SaijikiView(model: model, onInsertWord: nil, wordLanguage: "ja", inline: true, pick: pick, phonePart: .words)
+        first.pick.selection = .builtin("ji:紙")
+        let recreated = SaijikiView(model: model, onInsertWord: nil, wordLanguage: "ja", inline: true, pick: pick, phonePart: .header)
+        XCTAssertTrue(first.pick === recreated.pick)
+        XCTAssertEqual(recreated.pick.selection, .builtin("ji:紙"))
+    }
+
     func testDrawerInsertionUsesDisplayedInstructionLanguageAndEmptyFallsBackToUI() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-saijiki-language-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

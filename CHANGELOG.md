@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In the iPhone instructions editor, tapping a saijiki word inserts it without opening the keyboard and shows its illustration and explanation above the list. The last selection remains after closing the keyboard.
+
 - When exporting a display SVG with a description, macOS and iOS replace its first existing `desc` in the same form as Server. The saved SVG is unchanged.
 
 - On macOS, iOS and iPadOS, a drawing from a newer or unknown Score version shows a diagnostic and a persistent notice.

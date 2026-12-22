@@ -243,14 +243,12 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             let word = request.text
             guard let editor, editor.isEditable, editor.markedTextRange == nil, !word.isEmpty || request.replacesAll else { return }
             let length = (editor.text as NSString).length
-            let selected = request.replacesAll ? NSRange(location: 0, length: length)
-                : request.atEndUnlessUsed && !editor.used ? NSRange(location: length, length: 0) : editor.selectedRange
-            let range = NSRange(location: min(selected.location, length), length: min(selected.length, max(0, length - selected.location)))
+            let range = request.replacementRange(length: length, selected: editor.selectedRange, used: editor.used)
             replace(range, with: word)
-            let caret = NSRange(location: range.location + (word as NSString).length, length: 0)
+            let caret = request.caret(after: range)
             editor.selectedRange = caret
             editor.scrollRangeToVisible(caret)
-            if editor.isEditable { _ = editor.becomeFirstResponder() }
+            if editor.isEditable && request.focusAfterInsertion { _ = editor.becomeFirstResponder() }
         }
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText: String) -> Bool {

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The Web's Generation Info JSON tab now shows the work's recorded DDL and DDL engine versions.
-
 - In the iPhone instructions editor, tapping a saijiki word inserts it without opening the keyboard and shows its illustration and explanation above the list. The last selection remains after closing the keyboard.
 
 - When exporting a display SVG with a description, macOS and iOS replace its first existing `desc` in the same form as Server. The saved SVG is unchanged.
@@ -1122,6 +1120,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.649 (2026-12-23 / Build 1741)
+
+- The Web's Generation Info JSON tab now shows the work's recorded DDL and DDL engine versions.
 
 ## v2.15.648 (2026-12-22 / Build 1740)
 

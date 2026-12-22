@@ -85,6 +85,26 @@ import InkuPersistence
         }
     }
 
+    func testCaptionButtonUsesTheWritingDirectionOfTheCurrentWork() {
+        let display = DisplaySettings()
+        display.preferences.captionVisible = true
+        display.preferences.captionVertical = true
+        let english = CanvasCaptionButton(display: display, caption: "mist over a mountain")
+        XCTAssertEqual(english.icon, .btnCaptionHorizontal)
+        XCTAssertEqual(english.actionKey, "canvasCaptionHide")
+        XCTAssertFalse(english.nextCaption.visible)
+
+        let japanese = CanvasCaptionButton(display: display, caption: "朝霧の山")
+        XCTAssertEqual(japanese.icon, .btnCaptionVertical)
+        XCTAssertEqual(japanese.actionKey, "canvasCaptionHide")
+        XCTAssertFalse(japanese.nextCaption.visible)
+        display.preferences.captionVertical = false
+        XCTAssertEqual(japanese.icon, .btnCaptionHorizontal)
+        XCTAssertEqual(japanese.actionKey, "canvasCaptionSwitchVertical")
+        XCTAssertTrue(japanese.nextCaption.visible)
+        XCTAssertTrue(japanese.nextCaption.vertical)
+    }
+
     /// 2026-12-09 (the author): the library's long-press menu has the viewer's items in the viewer's order, without the
     /// viewer's own moves and its "move to trash".
     func testLibraryMenuFollowsTheViewerMenu() {

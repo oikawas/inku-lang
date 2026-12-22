@@ -10,9 +10,17 @@ import SwiftUI
     var disabled = false
 
     private var supportsVertical: Bool { CanvasInteraction.supportsVerticalCaption(caption) }
-    private var actionKey: String {
+    private var captionVertical: Bool { display.preferences.captionVertical && supportsVertical }
+    var actionKey: String {
         CanvasInteraction.captionActionKey(visible: display.preferences.captionVisible,
-            vertical: display.preferences.captionVertical, supportsVertical: supportsVertical)
+            vertical: captionVertical, supportsVertical: supportsVertical)
+    }
+    var nextCaption: (visible: Bool, vertical: Bool) {
+        CanvasInteraction.nextCaption(visible: display.preferences.captionVisible,
+            vertical: captionVertical, supportsVertical: supportsVertical)
+    }
+    var icon: InkuIconName {
+        display.preferences.captionVisible && captionVertical ? .btnCaptionVertical : .btnCaptionHorizontal
     }
     private var fallback: String {
         switch actionKey {
@@ -23,13 +31,11 @@ import SwiftUI
     }
     var body: some View {
         Button {
-            let next = CanvasInteraction.nextCaption(visible: display.preferences.captionVisible,
-                vertical: display.preferences.captionVertical, supportsVertical: supportsVertical)
+            let next = nextCaption
             display.preferences.captionVertical = next.vertical
             display.preferences.captionVisible = next.visible
         } label: {
-            InkuIcon(name: display.preferences.captionVisible && display.preferences.captionVertical
-                     ? .btnCaptionVertical : .btnCaptionHorizontal)
+            InkuIcon(name: icon)
         }
         .buttonStyle(InkuFloatingCircleButtonStyle(active: display.preferences.captionVisible))
         .disabled(disabled)

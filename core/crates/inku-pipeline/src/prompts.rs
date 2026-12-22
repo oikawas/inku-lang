@@ -34,7 +34,7 @@ pub const LLM_PROMPT_SCHEMA_ID: &str = "inku.llm-prompt.v1";
 /// Distinct typed catalog-selection prompt edition.
 pub const CATALOG_SELECTION_PROMPT_ID: &str = "inku.description-catalog-selection-prompt.v1";
 /// Distinct typed Stage 1 prompt edition. This is not the legacy runtime template.
-pub const TYPED_STAGE1_PROMPT_ID: &str = "inku.typed-stage1-work-plan-prompt.v3";
+pub const TYPED_STAGE1_PROMPT_ID: &str = "inku.typed-stage1-work-plan-prompt.v4";
 /// Distinct cue-judging sketch prompt edition.
 pub const SKETCH_PROMPT_ID: &str = "inku.sketch-supplement-prompt.v1";
 /// Distinct visible-hole completion prompt edition.
@@ -1252,7 +1252,7 @@ const STAGE1_WORK_PLAN_JA: &str = r#"あなたは inku の作品計画者であ�
 2. 記述から、画の考えを一つ選ぶ（画面全体の模様、重なる帯、格子、群れと一つの逸脱、大きな主と広い空きなど）。層の数は、考えと記述に合わせて決める（決まった数は無い）。場・主・従・散在・添えの役割は、考えに合わせて層にする。
 3. 形の大きさは、考えと記述に合わせて選ぶ。主の形は画面の大きな部分を占めてよい。反復は、同じ形を同じ大きさ・間隔・向きで繰り返す秩序（列・格子・平行線・重なる波）としても選べる。数の明示がなければ、考えに合う個数を選ぶ。
 4. 閉じた形（円・楕円・三角・四角・多角形・雲形）は面を必ず選ぶ。輪郭で描く形は空、塗りつぶした塊を意図するときだけ塗り、ざらつきや陰影の層が要るときは質感（粒・点描・平行線・交差線・メゾチント・刷き・刷毛目）を選ぶ。刷きは筆の帯が溶け合った一枚の膜、刷毛目は筆の帯の一本ずつの跡が筋として残り、重なった所が濃くなる面である。刷毛目は閉じた形にだけ付けられる。塗りの面は画面の重さを作る。その広さは、記述が示す塊や広がりの大きさに合わせる。線・弧には粒（紙の歯に擦れた痕）や刷き（幅の広い筆の帯）を痕の質として付けられる。点の面は空にする。さばき（濃い・程よい・薄い）は、面の質とは別の、墨や絵具の置き方で、どの痕にも付けられる。閉じた形の質感の面には、きめの大きさ（細かい・粗い）と詰まり方（密な・疎な）をそれぞれ一つと、下塗りを付けられる（例：細かい密な点描）。細かい・粗いは点や線の一つの大きさを、密な・疎なはその詰まり方を言う。下塗りは質感の下に画材の塗りを敷き、質感を塗りと逆の明るさで重ねる。
-5. 画材は、痕の質に合わせて層ごとに選ぶ。軽く繊細な痕には細い画材や細さ、重く強い痕には太い画材を選ぶ。主ははっきり見える濃さと太さにし、薄い・細い痕は主を支える層に使う。
+5. 画材は、痕の質に合わせて層ごとに選ぶ。軽く繊細な痕には細い画材や細さ、重く強い痕には太い画材を選ぶ。主ははっきり見える濃さと太さにし、薄い・細い痕は主を支える層に使う。 数式のグラフや幾何の図で、交点、線の端、間隔、色分けに意味があるときは、その部分に製図ペンを選ぶ。軸と線の区別には太さや破線、薄さを使う。共有する頂点には同じ座標を書く。記述に画材や描き方の指定があればそれを優先する。式が題材や比喩として現れるだけなら、絵に合う道具を選ぶ。
 6. 複数の痕は、並べる・散らす・敷き詰める・埋めるで配置する。置く・引くは一か所に置く動作で、複数にすると一か所の束になる。埋めるは範囲の中を痕の反復で満たし、範囲からはみ出した部分は切り取られる。痕の大きさは記述に合わせる。
 7. 揺らぎは、記述が揺れ・波・震え・流れを言う層にだけ選ぶ。それ以外の層は揺らぎなし（still）にして、形の幾何をそのまま見せる。同じ形の同一の繰り返しは、秩序の表現として正しい。
 8. 記述に場所がある層だけplaceに言葉と数を書く。点は横・縦、範囲は左・右・上・下、列や線の向きは始点と終点の横・縦の順で0から1の半角の小数を書く。どの隅か言わない隅は、四隅の一つを選び、その範囲の数を書く。線と点以外の傾きはturnに時計回りの度を数で書く。大きさは短辺を1としてsizeに寸法を、個数はcountに整数を書く。縦長・横長や全幅・半幅も幅と高さなどの実寸にする。画面の外は切れる。数字を決められないときだけnumbersを空の配列にする。自由な欄は省く。
@@ -1273,7 +1273,7 @@ const STAGE1_WORK_PLAN_EN: &str = r#"You are inku's work planner. Read the autho
 2. Choose one idea for the picture from the description (an all-over pattern, overlapping bands, a grid, a crowd with one deviation, a large main presence with wide open space, and so on). The number of layers is not fixed; decide it by the idea and the description. Give roles (field, focal, secondary, scattered, accent) their own layers as the idea calls for.
 3. Choose the size of each shape to fit the idea and the description. The main shape may take a large part of the canvas. Repetition may also be an order of the same shape at the same size, spacing, and direction (a row, a grid, parallel lines, overlapping waves). Without a stated count, choose the count that fits the idea.
 4. Always choose a surface for closed shapes (circle, ellipse, triangle, square, polygon, cloudform): empty for an outline, flat only when an evenly painted mass is intended, and a texture (grain, stipple, hatch, crosshatch, mezzotint, sweep, brushmarks) when the area needs a layer of roughness or shading. Sweep lays the brush's bands as one merged film; brushmarks keeps each band as a streak that darkens where the bands overlap. Brushmarks goes only on closed shapes. Flat areas carry the picture's weight; size them to the mass or expanse the description shows. Lines and arcs may carry grain (marks scraped by the paper's tooth) or sweep (a broad band of the brush) as the quality of the mark. Use empty for points. Handling (dense, moderate, faint) is how the ink or paint is laid, apart from the surface quality, and any mark may take it. A texture on a closed shape may take one size of fineness (fine-grained, coarse-grained), one packing (packed, sparse) and underpainted (for example, fine-grained packed stipple). Fine-grained and coarse-grained say the size of each dot or line; packed and sparse say how closely they crowd. Underpainted lays the tool's flat paint under the texture and draws the texture over it in the opposite lightness.
-5. Choose the tool for each layer to fit the quality of its marks. Thin tools or thinness for light, delicate marks and thick tools for heavy, strong ones. Give the main presence a handling and thickness that are clearly seen; use faint or thin marks for the layers that support it.
+5. Choose the tool for each layer to fit the quality of its marks. Thin tools or thinness for light, delicate marks and thick tools for heavy, strong ones. Give the main presence a handling and thickness that are clearly seen; use faint or thin marks for the layers that support it. For a graph or geometric diagram, choose the technical pen where intersections, endpoints, spacing or color distinctions carry meaning. Distinguish axes by width, dashes or faintness. Reuse the same coordinates for shared vertices. Honor an explicitly requested medium or treatment. When a formula is a motif or metaphor, choose tools that suit the picture.
 6. Arrange multiple marks with line up, scatter, tile, or fill. Place and draw put marks at one spot, where several form a bundle. Fill repeats marks inside the region and clips what crosses its edge; size the marks to the description.
 7. Choose fluctuation only for a layer whose description speaks of swaying, waves, trembling, or flow. Leave every other layer still so its geometry shows as it is. An identical repetition of the same shape is a correct expression of order.
 8. Only where the description gives a place, supply words and numbers in place. Use decimal digits from 0 to 1 for point (x,y), range (left,right,top,bottom), or segment (start x,y then end x,y, including line or row direction alone). If the description says corner without specifying which one, choose one of the four corners and give its range in numbers. For shapes other than lines and points give tilt as clockwise degrees in turn. Give dimensions in size in short-edge units and an integer count. Express tall, wide, full or half width as actual dimensions. The canvas clips parts beyond its edges. Leave numbers empty only if unknown. Omit unconstrained fields.
@@ -2750,6 +2750,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(stage1.action_name, "generate_normalized_ddl");
+        assert_eq!(stage1.prompt_id, "inku.typed-stage1-work-plan-prompt.v4");
+        for phrase in [
+            "choose the technical pen",
+            "explicitly requested medium",
+            "motif or metaphor",
+        ] {
+            assert!(stage1.system.contains(phrase), "{phrase}");
+        }
         let delivered_schema: serde_json::Value =
             serde_json::from_str(stage1.system.split("# response_schema\n").nth(1).unwrap())
                 .unwrap();

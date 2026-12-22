@@ -25,9 +25,10 @@ def test_the_weight_enum_replaced_the_name_rather_than_adding_one() -> None:
     weights = get_args(Weight)
     assert "silverpoint" in weights
     assert "hair" not in weights
-    # Saved Scores retain six old values; Saijiki v3 adds five values.
-    assert len(weights) == 17
+    # Saved Scores retain six old values; Saijiki v5 adds technical pen.
+    assert len(weights) == 18
     assert "oil_paint" in weights
+    assert "technical_pen" in weights
 
 
 def test_hair_requires_the_one_time_saved_score_migration() -> None:

@@ -292,6 +292,7 @@ export const en: LangPack = {
 		unsupported_surface_without_face: 'A word that lays a face (stipple, hatch, crosshatch, mezzotint, flat) works only on a closed shape. On a line, an arc or a free line, the word is left out.',
 		unsupported_fluctuation_on_point: 'A sway word does not work on a point. The word is left out and the point is drawn.',
 		unsupported_surface_intensity_for_digital: 'On a digital mark, a handling word (dense, moderate, faint) works only with a fill or a textured face. Here the word is left out.',
+		unsupported_ink_spread_for_technical_pen: 'Ink spread cannot be used on a technical pen mark. Here the word is left out.',
 		unsupported_continuity_without_line: 'Dashed and dotted work only on a line and a free line. On an arc or a closed shape, the word is left out.',
 		unsupported_surface_brushmarks: 'Brushmarks goes only on the face of a closed shape (circle, ellipse, triangle, square, polygon, cloudform); on a line, an arc or a free line it is left out.',
 		unsupported_process: 'Reserved cannot go on a line, an arc or a free line. The word is left out and the mark is drawn without it.',
@@ -1282,7 +1283,7 @@ export const en: LangPack = {
 	settingsRenderLimitGroupTooltips: {
 		svg_output: 'The SVG limit uses the server setting at the start of drawing. It does not apply when viewing saved works.',
 		capability:
-			'How much this installation can afford to put on one work. A faster machine may raise it, and this is the only family that should follow the hardware.\n\nMeasured on the development machine at engine 95: one grid mark costs about 0.9 KB of SVG with chalk and about 8.7 KB with a painting knife. At the default of 400, one work is about 0.4-3.5 MB. The higher it goes, the heavier the work is to open.\n\nThe cost per mark moves about tenfold with the touch, so a count is an estimate of weight, not the weight itself.',
+			'How much this installation can afford to put on one work. A faster machine may raise it, and this is the only family that should follow the hardware.\n\nMeasured on the development machine: one grid mark costs about 0.16 KB of SVG with a technical pen (engine 112) and about 8.7 KB with a painting knife (engine 95). At the default of 400, one work is about 0.1-3.5 MB. The higher it goes, the heavier the work is to open.\n\nThe cost per mark varies greatly with the touch, so a count is an estimate of weight, not the weight itself.',
 		legibility:
 			'The line between a number small enough to draw as stated and one too large to count, which is shown as a band instead.\n\nA faster machine does not make an eye faster, so this family is deliberately not tied to the one above.\n\nWhat should stay steady here is the look — how much ink sits in one cluster — rather than the threshold digits. Moving the band ends moves that look too.',
 		safety:

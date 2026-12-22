@@ -182,6 +182,29 @@ def test_exchange_between_owners_and_reject_a_broken_line(harness):
             assert session.get(LineageNodeRow, row.child_node_id).user_id == row.user_id
 
 
+def test_technical_pen_score_survives_export_and_import(harness):
+    factory, _, client, _, _ = harness
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-minimal.inkupack").read_bytes().splitlines()]
+    work = next(row for row in rows if row.get("kind") == "history")
+    score = {"version": "0.27.0", "instructions": [
+        {"primitive": "line", "from": [0.2, 0.5], "to": [0.8, 0.5], "weight": "technical_pen"}
+    ]}
+    work["score"] = json.dumps(score, ensure_ascii=False)
+    payload = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+    imported = upload(client, payload)
+    assert imported.status_code == 200, imported.text
+    packed = export_workpack(factory, actor("owner"), imported.json()["ids"], app_version="test", build=1)
+    copied = upload(client, packed, "copy")
+    assert copied.status_code == 200, copied.text
+    with factory() as session:
+        works = session.query(HistoryRow).filter_by(user_id="copy").all()
+        technical = next(item for item in works if json.loads(item.score) == score)
+        technical_id = technical.id
+    fork = client.post(f"/api/pipeline/legacy/{technical_id}/fork", headers={"x-owner": "copy"},
+                       json={"kind": "direct_ddl", "text": "製図ペンの黒い線を引く。"})
+    assert fork.status_code == 200, fork.text
+
+
 def test_export_normalizes_locks_and_drops_host_only_options(harness):
     factory, store, client, _, _ = harness
     data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()

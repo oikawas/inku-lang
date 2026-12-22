@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { SAIJIKI, SAIJIKI_BUNDLES, bundleLabel, hydrateSaijikiBundles, saijikiGroups, saijikiDescription } from '../saijiki.ts';
 import { GENERATED_SAIJIKI, GENERATED_SAIJIKI_EN } from '../saijiki.generated.ts';
+import { SAIJIKI_PREVIEWS } from '../saijiki-previews.generated.ts';
 
 const read = (relative: string) => readFileSync(new URL(relative, import.meta.url), 'utf8');
 
@@ -17,6 +18,14 @@ const PREVIEWS = {
 	SaijikiInline: read('./SaijikiInline.svelte'),
 	SaijikiDrawer: read('./SaijikiDrawer.svelte'),
 };
+
+test('technical pen has a bilingual example and its own dashed drawing', () => {
+	const preview = SAIJIKI_PREVIEWS['製図ペン'];
+	assert.match(preview.example_ja, /製図ペン/);
+	assert.match(preview.example_en, /technical pen/);
+	assert.match(preview.svg, /stroke-linecap="butt"/);
+	assert.match(preview.svg, /stroke-dasharray=/);
+});
 
 test('the example line opens with its label in both saijiki previews', () => {
 	for (const [name, source] of Object.entries(PREVIEWS)) {
@@ -66,7 +75,9 @@ test('each displayed word uses the matching description in the UI language', () 
 			described++;
 		}
 	}
-	assert.equal(described, 82);
+	assert.equal(described, 83);
+	assert.ok(saijikiDescription('tezawari', '製図ペン', true));
+	assert.ok(saijikiDescription('tezawari', '製図ペン', false));
 	assert.notEqual(saijikiDescription('omote', 'メゾチント', true), saijikiDescription('ji', 'メゾチント', true));
 	assert.equal(saijikiDescription('ji', '画面比', false), 'A vocabulary word that shapes how the description is read.');
 	for (const source of Object.values(PREVIEWS)) assert.match(source, /saijikiDescription\(categoryKey, canonical,/);

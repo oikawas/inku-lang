@@ -82,6 +82,41 @@ def test_history_post_fills_only_missing_instruction_language(author, source, re
         db.delete_items(user["id"], [ident])
 
 
+def test_technical_pen_score_renders_saves_and_replays(author):
+    headers, user = author
+    score = {"version": "0.27.0", "instructions": [
+        {"primitive": "line", "from": [0.2, 0.5], "to": [0.8, 0.5], "weight": "technical_pen"}
+    ]}
+    drawn = client.post("/api/render-score", headers=headers, json={"score": score, "input": "technical pen"})
+    assert drawn.status_code == 200, drawn.text
+    assert drawn.json()["score"] == score
+    assert "<line " in drawn.json()["svg"]
+    saved = client.post("/api/history", headers=headers,
+                        json={"score": score, "input": "technical pen", "at": 1, "save_artifacts": False})
+    assert saved.status_code == 200, saved.text
+    ident = saved.json()["id"]
+    try:
+        replay = client.post("/api/render-score", headers=headers,
+                             json={"work_id": ident, "score": score, "replay_saved_work": True})
+        assert replay.status_code == 200, replay.text
+        assert replay.json()["score"] == score
+        assert "<line " in replay.json()["svg"]
+    finally:
+        db.delete_items(user["id"], [ident])
+
+
+def test_technical_pen_score_with_old_version_warns_about_the_mismatch(author):
+    headers, _ = author
+    score = {"version": "0.26.0", "instructions": [
+        {"primitive": "line", "from": [0.2, 0.5], "to": [0.8, 0.5], "weight": "technical_pen"}
+    ]}
+    old = client.post("/api/render-score", headers=headers, json={"score": score, "input": "technical pen"})
+    # SPEC §2.1: a known old edition with a newer field is drawn with a warning.
+    assert old.status_code == 200, old.text
+    warnings = old.json()["render_warnings"]
+    assert any(w["kind"] == "score_version_mismatch" and w["name"] == "0.26.0" for w in warnings)
+
+
 def test_new_old_score_is_not_clamped_by_python_limits(author):
     headers, _ = author
     score = {"version": "0.1.0", "instructions": [

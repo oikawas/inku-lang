@@ -8,7 +8,7 @@
 
 ## 未リリース
 
-- 歳時記 v5 に製図ペンを追加。指定した位置・幅・色と破線の切れ目を保ち、図ではこの道具を読み手に勧める。Score 0.27.0、DDL 41 / engine 88、render engine 112、onpu engine 12。
+- 歳時記 v5 に製図ペンを追加。指定した位置・幅・色と破線の切れ目を保ち、図ではこの道具を読み手に勧める。Score 0.27.0、DDL 41 / DDL engine 88、render engine 112、onpu engine 12。
 
 - macOS・iOS の表示用 SVG 書き出しで説明を付ける時、既存の最初の `desc` を Server と同じ形で置き換える。保存した SVG は変えない。
 

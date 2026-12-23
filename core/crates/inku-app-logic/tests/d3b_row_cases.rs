@@ -58,6 +58,32 @@ fn recorded_rows_match_the_shared_contract() {
 }
 
 #[test]
+fn separate_saves_use_usage_at_each_save_time() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../persistence/fixtures/d3b-row-cases.json"
+    ))
+    .unwrap();
+    let cases = fixture["cases"].as_array().unwrap();
+    let request = |id: &str| cases.iter().find(|case| case["id"] == id).unwrap()["request"].clone();
+    let provisional = request("provisional-direct-before-send");
+    let completed = request("completed-direct-after-send");
+    let save = |request: &Value| {
+        let answer: Value =
+            serde_json::from_slice(&saved_work_bytes(&serde_json::to_vec(request).unwrap()))
+                .unwrap();
+        assert_eq!(answer["outcome"], "ok", "{answer}");
+        answer["row_facts"].clone()
+    };
+    let first_row = save(&provisional);
+    let second_row = save(&completed);
+    assert!(first_row["stage1_model"].is_null());
+    assert!(first_row["stage2_model"].is_null());
+    assert_eq!(second_row["stage1_model"], "provider:first");
+    assert_eq!(second_row["stage2_model"], "provider:second");
+    assert_eq!(save(&provisional), first_row);
+}
+
+#[test]
 fn direct_ddl_without_sends_changes_only_recorded_models() {
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../../persistence/fixtures/d3b-row-cases.json"

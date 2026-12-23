@@ -169,10 +169,11 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
         .cloned()
         .unwrap_or_default();
     let totals = crate::provider_usage::totals(&usage);
-    // Only a new direct DDL with an explicit empty usage record proves that
-    // no provider was called. Missing or null usage is historical unknown.
+    // An explicit empty usage record and the host's lineage facts establish
+    // that no model was used. Missing or null usage remains unknown.
     let no_model_used = input["input_kind"] == "direct_ddl"
-        && input["has_parent"] == false
+        && input["earlier_sends"] != true
+        && (input["has_parent"] == false || input["parent_models_unrecorded"] == true)
         && input
             .get("provider_usage")
             .and_then(Value::as_object)

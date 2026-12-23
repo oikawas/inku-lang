@@ -9080,6 +9080,5115 @@
         "stage1_model": "provider:first",
         "stage2_model": "provider:second"
       }
+    },
+    {
+      "id": "direct-child-unrecorded-parent-no-sends",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": true,
+          "parent_models_unrecorded": true
+        }
+      },
+      "expected": {
+        "stage1_model": null,
+        "stage2_model": null
+      }
+    },
+    {
+      "id": "direct-child-unrecorded-parent-with-send",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {
+            "stage2": {
+              "sends": 1,
+              "input_tokens": 8,
+              "output_tokens": 2
+            }
+          },
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": true,
+          "parent_models_unrecorded": true
+        }
+      },
+      "expected": {
+        "stage1_model": "provider:first",
+        "stage2_model": "provider:second"
+      }
+    },
+    {
+      "id": "direct-child-parent-flag-absent",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": true
+        }
+      },
+      "expected": {
+        "stage1_model": "provider:first",
+        "stage2_model": "provider:second"
+      }
+    },
+    {
+      "id": "direct-new-earlier-sends",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": false,
+          "earlier_sends": true
+        }
+      },
+      "expected": {
+        "stage1_model": "provider:first",
+        "stage2_model": "provider:second"
+      }
+    },
+    {
+      "id": "direct-new-no-earlier-sends",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": false,
+          "earlier_sends": false
+        }
+      },
+      "expected": {
+        "stage1_model": null,
+        "stage2_model": null
+      }
+    },
+    {
+      "id": "direct-new-earlier-sends-absent",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": false
+        }
+      },
+      "expected": {
+        "stage1_model": null,
+        "stage2_model": null
+      }
+    },
+    {
+      "id": "direct-child-unrecorded-parent-earlier-sends",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": true,
+          "parent_models_unrecorded": true,
+          "earlier_sends": true
+        }
+      },
+      "expected": {
+        "stage1_model": "provider:first",
+        "stage2_model": "provider:second"
+      }
+    },
+    {
+      "id": "direct-child-unrecorded-parent-usage-unknown",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": null,
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": true,
+          "parent_models_unrecorded": true
+        }
+      },
+      "expected": {
+        "stage1_model": "provider:first",
+        "stage2_model": "provider:second"
+      }
+    },
+    {
+      "id": "provisional-direct-before-send",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": false
+        }
+      },
+      "expected": {
+        "stage1_model": null,
+        "stage2_model": null
+      }
+    },
+    {
+      "id": "completed-direct-after-send",
+      "render_hash_case": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "provider:first",
+            "stage2_model": "provider:second",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {
+            "stage2": {
+              "sends": 1,
+              "input_tokens": 8,
+              "output_tokens": 2
+            }
+          },
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings",
+          "has_parent": false
+        }
+      },
+      "expected": {
+        "stage1_model": "provider:first",
+        "stage2_model": "provider:second"
+      }
     }
   ]
 }

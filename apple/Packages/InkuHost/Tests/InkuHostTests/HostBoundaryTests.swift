@@ -6,6 +6,23 @@ import SQLite3
 @testable import InkuHost
 
 final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
+    func testUnrecordedModelsSurviveStorageAndFilter() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-unrecorded-models-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let row: ExactJSON = .object(["input": .string("test data"), "score": .object([:]),
+            "render_hash": .string("render"), "description_hash": .string("description"),
+            "stage1_model": .null, "stage2_model": .null])
+        let work = try SavedRowFacts.work(row, id: "test", at: 1, svg: "<svg/>", elapsedMS: 0,
+                                          visibility: "normal", lineageNodeID: "node")
+        try await database.save(work, node: LineageNode(id: "node", historyID: work.id, at: 1))
+        let loaded = try await database.work(id: work.id)
+        XCTAssertNil(loaded?.stage1Model)
+        XCTAssertNil(loaded?.stage2Model)
+        let page = try await database.libraryPage(query: LibraryQuery(modelFilter: LibraryModelFilter(unrecorded: true)), limit: 10, includeSVG: false)
+        XCTAssertEqual(page.items.map(\.id), [work.id])
+    }
+
     func testCancelAllReleasesDatabaseExecutionUse() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-cancel-use-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -88,6 +105,29 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         let parentID = try XCTUnwrap(parent.savedWorkID)
         let context = try await host.savedAuthoringContext(workID: parentID)
         XCTAssertNotNil(try ExactJSON(data: context.renderOptions)["canvas"].object)
+        // Exercise the new row-input field against the currently shipped core before the core change lands.
+        var connection: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(database.url.path, &connection), SQLITE_OK)
+        defer { sqlite3_close(connection) }
+        var statement: OpaquePointer?
+        XCTAssertEqual(sqlite3_prepare_v2(connection, "UPDATE history SET stage1_model = NULL, stage2_model = NULL WHERE id = ?", -1, &statement, nil), SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        _ = parentID.withCString { sqlite3_bind_text(statement, 1, $0, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) }
+        XCTAssertEqual(sqlite3_step(statement), SQLITE_DONE)
+        let unrecorded = try await database.work(id: parentID)
+        XCTAssertNil(unrecorded?.stage1Model)
+        XCTAssertNil(unrecorded?.stage2Model)
+        let pack = folder.appendingPathComponent("unrecorded.inkupack")
+        try await database.exportWorkPack(ids: [parentID], to: pack, host: "test", appVersion: "1", build: 1)
+        let imported = try InkuDatabase(url: folder.appendingPathComponent("imported.sqlite"))
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { root.deleteLastPathComponent() }
+        let defaultsFixture = root.appendingPathComponent("persistence/fixtures/saved-context/import-mac-b409.request.json")
+        let defaults = try ExactJSON(data: Data(contentsOf: defaultsFixture))["render_defaults"].data
+        _ = try await imported.importWorkPack(WorkPackReader(url: pack), renderDefaults: defaults)
+        let roundtrip = try await imported.work(id: parentID)
+        XCTAssertNil(roundtrip?.stage1Model)
+        XCTAssertNil(roundtrip?.stage2Model)
         var request = try fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5."))
         request.parentWorkID = parentID
         request.derivationKind = "ddl_edit"
@@ -138,6 +178,40 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
     }
 
     // Failure: joining compile/render changes a retained child's saved SVG, Score or metadata.
+    func testRetainedChildInheritsParentModelsWithoutSending() async throws {
+        for recorded in [false, true] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-retained-models-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+            let host = PipelineHost(database: db, transport: ImmediateProvider(), credentials: EmptyCredentials())
+            let original = try await host.generate(fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5.")))
+            let parentID = try XCTUnwrap(original.savedWorkID)
+            var connection: OpaquePointer?
+            XCTAssertEqual(sqlite3_open(db.url.path, &connection), SQLITE_OK)
+            let sql = recorded
+                ? "UPDATE history SET stage1_model = 'model:A', stage2_model = 'model:A' WHERE id = ?"
+                : "UPDATE history SET stage1_model = NULL, stage2_model = NULL WHERE id = ?"
+            var statement: OpaquePointer?
+            XCTAssertEqual(sqlite3_prepare_v2(connection, sql, -1, &statement, nil), SQLITE_OK)
+            _ = parentID.withCString { sqlite3_bind_text(statement, 1, $0, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) }
+            XCTAssertEqual(sqlite3_step(statement), SQLITE_DONE)
+            sqlite3_finalize(statement)
+            sqlite3_close(connection)
+            let parent = try await db.work(id: parentID)
+            XCTAssertEqual(parent?.stage1Model, recorded ? "model:A" : nil)
+            XCTAssertEqual(parent?.stage2Model, recorded ? "model:A" : nil)
+            let context = try await host.savedAuthoringContext(workID: parentID)
+            var request = try fixture(.directDDL("place one red circle at horizontal 0.5, vertical 0.5."))
+            request.parentWorkID = parentID; request.derivationKind = "catalog_change"
+            request.retainedDocument = context.document; request.retainedAuthority = context.authorityJSON
+            request.models.stage1Model = "model:B"; request.models.stage2Model = "model:B"
+            let child = try await host.generate(request)
+            let loaded = try await db.work(id: XCTUnwrap(child.savedWorkID))
+            XCTAssertEqual(loaded?.stage1Model, parent?.stage1Model)
+            XCTAssertEqual(loaded?.stage2Model, parent?.stage2Model)
+        }
+    }
+
     func testI732RetainedOutputMatchesBaselineBytes() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-i732-retained-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }

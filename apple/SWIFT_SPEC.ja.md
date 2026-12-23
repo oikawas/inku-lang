@@ -1412,7 +1412,7 @@ Serverの追加変更に合わせ、描画capability matrixの再導出をshape�
 
 ### 新しい操作のモデル・origin・seed
 
-新規記述と再解釈は、今回選ぶ描画モデルを`stage1Model`・`stage2Model`の両方へ使う。新規の独立DDLは`stage2Model`を優先する。保存DDLの編集と配置変更は親の`stage1_model`の来歴を保ち、今回選ぶ`stage2Model`だけを使う。DDL／配置のモデルchooserで確定した値は設定の`stage2Model`へ保存し、`stage1Model`を変更しない。通常制作の次モデル、保存既定、開始済みbatch／demoの凍結requestは別に保持する。
+新規記述と再解釈は、今回選ぶ描画モデルを`stage1Model`・`stage2Model`の両方へ使う。新規の独立DDLは`stage2Model`を優先する。直接の指示書で、以前の実行からの引き継ぎも含め、置き手や補完などのLLMの送信がなく、親もないか親の両モデルが記録なしの場合は、保存する両モデルを記録なしにする。判定は保存する時点で行い、取り消した送信は数えない。送信せず親の行を写す再描画では両モデルを親から継ぐ。それ以外の保存DDLの編集と配置変更は親の`stage1_model`の来歴を保ち、今回選ぶ`stage2Model`だけを使う。DDL／配置のモデルchooserで確定した値は設定の`stage2Model`へ保存し、`stage1Model`を変更しない。通常制作の次モデル、保存既定、開始済みbatch／demoの凍結requestは別に保持する。
 
 共通coreのauthoring originは正式な `stage1_generated`／`user_authored_ddl` を使い、portable欄 `ddl_source_origin` の移行情報とは混同しない。render seedはcanonicalなUInt64十進文字列、composition seedは独立したnullable文字列として境界を渡す。保存時の未設定をrender seedで埋めず、新操作のcompilerとrenderのcomposition seedが違う場合は拒否する。旧保存requestや作品本文はこの入口正規化で書き直さない。
 

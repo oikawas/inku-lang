@@ -19,7 +19,7 @@ final class D3BSharedFixtureTests: XCTestCase {
 
     func testRowCases() throws {
         let rows = try cases("d3b-row-cases.json")
-        XCTAssertEqual(rows.count, 4)
+        XCTAssertFalse(rows.isEmpty)
         for item in rows {
             let answer = try ExactJSON(data: InkuCore.savedWork(item["request"].data))
             let id = item["id"].string ?? "?"

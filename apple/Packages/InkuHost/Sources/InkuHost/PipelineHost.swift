@@ -800,7 +800,6 @@ public actor PipelineHost {
         if let width = options["canvas"]["width"].number.flatMap(Double.init),
            let height = options["canvas"]["height"].number.flatMap(Double.init), height > 0 { work.renderCanvasAspectRatio = width / height }
         work.renderEngineID = rendered["metadata"]["render_engine_id"].string; work.renderEngineVersion = rendered["metadata"]["render_engine_version"].string
-        if !request.models.stage2Model.isEmpty { work.stage2Model = request.models.stage2Model }
         work.variationAmplitude = compiler["stage15_variation"]["amplitude"].string
         work.variationSeed = compiler["stage15_variation"]["seed"].string
         work.renderHash = try WorkIdentity.render(score: score, options: options, metadata: rendered["metadata"])
@@ -1727,10 +1726,18 @@ private actor ExecutionDriver {
         if state.requestedKotei == "1" { hostOptions["kotei"] = .string("on") }
         // The sends' tokens by stage, counted as the Server counts them (2026-12-07, I-761).
         let providerUsage = try ProviderUsageRecord.record(state.providerObservations?.map(\.metric) ?? [])
+        let parent: SavedWork?
+        if let parentID = state.parentWorkID {
+            guard let saved = try await database.work(id: parentID) else { throw HostError("lineage_parent_unavailable") }
+            parent = saved
+        } else {
+            parent = nil
+        }
         let rowInput: ExactJSON = .object(["input_kind": .string(kind), "committed_description": .string(state.description),
             "host_options": hostOptions, "performance_options": options, "render_metadata": metadata,
             "metrics": .object(["read_and_draw": .number(String(state.readAndDrawElapsedMS ?? 0))]),
-            "provider_usage": providerUsage, "has_parent": .bool(state.parentWorkID != nil),
+            "provider_usage": providerUsage, "has_parent": .bool(parent != nil),
+            "parent_models_unrecorded": .bool(SavedRowFacts.parentModelsUnrecorded(parent)),
             "derivation_kind": .string(state.derivationKind), "interpretation_seed": .optional(state.interpretationSeed),
             "image_provenance": .optional(state.imageProvenance),
             "sketch_request": .object(["mode": .string(state.requestedSketch == "0" ? "off" : "on")]),
@@ -1752,8 +1759,8 @@ private actor ExecutionDriver {
         guard let renderHash = work.renderHash, let descriptionHash = work.descriptionHash else { throw HostError("saved_row_facts_invalid") }
         var edge: LineageEdge?
         var rootNodeID = nodeID
-        if let parentID = state.parentWorkID {
-            guard let parent = try await database.work(id: parentID), let parentNodeID = parent.lineageNodeID,
+        if let parent {
+            guard let parentNodeID = parent.lineageNodeID,
                   let parentNode = try await database.node(id: parentNodeID) else { throw HostError("lineage_parent_unavailable") }
             rootNodeID = parentNode.rootNodeID ?? parentNode.id
             // Server `pipeline_product.py` / `history.py:1614`: a child with no title of its own takes its parent's.

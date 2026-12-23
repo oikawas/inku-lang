@@ -229,6 +229,28 @@ import XCTest
         let options = try DrawOptionsCore.forRecorded(["wild": true], tab: "describe", defaults: defaults)
         XCTAssertEqual(options.wild, "off")
     }
+    func testUnrecordedWorkOpensAndRefinementUsesSelectedModel() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-unrecorded-selection-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = AppModel(databaseURL: folder.appendingPathComponent("works.sqlite"))
+        await app.initialize()
+        let service = ProviderSettings(id: "choice", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
+            models: [.init(id: "default"), .init(id: "chosen")])
+        try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "choice:default", stage2Model: "choice:default")))
+        try await app.selectSharedDrawingModel("choice:chosen")
+        let source = "place one red circle at horizontal 0.5, vertical 0.5."
+        let drawn = await app.drawNewDDL(source)
+        XCTAssertTrue(drawn)
+        XCTAssertEqual(app.nextDrawingModelReference, "choice:chosen")
+        var work = try XCTUnwrap(app.selectedWork)
+        work.stage1Model = nil; work.stage2Model = nil
+        await app.selectWork(work)
+        XCTAssertEqual(app.selectedWorkID, work.id)
+        try await app.selectSharedDrawingModel("choice:chosen")
+        let request = try app.requestForCurrentInput(inputMode: "ddl", source: source, parentWorkID: work.id, derivationKind: "ddl_edit")
+        XCTAssertEqual(request.models.stage1Model, "choice:chosen")
+        XCTAssertEqual(request.models.stage2Model, "choice:chosen")
+    }
     func testImplicitClearsPreserveChoicesAndExplicitNewResets() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-clear-choice-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -252,6 +274,7 @@ import XCTest
         XCTAssertEqual(app.drawSelections["describe"], chosen)
         let drawn = await app.drawNewDDL("place one red circle at horizontal 0.5, vertical 0.5.")
         XCTAssertTrue(drawn)
+        XCTAssertEqual(app.nextDrawingModelReference, "choice:drawing", "drawing must retain the author's selection")
         await app.clearPreview()
         XCTAssertEqual(app.drawSelections["describe"], chosen)
         app.activeDrawTab = "image"

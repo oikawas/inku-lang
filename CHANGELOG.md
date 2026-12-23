@@ -8,17 +8,11 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- A work drawn directly from instructions without an LLM send no longer records unused model names when it has no parent or its parent has no recorded models, provided no earlier run sent a request.
-
 - Android handles works without recorded models when saving and displaying them, and uses the model selected on screen when a refinement of such a work needs a model.
 
 - On Mac, iPhone and iPad, redrawing a saved work without an LLM inherits the work’s recorded models.
 
-- When manually saving a Web demo work, preserve an explicitly unrecorded model from the drawing result.
-
-- In “Change model,” a work with no recorded model no longer treats the current setting as its model, so every model can be selected.
-
-- When inserting English saijiki words in the Web and Apple instruction editors, add spaces where needed beside neighboring words.
+- When inserting English saijiki words in Apple instruction editors, add spaces where needed beside neighboring words.
 
 - Generation information on Mac, iPhone and iPad includes the work's recorded DDL and DDL engine versions in Score JSON, omitting them when not recorded.
 
@@ -1134,6 +1128,13 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.650 (2026-12-23 / Build 1742)
+
+- A work drawn directly from instructions without an LLM send no longer records unused model names when it has no parent or its parent has no recorded models, provided no earlier run sent a request.
+- When manually saving a Web demo work, preserve an explicitly unrecorded model from the drawing result.
+- In “Change model,” a work with no recorded model no longer treats the current setting as its model, so every model can be selected.
+- When inserting English saijiki words in the Web instruction editor, add spaces where needed beside neighboring words.
 
 ## v2.15.649 (2026-12-23 / Build 1741)
 

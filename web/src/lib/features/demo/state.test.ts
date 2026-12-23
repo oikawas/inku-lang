@@ -432,6 +432,23 @@ test('T-906: manual save preserves payload meaning and updates the current proje
 	assert.equal(refreshed, 1);
 });
 
+test('manual save keeps explicitly unrecorded models instead of substituting current choices', async () => {
+	let payload: Record<string, unknown> | undefined;
+	const state = new DemoState({
+		apiFetch: async (_path, init) => { payload = JSON.parse(String(init?.body)); return jsonResponse({ id: 'saved', at: 1 }); },
+		signedIn: () => true, instructionLang: () => 'auto', uiLang: () => 'ja',
+		describeApiError: () => 'error', now: () => 1,
+	});
+	state.generatedPrompt = 'test data';
+	state.generatedDdl = 'circle';
+	state.latestResult = { ...paintedResult(), stage1_model: null, stage2_model: null };
+	await state.saveCurrent({ stage1Model: 'chosen', stage2Model: 'chosen', effectiveCatalogId: 'default',
+		canvasAspectId: 'square', instructionLang: 'auto', uiLang: 'ja', savedStatus: 'saved',
+		onSaved: () => {}, refreshHistory: async () => {} });
+	assert.equal(payload?.stage1_model, null);
+	assert.equal(payload?.stage2_model, null);
+});
+
 test('a settings response arriving after sign-out cannot restore the previous account', async () => {
 	let finish!: (response: Response) => void;
 	let signedIn = true;

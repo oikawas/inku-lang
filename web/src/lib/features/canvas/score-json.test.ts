@@ -72,4 +72,9 @@ test('JSON includes the recorded DDL versions immediately after the render engin
 	const unknown = project({ result: { score: result.score, ddl_version: null, ddl_engine_version: null }, displayedHistoryItem: null });
 	assert.equal(unknown?.ddl_version, null);
 	assert.equal(unknown?.ddl_engine_version, null);
+	const noModels = project({ result: { score: result.score, stage1_model: null, stage2_model: null }, displayedHistoryItem: null });
+	assert.equal(noModels?.stage1_model, null);
+	assert.equal(noModels?.stage2_model, null);
+	assert.match(page, /work\.result\?\.stage1_model \? statusModelName\(work\.result\.stage1_model\) : '-'/);
+	assert.match(page, /work\.result\?\.stage2_model \? statusModelName\(work\.result\.stage2_model\) : '-'/);
 });

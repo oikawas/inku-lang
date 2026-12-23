@@ -46,6 +46,25 @@ def _performance_idempotency(settings: dict, snapshot: dict, render_hash: str) -
     return "pipeline:" + hashlib.sha256(_bytes(identity)).hexdigest()
 
 
+def _parent_models_unrecorded(owner: str, node_id: str) -> bool:
+    """Read only the visible parent's actual row; an unavailable parent is unknown."""
+    from . import db
+    from .persistence.schema import HistoryRow, LineageNodeRow
+
+    actor = db._actor_of(owner)
+    with db.SessionLocal() as session:
+        row = (session.query(HistoryRow.stage1_model, HistoryRow.stage2_model)
+               .join(LineageNodeRow, LineageNodeRow.history_id == HistoryRow.id)
+               .filter(LineageNodeRow.id == node_id, LineageNodeRow.state == "active", db._readable_node(actor))
+               .one_or_none())
+        return row is not None and row.stage1_model is None and row.stage2_model is None
+
+
+def _initial_provider_usage(work: dict | None) -> dict | None:
+    # An unsaved execution's preceding sends are not copied into an edit fork.
+    return None if work and work.get("plugin_snapshot_bytes") else {}
+
+
 def _apply_developer_options(config: dict, options: dict, *, developer_mode: bool) -> None:
     requested = any(options.get(name) is True for name in (
         "developer_disable_llm_retries", "developer_capture_provider_io", "developer_colors_stage",
@@ -602,13 +621,18 @@ class ProductPipelineEffects:
         selected["developer_colors_stage"] = options.get("developer_colors_stage") is True
         # Present from the start, so a work whose stage never called a model
         # reads as "not sent" and one drawn before the record as "not recorded".
+        # An edit forked from an unsaved execution may have sent earlier, but
+        # that execution's usage is not carried here. Keep it unknown until
+        # this run records a send; a fresh run starts with no sends.
+        provider_usage = {"provider_usage": _initial_provider_usage(work)} if kind == "direct_ddl" else {}
         return config, {"host_options": selected, "color_maps": color_maps, "macro_catalog": catalog_context,
                         "parent_catalog_name": metadata.get("render_color_catalog_name"),
                         "parent_catalog_sub": metadata.get("render_color_catalog_sub"),
                         "system_prompts": {}, "system_prompt_stages": list(_SYSTEM_PROMPT_STAGE_NAMES),
                         "render_limits_source": self.settings.limits_source(work, requested_limits),
                         "auto_catalog": kind in {"description", "image"} and mode == "auto",
-                        "sketch_request": sketch_request_for(kind, options), "input_kind": kind, "metrics": {}}
+                        "sketch_request": sketch_request_for(kind, options), "input_kind": kind, "metrics": {},
+                        **provider_usage}
 
     def provider_for(self, owner: str, context: dict, images: list[str] | None = None):
         from . import db
@@ -755,7 +779,7 @@ class ProductPipelineEffects:
         row_input = {
             "host_options": settings, "performance_options": performance,
             "render_metadata": render_metadata, "metrics": metrics,
-            "provider_usage": context.get("provider_usage") or {},
+            "provider_usage": context.get("provider_usage"),
             "input_kind": context.get("input_kind"),
             "committed_description": context["committed_description"],
             "image_ddl": context.get("image_ddl"), "image_provenance": context.get("image_provenance"),
@@ -766,6 +790,8 @@ class ProductPipelineEffects:
             "plugin_context": {"enabled": enabled, "disabled": disabled,
                                "plugin_names": installed_plugin_name_entries()},
         }
+        if parent:
+            row_input["parent_models_unrecorded"] = _parent_models_unrecorded(owner, parent)
         render_context = {"canvas": performance["canvas"], "clip": self.manifest["render"]["clip"]}
         store = VariationAuthorityStore(db.engine)
         built = store.build_history_context(snapshot=snapshot, context=context,

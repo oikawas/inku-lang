@@ -348,8 +348,8 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 					score: current.score,
 					at: this.now(),
 					elapsed_ms: current.elapsed_total_ms ?? 0,
-					stage1_model: current.stage1_model ?? options.stage1Model,
-					stage2_model: current.stage2_model ?? options.stage2Model,
+					stage1_model: current.stage1_model === undefined ? options.stage1Model : current.stage1_model,
+					stage2_model: current.stage2_model === undefined ? options.stage2Model : current.stage2_model,
 					tokens_in: (current.tokens_in_stage1 ?? 0) + (current.tokens_in_stage2 ?? 0) || null,
 					tokens_out: (current.tokens_out_stage1 ?? 0) + (current.tokens_out_stage2 ?? 0) || null,
 					catalog_id: current.render_color_catalog_id

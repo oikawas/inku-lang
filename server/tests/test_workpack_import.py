@@ -205,6 +205,26 @@ def test_technical_pen_score_survives_export_and_import(harness):
     assert fork.status_code == 200, fork.text
 
 
+def test_workpack_round_trip_preserves_unrecorded_models(harness):
+    factory, _, client, _, _ = harness
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-minimal.inkupack").read_bytes().splitlines()]
+    for row in rows:
+        if row.get("kind") == "history":
+            row.update(stage1_model=None, stage2_model=None)
+        if row.get("kind") == "annotation":
+            row["note"] = "test data"
+    payload = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+    imported = upload(client, payload)
+    assert imported.status_code == 200, imported.text
+    packed = export_workpack(factory, actor("owner"), imported.json()["ids"], app_version="test", build=1)
+    copied = upload(client, packed, "copy")
+    assert copied.status_code == 200, copied.text
+    with factory() as session:
+        works = session.query(HistoryRow).filter_by(user_id="copy").all()
+        assert len(works) == 3
+        assert all(row.stage1_model is None and row.stage2_model is None for row in works)
+
+
 def test_export_normalizes_locks_and_drops_host_only_options(harness):
     factory, store, client, _, _ = harness
     data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()

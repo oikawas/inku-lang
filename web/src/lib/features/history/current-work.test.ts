@@ -34,6 +34,14 @@ test('a work opened from the history keeps its tokens by stage for Generation In
 	assert.deepEqual(projectHistoryCurrentWork(item).result.provider_usage, usage);
 });
 
+test('a work with no model record keeps both values empty when reopened', () => {
+	const item = { input: 'test data', ddl: 'circle', svg: '<svg/>', score: { instructions: [] },
+		stage1_model: null, stage2_model: null } as unknown as HistoryItem;
+	const result = projectHistoryCurrentWork(item).result;
+	assert.equal(result.stage1_model, null);
+	assert.equal(result.stage2_model, null);
+});
+
 test('T-295: current-work projection preserves saved source, render identity, seeds, and sketch state', () => {
 	const item: HistoryItem = {
 		id: 'work-1',

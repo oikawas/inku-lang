@@ -24,6 +24,7 @@ data class SharedPipelineRunRequest(
     /** The process words in effect for this run (P9); the core's saved row records them for read and draw. */
     val kotei: Boolean = false,
     val parentHistoryId: String? = null,
+    val parentModelsUnrecorded: Boolean? = null,
     val inputProvenanceJson: String? = null,
     val inheritedImageDdlJson: String? = null,
     val completionRangesJson: String? = null,
@@ -244,6 +245,7 @@ class SharedAuthoringPipeline(
                         }
                     }
                     .put("parent_history_id", request.parentHistoryId)
+                    .also { options -> request.parentModelsUnrecorded?.let { options.put("parent_models_unrecorded", it) } }
                     .put("allow_placement", request.allowPlacement)
                     .put("placement_indices", if (request.allowPlacement)
                         org.json.JSONObject(request.config.configJson).optJSONArray("reposition") else null)

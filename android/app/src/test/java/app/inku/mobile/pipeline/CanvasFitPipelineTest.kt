@@ -10,10 +10,30 @@ import app.inku.mobile.llm.ModelResponse
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 
 /** Production Android entry points and native core; no provider or device is involved. */
 class CanvasFitPipelineTest {
+    @Before fun installCanvasRegistry() = app.inku.mobile.data.model.installCanvasRegistryForJvmTest()
+    @Test fun unsavedSourceNeedsAnEmptyUsageAndAnUnrecordedParent() {
+        val empty = JSONObject().put("provider_usage", JSONObject())
+        assertTrue(unsavedParentModelsUnrecorded(empty, true))
+        assertFalse(unsavedParentModelsUnrecorded(empty, false))
+        assertFalse(unsavedParentModelsUnrecorded(JSONObject(), true))
+        assertFalse(unsavedParentModelsUnrecorded(JSONObject().put("provider_usage", JSONObject.NULL), true))
+        assertFalse(unsavedParentModelsUnrecorded(JSONObject().put("provider_usage", JSONObject().put("placement", JSONObject())), true))
+    }
+
+    @Test fun unsavedDirectForkCarriesItsModelStatusThroughRepeatedEdits() = runBlocking {
+        val fixture = Fixture()
+        val root = fixture.pipeline.composeFromDdl(DDL, request())
+        val first = fixture.pipeline.composeFromDdl(DDL, request().copy(executionId = root.pipelineView!!.executionId, canvasAspect = "vertical"))
+        assertTrue(fixture.savedRows.last().getBoolean("has_parent"))
+        assertTrue(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
+        fixture.pipeline.composeFromDdl(DDL, request().copy(executionId = first.pipelineView!!.executionId, canvasAspect = "wide"))
+        assertTrue(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
+    }
     private class Fixture {
         var parent: ManagedHistoryRead? = null
         val starts = mutableListOf<JSONObject>()
@@ -109,6 +129,7 @@ class CanvasFitPipelineTest {
         assertFalse(edited.normalizedDdl!!, edited.normalizedDdl.contains("画面比"))
         val fitted = fixture.pipeline.composeFromDdl(root.normalizedDdl, request().copy(parentHistoryId = "parent",
             executionId = edited.pipelineView!!.executionId, canvasAspect = "vertical", canvasFit = "contain"))
+        assertFalse(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
         val start = fixture.starts.last()
         assertFalse(start.getJSONObject("authoring").getBoolean("declare_canvas"))
         assertEquals("contain", start.getJSONObject("config").getJSONObject("compiler").getJSONObject("host").getString("canvas_fit"))

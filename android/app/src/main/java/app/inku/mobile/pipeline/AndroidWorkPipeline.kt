@@ -271,6 +271,14 @@ class AndroidWorkPipeline(
         val stored = restoredRun(existingId)
         if (stored.resultOptions.optBoolean("allow_placement") || request.allowPlacement || request.placementRecordJson != null || request.recomposeMode != null || editRequiresFork(request, stored, current.visibleDdl, ddl)) {
             val inherit = activeInheritance(existingId, stored)
+            val sourceParent = stored.resultOptions.optionalString("parent_history_id")?.let { readHistory(it)?.history }
+            val sourceParentUnrecorded = when {
+                stored.resultOptions.has("parent_models_unrecorded") -> stored.resultOptions.optBoolean("parent_models_unrecorded")
+                sourceParent != null -> sourceParent.stage1Model.isNullOrBlank() && sourceParent.stage2Model.isNullOrBlank()
+                stored.authoringContext.parentVariationId == null && stored.authoringContext.parentLegacyHistoryId == null -> true
+                else -> false
+            }
+            val sourceModelsUnrecorded = unsavedParentModelsUnrecorded(JSONObject(stored.hostContextJson), sourceParentUnrecorded)
             val fork = prepare(
                 request.copy(executionId = null),
                 descriptionFlow = false,
@@ -289,6 +297,7 @@ class AndroidWorkPipeline(
                     imageDdlJson = inherit.optJSONObject("image_ddl")?.toString(),
                     inputProvenanceJson = if (inherit.optJSONObject("image_ddl") != null) stored.resultOptions.optJSONObject("input_provenance")?.toString() else null,
                     originalInput = if (inherit.optJSONObject("image_ddl") != null) stored.resultOptions.optString("original_input") else null,
+                    parentModelsUnrecorded = sourceModelsUnrecorded,
                 ),
             )
             return composePrepared(ddl, fork, request.recomposeMode)
@@ -765,9 +774,13 @@ class AndroidWorkPipeline(
             .put("interpretation_seed", resultOptions.opt("interpretation_seed") ?: JSONObject.NULL)
             .put("seed_text", resultOptions.opt("seed_text") ?: JSONObject.NULL)
             .put("has_parent", execution.authoringContext.parentVariationId != null || execution.authoringContext.parentLegacyHistoryId != null)
-            .also { input -> parentHistory?.let { parent ->
-                input.put("parent_models_unrecorded", parent.stage1Model.isNullOrBlank() && parent.stage2Model.isNullOrBlank())
-            } }
+            .also { input ->
+                if (resultOptions.has("parent_models_unrecorded")) {
+                    input.put("parent_models_unrecorded", resultOptions.getBoolean("parent_models_unrecorded"))
+                } else parentHistory?.let { parent ->
+                    input.put("parent_models_unrecorded", parent.stage1Model.isNullOrBlank() && parent.stage2Model.isNullOrBlank())
+                }
+            }
         val ratioForBuild = canvas(canvasId).ratio
         val build = JSONObject().put("action", "build").put("snapshot", snapshot)
             .put("render", JSONObject().put("canvas", JSONObject().put("width", Math.rint(1000.0 * ratioForBuild)).put("height", 1000))
@@ -1131,6 +1144,7 @@ class AndroidWorkPipeline(
                 ),
                 kotei = kotei,
                 parentHistoryId = request.parentHistoryId,
+                parentModelsUnrecorded = inherited?.parentModelsUnrecorded,
                 inputProvenanceJson = request.inputProvenance?.toJson()?.toString() ?: inherited?.inputProvenanceJson
                     ?: saved?.let { if (savedInheritance?.optJSONObject("image_ddl") != null) parentMetadata?.optJSONObject("input_provenance")?.toString() else null },
                 inheritedImageDdlJson = if (descriptionFlow) null else inherited?.imageDdlJson ?: savedInheritance?.optJSONObject("image_ddl")?.toString(),
@@ -1230,6 +1244,7 @@ class AndroidWorkPipeline(
             hostOptions = hostOptions,
             resultOptions = context.requiredObject("result_options"),
             hostContextJson = execution.hostContextJson,
+            authoringContext = execution.authoringContext,
             imageDdlJson = JSONObject(execution.snapshotJson).optJSONObject("image_ddl")?.toString()
                 ?: context.requiredObject("result_options").optJSONObject("inherited_image_ddl")?.toString(),
         )
@@ -1410,6 +1425,7 @@ class AndroidWorkPipeline(
         val imageDdlJson: String? = null,
         val inputProvenanceJson: String? = null,
         val originalInput: String? = null,
+        val parentModelsUnrecorded: Boolean? = null,
     )
 
     private data class RestoredRun(
@@ -1420,6 +1436,7 @@ class AndroidWorkPipeline(
         val hostOptions: JSONObject,
         val resultOptions: JSONObject,
         val hostContextJson: String,
+        val authoringContext: AuthoringContext,
         val imageDdlJson: String?,
     )
 
@@ -1516,6 +1533,9 @@ class AndroidWorkPipeline(
         private const val CANVAS_BASE_PX = 1000.0
     }
 }
+
+internal fun unsavedParentModelsUnrecorded(context: JSONObject, parentUnrecorded: Boolean): Boolean =
+    parentUnrecorded && context.optJSONObject("provider_usage")?.length() == 0
 
 /** A chunk moved by the core's `chunk_moves` action `place`: the DDL to draw and the answer's `place`. */
 data class WorkPlaceMove(val ddl: String, val place: JSONObject)

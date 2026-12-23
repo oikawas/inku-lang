@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- A work drawn directly from instructions without an LLM send no longer records unused model names when it has no parent or its parent has no recorded models, provided no earlier run sent a request.
+
 - Android handles works without recorded models when saving and displaying them, and uses the model selected on screen when a refinement of such a work needs a model.
 
 - On Mac, iPhone and iPad, redrawing a saved work without an LLM inherits the work’s recorded models.

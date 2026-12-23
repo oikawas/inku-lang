@@ -127,6 +127,7 @@ class SharedPipelineHost(
             models = request.models,
             context = request.context,
             hostContextJson = JSONObject(request.hostContextJson)
+                .also { if (!it.has("provider_usage")) it.put("provider_usage", JSONObject()) }
                 .put("system_prompts", JSONObject())
                 .put("system_prompt_stages", JSONArray(app.inku.mobile.llm.SharedProviderWire.promptStages()))
                 .toString(),

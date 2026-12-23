@@ -8556,11 +8556,11 @@ internal fun renderSentPrompts(prompts: SentPrompts, strings: app.inku.mobile.ui
     }
 }
 
-private fun renderJsonText(item: HistoryItemEntity): String {
+internal fun renderJsonText(item: HistoryItemEntity): String {
     val metadata = runCatching { JSONObject(item.renderMetadataJson) }.getOrElse { JSONObject() }
     val payload = JSONObject()
-    payload.putIfNotBlank("stage1_model", item.stage1Model)
-    payload.putIfNotBlank("stage2_model", item.stage2Model)
+    payload.put("stage1_model", item.stage1Model?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+    payload.put("stage2_model", item.stage2Model?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
     payload.putFrom(metadata, "render_platform")
     payload.putFrom(metadata, "render_build_number")
     payload.putFrom(metadata, "render_color_profile")
@@ -8579,10 +8579,6 @@ private fun renderJsonText(item: HistoryItemEntity): String {
     payload.putFrom(metadata, "render_color_map")
     payload.put("score", runCatching { JSONObject(item.scoreJson) }.getOrElse { JSONObject().put("raw", item.scoreJson) })
     return payload.toString(2)
-}
-
-private fun JSONObject.putIfNotBlank(key: String, value: String?) {
-    if (!value.isNullOrBlank()) put(key, value)
 }
 
 private fun JSONObject.putFrom(source: JSONObject, key: String, fallback: Any? = null) {

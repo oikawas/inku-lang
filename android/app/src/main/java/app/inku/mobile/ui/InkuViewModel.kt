@@ -677,6 +677,12 @@ enum class RenderTab {
  * `AppStartupTest` composes `InkuApp` instead and walks the same reflective
  * path the running app does.
  */
+internal fun InkuUiState.afterDirectDdlSaved(item: HistoryItemEntity, newDraft: Boolean, status: String): InkuUiState =
+    copy(prompt = item.originalInput, ddl = item.normalizedDdl.orEmpty(), ddlEditedAfterGeneration = false,
+        confirmDdlOverwrite = false, descriptionForkRequested = false, lineageDetached = false,
+        importedPlugins = emptyList(), isDrawing = false, message = status)
+        .let { if (newDraft) it.afterDdlNewDraw(DdlNewDrawOutcome.Saved) else it }
+
 class InkuViewModel @JvmOverloads constructor(
     application: Application,
     // Injectable so an instrumented test can drive the drawing paths against a
@@ -3793,17 +3799,7 @@ class InkuViewModel @JvmOverloads constructor(
                 ddlNewRunId = null
                 promptEditedByUser = false
                 adoptSavedHistory(item, activeExecution = true, isCurrent = { isCurrentDrawingRun(runId) }) { latest ->
-                    latest.copy(
-                        prompt = item.originalInput,
-                        ddl = item.normalizedDdl.orEmpty(),
-                        ddlEditedAfterGeneration = false,
-                        confirmDdlOverwrite = false,
-                        descriptionForkRequested = false,
-                        lineageDetached = false,
-                        importedPlugins = emptyList(),
-                        isDrawing = false,
-                        message = strings().statusComposed(item.renderHashShort),
-                    ).let { if (newDraft) it.afterDdlNewDraw(DdlNewDrawOutcome.Saved) else it }
+                    latest.afterDirectDdlSaved(item, newDraft, strings().statusComposed(item.renderHashShort))
                 }
                 if (returnToLineage) refreshLineage()
             }.onFailure { error ->
@@ -4624,7 +4620,7 @@ class InkuViewModel @JvmOverloads constructor(
                         }
                         val started = System.currentTimeMillis()
                         val (plan, result) = withContext(Dispatchers.IO) {
-                            job.render?.invoke() ?: (job.plan to repository.renderRefinementCandidate(parent, job.plan))
+                            job.render?.invoke() ?: (job.plan to repository.renderRefinementCandidate(parent, job.plan, current.selectedModelId))
                         }
                         if (localState.value.refinementParent?.id != parentItem.id) return@launch
                         val candidate = RefinementCandidate(
@@ -4639,8 +4635,8 @@ class InkuViewModel @JvmOverloads constructor(
                             renderMetadataJson = result.renderMetadataJson,
                             pipelineResult = result,
                             elapsedMs = System.currentTimeMillis() - started,
-                            stage1Model = plan.stage1Model ?: parent.stage1Model,
-                            stage2Model = plan.stage2Model ?: parent.stage2Model,
+                            stage1Model = app.inku.mobile.data.refinementModel(plan.stage1Model, parent.stage1Model, current.selectedModelId, plan.route),
+                            stage2Model = app.inku.mobile.data.refinementModel(plan.stage2Model, parent.stage2Model, current.selectedModelId, plan.route),
                             instructionLangRequested = result.instructionLangRequested,
                             instructionLangResolved = result.instructionLangResolved,
                         )
@@ -4846,8 +4842,8 @@ class InkuViewModel @JvmOverloads constructor(
         historyVisibility = historyVisibility,
         // What drew this candidate, which is the parent's pair for a refinement
         // and the compared pair for a model comparison.
-        stage1ModelId = candidate.stage1Model,
-        stage2ModelId = candidate.stage2Model,
+        stage1ModelId = if (candidate.plan.route == app.inku.mobile.data.refinement.RefinementRoute.RenderFromScore) parentItem.stage1Model else candidate.stage1Model,
+        stage2ModelId = if (candidate.plan.route == app.inku.mobile.data.refinement.RefinementRoute.RenderFromScore) parentItem.stage2Model else candidate.stage2Model,
         sourceText = sourceTextOf(parentItem),
     )
     }

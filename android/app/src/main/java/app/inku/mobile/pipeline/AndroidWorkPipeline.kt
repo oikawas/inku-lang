@@ -745,6 +745,7 @@ class AndroidWorkPipeline(
             rowHostOptions.put("history_source_text", resultOptions.getString("history_source_text"))
         val inheritedImageDdl = resultOptions.optJSONObject("inherited_image_ddl")
         val hasImageDdl = snapshot.optJSONObject("image_ddl") != null || inheritedImageDdl != null
+        val parentHistory = resultOptions.optionalString("parent_history_id")?.let { readHistory(it)?.history }
         val rowInput = JSONObject().put("host_options", rowHostOptions)
             .put("performance_options", JSONObject().put("canvas_aspect_id", canvasId).put("resolved_color_map", colors)
                 .put("wild", hostOptions.optBoolean("wild", false)))
@@ -754,7 +755,7 @@ class AndroidWorkPipeline(
                 resultOptions.has("draw_route") -> "description"
                 else -> "direct_ddl"
             })
-            .put("metrics", JSONObject(execution.metrics)).put("provider_usage", hostContext.optJSONObject("provider_usage") ?: JSONObject())
+            .put("metrics", JSONObject(execution.metrics)).put("provider_usage", hostContext.opt("provider_usage") ?: JSONObject.NULL)
             .put("image_ddl", inheritedImageDdl ?: JSONObject.NULL)
             .put("image_provenance", if (hasImageDdl) resultOptions.optString("original_input", execution.authoringContext.description) else JSONObject.NULL)
             .put("sketch_request", JSONObject().put("mode", if (resultOptions.optBoolean("sketch_requested")) "on" else "off"))
@@ -764,6 +765,9 @@ class AndroidWorkPipeline(
             .put("interpretation_seed", resultOptions.opt("interpretation_seed") ?: JSONObject.NULL)
             .put("seed_text", resultOptions.opt("seed_text") ?: JSONObject.NULL)
             .put("has_parent", execution.authoringContext.parentVariationId != null || execution.authoringContext.parentLegacyHistoryId != null)
+            .also { input -> parentHistory?.let { parent ->
+                input.put("parent_models_unrecorded", parent.stage1Model.isNullOrBlank() && parent.stage2Model.isNullOrBlank())
+            } }
         val ratioForBuild = canvas(canvasId).ratio
         val build = JSONObject().put("action", "build").put("snapshot", snapshot)
             .put("render", JSONObject().put("canvas", JSONObject().put("width", Math.rint(1000.0 * ratioForBuild)).put("height", 1000))

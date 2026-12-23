@@ -14,6 +14,17 @@ import org.junit.Test
 
 class GenerationInfoSheetTest {
 
+    @Test fun absentModelsAreDisplayedAsUnrecordedAndJsonNull() {
+        app.inku.mobile.data.model.installCanvasRegistryForJvmTest()
+        val item = historyItem(renderMetadataJson = "{}").copy(stage1Model = null, stage2Model = null, canvasAspect = "square")
+        val rows = generationInfoSections(item).flatMap { it.rows }
+        assertEquals("—", rows.single { it.field == GenerationInfoField.Stage1Model }.value)
+        assertEquals("—", rows.single { it.field == GenerationInfoField.Stage2Model }.value)
+        val json = org.json.JSONObject(renderJsonText(item))
+        assertTrue(json.has("stage1_model") && json.isNull("stage1_model"))
+        assertTrue(json.has("stage2_model") && json.isNull("stage2_model"))
+    }
+
     @Test
     fun catalogReadingRowsAndPromptVisibilityMatchTheSavedWork() {
         val record = org.json.JSONObject("""{"catalog_reading":{"method":"model","reading_text":"紫\n青","dropped_axes":1,"dropped_colors":2}}""")

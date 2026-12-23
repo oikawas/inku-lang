@@ -17,8 +17,19 @@ class CanvasFitPipelineTest {
     private class Fixture {
         var parent: ManagedHistoryRead? = null
         val starts = mutableListOf<JSONObject>()
+        val savedRows = mutableListOf<JSONObject>()
+        var returnNullModels = false
         var commits = 0
         val binding = object : SharedPipelineBinding by NativePipelineBridge {
+            override fun savedWork(inputBytes: ByteArray): ByteArray {
+                val json = JSONObject(inputBytes.decodeToString())
+                json.optJSONObject("row_input")?.let { savedRows += it }
+                val output = NativePipelineBridge.savedWork(inputBytes)
+                if (!returnNullModels || json.optJSONObject("row_input") == null) return output
+                val response = JSONObject(output.decodeToString())
+                response.optJSONObject("row_facts")?.put("stage1_model", JSONObject.NULL)?.put("stage2_model", JSONObject.NULL)
+                return response.toString().encodeToByteArray()
+            }
             override fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
                 val payload = JSONObject(inputEnvelopeBytes.decodeToString()).getJSONObject("payload")
                 if (payload.optString("tag") == "start") starts += payload
@@ -63,6 +74,29 @@ class CanvasFitPipelineTest {
             starts.clear()
             return result
         }
+    }
+
+    @Test fun coreNullModelsRemainNullInRowAndImmediateMetadata() = runBlocking {
+        val fixture = Fixture().apply { returnNullModels = true }
+        val result = fixture.pipeline.composeFromDdl(DDL, request())
+        for (objectValue in listOf(JSONObject(requireNotNull(result.rowFactsJson)), JSONObject(result.renderMetadataJson))) {
+            assertTrue(objectValue.has("stage1_model") && objectValue.isNull("stage1_model"))
+            assertTrue(objectValue.has("stage2_model") && objectValue.isNull("stage2_model"))
+        }
+    }
+
+    @Test fun savedRowAcceptsParentModelStatusWithoutChangingTheCurrentCore() = runBlocking {
+        val fixture = Fixture()
+        fixture.saveParent()
+        assertEquals(0, fixture.savedRows.last().getJSONObject("provider_usage").length())
+        val original = requireNotNull(fixture.parent)
+        fixture.parent = original.copy(history = original.history.copy(stage1Model = null, stage2Model = null))
+        val result = fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent"))
+        assertTrue(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
+        assertEquals("fixture:model", JSONObject(requireNotNull(result.rowFactsJson)).getString("stage1_model"))
+        fixture.parent = original
+        fixture.pipeline.composeFromDdl(DDL, request().copy(parentHistoryId = "parent"))
+        assertFalse(fixture.savedRows.last().getBoolean("parent_models_unrecorded"))
     }
 
     @Test

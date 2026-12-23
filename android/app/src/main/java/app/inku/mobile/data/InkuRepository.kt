@@ -1456,7 +1456,7 @@ class InkuRepository(
             workColorSnapshot = savedColorSnapshot(parent), renderWild = parent.drawnWild,
             sketch = SketchInput(text = parent.sketchText, grain = parent.sketchGrain),
         ))
-        return saveResult(result, parent.renderingCatalogId, paper, parent.stage1Model.orEmpty(), parent.stage2Model.orEmpty(),
+        return saveResult(result, parent.renderingCatalogId, paper, parent.stage1Model, parent.stage2Model,
             System.currentTimeMillis() - started, sourceText = parent.sourceText,
             lineage = LineageDeclaration(parentNodeId = requireNotNull(parent.lineageNodeId),
                 derivationKind = "canvas_fit", derivationMetadata = metadata))
@@ -1577,8 +1577,8 @@ class InkuRepository(
      * temporary state until the author picks it, so nothing may reach the
      * history table on the way.
      */
-    suspend fun renderRefinementCandidate(parent: RefinementParent, plan: RefinementPlan): PaintResult {
-        val request = refinementRequest(parent, plan)
+    suspend fun renderRefinementCandidate(parent: RefinementParent, plan: RefinementPlan, selectedModel: String? = null): PaintResult {
+        val request = refinementRequest(parent, plan, selectedModel)
         return when (plan.route) {
             RefinementRoute.RenderFromScore -> if (plan.derivationKind == "ground_change") {
                 val result = pipeline.renderGroundVariant(
@@ -1598,15 +1598,15 @@ class InkuRepository(
         }
     }
 
-    private fun refinementRequest(parent: RefinementParent, plan: RefinementPlan): PaintRequest =
+    private fun refinementRequest(parent: RefinementParent, plan: RefinementPlan, selectedModel: String? = null): PaintRequest =
         PaintRequest(
             description = parent.description,
             originalText = parent.description,
             // A comparison candidate is the only thing that overrides these; a
             // refinement leaves them null and inherits the parent's, which is
             // what「対象作品の設定を継承する」means for every other element.
-            stage1Model = plan.stage1Model ?: parent.stage1Model,
-            stage2Model = plan.stage2Model ?: parent.stage2Model,
+            stage1Model = refinementModel(plan.stage1Model, parent.stage1Model, selectedModel, plan.route),
+            stage2Model = refinementModel(plan.stage2Model, parent.stage2Model, selectedModel, plan.route),
             colorCatalogId = plan.catalogId,
             canvasAspect = plan.canvasAspect,
             // The colour refinement replays a Score that is already
@@ -1669,7 +1669,7 @@ class InkuRepository(
         val (plan, result) = renderToolChangeCandidate(parent, fresh) ?: error("touch change could not be verified")
         return saveRefinementCandidate(
             result, plan, item.lineageNodeId, elapsedMs, historyVisibility,
-            parent.stage1Model, parent.stage2Model, parent.description,
+            item.stage1Model, item.stage2Model, parent.description,
         )
     }
 
@@ -1686,16 +1686,16 @@ class InkuRepository(
         parentNodeId: String?,
         elapsedMs: Long,
         historyVisibility: String? = null,
-        stage1ModelId: String,
-        stage2ModelId: String,
+        stage1ModelId: String?,
+        stage2ModelId: String?,
         sourceText: String? = null,
     ): HistoryItemEntity = saveResult(
         result = result,
         sourceText = sourceText,
         catalogId = plan.catalogId,
         canvasAspect = plan.canvasAspect,
-        stage1ModelId = drawingModelOf(stage1ModelId, stage2ModelId),
-        stage2ModelId = drawingModelOf(stage1ModelId, stage2ModelId),
+        stage1ModelId = savedRefinementModel(stage1ModelId, stage2ModelId),
+        stage2ModelId = savedRefinementModel(stage1ModelId, stage2ModelId),
         elapsedMs = elapsedMs,
         lineage = if (parentNodeId.isNullOrEmpty()) {
             LineageDeclaration()
@@ -1714,7 +1714,7 @@ class InkuRepository(
      * child included, records this device and the build that saved it -- never
      * its parent's (2026-12-07). The pack import keeps the pack's values instead.
      */
-    private suspend fun saveResult(result: PaintResult, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, elapsedMs: Long, historyInput: String? = null, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, sourceText: String? = null, inputProvenance: CameraInputProvenance? = null, originalPhoto: File? = null, historyIdOverride: String? = null): HistoryItemEntity {
+    private suspend fun saveResult(result: PaintResult, catalogId: String, canvasAspect: String, stage1ModelId: String?, stage2ModelId: String?, elapsedMs: Long, historyInput: String? = null, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, sourceText: String? = null, inputProvenance: CameraInputProvenance? = null, originalPhoto: File? = null, historyIdOverride: String? = null): HistoryItemEntity {
         val now = System.currentTimeMillis()
         val rowFacts = result.rowFactsJson?.let(::JSONObject)
         // The server writes every one of these as a string
@@ -1788,8 +1788,8 @@ class InkuRepository(
             ddlSourceOrigin = result.ddlSourceOrigin,
             scoreJson = result.scoreJson,
             displaySvg = result.displaySvg,
-            stage1Model = rowFacts?.optString("stage1_model") ?: stage1ModelId,
-            stage2Model = rowFacts?.optString("stage2_model") ?: stage2ModelId,
+            stage1Model = recordedModel(rowFacts, "stage1_model", stage1ModelId),
+            stage2Model = recordedModel(rowFacts, "stage2_model", stage2ModelId),
             renderMetadataJson = renderMetadataJson,
             renderHash = result.renderHash,
             renderHashShort = result.renderHashShort,
@@ -2149,3 +2149,14 @@ internal fun HistoryItemEntity.withRenderedWild(result: PaintResult): HistoryIte
  */
 internal fun withRenderDevice(metadata: JSONObject, buildNumber: Int = BuildConfig.BUILD_NUMBER): JSONObject =
     metadata.put("render_platform", "android").put("render_build_number", buildNumber.toString())
+
+internal fun recordedModel(row: JSONObject?, key: String, fallback: String?): String? =
+    if (row == null) fallback else row.opt(key) as? String
+
+internal fun savedRefinementModel(stage1: String?, stage2: String?): String? =
+    if (stage1 == null && stage2 == null) null else drawingModelOf(stage1.orEmpty(), stage2.orEmpty())
+
+internal fun refinementModel(overrideModel: String?, recorded: String, selected: String?, route: RefinementRoute): String =
+    overrideModel?.takeIf { it.isNotBlank() } ?: recorded.takeIf { it.isNotBlank() }
+        ?: if (route == RefinementRoute.RenderFromScore) recorded
+        else selected?.takeIf { it.isNotBlank() } ?: app.inku.mobile.llm.ModelRoutingDefaults.stage1

@@ -79,7 +79,7 @@ class WorkPackTest {
 
     @Test fun fixtureImportsUseTheProductionMapping() = runBlocking {
         val directory = File(requireNotNull(System.getProperty("inku.workPackFixtures")))
-        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack", "variation", "device")) {
+        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack", "variation", "device", "no-model")) {
             val cache = java.nio.file.Files.createTempDirectory("inku-workpack-import").toFile()
             val works = mutableListOf<HistoryItemEntity>()
             val nodes = mutableListOf<LineageNodeEntity>()
@@ -99,11 +99,17 @@ class WorkPackTest {
                 // 2026-12-07: a work drawn on another device keeps that device and build.
                 else if (name == "device") directory.resolve("workpack-minimal.inkupack").readText()
                     .replace("\"id\":\"work-0\",", "\"id\":\"work-0\",\"render_platform\":\"apple-ios\",\"render_build_number\":\"321\",").byteInputStream()
+                else if (name == "no-model") directory.resolve("workpack-minimal.inkupack").readLines().joinToString("\n") { line ->
+                    JSONObject(line).also { row ->
+                        if (row.optString("kind") == "history") row.put("stage1_model", JSONObject.NULL).put("stage2_model", JSONObject.NULL)
+                    }.toString()
+                }.byteInputStream()
                 else directory.resolve(name).inputStream()
                 input.use { WorkPackReader.read(it, cache).use { pack ->
                     val plan = pack.plan(JSONArray(), JSONObject(), JSONObject())
                     assertEquals(3, applyWorkPack(pack, plan, sink).size)
                     assertEquals(3, works.size); assertEquals(3, nodes.size); assertEquals(2, edges.size)
+                    if (name == "no-model") assertTrue(works.all { it.stage1Model == null && it.stage2Model == null })
                     if (name == "variation") assertTrue(edges.any { it.derivationKind == "variation" })
                     assertNull(works.first().renderHash); assertNull(works.first().colorCatalogId)
                     assertNull(works.first().canvasAspect)
@@ -112,6 +118,9 @@ class WorkPackTest {
                     val checked = JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.workpackReadLine(line, 2).decodeToString())
                     assertEquals("record", checked.getString("outcome"))
                     val exported = JSONObject(line.decodeToString())
+                    if (name == "no-model") {
+                        assertTrue(exported.isNull("stage1_model")); assertTrue(exported.isNull("stage2_model"))
+                    }
                     assertTrue(exported.isNull("render_hash")); assertTrue(exported.isNull("catalog_id"))
                     assertTrue(exported.isNull("render_canvas_aspect"))
                     // P9: a work without the process-words record exports without the key, as the Server does,

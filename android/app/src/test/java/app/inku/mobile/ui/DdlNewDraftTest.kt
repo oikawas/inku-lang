@@ -40,6 +40,14 @@ class DdlNewDraftTest {
         selectedStage2ModelId = "model-a", renderWild = true, message = "studio message",
     )
 
+    @Test fun directDrawKeepsTheSelectedModelWhenTheWorkRecordsNone() {
+        for (newDraft in listOf(false, true)) {
+            val result = studio.afterDirectDdlSaved(work, newDraft, "drawn")
+            assertEquals("model-a", result.selectedModelId)
+            assertEquals("model-a", result.selectedStage2ModelId)
+        }
+    }
+
     private fun viewModelSource(): String {
         val relative = "app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt"
         val file = listOf(File(relative), File(relative.removePrefix("app/")), File("android", relative))
@@ -171,7 +179,8 @@ class DdlNewDraftTest {
         // Each ending reaches its branch in the drawing.
         val source = viewModelSource()
         val draw = section(source, "private fun drawFromDdl(current: InkuUiState, canvasFit: String?, newDraft: Boolean, placement: PlacementSubmission?)", "fun runBatch()")
-        assertTrue(draw.contains("if (newDraft) it.afterDdlNewDraw(DdlNewDrawOutcome.Saved) else it"))
+        assertTrue(draw.contains("latest.afterDirectDdlSaved(item, newDraft,"))
+        assertTrue(source.contains("if (newDraft) it.afterDdlNewDraw(DdlNewDrawOutcome.Saved) else it"))
         assertTrue(draw.contains("if (newDraft) localState.value = localState.value.afterDdlNewDraw(DdlNewDrawOutcome.HandedToStudio)"))
         assertTrue(draw.contains("stopped -> it.afterDdlNewDraw(DdlNewDrawOutcome.Stopped)"))
         assertTrue(draw.contains("else -> it.afterDdlNewDraw(DdlNewDrawOutcome.Failed, message)"))

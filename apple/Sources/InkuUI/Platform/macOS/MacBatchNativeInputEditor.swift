@@ -255,20 +255,19 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         /// Web DdlEditor `insertWord`: the word replaces the selection, which the editor keeps while another control
         /// has focus, and the caret follows it.
         private func insert(_ request: InkuEditorInsertion) {
-            let word = request.text
-            guard let editor, editor.isEditable, !editor.hasMarkedText(), !word.isEmpty || request.replacesAll else { return }
+            guard let editor, editor.isEditable, !editor.hasMarkedText(), !request.text.isEmpty || request.replacesAll else { return }
             let length = (editor.string as NSString).length
-            let selected = request.replacesAll ? NSRange(location: 0, length: length)
-                : request.atEndUnlessUsed && !editor.used ? NSRange(location: length, length: 0) : editor.selectedRange()
-            let range = NSRange(location: min(selected.location, length), length: min(selected.length, max(0, length - selected.location)))
+            let range = request.replacementRange(length: length, selected: editor.selectedRange(), used: editor.used)
+            let edit = request.edit(in: editor.string, range: range)
             programmaticEdit = true
             defer { programmaticEdit = false }
-            guard editor.shouldChangeText(in: range, replacementString: word) else { return }
-            editor.textStorage?.replaceCharacters(in: range, with: NSAttributedString(string: word, attributes: editor.typingAttributes))
+            if request.separateVocabulary { editor.breakUndoCoalescing() }
+            guard editor.shouldChangeText(in: range, replacementString: edit.text) else { return }
+            editor.textStorage?.replaceCharacters(in: range, with: NSAttributedString(string: edit.text, attributes: editor.typingAttributes))
             editor.didChangeText()
-            let caret = NSRange(location: range.location + (word as NSString).length, length: 0)
-            editor.setSelectedRange(caret)
-            editor.scrollRangeToVisible(caret)
+            if request.separateVocabulary { editor.breakUndoCoalescing() }
+            editor.setSelectedRange(edit.caret)
+            editor.scrollRangeToVisible(edit.caret)
             editor.window?.makeFirstResponder(editor)
         }
 

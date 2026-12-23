@@ -9,6 +9,7 @@ This file records changes chronologically. If a historical note conflicts with t
 ## Unreleased
 
 - A new work drawn directly from instructions without an LLM send no longer records unused model names.
+- When inserting English saijiki words in the Web and Apple instruction editors, add spaces where needed beside neighboring words.
 
 - Generation information on Mac, iPhone and iPad includes the work's recorded DDL and DDL engine versions in Score JSON, omitting them when not recorded.
 

@@ -111,8 +111,13 @@ export function replaceDdlWithHistory(state: EditorState, value: string): Transa
 export function insertDdlWord(state: EditorState, word: string, append = false): Transaction | null {
 	if (state.readOnly || state.field(rangeEditorState).composing) return null;
 	const selection = append ? EditorSelection.cursor(state.doc.length) : state.selection.main;
-	return state.update({ changes: { from: selection.from, to: selection.to, insert: word },
-		selection: EditorSelection.cursor(selection.from + word.length), scrollIntoView: true, userEvent: 'input.complete' });
+	const before = selection.from > 0 ? state.doc.sliceString(selection.from - 1, selection.from) : '';
+	const after = selection.to < state.doc.length ? state.doc.sliceString(selection.to, selection.to + 1) : '';
+	const prefix = /^[A-Za-z0-9]/.test(word) && /^[A-Za-z0-9,.;:)]$/.test(before) ? ' ' : '';
+	const suffix = /[A-Za-z0-9]$/.test(word) && /^[A-Za-z0-9]$/.test(after) ? ' ' : '';
+	return state.update({ changes: { from: selection.from, to: selection.to, insert: prefix + word + suffix },
+		selection: EditorSelection.cursor(selection.from + prefix.length + word.length),
+		annotations: isolateHistory.of('full'), scrollIntoView: true, userEvent: 'input.complete' });
 }
 
 type CompletionOptions = {

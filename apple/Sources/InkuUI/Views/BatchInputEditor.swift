@@ -136,9 +136,11 @@ struct InkuEditorInsertion: Equatable {
     var replacesAll = false
     /// A phone vocabulary insertion leaves the keyboard closed; other insertions keep their existing focus behavior.
     var focusAfterInsertion = true
+    /// Only saijiki words get ASCII word boundaries; ordinary and whole-document insertions stay unchanged.
+    var separateVocabulary = false
 
-    static func vocabulary(_ text: String, phone: Bool) -> Self {
-        Self(text: text, focusAfterInsertion: !phone)
+    static func vocabulary(_ text: String, phone: Bool = false, atEndUnlessUsed: Bool = false) -> Self {
+        Self(text: text, atEndUnlessUsed: atEndUnlessUsed, focusAfterInsertion: !phone, separateVocabulary: true)
     }
 
     func replacementRange(length: Int, selected: NSRange, used: Bool) -> NSRange {
@@ -149,6 +151,21 @@ struct InkuEditorInsertion: Equatable {
 
     func caret(after range: NSRange) -> NSRange {
         NSRange(location: range.location + (text as NSString).length, length: 0)
+    }
+
+    func edit(in source: String, range: NSRange) -> (text: String, caret: NSRange) {
+        guard separateVocabulary, !text.isEmpty else { return (text, caret(after: range)) }
+        let source = source as NSString, word = text as NSString
+        func alphanumeric(_ value: unichar) -> Bool {
+            (48...57).contains(value) || (65...90).contains(value) || (97...122).contains(value)
+        }
+        let before = range.location > 0 ? source.character(at: range.location - 1) : nil
+        let afterIndex = NSMaxRange(range)
+        let after = afterIndex < source.length ? source.character(at: afterIndex) : nil
+        let prefix = alphanumeric(word.character(at: 0)) && before.map { alphanumeric($0) || [44, 46, 59, 58, 41].contains($0) } == true
+        let suffix = alphanumeric(word.character(at: word.length - 1)) && after.map(alphanumeric) == true
+        let inserted = (prefix ? " " : "") + text + (suffix ? " " : "")
+        return (inserted, NSRange(location: range.location + (prefix ? 1 : 0) + word.length, length: 0))
     }
 }
 

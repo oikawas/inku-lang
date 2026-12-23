@@ -2,6 +2,7 @@ package app.inku.mobile.ui
 
 import app.inku.mobile.data.db.productFile
 import app.inku.mobile.data.model.DerivationKindRegistry
+import app.inku.mobile.data.refinement.ComparisonPlanner
 import app.inku.mobile.ui.i18n.InkuFailure
 import app.inku.mobile.ui.i18n.InkuStringsJa
 import kotlinx.coroutines.runBlocking
@@ -10,6 +11,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ModelComparisonAuthorityTest {
+    @Test fun noRecordedModelsDoNotBlockAnyChoice() {
+        assertFalse(ComparisonPlanner.isModelChoiceBlocked("fixture:current", "", ""))
+        assertFalse(ComparisonPlanner.isModelChoiceBlocked("fixture:other", "", ""))
+        assertTrue(ComparisonPlanner.isModelChoiceBlocked("fixture:current", "fixture:current", ""))
+    }
     @Test fun coreFixtureSelectsOnlyTheTwoRereads() {
         val cases = JSONObject(productFile("core/crates/inku-pipeline/tests/fixtures/derivation-kinds.json").readText()).getJSONArray("cases")
         val rows = (0 until cases.length()).map { cases.getJSONObject(it) }

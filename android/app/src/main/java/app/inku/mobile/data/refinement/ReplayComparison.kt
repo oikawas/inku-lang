@@ -19,8 +19,8 @@ data class ReplayComparison(
     val result: PaintResult,
     val catalogId: String,
     val canvasAspect: String,
-    val stage1ModelId: String,
-    val stage2ModelId: String,
+    val stage1ModelId: String?,
+    val stage2ModelId: String?,
     val sourceText: String,
     val saveId: String,
 )

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- When inserting English saijiki words in the Web and Apple instruction editors, add spaces where needed beside neighboring words.
+
 - Generation information on Mac, iPhone and iPad includes the work's recorded DDL and DDL engine versions in Score JSON, omitting them when not recorded.
 
 - In the iPhone instructions editor, tapping a saijiki word inserts it without opening the keyboard and shows its illustration and explanation above the list. The last selection remains after closing the keyboard.

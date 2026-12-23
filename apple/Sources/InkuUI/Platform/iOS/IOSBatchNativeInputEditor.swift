@@ -240,14 +240,15 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         /// Web DdlEditor `insertWord`: the word replaces the selection, and the caret follows it.
         private func insert(_ request: InkuEditorInsertion) {
-            let word = request.text
-            guard let editor, editor.isEditable, editor.markedTextRange == nil, !word.isEmpty || request.replacesAll else { return }
+            guard let editor, editor.isEditable, editor.markedTextRange == nil, !request.text.isEmpty || request.replacesAll else { return }
             let length = (editor.text as NSString).length
             let range = request.replacementRange(length: length, selected: editor.selectedRange, used: editor.used)
-            replace(range, with: word)
-            let caret = request.caret(after: range)
-            editor.selectedRange = caret
-            editor.scrollRangeToVisible(caret)
+            let edit = request.edit(in: editor.text, range: range)
+            if request.separateVocabulary { editor.undoManager?.beginUndoGrouping() }
+            replace(range, with: edit.text)
+            if request.separateVocabulary { editor.undoManager?.endUndoGrouping() }
+            editor.selectedRange = edit.caret
+            editor.scrollRangeToVisible(edit.caret)
             if editor.isEditable && request.focusAfterInsertion { _ = editor.becomeFirstResponder() }
         }
 

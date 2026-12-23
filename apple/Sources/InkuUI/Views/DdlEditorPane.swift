@@ -130,7 +130,7 @@ struct DdlEditorPane: View {
 
     @ViewBuilder private var vocabulary: some View {
         if showVocabulary && !keyboardLayout.hidesVocabulary {
-            SaijikiView(model: model, onInsertWord: { insertion = InkuEditorInsertion(text: $0) },
+            SaijikiView(model: model, onInsertWord: { insertion = InkuEditorInsertion.vocabulary($0) },
                         wordLanguage: instructionLanguage, inline: true)
                 .disabled(disabled)
         }

@@ -204,6 +204,34 @@ test('word insertion, read-only changes and external value synchronization use t
 	assert.equal(replaceDdlValue(changed, incoming), null, 'bind:value echo must not replace the document');
 });
 
+test('saijiki insertion separates ASCII words at the selection and is one undo step', () => {
+	const cases: Array<[string, number, number, string, string, number]> = [
+		['circle', 6, 6, 'watercolor', 'circle watercolor', 17],
+		['a red circle', 6, 6, 'small', 'a red small circle', 11],
+		['a circle', 2, 2, 'red', 'a red circle', 5],
+		['circle, ', 8, 8, 'pen', 'circle, pen', 11],
+		['円', 1, 1, '水彩', '円水彩', 3],
+		['a,b', 1, 2, 'pen', 'a pen b', 5],
+		['😀circle', 2, 2, 'red', '😀red circle', 5],
+		['circle,', 7, 7, 'pen', 'circle, pen', 11],
+		['a\ncircle', 2, 2, 'red', 'a\nred circle', 5]
+	];
+	for (const [source, from, to, word, expected, caret] of cases) {
+		let state = editor(source).update({ selection: EditorSelection.range(from, to) }).state;
+		state = insertDdlWord(state, word)!.state;
+		assert.equal(state.doc.toString(), expected);
+		assert.equal(state.selection.main.head, caret);
+		assert.equal(undo({state, dispatch: tr => { state = tr.state; }}), true);
+		assert.equal(state.doc.toString(), source);
+	}
+	let state = editor('circle');
+	state = insertDdlWord(state, 'watercolor')!.state;
+	state = insertDdlWord(state, 'pen')!.state;
+	assert.equal(state.doc.toString(), 'circle watercolor pen');
+	assert.equal(undo({state, dispatch: tr => { state = tr.state; }}), true);
+	assert.equal(state.doc.toString(), 'circle watercolor');
+});
+
 test('editor decorations follow the core ranges and keep the palette', () => {
 	const doc = '｛下草｝と、｛青葉｝、赤い円。';
 	const calls = [{ start_byte: 0, end_byte: 12, start_utf16: 0, end_utf16: 4, text: '｛下草｝', spelling: 'braced' as const, status: 'resolved' }, { start_byte: 18, end_byte: 30, start_utf16: 6, end_utf16: 10, text: '｛青葉｝', spelling: 'braced' as const, status: 'plugin_not_installed' }];

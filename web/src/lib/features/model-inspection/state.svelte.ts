@@ -1,6 +1,7 @@
 import { t } from '$lib/i18n/index.svelte';
 import { qualifiedModelRef, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 import { registerUserSettingsContributor } from '$lib/features/user-settings';
+import { isRecordedModel, recordedModels } from './recorded-models';
 
 export type ModelInspectionDeps = {
 	/** Page state, read through getters so the bodies below stay reactive. */
@@ -34,10 +35,6 @@ export function createModelInspection(deps: ModelInspectionDeps) {
 	// Page state the bodies read as plain values.
 	const availableModelCatalog = $derived(deps.availableModelCatalog());
 	const result = $derived(deps.result());
-	const stage1Provider = $derived(deps.stage1Provider());
-	const stage1Model = $derived(deps.stage1Model());
-	const stage2Provider = $derived(deps.stage2Provider());
-	const stage2Model = $derived(deps.stage2Model());
 	const currentUser = $derived(deps.currentUser());
 type ModelInspectionChoice = { id: string; label: string; providerLabel: string; model: ModelOption };
 
@@ -74,14 +71,15 @@ function modelInspectionModelChoices(): ModelInspectionChoice[] {
 
 const modelInspectionChoices = $derived(modelInspectionModelChoices());
 
-const modelInspectionTargetStage1Model = $derived(result?.stage1_model ?? qualifiedModelRef(stage1Provider, stage1Model));
-const modelInspectionTargetStage2Model = $derived(result?.stage2_model ?? qualifiedModelRef(stage2Provider, stage2Model));
-const modelInspectionTargetModel = $derived(modelInspectionTargetStage1Model);
+const targetModels = $derived(recordedModels(result));
+const modelInspectionTargetStage1Model = $derived(targetModels.stage1);
+const modelInspectionTargetStage2Model = $derived(targetModels.stage2);
+const modelInspectionTargetModel = $derived(modelInspectionTargetStage1Model ?? modelInspectionTargetStage2Model ?? t().historyDescriptionModelNoRecord);
 
 // A work drawn before the stages shared a model may name two; either one is
 // already on the canvas, so neither is offered for comparison.
 function isModelInspectionChoiceBlocked(model: string) {
-	return model === modelInspectionTargetStage1Model || model === modelInspectionTargetStage2Model;
+	return isRecordedModel(model, targetModels);
 }
 
 async function persistModelInspectionSelection(models: string[]) {

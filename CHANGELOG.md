@@ -12,6 +12,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - On Mac, iPhone and iPad, redrawing a saved work without an LLM inherits the work’s recorded models.
 
+- When manually saving a Web demo work, preserve an explicitly unrecorded model from the drawing result.
+
+- In “Change model,” a work with no recorded model no longer treats the current setting as its model, so every model can be selected.
+
 - When inserting English saijiki words in the Web and Apple instruction editors, add spaces where needed beside neighboring words.
 
 - Generation information on Mac, iPhone and iPad includes the work's recorded DDL and DDL engine versions in Score JSON, omitting them when not recorded.

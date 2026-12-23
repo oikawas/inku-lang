@@ -20,6 +20,46 @@ from inku_server.pipeline_defaults import ADDITIONAL_RESOURCE_LIMITS, default_ma
 from inku_server.pipeline_product import ProductPipelineEffects, RunOptions, _apply_developer_options
 
 
+def test_parent_models_are_read_from_the_visible_history_row(tmp_path, monkeypatch):
+    from inku_server import db
+    from inku_server.persistence.schema import HistoryAclRow, LineageNodeRow
+    from inku_server.pipeline_product import _parent_models_unrecorded
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'parent-models.db'}")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(db, "SessionLocal", factory)
+    monkeypatch.setattr(db, "_actor_of", lambda owner: {"id": owner, "permission_groups": [], "group_id": None})
+    with factory.begin() as session:
+        for ident, first, second in (("none", None, None), ("one", "model", None), ("blank", "", None)):
+            session.add(HistoryRow(id=ident, user_id="author", at=1, input="test data", score="{}", svg="",
+                                   stage1_model=first, stage2_model=second))
+            session.add(LineageNodeRow(id=f"node-{ident}", user_id="author", history_id=ident,
+                                       state="active", at=1, root_node_id=f"node-{ident}"))
+        session.add(HistoryAclRow(id="grant", history_id="none", subject_type="user", subject_id="guest",
+                                  permission="read", at=1))
+    assert _parent_models_unrecorded("author", "node-none") is True
+    assert _parent_models_unrecorded("guest", "node-none") is True
+    assert _parent_models_unrecorded("other", "node-none") is False
+    assert _parent_models_unrecorded("author", "node-one") is False
+    assert _parent_models_unrecorded("author", "node-blank") is False
+    assert _parent_models_unrecorded("author", "missing") is False
+    engine.dispose()
+
+
+def test_history_usage_flags_report_prior_sends_and_the_actual_parent(monkeypatch):
+    from inku_server import pipeline_product
+
+    monkeypatch.setattr(pipeline_product, "_parent_models_unrecorded", lambda owner, node: node == "unrecorded")
+    flags = pipeline_product._history_usage_flags
+    assert flags("author", None, {}) == {"earlier_sends": False}
+    assert flags("author", None, {"earlier_sends": True, "parent_models_unrecorded": True}) == {
+        "earlier_sends": True, "parent_models_unrecorded": True}
+    assert flags("author", "unrecorded", {}) == {"earlier_sends": False, "parent_models_unrecorded": True}
+    assert flags("author", "recorded", {"parent_models_unrecorded": True}) == {
+        "earlier_sends": False, "parent_models_unrecorded": False}
+
+
 def test_stage1_default_budget_is_separate_from_legacy_request_timeout(
     monkeypatch,
 ):
@@ -203,6 +243,7 @@ def test_provider_failure_diagnostic_is_cleared_by_success(monkeypatch):
     }
 
     perform(action)
+    assert context["provider_usage"]["stage1"]["sends"] == 1
     assert context["provider_failure"] == {
         "failure": "provider_rejected",
         "stage": "stage1",
@@ -221,6 +262,7 @@ def test_provider_failure_diagnostic_is_cleared_by_success(monkeypatch):
         }
     )
     assert "provider_failure" not in context
+    assert context["provider_usage"]["stage1"]["sends"] == 2
     assert context["metrics"] == {"stage1": 300011}
 
 
@@ -524,6 +566,11 @@ def test_one_model_draws_both_stages(tmp_path, monkeypatch, requested, expected)
                                        {"instruction_lang": "ja", "catalog_id": "default", **requested}, None)
     assert context["host_options"]["stage1_model"] == expected
     assert context["host_options"]["stage2_model"] == expected
+    parent = {"metadata": {"stage1_model": None, "stage2_model": None}, "result": {"lineage_node_id": "parent"}}
+    _, child = effects.prepare("author", "direct_ddl", "Nature.青葉。",
+                               {"instruction_lang": "ja", "catalog_id": "default", **requested}, parent)
+    assert child["host_options"]["stage1_model"] == expected
+    assert child["host_options"]["stage2_model"] == expected
     engine.dispose()
 
 
@@ -669,7 +716,7 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
     legacy_parent = db.add_item({
         "id": "legacy-parent", "user_id": "author", "at": 1,
         "input": "Old description", "ddl": "Example.Circle.", "ddl_source_origin": "legacy_expanded",
-        "score": {}, "svg": "<svg id='old-parent'/>", "title": "Parent title",
+        "score": {}, "svg": "<svg id='old-parent'/>", "title": "Parent title", "note": "test data",
         "image_provenance": "a parent photo",
     })
     options, context = effects.prepare("author", "direct_ddl", source,
@@ -754,18 +801,42 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
                 session.get(UserAccountRow, "author").image_generation_count) == before
     with monkeypatch.context() as no_host_hash:
         no_host_hash.setattr(db, "render_hash_for_item", lambda _item: pytest.fail("host recomputed saved hash"))
+        original_build = VariationAuthorityStore.build_history_context
+        def core_with_null_models(store, **kwargs):
+            answer = original_build(store, **kwargs)
+            if kwargs.get("row_input") is not None:
+                assert kwargs["row_input"]["parent_models_unrecorded"] is True
+                assert kwargs["row_input"]["earlier_sends"] is False
+                answer["row_facts"]["stage1_model"] = None
+                answer["row_facts"]["stage2_model"] = None
+            return answer
+        no_host_hash.setattr(VariationAuthorityStore, "build_history_context", core_with_null_models)
         original_add = db.add_item
         def save_without_language(item, **kwargs):
-            return original_add({**item, "instruction_lang_requested": None, "instruction_lang_resolved": None}, **kwargs)
+            return original_add({**item, "instruction_lang_requested": None, "instruction_lang_resolved": None,
+                                 "note": "test data"}, **kwargs)
         no_host_hash.setattr(db, "add_item", save_without_language)
         result = effects.save_result("author", snapshot, run.context, rendered)
         replay = effects.save_result("author", snapshot, run.context, rendered)
     assert result["history_id"] == replay["history_id"]
+    assert result["stage1_model"] is None and result["stage2_model"] is None
     assert result["compiler_outcome"] == snapshot["delivery"]["outcome"]
     assert result["pipeline_diagnostics"] == expected_diagnostics
     assert result["render_warnings"] == render_warnings
     assert "invalid_color" in caplog.text
     item = db.get_items("author", [result["history_id"]])[0]
+    assert item["stage1_model"] is None and item["stage2_model"] is None
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from inku_server.api_core.deps import _current_user
+    from inku_server.api_core.routers import history as history_routes
+    app = FastAPI()
+    app.include_router(history_routes.router)
+    app.dependency_overrides[_current_user] = lambda: {"id": "author", "permission_groups": []}
+    listing = TestClient(app).get("/api/history", params={"model_unrecorded": "true"})
+    assert listing.status_code == 200, listing.text
+    saved = next(row for row in listing.json()["items"] if row["id"] == result["history_id"])
+    assert saved.get("stage1_model") is None and saved.get("stage2_model") is None
     assert item["instruction_lang_resolved"] == "en"
     assert item["draw_options"]["route"] == "read_and_draw"
     assert item["draw_options"]["sketch"] == item["draw_options"]["composition"] == "on"

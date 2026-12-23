@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 
 import type { CurrentWorkResult } from '../run/current-work.ts';
 
@@ -25,6 +26,18 @@ registerHooks({
 const { DemoState } = await import('./state.svelte.ts');
 const { demoInstructionModelGroups } = await import('../../demo.ts');
 const { installSettingsDefaults } = await import('../../settings-defaults.ts');
+
+test('demo starts from a generated description, not from direct DDL', () => {
+	const demo = readFileSync(new URL('./state.svelte.ts', import.meta.url), 'utf8');
+	const work = readFileSync(new URL('../work/state.svelte.ts', import.meta.url), 'utf8');
+	const run = readFileSync(new URL('../run/current-work.ts', import.meta.url), 'utf8');
+	const start = demo.slice(demo.indexOf('async start('), demo.indexOf('\n\tstop():'));
+	assert.match(start, /await this\.generateInstruction\(settings, model\)/);
+	assert.match(start, /await options\.paintInstruction\(prompt,/);
+	assert.match(work, /paintInstruction: \(prompt, paintOptions\) => \{[\s\S]*?return paintOne\(prompt,/);
+	assert.match(run, /apiFetch\('\/api\/paint\/stream',\s*\{[\s\S]*?description: text/);
+});
+
 installSettingsDefaults({
 	export_templates: [],
 	demo_settings: { save_db: false, save_files: false, prompt_provider: 'nvidia', prompt_model: 'google/gemma-4-31b-it',
@@ -417,6 +430,23 @@ test('T-906: manual save preserves payload meaning and updates the current proje
 	assert.equal(state.latestResult?.history_id, 'saved-id');
 	assert.equal(projected?.history_id, 'saved-id');
 	assert.equal(refreshed, 1);
+});
+
+test('manual save keeps explicitly unrecorded models instead of substituting current choices', async () => {
+	let payload: Record<string, unknown> | undefined;
+	const state = new DemoState({
+		apiFetch: async (_path, init) => { payload = JSON.parse(String(init?.body)); return jsonResponse({ id: 'saved', at: 1 }); },
+		signedIn: () => true, instructionLang: () => 'auto', uiLang: () => 'ja',
+		describeApiError: () => 'error', now: () => 1,
+	});
+	state.generatedPrompt = 'test data';
+	state.generatedDdl = 'circle';
+	state.latestResult = { ...paintedResult(), stage1_model: null, stage2_model: null };
+	await state.saveCurrent({ stage1Model: 'chosen', stage2Model: 'chosen', effectiveCatalogId: 'default',
+		canvasAspectId: 'square', instructionLang: 'auto', uiLang: 'ja', savedStatus: 'saved',
+		onSaved: () => {}, refreshHistory: async () => {} });
+	assert.equal(payload?.stage1_model, null);
+	assert.equal(payload?.stage2_model, null);
 });
 
 test('a settings response arriving after sign-out cannot restore the previous account', async () => {

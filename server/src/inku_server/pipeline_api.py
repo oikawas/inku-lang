@@ -41,6 +41,36 @@ _RECORD_OPTIONS = frozenset({
 })
 
 
+def _unsaved_source_facts(owner: str, work: dict | None) -> dict:
+    """Carry send presence, not token usage, across forks of an unsaved run."""
+    if not work or not work.get("plugin_snapshot_bytes") or (work.get("result") or {}).get("history_id"):
+        return {}
+    source = json.loads(work["plugin_snapshot_bytes"])["context"]
+    usage = source.get("provider_usage")
+    earlier_sends = source.get("earlier_sends") is True or (isinstance(usage, dict) and bool(usage))
+    parent_unrecorded = False
+    if isinstance(usage, dict) and not earlier_sends:
+        options = source.get("host_options") or {}
+        node_id = options.get("lineage_parent_node_id")
+        if not node_id and source.get("parent_legacy_history_id"):
+            from . import db
+            items = db.get_items(owner, [source["parent_legacy_history_id"]])
+            node_id = items[0].get("lineage_node_id") if items else None
+        if node_id:
+            from .pipeline_product import _parent_models_unrecorded
+            parent_unrecorded = _parent_models_unrecorded(owner, node_id)
+        elif source.get("parent_models_unrecorded") is True:
+            parent_unrecorded = True
+        elif not source.get("parent") and not source.get("parent_variation_id") and not source.get("parent_legacy_history_id"):
+            parent_unrecorded = True
+    facts = {"earlier_sends": earlier_sends, "parent_models_unrecorded": parent_unrecorded}
+    if not isinstance(usage, dict):
+        # An older execution may not know whether it sent anything. Preserve
+        # that uncertainty without carrying its token usage into this run.
+        facts["provider_usage"] = None
+    return facts
+
+
 def _edit_decision(old_config, new_config, old_options, new_options, old_source, new_source):
     from .saved_work import saved_work
     request = {"action": "edit_decision", "old_config": old_config, "new_config": new_config,
@@ -679,6 +709,10 @@ class PipelineService:
                 context.update(resolved_context)
             else:
                 config = self.config_for(owner, source_work)
+            context.update(_unsaved_source_facts(owner, source_work))
+            # New executions know they have not sent yet. Restored executions
+            # do not pass through start, so an old missing record stays unknown.
+            context.setdefault("provider_usage", {})
             if canvas_format_id is not None and canvas_aspect is not None and canvas_format_id != canvas_aspect:
                 raise CandidateHostError("canvas_alias_conflict")
             selected = canvas_format_id if canvas_format_id is not None else canvas_aspect

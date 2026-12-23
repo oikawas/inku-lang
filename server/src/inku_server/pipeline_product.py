@@ -46,6 +46,29 @@ def _performance_idempotency(settings: dict, snapshot: dict, render_hash: str) -
     return "pipeline:" + hashlib.sha256(_bytes(identity)).hexdigest()
 
 
+def _parent_models_unrecorded(owner: str, node_id: str) -> bool:
+    """Read only the visible parent's actual row; an unavailable parent is unknown."""
+    from . import db
+    from .persistence.schema import HistoryRow, LineageNodeRow
+
+    actor = db._actor_of(owner)
+    with db.SessionLocal() as session:
+        row = (session.query(HistoryRow.stage1_model, HistoryRow.stage2_model)
+               .join(LineageNodeRow, LineageNodeRow.history_id == HistoryRow.id)
+               .filter(LineageNodeRow.id == node_id, LineageNodeRow.state == "active", db._readable_node(actor))
+               .one_or_none())
+        return row is not None and row.stage1_model is None and row.stage2_model is None
+
+
+def _history_usage_flags(owner: str, parent: str | None, context: dict) -> dict:
+    flags = {"earlier_sends": context.get("earlier_sends") is True}
+    if parent:
+        flags["parent_models_unrecorded"] = _parent_models_unrecorded(owner, parent)
+    elif context.get("parent_models_unrecorded") is True:
+        flags["parent_models_unrecorded"] = True
+    return flags
+
+
 def _apply_developer_options(config: dict, options: dict, *, developer_mode: bool) -> None:
     requested = any(options.get(name) is True for name in (
         "developer_disable_llm_retries", "developer_capture_provider_io", "developer_colors_stage",
@@ -755,7 +778,7 @@ class ProductPipelineEffects:
         row_input = {
             "host_options": settings, "performance_options": performance,
             "render_metadata": render_metadata, "metrics": metrics,
-            "provider_usage": context.get("provider_usage") or {},
+            "provider_usage": context.get("provider_usage"),
             "input_kind": context.get("input_kind"),
             "committed_description": context["committed_description"],
             "image_ddl": context.get("image_ddl"), "image_provenance": context.get("image_provenance"),
@@ -766,6 +789,7 @@ class ProductPipelineEffects:
             "plugin_context": {"enabled": enabled, "disabled": disabled,
                                "plugin_names": installed_plugin_name_entries()},
         }
+        row_input.update(_history_usage_flags(owner, parent, context))
         render_context = {"canvas": performance["canvas"], "clip": self.manifest["render"]["clip"]}
         store = VariationAuthorityStore(db.engine)
         built = store.build_history_context(snapshot=snapshot, context=context,

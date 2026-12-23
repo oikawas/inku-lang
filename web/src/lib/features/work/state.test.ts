@@ -492,6 +492,28 @@ test('an author choice made while a work opens prevents the older options from r
 	assert.equal(work.sketchMode, chosen);
 });
 
+test('a new direct DDL result without recorded models keeps the chosen drawing model', async () => {
+	let sent: Record<string, unknown> | undefined;
+	const work = imageWork(async (path, init) => {
+		assert.equal(path, '/api/pipeline/variations');
+		sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+		return Response.json({
+			execution_id: 'execution', variation_id: 'variation', authority: { revision: '1', origin: 'user_authored_ddl', authority: 'ddl_authoritative' },
+			description: '', document: { source: 'circle', language: 'en' }, phase: { tag: 'score_ready' }, busy: false,
+			result: { svg: '<svg/>', score: { instructions: [] }, stage1_model: null, stage2_model: null,
+				elapsed_total_ms: 0, tokens_in_stage1: 0, tokens_out_stage1: 0, tokens_in_stage2: 0, tokens_out_stage2: 0 },
+		});
+	});
+	work.drawOptions.models.stage1 = 'openai:chosen';
+	work.drawOptions.models.stage2 = 'openai:chosen';
+	await work.authorDdl('circle');
+	assert.equal(work.result?.stage1_model, null);
+	assert.equal(work.result?.stage2_model, null);
+	assert.equal(work.tabModelRef('stage1'), 'openai:chosen');
+	assert.equal(work.tabModelRef('stage2'), 'openai:chosen');
+	assert.equal((sent?.options as Record<string, unknown>).stage1_model, 'openai:chosen');
+});
+
 test('a saved sketch reaches authoring only for its description with sketching on', async () => {
 	const requests: Array<{ text: string; options: { sketch: string; sketch_text?: string } }> = [];
 	const work = createWorkState({

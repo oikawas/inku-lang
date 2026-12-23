@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In “Change model,” a work with no recorded model no longer treats the current setting as its model, so every model can be selected.
+
 - When inserting English saijiki words in the Web and Apple instruction editors, add spaces where needed beside neighboring words.
 
 - Generation information on Mac, iPhone and iPad includes the work's recorded DDL and DDL engine versions in Score JSON, omitting them when not recorded.

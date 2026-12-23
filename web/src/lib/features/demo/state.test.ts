@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 
 import type { CurrentWorkResult } from '../run/current-work.ts';
 
@@ -25,6 +26,18 @@ registerHooks({
 const { DemoState } = await import('./state.svelte.ts');
 const { demoInstructionModelGroups } = await import('../../demo.ts');
 const { installSettingsDefaults } = await import('../../settings-defaults.ts');
+
+test('demo starts from a generated description, not from direct DDL', () => {
+	const demo = readFileSync(new URL('./state.svelte.ts', import.meta.url), 'utf8');
+	const work = readFileSync(new URL('../work/state.svelte.ts', import.meta.url), 'utf8');
+	const run = readFileSync(new URL('../run/current-work.ts', import.meta.url), 'utf8');
+	const start = demo.slice(demo.indexOf('async start('), demo.indexOf('\n\tstop():'));
+	assert.match(start, /await this\.generateInstruction\(settings, model\)/);
+	assert.match(start, /await options\.paintInstruction\(prompt,/);
+	assert.match(work, /paintInstruction: \(prompt, paintOptions\) => \{[\s\S]*?return paintOne\(prompt,/);
+	assert.match(run, /apiFetch\('\/api\/paint\/stream',\s*\{[\s\S]*?description: text/);
+});
+
 installSettingsDefaults({
 	export_templates: [],
 	demo_settings: { save_db: false, save_files: false, prompt_provider: 'nvidia', prompt_model: 'google/gemma-4-31b-it',

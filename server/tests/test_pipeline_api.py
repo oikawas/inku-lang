@@ -31,6 +31,53 @@ _fixture_config = runpy.run_path(
 )["_fixture_config"]
 
 
+def test_unsaved_edit_facts_keep_send_presence_without_copying_usage(monkeypatch):
+    from inku_server.pipeline_api import _unsaved_source_facts
+    from inku_server import pipeline_product
+
+    def work(context, saved=False):
+        return {"plugin_snapshot_bytes": json.dumps({"context": context}).encode(),
+                "result": {"history_id": "saved"} if saved else None}
+
+    assert _unsaved_source_facts("author", work({"provider_usage": {}})) == {
+        "earlier_sends": False, "parent_models_unrecorded": True}
+    assert _unsaved_source_facts("author", work({"provider_usage": {"placement": {"sends": 1}}})) == {
+        "earlier_sends": True, "parent_models_unrecorded": False}
+    assert _unsaved_source_facts("author", work({"provider_usage": {}, "earlier_sends": True})) == {
+        "earlier_sends": True, "parent_models_unrecorded": False}
+    assert _unsaved_source_facts("author", work({"provider_usage": None})) == {
+        "earlier_sends": False, "parent_models_unrecorded": False, "provider_usage": None}
+    assert _unsaved_source_facts("author", work({}))["provider_usage"] is None
+    assert _unsaved_source_facts("author", work({"provider_usage": {}}, saved=True)) == {}
+    monkeypatch.setattr(pipeline_product, "_parent_models_unrecorded", lambda owner, node: node == "unrecorded")
+    for node, expected in (("unrecorded", True), ("recorded", False)):
+        source = {"provider_usage": {}, "parent": {"kind": "variation", "id": "parent"},
+                  "host_options": {"lineage_parent_node_id": node}}
+        assert _unsaved_source_facts("author", work(source))["parent_models_unrecorded"] is expected
+    chain = {"provider_usage": {}, "parent": {"kind": "variation", "id": "unsaved"},
+             "parent_models_unrecorded": True}
+    assert _unsaved_source_facts("author", work(chain))["parent_models_unrecorded"] is True
+
+
+def test_description_fork_passes_the_unsaved_execution_as_its_source():
+    from inku_server.pipeline_api import ForkDescriptionBody, _unsaved_source_facts
+
+    previous = {"execution_id": "run", "variation_id": "variation", "description": "test data",
+                "authority": {"revision": "1", "authority": "description_authoritative"}, "result": None}
+    run = SimpleNamespace(config={}, context={"provider_usage": {"placement": {"sends": 1}}, "host_options": {}},
+                          snapshot=lambda: {})
+    captured = {}
+    def start(*args, **kwargs):
+        captured.update(kwargs)
+        return {"started": True}
+    service = SimpleNamespace(get=lambda *args: previous, execution=lambda *args: run,
+                              _fork_parent=lambda *args: None, start=start)
+    result = PipelineService.fork_description(service, "author", "variation",
+        ForkDescriptionBody(expected_revision="1", description="test data", options={}))
+    assert result == {"started": True}
+    assert _unsaved_source_facts("author", captured["source_work"])["earlier_sends"] is True
+
+
 @pytest.mark.parametrize(("kind", "expected"), [
     ("composition_form_change", True), ("model_comparison", True),
     ("description_edit", False), ("reinterpretation", False),
@@ -606,6 +653,11 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
         )
 
         before = store.read("author-1", variation_id)
+        # This unsaved run has already called the placer. The next edition
+        # keeps only the fact of the send, never its token totals.
+        first_service.execution("author-1", execution_id).context["provider_usage"] = {
+            "placement": {"sends": 1, "unreported_sends": 0, "input_tokens": 20, "output_tokens": 4,
+                          "cached_input_tokens": None}}
         original_state = json.loads(store.read_execution("author-1", execution_id).state_bytes)
         new_edition_body = {
             "expected_revision": "3", "source": approved["document"]["source"],
@@ -625,11 +677,26 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
         assert edition["parent"] == {"kind": "variation", "id": variation_id}
         assert edition["delivery"]["compiler_options"]["host"]["canvas_format_id"] == "hd_monitor"
         edition_state = json.loads(store.read_execution("author-1", edition["execution_id"]).state_bytes)
+        assert edition_state["context"]["earlier_sends"] is True
+        assert edition_state["context"]["provider_usage"] == {}
         assert edition_state["context"]["host_options"]["wild"] is True
         assert edition_state["context"]["host_options"]["lineage_parent_node_id"] == "parent-node"
         assert store.read("author-1", variation_id) == before
         assert json.loads(store.read_execution("author-1", execution_id).state_bytes) == original_state
         assert len(provider_calls) == 2
+        restored_edition = service().execution("author-1", edition["execution_id"])
+        assert restored_edition.context["earlier_sends"] is True
+        assert restored_edition.context["provider_usage"] == {}
+        second_response = client.post(
+            f"/api/pipeline/executions/{edition['execution_id']}/author-ddl", headers=owner,
+            json={"expected_revision": edition["authority"]["revision"], "source": edition["document"]["source"],
+                  "options": {"canvas_aspect": "square", "wild": False}},
+        )
+        assert second_response.status_code == 200, second_response.text
+        second = _wait_for(client, f"/api/pipeline/variations/{second_response.json()['variation_id']}", owner, phase="score_ready")
+        second_state = json.loads(store.read_execution("author-1", second["execution_id"]).state_bytes)
+        assert second_state["context"]["earlier_sends"] is True
+        assert second_state["context"]["provider_usage"] == {}
         stale_fork = client.post(
             f"/api/pipeline/executions/{execution_id}/author-ddl", headers=owner,
             json={**new_edition_body, "expected_revision": "2"},

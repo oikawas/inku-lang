@@ -136,11 +136,16 @@ def test_retired_catalog_arrangement_render_save_and_replay(monkeypatch):
             "input": "untrusted replacement", "ddl": "untrusted replacement", "score": {}, "at": 2,
             "catalog_id": "untrusted catalog", "render_color_map": {"black": "#000000"},
             "render_seed": 999, "render_wild": True, "save_artifacts": False,
+            "stage1_model": "selected-model", "stage2_model": "selected-model",
             "lineage_parent_node_id": parent["lineage_node_id"], "derivation_kind": "color_arrangement_change",
             "derivation_metadata": {"color_arrangement_index": index},
         }, headers=headers)
         assert save.status_code == 200, save.text
         child = save.json()
+        assert parent["stage1_model"] is None and parent["stage2_model"] is None
+        assert child.get("stage1_model") is None and child.get("stage2_model") is None
+        stored = db.get_items(user["id"], [child["id"]])[0]
+        assert stored["stage1_model"] is None and stored["stage2_model"] is None
         assert child["input"] == parent["input"] and child["ddl"] == parent["ddl"]
         assert child["score"] == score
         assert child["svg"] == selected["svg"]

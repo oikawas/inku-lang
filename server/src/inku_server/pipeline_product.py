@@ -60,9 +60,13 @@ def _parent_models_unrecorded(owner: str, node_id: str) -> bool:
         return row is not None and row.stage1_model is None and row.stage2_model is None
 
 
-def _initial_provider_usage(work: dict | None) -> dict | None:
-    # An unsaved execution's preceding sends are not copied into an edit fork.
-    return None if work and work.get("plugin_snapshot_bytes") else {}
+def _history_usage_flags(owner: str, parent: str | None, context: dict) -> dict:
+    flags = {"earlier_sends": context.get("earlier_sends") is True}
+    if parent:
+        flags["parent_models_unrecorded"] = _parent_models_unrecorded(owner, parent)
+    elif context.get("parent_models_unrecorded") is True:
+        flags["parent_models_unrecorded"] = True
+    return flags
 
 
 def _apply_developer_options(config: dict, options: dict, *, developer_mode: bool) -> None:
@@ -621,18 +625,13 @@ class ProductPipelineEffects:
         selected["developer_colors_stage"] = options.get("developer_colors_stage") is True
         # Present from the start, so a work whose stage never called a model
         # reads as "not sent" and one drawn before the record as "not recorded".
-        # An edit forked from an unsaved execution may have sent earlier, but
-        # that execution's usage is not carried here. Keep it unknown until
-        # this run records a send; a fresh run starts with no sends.
-        provider_usage = {"provider_usage": _initial_provider_usage(work)} if kind == "direct_ddl" else {}
         return config, {"host_options": selected, "color_maps": color_maps, "macro_catalog": catalog_context,
                         "parent_catalog_name": metadata.get("render_color_catalog_name"),
                         "parent_catalog_sub": metadata.get("render_color_catalog_sub"),
                         "system_prompts": {}, "system_prompt_stages": list(_SYSTEM_PROMPT_STAGE_NAMES),
                         "render_limits_source": self.settings.limits_source(work, requested_limits),
                         "auto_catalog": kind in {"description", "image"} and mode == "auto",
-                        "sketch_request": sketch_request_for(kind, options), "input_kind": kind, "metrics": {},
-                        **provider_usage}
+                        "sketch_request": sketch_request_for(kind, options), "input_kind": kind, "metrics": {}}
 
     def provider_for(self, owner: str, context: dict, images: list[str] | None = None):
         from . import db
@@ -790,8 +789,7 @@ class ProductPipelineEffects:
             "plugin_context": {"enabled": enabled, "disabled": disabled,
                                "plugin_names": installed_plugin_name_entries()},
         }
-        if parent:
-            row_input["parent_models_unrecorded"] = _parent_models_unrecorded(owner, parent)
+        row_input.update(_history_usage_flags(owner, parent, context))
         render_context = {"canvas": performance["canvas"], "clip": self.manifest["render"]["clip"]}
         store = VariationAuthorityStore(db.engine)
         built = store.build_history_context(snapshot=snapshot, context=context,

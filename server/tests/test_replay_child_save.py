@@ -62,7 +62,9 @@ def test_replay_child_matches_preview_and_rejects_unbound_source(monkeypatch):
                 "render_color_catalog_name": "Recorded palette", "render_color_catalog_sub": "saved",
                 "render_seed": seed, "composition_seed": wide_seed, "interpretation_seed": "reading",
                 "render_wild": True, "render_limits": limits, "render_canvas_aspect_id": "square",
-                "stage1_model": "recorded-model", "stage1_prompt_digest": "recorded-prompt",
+                "stage1_model": None if index == 0 else "recorded-model",
+                "stage2_model": None if index == 0 else "recorded-model-2",
+                "stage1_prompt_digest": "recorded-prompt",
                 "sketch_text": "recorded sketch", "sketch_state": "fine",
             }
             parent = db.add_item(initial)
@@ -83,6 +85,7 @@ def test_replay_child_matches_preview_and_rejects_unbound_source(monkeypatch):
                 "input": "untrusted input", "ddl": "untrusted DDL", "score": {}, "svg": "<svg>untrusted</svg>",
                 "at": 10 + index, "save_artifacts": False, "catalog_id": "untrusted palette",
                 "render_seed": 999, "composition_seed": 999, "render_wild": False,
+                "stage1_model": "selected-model", "stage2_model": "selected-model",
                 "render_color_map": {"black": "#123456"}, "history_visibility": "lineage_only",
                 "lineage_parent_node_id": parent["lineage_node_id"], "derivation_kind": "replay",
                 "replay_work_id": parent["id"], "replay_render_hash": preview["render_hash"],
@@ -99,14 +102,16 @@ def test_replay_child_matches_preview_and_rejects_unbound_source(monkeypatch):
                 assert child[key] == preview[key], key
             assert child["render_seed"] == str(seed if seed is not None else 0)
             assert child["composition_seed"] == str(wide_seed)
-            for key in ("input", "ddl", "source_text", "stage1_model", "sketch_text"):
-                assert child[key] == parent[key], key
+            for key in ("input", "ddl", "source_text", "stage1_model", "stage2_model", "sketch_text"):
+                assert child.get(key) == parent.get(key), key
             # The retired prompt digests stay on the parent and are not copied on.
             assert parent["stage1_prompt_digest"] == "recorded-prompt"
             assert child.get("stage1_prompt_digest") is None
             assert child["interpretation_seed"] == "reading"
             with db.SessionLocal() as session:
-                assert session.query(HistoryRow).filter_by(id=child["id"]).one().history_visibility == "normal"
+                row = session.query(HistoryRow).filter_by(id=child["id"]).one()
+                assert row.history_visibility == "normal"
+                assert (row.stage1_model, row.stage2_model) == (parent["stage1_model"], parent["stage2_model"])
             assert child["lineage_parent_node_id"] == parent["lineage_node_id"]
             assert child["derivation_kind"] == "replay"
             after_parent = db.get_items(user["id"], [parent["id"]])[0]

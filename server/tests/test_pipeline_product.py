@@ -47,12 +47,17 @@ def test_parent_models_are_read_from_the_visible_history_row(tmp_path, monkeypat
     engine.dispose()
 
 
-def test_provider_usage_distinguishes_a_fresh_run_from_an_unsaved_edit_fork():
-    from inku_server.pipeline_product import _initial_provider_usage
+def test_history_usage_flags_report_prior_sends_and_the_actual_parent(monkeypatch):
+    from inku_server import pipeline_product
 
-    assert _initial_provider_usage(None) == {}
-    assert _initial_provider_usage({"metadata": {"stage1_model": None}}) == {}
-    assert _initial_provider_usage({"plugin_snapshot_bytes": b"previous execution"}) is None
+    monkeypatch.setattr(pipeline_product, "_parent_models_unrecorded", lambda owner, node: node == "unrecorded")
+    flags = pipeline_product._history_usage_flags
+    assert flags("author", None, {}) == {"earlier_sends": False}
+    assert flags("author", None, {"earlier_sends": True, "parent_models_unrecorded": True}) == {
+        "earlier_sends": True, "parent_models_unrecorded": True}
+    assert flags("author", "unrecorded", {}) == {"earlier_sends": False, "parent_models_unrecorded": True}
+    assert flags("author", "recorded", {"parent_models_unrecorded": True}) == {
+        "earlier_sends": False, "parent_models_unrecorded": False}
 
 
 def test_stage1_default_budget_is_separate_from_legacy_request_timeout(
@@ -561,13 +566,11 @@ def test_one_model_draws_both_stages(tmp_path, monkeypatch, requested, expected)
                                        {"instruction_lang": "ja", "catalog_id": "default", **requested}, None)
     assert context["host_options"]["stage1_model"] == expected
     assert context["host_options"]["stage2_model"] == expected
-    assert context["provider_usage"] == {}
     parent = {"metadata": {"stage1_model": None, "stage2_model": None}, "result": {"lineage_node_id": "parent"}}
     _, child = effects.prepare("author", "direct_ddl", "Nature.青葉。",
                                {"instruction_lang": "ja", "catalog_id": "default", **requested}, parent)
     assert child["host_options"]["stage1_model"] == expected
     assert child["host_options"]["stage2_model"] == expected
-    assert child["provider_usage"] == {}
     engine.dispose()
 
 
@@ -803,6 +806,7 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
             answer = original_build(store, **kwargs)
             if kwargs.get("row_input") is not None:
                 assert kwargs["row_input"]["parent_models_unrecorded"] is True
+                assert kwargs["row_input"]["earlier_sends"] is False
                 answer["row_facts"]["stage1_model"] = None
                 answer["row_facts"]["stage2_model"] = None
             return answer

@@ -1376,8 +1376,11 @@ class InkuRepository(
                 compositionSeed = seeds.compositionSeed,
             ),
         )
+        val parent = parentHistoryId?.let { requireNotNull(database.historyDao().getById(it)) { "saved replay parent not found" } }
         val model = drawingModelOf(stage1ModelId, stage2ModelId)
-        return saveResult(result, catalogId, canvasAspect, model, model, System.currentTimeMillis() - started, lineage = lineage, historyVisibility = historyVisibility, sourceText = sourceText)
+        val (firstModel, secondModel) = parent?.let(::retainedModels) ?: (model to model)
+        return saveResult(result, catalogId, canvasAspect, firstModel, secondModel, System.currentTimeMillis() - started,
+            lineage = lineage, historyVisibility = historyVisibility, sourceText = sourceText)
     }
 
     /** Eight distinct assignments per page, excluding the saved SVG's visible assignment. */
@@ -1510,8 +1513,8 @@ class InkuRepository(
             result = result,
             catalogId = replayMetadata.optString("catalog_id").ifBlank { item.renderingCatalogId },
             canvasAspect = replayMetadata.optString("canvas_aspect_id").ifBlank { item.renderingCanvasAspect },
-            stage1ModelId = item.stage1Model.orEmpty(),
-            stage2ModelId = item.stage2Model.orEmpty(),
+            stage1ModelId = item.stage1Model,
+            stage2ModelId = item.stage2Model,
             sourceText = description,
             saveId = UUID.randomUUID().toString(),
         )
@@ -1538,13 +1541,14 @@ class InkuRepository(
             return item
         }
         getHistoryById(comparison.saveId)?.let { return verified(it) }
+        val (firstModel, secondModel) = retainedModels(parent)
         val saved = try {
             saveResult(
                 result = comparison.result,
                 catalogId = comparison.catalogId,
                 canvasAspect = comparison.canvasAspect,
-                stage1ModelId = comparison.stage1ModelId,
-                stage2ModelId = comparison.stage2ModelId,
+                stage1ModelId = firstModel,
+                stage2ModelId = secondModel,
                 elapsedMs = comparison.elapsedMs,
                 sourceText = comparison.sourceText,
                 lineage = LineageDeclaration(
@@ -1689,25 +1693,28 @@ class InkuRepository(
         stage1ModelId: String?,
         stage2ModelId: String?,
         sourceText: String? = null,
-    ): HistoryItemEntity = saveResult(
-        result = result,
-        sourceText = sourceText,
-        catalogId = plan.catalogId,
-        canvasAspect = plan.canvasAspect,
-        stage1ModelId = savedRefinementModel(stage1ModelId, stage2ModelId),
-        stage2ModelId = savedRefinementModel(stage1ModelId, stage2ModelId),
-        elapsedMs = elapsedMs,
-        lineage = if (parentNodeId.isNullOrEmpty()) {
-            LineageDeclaration()
-        } else {
-            LineageDeclaration(
-                parentNodeId = parentNodeId,
-                derivationKind = plan.derivationKind,
-                derivationMetadata = plan.derivationMetadata,
-            )
-        },
-        historyVisibility = historyVisibility,
-    )
+    ): HistoryItemEntity {
+        val (savedStage1, savedStage2) = savedRefinementModels(stage1ModelId, stage2ModelId, plan.route)
+        return saveResult(
+            result = result,
+            sourceText = sourceText,
+            catalogId = plan.catalogId,
+            canvasAspect = plan.canvasAspect,
+            stage1ModelId = savedStage1,
+            stage2ModelId = savedStage2,
+            elapsedMs = elapsedMs,
+            lineage = if (parentNodeId.isNullOrEmpty()) {
+                LineageDeclaration()
+            } else {
+                LineageDeclaration(
+                    parentNodeId = parentNodeId,
+                    derivationKind = plan.derivationKind,
+                    derivationMetadata = plan.derivationMetadata,
+                )
+            },
+            historyVisibility = historyVisibility,
+        )
+    }
 
     /**
      * Every new work row from a drawing passes [saveResult], so each one, a
@@ -2153,8 +2160,13 @@ internal fun withRenderDevice(metadata: JSONObject, buildNumber: Int = BuildConf
 internal fun recordedModel(row: JSONObject?, key: String, fallback: String?): String? =
     if (row == null) fallback else row.opt(key) as? String
 
-internal fun savedRefinementModel(stage1: String?, stage2: String?): String? =
-    if (stage1 == null && stage2 == null) null else drawingModelOf(stage1.orEmpty(), stage2.orEmpty())
+internal fun retainedModels(parent: HistoryItemEntity): Pair<String?, String?> = parent.stage1Model to parent.stage2Model
+
+internal fun savedRefinementModels(stage1: String?, stage2: String?, route: RefinementRoute): Pair<String?, String?> {
+    if (route == RefinementRoute.RenderFromScore) return stage1 to stage2
+    val model = if (stage1 == null && stage2 == null) null else drawingModelOf(stage1.orEmpty(), stage2.orEmpty())
+    return model to model
+}
 
 internal fun refinementModel(overrideModel: String?, recorded: String, selected: String?, route: RefinementRoute): String =
     overrideModel?.takeIf { it.isNotBlank() } ?: recorded.takeIf { it.isNotBlank() }

@@ -6,6 +6,26 @@ import XCTest
 @testable import InkuHost
 
 final class SavedWorkCoreFixtureTests: XCTestCase {
+    func testUnrecordedModelsAreReceivedAndParentFactsUseBothFields() throws {
+        let row: ExactJSON = .object(["input": .string("test"), "score": .object([:]),
+            "render_hash": .string("render"), "description_hash": .string("description"),
+            "stage1_model": .null, "stage2_model": .null])
+        var work = try SavedRowFacts.work(row, id: "w", at: 1, svg: "<svg/>", elapsedMS: 0,
+                                          visibility: "normal", lineageNodeID: "node")
+        XCTAssertNil(work.stage1Model)
+        XCTAssertNil(work.stage2Model)
+        XCTAssertTrue(SavedRowFacts.parentModelsUnrecorded(work))
+        XCTAssertFalse(SavedRowFacts.parentModelsUnrecorded(nil))
+        work.stage1Model = "provider:model"
+        XCTAssertFalse(SavedRowFacts.parentModelsUnrecorded(work))
+        work.stage1Model = nil
+        work.stage2Model = "provider:model"
+        XCTAssertFalse(SavedRowFacts.parentModelsUnrecorded(work))
+        work.stage1Model = " \t"
+        work.stage2Model = ""
+        XCTAssertTrue(SavedRowFacts.parentModelsUnrecorded(work))
+    }
+
     func testSavedOnpuRoundsPortraitWidthToEven() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { root.deleteLastPathComponent() }

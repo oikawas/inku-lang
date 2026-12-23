@@ -3,6 +3,13 @@ import InkuPersistence
 
 /// Map shared row facts only to columns that already exist in Swift's history table.
 enum SavedRowFacts {
+    static func parentModelsUnrecorded(_ parent: SavedWork?) -> Bool {
+        guard let parent else { return false }
+        return [parent.stage1Model, parent.stage2Model].allSatisfy { value in
+            value.map { LibraryModelFilter.value($0).isEmpty } ?? true
+        }
+    }
+
     static func setCatalogLabels(_ work: inout SavedWork, catalogs: [ExactJSON]) {
         guard let id = work.renderColorCatalogID,
               let catalog = catalogs.first(where: { $0["id"].string == id }) else { return }

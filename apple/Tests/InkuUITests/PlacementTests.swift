@@ -86,6 +86,20 @@ import XCTest
         let drawn = await app.drawNewDDL(#"place one red circle at "above" ()."#)
         XCTAssertTrue(drawn, app.errorText ?? app.status)
         let database = try InkuDatabase(url: url)
+        let firstID = try XCTUnwrap(app.displayedWork?.id)
+        var connection: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &connection), SQLITE_OK)
+        var statement: OpaquePointer?
+        XCTAssertEqual(sqlite3_prepare_v2(connection, "UPDATE history SET stage1_model = NULL, stage2_model = NULL WHERE id = ?", -1, &statement, nil), SQLITE_OK)
+        _ = firstID.withCString { sqlite3_bind_text(statement, 1, $0, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) }
+        XCTAssertEqual(sqlite3_step(statement), SQLITE_DONE)
+        sqlite3_finalize(statement)
+        sqlite3_close(connection)
+        let stored = try await database.work(id: firstID)
+        let unrecorded = try XCTUnwrap(stored)
+        XCTAssertNil(unrecorded.stage1Model)
+        XCTAssertNil(unrecorded.stage2Model)
+        await app.selectWork(unrecorded)
         for indices in [[0], []] {
             let parent = try XCTUnwrap(app.displayedWork)
             try await app.selectSharedDrawingModel("check:b")
@@ -126,6 +140,8 @@ import XCTest
         }
         let actions = await script.actions
         XCTAssertEqual(actions, ["above","above","above"])
+        let references = await script.modelReferences
+        XCTAssertEqual(references, ["check:a", "check:b", "check:b"])
     }
 
     func testOneTimePlacementAtSendBoundary() async throws {

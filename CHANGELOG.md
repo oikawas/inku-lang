@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On Mac, iPhone and iPad, redrawing a saved work without an LLM inherits the work’s recorded models.
+
 - When inserting English saijiki words in the Web and Apple instruction editors, add spaces where needed beside neighboring words.
 
 - Generation information on Mac, iPhone and iPad includes the work's recorded DDL and DDL engine versions in Score JSON, omitting them when not recorded.

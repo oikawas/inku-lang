@@ -6,6 +6,7 @@ actor PlacementScript: ObservedProviderTransport {
     let stop: Stop?
     init(stop: Stop? = nil) { self.stop = stop }
     private(set) var actions: [String] = []
+    private(set) var modelReferences: [String] = []
     func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
                  onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
         throw HostError("unobserved_send")
@@ -23,6 +24,7 @@ actor PlacementScript: ObservedProviderTransport {
         if stop == .before { throw CancellationError() }
         try await recorder.saveRequest(willSend)
         actions.append(words)
+        modelReferences.append(models.stage1Model)
         if stop == .after { throw CancellationError() }
         let response: String
         if stop == .rejected { response = #"{"placements":[]}"# }

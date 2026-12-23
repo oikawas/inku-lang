@@ -55,6 +55,8 @@ final class ScoreJSONPayloadTests: XCTestCase {
         XCTAssertNil(parsed.object?["ddl_version"])
         XCTAssertNil(parsed.object?["ddl_engine_version"])
         XCTAssertNil(parsed.object?["derivation_kind"])
+        XCTAssertNil(parsed.object?["stage1_model"])
+        XCTAssertNil(parsed.object?["stage2_model"])
         XCTAssertEqual(parsed["elapsed_ms"], .null)
         XCTAssertEqual(parsed["stage1_instruction_lang"], .null)
         XCTAssertEqual(parsed["score"], .object([:]))

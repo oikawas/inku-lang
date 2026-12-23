@@ -379,6 +379,8 @@ dark-color dominance.  Catalog `sub` remains the English UI description, while
 the English canonical label and may include `name_ja`; the Japanese UI displays
 those entries as `English（日本語）`, while the English UI displays `name` only.
 
+For a new parentless work drawn from direct instructions, an explicitly empty `provider_usage` object means no LLM was sent a request, so the shared core writes `null` for both `stage1_model` and `stage2_model` in the saved row. A missing or `null` usage record does not establish that no send happened and retains the previous behavior. This rule does not change saved works, works with sends or a parent, or works drawn from descriptions or images. Opening a work retains the existing default-selection rules, and drawing a work does not change the current selection. When a work has no recorded model, Change the model does not exclude any model.
+
 Render JSON produced by the server records the concrete render context.  Paint,
 compose, the JSON tab, and saved artifact JSON include the resolved
 `stage1_model` / `stage2_model` that were actually used, plus

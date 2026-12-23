@@ -169,9 +169,24 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
         .cloned()
         .unwrap_or_default();
     let totals = crate::provider_usage::totals(&usage);
+    // Only a new direct DDL with an explicit empty usage record proves that
+    // no provider was called. Missing or null usage is historical unknown.
+    let no_model_used = input["input_kind"] == "direct_ddl"
+        && input["has_parent"] == false
+        && input
+            .get("provider_usage")
+            .and_then(Value::as_object)
+            .is_some_and(|usage| usage.is_empty());
+    let recorded_model = |key: &str| {
+        if no_model_used {
+            Value::Null
+        } else {
+            settings[key].clone()
+        }
+    };
     let mut result = json!({
       "ddl":source,"score":score,"input":input_text,"source_text":source_text,"description_hash":description_hash,
-      "stage1_model":settings["stage1_model"],"stage2_model":settings["stage2_model"],"catalog_mode":settings["catalog_mode"],
+      "stage1_model":recorded_model("stage1_model"),"stage2_model":recorded_model("stage2_model"),"catalog_mode":settings["catalog_mode"],
       "catalog_id":catalog,"render_color_catalog_id":catalog,"render_color_map":performance["resolved_color_map"],
       "render_color_profile":{"id":"srgb","name":"sRGB IEC61966-2.1","standard":"IEC 61966-2-1:1999"},
       "render_canvas_aspect":canvas_id,"render_canvas_aspect_id":canvas_id,"render_canvas_aspect_ratio":canvas.ratio_f64(),

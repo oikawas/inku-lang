@@ -24,7 +24,9 @@ fn recorded_rows_match_the_shared_contract() {
                 "../../../../persistence/fixtures/d3b-render-hash-cases.json"
             ))
             .unwrap();
-            let name = if case["id"] == "actual-image-performance" {
+            let name = if let Some(name) = case["render_hash_case"].as_str() {
+                name
+            } else if case["id"] == "actual-image-performance" {
                 "real-image-performance"
             } else {
                 case["id"].as_str().unwrap()
@@ -53,6 +55,60 @@ fn recorded_rows_match_the_shared_contract() {
         assert!(row.get("elapsed_ms").is_none());
         assert!(row.get("ddl_source_origin").is_none());
     }
+}
+
+#[test]
+fn direct_ddl_without_sends_changes_only_recorded_models() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../persistence/fixtures/d3b-row-cases.json"
+    ))
+    .unwrap();
+    let request = fixture["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["id"] == "direct-new-no-sends")
+        .unwrap()["request"]
+        .clone();
+    let row = |request: &Value| {
+        let answer: Value =
+            serde_json::from_slice(&saved_work_bytes(&serde_json::to_vec(request).unwrap()))
+                .unwrap();
+        assert_eq!(answer["outcome"], "ok", "{answer}");
+        answer["row_facts"].clone()
+    };
+    let mut without_sends = row(&request);
+    assert!(without_sends["stage1_model"].is_null());
+    assert!(without_sends["stage2_model"].is_null());
+    assert!(without_sends["draw_options"]["models"].is_null());
+
+    // An unknown usage record preserves the historical behavior; everything
+    // else in the row must remain the same as an explicitly empty record.
+    let mut unknown_request = request.clone();
+    unknown_request["row_input"]["provider_usage"] = Value::Null;
+    let mut unknown = row(&unknown_request);
+    assert_eq!(unknown["stage1_model"], "provider:first");
+    assert_eq!(unknown["stage2_model"], "provider:second");
+    for value in [&mut without_sends, &mut unknown] {
+        value.as_object_mut().unwrap().remove("stage1_model");
+        value.as_object_mut().unwrap().remove("stage2_model");
+        value["draw_options"]
+            .as_object_mut()
+            .unwrap()
+            .remove("models");
+    }
+    assert_eq!(without_sends, unknown);
+
+    // Opening a row with no recorded model keeps the caller's chosen default.
+    let facts = row(&request);
+    let selected = json!({"models":{"stage1":"chosen:model", "stage2":"chosen:model"}});
+    let options = inku_pipeline::draw_options::options_for_recorded(
+        &facts["draw_options"],
+        "describe",
+        &selected,
+    )
+    .unwrap();
+    assert_eq!(options["models"], selected["models"]);
 }
 
 /// P9 (2026-12-06): a work from a description records whether the process
